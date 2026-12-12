@@ -2213,6 +2213,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             const scfTvaAmt = Math.round(scfBase * (effectivePreviewTvaRate / 100));
             return (
               <div
+                dir={isAr ? 'rtl' : 'ltr'}
                 data-sq="panel"
                 data-sq-border="solid"
                 className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]"
@@ -2768,6 +2769,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             const netCollected = ttc + stamp;
             return (
               <div
+                dir={isAr ? 'rtl' : 'ltr'}
                 data-sq="panel"
                 data-sq-border="solid"
                 className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]"

@@ -1763,24 +1763,25 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
         ariaLabel={t('free_inv_modal_new_title', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_inv_modal_new_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('free_clients_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateInvoiceSubmit} className="space-y-4 t-cap">
+          <form id="free-create-invoice-form" onSubmit={handleCreateInvoiceSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <FiscalDateWarningBanner dateIso={new Date().toISOString().split('T')[0]} compact />
             <div className="flex items-center justify-between text-xs text-[var(--muted)] bg-[var(--panel)] px-3 py-1.5 rounded-lg">
               <span>{isFr ? 'Prochain N° :' : isAr ? 'الرقم التالي:' : 'Next Ref:'} <strong className="font-mono">{previewFor('free_fee_note') || `INV-${new Date().getFullYear()}-...`}</strong></span>
@@ -1929,7 +1930,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                 </div>
               )}
             </div>
-            <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
+            <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--ink)]">
                   {t('free_deliv_title', language)}
@@ -1999,25 +2000,27 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                 ))}
               </div>
             </div>
-            <LabelTextarea
-              field="InvoiceNotes"
-              label={t('free_inv_notes_terms', language)}
-              rows={2}
-              value={notes}
-              onChange={setNotes}
-              placeholder={t('free_inv_notes_ph', language)}
-              width="100%"
-              corner={12}
-            />
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsCreateModalOpen(false)}>
-                {t('free_clients_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('free_inv_btn_new', language)}
-              </Button>
+            <div className="pt-3 border-t border-[var(--atr-divider)]">
+              <LabelTextarea
+                field="InvoiceNotes"
+                label={t('free_inv_notes_terms', language)}
+                rows={2}
+                value={notes}
+                onChange={setNotes}
+                placeholder={t('free_inv_notes_ph', language)}
+                width="100%"
+                corner={12}
+              />
             </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsCreateModalOpen(false)}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-create-invoice-form" tone="accent" size={40}>
+              {t('free_inv_btn_new', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2033,11 +2036,12 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       >
         {retainedInvoiceToDelete && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center gap-3 text-rose-600 dark:text-rose-400 shrink-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -2045,18 +2049,20 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
               >
                 <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('common_delete', language)}
               </h3>
             </div>
-            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
-              {t('free_clients_delete_confirm', language)}{' '}
-              <strong className="text-[var(--ink)] font-semibold">
-                #{retainedInvoiceToDelete.invoiceNumber}
-              </strong>{' '}
-              ({retainedInvoiceToDelete.clientName})?
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
+                {t('free_clients_delete_confirm', language)}{' '}
+                <strong className="text-[var(--ink)] font-semibold">
+                  #{retainedInvoiceToDelete.invoiceNumber}
+                </strong>{' '}
+                ({retainedInvoiceToDelete.clientName})?
+              </p>
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
               <Button type="button" tone="soft" size={40} onClick={() => setInvoiceToDelete(null)}>
                 {t('free_clients_cancel', language)}
               </Button>
@@ -2105,38 +2111,39 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       >
         {invoiceToEdit && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_depth_inv_edit_btn', language)} · {invoiceToEdit.invoiceNumber}
               </h3>
               <button
                 type="button"
                 onClick={() => setInvoiceToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+                aria-label={t('free_clients_cancel', language)}
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
-            {invoiceToEdit.status !== 'Draft' && (
-              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 t-small">
-                <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
-                <span>{t('free_depth_inv_fx_locked_msg', language)}</span>
-              </div>
-            )}
+            <form id="free-edit-invoice-form" onSubmit={handleEditInvoiceSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
+              {invoiceToEdit.status !== 'Draft' && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 t-small">
+                  <Lock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
+                  <span>{t('free_depth_inv_fx_locked_msg', language)}</span>
+                </div>
+              )}
 
-            {editError && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
-                {editError}
-              </div>
-            )}
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
+                  {editError}
+                </div>
+              )}
 
-            <form onSubmit={handleEditInvoiceSubmit} className="space-y-4 t-cap">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelSelect
                   field="EditInvoiceCurrency"
@@ -2243,25 +2250,27 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                 )}
               </div>
 
-              <LabelTextarea
-                field="EditNotes"
-                label={t('free_inv_notes_terms', language)}
-                rows={2}
-                value={editNotes}
-                onChange={setEditNotes}
-                width="100%"
-                corner={12}
-              />
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <Button type="button" tone="soft" size={40} onClick={() => setInvoiceToEdit(null)}>
-                  {t('free_clients_cancel', language)}
-                </Button>
-                <Button type="submit" tone="accent" size={40}>
-                  {t('common_save', language)}
-                </Button>
+              <div className="pt-3 border-t border-[var(--atr-divider)]">
+                <LabelTextarea
+                  field="EditNotes"
+                  label={t('free_inv_notes_terms', language)}
+                  rows={2}
+                  value={editNotes}
+                  onChange={setEditNotes}
+                  width="100%"
+                  corner={12}
+                />
               </div>
             </form>
+
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+              <Button type="button" tone="soft" size={40} onClick={() => setInvoiceToEdit(null)}>
+                {t('free_clients_cancel', language)}
+              </Button>
+              <Button type="submit" form="free-edit-invoice-form" tone="accent" size={40}>
+                {t('common_save', language)}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -2277,24 +2286,25 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       >
         {invoiceForPayment && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_depth_inv_record_payment', language)} · {invoiceForPayment.invoiceNumber}
               </h3>
               <button
                 type="button"
                 onClick={() => setInvoiceForPayment(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+                aria-label={t('free_clients_cancel', language)}
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleRecordPaymentSubmit} className="space-y-4 t-cap">
+            <form id="free-record-payment-form" onSubmit={handleRecordPaymentSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
               <LabelInput
                 field="PayAmount"
                 label={`${t('free_depth_inv_payment_amount', language)} (${invoiceForPayment.currency})`}
@@ -2359,20 +2369,20 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                 height={40}
                 corner={12}
               />
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setInvoiceForPayment(null)}
-                >
-                  {t('free_clients_cancel', language)}
-                </Button>
-                <Button type="submit" tone="accent" size={40}>
-                  {t('free_depth_inv_record_payment', language)}
-                </Button>
-              </div>
             </form>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => setInvoiceForPayment(null)}
+              >
+                {t('free_clients_cancel', language)}
+              </Button>
+              <Button type="submit" form="free-record-payment-form" tone="accent" size={40}>
+                {t('free_depth_inv_record_payment', language)}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>

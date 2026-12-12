@@ -12,6 +12,23 @@ export interface DisclosureSummaryItem {
   value?: string | number | null | undefined;
 }
 
+export interface DisclosureSectionDescriptor {
+  id: string;
+  hasData: boolean;
+}
+
+export interface InitialDisclosureOptions {
+  isEdit: boolean;
+  sections: DisclosureSectionDescriptor[];
+}
+
+export type DisclosureSummaryInput =
+  | DisclosureSummaryItem
+  | string
+  | null
+  | undefined
+  | false;
+
 /**
  * Determines whether a collapsible disclosure section should open initially
  * when a modal opens: stays collapsed on fresh create, opens automatically
@@ -20,9 +37,24 @@ export interface DisclosureSummaryItem {
  */
 export function resolveInitialDisclosureState(
   isEditing: boolean,
-  populatedValues: Array<unknown>
-): boolean {
-  if (!isEditing) return false;
+  populatedValues?: Array<unknown>
+): boolean;
+export function resolveInitialDisclosureState<TSection extends string = string>(
+  options: { isEdit: boolean; sections: Array<{ id: TSection; hasData: boolean }> }
+): Record<TSection, boolean>;
+export function resolveInitialDisclosureState(
+  isEditingOrOptions: boolean | InitialDisclosureOptions,
+  populatedValues?: Array<unknown>
+): boolean | Record<string, boolean> {
+  if (typeof isEditingOrOptions === 'object' && isEditingOrOptions !== null) {
+    const out: Record<string, boolean> = {};
+    for (const sec of isEditingOrOptions.sections) {
+      out[sec.id] = Boolean(isEditingOrOptions.isEdit && sec.hasData);
+    }
+    return out;
+  }
+  if (!isEditingOrOptions) return false;
+  if (populatedValues === undefined) return true;
   return populatedValues.some((val) => {
     if (val === null || val === undefined) return false;
     if (typeof val === 'boolean') return val;
@@ -79,13 +111,21 @@ export function findFirstInvalidSection<TSection extends string>(
  * operators can see active non-default configurations without opening it.
  */
 export function formatDisclosureSummary(
-  items: DisclosureSummaryItem[],
-  emptyLabel: string,
+  items: DisclosureSummaryInput[],
+  emptyLabel = '',
   maxVisible = 3
 ): string {
   const activeLabels: string[] = [];
 
   for (const item of items) {
+    if (!item) continue;
+    if (typeof item === 'string') {
+      const trimmed = item.trim();
+      if (trimmed.length > 0) {
+        activeLabels.push(trimmed);
+      }
+      continue;
+    }
     const hasExplicitValue =
       item.value !== null &&
       item.value !== undefined &&

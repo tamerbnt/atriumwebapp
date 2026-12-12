@@ -625,6 +625,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
         ariaLabel={L('New Sale Transaction', 'Nouveau Dossier de Vente', 'صفقة بيع عقارية جديدة')}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"

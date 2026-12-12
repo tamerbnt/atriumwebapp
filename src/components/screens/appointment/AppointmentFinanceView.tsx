@@ -925,35 +925,40 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <h3 className="t-card font-semibold text-[var(--ink)]">
-              {confirmBulkAction.type === 'approve'
-                ? isAr
-                  ? 'تأكيد اعتماد العمولات'
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+                {confirmBulkAction.type === 'approve'
+                  ? isAr
+                    ? 'تأكيد اعتماد العمولات'
+                    : isEn
+                    ? 'Confirm Commission Approval'
+                    : 'Confirmer la Validation'
+                  : isAr
+                  ? 'تأكيد صرف المستحقات'
                   : isEn
-                  ? 'Confirm Commission Approval'
-                  : 'Confirmer la Validation'
-                : isAr
-                ? 'تأكيد صرف المستحقات'
-                : isEn
-                ? 'Confirm Payout Settlement'
-                : 'Confirmer le Règlement'}
-            </h3>
-            <p className="t-small text-[var(--atr-ink-2)]">
-              {confirmBulkAction.type === 'approve'
-                ? isAr
-                  ? `سيتم اعتماد ${confirmBulkAction.items.length} كشوفات عمولات معلقة.`
+                  ? 'Confirm Payout Settlement'
+                  : 'Confirmer le Règlement'}
+              </h3>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <p className="t-small text-[var(--atr-ink-2)] text-start">
+                {confirmBulkAction.type === 'approve'
+                  ? isAr
+                    ? `سيتم اعتماد ${confirmBulkAction.items.length} كشوفات عمولات معلقة.`
+                    : isEn
+                    ? `This will approve ${confirmBulkAction.items.length} pending commission slip(s).`
+                    : `Vous êtes sur le point de valider ${confirmBulkAction.items.length} bordereau(x) en attente.`
+                  : isAr
+                  ? `سيتم تسجيل دفع ${confirmBulkAction.ids.length} كشوفات عبر BaridiMob.`
                   : isEn
-                  ? `This will approve ${confirmBulkAction.items.length} pending commission slip(s).`
-                  : `Vous êtes sur le point de valider ${confirmBulkAction.items.length} bordereau(x) en attente.`
-                : isAr
-                ? `سيتم تسجيل دفع ${confirmBulkAction.ids.length} كشوفات عبر BaridiMob.`
-                : isEn
-                ? `This will mark ${confirmBulkAction.ids.length} selected slip(s) as Paid via BaridiMob.`
-                : `Vous êtes sur le point de régler ${confirmBulkAction.ids.length} bordereau(x) via BaridiMob.`}
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                  ? `This will mark ${confirmBulkAction.ids.length} selected slip(s) as Paid via BaridiMob.`
+                  : `Vous êtes sur le point de régler ${confirmBulkAction.ids.length} bordereau(x) via BaridiMob.`}
+              </p>
+            </div>
+            <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
               <Button type="button" tone="soft" size={40} onClick={() => setConfirmBulkAction(null)}>
                 {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
               </Button>

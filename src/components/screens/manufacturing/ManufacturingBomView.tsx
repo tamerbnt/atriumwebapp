@@ -1395,8 +1395,13 @@ export const ManufacturingBomView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/50"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto">
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
+        >
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
               <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
                 <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -1416,86 +1421,93 @@ export const ManufacturingBomView: React.FC<any> = () => {
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveModal} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+          <form id="mfg-bom-form" onSubmit={handleSaveModal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="bomCode"
+                  label={isAr ? 'رمز التركيبة *' : 'Code BOM *'}
+                  placeholder="BOM-TAB-01"
+                  value={bomCode}
+                  onChange={setBomCode}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelInput
+                  field="bomUnit"
+                  label={isAr ? 'وحدة الإنتاج' : 'Unité de lot'}
+                  placeholder="Unité, Lot de 10..."
+                  value={unit}
+                  onChange={setUnit}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
               <LabelInput
-                field="bomCode"
-                label={isAr ? 'رمز التركيبة *' : 'Code BOM *'}
-                placeholder="BOM-TAB-01"
-                value={bomCode}
-                onChange={setBomCode}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-              <LabelInput
-                field="bomUnit"
-                label={isAr ? 'وحدة الإنتاج' : 'Unité de lot'}
-                placeholder="Unité, Lot de 10..."
-                value={unit}
-                onChange={setUnit}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-            </div>
-            <LabelInput
-              field="bomProductName"
-              label={isAr ? 'اسم المنتج النهائي المصنّع *' : 'Produit Fini Fabriqué *'}
-              placeholder="Ex: Table Réunion Chêne Massif 3.2m"
-              value={productName}
-              onChange={setProductName}
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <LabelInput
-                field="bomBatchYield"
-                label={isAr ? 'الكمية المنتجة' : 'Rendement Lot'}
-                type="number"
-                placeholder="1"
-                value={batchYield}
-                onChange={setBatchYield}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <LabelInput
-                field="bomLaborHours"
-                label={isAr ? 'ساعات العمل' : 'Heures MO'}
-                type="number"
-                placeholder="10"
-                value={laborHours}
-                onChange={setLaborHours}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <LabelInput
-                field="bomEstimatedCost"
-                label={isAr ? 'التكلفة المعيارية' : 'Coût Total DZD'}
-                type="number"
-                placeholder="80000"
-                value={estimatedCost}
-                onChange={setEstimatedCost}
+                field="bomProductName"
+                label={isAr ? 'اسم المنتج النهائي المصنّع *' : 'Produit Fini Fabriqué *'}
+                placeholder="Ex: Table Réunion Chêne Massif 3.2m"
+                value={productName}
+                onChange={setProductName}
                 width="100%"
                 height={40}
                 corner={12}
                 required
               />
             </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {bomToEdit ? (isAr ? 'حفظ التعديلات' : 'Enregistrer') : isAr ? 'إنشاء التركيبة' : 'Créer la BOM'}
-              </Button>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <LabelInput
+                  field="bomBatchYield"
+                  label={isAr ? 'الكمية المنتجة' : 'Rendement Lot'}
+                  type="number"
+                  placeholder="1"
+                  value={batchYield}
+                  onChange={setBatchYield}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  field="bomLaborHours"
+                  label={isAr ? 'ساعات العمل' : 'Heures MO'}
+                  type="number"
+                  placeholder="10"
+                  value={laborHours}
+                  onChange={setLaborHours}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  field="bomEstimatedCost"
+                  label={isAr ? 'التكلفة المعيارية' : 'Coût Total DZD'}
+                  type="number"
+                  placeholder="80000"
+                  value={estimatedCost}
+                  onChange={setEstimatedCost}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+              </div>
             </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="mfg-bom-form" type="submit" tone="accent" size={40}>
+              {bomToEdit ? (isAr ? 'حفظ التعديلات' : 'Enregistrer') : isAr ? 'إنشاء التركيبة' : 'Créer la BOM'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 

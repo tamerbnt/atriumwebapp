@@ -182,7 +182,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
                     {comm.earnedDate}
                   </div>
                 </div>
-                <div className="text-right shrink-0 space-y-1">
+                <div className="text-end shrink-0 space-y-1">
                   <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
                     +{centimesToDzd(comm.commissionCentimes).toLocaleString()} DZD
                   </div>
@@ -217,11 +217,12 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
         scrimClassName="bg-black/45"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Record Trainer Commission', 'Commission Coach / PT', 'تسجيل عمولة مدرب')}
             </h3>
@@ -233,7 +234,11 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleRecord} className="space-y-4">
+          <form
+            id="gym-trainer-commission-form"
+            onSubmit={handleRecord}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
             <LabelSelect
               field="commissionStaff"
               label={L('Coach / Trainer', 'Coach / Instructeur', 'المدرب')}
@@ -279,15 +284,15 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
                 {previewCommissionDzd.toLocaleString()} DZD
               </b>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <Button type="submit" tone="accent" size={40} disabled={!staffId && staffList.length === 0}>
-                {L('Save Commission', 'Enregistrer', 'حفظ العمولة')}
-              </Button>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" form="gym-trainer-commission-form" tone="accent" size={40} disabled={!staffId && staffList.length === 0}>
+              {L('Save Commission', 'Enregistrer', 'حفظ العمولة')}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

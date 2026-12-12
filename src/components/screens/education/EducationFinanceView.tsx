@@ -1304,11 +1304,12 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
       >
         {retainedPaymentEnrollment && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_payment_modal_title')}
               </h2>
@@ -1320,7 +1321,11 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleConfirmPayment} className="space-y-4 t-cap">
+            <form
+              id="edu-payment-form"
+              onSubmit={handleConfirmPayment}
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+            >
               <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
               <div
                 data-sq="card"
@@ -1331,7 +1336,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                 <div className="text-[var(--muted)]">
                   {t('edu_label_cohort')}: {retainedPaymentEnrollment.cohortName}
                 </div>
-                <div className="text-[var(--brand-text)] font-semibold">
+                <div className="text-[var(--brand-text)] font-semibold tabular-nums">
                   {t('edu_fin_receivables')}: {formatMoney(retainedPaymentEnrollment.balanceDue, businessCurrency)}
                 </div>
               </div>
@@ -1399,52 +1404,54 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   </div>
                 </div>
               )}
-              <LabelInput
-                field="PaymentAmount"
-                id="payment-amount"
-                label={t('edu_field_pay_amount')}
-                type="number"
-                min={paymentPromoDiscountDzd >= retainedPaymentEnrollment.balanceDue ? '0' : '1'}
-                max={Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd)}
-                value={Math.min(
-                  Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd),
-                  paymentAmount
-                )}
-                onChange={(v) => setPaymentAmount(parseInt(v, 10) || 0)}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-              <LabelSelect
-                field="Method"
-                label={t('edu_field_pay_method')}
-                value={paymentMethod}
-                onChange={setPaymentMethod}
-                options={[
-                  { value: 'Cash', label: 'Cash (Campus Bureau)' },
-                  { value: 'Card / POS', label: 'Card (CIB / Dahabia POS)' },
-                  { value: 'Bank Transfer', label: 'Bank / CCP Transfer' },
-                  { value: 'Scholarship Voucher', label: 'Scholarship Voucher' },
-                ]}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="pt-3 flex justify-end gap-2.5 border-t border-[var(--atr-divider)]">
-                <Button
-                  tone="soft"
-                  size={40}
-                  type="button"
-                  onClick={() => setSelectedEnrollmentForPayment(null)}
-                >
-                  {t('common_cancel')}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {t('edu_btn_save_payment')}
-                </Button>
+              <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
+                <LabelInput
+                  field="PaymentAmount"
+                  id="payment-amount"
+                  label={t('edu_field_pay_amount')}
+                  type="number"
+                  min={paymentPromoDiscountDzd >= retainedPaymentEnrollment.balanceDue ? '0' : '1'}
+                  max={Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd)}
+                  value={Math.min(
+                    Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd),
+                    paymentAmount
+                  )}
+                  onChange={(v) => setPaymentAmount(parseInt(v, 10) || 0)}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelSelect
+                  field="Method"
+                  label={t('edu_field_pay_method')}
+                  value={paymentMethod}
+                  onChange={setPaymentMethod}
+                  options={[
+                    { value: 'Cash', label: 'Cash (Campus Bureau)' },
+                    { value: 'Card / POS', label: 'Card (CIB / Dahabia POS)' },
+                    { value: 'Bank Transfer', label: 'Bank / CCP Transfer' },
+                    { value: 'Scholarship Voucher', label: 'Scholarship Voucher' },
+                  ]}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
               </div>
             </form>
+            <div className="shrink-0 px-6 py-4 flex justify-end gap-2.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                onClick={() => setSelectedEnrollmentForPayment(null)}
+              >
+                {t('common_cancel')}
+              </Button>
+              <Button tone="accent" size={40} type="submit" form="edu-payment-form">
+                {t('edu_btn_save_payment')}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1453,19 +1460,20 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
         isOpen={Boolean(receiptToPrint)}
         onClose={() => setReceiptToPrint(null)}
         isPrintModal={true}
-        maxWidthClass="max-w-sm"
+        maxWidthClass="max-w-sm print:max-w-none"
         zIndexClass="z-50"
-        scrimClassName="bg-black/50"
+        scrimClassName="bg-black/50 print:bg-white print:p-0 print:static print:z-auto"
       >
         {retainedReceipt && (() => {
           const receiptVerifyUrl = buildVerificationUrl(`ATRIUM:RCPT:${retainedReceipt.receiptNumber}`);
           return (
             <div
+              dir={isAr ? 'rtl' : 'ltr'}
               data-sq="panel"
               data-sq-border="solid"
-              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 print:p-0 print:shadow-none"
+              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none print:bg-white"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] print:hidden">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] print:hidden">
                 <div className="t-small font-semibold text-[var(--brand-text)]">
                   Official Tuition Receipt
                 </div>
@@ -1477,59 +1485,61 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <div className="printable-document print-format-80mm space-y-3 bg-white text-black p-3 rounded-xl border border-black/10">
-                <div className="text-center py-1 space-y-1">
-                  <div className="font-semibold text-black t-label">
-                    {currentBusiness?.displayName || 'Atlas Academy'}
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 print:overflow-visible print:p-0">
+                <div className="printable-document print-format-80mm space-y-3 bg-white text-black p-3 rounded-xl border border-black/10 print:border-0">
+                  <div className="text-center py-1 space-y-1">
+                    <div className="font-semibold text-black t-label">
+                      {currentBusiness?.displayName || 'Atlas Academy'}
+                    </div>
+                    <div className="t-cap text-black/60 tabular-nums">
+                      Receipt #{retainedReceipt.receiptNumber} · {retainedReceipt.date}
+                    </div>
                   </div>
-                  <div className="t-cap text-black/60">
-                    Receipt #{retainedReceipt.receiptNumber} · {retainedReceipt.date}
+                  <div
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-3 bg-[#F3EDE7] space-y-2 t-cap"
+                  >
+                    <div className="flex justify-between gap-2">
+                      <span className="text-black/60">
+                        {isAr ? 'المترشح / المتدرب:' : isEn ? 'Learner:' : 'Apprenant :'}
+                      </span>
+                      <span className="font-semibold text-black text-end">{retainedReceipt.studentName}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-black/60">
+                        {isAr ? 'الفوج / الدورة التدريبية:' : isEn ? 'Cohort / Course:' : 'Promotion / Formation :'}
+                      </span>
+                      <span className="font-semibold text-black text-end">{retainedReceipt.cohortName}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-black/60">{t('edu_field_pay_method')}:</span>
+                      <span className="font-semibold text-end">{retainedReceipt.method}</span>
+                    </div>
+                    <div className="flex justify-between pt-2 border-t border-black/10 font-semibold t-label">
+                      <span>{isAr ? 'المبلغ المسدد:' : isEn ? 'Amount Paid:' : 'Montant payé :'}</span>
+                      <span className="text-emerald-700 tabular-nums">
+                        {formatMoney(retainedReceipt.amount, businessCurrency)}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div
-                  data-sq="card"
-                  data-sq-border="solid"
-                  className="p-3 bg-[#F3EDE7] space-y-2 t-cap"
-                >
-                  <div className="flex justify-between">
-                    <span className="text-black/60">
-                      {isAr ? 'المترشح / المتدرب:' : isEn ? 'Learner:' : 'Apprenant :'}
-                    </span>
-                    <span className="font-semibold text-black">{retainedReceipt.studentName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-black/60">
-                      {isAr ? 'الفوج / الدورة التدريبية:' : isEn ? 'Cohort / Course:' : 'Promotion / Formation :'}
-                    </span>
-                    <span className="font-semibold text-black">{retainedReceipt.cohortName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-black/60">{t('edu_field_pay_method')}:</span>
-                    <span className="font-semibold">{retainedReceipt.method}</span>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-black/10 font-semibold t-label">
-                    <span>{isAr ? 'المبلغ المسدد:' : isEn ? 'Amount Paid:' : 'Montant payé :'}</span>
-                    <span className="text-emerald-700">
-                      {formatMoney(retainedReceipt.amount, businessCurrency)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/10">
-                  <div className="p-1 bg-white border border-black/10 rounded shrink-0">
-                    <IsoQrSvg value={receiptVerifyUrl} sizePx={54} className="w-[54px] h-[54px]" />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <StandardBarcodeSvg
-                      value={retainedReceipt.receiptNumber}
-                      format="code128"
-                      height={22}
-                      className="w-full h-5"
-                    />
-                    <div className="t-cap text-black/55 truncate">#{retainedReceipt.receiptNumber}</div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/10">
+                    <div className="p-1 bg-white border border-black/10 rounded shrink-0">
+                      <IsoQrSvg value={receiptVerifyUrl} sizePx={54} className="w-[54px] h-[54px]" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <StandardBarcodeSvg
+                        value={retainedReceipt.receiptNumber}
+                        format="code128"
+                        height={22}
+                        className="w-full h-5"
+                      />
+                      <div className="t-cap text-black/55 truncate tabular-nums">#{retainedReceipt.receiptNumber}</div>
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--atr-divider)] print:hidden">
+              <div className="shrink-0 px-6 py-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] print:hidden">
                 <div className="flex items-center gap-1.5">
                   <Button
                     tone="soft"
@@ -1618,24 +1628,29 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
       >
         {discountModalEnrollment && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_btn_discount_refund')}
               </h2>
               <button
                 type="button"
                 onClick={() => setDiscountModalEnrollment(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleSaveDiscountOrRefund} className="space-y-3 t-cap">
-              <div className="p-3 bg-[var(--pod)] rounded-xl font-semibold text-[var(--ink)]">
+            <form
+              id="edu-discount-refund-form"
+              onSubmit={handleSaveDiscountOrRefund}
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+            >
+              <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--pod)] font-semibold text-[var(--ink)]">
                 {discountModalEnrollment.studentName} · {discountModalEnrollment.cohortName}
               </div>
               <LabelSelect
@@ -1729,7 +1744,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   refundedDzd: (discountModalEnrollment.refundedAmount || 0) + discountForm.refundDzd,
                 });
                 return (
-                  <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1 t-small">
+                  <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-1 t-small">
                     <div className="flex justify-between">
                       <span>{isAr ? 'المبلغ الصافي الجديد:' : isEn ? 'New Net Tuition:' : 'Net convenu :'}</span>
                       <b className="tabular-nums">{formatMoney(preview.agreedTuitionDzd, businessCurrency)}</b>
@@ -1741,15 +1756,15 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   </div>
                 );
               })()}
-              <div className="pt-3 flex justify-end gap-2 border-t border-[var(--atr-divider)]">
-                <Button tone="soft" size={40} type="button" onClick={() => setDiscountModalEnrollment(null)}>
-                  {t('common_cancel')}
-                </Button>
-                <Button tone="accent" size={40} type="submit" data-testid="save-discount-refund-btn">
-                  {t('common_save')}
-                </Button>
-              </div>
             </form>
+            <div className="shrink-0 px-6 py-4 flex justify-end gap-2 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button tone="soft" size={40} type="button" onClick={() => setDiscountModalEnrollment(null)}>
+                {t('common_cancel')}
+              </Button>
+              <Button tone="accent" size={40} type="submit" form="edu-discount-refund-form" data-testid="save-discount-refund-btn">
+                {t('common_save')}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1775,35 +1790,38 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
             : '';
           return (
             <div
+              dir={isAr ? 'rtl' : 'ltr'}
               data-sq="panel"
               data-sq-border="solid"
-              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <h2 className="t-card font-semibold text-[var(--ink)]">
                   {t('edu_btn_enrollment_contract')}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setContractModalEnrollment(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <pre className="p-4 rounded-xl bg-[var(--panel)] text-xs whitespace-pre-wrap font-sans leading-relaxed text-[var(--ink)]">
-                {contractText}
-              </pre>
-              <LabelInput
-                field="ContractSigner"
-                label={isAr ? 'اسم الموقع (الولي / الطالب)' : isEn ? 'Signer Name' : 'Nom du signataire'}
-                value={contractSignerName}
-                onChange={setContractSignerName}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="flex flex-wrap justify-between gap-2 pt-3 border-t border-[var(--atr-divider)]">
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
+                <pre className="p-4 rounded-xl bg-[var(--panel)] text-xs whitespace-pre-wrap font-sans leading-relaxed text-[var(--ink)]">
+                  {contractText}
+                </pre>
+                <LabelInput
+                  field="ContractSigner"
+                  label={isAr ? 'اسم الموقع (الولي / الطالب)' : isEn ? 'Signer Name' : 'Nom du signataire'}
+                  value={contractSignerName}
+                  onChange={setContractSignerName}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+              <div className="shrink-0 flex flex-wrap justify-between gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
                 <div className="flex gap-2">
                   <Button
                     tone="soft"

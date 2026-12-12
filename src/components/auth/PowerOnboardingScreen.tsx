@@ -2346,12 +2346,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         scrimClassName="bg-black/75"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="w-full rounded-[var(--r-panel,28px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] p-[var(--modal-pad,24px)] text-[var(--hero-t)] flex flex-col gap-[var(--modal-gap,20px)]"
+          className="w-full max-h-[92vh] rounded-[var(--r-panel,28px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col overflow-hidden"
         >
             {/* Header */}
-            <div className="flex items-center justify-between pb-[var(--s3,12px)] border-b border-[var(--hero-line)]">
+            <div className="shrink-0 flex items-center justify-between px-[var(--modal-pad,24px)] pt-[var(--modal-pad,24px)] pb-[var(--s3,12px)] border-b border-[var(--hero-line)]">
               <div className="flex items-center gap-[var(--s3,12px)]">
                 <div
                   data-sq="tile"
@@ -2375,75 +2376,77 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               </button>
             </div>
 
-            {/* Selected Plan Recap Banner */}
-            <div
-              data-sq="card"
-              data-sq-border="solid"
-              className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.06] [--sq-stroke:var(--hero-line)] flex items-center justify-between gap-[var(--s3,12px)]"
-            >
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <span className="t-small text-[var(--brand-on-dark)]">
-                  {isAr ? 'الخطة المطلوبة' : isFr ? 'Formule sélectionnée' : 'Selected tier'}
-                </span>
-                <div className="t-card font-medium text-[var(--hero-t)]">
-                  {SUBSCRIPTION_PLANS.find((p) => p.tier === (selectedPlanTier ?? 'starter'))?.name}
-                </div>
-              </div>
-              <div className="text-end flex flex-col gap-[var(--s1,4px)]">
-                <div className="t-unit text-[var(--brand-on-dark)] tabular-nums">
-                  {SUBSCRIPTION_PLANS.find((p) => p.tier === (selectedPlanTier ?? 'starter'))?.[isAr ? 'priceAr' : isFr ? 'priceFr' : 'priceEn']}
-                </div>
-                <div className="t-cap text-[var(--hero-m)]">
-                  {isAr ? 'دفعة واحدة لمدى الحياة' : isFr ? 'Paiement unique à vie' : 'One-time payment'}
-                </div>
-              </div>
-            </div>
-
-            {/* Contact & Settlement Channels */}
-            <div className="flex flex-col gap-[var(--s3,12px)] t-body">
+            <div className="min-h-0 flex-1 overflow-y-auto p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)]">
+              {/* Selected Plan Recap Banner */}
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.04] [--sq-stroke:var(--hero-line)] flex flex-col gap-[var(--s2,8px)]"
+                className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.06] [--sq-stroke:var(--hero-line)] flex items-center justify-between gap-[var(--s3,12px)]"
               >
-                <div className="t-small text-[var(--hero-m)] flex items-center gap-[var(--s2,8px)]">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>{isAr ? 'قنوات الدفع المعتمدة بالدينار' : isFr ? 'Canaux de règlement en Algérie' : 'Algerian payment options'}</span>
+                <div className="flex flex-col gap-[var(--s1,4px)]">
+                  <span className="t-small text-[var(--brand-on-dark)]">
+                    {isAr ? 'الخطة المطلوبة' : isFr ? 'Formule sélectionnée' : 'Selected tier'}
+                  </span>
+                  <div className="t-card font-medium text-[var(--hero-t)]">
+                    {SUBSCRIPTION_PLANS.find((p) => p.tier === (selectedPlanTier ?? 'starter'))?.name}
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)] t-small text-[var(--hero-b)]">
-                  <div>• {isAr ? 'تحويل بريدي CCP / SFP 01' : isFr ? 'Virement Postal CCP / SFP 01' : 'Postal CCP / SFP 01 Transfer'}</div>
-                  <div>• {isAr ? 'تحويل بنكي (BNA, BEA, CPA)' : isFr ? 'Virement Bancaire (BNA, BEA, CPA)' : 'Bank Transfer (BNA, BEA, CPA)'}</div>
-                  <div>• {isAr ? 'تطبيق بريدي موب (BaridiMob)' : isFr ? 'Application BaridiMob' : 'BaridiMob App'}</div>
-                  <div>• {isAr ? 'الدفع نقداً في الوكالة' : isFr ? 'Règlement espèces en agence' : 'Cash Settlement in Office'}</div>
+                <div className="text-end flex flex-col gap-[var(--s1,4px)]">
+                  <div className="t-unit text-[var(--brand-on-dark)] tabular-nums">
+                    {SUBSCRIPTION_PLANS.find((p) => p.tier === (selectedPlanTier ?? 'starter'))?.[isAr ? 'priceAr' : isFr ? 'priceFr' : 'priceEn']}
+                  </div>
+                  <div className="t-cap text-[var(--hero-m)]">
+                    {isAr ? 'دفعة واحدة لمدى الحياة' : isFr ? 'Paiement unique à vie' : 'One-time payment'}
+                  </div>
                 </div>
               </div>
 
-              {/* Commercial hotline & WhatsApp */}
-              <div className="flex flex-col sm:flex-row gap-[var(--s2,8px)]">
-                <a
-                  href={`https://wa.me/213550123456?text=${encodeURIComponent(
-                    `Bonjour, je souhaite acquérir la licence Atrium OS ${(selectedPlanTier ?? 'starter').toUpperCase()} pour mon établissement "${workspaceName}".`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-sq="ctl"
+              {/* Contact & Settlement Channels */}
+              <div className="flex flex-col gap-[var(--s3,12px)] t-body">
+                <div
+                  data-sq="card"
                   data-sq-border="solid"
-                  className="flex-1 h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-emerald-600/20 hover:bg-emerald-600/30 [--sq-stroke:rgba(16,185,129,0.3)] text-emerald-300 t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer"
+                  className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.04] [--sq-stroke:var(--hero-line)] flex flex-col gap-[var(--s2,8px)]"
                 >
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>{isAr ? 'مراسلة عبر واتساب' : isFr ? 'Commander via WhatsApp' : 'Order via WhatsApp'}</span>
-                  <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" className="opacity-60" />
-                </a>
+                  <div className="t-small text-[var(--hero-m)] flex items-center gap-[var(--s2,8px)]">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <span>{isAr ? 'قنوات الدفع المعتمدة بالدينار' : isFr ? 'Canaux de règlement en Algérie' : 'Algerian payment options'}</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)] t-small text-[var(--hero-b)]">
+                    <div>• {isAr ? 'تحويل بريدي CCP / SFP 01' : isFr ? 'Virement Postal CCP / SFP 01' : 'Postal CCP / SFP 01 Transfer'}</div>
+                    <div>• {isAr ? 'تحويل بنكي (BNA, BEA, CPA)' : isFr ? 'Virement Bancaire (BNA, BEA, CPA)' : 'Bank Transfer (BNA, BEA, CPA)'}</div>
+                    <div>• {isAr ? 'تطبيق بريدي موب (BaridiMob)' : isFr ? 'Application BaridiMob' : 'BaridiMob App'}</div>
+                    <div>• {isAr ? 'الدفع نقداً في الوكالة' : isFr ? 'Règlement espèces en agence' : 'Cash Settlement in Office'}</div>
+                  </div>
+                </div>
 
-                <a
-                  href="tel:+213550123456"
-                  data-sq="ctl"
-                  data-sq-border="solid"
-                  className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white/5 hover:bg-white/10 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer tabular-nums"
-                >
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>+213 (0) 550 12 34 56</span>
-                </a>
+                {/* Commercial hotline & WhatsApp */}
+                <div className="flex flex-col sm:flex-row gap-[var(--s2,8px)]">
+                  <a
+                    href={`https://wa.me/213550123456?text=${encodeURIComponent(
+                      `Bonjour, je souhaite acquérir la licence Atrium OS ${(selectedPlanTier ?? 'starter').toUpperCase()} pour mon établissement "${workspaceName}".`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-sq="ctl"
+                    data-sq-border="solid"
+                    className="flex-1 h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-emerald-600/20 hover:bg-emerald-600/30 [--sq-stroke:rgba(16,185,129,0.3)] text-emerald-300 t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer"
+                  >
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <span>{isAr ? 'مراسلة عبر واتساب' : isFr ? 'Commander via WhatsApp' : 'Order via WhatsApp'}</span>
+                    <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" className="opacity-60" />
+                  </a>
+
+                  <a
+                    href="tel:+213550123456"
+                    data-sq="ctl"
+                    data-sq-border="solid"
+                    className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white/5 hover:bg-white/10 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer tabular-nums"
+                  >
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <span>+213 (0) 550 12 34 56</span>
+                  </a>
+                </div>
               </div>
             </div>
         </div>

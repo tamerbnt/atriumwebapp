@@ -2327,46 +2327,49 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       >
         {retainedReceiptUrl && (
           <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'وصل الشراء الممسوح' : "Justificatif Fiscal d'Achat"}
               </h3>
               <button
                 type="button"
-                aria-label="Fermer"
+                aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                 onClick={() => setSelectedReceiptUrl(null)}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] transition-colors cursor-pointer shrink-0"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <img
-              src={retainedReceiptUrl}
-              alt="Scan Justificatif"
-              width={512}
-              height={288}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              data-sq="ctl"
-              data-sq-border="none"
-              className="w-full h-72 object-cover bg-[var(--chip)]"
-            />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedReceiptUrl(null)}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <img
+                src={retainedReceiptUrl}
+                alt="Scan Justificatif"
+                width={512}
+                height={288}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
                 data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                data-sq-border="none"
+                className="w-full h-72 object-cover bg-[var(--chip)]"
+              />
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end shrink-0">
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectedReceiptUrl(null)}
               >
-                {isAr ? 'إغلاق' : 'Fermer'}
-              </button>
+                {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              </AtriumButton>
             </div>
           </div>
         )}
@@ -2380,46 +2383,52 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
-              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2 min-w-0 truncate">
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               {t('pm_depth_override_modal_title')}
             </h3>
             <button
               type="button"
-              aria-label="Fermer"
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               onClick={() => setOverrideExpenseId(null)}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] transition-colors cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <p className="t-cap text-[var(--muted)]">
-            {t('pm_depth_override_modal_desc')}
-          </p>
-          <LabelTextarea
-            field="ComptaOverrideReason"
-            label={t('pm_depth_override_reason_label')}
-            rows={3}
-            value={overrideReason}
-            onChange={setOverrideReason}
-            placeholder={t('pm_depth_override_reason_ph')}
-          />
-          <div className="flex justify-end gap-2">
-            <button
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <p className="t-cap text-[var(--muted)]">
+              {t('pm_depth_override_modal_desc')}
+            </p>
+            <LabelTextarea
+              field="ComptaOverrideReason"
+              label={t('pm_depth_override_reason_label')}
+              rows={3}
+              value={overrideReason}
+              onChange={setOverrideReason}
+              placeholder={t('pm_depth_override_reason_ph')}
+            />
+          </div>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+            <AtriumButton
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setOverrideExpenseId(null)}
-              className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:text-black cursor-pointer"
             >
               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-            </button>
-            <button
+            </AtriumButton>
+            <AtriumButton
               type="button"
+              variant="primary"
+              size="sm"
               disabled={overrideReason.trim().length < 5}
               onClick={() => {
                 if (!overrideExpenseId) return;
@@ -2429,11 +2438,9 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   setOverrideReason('');
                 }
               }}
-              data-sq="ctl"
-              className="px-4 py-2 t-small font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-40 cursor-pointer"
             >
               {t('pm_depth_override_confirm_btn')}
-            </button>
+            </AtriumButton>
           </div>
         </div>
       </KineticModalShell>

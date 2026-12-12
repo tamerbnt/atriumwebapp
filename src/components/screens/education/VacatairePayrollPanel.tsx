@@ -229,11 +229,12 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
         scrimClassName="bg-black/45"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Log Vacataire Hours', 'Saisir Heures Vacataire', 'تسجيل ساعات أستاذ متعاقد')}
             </h3>
@@ -245,7 +246,11 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleRecord} className="space-y-4">
+          <form
+            id="edu-vacataire-form"
+            onSubmit={handleRecord}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
             <LabelSelect
               field="vacataireInstructor"
               label={L('Instructor / Vacataire', 'Enseignant / Vacataire', 'الأستاذ المتعاقد')}
@@ -309,37 +314,39 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
                 required
               />
             </div>
-            <LabelInput
-              field="vacataireNotes"
-              label={L('Session Topic / Notes', 'Module / Remarques', 'ملاحظات / موضوع الحصة')}
-              value={notes}
-              onChange={setNotes}
-              placeholder={L('e.g. Lab session batch A', 'Ex: TP Algèbre groupe A', 'مثال: حصة تطبيقية فوج أ')}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="bg-[var(--panel)] p-3.5 flex justify-between items-center t-small"
-            >
-              <span className="text-[var(--muted)]">
-                {L('Gross Pay', 'Montant Brut Calculé', 'المبلغ الإجمالي')}
-              </span>
-              <b className="tabular-nums text-[var(--atr-acc,var(--pri))]">
-                {previewPay.grossAmountDzd.toLocaleString()} DZD
-              </b>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <Button type="submit" tone="accent" size={40} disabled={staffList.length === 0}>
-                {L('Save Hours', 'Enregistrer', 'حفظ الساعات')}
-              </Button>
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
+              <LabelInput
+                field="vacataireNotes"
+                label={L('Session Topic / Notes', 'Module / Remarques', 'ملاحظات / موضوع الحصة')}
+                value={notes}
+                onChange={setNotes}
+                placeholder={L('e.g. Lab session batch A', 'Ex: TP Algèbre groupe A', 'مثال: حصة تطبيقية فوج أ')}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="bg-[var(--panel)] p-3.5 flex justify-between items-center t-small"
+              >
+                <span className="text-[var(--muted)]">
+                  {L('Gross Pay', 'Montant Brut Calculé', 'المبلغ الإجمالي')}
+                </span>
+                <b className="tabular-nums text-[var(--atr-acc,var(--pri))]">
+                  {previewPay.grossAmountDzd.toLocaleString()} DZD
+                </b>
+              </div>
             </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" form="edu-vacataire-form" tone="accent" size={40} disabled={staffList.length === 0}>
+              {L('Save Hours', 'Enregistrer', 'حفظ الساعات')}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>

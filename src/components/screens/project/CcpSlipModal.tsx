@@ -89,12 +89,13 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
     >
       {slip && (
         <div
+          dir={language === 'ar' ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:overflow-visible print:shadow-none"
         >
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)] shrink-0 print:hidden">
+        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--atr-pop)] shrink-0 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <div data-sq="ctl-sm" className="w-8 h-8 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
               SFP01
@@ -115,7 +116,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         </div>
 
         {/* Official Postal Slip Document Canvas */}
-        <div className="p-6 overflow-y-auto bg-[var(--pod)] flex justify-center print:p-0 print:bg-white">
+        <div className="p-6 min-h-0 flex-1 overflow-y-auto bg-[var(--pod)] flex justify-center print:overflow-visible print:p-0 print:bg-white">
           <div className="printable-document print-format-a4 sq-elev-card w-full max-w-2xl print:shadow-none">
             <div
               data-sq="card"
@@ -279,7 +280,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         </div>
 
         {/* Pinned Footer */}
-        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2 bg-[var(--panel)] shrink-0 print:hidden">
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2 bg-[var(--atr-pop)] shrink-0 print:hidden">
           <div className="flex flex-wrap items-center gap-1.5">
             <AtriumButton
               size="sm"

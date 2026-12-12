@@ -278,6 +278,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
       ariaLabel={t('legal_depth_vault_studio_title', language)}
     >
       <div
+        dir={language === 'ar' ? 'rtl' : 'ltr'}
         data-testid="legal-templates-sign-modal"
         data-sq="panel"
         data-sq-border="solid"

@@ -1187,6 +1187,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       >
         {retainedConversionLead && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
             className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
@@ -1319,6 +1320,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         scrimClassName="bg-black/50"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"

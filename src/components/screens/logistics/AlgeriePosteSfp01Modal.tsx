@@ -76,6 +76,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
       ariaLabel={isAr ? 'تصدير ملف بريد الجزائر CCP SFP 01 / B1' : 'Export Fichier Algérie Poste CCP (SFP 01 / B1)'}
     >
       <div
+        dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
         className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"

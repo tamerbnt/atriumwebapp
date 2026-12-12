@@ -15,6 +15,7 @@ import {
   Car,
   Bus,
   Utensils,
+  ChevronDown,
 } from 'lucide-react';
 import {
   showToast,
@@ -83,6 +84,7 @@ import {
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import { EducationAttendanceView } from './EducationAttendanceView';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 export interface EducationTimetableViewProps {
   initialTab?: 'timetable' | 'driving' | 'k12' | 'attendance';
@@ -218,8 +220,16 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
     hourlyRateDzd: '',
   });
   const [sessionFormError, setSessionFormError] = useState<string | null>(null);
+  const [showSessionExtras, setShowSessionExtras] = useState(false);
   const [drivingFormError, setDrivingFormError] = useState<string | null>(null);
   const [k12FormError, setK12FormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAddSessionModalOpen) return;
+    setShowSessionExtras(
+      Boolean(formData.vehicleId.trim() || formData.vehicleLabel.trim() || formData.isVacataire || formData.topic.trim())
+    );
+  }, [isAddSessionModalOpen]);
 
   const [activeMode, setActiveMode] = useState<'timetable' | 'driving' | 'k12' | 'attendance'>(
     () => initialTab || 'timetable'
@@ -1698,180 +1708,237 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         scrimClassName="bg-black/50"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden"
         >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <h3 className="font-semibold t-card text-[var(--ink)]">{t('edu_btn_add_session')}</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsAddSessionModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                <CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <h3 className="font-semibold t-card text-[var(--ink)] truncate">{t('edu_btn_add_session')}</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAddSessionModalOpen(false)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer shrink-0"
+              aria-label={t('common_cancel')}
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <form
+            id="edu-session-form"
+            onSubmit={handleCreateSession}
+            noValidate
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
+            {sessionFormError && (
+              <div role="alert" data-testid="edu-session-form-error" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 t-small font-medium">
+                {sessionFormError}
               </div>
-            <form onSubmit={handleCreateSession} noValidate className="space-y-4">
-              {sessionFormError && (
-                <div role="alert" data-testid="edu-session-form-error" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 t-small font-medium">
-                  {sessionFormError}
-                </div>
-              )}
-              {sessionConflictPreview.hasConflict && (
-                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-semibold flex items-center gap-2">
-                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
-                  <span>
-                    {sessionConflictPreview.reasonCode}
-                    {sessionConflictPreview.conflictingSession
-                      ? ` · ${sessionConflictPreview.conflictingSession.cohortName} (${sessionConflictPreview.conflictingSession.startTime}-${sessionConflictPreview.conflictingSession.endTime})`
-                      : ''}
-                  </span>
-                </div>
-              )}
-              <LabelSelect
-                field="Cohort"
-                label={t('edu_label_cohort')}
-                value={formData.cohortId}
-                onChange={(v) => setFormData({ ...formData, cohortId: v })}
-                options={eduCohorts.map((c) => ({ value: c.id, label: c.name }))}
+            )}
+            {sessionConflictPreview.hasConflict && (
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-semibold flex items-center gap-2">
+                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
+                <span>
+                  {sessionConflictPreview.reasonCode}
+                  {sessionConflictPreview.conflictingSession
+                    ? ` · ${sessionConflictPreview.conflictingSession.cohortName} (${sessionConflictPreview.conflictingSession.startTime}-${sessionConflictPreview.conflictingSession.endTime})`
+                    : ''}
+                </span>
+              </div>
+            )}
+            <LabelSelect
+              field="Cohort"
+              label={t('edu_label_cohort')}
+              value={formData.cohortId}
+              onChange={(v) => setFormData({ ...formData, cohortId: v })}
+              options={eduCohorts.map((c) => ({ value: c.id, label: c.name }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <LabelSelect
+              field="SessionInstructor"
+              label={t('edu_field_instructor')}
+              value={formData.instructorId}
+              onChange={(v) => setFormData({ ...formData, instructorId: v })}
+              options={staff.map((st) => ({ value: st.id, label: st.fullName }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <LabelSelect
+              field="Classroom"
+              label={t('edu_field_classroom')}
+              value={formData.classroomId}
+              onChange={(v) => setFormData({ ...formData, classroomId: v })}
+              options={eduClassrooms.map((r) => ({
+                value: r.id,
+                label: `${r.name} (Cap: ${r.capacity})`,
+              }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelInput
+                field="SessionDate"
+                label="Date"
+                type="date"
+                value={formData.date}
+                onChange={(v) => setFormData({ ...formData, date: v })}
                 width="100%"
                 height={40}
                 corner={12}
+                required
               />
-              <LabelSelect
-                field="SessionInstructor"
-                label={t('edu_field_instructor')}
-                value={formData.instructorId}
-                onChange={(v) => setFormData({ ...formData, instructorId: v })}
-                options={staff.map((st) => ({ value: st.id, label: st.fullName }))}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <LabelSelect
-                field="Classroom"
-                label={t('edu_field_classroom')}
-                value={formData.classroomId}
-                onChange={(v) => setFormData({ ...formData, classroomId: v })}
-                options={eduClassrooms.map((r) => ({
-                  value: r.id,
-                  label: `${r.name} (Cap: ${r.capacity})`,
-                }))}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <LabelInput
-                  field="SessionDate"
-                  label="Date"
-                  type="date"
-                  value={formData.date}
-                  onChange={(v) => setFormData({ ...formData, date: v })}
+                  field="StartTime"
+                  label={isAr ? 'البداية' : isEn ? 'Start' : 'Début'}
+                  type="time"
+                  value={formData.startTime}
+                  onChange={(v) => setFormData({ ...formData, startTime: v })}
                   width="100%"
                   height={40}
                   corner={12}
                   required
                 />
-                <div className="grid grid-cols-2 gap-2">
-                  <LabelInput
-                    field="StartTime"
-                    label={isAr ? 'البداية' : isEn ? 'Start' : 'Début'}
-                    type="time"
-                    value={formData.startTime}
-                    onChange={(v) => setFormData({ ...formData, startTime: v })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                    required
-                  />
-                  <LabelInput
-                    field="EndTime"
-                    label={isAr ? 'النهاية' : isEn ? 'End' : 'Fin'}
-                    type="time"
-                    value={formData.endTime}
-                    onChange={(v) => setFormData({ ...formData, endTime: v })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                    required
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
-                  field="SessionVehicleId"
-                  label={isAr ? 'معرف المركبة (اختياري)' : isEn ? 'Vehicle ID (optional)' : 'ID Véhicule (optionnel)'}
-                  value={formData.vehicleId}
-                  onChange={(v) => setFormData({ ...formData, vehicleId: v })}
-                  placeholder="VEH-01"
+                  field="EndTime"
+                  label={isAr ? 'النهاية' : isEn ? 'End' : 'Fin'}
+                  type="time"
+                  value={formData.endTime}
+                  onChange={(v) => setFormData({ ...formData, endTime: v })}
                   width="100%"
                   height={40}
                   corner={12}
-                />
-                <LabelInput
-                  field="SessionVehicleLabel"
-                  label={isAr ? 'اسم المركبة' : isEn ? 'Vehicle Label' : 'Véhicule'}
-                  value={formData.vehicleLabel}
-                  onChange={(v) => setFormData({ ...formData, vehicleLabel: v })}
-                  placeholder="Clio 5"
-                  width="100%"
-                  height={40}
-                  corner={12}
+                  required
                 />
               </div>
-              <div
-                data-sq="card"
-                data-sq-border="solid"
-                className="p-3 bg-[var(--pod)] space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="t-small font-medium text-[var(--ink)]">
-                    {isAr ? 'تسجيل ساعات الأستاذ المتعاقد تلقائياً' : isEn ? 'Auto-log Vacataire Hourly Pay' : 'Enregistrer Vacation Horaire'}
-                  </span>
-                  <LiveSwitch
-                    checked={formData.isVacataire}
-                    onCheckedChange={(checked) => setFormData({ ...formData, isVacataire: checked })}
-                    aria-label="Vacataire Auto Log"
-                  />
-                </div>
-                {formData.isVacataire && (
-                  <LabelInput
-                    field="VacataireHourlyRate"
-                    label={isAr ? 'الأجر الساعي (دج)' : isEn ? 'Hourly Rate (DZD)' : 'Taux Horaire (DZD)'}
-                    type="number"
-                    value={formData.hourlyRateDzd}
-                    onChange={(v) => setFormData({ ...formData, hourlyRateDzd: v })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                )}
-              </div>
-              <LabelInput
-                field="SessionTopic"
-                label={isAr ? 'الموضوع / المحور' : isEn ? 'Module / Course Topic' : 'Module / Thème du cours'}
-                value={formData.topic}
-                onChange={(v) => setFormData({ ...formData, topic: v })}
-                placeholder={isAr ? 'مثال: برمجة الويب المتقدمة' : isEn ? 'e.g. Advanced Web Programming' : 'Ex: Programmation Web Avancée'}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
-                <Button tone="soft" size={40} type="button" onClick={() => setIsAddSessionModalOpen(false)}>
-                  {t('common_cancel')}
-                </Button>
-                <Button tone="accent" size={40} type="submit" disabled={sessionConflictPreview.hasConflict}>
-                  {isAr ? 'إضافة إلى الجدول' : isEn ? 'Add to Schedule' : 'Ajouter au Planning'}
-                </Button>
-              </div>
-            </form>
             </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                aria-expanded={showSessionExtras}
+                onClick={() => setShowSessionExtras((p) => !p)}
+                className="w-full flex items-center justify-between gap-2 text-start py-1 cursor-pointer group"
+              >
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors">
+                    {isAr
+                      ? 'الموضوع، المركبة وساعات التعاقد (اختياري)'
+                      : isEn
+                      ? 'Topic, Vehicle & Vacataire Pay (optional)'
+                      : 'Thème, véhicule & vacation horaire (optionnel)'}
+                  </div>
+                  {!showSessionExtras && (
+                    <div className="t-cap text-[var(--muted)] truncate">
+                      {formatDisclosureSummary(
+                        [
+                          formData.topic,
+                          formData.vehicleLabel || formData.vehicleId,
+                          formData.isVacataire
+                            ? isAr
+                              ? 'حساب ساعات المتعاقد'
+                              : isEn
+                              ? 'Vacataire auto-log'
+                              : 'Vacation auto'
+                            : '',
+                        ],
+                        isAr ? 'بدون إعدادات إضافية' : isEn ? 'No extra options' : 'Aucune option supplémentaire'
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showSessionExtras ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showSessionExtras && (
+                <div className="pt-3 space-y-4">
+                  <LabelInput
+                    field="SessionTopic"
+                    label={isAr ? 'الموضوع / المحور' : isEn ? 'Module / Course Topic' : 'Module / Thème du cours'}
+                    value={formData.topic}
+                    onChange={(v) => setFormData({ ...formData, topic: v })}
+                    placeholder={isAr ? 'مثال: برمجة الويب المتقدمة' : isEn ? 'e.g. Advanced Web Programming' : 'Ex: Programmation Web Avancée'}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      field="SessionVehicleId"
+                      label={isAr ? 'معرف المركبة (اختياري)' : isEn ? 'Vehicle ID (optional)' : 'ID Véhicule (optionnel)'}
+                      value={formData.vehicleId}
+                      onChange={(v) => setFormData({ ...formData, vehicleId: v })}
+                      placeholder="VEH-01"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="SessionVehicleLabel"
+                      label={isAr ? 'اسم المركبة' : isEn ? 'Vehicle Label' : 'Véhicule'}
+                      value={formData.vehicleLabel}
+                      onChange={(v) => setFormData({ ...formData, vehicleLabel: v })}
+                      placeholder="Clio 5"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                  <div
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-3 bg-[var(--pod)] space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="t-small font-medium text-[var(--ink)]">
+                        {isAr ? 'تسجيل ساعات الأستاذ المتعاقد تلقائياً' : isEn ? 'Auto-log Vacataire Hourly Pay' : 'Enregistrer Vacation Horaire'}
+                      </span>
+                      <LiveSwitch
+                        checked={formData.isVacataire}
+                        onCheckedChange={(checked) => setFormData({ ...formData, isVacataire: checked })}
+                        aria-label="Vacataire Auto Log"
+                      />
+                    </div>
+                    {formData.isVacataire && (
+                      <LabelInput
+                        field="VacataireHourlyRate"
+                        label={isAr ? 'الأجر الساعي (دج)' : isEn ? 'Hourly Rate (DZD)' : 'Taux Horaire (DZD)'}
+                        type="number"
+                        value={formData.hourlyRateDzd}
+                        onChange={(v) => setFormData({ ...formData, hourlyRateDzd: v })}
+                        width="100%"
+                        height={40}
+                        corner={12}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </form>
+          <div className="shrink-0 flex justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button tone="soft" size={40} type="button" onClick={() => setIsAddSessionModalOpen(false)}>
+              {t('common_cancel')}
+            </Button>
+            <Button tone="accent" size={40} type="submit" form="edu-session-form" disabled={sessionConflictPreview.hasConflict}>
+              {isAr ? 'إضافة إلى الجدول' : isEn ? 'Add to Schedule' : 'Ajouter au Planning'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <RollCallModal

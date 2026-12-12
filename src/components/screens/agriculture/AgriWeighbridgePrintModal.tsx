@@ -127,6 +127,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
     >
       {ticket && (
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4"

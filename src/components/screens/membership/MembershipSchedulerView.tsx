@@ -1200,7 +1200,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         onClose={() => setIsAddModalOpen(false)}
         title={t('schedule_modal_title', language)}
       >
-        <div className="space-y-4">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
           <LabelInput
             field="Title"
             label={t('schedule_field_title', language)}
@@ -1230,7 +1230,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
               corner={12}
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
             <LabelInput
               field="StartTime"
               label={t('schedule_field_start_time', language)}
@@ -1270,7 +1270,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
               corner={12}
             />
           </div>
-          <div className="flex justify-end gap-3 pt-3">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-3.5 -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2.5">
             <AtriumButton type="button" variant="ghost" onClick={() => setIsAddModalOpen(false)}>
               <span>{t('action_cancel', language)}</span>
             </AtriumButton>
@@ -1294,8 +1294,8 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         title={t('step5_enroll_member_title', language)}
       >
         {enrollModalEvent && (
-          <div className="space-y-4">
-            <div className="rounded-xl bg-[var(--panel)] p-3.5 text-xs space-y-1">
+          <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
+            <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-3.5 text-xs space-y-1">
               <div className="font-semibold text-[var(--ink)]">
                 {enrollModalEvent.title} · {getDayName(enrollModalEvent.dayOfWeek)} {enrollModalEvent.startTime}-{enrollModalEvent.endTime}
               </div>
@@ -1327,7 +1327,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             </div>
 
             {classEnrollments.filter((ce) => ce.eventId === enrollModalEvent.id && ce.status !== 'cancelled').length > 0 && (
-              <div className="space-y-1.5">
+              <div className="pt-4 border-t border-[var(--atr-divider)] space-y-1.5">
                 <span className="block text-xs font-semibold text-[var(--muted)]">
                   {isAr ? 'المسجلون في هذه الحصة' : isEn ? 'Current Roster' : 'Liste des inscrits'}
                 </span>
@@ -1372,7 +1372,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-3.5 -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2.5">
               <AtriumButton type="button" variant="ghost" onClick={() => setEnrollModalEvent(null)}>
                 {t('action_cancel', language)}
               </AtriumButton>
@@ -1398,7 +1398,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         onClose={() => setIsDuplicateWeekOpen(false)}
         title={t('step5_duplicate_week_title', language)}
       >
-        <div className="space-y-4">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
           <p className="text-xs text-[var(--muted)]">
             {duplicateTargetIds.length > 0
               ? isAr
@@ -1428,7 +1428,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             </select>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-3.5 -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2.5">
             <AtriumButton type="button" variant="ghost" onClick={() => setIsDuplicateWeekOpen(false)}>
               {t('action_cancel', language)}
             </AtriumButton>

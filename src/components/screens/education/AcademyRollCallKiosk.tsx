@@ -782,41 +782,44 @@ export const AcademyRollCallKiosk: React.FC = () => {
       >
         {retainedNotifyingStudent && (
           <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-2 mb-4">
+            <div className="shrink-0 flex items-center gap-2.5 px-6 py-4 border-b border-[var(--atr-divider)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-rose-100 text-rose-700 flex items-center justify-center"
+                className="w-9 h-9 bg-rose-100 text-rose-700 flex items-center justify-center shrink-0"
               >
-                <MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" />
+                <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-label font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isRtl ? 'إشعار فوري بغياب الطالب' : "Notification d'Absence Immédiate"}
               </h3>
             </div>
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="bg-[var(--panel)] p-4 t-cap space-y-2 mb-4"
-            >
-              <span className="t-small text-[var(--muted)] font-semibold block">
-                {isRtl ? 'نص الرسالة الموجهة للولي' : 'Aperçu du Message WhatsApp'}
-              </span>
-              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed font-sans">
-                {isRtl
-                  ? `السلام عليكم، نعلمكم بغياب الطالب(ة) ${retainedNotifyingStudent.fullName} اليوم في حصة [${
-                      activeCohort?.name || activeSession?.cohortName
-                    }]. يرجى التواصل مع إدارة المركز للتبرير.`
-                  : `Bonjour, l'administration de l'académie vous informe de l'absence de l'étudiant(e) ${retainedNotifyingStudent.fullName} aujourd'hui pour la séance de [${
-                      activeCohort?.name || activeSession?.cohortName
-                    }].`}
-              </p>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="bg-[var(--panel)] p-4 t-cap space-y-2"
+              >
+                <span className="t-small text-[var(--muted)] font-semibold block">
+                  {isRtl ? 'نص الرسالة الموجهة للولي' : 'Aperçu du Message WhatsApp'}
+                </span>
+                <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed font-sans">
+                  {isRtl
+                    ? `السلام عليكم، نعلمكم بغياب الطالب(ة) ${retainedNotifyingStudent.fullName} اليوم في حصة [${
+                        activeCohort?.name || activeSession?.cohortName
+                      }]. يرجى التواصل مع إدارة المركز للتبرير.`
+                    : `Bonjour, l'administration de l'académie vous informe de l'absence de l'étudiant(e) ${retainedNotifyingStudent.fullName} aujourd'hui pour la séance de [${
+                        activeCohort?.name || activeSession?.cohortName
+                      }].`}
+                </p>
+              </div>
             </div>
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="shrink-0 flex justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <Button
                 type="button"
                 tone="soft"
@@ -865,14 +868,21 @@ export const AcademyRollCallKiosk: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <h3 className="t-card font-semibold text-[var(--ink)]">
-            {isRtl ? 'سبب إلغاء القفل' : isEn ? 'Audit Reason for Unlock' : 'Motif de déverrouillage'}
-          </h3>
-          <form onSubmit={handleConfirmUnlockReason} className="space-y-4">
+          <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)]">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
+              {isRtl ? 'سبب إلغاء القفل' : isEn ? 'Audit Reason for Unlock' : 'Motif de déverrouillage'}
+            </h3>
+          </div>
+          <form
+            id="edu-unlock-reason-form"
+            onSubmit={handleConfirmUnlockReason}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
             <div data-sq="ctl" data-sq-border="solid" className="h-10 bg-[var(--panel)]">
               <input
                 type="text"
@@ -883,15 +893,15 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 className="lbi-field w-full h-full px-3 bg-transparent border-0 t-small font-medium focus:outline-none"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsUnlockReasonModalOpen(false)}>
-                {isRtl ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {isRtl ? 'تأكيد وفتح القفل' : 'Déverrouiller'}
-              </Button>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsUnlockReasonModalOpen(false)}>
+              {isRtl ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button type="submit" form="edu-unlock-reason-form" tone="accent" size={40}>
+              {isRtl ? 'تأكيد وفتح القفل' : 'Déverrouiller'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 

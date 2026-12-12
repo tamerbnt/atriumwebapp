@@ -6,6 +6,7 @@ import {
   Trash2,
   PackagePlus,
   ShieldAlert,
+  X,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -1338,6 +1339,7 @@ export const TradingCatalogView: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"
@@ -1437,6 +1439,7 @@ export const TradingCatalogView: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"

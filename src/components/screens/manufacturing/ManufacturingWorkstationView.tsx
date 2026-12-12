@@ -1187,180 +1187,187 @@ export const ManufacturingWorkstationView: React.FC = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <div className="flex items-center gap-3">
-                  <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold">
-                    <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
-                  <h3 className="t-pod font-semibold text-[var(--ink)]">
-                    {isAr
-                      ? 'تسجيل كميات الإنتاج والخردة'
-                      : isEn
-                      ? 'Declare Output & Scrap'
-                      : 'Déclaration de Fin de Cycle & Rebuts'}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-                  onClick={() => setIsFinishModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
+        >
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-3">
+              <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold shrink-0">
+                <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
+              <h3 className="t-pod font-semibold text-[var(--ink)]">
+                {isAr
+                  ? 'تسجيل كميات الإنتاج والخردة'
+                  : isEn
+                  ? 'Declare Output & Scrap'
+                  : 'Déclaration de Fin de Cycle & Rebuts'}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              onClick={() => setIsFinishModalOpen(false)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  data-no-liquid="true"
-                  data-sq="card"
-                  data-sq-border="none"
-                  onClick={() => setActiveNumpadField('good')}
-                  className={`p-4 text-center transition-all cursor-pointer ${
-                    activeNumpadField === 'good'
-                      ? 'bg-[var(--atr-hl)] ring-2 ring-[var(--pri)]/60'
-                      : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
-                  }`}
-                >
-                  <span className="t-small font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="card"
+                data-sq-border="none"
+                onClick={() => setActiveNumpadField('good')}
+                className={`p-4 text-center transition-all cursor-pointer ${
+                  activeNumpadField === 'good'
+                    ? 'bg-[var(--atr-hl)] ring-2 ring-[var(--pri)]/60'
+                    : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
+                }`}
+              >
+                <span className="t-small font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
+                  {isAr
+                    ? 'القطع السليمة المطابقة'
+                    : isEn
+                    ? 'Conforming Units'
+                    : 'Pièces Bonnes (Conformes)'}
+                </span>
+                <span className="t-kpi-m uppercase text-[var(--ink)] tabular-nums">
+                  {goodQuantityInput}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="card"
+                data-sq-border="none"
+                onClick={() => setActiveNumpadField('scrap')}
+                className={`p-4 text-center transition-all cursor-pointer ${
+                  activeNumpadField === 'scrap'
+                    ? 'bg-red-50 dark:bg-red-950/35 ring-2 ring-red-500/60'
+                    : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
+                }`}
+              >
+                <span className="t-small font-semibold text-red-600 dark:text-red-400 block mb-1">
+                  {isAr
+                    ? 'القطع المرفوضة / خردة'
+                    : isEn
+                    ? 'Scrapped Units'
+                    : 'Pièces Rebutées (Chutes)'}
+                </span>
+                <span className="t-kpi-m uppercase text-red-600 dark:text-red-400 tabular-nums">
+                  {scrapQuantityInput}
+                </span>
+              </button>
+            </div>
+
+            {finishScrapEval.requiresNcr && (
+              <div
+                data-testid="mfg-excess-scrap-alert"
+                className="p-3 rounded-[var(--r-ctl,12px)] bg-red-50 dark:bg-red-950/35 border border-red-400/50 text-red-800 dark:text-red-200 t-cap flex items-start gap-2"
+              >
+                <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold">
                     {isAr
-                      ? 'القطع السليمة المطابقة'
-                      : isEn
-                      ? 'Conforming Units'
-                      : 'Pièces Bonnes (Conformes)'}
-                  </span>
-                  <span className="t-kpi-m uppercase text-[var(--ink)] tabular-nums">
-                    {goodQuantityInput}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-no-liquid="true"
-                  data-sq="card"
-                  data-sq-border="none"
-                  onClick={() => setActiveNumpadField('scrap')}
-                  className={`p-4 text-center transition-all cursor-pointer ${
-                    activeNumpadField === 'scrap'
-                      ? 'bg-red-50 dark:bg-red-950/35 ring-2 ring-red-500/60'
-                      : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
-                  }`}
-                >
-                  <span className="t-small font-semibold text-red-600 dark:text-red-400 block mb-1">
-                    {isAr
-                      ? 'القطع المرفوضة / خردة'
-                      : isEn
-                      ? 'Scrapped Units'
-                      : 'Pièces Rebutées (Chutes)'}
-                  </span>
-                  <span className="t-kpi-m uppercase text-red-600 dark:text-red-400 tabular-nums">
-                    {scrapQuantityInput}
-                  </span>
-                </button>
-              </div>
-
-              {finishScrapEval.requiresNcr && (
-                <div
-                  data-testid="mfg-excess-scrap-alert"
-                  className="p-3 rounded-[var(--r-ctl,12px)] bg-red-50 dark:bg-red-950/35 border border-red-400/50 text-red-800 dark:text-red-200 t-cap flex items-start gap-2"
-                >
-                  <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-semibold">
-                      {isAr
-                        ? `تجاوز نسبة الهدر (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`
-                        : `Taux de rebut critique (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`}
-                    </div>
-                    <div className="t-small">
-                      {isAr
-                        ? 'سيتم فتح بطاقة عدم مطابقة NCR وتنبيه أندون تلقائياً (تجميد CMUP Gate 1).'
-                        : 'Une fiche NCR (CMUP en attente Gate 1) et une alerte Andon seront générées automatiquement.'}
-                    </div>
+                      ? `تجاوز نسبة الهدر (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`
+                      : `Taux de rebut critique (${finishScrapEval.scrapPercent}% > ${scrapTolerancePercent}%)`}
                   </div>
-                </div>
-              )}
-
-              {parseInt(scrapQuantityInput, 10) > 0 && (
-                <div className="space-y-2">
-                  <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
+                  <div className="t-small">
                     {isAr
-                      ? 'سبب رفض القطع (التشريع الصناعي)'
-                      : isEn
-                      ? 'Scrap Reason Code'
-                      : 'Motif de Rebut Déclaré'}
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {SCRAP_REASON_CODES.map((code) => (
-                      <button
-                        key={code.id}
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="ctl"
-                        data-sq-border="none"
-                        onClick={() => setSelectedScrapReason(code.id)}
-                        className={`p-3 t-cap text-left rtl:text-right cursor-pointer transition-all ${
-                          selectedScrapReason === code.id
-                            ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-semibold ring-2 ring-red-500/60'
-                            : 'bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)]'
-                        }`}
-                      >
-                        {isAr ? code.labelAr : isEn ? code.labelEn : code.labelFr}
-                      </button>
-                    ))}
+                      ? 'سيتم فتح بطاقة عدم مطابقة NCR وتنبيه أندون تلقائياً (تجميد CMUP Gate 1).'
+                      : 'Une fiche NCR (CMUP en attente Gate 1) et une alerte Andon seront générées automatiquement.'}
                   </div>
                 </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-2">
-                {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '00'].map((digit) => (
-                  <button
-                    key={digit}
-                    type="button"
-                    data-no-liquid="true"
-                    data-sq="ctl"
-                    data-sq-border="none"
-                    onClick={() => handleNumpadPress(digit)}
-                    className={`h-14 tabular-nums t-dialog font-semibold flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
-                      digit === 'C'
-                        ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-950/80'
-                        : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)]'
-                    }`}
-                  >
-                    {digit}
-                  </button>
-                ))}
               </div>
+            )}
 
-              <div className="flex items-center gap-3 pt-2">
+            {parseInt(scrapQuantityInput, 10) > 0 && (
+              <div className="space-y-2">
+                <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
+                  {isAr
+                    ? 'سبب رفض القطع (التشريع الصناعي)'
+                    : isEn
+                    ? 'Scrap Reason Code'
+                    : 'Motif de Rebut Déclaré'}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {SCRAP_REASON_CODES.map((code) => (
+                    <button
+                      key={code.id}
+                      type="button"
+                      data-no-liquid="true"
+                      data-sq="ctl"
+                      data-sq-border="none"
+                      onClick={() => setSelectedScrapReason(code.id)}
+                      className={`p-3 t-cap text-start cursor-pointer transition-all ${
+                        selectedScrapReason === code.id
+                          ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-semibold ring-2 ring-red-500/60'
+                          : 'bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)]'
+                      }`}
+                    >
+                      {isAr ? code.labelAr : isEn ? code.labelEn : code.labelFr}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '00'].map((digit) => (
                 <button
+                  key={digit}
                   type="button"
                   data-no-liquid="true"
                   data-sq="ctl"
                   data-sq-border="none"
-                  onClick={() => setIsFinishModalOpen(false)}
-                  className="flex-1 py-4 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)] font-semibold t-label transition-colors cursor-pointer"
+                  onClick={() => handleNumpadPress(digit)}
+                  className={`h-14 tabular-nums t-dialog font-semibold flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
+                    digit === 'C'
+                      ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-950/80'
+                      : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)]'
+                  }`}
                 >
-                  {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+                  {digit}
                 </button>
-                <div className="sq-elev-card flex-2">
-                  <button
-                    type="button"
-                    data-no-liquid="true"
-                    data-sq="ctl"
-                    data-sq-border="none"
-                    onClick={handleConfirmFinish}
-                    className="w-full py-4 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold t-label cursor-pointer transition-all"
-                  >
-                    {isAr
-                      ? 'تأكيد التسجيل وتحديث أمر التصنيع'
-                      : isEn
-                      ? 'Confirm Output Declaration'
-                      : 'Valider la Déclaration'}
-                  </button>
-                </div>
-              </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center gap-3">
+            <button
+              type="button"
+              data-no-liquid="true"
+              data-sq="ctl"
+              data-sq-border="none"
+              onClick={() => setIsFinishModalOpen(false)}
+              className="flex-1 py-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)] font-semibold t-label transition-colors cursor-pointer"
+            >
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </button>
+            <div className="sq-elev-card flex-2">
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl"
+                data-sq-border="none"
+                onClick={handleConfirmFinish}
+                className="w-full py-3.5 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold t-label cursor-pointer transition-all"
+              >
+                {isAr
+                  ? 'تأكيد التسجيل وتحديث أمر التصنيع'
+                  : isEn
+                  ? 'Confirm Output Declaration'
+                  : 'Valider la Déclaration'}
+              </button>
+            </div>
+          </div>
         </div>
       </KineticModalShell>
       <KineticSlideOverInspector<ManufacturingOrder>

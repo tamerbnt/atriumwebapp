@@ -2116,24 +2116,25 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         ariaLabel={t('free_deliv_btn_new', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_deliv_btn_new', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsAddDeliverableModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('free_clients_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateDeliverable} className="space-y-4 t-cap">
+          <form id="free-add-deliverable-form" onSubmit={handleCreateDeliverable} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <LabelSelect
               field="TargetProject"
               label={`${t('free_deliv_field_project', language)} *`}
@@ -2169,7 +2170,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
               width="100%"
               corner={12}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelInput
                 id="deliverable-estimated-hours"
                 field="DeliverableEstHours"
@@ -2196,15 +2197,15 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 corner={12}
               />
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAddDeliverableModalOpen(false)}>
-                {t('free_clients_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('free_deliv_btn_new', language)}
-              </Button>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAddDeliverableModalOpen(false)}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-add-deliverable-form" tone="accent" size={40}>
+              {t('free_deliv_btn_new', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2218,24 +2219,25 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         ariaLabel={t('free_deliv_field_project', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_deliv_field_project', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsAddProjectModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('free_clients_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateProject} className="space-y-4 t-cap">
+          <form id="free-add-project-form" onSubmit={handleCreateProject} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelSelect
                 field="NewProjClient"
@@ -2293,7 +2295,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
               width="100%"
               corner={12}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelSelect
                 field="NewProjCurrency"
                 label={t('free_clients_currency', language)}
@@ -2353,15 +2355,15 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
               height={40}
               corner={12}
             />
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAddProjectModalOpen(false)}>
-                {t('free_clients_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('free_deliv_field_project', language)}
-              </Button>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAddProjectModalOpen(false)}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-add-project-form" tone="accent" size={40}>
+              {t('free_deliv_field_project', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2376,24 +2378,25 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       >
         {retainedDeliverableToEdit && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_deliv_edit', language)}
               </h3>
               <button
                 type="button"
                 onClick={() => setDeliverableToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+                aria-label={t('common_cancel', language)}
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleEditDeliverableSubmit} className="space-y-4 t-cap">
+            <form id="free-edit-deliverable-form" onSubmit={handleEditDeliverableSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
               <LabelInput
                 id="edit-deliverable-title"
                 field="EditDeliverableTitle"
@@ -2418,7 +2421,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 width="100%"
                 corner={12}
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
                 <LabelInput
                   id="edit-deliverable-estimated-hours"
                   field="EditDeliverableEstHours"
@@ -2452,15 +2455,15 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                   corner={12}
                 />
               </div>
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <Button type="button" tone="soft" size={40} onClick={() => setDeliverableToEdit(null)}>
-                  {t('common_cancel', language)}
-                </Button>
-                <Button type="submit" tone="accent" size={40}>
-                  {t('common_save', language)}
-                </Button>
-              </div>
             </form>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+              <Button type="button" tone="soft" size={40} onClick={() => setDeliverableToEdit(null)}>
+                {t('common_cancel', language)}
+              </Button>
+              <Button type="submit" form="free-edit-deliverable-form" tone="accent" size={40}>
+                {t('common_save', language)}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -2477,11 +2480,12 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       >
         {retainedDeliverableToDelete && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center gap-3 text-rose-600 dark:text-rose-400 shrink-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -2489,18 +2493,20 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
               >
                 <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_deliv_delete', language)}
               </h3>
             </div>
-            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
-              {isAr
-                ? `هل أنت متأكد من حذف التسليمة "${retainedDeliverableToDelete.title}"؟`
-                : isFr
-                ? `Supprimer définitivement le livrable "${retainedDeliverableToDelete.title}" ?`
-                : `Permanently remove deliverable "${retainedDeliverableToDelete.title}"?`}
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
+                {isAr
+                  ? `هل أنت متأكد من حذف التسليمة "${retainedDeliverableToDelete.title}"؟`
+                  : isFr
+                  ? `Supprimer définitivement le livrable "${retainedDeliverableToDelete.title}" ?`
+                  : `Permanently remove deliverable "${retainedDeliverableToDelete.title}"?`}
+              </p>
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
               <Button type="button" tone="soft" size={40} onClick={() => setDeliverableToDelete(null)}>
                 {t('common_cancel', language)}
               </Button>
@@ -2539,11 +2545,12 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       >
         {retainedProjectToDelete && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center gap-3 text-rose-600 dark:text-rose-400 shrink-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -2551,18 +2558,20 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
               >
                 <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isAr ? 'حذف المشروع' : isFr ? 'Supprimer le Projet' : 'Delete Project'}
               </h3>
             </div>
-            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
-              {isAr
-                ? `هل أنت متأكد من حذف مشروع "${retainedProjectToDelete.title}" وكافة تسليماته؟`
-                : isFr
-                ? `Supprimer le projet "${retainedProjectToDelete.title}" et tous ses livrables ?`
-                : `Delete project "${retainedProjectToDelete.title}" and all associated deliverables?`}
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
+                {isAr
+                  ? `هل أنت متأكد من حذف مشروع "${retainedProjectToDelete.title}" وكافة تسليماته؟`
+                  : isFr
+                  ? `Supprimer le projet "${retainedProjectToDelete.title}" et tous ses livrables ?`
+                  : `Delete project "${retainedProjectToDelete.title}" and all associated deliverables?`}
+              </p>
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
               <Button type="button" tone="soft" size={40} onClick={() => setProjectToDelete(null)}>
                 {t('common_cancel', language)}
               </Button>
@@ -2594,24 +2603,25 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         ariaLabel={t('free_depth_tr_new', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_depth_tr_new', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsNewTranslationOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('common_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveTranslationSubmit} className="space-y-4 t-cap">
+          <form id="free-new-translation-form" onSubmit={handleSaveTranslationSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <LabelSelect
               field="TrClient"
               label={t('free_invoice_client', language)}
@@ -2672,7 +2682,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 corner={12}
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelSelect
                 field="TrUnit"
                 label={t('free_depth_tr_pricing_unit', language)}
@@ -2753,15 +2763,15 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 {trQuotePreview.totalAmount.toLocaleString()} {trCurrency}
               </strong>
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsNewTranslationOpen(false)}>
-                {t('common_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('free_depth_tr_new', language)}
-              </Button>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsNewTranslationOpen(false)}>
+              {t('common_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-new-translation-form" tone="accent" size={40}>
+              {t('free_depth_tr_new', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2775,35 +2785,36 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         ariaLabel={t('free_depth_ph_new', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_depth_ph_new', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsNewShootOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('common_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          {phOverlapCheck.hasConflict && (
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
-              <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
-              <span>
-                {t('free_depth_ph_overlap_err', language)}
-                {phOverlapCheck.conflictingShoot
-                  ? `: ${phOverlapCheck.conflictingShoot.shootTitle} (${phOverlapCheck.conflictingShoot.startTime}–${phOverlapCheck.conflictingShoot.endTime})`
-                  : ''}
-              </span>
-            </div>
-          )}
-          <form onSubmit={handleSavePhotoShootSubmit} className="space-y-4 t-cap">
+          <form id="free-new-shoot-form" onSubmit={handleSavePhotoShootSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
+            {phOverlapCheck.hasConflict && (
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
+                <ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
+                <span>
+                  {t('free_depth_ph_overlap_err', language)}
+                  {phOverlapCheck.conflictingShoot
+                    ? `: ${phOverlapCheck.conflictingShoot.shootTitle} (${phOverlapCheck.conflictingShoot.startTime}–${phOverlapCheck.conflictingShoot.endTime})`
+                    : ''}
+                </span>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelSelect
                 field="PhClient"
@@ -2864,7 +2875,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 corner={12}
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelInput
                 field="PhPackage"
                 label={t('free_depth_ph_package', language)}
@@ -2920,20 +2931,21 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 corner={12}
               />
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsNewShootOpen(false)}>
-                {t('common_cancel', language)}
-              </Button>
-              <Button
-                type="submit"
-                tone="accent"
-                size={40}
-                disabled={phOverlapCheck.hasConflict}
-              >
-                {t('free_depth_ph_new', language)}
-              </Button>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsNewShootOpen(false)}>
+              {t('common_cancel', language)}
+            </Button>
+            <Button
+              type="submit"
+              form="free-new-shoot-form"
+              tone="accent"
+              size={40}
+              disabled={phOverlapCheck.hasConflict}
+            >
+              {t('free_depth_ph_new', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </div>

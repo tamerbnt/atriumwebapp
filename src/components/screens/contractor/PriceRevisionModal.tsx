@@ -79,79 +79,17 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 	return (
 <KineticModalShell isOpen={isOpen && Boolean(rawProject)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto">
 {project && (
-<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible">
-<div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-<div className="flex items-center gap-2">
+<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="printable-document print-format-a4 bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
+<div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+<div className="flex items-center gap-2.5 min-w-0">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<div>
-<h2 className="t-card font-semibold text-[var(--ink)]">
+<h2 className="t-dialog font-semibold text-[var(--ink)] truncate">
 {isAr ? "حاسبة مراجعة الأسعار التعاقدية (CCAG المادة 54)" : "Calculateur de Révision des Prix (CCAG Art. 54)"}
 </h2>
 </div>
+<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
-</div>
-<div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] space-y-1">
-<div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Info size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-<span>Formule Paramétrique Réglementaire Algérienne</span>
-</div>
-<p className="t-cap text-[var(--muted)] tabular-nums">P = P0 × [a + b × (S / S0) + c × (M / M0)]</p>
-<p className="t-cap text-[var(--muted)]">
-Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du Ministère des Travaux Publics.
-</p>
-</div>
-<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
-<span className="t-small font-semibold text-[var(--ink)] block">Main d'Œuvre & Salaires (S)</span>
-<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-<LabelInput field="baseLaborS0" width="100%" height={40} corner={12} label="Indice Base S0" type="number" value={baseLaborS0} onChange={setBaseLaborS0} />
-<LabelInput field="currentLaborS" width="100%" height={40} corner={12} label="Indice Actuel S" type="number" value={currentLaborS} onChange={setCurrentLaborS} />
-</div>
-<div className="flex justify-between items-center t-cap text-[var(--muted)] pt-1">
-<span>Ratio S / S0:</span>
-<span className="tabular-nums font-semibold text-[var(--ink)]">
-{calculation.laborRatio}
-{" (+"}
-{Math.round((calculation.laborRatio - 1) * 100)}
-%)
-</span>
-</div>
-</div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
-<span className="t-small font-semibold text-[var(--ink)] block">Matériaux & Carburant (M)</span>
-<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-<LabelInput field="baseMaterialM0" width="100%" height={40} corner={12} label="Indice Base M0" type="number" value={baseMaterialM0} onChange={setBaseMaterialM0} />
-<LabelInput field="currentMaterialM" width="100%" height={40} corner={12} label="Indice Actuel M" type="number" value={currentMaterialM} onChange={setCurrentMaterialM} />
-</div>
-<div className="flex justify-between items-center t-cap text-[var(--muted)] pt-1">
-<span>Ratio M / M0:</span>
-<span className="tabular-nums font-semibold text-[var(--ink)]">
-{calculation.materialRatio}
-{" (+"}
-{Math.round((calculation.materialRatio - 1) * 100)}
-%)
-</span>
-</div>
-</div>
-</div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2">
-<div className="flex justify-between items-center t-cap">
-<span className="font-semibold text-[var(--ink)]">Pondération Contractuelle du Marché</span>
-<span className="t-cap text-[var(--muted)] tabular-nums">
-{"Total = "}
-{(parseFloat(coeffA) + parseFloat(coeffB) + parseFloat(coeffC)).toFixed(2)}
-</span>
-</div>
-<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-<LabelInput field="coeffA" width="100%" height={40} corner={12} label="Marge Fixe (a)" type="number" value={coeffA} onChange={setCoeffA} />
-<LabelInput field="coeffB" width="100%" height={40} corner={12} label="Part M.O. (b)" type="number" value={coeffB} onChange={setCoeffB} />
-<LabelInput field="coeffC" width="100%" height={40} corner={12} label="Part Matériaux (c)" type="number" value={coeffC} onChange={setCoeffC} />
-</div>
-</div>
-<div>
-<LabelInput field="contractBaseAmount" width="100%" height={40} corner={12} label="Montant Initial des Travaux HT (DZD)" type="number" value={contractBaseAmount} onChange={setContractBaseAmount} />
-</div>
+<div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5 print:overflow-visible">
 <div className="sq-elev-card">
 <div data-sq="card" data-sq-border="solid" data-surface="dark" className="p-4 bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] space-y-3">
 <div className="flex items-center justify-between">
@@ -184,10 +122,59 @@ Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du
 </div>
 </div>
 </div>
-<div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+</div>
+<div className="flex items-start gap-2.5 t-cap text-[var(--muted)]">
+<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] mt-0.5"><Info size={18} strokeWidth={1.8} aria-hidden="true" /></span>
+<div>
+<div className="font-semibold text-[var(--ink)] tabular-nums">P = P0 × [a + b × (S / S0) + c × (M / M0)]</div>
+<p>Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du Ministère des Travaux Publics.</p>
+</div>
+</div>
+<div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-5">
+<div className="space-y-2.5">
+<div className="flex justify-between items-center">
+<span className="t-small font-semibold text-[var(--brand-text)]">Main d'Œuvre (S)</span>
+<span className="t-cap tabular-nums font-semibold text-[var(--ink)]">
+S/S0: {calculation.laborRatio} (+{Math.round((calculation.laborRatio - 1) * 100)}%)
+</span>
+</div>
+<div className="grid grid-cols-2 gap-2.5">
+<LabelInput field="baseLaborS0" width="100%" height={40} corner={12} label="Indice Base S0" type="number" value={baseLaborS0} onChange={setBaseLaborS0} />
+<LabelInput field="currentLaborS" width="100%" height={40} corner={12} label="Indice Actuel S" type="number" value={currentLaborS} onChange={setCurrentLaborS} />
+</div>
+</div>
+<div className="space-y-2.5">
+<div className="flex justify-between items-center">
+<span className="t-small font-semibold text-[var(--brand-text)]">Matériaux (M)</span>
+<span className="t-cap tabular-nums font-semibold text-[var(--ink)]">
+M/M0: {calculation.materialRatio} (+{Math.round((calculation.materialRatio - 1) * 100)}%)
+</span>
+</div>
+<div className="grid grid-cols-2 gap-2.5">
+<LabelInput field="baseMaterialM0" width="100%" height={40} corner={12} label="Indice Base M0" type="number" value={baseMaterialM0} onChange={setBaseMaterialM0} />
+<LabelInput field="currentMaterialM" width="100%" height={40} corner={12} label="Indice Actuel M" type="number" value={currentMaterialM} onChange={setCurrentMaterialM} />
+</div>
+</div>
+</div>
+<div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+<div className="flex justify-between items-center t-cap">
+<span className="t-small font-semibold text-[var(--ink)]">Pondération Contractuelle du Marché</span>
+<span className="t-cap text-[var(--muted)] tabular-nums">
+{"Total = "}
+{(parseFloat(coeffA) + parseFloat(coeffB) + parseFloat(coeffC)).toFixed(2)}
+</span>
+</div>
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+<LabelInput field="coeffA" width="100%" height={40} corner={12} label="Marge Fixe (a)" type="number" value={coeffA} onChange={setCoeffA} />
+<LabelInput field="coeffB" width="100%" height={40} corner={12} label="Part M.O. (b)" type="number" value={coeffB} onChange={setCoeffB} />
+<LabelInput field="coeffC" width="100%" height={40} corner={12} label="Part Matériaux (c)" type="number" value={coeffC} onChange={setCoeffC} />
+</div>
+<LabelInput field="contractBaseAmount" width="100%" height={40} corner={12} label="Montant Initial des Travaux HT (DZD)" type="number" value={contractBaseAmount} onChange={setContractBaseAmount} />
+</div>
+</div>
+<div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إغلاق" : "Fermer"}</Button>
 <Button tone="accent" size={40} onClick={handlePrintNote} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة مذكرة المراجعة" : "Imprimer Note CCAG"}</Button>
-</div>
 </div>
 </div>
 )}

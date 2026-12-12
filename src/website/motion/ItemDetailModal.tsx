@@ -474,6 +474,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   return (
     <div
       id="itemDetailModalOverlay"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`ov ${open ? 'open' : ''}`}
       role="dialog"
       aria-modal="true"

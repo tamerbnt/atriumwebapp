@@ -75,7 +75,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
       title={t('voucher_title', language)}
       maxWidth="md"
     >
-      <div className="flex flex-col gap-[var(--s5)]">
+      <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--s5)]">
         {/* Active Entitlement Status */}
         <div className="sq-elev-card">
           <div data-sq="card" className="p-[var(--s4)] bg-[var(--pod)] flex items-center justify-between gap-[var(--s3)]">

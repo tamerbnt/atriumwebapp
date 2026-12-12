@@ -280,6 +280,7 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
         ariaLabel={L('Record Negotiator Commission', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"

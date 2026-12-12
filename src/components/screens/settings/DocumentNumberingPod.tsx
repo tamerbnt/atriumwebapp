@@ -425,7 +425,7 @@ export const DocumentNumberingPod: React.FC = () => {
                             <span>{cadenceLabel(series.resetCadence)}</span>
                           </div>
 
-                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 rtl:rotate-180" /></span>
                         </div>
                       </button>
                     );
@@ -452,7 +452,7 @@ export const DocumentNumberingPod: React.FC = () => {
         }
       >
         {editingSeries && (
-          <form onSubmit={handleSaveSeries} className="flex flex-col gap-4">
+          <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSaveSeries} className="flex flex-col gap-4">
             <div className="p-3.5 rounded-[12px] bg-[var(--panel)] border border-[var(--line)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -539,7 +539,7 @@ export const DocumentNumberingPod: React.FC = () => {
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
               <AtriumButton type="button" variant="secondary" size="sm" onClick={() => setEditingSeries(null)}>
                 {L('Cancel', 'Annuler', 'إلغاء')}
               </AtriumButton>

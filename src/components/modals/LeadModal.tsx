@@ -79,7 +79,7 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
       title={t('reg_add_lead', language)}
       maxWidth="md"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4)]">
+      <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4)]">
         <div className="space-y-[var(--s3)]">
           <LabelInput
             field="Prospect Name"

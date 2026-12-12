@@ -245,7 +245,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
       scrimClassName="bg-black/60"
       ariaLabel={propertyToEdit ? 'Modifier le Bien & Passeport Foncier' : 'Nouveau Bien Immobilier & Passeport Cadastral'}
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
+      <div dir={language === 'ar' ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
         <div className="shrink-0 px-6 md:px-8 pt-6 pb-3 border-b border-[var(--atr-divider)] flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -342,7 +342,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                     <span className="t-cap tabular-nums text-[var(--brand-text)]">({titleStrength.score}/100)</span>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <span className="t-small font-semibold text-emerald-600 dark:text-emerald-400">
                     {isEligibleBankMortgage ? '✓ Éligible Crédit Bancaire' : '✗ Vente Comptant Uniquement'}
                   </span>

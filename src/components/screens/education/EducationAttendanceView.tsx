@@ -1402,11 +1402,12 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         scrimClassName="bg-black/50"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
         >
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_grade_modal_title')}
               </h2>
@@ -1419,7 +1420,11 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
               </button>
             </div>
 
-            <form onSubmit={handleRecordGrade} className="space-y-4 pt-4 t-cap">
+            <form
+              id="edu-grade-form"
+              onSubmit={handleRecordGrade}
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+            >
               <LabelSelect
                 field="Student"
                 label={t('edu_grade_student')}
@@ -1483,17 +1488,17 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                 width="100%"
                 corner={12}
               />
-
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
-                <Button tone="soft" size={40} type="button" onClick={() => setIsGradeModalOpen(false)}>
-                  {t('common_cancel')}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {t('edu_grade_save')}
-                </Button>
-              </div>
             </form>
+
+            <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button tone="soft" size={40} type="button" onClick={() => setIsGradeModalOpen(false)}>
+                {t('common_cancel')}
+              </Button>
+              <Button tone="accent" size={40} type="submit" form="edu-grade-form">
+                {t('edu_grade_save')}
+              </Button>
             </div>
+        </div>
       </KineticModalShell>
 
       <RollCallModal

@@ -1126,7 +1126,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
         scrimClassName="bg-black/60"
         ariaLabel={isAr ? 'مراجعة / تعديل الإيجار' : isEn ? 'Rent Indexation' : 'Révision / Indexation du Loyer'}
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+        <div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'مراجعة / تعديل الإيجار' : isEn ? 'Rent Indexation' : 'Révision / Indexation du Loyer'}
@@ -1194,7 +1194,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
         scrimClassName="bg-black/60"
         ariaLabel={isAr ? 'تحصيل دفعة إيجار متبقية' : isEn ? 'Collect Partial Rent Balance' : 'Encaisser Reliquat de Loyer'}
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+        <div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'تحصيل دفعة إيجار متبقية' : isEn ? 'Collect Partial Rent Balance' : 'Encaisser Reliquat de Loyer'}

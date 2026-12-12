@@ -1450,12 +1450,13 @@ export const FreelanceClientsView: React.FC = () => {
         }
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {clientToEdit
                 ? t('free_clients_modal_title_edit', language)
                 : t('free_clients_modal_title_add', language)}
@@ -1463,14 +1464,14 @@ export const FreelanceClientsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsAddModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close modal"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('free_clients_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
-          <form onSubmit={handleSubmitClient} className="space-y-4 t-cap">
+          <form id="free-client-form" onSubmit={handleSubmitClient} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="ClientName"
@@ -1521,7 +1522,7 @@ export const FreelanceClientsView: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelSelect
                 field="Currency"
                 label={t('free_clients_currency', language)}
@@ -1615,28 +1616,30 @@ export const FreelanceClientsView: React.FC = () => {
               </div>
             )}
 
-            <LabelTextarea
-              field="ClientNotes"
-              label={t('free_clients_notes', language)}
-              rows={2}
-              value={formData.notes}
-              onChange={(v) => setFormData({ ...formData, notes: v })}
-              placeholder={t('free_clients_notes_ph', language)}
-              width="100%"
-              corner={12}
-            />
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAddModalOpen(false)}>
-                {t('free_clients_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {clientToEdit
-                  ? t('free_clients_save_changes', language)
-                  : t('free_clients_create_btn', language)}
-              </Button>
+            <div className="pt-3 border-t border-[var(--atr-divider)]">
+              <LabelTextarea
+                field="ClientNotes"
+                label={t('free_clients_notes', language)}
+                rows={2}
+                value={formData.notes}
+                onChange={(v) => setFormData({ ...formData, notes: v })}
+                placeholder={t('free_clients_notes_ph', language)}
+                width="100%"
+                corner={12}
+              />
             </div>
           </form>
+
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAddModalOpen(false)}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-client-form" tone="accent" size={40}>
+              {clientToEdit
+                ? t('free_clients_save_changes', language)
+                : t('free_clients_create_btn', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1655,11 +1658,12 @@ export const FreelanceClientsView: React.FC = () => {
       >
         {retainedClientToDelete && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center gap-3 text-rose-600 dark:text-rose-400 shrink-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -1667,41 +1671,43 @@ export const FreelanceClientsView: React.FC = () => {
               >
                 <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_clients_delete', language)}
               </h3>
             </div>
 
-            <p className="t-cap text-[var(--atr-ink-2)]">
-              {t('free_clients_delete_confirm', language)}{' '}
-              <strong className="text-[var(--ink)] font-semibold">
-                {retainedClientToDelete.name}
-              </strong>{' '}
-              ({retainedClientToDelete.company || t('free_clients_private_badge', language)})?
-            </p>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              <p className="t-cap text-[var(--atr-ink-2)]">
+                {t('free_clients_delete_confirm', language)}{' '}
+                <strong className="text-[var(--ink)] font-semibold">
+                  {retainedClientToDelete.name}
+                </strong>{' '}
+                ({retainedClientToDelete.company || t('free_clients_private_badge', language)})?
+              </p>
 
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="flex items-start justify-between gap-3 p-3 bg-[var(--panel)] t-cap text-[var(--atr-ink-2)]"
-            >
-              <div>
-                <span className="font-semibold block text-[var(--ink)]">
-                  {t('free_clients_cascade_delete', language)}
-                </span>
-                <span className="t-cap text-[var(--muted)] block mt-0.5">
-                  {t('free_clients_cascade_desc', language)}
-                </span>
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="flex items-start justify-between gap-3 p-3 bg-[var(--panel)] t-cap text-[var(--atr-ink-2)]"
+              >
+                <div>
+                  <span className="font-semibold block text-[var(--ink)]">
+                    {t('free_clients_cascade_delete', language)}
+                  </span>
+                  <span className="t-cap text-[var(--muted)] block mt-0.5">
+                    {t('free_clients_cascade_desc', language)}
+                  </span>
+                </div>
+                <LiveSwitch
+                  checked={deleteCascade}
+                  onCheckedChange={setDeleteCascade}
+                  aria-label={t('free_clients_cascade_delete', language)}
+                  className="shrink-0 mt-0.5"
+                />
               </div>
-              <LiveSwitch
-                checked={deleteCascade}
-                onCheckedChange={setDeleteCascade}
-                aria-label={t('free_clients_cascade_delete', language)}
-                className="shrink-0 mt-0.5"
-              />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
               <Button
                 type="button"
                 tone="soft"

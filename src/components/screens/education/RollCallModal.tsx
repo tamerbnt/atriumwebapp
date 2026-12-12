@@ -40,7 +40,8 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
   cohortId: propCohortId,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isAr = language === 'ar';
   const { eduCohorts, eduSessions, eduStudents, eduEnrollments, eduAttendance } = useAtriumSelector(
     (s) => ({
       eduCohorts: selectCurrentEduCohortsFromState(s),
@@ -189,12 +190,13 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
   return (
     <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-2xl" zIndexClass="z-[9990]">
       <div
+        dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
         className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)]">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)]">
           <h2 className="t-card font-semibold text-[var(--ink)]">
             {t('edu_roll_call_title')}
           </h2>
@@ -208,7 +210,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
         </div>
 
         {/* Filters & Tally */}
-        <div className="px-6 py-3 border-b border-[var(--atr-divider)] bg-[var(--card)] flex flex-wrap items-center justify-between gap-3 t-cap">
+        <div className="shrink-0 px-6 py-3 border-b border-[var(--atr-divider)] bg-[var(--card)] flex flex-wrap items-center justify-between gap-3 t-cap">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 min-w-[260px]">
             <LabelSelect
               field="Cohort"
@@ -327,7 +329,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
           </div>
 
           {/* Action Footer */}
-          <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5 bg-[var(--atr-pop)]">
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5 bg-[var(--atr-pop)]">
             <Button
               tone="soft"
               size={40}

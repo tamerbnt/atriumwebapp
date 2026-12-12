@@ -612,7 +612,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       title={isEditing ? t('apt_modal_title_edit', language) : t('apt_modal_title_new', language)}
       maxWidth="lg"
     >
-      <div className="flex flex-col gap-[var(--s4,16px)]">
+      <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--s4,16px)]">
         {actionSuccessMessage && (
           <div
             data-sq="card"
@@ -826,7 +826,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <div className="t-small tabular-nums space-x-3">
+              <div className="t-small tabular-nums flex flex-wrap items-center gap-3">
                 <span>
                   {isEn ? 'Net Payable:' : 'Net à encaisser :'}{' '}
                   <strong className="text-[var(--brand-text)]">

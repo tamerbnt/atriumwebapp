@@ -110,7 +110,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 <>
 <KineticModalShell isOpen={isOpen && Boolean(rawDgp)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
 {dgp && (
-<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[94vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
+<div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[94vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
 <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
 <div className="flex items-center gap-2.5 min-w-0">
 <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>

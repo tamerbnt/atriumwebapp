@@ -1922,21 +1922,22 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         scrimClassName="bg-black/45"
       >
         <div
+          dir={language === 'ar' ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           data-testid="members-autorenew-modal"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[88vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[88vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+          <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
+                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
               >
-                <BellRing size={20} strokeWidth={1.8} aria-hidden="true" />
+                <BellRing size={18} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {language === 'ar'
                   ? 'التجديد التلقائي وتذكيرات الانتهاء'
                   : language === 'fr'
@@ -1948,48 +1949,50 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               type="button"
               onClick={() => setIsAutoRenewModalOpen(false)}
               aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
-          {autoRenewalCandidates.length > 0 ? (
-            <div className="divide-y divide-[var(--atr-divider)] rounded-xl border border-[var(--atr-divider)] max-h-56 overflow-y-auto">
-              {autoRenewalCandidates.map((c) => (
-                <div
-                  key={c.member.id}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[var(--ink)] truncate">
-                      {c.member.fullName}
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            {autoRenewalCandidates.length > 0 ? (
+              <div className="divide-y divide-[var(--atr-divider)] rounded-xl border border-[var(--atr-divider)]">
+                {autoRenewalCandidates.map((c) => (
+                  <div
+                    key={c.member.id}
+                    className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--ink)] truncate">
+                        {c.member.fullName}
+                      </div>
+                      <div className="text-[var(--muted)] truncate">
+                        {c.plan.name} → {c.nextExpirationDate}
+                      </div>
                     </div>
-                    <div className="text-[var(--muted)] truncate">
-                      {c.plan.name} → {c.nextExpirationDate}
-                    </div>
+                    <span className="font-semibold tabular-nums text-[var(--ok-fg)] shrink-0">
+                      {formatMoney(centimesToDzd(c.renewalAmountCentimes), currency)}
+                    </span>
                   </div>
-                  <span className="font-semibold tabular-nums text-[var(--ok-fg)] shrink-0">
-                    {formatMoney(centimesToDzd(c.renewalAmountCentimes), currency)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="bg-[var(--panel)] p-4 t-small text-[var(--muted)]"
-            >
-              {language === 'ar'
-                ? 'لا توجد اشتراكات مفعّلة للتجديد التلقائي مستحقة خلال 7 أيام.'
-                : language === 'fr'
-                ? 'Aucun abonnement avec renouvellement automatique n’arrive à échéance sous 7 jours.'
-                : 'No auto-renew enabled memberships are due within the next 7 days.'}
-            </div>
-          )}
+                ))}
+              </div>
+            ) : (
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="bg-[var(--panel)] p-4 t-small text-[var(--muted)]"
+              >
+                {language === 'ar'
+                  ? 'لا توجد اشتراكات مفعّلة للتجديد التلقائي مستحقة خلال 7 أيام.'
+                  : language === 'fr'
+                  ? 'Aucun abonnement avec renouvellement automatique n’arrive à échéance sous 7 jours.'
+                  : 'No auto-renew enabled memberships are due within the next 7 days.'}
+              </div>
+            )}
+          </div>
 
-          <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="shrink-0 flex flex-wrap justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
             <Button
               type="button"
               tone="soft"
@@ -2014,7 +2017,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 });
               }}
             >
-              <BellRing size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+              <BellRing size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
               {language === 'ar'
                 ? 'إرسال تذكيرات الانتهاء'
                 : language === 'fr'
@@ -2047,7 +2050,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                 setIsAutoRenewModalOpen(false);
               }}
             >
-              <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+              <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
               {language === 'ar'
                 ? 'تنفيذ التجديد التلقائي'
                 : language === 'fr'
@@ -2076,95 +2079,97 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               dir={language === 'ar' ? 'rtl' : 'ltr'}
               data-sq="panel"
               data-sq-border="solid"
-              className="w-full bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4"
+              className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)] max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <h3 className="t-card font-semibold">
                   {language === 'ar' ? 'تجديد الاشتراك' : language === 'en' ? 'Renew Subscription' : 'Renouveler l’abonnement'}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setRenewTargetMember(null)}
-                  className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1.5 t-cap">
-                <div className="flex justify-between font-semibold">
-                  <span>{renewTargetMember.fullName}</span>
-                  <span>{renewPlanMatch?.name || renewTargetMember.membershipPlanName || '—'}</span>
-                </div>
-                <div className="flex justify-between tabular-nums text-[var(--muted)]">
-                  <span>{language === 'ar' ? 'سعر الباقة' : language === 'en' ? 'Plan Rate' : 'Tarif formule'}</span>
-                  <span className="font-semibold text-[var(--ink)]">{formatMoney(grossPlanDzd)}</span>
-                </div>
-                {renewPromoDiscountDzd > 0 && (
-                  <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
-                    <span>{language === 'ar' ? 'تخفيض العرض' : language === 'en' ? 'Promotion Discount' : 'Remise Promotion'}</span>
-                    <span>-{formatMoney(renewPromoDiscountDzd)}</span>
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                <div data-sq="card" data-sq-border="none" className="p-3.5 bg-[var(--panel)] space-y-1.5 t-cap">
+                  <div className="flex justify-between font-semibold">
+                    <span>{renewTargetMember.fullName}</span>
+                    <span>{renewPlanMatch?.name || renewTargetMember.membershipPlanName || '—'}</span>
                   </div>
-                )}
-                {renewRewardsDraft.totalDiscountDzd > 0 && (
-                  <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
-                    <span>{language === 'ar' ? 'خصم المكافآت' : language === 'en' ? 'Rewards / Avoir' : 'Fidélité / Avoir'}</span>
-                    <span>-{formatMoney(renewRewardsDraft.totalDiscountDzd)}</span>
+                  <div className="flex justify-between tabular-nums text-[var(--muted)]">
+                    <span>{language === 'ar' ? 'سعر الباقة' : language === 'en' ? 'Plan Rate' : 'Tarif formule'}</span>
+                    <span className="font-semibold text-[var(--ink)]">{formatMoney(grossPlanDzd)}</span>
                   </div>
-                )}
-                <div className="flex justify-between pt-1.5 border-t border-[var(--atr-divider)] font-semibold tabular-nums">
-                  <span>{language === 'ar' ? 'الصافي للدفع' : language === 'en' ? 'Net Payable' : 'Net à payer'}</span>
-                  <span className="text-[var(--brand-text)]">{formatMoney(netRenewalDzd)}</span>
+                  {renewPromoDiscountDzd > 0 && (
+                    <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
+                      <span>{language === 'ar' ? 'تخفيض العرض' : language === 'en' ? 'Promotion Discount' : 'Remise Promotion'}</span>
+                      <span>-{formatMoney(renewPromoDiscountDzd)}</span>
+                    </div>
+                  )}
+                  {renewRewardsDraft.totalDiscountDzd > 0 && (
+                    <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
+                      <span>{language === 'ar' ? 'خصم المكافآت' : language === 'en' ? 'Rewards / Avoir' : 'Fidélité / Avoir'}</span>
+                      <span>-{formatMoney(renewRewardsDraft.totalDiscountDzd)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-1.5 border-t border-[var(--atr-divider)] font-semibold tabular-nums">
+                    <span>{language === 'ar' ? 'الصافي للدفع' : language === 'en' ? 'Net Payable' : 'Net à payer'}</span>
+                    <span className="text-[var(--brand-text)]">{formatMoney(netRenewalDzd)}</span>
+                  </div>
                 </div>
+
+                <CheckoutPromotionsWidget
+                  branchId={currentBranch?.id}
+                  partyId={linkedPartyId}
+                  customerName={renewTargetMember.fullName}
+                  subtotalHtDzd={grossPlanDzd}
+                  tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
+                  formuleIds={renewFormuleIds}
+                  manualCode={renewPromoCode}
+                  onManualCodeChange={setRenewPromoCode}
+                  evaluation={renewPromoEval}
+                  compact
+                />
+
+                <CheckoutRewardsWidget
+                  partyId={linkedPartyId}
+                  phone={renewTargetMember.phoneNumber}
+                  grossPayableDzd={grossAfterPromo}
+                  value={renewRewardsDraft}
+                  onChange={setRenewRewardsDraft}
+                  compact
+                />
+
+                {netRenewalDzd > 0 && (
+                  <label className="flex flex-col gap-1 t-cap pt-2 border-t border-[var(--atr-divider)]">
+                    <span className="text-[var(--muted)] font-semibold">
+                      {language === 'ar' ? 'طريقة الدفع' : language === 'en' ? 'Payment Method' : 'Mode de règlement'}
+                    </span>
+                    <select
+                      value={renewPaymentMethod}
+                      onChange={(e) => setRenewPaymentMethod(e.target.value)}
+                      className="h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--line)] text-[var(--ink)]"
+                    >
+                      <option value="cash">{language === 'ar' ? 'نقداً' : language === 'en' ? 'Cash' : 'Espèces'}</option>
+                      <option value="baridimob">BaridiMob</option>
+                      <option value="cib">CIB / Edahabia</option>
+                      <option value="bank_transfer">{language === 'ar' ? 'تحويل بنكي' : language === 'en' ? 'Bank Transfer' : 'Virement'}</option>
+                    </select>
+                  </label>
+                )}
               </div>
 
-              <CheckoutPromotionsWidget
-                branchId={currentBranch?.id}
-                partyId={linkedPartyId}
-                customerName={renewTargetMember.fullName}
-                subtotalHtDzd={grossPlanDzd}
-                tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
-                formuleIds={renewFormuleIds}
-                manualCode={renewPromoCode}
-                onManualCodeChange={setRenewPromoCode}
-                evaluation={renewPromoEval}
-                compact
-              />
-
-              <CheckoutRewardsWidget
-                partyId={linkedPartyId}
-                phone={renewTargetMember.phoneNumber}
-                grossPayableDzd={grossAfterPromo}
-                value={renewRewardsDraft}
-                onChange={setRenewRewardsDraft}
-                compact
-              />
-
-              {netRenewalDzd > 0 && (
-                <label className="flex flex-col gap-1 t-cap">
-                  <span className="text-[var(--muted)] font-semibold">
-                    {language === 'ar' ? 'طريقة الدفع' : language === 'en' ? 'Payment Method' : 'Mode de règlement'}
-                  </span>
-                  <select
-                    value={renewPaymentMethod}
-                    onChange={(e) => setRenewPaymentMethod(e.target.value)}
-                    className="h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--line)] text-[var(--ink)]"
-                  >
-                    <option value="cash">{language === 'ar' ? 'نقداً' : language === 'en' ? 'Cash' : 'Espèces'}</option>
-                    <option value="baridimob">BaridiMob</option>
-                    <option value="cib">CIB / Edahabia</option>
-                    <option value="bank_transfer">{language === 'ar' ? 'تحويل بنكي' : language === 'en' ? 'Bank Transfer' : 'Virement'}</option>
-                  </select>
-                </label>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <Button type="button" tone="soft" size={36} onClick={() => setRenewTargetMember(null)}>
+              <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+                <Button type="button" tone="soft" size={40} onClick={() => setRenewTargetMember(null)}>
                   {language === 'ar' ? 'إلغاء' : language === 'en' ? 'Cancel' : 'Annuler'}
                 </Button>
                 <Button
                   type="button"
                   tone="accent"
-                  size={36}
+                  size={40}
                   onClick={() => {
                     const promoLabel = renewPromoEval.appliedPromotions
                       .map((p) => p.promotion.code || p.promotion.name)
@@ -2192,7 +2197,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                     setRenewTargetMember(null);
                   }}
                 >
-                  <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+                  <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
                   {language === 'ar' ? 'تأكيد التجديد' : language === 'en' ? 'Confirm Renewal' : 'Valider renouvellement'}
                 </Button>
               </div>

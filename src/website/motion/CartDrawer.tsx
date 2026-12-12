@@ -44,6 +44,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   return (
     <div
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`ov ${open ? 'open' : ''}`}
       role="dialog"
       aria-modal="true"

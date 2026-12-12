@@ -913,53 +913,56 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       >
         {retainedRefundSale && (
           <div
+            dir={language === 'ar' ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] w-full p-6 space-y-5 [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3">
+            <div className="shrink-0 flex items-center gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
+                className="w-9 h-9 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
               >
-                <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />
+                <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {language === 'ar' ? 'تأكيد استرجاع المعاملة' : language === 'fr' ? 'Confirmer le remboursement' : 'Confirm Transaction Refund'}
               </h3>
             </div>
-            <div
-              data-sq="card"
-              data-sq-border="solid"
-              className="p-4 bg-amber-50 dark:bg-amber-950/40 [--sq-stroke:#FDE68A] dark:[--sq-stroke:#92400E] t-cap text-amber-800 dark:text-amber-200 flex items-start gap-2"
-            >
-              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
-              <span>
-                {language === 'ar'
-                  ? 'سيؤدي الاسترجاع إلى إعادة جميع الأصناف إلى مخزون الفرع.'
-                  : language === 'fr'
-                  ? "Ce remboursement réintégrera l'ensemble des articles au stock."
-                  : 'Refunding will return all items back to available branch stock.'}
-              </span>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-4 bg-amber-50 dark:bg-amber-950/40 [--sq-stroke:#FDE68A] dark:[--sq-stroke:#92400E] t-cap text-amber-800 dark:text-amber-200 flex items-start gap-2"
+              >
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
+                <span>
+                  {language === 'ar'
+                    ? 'سيؤدي الاسترجاع إلى إعادة جميع الأصناف إلى مخزون الفرع.'
+                    : language === 'fr'
+                    ? "Ce remboursement réintégrera l'ensemble des articles au stock."
+                    : 'Refunding will return all items back to available branch stock.'}
+                </span>
+              </div>
+              <LabelSelect
+                field="RefundReason"
+                label={language === 'ar' ? 'سبب الاسترجاع *' : language === 'fr' ? 'Motif *' : 'Reason *'}
+                value={refundReason}
+                onChange={(val) => setRefundReason(val)}
+                options={[
+                  'Customer return / exchange',
+                  'Wrong item rung up by cashier',
+                  'Defective or damaged product',
+                  'Customer changed mind before leaving',
+                  'Pricing / discount adjustment',
+                ]}
+                width="100%"
+                height={40}
+                corner={12}
+              />
             </div>
-            <LabelSelect
-              field="RefundReason"
-              label={language === 'ar' ? 'سبب الاسترجاع *' : language === 'fr' ? 'Motif *' : 'Reason *'}
-              value={refundReason}
-              onChange={(val) => setRefundReason(val)}
-              options={[
-                'Customer return / exchange',
-                'Wrong item rung up by cashier',
-                'Defective or damaged product',
-                'Customer changed mind before leaving',
-                'Pricing / discount adjustment',
-              ]}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <AtriumButton type="button" variant="ghost" onClick={() => setIsRefundModalOpen(false)}>
                 <span>{t('action_cancel', language)}</span>
               </AtriumButton>

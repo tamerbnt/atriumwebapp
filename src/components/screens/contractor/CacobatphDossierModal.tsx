@@ -118,18 +118,16 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 		onClose();
 	};
 	return (
-<KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl" zIndexClass="z-[9990]" scrimClassName="bg-black/60">
-<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 print:p-0 print:shadow-none">
-<div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 print:hidden">
-<div className="flex items-center gap-2">
+<KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
+<div className="shrink-0 flex items-center justify-between gap-3 border-b border-[var(--atr-divider)] px-6 py-4 print:hidden">
+<div className="flex items-center gap-2.5 min-w-0">
 <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-blue-500/15 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Cloud size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<div>
-<h3 className="font-semibold t-label text-[var(--ink)]">
+<h3 className="font-semibold t-label text-[var(--ink)] truncate">
 {isAr ? "ملف التصريح بالتوقف عن العمل بسبب سوء الأحوال الجوية (CACOBATPH)" : "Dossier d'Arrêt Intempéries CACOBATPH (Délai Légal 48h)"}
 </h3>
 </div>
-</div>
-<div className="flex items-center gap-1.5 flex-wrap">
+<div className="flex items-center gap-1.5 flex-wrap shrink-0">
 <Button
   tone="soft"
   size={32}
@@ -171,10 +169,11 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 <Button tone="soft" size={32} leading={<Share2 size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setShareOpen(true)}>
   {isAr ? 'مشاركة' : 'Partager'}
 </Button>
-<Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الملف" : "Imprimer Bordereau"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<Button tone="soft" size={36} onClick={handlePrint} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "طباعة الملف" : "Imprimer"}</Button>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
 </div>
+<div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5 print:p-0 print:overflow-visible">
 <div data-sq="card" data-sq-border="solid" style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties} className="p-4 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-3 print:hidden">
 <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
 <div className="t-cap text-amber-800 dark:text-amber-300 space-y-0.5">
@@ -263,9 +262,9 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 <table className="w-full border-collapse border border-black/[0.16] t-cap">
 <thead>
 <tr className="bg-neutral-100 font-semibold text-black/75">
-<th className="border border-black/[0.16] p-2 text-left">Matricule / Réf.</th>
-<th className="border border-black/[0.16] p-2 text-left">Nom & Prénom</th>
-<th className="border border-black/[0.16] p-2 text-left">Qualification</th>
+<th className="border border-black/[0.16] p-2 text-start">Matricule / Réf.</th>
+<th className="border border-black/[0.16] p-2 text-start">Nom & Prénom</th>
+<th className="border border-black/[0.16] p-2 text-start">Qualification</th>
 <th className="border border-black/[0.16] p-2 text-center">Heures</th>
 </tr>
 </thead>
@@ -300,7 +299,8 @@ siteWorkers.slice(0, 8).map((member) => (
 </div>
 </div>
 </div>
-<div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+</div>
+<div className="shrink-0 flex justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إلغاء" : "Fermer"}</Button>
 <Button tone="accent" size={40} onClick={handleValidateDossier} leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "اعتماد وإرسال إلى CACOBATPH" : "Valider & Enregistrer Dossier"}</Button>
 </div>

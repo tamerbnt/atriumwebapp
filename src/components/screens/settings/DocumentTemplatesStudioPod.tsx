@@ -558,7 +558,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         maxWidth="5xl"
       >
         {editorTemplate && (
-          <form id="doc-template-editor-form" onSubmit={handleSaveEditor} className="flex flex-col gap-5">
+          <form id="doc-template-editor-form" dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSaveEditor} className="flex flex-col gap-5">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Left: Structured Controls */}
             <div className="lg:col-span-6 flex flex-col gap-[var(--s4,16px)]">
@@ -866,7 +866,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 </span>
               </div>
 
-              <div className="relative rounded-[14px] border border-[var(--atr-divider)] bg-white text-neutral-900 p-5 shadow-sm overflow-hidden min-h-[420px] flex flex-col justify-between gap-4">
+              <div dir="ltr" className="relative rounded-[14px] border border-[var(--atr-divider)] bg-white text-neutral-900 p-5 shadow-sm overflow-hidden min-h-[420px] flex flex-col justify-between gap-4">
                 {editorTemplate.watermarkText && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-10 rotate-[-24deg] text-4xl font-black tracking-widest uppercase select-none">
                     {editorTemplate.watermarkText}

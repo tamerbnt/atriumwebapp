@@ -493,53 +493,59 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         onClose={() => setIsAddTableOpen(false)}
         title={L('Add Dining Table', 'Ajouter une Table', 'إضافة طاولة جديدة')}
       >
-        <form onSubmit={handleSaveTable} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+        <form onSubmit={handleSaveTable} className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <LabelInput
+                field="TblCode"
+                label={L('Code', 'Code', 'الرمز')}
+                value={tableCode}
+                onChange={setTableCode}
+                placeholder="T7"
+                required
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field="TblSeats"
+                label={L('Seats', 'Places', 'المقاعد')}
+                type="number"
+                min="1"
+                value={tableSeats}
+                onChange={setTableSeats}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
             <LabelInput
-              field="TblCode"
-              label={L('Code', 'Code', 'الرمز')}
-              value={tableCode}
-              onChange={setTableCode}
-              placeholder="T7"
+              field="TblLabel"
+              label={L('Display Label', 'Libellé', 'الاسم الظاهر')}
+              value={tableLabel}
+              onChange={setTableLabel}
+              placeholder="Table 07 · VIP"
               required
               width="100%"
               height={40}
               corner={12}
             />
+          </div>
+
+          <div className="pt-4 border-t border-[var(--atr-divider)]">
             <LabelInput
-              field="TblSeats"
-              label={L('Seats', 'Places', 'المقاعد')}
-              type="number"
-              min="1"
-              value={tableSeats}
-              onChange={setTableSeats}
+              field="TblZone"
+              label={L('Floor Zone', 'Zone / Salle', 'القاعة')}
+              value={tableZone}
+              onChange={setTableZone}
+              placeholder="Terrasse / Salle"
               width="100%"
               height={40}
               corner={12}
             />
           </div>
-          <LabelInput
-            field="TblLabel"
-            label={L('Display Label', 'Libellé', 'الاسم الظاهر')}
-            value={tableLabel}
-            onChange={setTableLabel}
-            placeholder="Table 07 · VIP"
-            required
-            width="100%"
-            height={40}
-            corner={12}
-          />
-          <LabelInput
-            field="TblZone"
-            label={L('Floor Zone', 'Zone / Salle', 'القاعة')}
-            value={tableZone}
-            onChange={setTableZone}
-            placeholder="Terrasse / Salle"
-            width="100%"
-            height={40}
-            corner={12}
-          />
-          <div className="flex justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
             <Button type="button" tone="soft" size={40} onClick={() => setIsAddTableOpen(false)}>
               {t('action_cancel')}
             </Button>
@@ -556,9 +562,25 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         onClose={() => setTransferOrder(null)}
         title={L('Transfer Table Order', 'Transférer vers une autre table', 'نقل الطلب إلى طاولة أخرى')}
       >
-        <form onSubmit={handleConfirmTransfer} className="space-y-4">
-          <div className="t-small text-[var(--muted)]">
-            {transferOrder?.orderNumber} ({transferOrder?.tableLabel || L('Unassigned', 'Sans table', 'بدون طاولة')})
+        <form onSubmit={handleConfirmTransfer} className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            className="p-3.5 bg-[var(--pod)] flex items-center justify-between gap-3 tabular-nums"
+          >
+            <div className="min-w-0">
+              <div className="t-cap text-[var(--muted)]">
+                {L('Active Ticket', 'Ticket actif', 'الطلب الحالي')}
+              </div>
+              <div className="t-small font-semibold text-[var(--ink)] truncate">
+                {transferOrder?.orderNumber} · {transferOrder?.tableLabel || L('Unassigned', 'Sans table', 'بدون طاولة')}
+              </div>
+            </div>
+            {transferOrder && (
+              <span className="t-small font-semibold text-[var(--brand-text)] shrink-0">
+                {formatMoney(transferOrder.totalCentimes / 100)}
+              </span>
+            )}
           </div>
           <LabelSelect
             field="TargetTable"
@@ -576,7 +598,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
             height={40}
             corner={12}
           />
-          <div className="flex justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
             <Button type="button" tone="soft" size={40} onClick={() => setTransferOrder(null)}>
               {t('action_cancel')}
             </Button>

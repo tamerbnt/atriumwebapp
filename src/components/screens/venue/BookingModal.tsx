@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   PenTool,
   CalendarRange,
+  ChevronDown,
 } from 'lucide-react';
 import {
   showToast,
@@ -50,6 +51,10 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -155,6 +160,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   // Signature pad SVG stroke state
   const [isDrawingSig, setIsDrawingSig] = useState(false);
   const sigSvgRef = useRef<SVGSVGElement | null>(null);
+  const [showAddonsDisclosure, setShowAddonsDisclosure] = useState(false);
+  const [showContractDisclosure, setShowContractDisclosure] = useState(false);
 
   useEffect(() => {
     if (initialUnitId) {
@@ -219,6 +226,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setFuelOutPct(
         bookingToEdit.fuelOutPct !== undefined ? String(bookingToEdit.fuelOutPct) : ''
       );
+      setShowAddonsDisclosure((bookingToEdit.addons?.length || 0) > 0);
+      setShowContractDisclosure(
+        resolveInitialDisclosureState(true, [
+          bookingToEdit.contractTemplateId,
+          bookingToEdit.contractSignatureData,
+          bookingToEdit.stagedPaymentSchedule?.length,
+          bookingToEdit.notes,
+        ])
+      );
     } else {
       const defUnit =
         rentableUnits.find((u) => u.id === (initialUnitId || selectedUnitId)) ||
@@ -254,6 +270,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setDriverLicenseExpiry('');
       setMileageOut(defUnit?.odometerKm !== undefined ? String(defUnit.odometerKm) : '');
       setFuelOutPct(defUnit?.fuelLevelPct !== undefined ? String(defUnit.fuelLevelPct) : '');
+      setShowAddonsDisclosure(false);
+      setShowContractDisclosure(false);
     }
     setBookingPromoCode('');
   }, [bookingToEdit, isOpen]);
@@ -619,11 +637,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden"
+        dir={language === 'ar' ? 'rtl' : 'ltr'}
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
         <div className="px-6 py-5 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <h2 className="t-dialog font-semibold text-[var(--ink)]">
+            <h2 className="t-dialog font-semibold text-[var(--ink)] text-start">
               {bookingToEdit ? t('venue_modal_edit_title') : t('venue_modal_new_title')}
             </h2>
             {durationMeta.spansMultipleDays && (
@@ -644,7 +663,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+        <form id="venue-booking-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6">
           {overlapResult.hasOverlap && (
             <div
               role="alert"
@@ -939,80 +958,111 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             )}
           </div>
 
-          {/* Section 3: Add-on Equipment & Services */}
-          <div className="space-y-4 pt-4 border-t border-[var(--atr-divider)]">
-            <h3 className="t-small font-semibold text-[var(--muted)]">
-              {t('venue_modal_sec_addons')}
-            </h3>
+          {/* Section 3: Add-on Equipment & Services (Progressive Disclosure) */}
+          <div className="pt-4 border-t border-[var(--atr-divider)]">
+            <button
+              type="button"
+              onClick={() => setShowAddonsDisclosure((prev) => !prev)}
+              aria-expanded={showAddonsDisclosure}
+              className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
+            >
+              <div className="min-w-0">
+                <span className="t-small font-semibold text-[var(--muted)] group-hover:text-[var(--ink)] transition-colors block">
+                  {t('venue_modal_sec_addons')}
+                </span>
+                {!showAddonsDisclosure && (
+                  <span className="t-cap text-[var(--muted)] block truncate">
+                    {formatDisclosureSummary(
+                      [
+                        addons.length > 0
+                          ? `${addons.length} · ${formatCurrencyAmount(addonsTotal, selectedUnit?.currency)}`
+                          : null,
+                      ],
+                      language === 'ar' ? 'إضافة معدات أو خدمات إضافية' : language === 'fr' ? 'Ajouter équipements ou services' : 'Optional equipment & services'
+                    )}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showAddonsDisclosure ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-            {addons.length > 0 && (
-              <div className="space-y-2">
-                {addons.map((a) => (
-                  <div
-                    key={a.id}
+            {showAddonsDisclosure && (
+              <div className="space-y-4 pt-3">
+                {addons.length > 0 && (
+                  <div className="space-y-2">
+                    {addons.map((a) => (
+                      <div
+                        key={a.id}
+                        data-sq="ctl"
+                        data-sq-border="none"
+                        className="flex items-center justify-between p-3 bg-[var(--panel)] t-cap"
+                      >
+                        <div>
+                          <span className="font-medium text-[var(--ink)]">{a.name}</span>
+                          <span className="text-[var(--muted)] ms-2 tabular-nums">
+                            {formatCurrencyAmount(a.unitPrice, selectedUnit?.currency)} × {a.quantity}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold text-[var(--ink)] tabular-nums">
+                            {formatCurrencyAmount(a.totalPrice, selectedUnit?.currency)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAddon(a.id)}
+                            className="text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-center gap-2">
+                  <div className="flex-1 w-full">
+                    <LabelInput
+                      field="AddonName"
+                      label={t('venue_modal_addon_ph_name')}
+                      placeholder="e.g. 4K Projector / Catering"
+                      value={newAddonName}
+                      onChange={setNewAddonName}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                  <div className="w-full sm:w-32">
+                    <LabelInput
+                      field="AddonPrice"
+                      label={t('venue_modal_addon_ph_price')}
+                      type="number"
+                      placeholder="0"
+                      value={newAddonPrice || ''}
+                      onChange={(val) => setNewAddonPrice(Number(val) || 0)}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddAddon}
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="flex items-center justify-between p-3 bg-[var(--panel)] t-cap"
+                    className="w-full sm:w-auto h-[40px] px-4 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-medium text-[var(--ink)] transition-colors flex items-center justify-center gap-2 shrink-0 mt-3 sm:mt-0 cursor-pointer"
                   >
-                    <div>
-                      <span className="font-medium text-[var(--ink)]">{a.name}</span>
-                      <span className="text-[var(--muted)] ml-2">
-                        {formatCurrencyAmount(a.unitPrice, selectedUnit?.currency)} × {a.quantity}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-semibold text-[var(--ink)] tabular-nums">
-                        {formatCurrencyAmount(a.totalPrice, selectedUnit?.currency)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveAddon(a.id)}
-                        className="text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
-                      >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" /> {t('venue_modal_btn_add_addon').replace(/^\+\s*/, '')}
+                  </button>
+                </div>
               </div>
             )}
-
-            <div className="flex flex-col sm:flex-row items-center gap-2">
-              <div className="flex-1 w-full">
-                <LabelInput
-                  field="AddonName"
-                  label={t('venue_modal_addon_ph_name')}
-                  placeholder="e.g. 4K Projector / Catering"
-                  value={newAddonName}
-                  onChange={setNewAddonName}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-              <div className="w-full sm:w-32">
-                <LabelInput
-                  field="AddonPrice"
-                  label={t('venue_modal_addon_ph_price')}
-                  type="number"
-                  placeholder="0"
-                  value={newAddonPrice || ''}
-                  onChange={(val) => setNewAddonPrice(Number(val) || 0)}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleAddAddon}
-                data-sq="ctl"
-                data-sq-border="none"
-                className="w-full sm:w-auto h-[40px] px-4 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-medium text-[var(--ink)] transition-colors flex items-center justify-center gap-2 shrink-0 mt-3 sm:mt-0 cursor-pointer"
-              >
-                <Plus size={16} strokeWidth={2} aria-hidden="true" /> {t('venue_modal_btn_add_addon').replace(/^\+\s*/, '')}
-              </button>
-            </div>
           </div>
 
           {/* Section 4: Caution, Pricing Rules, Wedding Schedule & Signature */}
@@ -1144,126 +1194,162 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </div>
             </div>
 
-            {/* Wedding Staged Schedule Toggle */}
-            <div
-              className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]"
-              data-sq="ctl"
-              data-sq-border="none"
-            >
-              <span className="t-cap font-medium text-[var(--atr-ink-2)]">
-                {t('venue_depth_wedding_schedule_toggle')}
-              </span>
-              <LiveSwitch
-                checked={useWeddingSchedule}
-                onCheckedChange={setUseWeddingSchedule}
-                aria-label={t('venue_depth_wedding_schedule_toggle')}
-              />
-            </div>
-
-            {stagedSchedulePreview && stagedSchedulePreview.length > 0 && (
-              <div
-                data-sq="card"
-                data-sq-border="none"
-                className="p-3 bg-[var(--panel)] space-y-1.5 t-cap"
+            {/* Contract, Staged Schedule & Signature (Progressive Disclosure) */}
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                onClick={() => setShowContractDisclosure((prev) => !prev)}
+                aria-expanded={showContractDisclosure}
+                className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
               >
-                <div className="font-semibold text-[var(--ink)]">
-                  {t('venue_depth_wedding_schedule_title')}
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--muted)] group-hover:text-[var(--ink)] transition-colors block">
+                    {language === 'ar' ? 'العقد، التوقيع وجدول الدفع' : language === 'fr' ? 'Contrat, signature & échéancier' : 'Contract, signature & schedule'}
+                  </span>
+                  {!showContractDisclosure && (
+                    <span className="t-cap text-[var(--muted)] block truncate">
+                      {formatDisclosureSummary(
+                        [
+                          contractSigned ? t('venue_modal_field_contract_signed') : null,
+                          useWeddingSchedule ? t('venue_depth_wedding_schedule_title') : null,
+                          contractSignerName || null,
+                        ],
+                        language === 'ar' ? 'إعدادات العقد والتوقيع' : language === 'fr' ? 'Modèle de contrat et signature' : 'Optional contract & signature options'
+                      )}
+                    </span>
+                  )}
                 </div>
-                {stagedSchedulePreview.map((stg) => (
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showContractDisclosure ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showContractDisclosure && (
+                <div className="space-y-4 pt-3">
                   <div
-                    key={stg.id}
-                    className="flex justify-between text-[var(--atr-ink-2)] tabular-nums"
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]"
+                    data-sq="ctl"
+                    data-sq-border="none"
                   >
-                    <span>
-                      {stg.label} ({stg.dueDate})
+                    <span className="t-cap font-medium text-[var(--atr-ink-2)]">
+                      {t('venue_depth_wedding_schedule_toggle')}
                     </span>
-                    <span className="font-semibold">
-                      {formatCurrencyAmount(stg.amountDzd, selectedUnit?.currency)}
-                    </span>
+                    <LiveSwitch
+                      checked={useWeddingSchedule}
+                      onCheckedChange={setUseWeddingSchedule}
+                      aria-label={t('venue_depth_wedding_schedule_toggle')}
+                    />
                   </div>
-                ))}
-              </div>
-            )}
 
-            {/* Contract Template & E-Signature */}
-            <div className="space-y-3 pt-2">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <LabelSelect
-                  field="ContractTemplate"
-                  label={t('venue_depth_contract_template')}
-                  value={contractTemplateId}
-                  onChange={setContractTemplateId}
-                  options={[
-                    { value: '', label: t('venue_depth_default_template') },
-                    ...rentalContractTemplates.map((tpl) => ({
-                      value: tpl.id,
-                      label: tpl.name,
-                      sublabel: tpl.rentalMode,
-                    })),
-                  ]}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-
-                <LabelInput
-                  id="booking-signer-name"
-                  label={t('venue_depth_signer_name')}
-                  value={contractSignerName}
-                  onChange={setContractSignerName}
-                  placeholder={renterName || 'Signer full name'}
-                />
-              </div>
-
-              <div
-                className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]"
-                data-sq="ctl"
-                data-sq-border="none"
-              >
-                <span className="t-cap font-medium text-[var(--atr-ink-2)]">
-                  {t('venue_modal_field_contract_signed')}
-                </span>
-                <LiveSwitch
-                  checked={contractSigned}
-                  onCheckedChange={setContractSigned}
-                  aria-label={t('venue_modal_field_contract_signed')}
-                />
-              </div>
-
-              {contractSigned && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between t-cap text-[var(--muted)]">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <PenTool size={20} strokeWidth={1.8} aria-hidden="true" /> {t('venue_depth_signature_pad')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setContractSignatureData('')}
-                      className="text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
+                  {stagedSchedulePreview && stagedSchedulePreview.length > 0 && (
+                    <div
+                      data-sq="card"
+                      data-sq-border="none"
+                      className="p-3 bg-[var(--panel)] space-y-1.5 t-cap"
                     >
-                      {t('venue_depth_clear_sig')}
-                    </button>
-                  </div>
-                  <svg
-                    ref={sigSvgRef}
-                    viewBox="0 0 320 80"
-                    onPointerDown={handleSigPointerDown}
-                    onPointerMove={handleSigPointerMove}
-                    onPointerUp={handleSigPointerUp}
-                    onPointerLeave={handleSigPointerUp}
-                    className="w-full h-20 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
-                  >
-                    {contractSignatureData && (
-                      <path
-                        d={contractSignatureData}
-                        fill="none"
-                        stroke="var(--pri)"
-                        strokeWidth={2.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                      <div className="font-semibold text-[var(--ink)]">
+                        {t('venue_depth_wedding_schedule_title')}
+                      </div>
+                      {stagedSchedulePreview.map((stg) => (
+                        <div
+                          key={stg.id}
+                          className="flex justify-between text-[var(--atr-ink-2)] tabular-nums"
+                        >
+                          <span>
+                            {stg.label} ({stg.dueDate})
+                          </span>
+                          <span className="font-semibold">
+                            {formatCurrencyAmount(stg.amountDzd, selectedUnit?.currency)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <LabelSelect
+                        field="ContractTemplate"
+                        label={t('venue_depth_contract_template')}
+                        value={contractTemplateId}
+                        onChange={setContractTemplateId}
+                        options={[
+                          { value: '', label: t('venue_depth_default_template') },
+                          ...rentalContractTemplates.map((tpl) => ({
+                            value: tpl.id,
+                            label: tpl.name,
+                            sublabel: tpl.rentalMode,
+                          })),
+                        ]}
+                        width="100%"
+                        height={40}
+                        corner={12}
                       />
+
+                      <LabelInput
+                        id="booking-signer-name"
+                        label={t('venue_depth_signer_name')}
+                        value={contractSignerName}
+                        onChange={setContractSignerName}
+                        placeholder={renterName || 'Signer full name'}
+                      />
+                    </div>
+
+                    <div
+                      className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]"
+                      data-sq="ctl"
+                      data-sq-border="none"
+                    >
+                      <span className="t-cap font-medium text-[var(--atr-ink-2)]">
+                        {t('venue_modal_field_contract_signed')}
+                      </span>
+                      <LiveSwitch
+                        checked={contractSigned}
+                        onCheckedChange={setContractSigned}
+                        aria-label={t('venue_modal_field_contract_signed')}
+                      />
+                    </div>
+
+                    {contractSigned && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between t-cap text-[var(--muted)]">
+                          <span className="flex items-center gap-1.5 font-medium">
+                            <PenTool size={20} strokeWidth={1.8} aria-hidden="true" /> {t('venue_depth_signature_pad')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setContractSignatureData('')}
+                            className="text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
+                          >
+                            {t('venue_depth_clear_sig')}
+                          </button>
+                        </div>
+                        <svg
+                          ref={sigSvgRef}
+                          viewBox="0 0 320 80"
+                          onPointerDown={handleSigPointerDown}
+                          onPointerMove={handleSigPointerMove}
+                          onPointerUp={handleSigPointerUp}
+                          onPointerLeave={handleSigPointerUp}
+                          className="w-full h-20 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
+                        >
+                          {contractSignatureData && (
+                            <path
+                              d={contractSignatureData}
+                              fill="none"
+                              stroke="var(--pri)"
+                              strokeWidth={2.5}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          )}
+                        </svg>
+                      </div>
                     )}
-                  </svg>
+                  </div>
                 </div>
               )}
             </div>
@@ -1277,17 +1363,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           />
         </form>
 
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[var(--panel)]">
-          <AtriumButton type="button" variant="ghost" onClick={onClose}>
+        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 shrink-0 bg-[var(--atr-pop)]">
+          <AtriumButton type="button" variant="secondary" onClick={onClose}>
             {t('action_cancel')}
           </AtriumButton>
           <AtriumButton
-            type="button"
+            type="submit"
+            form="venue-booking-form"
             variant="primary"
             glow
             disabled={overlapResult.hasOverlap}
             icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={handleSubmit}
           >
             {bookingToEdit ? t('action_save') : t('venue_reserve_space')}
           </AtriumButton>

@@ -359,7 +359,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-6 overflow-y-auto">
+        <div className="min-h-0 flex-1 p-6 space-y-6 overflow-y-auto">
           {/* Status banner */}
           <div
             data-sq="card"
@@ -627,15 +627,16 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
+        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0 bg-[var(--atr-pop)]">
           <span className="t-cap text-[var(--muted)]">
             All app reservations are saved both locally in browser storage & synced to Supabase
           </span>
           <button
+            type="button"
             onClick={onClose}
             data-sq="ctl"
             data-sq-border="none"
-            className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold transition-colors cursor-pointer shrink-0"
           >
             Close
           </button>

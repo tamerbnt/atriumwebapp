@@ -138,7 +138,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
       maxWidth="xl"
     >
       {activeConflict && (
-      <div className="flex flex-col gap-[var(--s4,16px)]">
+      <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--s4,16px)]">
         {/* Inline conflict metadata */}
         <div className="flex flex-wrap items-center justify-between gap-[var(--s2,8px)] pb-[var(--s3,12px)] border-b border-[var(--atr-line)] t-cap text-[var(--atr-ink-3)]">
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">

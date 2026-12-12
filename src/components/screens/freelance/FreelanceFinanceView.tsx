@@ -1487,24 +1487,29 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         ariaLabel={t('free_fin_modal_expense_title', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <h3 className="t-card font-semibold text-[var(--ink)] text-start">
               {t('free_fin_modal_expense_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsAddExpenseModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
               aria-label="Close"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateExpense} className="space-y-4 t-cap">
+          <form
+            id="freelance-add-expense-form"
+            onSubmit={handleCreateExpense}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="Vendor"
@@ -1548,7 +1553,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
               height={40}
               corner={12}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelInput
                 field="Amount"
                 label={`${t('common_amount', language)} *`}
@@ -1574,51 +1579,53 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                 corner={12}
               />
             </div>
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
-            >
-              <span className="font-medium text-[var(--atr-ink-2)]">
-                {t('free_fin_tax_deductible_prompt', language)}
-              </span>
-              <LiveSwitch
-                checked={isTaxDeductible}
-                onCheckedChange={setIsTaxDeductible}
-                aria-label={t('free_fin_tax_deductible_prompt', language)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="inline-flex items-center justify-between w-full gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--panel)] text-[var(--ink)] t-small font-medium cursor-pointer hover:bg-[var(--hover)] transition-colors">
-                <span className="flex items-center gap-2 truncate">
-                  <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
-                  <span>
-                    {pendingReceiptFile
-                      ? pendingReceiptFile.name
-                      : t('free_depth_exp_receipt_upload', language)}
-                  </span>
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+              <div
+                data-sq="ctl"
+                data-sq-border="none"
+                className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
+              >
+                <span className="font-medium text-[var(--atr-ink-2)] text-start">
+                  {t('free_fin_tax_deductible_prompt', language)}
                 </span>
-                <span className="t-small text-[var(--muted)] shrink-0">PDF / IMG</span>
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  className="sr-only"
-                  onChange={(e) => handleSelectModalReceipt(e.target.files?.[0])}
+                <LiveSwitch
+                  checked={isTaxDeductible}
+                  onCheckedChange={setIsTaxDeductible}
+                  aria-label={t('free_fin_tax_deductible_prompt', language)}
                 />
-              </label>
-              {receiptValidationError && (
-                <p className="t-small text-rose-600 dark:text-rose-400">{receiptValidationError}</p>
-              )}
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAddExpenseModalOpen(false)}>
-                {t('action_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('free_fin_btn_save_expense', language)}
-              </Button>
+              </div>
+              <div className="space-y-1.5">
+                <label className="inline-flex items-center justify-between w-full gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--panel)] text-[var(--ink)] t-small font-medium cursor-pointer hover:bg-[var(--hover)] transition-colors">
+                  <span className="flex items-center gap-2 truncate">
+                    <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <span>
+                      {pendingReceiptFile
+                        ? pendingReceiptFile.name
+                        : t('free_depth_exp_receipt_upload', language)}
+                    </span>
+                  </span>
+                  <span className="t-small text-[var(--muted)] shrink-0">PDF / IMG</span>
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="sr-only"
+                    onChange={(e) => handleSelectModalReceipt(e.target.files?.[0])}
+                  />
+                </label>
+                {receiptValidationError && (
+                  <p className="t-small text-rose-600 dark:text-rose-400">{receiptValidationError}</p>
+                )}
+              </div>
             </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAddExpenseModalOpen(false)}>
+              {t('action_cancel', language)}
+            </Button>
+            <Button type="submit" form="freelance-add-expense-form" tone="accent" size={40}>
+              {t('free_fin_btn_save_expense', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1632,24 +1639,29 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         ariaLabel={t('free_depth_ae_config_btn', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <h3 className="t-card font-semibold text-[var(--ink)] text-start">
               {t('free_depth_ae_config_btn', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsAeModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
               aria-label="Close"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveAeConfig} className="space-y-4 t-cap">
+          <form
+            id="freelance-ae-config-form"
+            onSubmit={handleSaveAeConfig}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="AeEffectiveFrom"
@@ -1675,7 +1687,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                 corner={12}
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelInput
                 field="AeContribPct"
                 label={t('free_depth_ae_contrib_pct', language)}
@@ -1705,38 +1717,40 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                 corner={12}
               />
             </div>
-            <LabelInput
-              field="AeSpecialty"
-              label={isAr ? 'التخصص المهني' : isFr ? 'Activité / Spécialité' : 'Trade Specialty'}
-              value={aeSpecialty}
-              onChange={setAeSpecialty}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
-            >
-              <span className="font-medium text-[var(--ink)]">
-                {t('free_depth_ae_verify_btn', language)}
-              </span>
-              <LiveSwitch
-                checked={aeVerifyOnSave}
-                onCheckedChange={setAeVerifyOnSave}
-                aria-label={t('free_depth_ae_verify_btn', language)}
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+              <LabelInput
+                field="AeSpecialty"
+                label={isAr ? 'التخصص المهني' : isFr ? 'Activité / Spécialité' : 'Trade Specialty'}
+                value={aeSpecialty}
+                onChange={setAeSpecialty}
+                width="100%"
+                height={40}
+                corner={12}
               />
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAeModalOpen(false)}>
-                {t('action_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('common_save', language)}
-              </Button>
+              <div
+                data-sq="ctl"
+                data-sq-border="none"
+                className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
+              >
+                <span className="font-medium text-[var(--ink)] text-start">
+                  {t('free_depth_ae_verify_btn', language)}
+                </span>
+                <LiveSwitch
+                  checked={aeVerifyOnSave}
+                  onCheckedChange={setAeVerifyOnSave}
+                  aria-label={t('free_depth_ae_verify_btn', language)}
+                />
+              </div>
             </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAeModalOpen(false)}>
+              {t('action_cancel', language)}
+            </Button>
+            <Button type="submit" form="freelance-ae-config-form" tone="accent" size={40}>
+              {t('common_save', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </div>

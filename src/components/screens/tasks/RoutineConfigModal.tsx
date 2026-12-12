@@ -176,6 +176,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
       scrimClassName="bg-black/50 p-3 sm:p-6"
     >
       <div
+        dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
         className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
@@ -252,7 +253,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                       data-sq="card"
                       data-sq-border="solid"
                       onClick={() => hydrateFromTemplate(tpl)}
-                      className={`p-3 text-left rtl:text-right flex flex-col gap-1 cursor-pointer transition-colors ${
+                      className={`p-3 text-start flex flex-col gap-1 cursor-pointer transition-colors ${
                         active
                           ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
                           : 'bg-[var(--card)]/70 [--sq-stroke:transparent] hover:bg-[var(--card)]'
@@ -287,6 +288,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
 
           {/* Template Editor Form */}
           <form
+            id="routine-config-form"
             onSubmit={handleSubmit}
             className="lg:col-span-8 p-5 flex flex-col gap-4"
           >
@@ -336,11 +338,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             />
 
             {/* Schedule & Recurrence */}
-            <div
-              data-sq="card"
-              data-sq-border="solid"
-              className="p-3.5 bg-[var(--chip)] flex flex-col gap-3"
-            >
+            <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-3">
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{L('Recurrence & Schedule', 'Planification & Récurrence', 'الجدول والتكرار')}</span>
@@ -396,11 +394,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             </div>
 
             {/* Steps Builder */}
-            <div
-              data-sq="card"
-              data-sq-border="solid"
-              className="p-3.5 bg-[var(--chip)] flex flex-col gap-2.5"
-            >
+            <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ListChecks size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -462,11 +456,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             </div>
 
             {/* Default Assigned Staff (Multi-Staff) */}
-            <div
-              data-sq="card"
-              data-sq-border="solid"
-              className="p-3.5 bg-[var(--chip)] flex flex-col gap-2.5"
-            >
+            <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -504,7 +494,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                           data-sq="ctl-sm"
                           data-sq-border="solid"
                           onClick={() => handleToggleStaff(member.id)}
-                          className={`px-3 py-2 flex items-center justify-between gap-2 text-left rtl:text-right cursor-pointer transition-colors ${
+                          className={`px-3 py-2 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors ${
                             checked
                               ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
                               : 'bg-[var(--card)]/70 [--sq-stroke:transparent] text-[var(--muted)]'
@@ -531,34 +521,35 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
               )}
             </div>
 
-            {/* Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <div>
-                {selectedId !== 'new' && (
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size={40}
-                    leading={<span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>}
-                    onClick={() => {
-                      onDeleteTemplate(selectedId);
-                      hydrateFromTemplate(null);
-                    }}
-                  >
-                    {L('Delete Template', 'Supprimer modèle', 'حذف القالب')}
-                  </Button>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button type="button" tone="soft" size={40} onClick={onClose}>
-                  {L('Close', 'Fermer', 'إغلاق')}
-                </Button>
-                <AtriumButton type="submit" size="md" disabled={!title.trim() || steps.length === 0}>
-                  {L('Save & Sync Routine', 'Enregistrer & Synchroniser', 'حفظ ومزامنة الروتين')}
-                </AtriumButton>
-              </div>
-            </div>
           </form>
+        </div>
+
+        {/* Pinned Footer */}
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div>
+            {selectedId !== 'new' && (
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                leading={<span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></span>}
+                onClick={() => {
+                  onDeleteTemplate(selectedId);
+                  hydrateFromTemplate(null);
+                }}
+              >
+                {L('Delete Template', 'Supprimer modèle', 'حذف القالب')}
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" tone="soft" size={40} onClick={onClose}>
+              {L('Close', 'Fermer', 'إغلاق')}
+            </Button>
+            <AtriumButton type="submit" form="routine-config-form" size="md" disabled={!title.trim() || steps.length === 0}>
+              {L('Save & Sync Routine', 'Enregistrer & Synchroniser', 'حفظ ومزامنة الروتين')}
+            </AtriumButton>
+          </div>
         </div>
       </div>
     </KineticModalShell>

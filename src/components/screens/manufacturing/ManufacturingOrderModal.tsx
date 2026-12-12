@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Factory, X, AlertTriangle, PackageCheck } from 'lucide-react';
+import { Factory, X, AlertTriangle, PackageCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -20,6 +20,7 @@ import { captureBomSnapshot } from '../../../utils/manufacturingDepth';
 import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
 import { useManufacturingData } from './manufacturingData';
 import { KineticModalShell } from '../../ui/kinetic';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 
 interface ManufacturingOrderModalProps {
   isOpen: boolean;
@@ -64,6 +65,13 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
     orderToEdit?.unitPieceRateCentimes ? String(centimesToDzd(orderToEdit.unitPieceRateCentimes)) : ''
   );
   const [notes, setNotes] = useState(orderToEdit?.notes || '');
+  const [showRoutingDetails, setShowRoutingDetails] = useState(() =>
+    resolveInitialDisclosureState(Boolean(orderToEdit), [
+      orderToEdit?.clientName,
+      orderToEdit?.unitPieceRateCentimes,
+      orderToEdit?.notes,
+    ])
+  );
 
   useEffect(() => {
     if (orderToEdit) {
@@ -76,6 +84,13 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
         orderToEdit.unitPieceRateCentimes ? String(centimesToDzd(orderToEdit.unitPieceRateCentimes)) : ''
       );
       setNotes(orderToEdit.notes || '');
+      setShowRoutingDetails(
+        resolveInitialDisclosureState(true, [
+          orderToEdit.clientName,
+          orderToEdit.unitPieceRateCentimes,
+          orderToEdit.notes,
+        ])
+      );
     } else {
       setBomId(boms[0]?.id || '');
       setQuantity('');
@@ -84,6 +99,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
       setClientName('');
       setUnitPieceRateDzd('');
       setNotes('');
+      setShowRoutingDetails(false);
     }
   }, [orderToEdit, boms]);
 
@@ -203,158 +219,207 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
           : isAr ? 'أمر تصنيع جديد (OF)' : 'Nouvel Ordre de Fabrication (OF)'
       }
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5">
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-3">
-              <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
-                <Factory size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
+      >
+        <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-3">
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
+              <Factory size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="font-semibold t-card text-[var(--ink)]">
+                {orderToEdit
+                  ? isAr ? 'تعديل أمر التصنيع' : "Modifier l'Ordre de Fabrication"
+                  : isAr ? 'أمر تصنيع جديد (OF)' : 'Nouvel Ordre de Fabrication (OF)'}
+              </h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label={isAr ? 'إغلاق' : 'Fermer'}
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+
+        <form id="manufacturing-order-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          <div className="space-y-4">
+            <LabelSelect
+              field="ofBomId"
+              label={isAr ? 'المنتج النهائي والتركيبة (BOM)' : 'Produit & Nomenclature (BOM)'}
+              value={bomId}
+              onChange={setBomId}
+              options={bomOptions}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelInput
+                field="ofQuantity"
+                label={isAr ? 'الكمية المستهدفة' : 'Quantité à fabriquer'}
+                type="number"
+                placeholder="10"
+                value={quantity}
+                onChange={setQuantity}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelInput
+                field="ofDueDate"
+                label={isAr ? 'تاريخ التسليم المستهدف' : "Date d'échéance atelier"}
+                type="date"
+                value={dueDate}
+                onChange={setDueDate}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+            </div>
+            <FiscalDateWarningBanner
+              dateIso={dueDate || new Date().toISOString().slice(0, 10)}
+              compact
+            />
+            <div
+              data-sq="card"
+              data-sq-border="none"
+              className={`p-4 t-cap flex items-start gap-3 transition-all ${
+                stockCheck.canFulfill
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              {stockCheck.canFulfill ? (
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
+              ) : (
+                <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
+              )}
               <div>
-                <h3 className="font-semibold t-card text-[var(--ink)]">
-                  {orderToEdit
-                    ? isAr ? 'تعديل أمر التصنيع' : "Modifier l'Ordre de Fabrication"
-                    : isAr ? 'أمر تصنيع جديد (OF)' : 'Nouvel Ordre de Fabrication (OF)'}
-                </h3>
+                <div className="font-semibold">
+                  {stockCheck.canFulfill
+                    ? isAr ? 'المخزون متاح بالكامل لإطلاق الدفعة' : 'Matières premières disponibles en stock'
+                    : isAr ? 'تنبيه: عجز جزئي في بعض المواد الأولية' : 'Attention : Stock insuffisant pour certains composants'}
+                </div>
+                <p className="t-cap opacity-90 mt-0.5">
+                  {stockCheck.canFulfill
+                    ? isAr ? 'يمكن للمخزن تسليم إذن الصرف (BSM) فوراً' : 'Le magasinier peut éditer le Bon de Sortie (BSM) sans rupture.'
+                    : isAr
+                    ? `${stockCheck.missingComponents.length} مادة أولية تتطلب إعادة تموين`
+                    : `${stockCheck.missingComponents.length} composant(s) sous le seuil requis.`}
+                </p>
               </div>
             </div>
+          </div>
+
+          <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+            <LabelSelect
+              field="ofStation"
+              label={isAr ? 'محطة أو خط التشغيل' : "Poste / Ligne d'assemblage"}
+              value={station}
+              onChange={setStation}
+              options={[
+                { value: 'Poste 03 - Découpe & Usinage CNC', label: 'Poste 03 - Découpe & Usinage CNC' },
+                { value: 'Presse Injection Plastique 350T', label: 'Presse Injection Plastique 350T' },
+                { value: 'Atelier Métallerie & Soudure MIG', label: 'Atelier Métallerie & Soudure MIG' },
+                { value: 'Ligne Piqueuses Industrielles (Textile)', label: 'Ligne Piqueuses Industrielles (Textile)' },
+                { value: 'Cabine Peinture & Vernis', label: 'Cabine Peinture & Vernis' },
+                { value: 'Poste Contrôle Qualité Final', label: 'Poste Contrôle Qualité Final' },
+              ]}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+
             <button
               type="button"
-              aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+              onClick={() => setShowRoutingDetails((v) => !v)}
+              aria-expanded={showRoutingDetails}
+              className="w-full flex items-center justify-between gap-2 py-2 text-start cursor-pointer group"
             >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="t-cap font-semibold text-[var(--brand-text)] group-hover:underline">
+                {isAr
+                  ? 'تفاصيل العميل، أجر القطعة والتعليمات الفنية'
+                  : 'Client, tarif pièce & instructions atelier (optionnel)'}
+              </span>
+              <span className="inline-flex items-center gap-2 t-cap text-[var(--muted)]">
+                {!showRoutingDetails && (
+                  <span className="truncate max-w-[180px]">
+                    {formatDisclosureSummary(
+                      [
+                        clientName.trim(),
+                        unitPieceRateDzd ? `${unitPieceRateDzd} DZD/u` : '',
+                        notes.trim(),
+                      ],
+                      isAr ? 'غير محدد' : 'Optionnel'
+                    )}
+                  </span>
+                )}
+                {showRoutingDetails ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </span>
             </button>
-          </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <LabelSelect
-            field="ofBomId"
-            label={isAr ? 'المنتج النهائي والتركيبة (BOM)' : 'Produit & Nomenclature (BOM)'}
-            value={bomId}
-            onChange={setBomId}
-            options={bomOptions}
-            width="100%"
-            height={40}
-            corner={12}
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="ofQuantity"
-              label={isAr ? 'الكمية المستهدفة' : 'Quantité à fabriquer'}
-              type="number"
-              placeholder="10"
-              value={quantity}
-              onChange={setQuantity}
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-            <LabelInput
-              field="ofDueDate"
-              label={isAr ? 'تاريخ التسليم المستهدف' : "Date d'échéance atelier"}
-              type="date"
-              value={dueDate}
-              onChange={setDueDate}
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-          </div>
-          <FiscalDateWarningBanner
-            dateIso={dueDate || new Date().toISOString().slice(0, 10)}
-            compact
-          />
-          <div
-            data-sq="card"
-            data-sq-border="none"
-            className={`p-4 t-cap flex items-start gap-3 transition-all ${
-              stockCheck.canFulfill
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
-            }`}
-          >
-            {stockCheck.canFulfill ? (
-              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
-            ) : (
-              <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
-            )}
-            <div>
-              <div className="font-semibold">
-                {stockCheck.canFulfill
-                  ? isAr ? 'المخزون متاح بالكامل لإطلاق الدفعة' : 'Matières premières disponibles en stock'
-                  : isAr ? 'تنبيه: عجز جزئي في بعض المواد الأولية' : 'Attention : Stock insuffisant pour certains composants'}
+
+            {showRoutingDetails && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <LabelInput
+                  field="ofClientName"
+                  label={isAr ? 'اسم العميل / الوجهة' : 'Client ou Destination'}
+                  value={clientName}
+                  onChange={setClientName}
+                  placeholder="Ex: Sonatrach, BNA, Sur stock..."
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  field="ofPieceRateDzd"
+                  label={isAr ? 'أجر القطعة (دج/وحدة)' : 'Tarif Pièce (DZD/u)'}
+                  type="number"
+                  step="any"
+                  value={unitPieceRateDzd}
+                  onChange={setUnitPieceRateDzd}
+                  placeholder="Ex: 250"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  field="ofNotes"
+                  label={isAr ? 'تعليمات فنية للورشة' : 'Instructions techniques'}
+                  value={notes}
+                  onChange={setNotes}
+                  placeholder="Tolérances, priorité haute..."
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
               </div>
-              <p className="t-cap opacity-90 mt-0.5">
-                {stockCheck.canFulfill
-                  ? isAr ? 'يمكن للمخزن تسليم إذن الصرف (BSM) فوراً' : 'Le magasinier peut éditer le Bon de Sortie (BSM) sans rupture.'
-                  : isAr
-                  ? `${stockCheck.missingComponents.length} مادة أولية تتطلب إعادة تموين`
-                  : `${stockCheck.missingComponents.length} composant(s) sous le seuil requis.`}
-              </p>
-            </div>
-          </div>
-          <LabelSelect
-            field="ofStation"
-            label={isAr ? 'محطة أو خط التشغيل' : "Poste / Ligne d'assemblage"}
-            value={station}
-            onChange={setStation}
-            options={[
-              { value: 'Poste 03 - Découpe & Usinage CNC', label: 'Poste 03 - Découpe & Usinage CNC' },
-              { value: 'Presse Injection Plastique 350T', label: 'Presse Injection Plastique 350T' },
-              { value: 'Atelier Métallerie & Soudure MIG', label: 'Atelier Métallerie & Soudure MIG' },
-              { value: 'Ligne Piqueuses Industrielles (Textile)', label: 'Ligne Piqueuses Industrielles (Textile)' },
-              { value: 'Cabine Peinture & Vernis', label: 'Cabine Peinture & Vernis' },
-              { value: 'Poste Contrôle Qualité Final', label: 'Poste Contrôle Qualité Final' },
-            ]}
-            width="100%"
-            height={40}
-            corner={12}
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <LabelInput
-              field="ofClientName"
-              label={isAr ? 'اسم العميل / الوجهة' : 'Client ou Destination'}
-              value={clientName}
-              onChange={setClientName}
-              placeholder="Ex: Sonatrach, BNA, Sur stock..."
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="ofPieceRateDzd"
-              label={isAr ? 'أجر القطعة (دج/وحدة)' : 'Tarif Pièce (DZD/u)'}
-              type="number"
-              step="any"
-              value={unitPieceRateDzd}
-              onChange={setUnitPieceRateDzd}
-              placeholder="Ex: 250"
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="ofNotes"
-              label={isAr ? 'تعليمات فنية للورشة' : 'Instructions techniques'}
-              value={notes}
-              onChange={setNotes}
-              placeholder="Tolérances, priorité haute..."
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={onClose}>
-              {isAr ? 'إلغاء' : 'Annuler'}
-            </Button>
-            <Button type="submit" tone="accent" size={40} leading={<Factory size={16} strokeWidth={2} aria-hidden="true" />}>
-              {isAr ? 'إطلاق أمر التصنيع' : "Lancer l'Ordre de Fabrication"}
-            </Button>
+            )}
           </div>
         </form>
+
+        <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+          <Button type="button" tone="soft" size={40} onClick={onClose}>
+            {isAr ? 'إلغاء' : 'Annuler'}
+          </Button>
+          <Button
+            type="submit"
+            form="manufacturing-order-form"
+            tone="accent"
+            size={40}
+            leading={<Factory size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'إطلاق أمر التصنيع' : "Lancer l'Ordre de Fabrication"}
+          </Button>
+        </div>
       </div>
     </KineticModalShell>
   );

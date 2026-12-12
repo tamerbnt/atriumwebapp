@@ -1693,67 +1693,71 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       >
         {retainedPreviewBat && (
           <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="t-label font-semibold text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <h3 className="t-label font-semibold text-[var(--ink)] truncate">
                   {retainedPreviewBat.title}
                 </h3>
-                <span className="t-cap text-[var(--muted)]">
+                <span className="t-cap text-[var(--muted)] truncate block">
                   {retainedPreviewBat.projectTitle}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedPreviewBat(null)}
+                aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer transition-colors shrink-0"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            {retainedPreviewBat.previewUrl ? (
-              <img
-                src={retainedPreviewBat.previewUrl}
-                alt={retainedPreviewBat.title}
-                width={512}
-                height={320}
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="w-full h-80 object-cover rounded-[var(--r-ctl,12px)] bg-[var(--chip)]"
-              />
-            ) : (
-              <div className="w-full h-64 rounded-[var(--r-ctl,12px)] bg-[var(--chip)] flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
-                <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
-                <span className="t-small font-semibold">
-                  {retainedPreviewBat.fileFormat.toUpperCase()} — {retainedPreviewBat.title}
-                </span>
-                {retainedPreviewBat.masterSourceUrl && (
-                  <span className="t-cap text-[var(--muted)] truncate max-w-sm px-4">
-                    {retainedPreviewBat.masterSourceUrl}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              {retainedPreviewBat.previewUrl ? (
+                <img
+                  src={retainedPreviewBat.previewUrl}
+                  alt={retainedPreviewBat.title}
+                  width={512}
+                  height={320}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-80 object-cover rounded-[var(--r-ctl,12px)] bg-[var(--chip)]"
+                />
+              ) : (
+                <div className="w-full h-64 rounded-[var(--r-ctl,12px)] bg-[var(--chip)] flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
+                  <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
+                  <span className="t-small font-semibold">
+                    {retainedPreviewBat.fileFormat.toUpperCase()} — {retainedPreviewBat.title}
                   </span>
-                )}
+                  {retainedPreviewBat.masterSourceUrl && (
+                    <span className="t-cap text-[var(--muted)] truncate max-w-sm px-4">
+                      {retainedPreviewBat.masterSourceUrl}
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="flex justify-between items-center t-cap tabular-nums text-[var(--muted)]">
+                <span>
+                  {retainedPreviewBat.colorSpace} · {retainedPreviewBat.resolutionDpi} DPI
+                </span>
+                <span>Fond perdu : +{retainedPreviewBat.bleedMm}mm</span>
               </div>
-            )}
-            <div className="flex justify-between items-center t-cap tabular-nums text-[var(--muted)]">
-              <span>
-                {retainedPreviewBat.colorSpace} · {retainedPreviewBat.resolutionDpi} DPI
-              </span>
-              <span>Fond perdu : +{retainedPreviewBat.bleedMm}mm</span>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <button
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+              <AtriumButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setSelectedPreviewBat(null)}
-                data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
-                Fermer
-              </button>
+                {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              </AtriumButton>
             </div>
           </div>
         )}

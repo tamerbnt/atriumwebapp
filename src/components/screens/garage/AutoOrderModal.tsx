@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Trash2,
   PenTool,
+  ChevronDown,
 } from 'lucide-react';
 import {
   showToast,
@@ -33,6 +34,7 @@ import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface AutoOrderModalProps {
   isOpen: boolean;
@@ -101,6 +103,8 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
     garageStaff[0]?.fullName || currentUser?.fullName || 'Chef Atelier'
   );
   const [isClientSigned, setIsClientSigned] = React.useState(false);
+  const [showAccessories, setShowAccessories] = React.useState(false);
+  const [showProtocol, setShowProtocol] = React.useState(false);
   const activeVehicle = vehicles.find((v: VehicleAsset) => v.id === selectedVehicleId) || vehicles[0];
 
   React.useEffect(() => {
@@ -117,6 +121,8 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
     setEstimatedCost('');
     setTechnician(garageStaff[0]?.fullName || currentUser?.fullName || 'Chef Atelier');
     setIsClientSigned(false);
+    setShowAccessories(false);
+    setShowProtocol(false);
   }, [isOpen, vehicles, currentUser?.fullName, garageStaff]);
 
   React.useEffect(() => {
@@ -285,21 +291,30 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
     ];
   }, [garageStaff, currentUser?.fullName]);
 
+  const presentAccessoryCount = Object.values(accessories).filter(Boolean).length;
+  const accessoriesSummary = formatDisclosureSummary(
+    [
+      { label: language === 'ar' ? 'ملحقات' : 'Éléments', value: `${presentAccessoryCount}/5` },
+      { label: language === 'ar' ? 'غير نظيفة' : 'Véhicule sale', active: isVehicleDirty },
+    ],
+    language === 'ar' ? '5/5 متوفرة افتراضياً' : 'Inventaire par défaut'
+  );
+
   return (
 <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-4xl" zIndexClass="z-[9990]" scrimClassName="bg-black/60">
 <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden">
-<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)]">
-<div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"><Car size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<div>
-<h3 className="font-semibold t-card text-[var(--ink)]">
+<div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+<div className="flex items-center gap-3 min-w-0">
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"><Car size={20} strokeWidth={1.8} aria-hidden="true" /></div>
+<div className="min-w-0">
+<h3 className="font-semibold t-dialog text-[var(--ink)] truncate">
 {language === "ar" ? "استلام مركبة جديدة وأمر تصليح (OR)" : "Fiche d'Entrée Atelier & Ordre de Réparation"}
 </h3>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div className="px-6 pt-2 bg-[var(--atr-pop)]">
+<div className="shrink-0 px-6 pt-3 pb-1 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
 <BeadTabs
   variant="compact"
   value={activeTab}
@@ -314,7 +329,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   ]}
 />
 </div>
-<div className="flex-1 overflow-y-auto p-6 space-y-6">
+<div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
 <TabTransitionPanel
   isSwitching={tabTransition.isSwitching}
   revealKey={tabTransition.revealKey}
@@ -383,10 +398,35 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   corner={12}
 />
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
+<div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+<button
+  type="button"
+  aria-expanded={showAccessories}
+  onClick={() => setShowAccessories((prev) => !prev)}
+  className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+>
+  <div className="min-w-0">
+    <div className="t-small font-semibold text-[var(--ink)]">
+      {language === "ar" ? "الملحقات والأغراض المسلمة وحالة النظافة" : "Accessoires à bord & état de propreté"}
+    </div>
+    {!showAccessories && (
+      <div className="t-cap text-[var(--muted)] truncate tabular-nums">
+        {accessoriesSummary}
+      </div>
+    )}
+  </div>
+  <ChevronDown
+    size={16}
+    strokeWidth={2}
+    aria-hidden="true"
+    className={`shrink-0 text-[var(--muted)] transition-transform ${showAccessories ? 'rotate-180' : ''}`}
+  />
+</button>
+{showAccessories && (
+<div className="space-y-3 pt-1">
 <div className="flex flex-wrap items-center justify-between gap-2">
-<span className="t-small font-semibold text-[var(--ink)]">
-{language === "ar" ? "الملحقات والأغراض المسلمة في المركبة" : "Accessoires & Objets à Bord"}
+<span className="t-cap text-[var(--muted)]">
+{language === "ar" ? "تأكيد الجرد عند الاستلام" : "Pointage contradictoire à l'entrée"}
 </span>
 <div data-sq="ctl-sm" data-sq-border="none" className="flex items-center gap-2 t-cap text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5">
 <span>{language === "ar" ? "المركبة غير نظيفة (فحص مشروط)" : "Véhicule très sale (réserve carrosserie)"}</span>
@@ -415,7 +455,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 												key: "wheelLockKey",
 												label: language === "ar" ? "مفتاح براغي العجلات السري" : "Écrou antivol jantes"
 											}
-										].map((item) => <div key={item.key} data-sq="ctl" data-sq-border="none" className="flex items-center justify-between gap-2 p-2.5 bg-[var(--card)]">
+										].map((item) => <div key={item.key} data-sq="ctl" data-sq-border="none" className="flex items-center justify-between gap-2 p-2.5 bg-[var(--pod)]">
 <span className="text-[var(--atr-ink-2)]">{item.label}</span>
 <LiveSwitch
   checked={accessories[item.key]}
@@ -426,6 +466,8 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 />
 </div>)}
 </div>
+</div>
+)}
 </div>
 </div>}
 {displayTab === "walkaround" && <div className="space-y-4 animate-in fade-in">
@@ -545,11 +587,32 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <LabelSelect field="orderAssignedBayId" label={language === "ar" ? "جسر الرفع / المنصة" : "Pont élévateur assigné"} value={assignedBayId} onChange={setAssignedBayId} options={bayOptions} width="100%" height={40} corner={12} />
 <LabelSelect field="orderTechnician" label={language === "ar" ? "الميكانيكي المكلف" : "Technicien responsable"} value={technician} onChange={setTechnician} options={technicianOptions} width="100%" height={40} corner={12} />
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2 t-cap">
-<span className="font-semibold text-[var(--ink)] block">
-{language === "ar" ? "معايير الفحص الأولي للورشة" : "Protocole d'admission & sécurité atelier"}
-</span>
-<ul className="list-disc list-inside text-[var(--muted)] space-y-1">
+<div className="pt-4 border-t border-[var(--atr-divider)] space-y-2">
+<button
+  type="button"
+  aria-expanded={showProtocol}
+  onClick={() => setShowProtocol((prev) => !prev)}
+  className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+>
+  <div className="min-w-0">
+    <div className="t-small font-semibold text-[var(--ink)]">
+      {language === "ar" ? "معايير الفحص الأولي للورشة" : "Protocole d'admission & sécurité atelier"}
+    </div>
+    {!showProtocol && (
+      <div className="t-cap text-[var(--muted)] truncate">
+        {language === "ar" ? "التحقق من VIN، الأغراض الثمينة وأغطية الحماية" : "Contrôle VIN, restitution valeurs & protections"}
+      </div>
+    )}
+  </div>
+  <ChevronDown
+    size={16}
+    strokeWidth={2}
+    aria-hidden="true"
+    className={`shrink-0 text-[var(--muted)] transition-transform ${showProtocol ? 'rotate-180' : ''}`}
+  />
+</button>
+{showProtocol && (
+<ul className="list-disc list-inside text-[var(--muted)] t-cap space-y-1 px-2 pt-1">
 <li>
 {language === "ar" ? "فحص رقم الهيكل (VIN) على الشاسيه ومطابقته مع البطاقة الرمادية" : "Vérification du numéro de châssis (VIN) sous pare-brise"}
 </li>
@@ -560,6 +623,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {language === "ar" ? "تطبيق غطاء حماية المقاعد والمقود البلاستيكي" : "Pose des protections plastiques siège et volant avant entrée en baie"}
 </li>
 </ul>
+)}
 </div>
 </div>}
 {displayTab === "signature" && <div className="space-y-4 animate-in fade-in">
@@ -608,7 +672,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>}
 </TabTransitionPanel>
 </div>
-<div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--panel)]">
+<div className="shrink-0 flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
 <div className="flex items-center gap-2">
 {activeTab !== "intake" && <Button type="button" tone="soft" size={40} onClick={() => {
 								if (activeTab === "walkaround") setActiveTab("intake");

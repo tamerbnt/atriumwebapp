@@ -3163,49 +3163,53 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       >
         {retainedReceiptUrl && (
           <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 Justificatif Fiscal de Paiement
               </h3>
               <button
                 type="button"
                 onClick={() => setSelectedReceiptUrl(null)}
+                aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
+                className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="w-full h-72 bg-[var(--chip)] overflow-hidden"
-            >
-              <img
-                src={retainedReceiptUrl}
-                alt="Scan Justificatif"
-                width={512}
-                height={288}
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedReceiptUrl(null)}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <div
                 data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                data-sq-border="none"
+                className="w-full h-72 bg-[var(--chip)] overflow-hidden"
               >
-                Fermer
-              </button>
+                <img
+                  src={retainedReceiptUrl}
+                  alt="Scan Justificatif"
+                  width={512}
+                  height={288}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end shrink-0">
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectedReceiptUrl(null)}
+              >
+                {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+              </AtriumButton>
             </div>
           </div>
         )}
@@ -3219,51 +3223,56 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-label font-semibold text-red-600 flex items-center gap-2">
-              <Ban size={20} strokeWidth={1.8} aria-hidden="true" />
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-label font-semibold text-red-600 flex items-center gap-2 min-w-0 truncate">
+              <Ban size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               Motif du Rejet de la Dépense
             </h3>
             <button
               type="button"
               onClick={() => setRejectionModalId(null)}
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <p className="t-cap text-[var(--muted)]">
-            Veuillez préciser la raison du refus (ex: justificatif illisible, montant hors barème APC, achat non approuvé).
-          </p>
-          <LabelTextarea
-            field="RejectionReason"
-            label="Motif du rejet"
-            rows={3}
-            value={rejectionReason}
-            onChange={setRejectionReason}
-            placeholder="Ex: Facture proforma non conforme ou facture fiscale manquante..."
-          />
-          <div className="flex justify-end gap-2">
-            <button
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <p className="t-cap text-[var(--muted)]">
+              Veuillez préciser la raison du refus (ex: justificatif illisible, montant hors barème APC, achat non approuvé).
+            </p>
+            <LabelTextarea
+              field="RejectionReason"
+              label="Motif du rejet"
+              rows={3}
+              value={rejectionReason}
+              onChange={setRejectionReason}
+              placeholder="Ex: Facture proforma non conforme ou facture fiscale manquante..."
+            />
+          </div>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+            <AtriumButton
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setRejectionModalId(null)}
-              className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:text-black cursor-pointer"
             >
-              Annuler
-            </button>
-            <button
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </AtriumButton>
+            <AtriumButton
               type="button"
+              variant="danger"
+              size="sm"
               onClick={handleRejectConfirm}
-              data-sq="ctl"
-              className="px-4 py-2 t-small font-semibold text-white bg-red-600 hover:bg-red-700 cursor-pointer"
             >
               Confirmer le Rejet
-            </button>
+            </AtriumButton>
           </div>
         </div>
       </KineticModalShell>
@@ -3276,45 +3285,52 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
-              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2 min-w-0 truncate">
+              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               {t('pm_depth_override_modal_title')}
             </h3>
             <button
               type="button"
               onClick={() => setOverrideExpenseId(null)}
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <p className="t-cap text-[var(--muted)]">
-            {t('pm_depth_override_modal_desc')}
-          </p>
-          <LabelTextarea
-            field="OverrideReason"
-            label={t('pm_depth_override_reason_label')}
-            rows={3}
-            value={overrideReason}
-            onChange={setOverrideReason}
-            placeholder={t('pm_depth_override_reason_ph')}
-          />
-          <div className="flex justify-end gap-2">
-            <button
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <p className="t-cap text-[var(--muted)]">
+              {t('pm_depth_override_modal_desc')}
+            </p>
+            <LabelTextarea
+              field="OverrideReason"
+              label={t('pm_depth_override_reason_label')}
+              rows={3}
+              value={overrideReason}
+              onChange={setOverrideReason}
+              placeholder={t('pm_depth_override_reason_ph')}
+            />
+          </div>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+            <AtriumButton
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setOverrideExpenseId(null)}
-              className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:text-black cursor-pointer"
             >
               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-            </button>
-            <button
+            </AtriumButton>
+            <AtriumButton
               type="button"
+              variant="primary"
+              size="sm"
               disabled={overrideReason.trim().length < 5}
               onClick={() => {
                 if (!overrideExpenseId) return;
@@ -3324,11 +3340,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   setOverrideReason('');
                 }
               }}
-              data-sq="ctl"
-              className="px-4 py-2 t-small font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-40 cursor-pointer"
             >
               {t('pm_depth_override_confirm_btn')}
-            </button>
+            </AtriumButton>
           </div>
         </div>
       </KineticModalShell>

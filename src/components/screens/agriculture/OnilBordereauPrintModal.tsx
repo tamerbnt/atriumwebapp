@@ -117,7 +117,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	return (
 <>
 <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
-<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
+<div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
 <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
 <div className="flex items-center gap-3 min-w-0">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Milk size={20} strokeWidth={1.8} aria-hidden="true" /></div>

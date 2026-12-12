@@ -1188,32 +1188,38 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         scrimClassName="bg-black/45"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden"
         >
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] flex items-center justify-center shrink-0"
+                    className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] flex items-center justify-center shrink-0"
                   >
-                    <Ticket size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <Ticket size={18} strokeWidth={1.8} aria-hidden="true" />
                   </div>
-                  <h3 className="t-card font-semibold text-[var(--ink)]">
+                  <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                     {isRtl ? 'إصدار تذكرة حصة منفردة (Pass)' : 'Émission Pass Séance Libre'}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsWalkInModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
                 >
                   ✕
                 </button>
               </div>
-              <form onSubmit={handleCreateWalkIn} noValidate className="space-y-4">
+              <form
+                id="gym-walkin-form"
+                onSubmit={handleCreateWalkIn}
+                noValidate
+                className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+              >
                 {walkInFormError && (
                   <div role="alert" data-testid="gym-walkin-form-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
                     {walkInFormError}
@@ -1233,7 +1239,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   onChange={setWalkInPhone}
                   placeholder="0550 12 34 56"
                 />
-                <div className="space-y-2">
+                <div className="pt-4 border-t border-[var(--atr-divider)] space-y-2">
                   <label className="block t-cap font-semibold text-[var(--muted)]">
                     {isRtl ? `مبلغ الحصة (${currency})` : `Tarif de la séance (${currency})`}
                   </label>
@@ -1260,7 +1266,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     onChange={setWalkInAmount}
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="pt-4 border-t border-[var(--atr-divider)] space-y-1.5">
                   <label className="block t-cap font-semibold text-[var(--muted)]">
                     {isRtl ? 'طريقة الدفع' : 'Mode de Paiement'}
                   </label>
@@ -1294,7 +1300,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     />
                   </label>
                 )}
-                <div className="rounded-xl bg-[var(--panel)] px-3.5 py-2.5 t-cap space-y-1">
+                <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] px-3.5 py-2.5 t-cap space-y-1">
                   <div className="flex justify-between">
                     <span className="text-[var(--muted)]">{isRtl ? 'الحصة' : 'Tarif'}</span>
                     <span className="tabular-nums font-semibold text-[var(--ink)]">
@@ -1314,25 +1320,26 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                     </span>
                   </div>
                 </div>
-                <div className="pt-3 border-t border-[var(--atr-divider)] flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size={40}
-                    onClick={() => setIsWalkInModalOpen(false)}
-                  >
-                    {isRtl ? 'إلغاء' : 'Annuler'}
-                  </Button>
-                  <Button
-                    type="submit"
-                    tone="accent"
-                    size={40}
-                    leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  >
-                    {isRtl ? 'تأكيد وطباعة التذكرة' : 'Valider & Imprimer'}
-                  </Button>
-                </div>
               </form>
+              <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={40}
+                  onClick={() => setIsWalkInModalOpen(false)}
+                >
+                  {isRtl ? 'إلغاء' : 'Annuler'}
+                </Button>
+                <Button
+                  type="submit"
+                  form="gym-walkin-form"
+                  tone="accent"
+                  size={40}
+                  leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                >
+                  {isRtl ? 'تأكيد وطباعة التذكرة' : 'Valider & Imprimer'}
+                </Button>
+              </div>
         </div>
       </KineticModalShell>
 
@@ -1346,78 +1353,77 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       >
         {retainedLastPrintedTicket && (
           <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="printable-document print-format-80mm bg-[var(--atr-pop)] print:bg-white print:text-black [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible"
+            className="printable-document print-format-80mm bg-[var(--atr-pop)] print:bg-white print:text-black [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
           >
-            <div
-              data-sq="tile-lg"
-              data-sq-border="none"
-              className="w-12 h-12 bg-[var(--ok-bg)] text-[var(--ok-fg)] mx-auto flex items-center justify-center mb-3 print:hidden"
-            >
-              <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
-            <h3 className="t-card font-semibold text-[var(--ink)] print:text-black mb-1">
-              {isRtl ? 'تذكرة الحصة جاهزة' : 'Pass Séance Validé'}
-            </h3>
-            <p className="t-small mb-4 tabular-nums font-semibold text-[var(--brand-text)] print:text-black">
-              {retainedLastPrintedTicket.ticketNumber}
-            </p>
-            <div
-              data-sq="card"
-              data-sq-border="none"
-              className="bg-[var(--panel)] print:bg-white p-4 t-cap space-y-2 text-left mb-5"
-            >
-              <div className="flex justify-between">
-                <span className="text-[var(--muted)] print:text-black">{isRtl ? 'الزبون' : 'Client'}</span>
-                <span className="font-semibold text-[var(--ink)] print:text-black">
-                  {retainedLastPrintedTicket.clientName}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--muted)] print:text-black">{isRtl ? 'المبلغ' : 'Montant'}</span>
-                <span className="font-semibold tabular-nums text-[var(--ink)] print:text-black">
-                  {formatMoney(retainedLastPrintedTicket.amountDzd, currency)}
-                </span>
-              </div>
-              {retainedLastPrintedTicket.timbreFiscalDzd > 0 && (
-                <div className="flex justify-between t-small text-amber-600 dark:text-amber-400 print:text-black font-medium tabular-nums">
-                  <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                  <span>+{formatMoney(retainedLastPrintedTicket.timbreFiscalDzd, currency)}</span>
-                </div>
-              )}
-              <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold">
-                <span>{isRtl ? 'الإجمالي المقبوض' : 'Total Reçu'}</span>
-                <span className="text-[var(--brand-text)] print:text-black tabular-nums">
-                  {formatMoney(retainedLastPrintedTicket.amountDzd + retainedLastPrintedTicket.timbreFiscalDzd, currency)}
-                </span>
-              </div>
-            </div>
-            <div className="flex gap-2 print:hidden">
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="ctl"
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 text-center print:overflow-visible print:p-0">
+              <div
+                data-sq="tile-lg"
                 data-sq-border="none"
+                className="w-12 h-12 bg-[var(--ok-bg)] text-[var(--ok-fg)] mx-auto flex items-center justify-center mb-3 print:hidden"
+              >
+                <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
+              </div>
+              <h3 className="t-card font-semibold text-[var(--ink)] print:text-black mb-1">
+                {isRtl ? 'تذكرة الحصة جاهزة' : 'Pass Séance Validé'}
+              </h3>
+              <p className="t-small mb-4 tabular-nums font-semibold text-[var(--brand-text)] print:text-black">
+                {retainedLastPrintedTicket.ticketNumber}
+              </p>
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="bg-[var(--panel)] print:bg-white p-4 t-cap space-y-2 text-start"
+              >
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--muted)] print:text-black">{isRtl ? 'الزبون' : 'Client'}</span>
+                  <span className="font-semibold text-[var(--ink)] print:text-black text-end">
+                    {retainedLastPrintedTicket.clientName}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--muted)] print:text-black">{isRtl ? 'المبلغ' : 'Montant'}</span>
+                  <span className="font-semibold tabular-nums text-[var(--ink)] print:text-black">
+                    {formatMoney(retainedLastPrintedTicket.amountDzd, currency)}
+                  </span>
+                </div>
+                {retainedLastPrintedTicket.timbreFiscalDzd > 0 && (
+                  <div className="flex justify-between t-small text-amber-600 dark:text-amber-400 print:text-black font-medium tabular-nums">
+                    <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
+                    <span>+{formatMoney(retainedLastPrintedTicket.timbreFiscalDzd, currency)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold">
+                  <span>{isRtl ? 'الإجمالي المقبوض' : 'Total Reçu'}</span>
+                  <span className="text-[var(--brand-text)] print:text-black tabular-nums">
+                    {formatMoney(retainedLastPrintedTicket.amountDzd + retainedLastPrintedTicket.timbreFiscalDzd, currency)}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] print:hidden">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
                 onClick={() => setLastPrintedTicket(null)}
-                className="flex-1 py-2 bg-[var(--chip)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors cursor-pointer"
               >
                 {isRtl ? 'إغلاق' : 'Fermer'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                data-no-liquid="true"
-                data-sq="ctl"
-                data-sq-border="none"
+                tone="accent"
+                size={40}
+                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
                   window.print();
                   setLastPrintedTicket(null);
                 }}
-                className="flex-1 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Printer size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{isRtl ? 'طباعة' : 'Imprimer'}</span>
-              </button>
+                {isRtl ? 'طباعة' : 'Imprimer'}
+              </Button>
             </div>
           </div>
         )}
@@ -1471,14 +1477,21 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         scrimClassName="bg-black/45"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <h3 className="t-card font-semibold text-[var(--ink)]">
-            {isRtl ? 'سبب التجاوز الاستثنائي' : language === 'en' ? 'Override Reason Required' : 'Motif de dérogation requis'}
-          </h3>
-          <form onSubmit={handleConfirmDuplicateOverride} className="space-y-4">
+          <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)]">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
+              {isRtl ? 'سبب التجاوز الاستثنائي' : language === 'en' ? 'Override Reason Required' : 'Motif de dérogation requis'}
+            </h3>
+          </div>
+          <form
+            id="gym-override-reason-form"
+            onSubmit={handleConfirmDuplicateOverride}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
             <LabelInput
               label={isRtl ? 'السبب الموثق في سجل التدقيق' : language === 'en' ? 'Audit reason' : 'Motif d’audit'}
               value={overrideReason}
@@ -1486,23 +1499,23 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
               placeholder={isRtl ? 'مثال: خروج مؤقت وإعادة دخول' : 'Ex: Sortie temporaire / badge oublié'}
               required
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button
-                type="button"
-                tone="soft"
-                size={40}
-                onClick={() => {
-                  setIsOverrideReasonOpen(false);
-                  setPendingDuplicateMember(null);
-                }}
-              >
-                {isRtl ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {isRtl ? 'تأكيد الدخول' : 'Valider le passage'}
-              </Button>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => {
+                setIsOverrideReasonOpen(false);
+                setPendingDuplicateMember(null);
+              }}
+            >
+              {isRtl ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button type="submit" form="gym-override-reason-form" tone="accent" size={40}>
+              {isRtl ? 'تأكيد الدخول' : 'Valider le passage'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 

@@ -5,6 +5,7 @@ import {
   X,
   Gift,
   ShieldCheck,
+  ChevronDown,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -24,6 +25,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { KineticModalShell } from '../../ui/kinetic';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
 import type {
@@ -105,6 +110,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
   const [formConsumables, setFormConsumables] = useState<ServiceConsumableItem[]>([]);
   const [consumableProductId, setConsumableProductId] = useState('');
   const [consumableQty, setConsumableQty] = useState('1');
+  const [showServiceExtras, setShowServiceExtras] = useState(false);
 
   // Combine Salon Services + Retail Boutique Products into Unified Catalog Items
   const catalogItems: BoutiqueCatalogItem[] = useMemo(() => {
@@ -166,6 +172,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     setFormConsumables([]);
     setConsumableProductId(products[0]?.id || '');
     setConsumableQty('1');
+    setShowServiceExtras(false);
     setIsServiceModalOpen(true);
   }, [products]);
 
@@ -186,6 +193,16 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
       setFormConsumables(service.consumables || []);
       setConsumableProductId(products[0]?.id || '');
       setConsumableQty('1');
+      setShowServiceExtras(
+        resolveInitialDisclosureState(true, [
+          service.costPrice,
+          service.bufferMinutes,
+          service.allergyKeywords?.length,
+          service.requiresConsent,
+          service.consumables?.length,
+          service.description,
+        ])
+      );
       setIsServiceModalOpen(true);
     },
     [products]
@@ -388,10 +405,11 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] w-full p-6 border-0 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] w-full border-0 [--sq-stroke:var(--sq-stroke-pop)] max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] text-start">
               {editingService ? 'Modifier la Prestation' : 'Nouvelle Prestation'}
             </h3>
             <button
@@ -403,7 +421,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveService} className="space-y-4">
+          <form id="salon-service-form" onSubmit={handleSaveService} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
             <LabelInput
               field="Name"
               label="Intitulé du Soin"
@@ -480,145 +498,184 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
                 corner={12}
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="CostPrice"
-                label={L('Consumables Cost (DZD)', 'Coût matière (DZD)', 'تكلفة المواد (دج)')}
-                type="number"
-                placeholder="800"
-                value={formCostPrice}
-                onChange={setFormCostPrice}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <LabelInput
-                field="BufferMinutes"
-                label={L('Buffer Time (min)', 'Temps tampon (min)', 'وقت التجهيز (دقائق)')}
-                type="number"
-                placeholder="10"
-                value={formBuffer}
-                onChange={setFormBuffer}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-            </div>
-            <LabelInput
-              field="AllergyKeywords"
-              label={L(
-                'Allergy Keywords (comma-separated)',
-                'Allergènes (séparés par virgule)',
-                'كلمات التحسس (مفصولة بفاصلة)'
-              )}
-              value={formAllergyKeywords}
-              onChange={setFormAllergyKeywords}
-              placeholder="ammonia, peroxide, latex..."
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <label className="flex items-center gap-2.5 t-small font-medium text-[var(--ink)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formRequiresConsent}
-                onChange={(e) => setFormRequiresConsent(e.target.checked)}
-                className="rounded border-black/30"
-              />
-              {L(
-                'Requires signed consent form (Tattoo / Laser)',
-                'Consentement médical signé requis (Tatouage / Laser)',
-                'يتطلب نموذج موافقة موقع (ليزر/تاتو)'
-              )}
-            </label>
 
-            {products.length > 0 && (
-              <div className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] space-y-2">
-                <p className="t-small font-semibold text-[var(--ink)]">
-                  {L(
-                    'Consumables Stock Mapping',
-                    'Consommables déduits du stock',
-                    'ربط المواد المستهلكة من المخزون'
-                  )}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_90px_auto] gap-2 items-end">
-                  <LabelSelect
-                    field="ConsumableProduct"
-                    label={L('Stock Product', 'Produit stock', 'المنتج')}
-                    value={consumableProductId}
-                    onChange={setConsumableProductId}
-                    options={products.map((p) => ({
-                      value: p.id,
-                      label: `${p.name} (${p.stockQuantity})`,
-                    }))}
-                    width="100%"
-                    height={36}
-                    corner={10}
-                  />
-                  <LabelInput
-                    field="ConsumableQty"
-                    label={L('Qty', 'Qté', 'الكمية')}
-                    type="number"
-                    value={consumableQty}
-                    onChange={setConsumableQty}
-                    width="100%"
-                    height={36}
-                    corner={10}
-                  />
-                  <Button type="button" tone="soft" size={36} onClick={handleAddConsumable}>
-                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
-                  </Button>
-                </div>
-                {formConsumables.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {formConsumables.map((c) => (
-                      <span
-                        key={c.productId}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] t-cap font-semibold"
-                      >
-                        {c.productName} × {c.quantity}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormConsumables((prev) =>
-                              prev.filter((item) => item.productId !== c.productId)
-                            )
-                          }
-                          className="text-rose-600 hover:text-rose-700 cursor-pointer"
-                        >
-                          <X size={16} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <LabelInput
-              field="Description"
-              label="Description & Protocole"
-              value={formDescription}
-              onChange={setFormDescription}
-              placeholder="Précisions techniques..."
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <button
                 type="button"
-                tone="soft"
-                size={40}
-                onClick={() => setIsServiceModalOpen(false)}
+                onClick={() => setShowServiceExtras((prev) => !prev)}
+                aria-expanded={showServiceExtras}
+                className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
               >
-                Annuler
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                Enregistrer
-              </Button>
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--muted)] group-hover:text-[var(--ink)] transition-colors block">
+                    {L('Costs, allergens, consumables & protocol', 'Coûts, allergènes, consommables & protocole', 'التكاليف، التحسس، المواد المستهلكة والبروتوكول')}
+                  </span>
+                  {!showServiceExtras && (
+                    <span className="t-cap text-[var(--muted)] block truncate">
+                      {formatDisclosureSummary(
+                        [
+                          formCostPrice ? `${formCostPrice} DZD` : null,
+                          formRequiresConsent ? L('Consent required', 'Décharge requise', 'موافقة مطلوبة') : null,
+                          formConsumables.length > 0 ? `${formConsumables.length} ${L('items', 'produits', 'مواد')}` : null,
+                          formAllergyKeywords || null,
+                        ],
+                        L('Optional clinical & stock options', 'Options avancées et déstockage', 'خيارات إضافية والمخزون')
+                      )}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showServiceExtras ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showServiceExtras && (
+                <div className="space-y-4 pt-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      field="CostPrice"
+                      label={L('Consumables Cost (DZD)', 'Coût matière (DZD)', 'تكلفة المواد (دج)')}
+                      type="number"
+                      placeholder="800"
+                      value={formCostPrice}
+                      onChange={setFormCostPrice}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="BufferMinutes"
+                      label={L('Buffer Time (min)', 'Temps tampon (min)', 'وقت التجهيز (دقائق)')}
+                      type="number"
+                      placeholder="10"
+                      value={formBuffer}
+                      onChange={setFormBuffer}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                  <LabelInput
+                    field="AllergyKeywords"
+                    label={L(
+                      'Allergy Keywords (comma-separated)',
+                      'Allergènes (séparés par virgule)',
+                      'كلمات التحسس (مفصولة بفاصلة)'
+                    )}
+                    value={formAllergyKeywords}
+                    onChange={setFormAllergyKeywords}
+                    placeholder="ammonia, peroxide, latex..."
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <label className="flex items-center gap-2.5 t-small font-medium text-[var(--ink)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formRequiresConsent}
+                      onChange={(e) => setFormRequiresConsent(e.target.checked)}
+                      className="rounded border-black/30"
+                    />
+                    {L(
+                      'Requires signed consent form (Tattoo / Laser)',
+                      'Consentement médical signé requis (Tatouage / Laser)',
+                      'يتطلب نموذج موافقة موقع (ليزر/تاتو)'
+                    )}
+                  </label>
+
+                  {products.length > 0 && (
+                    <div className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] space-y-2">
+                      <p className="t-small font-semibold text-[var(--ink)]">
+                        {L(
+                          'Consumables Stock Mapping',
+                          'Consommables déduits du stock',
+                          'ربط المواد المستهلكة من المخزون'
+                        )}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_90px_auto] gap-2 items-end">
+                        <LabelSelect
+                          field="ConsumableProduct"
+                          label={L('Stock Product', 'Produit stock', 'المنتج')}
+                          value={consumableProductId}
+                          onChange={setConsumableProductId}
+                          options={products.map((p) => ({
+                            value: p.id,
+                            label: `${p.name} (${p.stockQuantity})`,
+                          }))}
+                          width="100%"
+                          height={36}
+                          corner={10}
+                        />
+                        <LabelInput
+                          field="ConsumableQty"
+                          label={L('Qty', 'Qté', 'الكمية')}
+                          type="number"
+                          value={consumableQty}
+                          onChange={setConsumableQty}
+                          width="100%"
+                          height={36}
+                          corner={10}
+                        />
+                        <Button type="button" tone="soft" size={36} onClick={handleAddConsumable}>
+                          <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                        </Button>
+                      </div>
+                      {formConsumables.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {formConsumables.map((c) => (
+                            <span
+                              key={c.productId}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] t-cap font-semibold"
+                            >
+                              {c.productName} × {c.quantity}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormConsumables((prev) =>
+                                    prev.filter((item) => item.productId !== c.productId)
+                                  )
+                                }
+                                className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                              >
+                                <X size={16} strokeWidth={2} aria-hidden="true" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <LabelInput
+                    field="Description"
+                    label="Description & Protocole"
+                    value={formDescription}
+                    onChange={setFormDescription}
+                    placeholder="Précisions techniques..."
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+              )}
             </div>
           </form>
+          <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsServiceModalOpen(false)}
+            >
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" form="salon-service-form" tone="accent" size={40}>
+              {L('Save', 'Enregistrer', 'حفظ')}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </>

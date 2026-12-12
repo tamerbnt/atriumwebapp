@@ -575,7 +575,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			scrimClassName="bg-black/60"
 			ariaLabel={isEditDisplay ? t("trading_composer_edit_title") : t("trading_composer_title")}
 		>
-			<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+			<div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
 <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -769,16 +769,16 @@ options={[
 </button>
 </div>
 <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
-<table className="w-full text-left t-cap">
+<table className="w-full text-start t-cap">
 <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
 <tr>
 <th className="py-2 px-3 w-[260px]">Article / Service</th>
 <th className="py-2 px-2 w-[80px]">Unité</th>
-<th className="py-2 px-2 w-[70px] text-right">Qté</th>
-<th className="py-2 px-2 w-[110px] text-right">P.U. HT (DA)</th>
-<th className="py-2 px-2 w-[70px] text-right">TVA %</th>
-<th className="py-2 px-2 w-[70px] text-right">Remise %</th>
-<th className="py-2 px-3 w-[110px] text-right">Total HT</th>
+<th className="py-2 px-2 w-[70px] text-end">Qté</th>
+<th className="py-2 px-2 w-[110px] text-end">P.U. HT (DA)</th>
+<th className="py-2 px-2 w-[70px] text-end">TVA %</th>
+<th className="py-2 px-2 w-[70px] text-end">Remise %</th>
+<th className="py-2 px-3 w-[110px] text-end">Total HT</th>
 <th className="py-2 px-2 w-[40px] text-center" />
 </tr>
 </thead>
@@ -962,7 +962,7 @@ options={[
 {formatMoney(calculations.guaranteeRetentionAmount)}
 </span>
 </div>}
-<div data-sq="ctl-sm" data-sq-border="none" className="col-span-2 sm:col-span-1 p-2 bg-[var(--pri)]/10 sm:ml-auto w-full text-right">
+<div data-sq="ctl-sm" data-sq-border="none" className="col-span-2 sm:col-span-1 p-2 bg-[var(--pri)]/10 sm:ms-auto w-full text-end">
 <span className="text-[var(--brand-text)] block t-small font-semibold">{t("trading_composer_net_to_pay")}</span>
 <span className="text-[var(--brand-text)] font-semibold t-card tabular-nums">{formatMoney(calculations.netToPay)}</span>
 </div>

@@ -107,7 +107,7 @@ export const AuditLogViewerModal: React.FC<AuditLogViewerModalProps> = ({ isOpen
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="xl">
-      <div className="flex flex-col gap-[var(--s4,16px)]">
+      <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--s4,16px)]">
         {/* Filter controls */}
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px_auto] gap-[var(--s3,12px)] items-end pb-[var(--s3,12px)] border-b border-[var(--atr-line)]">
           <LabelInput

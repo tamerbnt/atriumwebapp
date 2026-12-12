@@ -1219,6 +1219,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           const batch = resolveBatchSelection(selectedIds, shipments, (s) => s.id);
           return (
             <div
+              dir={isAr ? 'rtl' : 'ltr'}
               data-sq="panel"
               data-sq-border="solid"
               className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"

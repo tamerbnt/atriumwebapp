@@ -142,7 +142,7 @@ export const RealEstateLeaseModal: React.FC<RealEstateLeaseModalProps> = ({
       scrimClassName="bg-black/50"
       ariaLabel={language === 'ar' ? 'تحرير عقد كراء جديد' : 'Nouveau Bail de Location'}
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]">
+      <div dir={language === 'ar' ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col [--sq-stroke:var(--sq-stroke-pop)]">
         <div className="shrink-0 flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4">
           <div className="flex items-center gap-2">
             <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Key size={20} strokeWidth={1.8} aria-hidden="true" /></div>

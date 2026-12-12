@@ -7,6 +7,7 @@ import { calculateNotaryClosingCosts } from '../../../utils/realEstateRules';
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic';
+import { useTranslation } from '../../../utils/useTranslation';
 
 interface NotarySimulatorModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ interface NotarySimulatorModalProps {
 
 export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOpen, onClose, defaultPriceDzd = 2e7, propertyTitle = "Simulation d'Acquisition Immobilière" }) => {
 	const businessCurrency = useBusinessCurrency();
+	const { isRtl } = useTranslation();
 	const [priceDzd, setPriceDzd] = React.useState(defaultPriceDzd);
 	const [propertyType, setPropertyType] = React.useState("Residential");
 	const [deboursDzd, setDeboursDzd] = React.useState(25e3);
@@ -32,7 +34,7 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 			scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto"
 			ariaLabel="Simulateur de Frais de Notaire & Enregistrement"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 relative w-full max-h-[92vh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
+			<div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 relative w-full max-h-[92vh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
 <div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-b border-[var(--atr-divider)]">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Landmark size={20} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -100,7 +102,7 @@ Taux Moyen: ~
 <div className="font-semibold text-[var(--ink)]">Émoluments Officiels du Notaire (Décret 08-243)</div>
 <div className="t-cap text-[var(--atr-ink-2)]">Barème dégressif par tranches (3% ≤500k, 2% ≤1M, 1% au-delà) + TVA 19%</div>
 </div>
-<div className="text-right">
+<div className="text-end">
 <span className="tabular-nums font-semibold t-label">
 {formatMoney(sim.notaryEmolumentsHtDzd + sim.notaryTvaDzd, businessCurrency)}
 </span>

@@ -1517,24 +1517,29 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
         ariaLabel={t('free_time_modal_manual_title', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <h3 className="t-card font-semibold text-[var(--ink)] text-start">
               {t('free_time_modal_manual_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsManualModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
               aria-label="Close"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleManualLogSubmit} className="space-y-4 t-cap">
+          <form
+            id="freelance-manual-time-form"
+            onSubmit={handleManualLogSubmit}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+          >
             <LabelSelect
               field="Client"
               label={`${t('free_invoice_client', language)} *`}
@@ -1589,73 +1594,75 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
               height={40}
               corner={12}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  id="manual-hours"
+                  field="ManualHours"
+                  label={t('free_time_field_hours', language)}
+                  type="number"
+                  min={0}
+                  value={String(manualForm.hours)}
+                  onChange={(v) =>
+                    setManualForm((prev) => ({ ...prev, hours: Number(v) || 0 }))
+                  }
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  id="manual-minutes"
+                  field="ManualMinutes"
+                  label={t('free_time_field_minutes', language)}
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={String(manualForm.minutes)}
+                  onChange={(v) =>
+                    setManualForm((prev) => ({ ...prev, minutes: Number(v) || 0 }))
+                  }
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
               <LabelInput
-                id="manual-hours"
-                field="ManualHours"
-                label={t('free_time_field_hours', language)}
-                type="number"
-                min={0}
-                value={String(manualForm.hours)}
-                onChange={(v) =>
-                  setManualForm((prev) => ({ ...prev, hours: Number(v) || 0 }))
-                }
+                id="manual-date"
+                field="ManualDate"
+                label={t('free_time_field_date', language)}
+                type="date"
+                value={manualForm.date}
+                onChange={(v) => setManualForm((prev) => ({ ...prev, date: v }))}
                 width="100%"
                 height={40}
                 corner={12}
               />
-              <LabelInput
-                id="manual-minutes"
-                field="ManualMinutes"
-                label={t('free_time_field_minutes', language)}
-                type="number"
-                min={0}
-                max={59}
-                value={String(manualForm.minutes)}
-                onChange={(v) =>
-                  setManualForm((prev) => ({ ...prev, minutes: Number(v) || 0 }))
-                }
-                width="100%"
-                height={40}
-                corner={12}
-              />
-            </div>
-            <LabelInput
-              id="manual-date"
-              field="ManualDate"
-              label={t('free_time_field_date', language)}
-              type="date"
-              value={manualForm.date}
-              onChange={(v) => setManualForm((prev) => ({ ...prev, date: v }))}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
-            >
-              <span className="font-medium text-[var(--atr-ink-2)]">
-                {t('free_time_billable', language)}
-              </span>
-              <LiveSwitch
-                checked={manualForm.isBillable}
-                onCheckedChange={(checked) =>
-                  setManualForm({ ...manualForm, isBillable: checked })
-                }
-                aria-label={t('free_time_billable', language)}
-              />
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsManualModalOpen(false)}>
-                {t('common_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('common_save', language)}
-              </Button>
+              <div
+                data-sq="ctl"
+                data-sq-border="none"
+                className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
+              >
+                <span className="font-medium text-[var(--atr-ink-2)] text-start">
+                  {t('free_time_billable', language)}
+                </span>
+                <LiveSwitch
+                  checked={manualForm.isBillable}
+                  onCheckedChange={(checked) =>
+                    setManualForm({ ...manualForm, isBillable: checked })
+                  }
+                  aria-label={t('free_time_billable', language)}
+                />
+              </div>
             </div>
           </form>
+          <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsManualModalOpen(false)}>
+              {t('common_cancel', language)}
+            </Button>
+            <Button type="submit" form="freelance-manual-time-form" tone="accent" size={40}>
+              {t('common_save', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1670,24 +1677,29 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
       >
         {retainedLogToEdit && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] text-start">
                 {t('free_time_edit_modal_title', language)}
               </h3>
               <button
                 type="button"
                 onClick={() => setLogToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
                 aria-label="Close"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleEditLogSubmit} className="space-y-4 t-cap">
+            <form
+              id="freelance-edit-time-form"
+              onSubmit={handleEditLogSubmit}
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+            >
               <LabelInput
                 id="edit-task-summary"
                 field="EditTaskSummary"
@@ -1701,73 +1713,75 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                 height={40}
                 corner={12}
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput
+                    id="edit-hours"
+                    field="EditHours"
+                    label={t('free_time_field_hours', language)}
+                    type="number"
+                    min={0}
+                    value={String(editLogForm.hours)}
+                    onChange={(v) =>
+                      setEditLogForm((prev) => ({ ...prev, hours: Number(v) || 0 }))
+                    }
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    id="edit-minutes"
+                    field="EditMinutes"
+                    label={t('free_time_field_minutes', language)}
+                    type="number"
+                    min={0}
+                    max={59}
+                    value={String(editLogForm.minutes)}
+                    onChange={(v) =>
+                      setEditLogForm((prev) => ({ ...prev, minutes: Number(v) || 0 }))
+                    }
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
                 <LabelInput
-                  id="edit-hours"
-                  field="EditHours"
-                  label={t('free_time_field_hours', language)}
-                  type="number"
-                  min={0}
-                  value={String(editLogForm.hours)}
-                  onChange={(v) =>
-                    setEditLogForm((prev) => ({ ...prev, hours: Number(v) || 0 }))
-                  }
+                  id="edit-date"
+                  field="EditDate"
+                  label={t('free_time_field_date', language)}
+                  type="date"
+                  value={editLogForm.date}
+                  onChange={(v) => setEditLogForm((prev) => ({ ...prev, date: v }))}
                   width="100%"
                   height={40}
                   corner={12}
                 />
-                <LabelInput
-                  id="edit-minutes"
-                  field="EditMinutes"
-                  label={t('free_time_field_minutes', language)}
-                  type="number"
-                  min={0}
-                  max={59}
-                  value={String(editLogForm.minutes)}
-                  onChange={(v) =>
-                    setEditLogForm((prev) => ({ ...prev, minutes: Number(v) || 0 }))
-                  }
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-              <LabelInput
-                id="edit-date"
-                field="EditDate"
-                label={t('free_time_field_date', language)}
-                type="date"
-                value={editLogForm.date}
-                onChange={(v) => setEditLogForm((prev) => ({ ...prev, date: v }))}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div
-                data-sq="ctl"
-                data-sq-border="none"
-                className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
-              >
-                <span className="font-medium text-[var(--atr-ink-2)]">
-                  {t('free_time_billable', language)}
-                </span>
-                <LiveSwitch
-                  checked={editLogForm.isBillable}
-                  onCheckedChange={(checked) =>
-                    setEditLogForm({ ...editLogForm, isBillable: checked })
-                  }
-                  aria-label={t('free_time_billable', language)}
-                />
-              </div>
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <Button type="button" tone="soft" size={40} onClick={() => setLogToEdit(null)}>
-                  {t('common_cancel', language)}
-                </Button>
-                <Button type="submit" tone="accent" size={40}>
-                  {t('common_save', language)}
-                </Button>
+                <div
+                  data-sq="ctl"
+                  data-sq-border="none"
+                  className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
+                >
+                  <span className="font-medium text-[var(--atr-ink-2)] text-start">
+                    {t('free_time_billable', language)}
+                  </span>
+                  <LiveSwitch
+                    checked={editLogForm.isBillable}
+                    onCheckedChange={(checked) =>
+                      setEditLogForm({ ...editLogForm, isBillable: checked })
+                    }
+                    aria-label={t('free_time_billable', language)}
+                  />
+                </div>
               </div>
             </form>
+            <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button type="button" tone="soft" size={40} onClick={() => setLogToEdit(null)}>
+                {t('common_cancel', language)}
+              </Button>
+              <Button type="submit" form="freelance-edit-time-form" tone="accent" size={40}>
+                {t('common_save', language)}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1784,27 +1798,40 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
       >
         {retainedLogToDelete && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
-              >
-                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+                <div
+                  data-sq="tile"
+                  data-sq-border="none"
+                  className="w-9 h-9 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
+                >
+                  <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
+                </div>
+                <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+                  {t('free_time_delete_modal_title', language)}
+                </h3>
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
-                {t('free_time_delete_modal_title', language)}
-              </h3>
+              <button
+                type="button"
+                onClick={() => setLogToDelete(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
+                aria-label="Close"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
             </div>
-            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
-              {t('free_time_delete_modal_confirm', language)} "{retainedLogToDelete.taskDescription}" (
-              {retainedLogToDelete.projectTitle})?
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed text-start">
+                {t('free_time_delete_modal_confirm', language)} "{retainedLogToDelete.taskDescription}" (
+                {retainedLogToDelete.projectTitle})?
+              </p>
+            </div>
+            <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <Button type="button" tone="soft" size={40} onClick={() => setLogToDelete(null)}>
                 {t('common_cancel', language)}
               </Button>

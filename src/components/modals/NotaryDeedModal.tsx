@@ -166,7 +166,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
       title={isAr ? `عقد جديد (${repertoireNumber})` : isEn ? `New Deed (${repertoireNumber})` : `Nouvel Acte (${repertoireNumber})`}
       maxWidth="xl"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s5,20px)]">
+      <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSubmit} className="flex flex-col gap-[var(--s5,20px)]">
         <FiscalDateWarningBanner dateIso={todayIso} compact />
 
         {/* Deed Core & Valuation */}

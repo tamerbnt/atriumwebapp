@@ -201,40 +201,45 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
       scrimClassName="bg-black/45"
     >
       <div
+        dir={locale === 'ar' ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-freeze-modal"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[90vh] overflow-y-auto space-y-4"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
+              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
-              {isFrozen ? <PlayCircle size={20} strokeWidth={1.8} aria-hidden="true" /> : <PauseCircle size={20} strokeWidth={1.8} aria-hidden="true" />}
+              {isFrozen ? <PlayCircle size={18} strokeWidth={1.8} aria-hidden="true" /> : <PauseCircle size={18} strokeWidth={1.8} aria-hidden="true" />}
             </div>
-            <div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="min-w-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isFrozen
                   ? pickL(locale, 'Resume Membership', 'Reprendre l’abonnement', 'استئناف الاشتراك')
                   : pickL(locale, 'Freeze Membership', 'Geler l’abonnement', 'تجميد الاشتراك')}
               </h3>
-              <p className="t-cap text-[var(--muted)]">{member.fullName}</p>
+              <p className="t-cap text-[var(--muted)] truncate">{member.fullName}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="space-y-4">
+        <form
+          id="member-freeze-form"
+          onSubmit={handleConfirm}
+          className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+        >
           {isFrozen && resumePreview ? (
             <div
               data-sq="card"
@@ -401,29 +406,30 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={onClose}>
-              {pickL(locale, 'Cancel', 'Annuler', 'إلغاء')}
-            </Button>
-            <Button
-              type="submit"
-              tone="accent"
-              size={40}
-              disabled={
-                !isFrozen &&
-                (!freezePreview ||
-                  (!freezePreview.allowed &&
-                    freezePreview.error !== 'ACTIVE_CHECKIN_WINDOW') ||
-                  (freezePreview.error === 'ACTIVE_CHECKIN_WINDOW' &&
-                    (!allowActiveOverride || !overrideReason.trim())))
-              }
-            >
-              {isFrozen
-                ? pickL(locale, 'Confirm Resume', 'Confirmer la reprise', 'تأكيد الاستئناف')
-                : pickL(locale, 'Confirm Freeze', 'Confirmer le gel', 'تأكيد التجميد')}
-            </Button>
-          </div>
         </form>
+        <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+          <Button type="button" tone="soft" size={40} onClick={onClose}>
+            {pickL(locale, 'Cancel', 'Annuler', 'إلغاء')}
+          </Button>
+          <Button
+            type="submit"
+            form="member-freeze-form"
+            tone="accent"
+            size={40}
+            disabled={
+              !isFrozen &&
+              (!freezePreview ||
+                (!freezePreview.allowed &&
+                  freezePreview.error !== 'ACTIVE_CHECKIN_WINDOW') ||
+                (freezePreview.error === 'ACTIVE_CHECKIN_WINDOW' &&
+                  (!allowActiveOverride || !overrideReason.trim())))
+            }
+          >
+            {isFrozen
+              ? pickL(locale, 'Confirm Resume', 'Confirmer la reprise', 'تأكيد الاستئناف')
+              : pickL(locale, 'Confirm Freeze', 'Confirmer le gel', 'تأكيد التجميد')}
+          </Button>
+        </div>
       </div>
     </KineticModalShell>
   );
@@ -505,38 +511,43 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
       scrimClassName="bg-black/45"
     >
       <div
+        dir={locale === 'ar' ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-plan-switch-modal"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
+              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
-              <ArrowRightLeft size={20} strokeWidth={1.8} aria-hidden="true" />
+              <ArrowRightLeft size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="min-w-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {pickL(locale, 'Mid-Cycle Plan Switch', 'Changement de formule prorata', 'تغيير الباقة أثناء الدورة')}
               </h3>
-              <p className="t-cap text-[var(--muted)]">{member.fullName}</p>
+              <p className="t-cap text-[var(--muted)] truncate">{member.fullName}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="space-y-4">
+        <form
+          id="member-plan-switch-form"
+          onSubmit={handleConfirm}
+          className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+        >
           <LabelSelect
             field="targetPlan"
             label={pickL(locale, 'New Membership Plan', 'Nouvelle formule', 'الباقة الجديدة')}
@@ -592,15 +603,15 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={onClose}>
-              {pickL(locale, 'Cancel', 'Annuler', 'إلغاء')}
-            </Button>
-            <Button type="submit" tone="accent" size={40} disabled={!targetPlanId}>
-              {pickL(locale, 'Apply Plan Switch', 'Valider le changement', 'تأكيد تغيير الباقة')}
-            </Button>
-          </div>
         </form>
+        <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+          <Button type="button" tone="soft" size={40} onClick={onClose}>
+            {pickL(locale, 'Cancel', 'Annuler', 'إلغاء')}
+          </Button>
+          <Button type="submit" form="member-plan-switch-form" tone="accent" size={40} disabled={!targetPlanId}>
+            {pickL(locale, 'Apply Plan Switch', 'Valider le changement', 'تأكيد تغيير الباقة')}
+          </Button>
+        </div>
       </div>
     </KineticModalShell>
   );
@@ -692,25 +703,26 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
       scrimClassName="bg-black/45"
     >
       <div
+        dir={locale === 'ar' ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-session-refund-modal"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
+              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
-              <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />
+              <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="min-w-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {pickL(locale, 'Refund Unused Sessions', 'Remboursement séances', 'استرداد الحصص المتبقية')}
               </h3>
-              <p className="t-cap text-[var(--muted)]">
+              <p className="t-cap text-[var(--muted)] truncate">
                 {member.fullName} · {member.remainingSessions ?? 0}{' '}
                 {pickL(locale, 'left', 'restantes', 'متبقية')}
               </p>
@@ -720,13 +732,17 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
             type="button"
             onClick={onClose}
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="space-y-4">
+        <form
+          id="member-session-refund-form"
+          onSubmit={handleConfirm}
+          className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+        >
           <div className="grid grid-cols-2 gap-3">
             <LabelInput
               field="sessionsToRefund"
@@ -792,15 +808,15 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={onClose}>
-              {pickL(locale, 'Cancel', 'Annuler', 'إلغاء')}
-            </Button>
-            <Button type="submit" tone="accent" size={40} disabled={!preview.allowed}>
-              {pickL(locale, 'Confirm Refund', 'Confirmer le remboursement', 'تأكيد الاسترداد')}
-            </Button>
-          </div>
         </form>
+        <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+          <Button type="button" tone="soft" size={40} onClick={onClose}>
+            {pickL(locale, 'Cancel', 'Annuler', 'إلغاء')}
+          </Button>
+          <Button type="submit" form="member-session-refund-form" tone="accent" size={40} disabled={!preview.allowed}>
+            {pickL(locale, 'Confirm Refund', 'Confirmer le remboursement', 'تأكيد الاسترداد')}
+          </Button>
+        </div>
       </div>
     </KineticModalShell>
   );

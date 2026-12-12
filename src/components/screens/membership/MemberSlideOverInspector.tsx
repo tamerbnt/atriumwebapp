@@ -625,6 +625,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       {/* Floating Card Slide-In Panel (.pnl) */}
       <aside
         ref={panelRef}
+        dir={esLocale === 'ar' ? 'rtl' : 'ltr'}
         role="dialog"
         aria-modal="true"
         aria-hidden={!isOpen}
@@ -1163,7 +1164,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="w-full"
                         onClick={() => setQrPassModalOpen(true)}
                       >
-                        <QrCode size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+                        <QrCode size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
                         {L('Show QR Pass', 'Badge QR', 'بطاقة QR')}
                       </Button>
                       <Button

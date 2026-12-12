@@ -9,6 +9,7 @@ import {
   Eye,
   Trash2,
   CheckCircle2,
+  ChevronDown,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -64,6 +65,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 type CourseCat = 'All' | 'Language' | 'Technology' | 'Academic' | 'Arts';
 
@@ -115,6 +117,7 @@ export const EducationCohortsView: React.FC = () => {
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [isAddCohortModalOpen, setIsAddCohortModalOpen] = useState(false);
+  const [showCohortAdvanced, setShowCohortAdvanced] = useState(false);
   const [selectedCohortIds, setSelectedCohortIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedCohortIds, setPinnedCohortIds] = useState<Set<string>>(() => new Set<string>());
   const [cohortSortBy, setCohortSortBy] = useState<string>('name');
@@ -1064,24 +1067,29 @@ export const EducationCohortsView: React.FC = () => {
         scrimClassName="bg-black/50"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
         >
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_modal_add_cohort')}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsAddCohortModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleCreateCohort} className="space-y-4 pt-4 t-cap">
+            <form
+              id="edu-cohort-form"
+              onSubmit={handleCreateCohort}
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+            >
               {eduCourses.length > 0 ? (
                 <LabelSelect
                   field="CourseCurriculum"
@@ -1155,7 +1163,7 @@ export const EducationCohortsView: React.FC = () => {
                   />
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="StartDate"
                   label={t('edu_field_start_date')}
@@ -1203,79 +1211,116 @@ export const EducationCohortsView: React.FC = () => {
                   corner={12}
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelSelect
-                  field="GradeScale"
-                  label={t('edu_field_grade_scale')}
-                  value={String(formData.gradeScale)}
-                  onChange={(val) => setFormData({ ...formData, gradeScale: (Number(val) === 100 ? 100 : 20) as EduGradeScale })}
-                  options={[
-                    { value: '20', label: isAr ? 'سلم /20 (النظام الجزائري/الفرنسي)' : isEn ? '/20 (Algerian / French Scale)' : '/20 (Barème Algérie / France)' },
-                    { value: '100', label: isAr ? 'سلم /100 (نسبة مئوية)' : isEn ? '/100 (Percentage Scale)' : '/100 (Pourcentage)' },
-                  ]}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-                <LabelSelect
-                  field="TradeMode"
-                  label={t('edu_field_trade_mode')}
-                  value={formData.tradeMode}
-                  onChange={(val) => setFormData({ ...formData, tradeMode: val as EduTradeMode })}
-                  options={[
-                    { value: 'academy', label: isAr ? 'أكاديمية / معهد تكوين' : isEn ? 'Training Academy' : 'Centre de Formation' },
-                    { value: 'k12', label: isAr ? 'مدرسة خاصة (K-12)' : isEn ? 'Private School (K-12)' : 'École Privée (K-12)' },
-                    { value: 'driving_school', label: isAr ? 'مدرسة تعليم السياقة' : isEn ? 'Driving School' : 'Auto-École' },
-                    { value: 'tutoring', label: isAr ? 'دروس الدعم والتقوية' : isEn ? 'Tutoring Center' : 'Soutien Scolaire' },
-                  ]}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-              <div
-                data-sq="card"
-                data-sq-border="solid"
-                className="p-3 bg-[var(--pod)] flex items-center justify-between gap-3"
-              >
-                <span className="font-medium text-[var(--ink)]">
-                  {t('edu_field_waitlist_enabled')}
-                </span>
-                <LiveSwitch
-                  checked={formData.waitlistEnabled}
-                  onCheckedChange={(checked) => setFormData({ ...formData, waitlistEnabled: checked })}
-                  aria-label={t('edu_field_waitlist_enabled')}
-                />
-              </div>
-              <LabelInput
-                field="ScheduleSummary"
-                label={t('edu_field_schedule_desc')}
-                value={formData.scheduleSummary}
-                onChange={(val) => setFormData({ ...formData, scheduleSummary: val })}
-                placeholder="e.g. Sat & Tue 14:00 - 16:30"
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
-                <Button
+
+              <div className="pt-4 border-t border-[var(--atr-divider)]">
+                <button
                   type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsAddCohortModalOpen(false)}
+                  aria-expanded={showCohortAdvanced}
+                  onClick={() => setShowCohortAdvanced((p) => !p)}
+                  className="w-full flex items-center justify-between gap-2 text-start py-1 cursor-pointer group"
                 >
-                  {t('common_cancel')}
-                </Button>
-                <Button
-                  type="submit"
-                  tone="accent"
-                  size={40}
-                >
-                  {t('edu_btn_save_cohort')}
-                </Button>
+                  <div className="min-w-0">
+                    <div className="t-small font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors">
+                      {isAr ? 'الإعدادات البيداغوجية وقائمة الانتظار' : isEn ? 'Academic Rules, Schedule & Waitlist' : 'Barème, mode & liste d’attente'}
+                    </div>
+                    {!showCohortAdvanced && (
+                      <div className="t-cap text-[var(--muted)] truncate">
+                        {formatDisclosureSummary([
+                          `/${formData.gradeScale}`,
+                          formData.tradeMode,
+                          formData.waitlistEnabled ? (isAr ? 'انتظار مفعل' : 'Waitlist ON') : '',
+                          formData.scheduleSummary,
+                        ])}
+                      </div>
+                    )}
+                  </div>
+                  <ChevronDown
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--muted)] transition-transform ${showCohortAdvanced ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showCohortAdvanced && (
+                  <div className="pt-3 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <LabelSelect
+                        field="GradeScale"
+                        label={t('edu_field_grade_scale')}
+                        value={String(formData.gradeScale)}
+                        onChange={(val) => setFormData({ ...formData, gradeScale: (Number(val) === 100 ? 100 : 20) as EduGradeScale })}
+                        options={[
+                          { value: '20', label: isAr ? 'سلم /20 (النظام الجزائري/الفرنسي)' : isEn ? '/20 (Algerian / French Scale)' : '/20 (Barème Algérie / France)' },
+                          { value: '100', label: isAr ? 'سلم /100 (نسبة مئوية)' : isEn ? '/100 (Percentage Scale)' : '/100 (Pourcentage)' },
+                        ]}
+                        width="100%"
+                        height={40}
+                        corner={12}
+                      />
+                      <LabelSelect
+                        field="TradeMode"
+                        label={t('edu_field_trade_mode')}
+                        value={formData.tradeMode}
+                        onChange={(val) => setFormData({ ...formData, tradeMode: val as EduTradeMode })}
+                        options={[
+                          { value: 'academy', label: isAr ? 'أكاديمية / معهد تكوين' : isEn ? 'Training Academy' : 'Centre de Formation' },
+                          { value: 'k12', label: isAr ? 'مدرسة خاصة (K-12)' : isEn ? 'Private School (K-12)' : 'École Privée (K-12)' },
+                          { value: 'driving_school', label: isAr ? 'مدرسة تعليم السياقة' : isEn ? 'Driving School' : 'Auto-École' },
+                          { value: 'tutoring', label: isAr ? 'دروس الدعم والتقوية' : isEn ? 'Tutoring Center' : 'Soutien Scolaire' },
+                        ]}
+                        width="100%"
+                        height={40}
+                        corner={12}
+                      />
+                    </div>
+                    <div
+                      data-sq="card"
+                      data-sq-border="solid"
+                      className="p-3 bg-[var(--pod)] flex items-center justify-between gap-3"
+                    >
+                      <span className="font-medium text-[var(--ink)]">
+                        {t('edu_field_waitlist_enabled')}
+                      </span>
+                      <LiveSwitch
+                        checked={formData.waitlistEnabled}
+                        onCheckedChange={(checked) => setFormData({ ...formData, waitlistEnabled: checked })}
+                        aria-label={t('edu_field_waitlist_enabled')}
+                      />
+                    </div>
+                    <LabelInput
+                      field="ScheduleSummary"
+                      label={t('edu_field_schedule_desc')}
+                      value={formData.scheduleSummary}
+                      onChange={(val) => setFormData({ ...formData, scheduleSummary: val })}
+                      placeholder="e.g. Sat & Tue 14:00 - 16:30"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+                )}
               </div>
             </form>
+            <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => setIsAddCohortModalOpen(false)}
+              >
+                {t('common_cancel')}
+              </Button>
+              <Button
+                type="submit"
+                form="edu-cohort-form"
+                tone="accent"
+                size={40}
+              >
+                {t('edu_btn_save_cohort')}
+              </Button>
             </div>
+        </div>
       </KineticModalShell>
     </div>
   );

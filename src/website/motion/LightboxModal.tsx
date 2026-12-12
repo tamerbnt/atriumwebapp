@@ -50,6 +50,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   return (
     <div
       id="lb"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`ov ${open ? 'open' : ''}`}
       role="dialog"
       aria-modal="true"

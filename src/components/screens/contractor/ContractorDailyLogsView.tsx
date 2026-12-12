@@ -22,7 +22,10 @@ import {
   PackageCheck,
   HardHat,
   QrCode,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -167,6 +170,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [isConcreteModalOpen, setIsConcreteModalOpen] = useState(false);
   const [isEquipmentModalOpen, setIsEquipmentModalOpen] = useState(false);
   const [isHseModalOpen, setIsHseModalOpen] = useState(false);
+  const [showLogEquipmentHse, setShowLogEquipmentHse] = useState(false);
+  const [showLabStrengthResults, setShowLabStrengthResults] = useState(false);
 
   const [selectedLog, setSelectedLog] = useState<ContractorDailyLog | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -2057,25 +2062,28 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <h3 className="font-semibold t-card text-[var(--ink)]">
-                    {isAr ? 'محضر ورشة يومي وتعداد المهن' : 'Nouveau Rapport Journalier & Pointage'}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsLogModalOpen(false)}
-                  className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </div>
-            <form onSubmit={handleCreateLog} className="space-y-4">
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <h3 className="font-semibold t-card text-[var(--ink)]">
+                {isAr ? 'محضر ورشة يومي وتعداد المهن' : 'Nouveau Rapport Journalier & Pointage'}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsLogModalOpen(false)}
+              className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="contractor-daily-log-form" onSubmit={handleCreateLog} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <LabelInput
                 field="date"
                 width="100%"
@@ -2164,6 +2172,9 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   ))}
                 </div>
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <LabelInput
                 field="tasks"
                 width="100%"
@@ -2175,54 +2186,78 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 placeholder="Ex: Coulage dalle niveau R+3, ferraillage voiles..."
                 required
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  field="equipment"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isAr ? 'العتاد والآليات' : 'Engins mobilisés'}
-                  placeholder="Ex: Grue à tour, 2x Toupie béton"
-                  value={equipment}
-                  onChange={setEquipment}
-                />
-                <LabelInput
-                  field="signature"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isAr ? 'المشرف الموقّع' : 'Superviseur / Ingénieur'}
-                  placeholder="Ex: Ing. Mourad Benali"
-                  value={signature}
-                  onChange={setSignature}
-                  required
-                />
-              </div>
               <LabelInput
-                field="incidents"
+                field="signature"
                 width="100%"
                 height={40}
                 corner={12}
-                label={isAr ? 'ملاحظات الأمان' : 'Sécurité HSE & Remarques'}
-                placeholder="Ex: R.A.S. Port des EPI vérifié"
-                value={incidents}
-                onChange={setIncidents}
+                label={isAr ? 'المشرف الموقّع' : 'Superviseur / Ingénieur'}
+                placeholder="Ex: Ing. Mourad Benali"
+                value={signature}
+                onChange={setSignature}
+                required
               />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsLogModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {isAr ? 'توقيع المحضر' : 'Valider & Signer'}
-                </Button>
-              </div>
-            </form>
+
+              <button
+                type="button"
+                onClick={() => setShowLogEquipmentHse((v) => !v)}
+                aria-expanded={showLogEquipmentHse}
+                className="w-full flex items-center justify-between gap-2 py-2 text-start cursor-pointer group"
+              >
+                <span className="t-cap font-semibold text-[var(--brand-text)] group-hover:underline">
+                  {isAr ? 'العتاد المسخر وملاحظات السلامة HSE' : 'Engins mobilisés & remarques HSE (optionnel)'}
+                </span>
+                <span className="inline-flex items-center gap-2 t-cap text-[var(--muted)]">
+                  {!showLogEquipmentHse && (
+                    <span className="truncate max-w-[180px]">
+                      {formatDisclosureSummary([equipment.trim(), incidents.trim()], isAr ? 'غير محدد' : 'Optionnel')}
+                    </span>
+                  )}
+                  {showLogEquipmentHse ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </span>
+              </button>
+
+              {showLogEquipmentHse && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <LabelInput
+                    field="equipment"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={isAr ? 'العتاد والآليات' : 'Engins mobilisés'}
+                    placeholder="Ex: Grue à tour, 2x Toupie béton"
+                    value={equipment}
+                    onChange={setEquipment}
+                  />
+                  <LabelInput
+                    field="incidents"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label={isAr ? 'ملاحظات الأمان' : 'Sécurité HSE & Remarques'}
+                    placeholder="Ex: R.A.S. Port des EPI vérifié"
+                    value={incidents}
+                    onChange={setIncidents}
+                  />
+                </div>
+              )}
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsLogModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-daily-log-form" tone="accent" size={40} type="submit">
+              {isAr ? 'توقيع المحضر' : 'Valider & Signer'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <KineticModalShell
@@ -2235,27 +2270,30 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <h3 className="font-semibold t-card text-[var(--ink)]">
-                    {isAr
-                      ? 'تسجيل صبة خرسانة وعينات مخبرية CTC'
-                      : 'Enregistrement Coulée & Prélèvement CTC'}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsConcreteModalOpen(false)}
-                  className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </div>
-            <form onSubmit={handleCreateConcretePour} className="space-y-4">
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <h3 className="font-semibold t-card text-[var(--ink)]">
+                {isAr
+                  ? 'تسجيل صبة خرسانة وعينات مخبرية CTC'
+                  : 'Enregistrement Coulée & Prélèvement CTC'}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsConcreteModalOpen(false)}
+              className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="contractor-concrete-form" onSubmit={handleCreateConcretePour} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <LabelInput
                 field="pourDate"
                 width="100%"
@@ -2294,6 +2332,9 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 onChange={setPourElement}
                 required
               />
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="pourSupplier"
@@ -2356,45 +2397,75 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   required
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  field="pourStrength7D"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label="Résistance 7 jours (MPa)"
-                  type="number"
-                  placeholder="18.2"
-                  value={pourStrength7D}
-                  onChange={setPourStrength7D}
-                />
-                <LabelInput
-                  field="pourStrength28D"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label="Résistance 28 jours (MPa)"
-                  type="number"
-                  placeholder="26.5"
-                  value={pourStrength28D}
-                  onChange={setPourStrength28D}
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsConcreteModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {isAr ? 'تسجيل ومطابقة' : 'Enregistrer Coulée'}
-                </Button>
-              </div>
-            </form>
+
+              <button
+                type="button"
+                onClick={() => setShowLabStrengthResults((v) => !v)}
+                aria-expanded={showLabStrengthResults}
+                className="w-full flex items-center justify-between gap-2 py-2 text-start cursor-pointer group"
+              >
+                <span className="t-cap font-semibold text-[var(--brand-text)] group-hover:underline">
+                  {isAr ? 'نتائج مقاومة المخبر (7 و 28 يوماً)' : 'Résultats essais labo CTC 7j / 28j (optionnel)'}
+                </span>
+                <span className="inline-flex items-center gap-2 t-cap text-[var(--muted)]">
+                  {!showLabStrengthResults && (
+                    <span className="truncate max-w-[160px]">
+                      {formatDisclosureSummary(
+                        [
+                          pourStrength7D ? `7j: ${pourStrength7D} MPa` : '',
+                          pourStrength28D ? `28j: ${pourStrength28D} MPa` : '',
+                        ],
+                        isAr ? 'لاحقاً' : 'En attente'
+                      )}
+                    </span>
+                  )}
+                  {showLabStrengthResults ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </span>
+              </button>
+
+              {showLabStrengthResults && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <LabelInput
+                    field="pourStrength7D"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label="Résistance 7 jours (MPa)"
+                    type="number"
+                    placeholder="18.2"
+                    value={pourStrength7D}
+                    onChange={setPourStrength7D}
+                  />
+                  <LabelInput
+                    field="pourStrength28D"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    label="Résistance 28 jours (MPa)"
+                    type="number"
+                    placeholder="26.5"
+                    value={pourStrength28D}
+                    onChange={setPourStrength28D}
+                  />
+                </div>
+              )}
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsConcreteModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-concrete-form" tone="accent" size={40} type="submit">
+              {isAr ? 'تسجيل ومطابقة' : 'Enregistrer Coulée'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <KineticModalShell
@@ -2407,25 +2478,28 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <h3 className="font-semibold t-card text-[var(--ink)]">
-                    {isAr ? 'تسجيل ساعات عمل الآلية والوقود' : 'Relevé Compteur Horaire & Plein Gasoil'}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsEquipmentModalOpen(false)}
-                  className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </div>
-            <form onSubmit={handleCreateEquipmentLog} className="space-y-4">
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+              <h3 className="font-semibold t-card text-[var(--ink)]">
+                {isAr ? 'تسجيل ساعات عمل الآلية والوقود' : 'Relevé Compteur Horaire & Plein Gasoil'}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsEquipmentModalOpen(false)}
+              className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="contractor-equipment-form" onSubmit={handleCreateEquipmentLog} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="eqName"
@@ -2479,6 +2553,9 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   required
                 />
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <LabelInput
                   field="eqHours"
@@ -2517,21 +2594,23 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   required
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsEquipmentModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {isAr ? 'حفظ وفحص النسبة' : 'Valider & Contrôler'}
-                </Button>
-              </div>
-            </form>
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsEquipmentModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-equipment-form" tone="accent" size={40} type="submit">
+              {isAr ? 'حفظ وفحص النسبة' : 'Valider & Contrôler'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <PrintSheetModal
@@ -2612,10 +2691,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
             >
-              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-                <div className="flex items-center gap-2">
+              <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+                <div className="flex items-center gap-2.5">
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تدقيق استهلاك الوقود' : 'Contrôle Ratio Gasoil'}
@@ -2630,49 +2710,55 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <div className="space-y-2 t-cap">
-                <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{isAr ? 'الآلية' : 'Engin'}</span>
-                  <span className="font-semibold text-[var(--ink)]">
-                    {fuelAuditLog.equipmentName} ({fuelAuditLog.matriculeNumber})
-                  </span>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+                <div className="space-y-2.5 t-cap">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--muted)]">{isAr ? 'الآلية' : 'Engin'}</span>
+                    <span className="font-semibold text-[var(--ink)] text-end">
+                      {fuelAuditLog.equipmentName} ({fuelAuditLog.matriculeNumber})
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--muted)]">{isAr ? 'الساعات / الكمية' : 'Heures / Gasoil'}</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">
+                      {fuelAuditLog.operatingHours} h · {fuelAuditLog.fuelAddedLiters} L
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--muted)]">{isAr ? 'المعدل الفعلي / المرجعي' : 'Ratio réel vs Norme'}</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">
+                      {audit.actualRateLph} L/h vs {fuelAuditLog.theoreticalHourlyBurnRate} L/h
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--muted)]">{isAr ? 'الانحراف' : 'Écart constaté'}</span>
+                    <span className={`tabular-nums font-semibold ${audit.isAnomaly ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      {audit.variancePercent >= 0 ? `+${audit.variancePercent}%` : `${audit.variancePercent}%`}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{isAr ? 'الساعات / الكمية' : 'Heures / Gasoil'}</span>
-                  <span className="tabular-nums font-semibold text-[var(--ink)]">
-                    {fuelAuditLog.operatingHours} h · {fuelAuditLog.fuelAddedLiters} L
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{isAr ? 'المعدل الفعلي / المرجعي' : 'Ratio réel vs Norme'}</span>
-                  <span className="tabular-nums font-semibold text-[var(--ink)]">
-                    {audit.actualRateLph} L/h vs {fuelAuditLog.theoreticalHourlyBurnRate} L/h
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{isAr ? 'الانحراف' : 'Écart constaté'}</span>
-                  <span className={`tabular-nums font-semibold ${audit.isAnomaly ? 'text-rose-600' : 'text-emerald-600'}`}>
-                    {audit.variancePercent >= 0 ? `+${audit.variancePercent}%` : `${audit.variancePercent}%`}
-                  </span>
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className={`p-3.5 t-small font-semibold ${
+                    audit.isAnomaly
+                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  {audit.isAnomaly
+                    ? isAr
+                      ? `تنبيه: استهلاك زائد للوقود (+${audit.variancePercent}%) يتطلب المراجعة.`
+                      : `Anomalie détectée (+${audit.variancePercent}% au-dessus de la norme). Vérifier les bons de carburant.`
+                    : isAr
+                    ? 'استهلاك مطابق للمعايير الفنية.'
+                    : 'Consommation conforme à la norme constructeur.'}
                 </div>
               </div>
-              <div
-                className={`p-3 rounded-xl t-small font-semibold ${
-                  audit.isAnomaly
-                    ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                    : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                }`}
-              >
-                {audit.isAnomaly
-                  ? isAr
-                    ? `تنبيه: استهلاك زائد للوقود (+${audit.variancePercent}%) يتطلب المراجعة.`
-                    : `Anomalie détectée (+${audit.variancePercent}% au-dessus de la norme). Vérifier les bons de carburant.`
-                  : isAr
-                  ? 'استهلاك مطابق للمعايير الفنية.'
-                  : 'Consommation conforme à la norme constructeur.'}
-              </div>
-              <div className="flex justify-end pt-2 border-t border-[var(--atr-divider)]">
-                <Button tone="accent" size={36} onClick={() => setFuelAuditLog(null)}>
+
+              <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end">
+                <Button tone="accent" size={40} onClick={() => setFuelAuditLog(null)}>
                   {isAr ? 'إغلاق' : 'Fermer'}
                 </Button>
               </div>
@@ -2690,10 +2776,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="font-semibold t-label text-[var(--ink)]">
                 {isAr ? 'تسجيل حادث / مراقبة السلامة HSE' : 'Audit & Déclaration Incident HSE'}
@@ -2703,12 +2790,13 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               type="button"
               onClick={() => setIsHseModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateHseIncident} className="space-y-4">
+
+          <form id="contractor-hse-form" onSubmit={handleCreateHseIncident} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
             <LabelSelect
               field="hseSeverity"
               label={isAr ? 'درجة الخطورة' : 'Niveau de Gravité'}
@@ -2736,15 +2824,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               placeholder="Ex: Port du harnais vérifié / Garde-corps R+3 renforcé"
               required
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={36} onClick={() => setIsHseModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={36}>
-                {isAr ? 'حفظ محضر HSE' : 'Enregistrer HSE'}
-              </Button>
-            </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsHseModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-hse-form" type="submit" tone="accent" size={40}>
+              {isAr ? 'حفظ محضر HSE' : 'Enregistrer HSE'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 

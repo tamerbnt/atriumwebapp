@@ -105,7 +105,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
       title={isAr ? 'إغلاق الصندوق' : isEn ? 'Cash Close' : 'Clôture Caisse'}
       maxWidth="lg"
     >
-      <form onSubmit={handleSave} className="flex flex-col gap-[var(--s5,20px)]">
+      <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSave} className="flex flex-col gap-[var(--s5,20px)]">
         {/* Top Focal Summary Band */}
         <div
           data-sq="panel"

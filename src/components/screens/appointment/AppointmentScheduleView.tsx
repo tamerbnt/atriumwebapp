@@ -1592,95 +1592,100 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               <div
                 data-sq="panel"
                 data-sq-border="solid"
-                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+                dir={isAr ? 'rtl' : 'ltr'}
+                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
               >
-                <h3 className="t-card font-semibold text-[var(--ink)]">
-                  {isAr ? 'تحصيل الموعد' : isEn ? 'Appointment Checkout' : 'Encaissement Rendez-vous'}
-                </h3>
-                <div
-                  data-sq="card"
-                  data-sq-border="none"
-                  className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
-                >
-                  <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
-                    <span>{retainedCheckoutApt.clientName}</span>
-                    <span className="text-[var(--muted)]">{retainedCheckoutApt.serviceName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>{isAr ? 'السعر' : 'Prestation'}</span>
-                    <span className="tabular-nums font-semibold">
-                      {formatMoney(retainedCheckoutApt.price)}
-                    </span>
-                  </div>
-                  {depositAppliedDzd > 0 && (
-                    <div className="flex justify-between text-[var(--ok-fg)]">
-                      <span>{isAr ? 'عربون مدفوع' : 'Acompte déduit'}</span>
-                      <span className="tabular-nums">-{formatMoney(depositAppliedDzd)}</span>
+                <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
+                  <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+                    {isAr ? 'تحصيل الموعد' : isEn ? 'Appointment Checkout' : 'Encaissement Rendez-vous'}
+                  </h3>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                  <div
+                    data-sq="card"
+                    data-sq-border="none"
+                    className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
+                  >
+                    <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
+                      <span>{retainedCheckoutApt.clientName}</span>
+                      <span className="text-[var(--muted)]">{retainedCheckoutApt.serviceName}</span>
                     </div>
-                  )}
-                  {checkoutPromoDiscountDzd > 0 && (
-                    <div className="flex justify-between text-[var(--ok-fg)] font-medium">
-                      <span>{isAr ? 'تخفيض العرض' : isEn ? 'Promotion' : 'Remise Promotion'}</span>
-                      <span className="tabular-nums">
-                        -{formatMoney(checkoutPromoDiscountDzd)}
+                    <div className="flex justify-between">
+                      <span>{isAr ? 'السعر' : 'Prestation'}</span>
+                      <span className="tabular-nums font-semibold">
+                        {formatMoney(retainedCheckoutApt.price)}
                       </span>
                     </div>
-                  )}
-                  {checkoutRewardsDraft.totalDiscountDzd > 0 && (
-                    <div className="flex justify-between text-[var(--ok-fg)] font-medium">
-                      <span>{isAr ? 'خصم المكافآت' : 'Déduction Fidélité / Avoir'}</span>
-                      <span className="tabular-nums">
-                        -{formatMoney(checkoutRewardsDraft.totalDiscountDzd)}
+                    {depositAppliedDzd > 0 && (
+                      <div className="flex justify-between text-[var(--ok-fg)]">
+                        <span>{isAr ? 'عربون مدفوع' : 'Acompte déduit'}</span>
+                        <span className="tabular-nums">-{formatMoney(depositAppliedDzd)}</span>
+                      </div>
+                    )}
+                    {checkoutPromoDiscountDzd > 0 && (
+                      <div className="flex justify-between text-[var(--ok-fg)] font-medium">
+                        <span>{isAr ? 'تخفيض العرض' : isEn ? 'Promotion' : 'Remise Promotion'}</span>
+                        <span className="tabular-nums">
+                          -{formatMoney(checkoutPromoDiscountDzd)}
+                        </span>
+                      </div>
+                    )}
+                    {checkoutRewardsDraft.totalDiscountDzd > 0 && (
+                      <div className="flex justify-between text-[var(--ok-fg)] font-medium">
+                        <span>{isAr ? 'خصم المكافآت' : 'Déduction Fidélité / Avoir'}</span>
+                        <span className="tabular-nums">
+                          -{formatMoney(checkoutRewardsDraft.totalDiscountDzd)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
+                      <span>{isAr ? 'الصافي للدفع' : 'Net à encaisser'}</span>
+                      <span className="text-[var(--brand-text)] tabular-nums">
+                        {formatMoney(netAfterRewards)}
                       </span>
                     </div>
-                  )}
-                  <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
-                    <span>{isAr ? 'الصافي للدفع' : 'Net à encaisser'}</span>
-                    <span className="text-[var(--brand-text)] tabular-nums">
-                      {formatMoney(netAfterRewards)}
-                    </span>
                   </div>
+
+                  <CheckoutPromotionsWidget
+                    branchId={currentBranch?.id}
+                    partyId={party?.id}
+                    customerName={retainedCheckoutApt.clientName}
+                    subtotalHtDzd={grossAfterDeposit}
+                    tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
+                    itemIds={activeCheckoutItemIds}
+                    manualCode={checkoutPromoCode}
+                    onManualCodeChange={setCheckoutPromoCode}
+                    evaluation={checkoutPromoEval}
+                    compact
+                  />
+
+                  <CheckoutRewardsWidget
+                    partyId={party?.id}
+                    phone={retainedCheckoutApt.clientPhone || member?.phoneNumber}
+                    grossPayableDzd={grossAfterPromo}
+                    value={checkoutRewardsDraft}
+                    onChange={setCheckoutRewardsDraft}
+                    compact
+                  />
+
+                  <LiveSegmentedControl
+                    size="md"
+                    fullWidth
+                    value={checkoutPaymentMethod}
+                    onChange={(v) =>
+                      setCheckoutPaymentMethod(v as 'Cash' | 'Card' | 'MemberBalance')
+                    }
+                    options={[
+                      { value: 'Cash', label: isAr ? 'نقداً' : 'Espèces' },
+                      { value: 'Card', label: isAr ? 'بطاقة' : 'Carte / CIB' },
+                      ...(party && walletDzd > 0
+                        ? [{ value: 'MemberBalance', label: isAr ? 'رصيد' : 'Avoir' }]
+                        : []),
+                    ]}
+                  />
                 </div>
 
-                <CheckoutPromotionsWidget
-                  branchId={currentBranch?.id}
-                  partyId={party?.id}
-                  customerName={retainedCheckoutApt.clientName}
-                  subtotalHtDzd={grossAfterDeposit}
-                  tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
-                  itemIds={activeCheckoutItemIds}
-                  manualCode={checkoutPromoCode}
-                  onManualCodeChange={setCheckoutPromoCode}
-                  evaluation={checkoutPromoEval}
-                  compact
-                />
-
-                <CheckoutRewardsWidget
-                  partyId={party?.id}
-                  phone={retainedCheckoutApt.clientPhone || member?.phoneNumber}
-                  grossPayableDzd={grossAfterPromo}
-                  value={checkoutRewardsDraft}
-                  onChange={setCheckoutRewardsDraft}
-                  compact
-                />
-
-                <LiveSegmentedControl
-                  size="md"
-                  fullWidth
-                  value={checkoutPaymentMethod}
-                  onChange={(v) =>
-                    setCheckoutPaymentMethod(v as 'Cash' | 'Card' | 'MemberBalance')
-                  }
-                  options={[
-                    { value: 'Cash', label: isAr ? 'نقداً' : 'Espèces' },
-                    { value: 'Card', label: isAr ? 'بطاقة' : 'Carte / CIB' },
-                    ...(party && walletDzd > 0
-                      ? [{ value: 'MemberBalance', label: isAr ? 'رصيد' : 'Avoir' }]
-                      : []),
-                  ]}
-                />
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
                   <Button
                     type="button"
                     tone="soft"
@@ -1718,28 +1723,33 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <h3 className="t-card font-semibold text-[var(--ink)]">
-                {isAr ? 'تأكيد الإلغاء المتأخر' : isEn ? 'Late Cancellation Warning' : 'Confirmation d’Annulation Tardive'}
-              </h3>
-              <p className="t-small text-[var(--atr-ink-2)]">
-                {isAr
-                  ? `هذا الموعد ضمن مهلة الإلغاء (${cutoff} ساعة) قبل البداية.`
-                  : isEn
-                  ? `This appointment is within the ${cutoff}h cancellation cutoff window.`
-                  : `Ce rendez-vous est dans la fenêtre d’annulation de ${cutoff}h avant la prestation.`}
-              </p>
-              {hasHeldDeposit && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 t-small font-medium">
+              <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
+                <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+                  {isAr ? 'تأكيد الإلغاء المتأخر' : isEn ? 'Late Cancellation Warning' : 'Confirmation d’Annulation Tardive'}
+                </h3>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                <p className="t-small text-[var(--atr-ink-2)] text-start">
                   {isAr
-                    ? `سيتم مصادرة العربون المحجوز (${formatMoney(depositAmt, businessCurrency)}) حسب سياسة الإلغاء.`
+                    ? `هذا الموعد ضمن مهلة الإلغاء (${cutoff} ساعة) قبل البداية.`
                     : isEn
-                    ? `The held deposit (${formatMoney(depositAmt, businessCurrency)}) will be forfeited per cancellation policy.`
-                    : `L’acompte détenu (${formatMoney(depositAmt, businessCurrency)}) sera conservé selon la politique d’annulation.`}
-                </div>
-              )}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                    ? `This appointment is within the ${cutoff}h cancellation cutoff window.`
+                    : `Ce rendez-vous est dans la fenêtre d’annulation de ${cutoff}h avant la prestation.`}
+                </p>
+                {hasHeldDeposit && (
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 t-small font-medium tabular-nums">
+                    {isAr
+                      ? `سيتم مصادرة العربون المحجوز (${formatMoney(depositAmt, businessCurrency)}) حسب سياسة الإلغاء.`
+                      : isEn
+                      ? `The held deposit (${formatMoney(depositAmt, businessCurrency)}) will be forfeited per cancellation policy.`
+                      : `L’acompte détenu (${formatMoney(depositAmt, businessCurrency)}) sera conservé selon la politique d’annulation.`}
+                  </div>
+                )}
+              </div>
+              <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
                 <Button type="button" tone="soft" size={40} onClick={() => setPendingCancelApt(null)}>
                   {isAr ? 'تراجع' : isEn ? 'Keep Booking' : 'Conserver'}
                 </Button>

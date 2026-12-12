@@ -1300,54 +1300,58 @@ export const VenueTimelineView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="font-semibold t-card text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+            <h3 className="font-semibold t-card text-[var(--ink)] text-start">
               {t('venue_depth_ical_modal_title')}
             </h3>
             <button
               type="button"
               onClick={() => setIsIcsModalOpen(false)}
-              className="text-[var(--muted)] hover:text-[var(--ink)] p-1"
+              className="text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <input
-            type="file"
-            accept=".ics,text/calendar"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              file.text().then((txt) => setIcsInputText(txt));
-            }}
-            className="block w-full t-cap text-[var(--atr-ink-2)]"
-          />
-          <LabelTextarea
-            label={t('venue_depth_ical_paste_label')}
-            rows={6}
-            value={icsInputText}
-            onChange={setIcsInputText}
-            placeholder="BEGIN:VCALENDAR..."
-          />
-          {icsResult && (
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="p-3 bg-[var(--panel)] t-cap space-y-1 text-[var(--ink)]"
-            >
-              <div className="font-semibold">{t('venue_depth_ical_result')}</div>
-              <div>
-                Imported: {icsResult.importedCount} · Duplicates skipped: {icsResult.skippedDuplicates} · Conflicts skipped: {icsResult.skippedConflicts}
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <input
+              type="file"
+              accept=".ics,text/calendar"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                file.text().then((txt) => setIcsInputText(txt));
+              }}
+              className="block w-full t-cap text-[var(--atr-ink-2)]"
+            />
+            <LabelTextarea
+              label={t('venue_depth_ical_paste_label')}
+              rows={6}
+              value={icsInputText}
+              onChange={setIcsInputText}
+              placeholder="BEGIN:VCALENDAR..."
+            />
+            {icsResult && (
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="p-3 bg-[var(--panel)] t-cap space-y-1 text-[var(--ink)]"
+              >
+                <div className="font-semibold">{t('venue_depth_ical_result')}</div>
+                <div className="tabular-nums">
+                  Imported: {icsResult.importedCount} · Duplicates skipped: {icsResult.skippedDuplicates} · Conflicts skipped: {icsResult.skippedConflicts}
+                </div>
               </div>
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <AtriumButton variant="secondary" onClick={() => setIsIcsModalOpen(false)}>
+            )}
+          </div>
+          <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+            <AtriumButton type="button" variant="secondary" onClick={() => setIsIcsModalOpen(false)}>
               {t('action_cancel')}
             </AtriumButton>
             <AtriumButton
+              type="button"
               variant="primary"
               onClick={() => {
                 if (!icsInputText.trim()) return;
@@ -1385,86 +1389,90 @@ export const VenueTimelineView: React.FC = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="font-semibold t-card text-[var(--ink)]">
+              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+                <h3 className="font-semibold t-card text-[var(--ink)] text-start">
                   {t('venue_depth_checkout_modal_title')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setCheckoutTarget(null)}
-                  className="text-[var(--muted)] p-1"
+                  className="text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <LabelInput
-                label={t('venue_depth_actual_return')}
-                type="datetime-local"
-                value={checkoutReturnAt}
-                onChange={setCheckoutReturnAt}
-              />
-              <div
-                data-sq="ctl"
-                data-sq-border="none"
-                className="p-3 bg-[var(--panel)] t-cap space-y-1"
-              >
-                <div className="flex justify-between">
-                  <span>{t('venue_depth_late_fee_preview')}</span>
-                  <strong className="tabular-nums text-[var(--brand-text)]">
-                    {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
-                  </strong>
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                <LabelInput
+                  label={t('venue_depth_actual_return')}
+                  type="datetime-local"
+                  value={checkoutReturnAt}
+                  onChange={setCheckoutReturnAt}
+                />
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="p-3 bg-[var(--panel)] t-cap space-y-1"
+                >
+                  <div className="flex justify-between">
+                    <span>{t('venue_depth_late_fee_preview')}</span>
+                    <strong className="tabular-nums text-[var(--brand-text)]">
+                      {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
+                    </strong>
+                  </div>
+                  <div className="text-[var(--muted)] tabular-nums">
+                    Overdue: {feePreview.overdueMinutes} min ({feePreview.billableLateHours}h billed after {unit?.graceMinutes ?? 15}m grace)
+                  </div>
                 </div>
-                <div className="text-[var(--muted)]">
-                  Overdue: {feePreview.overdueMinutes} min ({feePreview.billableLateHours}h billed after {unit?.graceMinutes ?? 15}m grace)
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--atr-divider)]">
+                  <LabelInput
+                    label={t('venue_depth_odometer_in')}
+                    type="number"
+                    value={checkoutMileageIn}
+                    onChange={setCheckoutMileageIn}
+                  />
+                  <LabelInput
+                    label={t('venue_depth_fuel_in')}
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={checkoutFuelIn}
+                    onChange={setCheckoutFuelIn}
+                  />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
+                  <span className="t-cap font-medium flex items-center gap-1.5">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    {t('venue_depth_damage_detected')}
+                  </span>
+                  <LiveSwitch
+                    checked={checkoutDamageDetected}
+                    onCheckedChange={setCheckoutDamageDetected}
+                    aria-label={t('venue_depth_damage_detected')}
+                  />
+                </div>
+                {checkoutDamageDetected && (
+                  <LabelInput
+                    label={t('venue_depth_damage_charge')}
+                    type="number"
+                    value={checkoutDamageAmount}
+                    onChange={setCheckoutDamageAmount}
+                  />
+                )}
                 <LabelInput
-                  label={t('venue_depth_odometer_in')}
-                  type="number"
-                  value={checkoutMileageIn}
-                  onChange={setCheckoutMileageIn}
-                />
-                <LabelInput
-                  label={t('venue_depth_fuel_in')}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={checkoutFuelIn}
-                  onChange={setCheckoutFuelIn}
-                />
-              </div>
-              <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
-                <span className="t-cap font-medium flex items-center gap-1.5">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  {t('venue_depth_damage_detected')}
-                </span>
-                <LiveSwitch
-                  checked={checkoutDamageDetected}
-                  onCheckedChange={setCheckoutDamageDetected}
-                  aria-label={t('venue_depth_damage_detected')}
+                  label={t('venue_depth_condition_notes')}
+                  value={checkoutConditionNotes}
+                  onChange={setCheckoutConditionNotes}
                 />
               </div>
-              {checkoutDamageDetected && (
-                <LabelInput
-                  label={t('venue_depth_damage_charge')}
-                  type="number"
-                  value={checkoutDamageAmount}
-                  onChange={setCheckoutDamageAmount}
-                />
-              )}
-              <LabelInput
-                label={t('venue_depth_condition_notes')}
-                value={checkoutConditionNotes}
-                onChange={setCheckoutConditionNotes}
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton variant="secondary" onClick={() => setCheckoutTarget(null)}>
+              <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+                <AtriumButton type="button" variant="secondary" onClick={() => setCheckoutTarget(null)}>
                   {t('action_cancel')}
                 </AtriumButton>
                 <AtriumButton
+                  type="button"
                   variant="primary"
                   onClick={() => {
                     checkOutBooking(checkoutTarget.id, {

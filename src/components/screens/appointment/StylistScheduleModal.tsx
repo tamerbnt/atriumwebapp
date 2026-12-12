@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Clock, CalendarOff, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { Clock, CalendarOff, Plus, Trash2, CheckCircle2, ChevronDown } from 'lucide-react';
 import { Modal } from '../../ui/Modal';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
@@ -59,6 +63,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
   const [newOffStart, setNewOffStart] = useState(() => new Date().toISOString().slice(0, 10));
   const [newOffEnd, setNewOffEnd] = useState(() => new Date().toISOString().slice(0, 10));
   const [newOffReason, setNewOffReason] = useState('');
+  const [showTimeOffDisclosure, setShowTimeOffDisclosure] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,10 +79,14 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
       setClosingTime(existing.salonClosingTime || DEFAULT_SALON_CLOSING_TIME);
       setWeeklyHours({ ...createDefaultWeeklyHours(), ...existing.weeklyHours });
       setTimeOffRanges(existing.timeOffRanges || []);
+      setShowTimeOffDisclosure(
+        resolveInitialDisclosureState(true, [existing.timeOffRanges?.length])
+      );
     } else {
       setClosingTime(DEFAULT_SALON_CLOSING_TIME);
       setWeeklyHours(createDefaultWeeklyHours());
       setTimeOffRanges([]);
+      setShowTimeOffDisclosure(false);
     }
   }, [isOpen, selectedStaffId, schedules]);
 
@@ -139,7 +148,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
       title={isAr ? 'ساعات عمل المصففة والإجازات' : isEn ? 'Stylist Hours & Time Off' : 'Horaires & Congés Styliste'}
       maxWidth="xl"
     >
-      <form onSubmit={handleSave} className="space-y-4">
+      <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSave} className="space-y-4">
         {activeStaff.length === 0 ? (
           <div className="p-4 rounded-xl bg-[var(--panel)] t-body text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
             {isAr
@@ -249,74 +258,108 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
               })}
             </div>
 
-            <div data-sq="card" className="p-3 bg-[var(--panel)] space-y-3">
-              <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-                <CalendarOff size={20} strokeWidth={1.8} aria-hidden="true" />
-                <span>{isAr ? 'فترات الغياب والعطلة' : isEn ? 'Vacations & Time-Off Ranges' : 'Congés & Indisponibilités'}</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.4fr_auto] gap-2 items-end">
-                <LabelInput
-                  field="TimeOffStart"
-                  label={isAr ? 'من' : isEn ? 'From' : 'Du'}
-                  type="date"
-                  value={newOffStart}
-                  onChange={setNewOffStart}
-                  width="100%"
-                  height={36}
-                  corner={10}
-                />
-                <LabelInput
-                  field="TimeOffEnd"
-                  label={isAr ? 'إلى' : isEn ? 'To' : 'Au'}
-                  type="date"
-                  value={newOffEnd}
-                  onChange={setNewOffEnd}
-                  width="100%"
-                  height={36}
-                  corner={10}
-                />
-                <LabelInput
-                  field="TimeOffReason"
-                  label={isAr ? 'السبب' : isEn ? 'Reason' : 'Motif'}
-                  value={newOffReason}
-                  onChange={setNewOffReason}
-                  placeholder={isEn ? 'Annual leave / Training' : 'Congé / Formation'}
-                  width="100%"
-                  height={36}
-                  corner={10}
-                />
-                <Button type="button" size={36} tone="soft" onClick={handleAddTimeOff} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                  {isAr ? 'إضافة' : isEn ? 'Add' : 'Ajouter'}
-                </Button>
-              </div>
-              {timeOffRanges.length > 0 && (
-                <div className="space-y-1.5">
-                  {timeOffRanges.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[var(--atr-pop)] t-small"
-                    >
-                      <span className="tabular-nums font-medium text-[var(--ink)]">
-                        {r.startDate} → {r.endDate}
-                        {r.reason ? ` · ${r.reason}` : ''}
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                onClick={() => setShowTimeOffDisclosure((prev) => !prev)}
+                aria-expanded={showTimeOffDisclosure}
+                className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
+              >
+                <div className="min-w-0 flex items-center gap-2">
+                  <CalendarOff size={18} strokeWidth={1.8} aria-hidden="true" className="text-[var(--muted)] shrink-0" />
+                  <div className="min-w-0">
+                    <span className="t-small font-semibold text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors block">
+                      {isAr ? 'فترات الغياب والعطلة' : isEn ? 'Vacations & Time-Off Ranges' : 'Congés & Indisponibilités'}
+                    </span>
+                    {!showTimeOffDisclosure && (
+                      <span className="t-cap text-[var(--muted)] block truncate tabular-nums">
+                        {formatDisclosureSummary(
+                          [
+                            timeOffRanges.length > 0
+                              ? `${timeOffRanges.length} ${isAr ? 'فترة مسجلة' : isEn ? 'scheduled' : 'période(s)'}`
+                              : null,
+                          ],
+                          isAr ? 'إضافة فترة إجازة أو غياب' : isEn ? 'Optional vacation or leave dates' : 'Congés ou absences optionnels'
+                        )}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setTimeOffRanges((prev) => prev.filter((item) => item.id !== r.id))}
-                        aria-label={isEn ? 'Remove time off' : 'Supprimer indisponibilité'}
-                        className="p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded cursor-pointer"
-                      >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </button>
+                    )}
+                  </div>
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showTimeOffDisclosure ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showTimeOffDisclosure && (
+                <div className="space-y-3 pt-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.4fr_auto] gap-2 items-end">
+                    <LabelInput
+                      field="TimeOffStart"
+                      label={isAr ? 'من' : isEn ? 'From' : 'Du'}
+                      type="date"
+                      value={newOffStart}
+                      onChange={setNewOffStart}
+                      width="100%"
+                      height={36}
+                      corner={10}
+                    />
+                    <LabelInput
+                      field="TimeOffEnd"
+                      label={isAr ? 'إلى' : isEn ? 'To' : 'Au'}
+                      type="date"
+                      value={newOffEnd}
+                      onChange={setNewOffEnd}
+                      width="100%"
+                      height={36}
+                      corner={10}
+                    />
+                    <LabelInput
+                      field="TimeOffReason"
+                      label={isAr ? 'السبب' : isEn ? 'Reason' : 'Motif'}
+                      value={newOffReason}
+                      onChange={setNewOffReason}
+                      placeholder={isEn ? 'Annual leave / Training' : 'Congé / Formation'}
+                      width="100%"
+                      height={36}
+                      corner={10}
+                    />
+                    <Button type="button" size={36} tone="soft" onClick={handleAddTimeOff} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                      {isAr ? 'إضافة' : isEn ? 'Add' : 'Ajouter'}
+                    </Button>
+                  </div>
+                  {timeOffRanges.length > 0 && (
+                    <div className="space-y-1.5">
+                      {timeOffRanges.map((r) => (
+                        <div
+                          key={r.id}
+                          className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[var(--panel)] t-small"
+                        >
+                          <span className="tabular-nums font-medium text-[var(--ink)]">
+                            {r.startDate} → {r.endDate}
+                            {r.reason ? ` · ${r.reason}` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setTimeOffRanges((prev) => prev.filter((item) => item.id !== r.id))}
+                            aria-label={isEn ? 'Remove time off' : 'Supprimer indisponibilité'}
+                            className="p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded cursor-pointer"
+                          >
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
           </>
         )}
 
-        <div className="pt-3 flex items-center justify-end gap-2 border-t border-[var(--atr-divider)]">
+        <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-3.5 -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 border-t border-[var(--atr-divider)]">
           <Button type="button" tone="soft" onClick={onClose}>
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </Button>

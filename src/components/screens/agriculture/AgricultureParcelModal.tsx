@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sprout, X } from 'lucide-react';
+import { ChevronDown, Sprout, X } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -14,6 +14,10 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import {
+  formatDisclosureSummary,
+  resolveInitialDisclosureState,
+} from '../../../utils/modalDisclosure';
 
 interface AgricultureParcelModalProps {
   isOpen: boolean;
@@ -56,6 +60,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
   const [expectedHarvestDate, setExpectedHarvestDate] = useState('');
   const [status, setStatus] = useState<AgriParcelStatus>('Growing');
   const [notes, setNotes] = useState('');
+  const [showCadastreAndSchedule, setShowCadastreAndSchedule] = useState(false);
 
   useEffect(() => {
     if (initialData) {
@@ -73,6 +78,14 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
       setExpectedHarvestDate(initialData.expectedHarvestDate || '');
       setStatus(initialData.status);
       setNotes(initialData.notes || '');
+      setShowCadastreAndSchedule(
+        resolveInitialDisclosureState(true, [
+          initialData.cadastralSection,
+          initialData.cadastralDeedRef,
+          initialData.notes,
+          initialData.expectedHarvestDate,
+        ])
+      );
     } else {
       setName('');
       setCode('');
@@ -88,6 +101,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
       setExpectedHarvestDate('');
       setStatus('Growing');
       setNotes('');
+      setShowCadastreAndSchedule(false);
     }
   }, [initialData, isOpen]);
 
@@ -113,13 +127,13 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
       return;
     }
 
-      const parsedQuota = parseFloat(anrhAnnualQuotaM3);
-      const resolvedAnrhQuota =
-        anrhAnnualQuotaM3.trim() !== '' && Number.isFinite(parsedQuota)
-          ? Math.max(0, parsedQuota)
-          : irrigationType === 'Rainfed'
-          ? 0
-          : Math.round(surfaceVal * waterQuotaPerHa);
+    const parsedQuota = parseFloat(anrhAnnualQuotaM3);
+    const resolvedAnrhQuota =
+      anrhAnnualQuotaM3.trim() !== '' && Number.isFinite(parsedQuota)
+        ? Math.max(0, parsedQuota)
+        : irrigationType === 'Rainfed'
+        ? 0
+        : Math.round(surfaceVal * waterQuotaPerHa);
 
     const payload: AgriParcel = {
       id: initialData?.id || `parc_${Date.now()}`,
@@ -153,243 +167,270 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
       >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-              >
-                <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-            <div>
-              <h2 className="t-card font-semibold text-[var(--ink)]">
-                {initialData
-                  ? (isAr ? 'تعديل بيانات القطعة الفلاحية' : 'Modifier la Parcelle Agricole')
-                  : (isAr ? 'تسجيل قطعة فلاحية / امتياز جديد' : 'Nouvelle Parcelle Agricole & Cadastre')}
-              </h2>
+        <div className="shrink-0 flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              data-sq="tile"
+              data-sq-border="none"
+              className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
+            >
+              <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
+            <h2 className="t-dialog font-semibold text-[var(--ink)] truncate">
+              {initialData
+                ? (isAr ? 'تعديل بيانات القطعة الفلاحية' : 'Modifier la Parcelle Agricole')
+                : (isAr ? 'تسجيل قطعة فلاحية / امتياز جديد' : 'Nouvelle Parcelle Agricole & Cadastre')}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق النافذة' : 'Fermer la fenêtre'}
-            className="p-1 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <LabelInput
-                field="ParcelName"
-                label={isAr ? 'اسم القطعة أو الحقل' : 'Désignation de la parcelle'}
-                value={name}
-                onChange={setName}
-                placeholder="Ex: Verger Nord - Orangers Thomson"
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <LabelInput
+                    field="ParcelName"
+                    label={isAr ? 'اسم القطعة أو الحقل' : 'Désignation de la parcelle'}
+                    value={name}
+                    onChange={setName}
+                    placeholder="Ex: Verger Nord - Orangers Thomson"
+                    width="100%"
+                    height={40}
+                    corner={12}
+                    required
+                  />
+                </div>
+                <LabelInput
+                  field="ParcelCode"
+                  label={isAr ? 'الرمز الداخلي' : 'Code'}
+                  value={code}
+                  onChange={setCode}
+                  placeholder="Ex: P-01"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="CurrentCrop"
+                  label={isAr ? 'المحصول المزروع' : 'Culture actuelle'}
+                  value={currentCrop}
+                  onChange={setCurrentCrop}
+                  placeholder="Ex: Oranges Thomson & Clémentines"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+
+                <LabelInput
+                  field="SoilType"
+                  label={isAr ? 'نوع التربة والخصوبة' : 'Pédologie & Type de sol'}
+                  value={soilType}
+                  onChange={setSoilType}
+                  placeholder="Ex: Argilo-limoneux profond fertile"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
             </div>
-            <LabelInput
-              field="ParcelCode"
-              label={isAr ? 'الرمز الداخلي' : 'Code'}
-              value={code}
-              onChange={setCode}
-              placeholder="Ex: P-01"
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
 
-          {/* Cadastre & Concession Loi 10-03 */}
-          <div
-            data-sq="card"
-            data-sq-border="solid"
-            className="p-4 bg-[var(--pod)] space-y-3"
-          >
-            <span className="t-small font-semibold text-[var(--ink)] block rtl:normal-case rtl:tracking-normal">
-              {isAr ? 'البيانات العقارية والمسح الفلاحي' : 'Régime Foncier & Concession (Loi 10-03)'}
-            </span>
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="t-small font-semibold text-[var(--brand-text)]">
+                {isAr ? 'المساحة، الري وحصة المياه ANRH' : 'Superficie, Irrigation & Quota ANRH'}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+                <LabelInput
+                  field="SurfaceHectares"
+                  label={isAr ? 'المساحة (هكتار)' : 'Superficie (Ha)'}
+                  type="number"
+                  step="0.1"
+                  placeholder="5.0"
+                  value={surfaceHectares}
+                  onChange={setSurfaceHectares}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <LabelSelect
-                field="TenureType"
-                label={isAr ? 'طبيعة الحيازة' : 'Régime foncier'}
-                value={tenureType}
-                onChange={(val) => setTenureType(val as AgriTenureType)}
-                options={[
-                  { value: 'concession_loi_10_03', label: isAr ? 'امتياز فلاحي (قانون 10-03)' : 'Concession Loi 10-03 (40 ans)' },
-                  { value: 'propriete_melk', label: isAr ? 'ملكية خاصة (ملك)' : 'Propriété Privée (Melk)' },
-                  { value: 'fermage_location', label: isAr ? 'عقد إيجار / مزارعة' : 'Fermage / Location Privée' },
-                ]}
-                width="100%"
-                height={40}
-                corner={12}
-              />
+                <LabelSelect
+                  field="IrrigationType"
+                  label={isAr ? 'نظام الري' : 'Mode d\'irrigation'}
+                  value={irrigationType}
+                  onChange={(val) => setIrrigationType(val as AgriIrrigationType)}
+                  options={[
+                    { value: 'Drip', label: isAr ? 'الري قطرة قطرة' : 'Goutte-à-goutte (Drip)' },
+                    { value: 'Pivot', label: isAr ? 'المحور الرشاش' : 'Pivot d\'irrigation' },
+                    { value: 'Sprinkler', label: isAr ? 'الرش الدائري' : 'Aspersion' },
+                    { value: 'Gravity', label: isAr ? 'السقي السطحي / الساقية' : 'Gravitaire' },
+                    { value: 'Rainfed', label: isAr ? 'فلاحة بورية (مطرية)' : 'Bour (Pluvial)' },
+                  ]}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
 
-              <LabelInput
-                field="CadastralSection"
-                label={isAr ? 'القسم والجزيرة العقارية' : 'Section & Îlot cadastral'}
-                value={cadastralSection}
-                onChange={setCadastralSection}
-                placeholder="Ex: Section 04, Îlot 12"
-                width="100%"
-                height={40}
-                corner={12}
-              />
+                <LabelInput
+                  field="AnrhAnnualQuotaM3"
+                  label={isAr ? 'حصة مياه البئر ANRH (م³)' : 'Quota Forage ANRH (m³)'}
+                  type="number"
+                  value={anrhAnnualQuotaM3}
+                  onChange={setAnrhAnnualQuotaM3}
+                  placeholder={`Ex: ${Math.round((parseFloat(surfaceHectares) || 5) * waterQuotaPerHa)}`}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+            </div>
 
-              <LabelInput
-                field="CadastralDeedRef"
-                label={isAr ? 'رقم العقد التوثيقي / الدفتر' : 'Réf. Acte / Livret Foncier'}
-                value={cadastralDeedRef}
-                onChange={setCadastralDeedRef}
-                placeholder="Ex: Acte N° 1048/2012"
-                width="100%"
-                height={40}
-                corner={12}
-              />
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+              <button
+                type="button"
+                aria-expanded={showCadastreAndSchedule}
+                onClick={() => setShowCadastreAndSchedule((v) => !v)}
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] transition-colors text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-[var(--ink)]">
+                    {isAr ? 'البيانات العقارية (قانون 10-03)، التواريخ والملاحظات' : 'Cadastre (Loi 10-03), Calendrier & Observations'}
+                  </div>
+                  {!showCadastreAndSchedule && (
+                    <div className="t-cap text-[var(--muted)] truncate">
+                      {formatDisclosureSummary(
+                        [
+                          cadastralSection.trim() || null,
+                          cadastralDeedRef.trim() || null,
+                          expectedHarvestDate || null,
+                          notes.trim() || null,
+                        ],
+                        isAr ? 'الحيازة والتواريخ والملاحظات' : 'Concession, acte foncier et dates'
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showCadastreAndSchedule ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showCadastreAndSchedule && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <LabelSelect
+                      field="TenureType"
+                      label={isAr ? 'طبيعة الحيازة' : 'Régime foncier'}
+                      value={tenureType}
+                      onChange={(val) => setTenureType(val as AgriTenureType)}
+                      options={[
+                        { value: 'concession_loi_10_03', label: isAr ? 'امتياز فلاحي (قانون 10-03)' : 'Concession Loi 10-03 (40 ans)' },
+                        { value: 'propriete_melk', label: isAr ? 'ملكية خاصة (ملك)' : 'Propriété Privée (Melk)' },
+                        { value: 'fermage_location', label: isAr ? 'عقد إيجار / مزارعة' : 'Fermage / Location Privée' },
+                      ]}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+
+                    <LabelInput
+                      field="CadastralSection"
+                      label={isAr ? 'القسم والجزيرة العقارية' : 'Section & Îlot cadastral'}
+                      value={cadastralSection}
+                      onChange={setCadastralSection}
+                      placeholder="Ex: Section 04, Îlot 12"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+
+                    <LabelInput
+                      field="CadastralDeedRef"
+                      label={isAr ? 'رقم العقد التوثيقي / الدفتر' : 'Réf. Acte / Livret Foncier'}
+                      value={cadastralDeedRef}
+                      onChange={setCadastralDeedRef}
+                      placeholder="Ex: Acte N° 1048/2012"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <LabelInput
+                      field="PlantingDate"
+                      label={isAr ? 'تاريخ الغرس / البذر' : 'Date de plantation'}
+                      type="date"
+                      value={plantingDate}
+                      onChange={setPlantingDate}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+
+                    <LabelInput
+                      field="ExpectedHarvestDate"
+                      label={isAr ? 'تاريخ الجني المتوقع' : 'Récolte estimée'}
+                      type="date"
+                      value={expectedHarvestDate}
+                      onChange={setExpectedHarvestDate}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+
+                    <LabelSelect
+                      field="ParcelStatus"
+                      label={isAr ? 'الحالة الحالية' : 'Statut cultural'}
+                      value={status}
+                      onChange={(val) => setStatus(val as AgriParcelStatus)}
+                      options={[
+                        { value: 'Fallow', label: isAr ? 'بور / راحة' : 'En Repos (Jachère)' },
+                        { value: 'Planted', label: isAr ? 'بذر حديث' : 'Ensemencée' },
+                        { value: 'Growing', label: isAr ? 'قيد النمو' : 'En Végétation' },
+                        { value: 'Harvesting', label: isAr ? 'موسم الجني' : 'En Récolte' },
+                        { value: 'Damaged', label: isAr ? 'تلف / صقيع' : 'Sinistrée' },
+                      ]}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+
+                  <LabelInput
+                    field="ParcelNotes"
+                    label={isAr ? 'ملاحظات وتوصيات agronomiques' : 'Observations agronomiques'}
+                    value={notes}
+                    onChange={setNotes}
+                    placeholder="Ex: Programme de fertilisation NPK et analyses de sol validées..."
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <LabelInput
-              field="SurfaceHectares"
-              label={isAr ? 'المساحة (هكتار)' : 'Superficie (Ha)'}
-              type="number"
-              step="0.1"
-              placeholder="5.0"
-              value={surfaceHectares}
-              onChange={setSurfaceHectares}
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-
-            <LabelSelect
-              field="IrrigationType"
-              label={isAr ? 'نظام الري' : 'Mode d\'irrigation'}
-              value={irrigationType}
-              onChange={(val) => setIrrigationType(val as AgriIrrigationType)}
-              options={[
-                { value: 'Drip', label: isAr ? 'الري قطرة قطرة' : 'Goutte-à-goutte (Drip)' },
-                { value: 'Pivot', label: isAr ? 'المحور الرشاش' : 'Pivot d\'irrigation' },
-                { value: 'Sprinkler', label: isAr ? 'الرش الدائري' : 'Aspersion' },
-                { value: 'Gravity', label: isAr ? 'السقي السطحي / الساقية' : 'Gravitaire' },
-                { value: 'Rainfed', label: isAr ? 'فلاحة بورية (مطرية)' : 'Bour (Pluvial)' },
-              ]}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-
-            <LabelInput
-              field="AnrhAnnualQuotaM3"
-              label={isAr ? 'حصة مياه البئر ANRH (م³)' : 'Quota Forage ANRH (m³)'}
-              type="number"
-              value={anrhAnnualQuotaM3}
-              onChange={setAnrhAnnualQuotaM3}
-              placeholder={`Ex: ${Math.round((parseFloat(surfaceHectares) || 5) * waterQuotaPerHa)}`}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="CurrentCrop"
-              label={isAr ? 'المحصول المزروع' : 'Culture actuelle'}
-              value={currentCrop}
-              onChange={setCurrentCrop}
-              placeholder="Ex: Oranges Thomson & Clémentines"
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-
-            <LabelInput
-              field="SoilType"
-              label={isAr ? 'نوع التربة والخصوبة' : 'Pédologie & Type de sol'}
-              value={soilType}
-              onChange={setSoilType}
-              placeholder="Ex: Argilo-limoneux profond fertile"
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <LabelInput
-              field="PlantingDate"
-              label={isAr ? 'تاريخ الغرس / البذر' : 'Date de plantation'}
-              type="date"
-              value={plantingDate}
-              onChange={setPlantingDate}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-
-            <LabelInput
-              field="ExpectedHarvestDate"
-              label={isAr ? 'تاريخ الجني المتوقع' : 'Récolte estimée'}
-              type="date"
-              value={expectedHarvestDate}
-              onChange={setExpectedHarvestDate}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-
-            <LabelSelect
-              field="ParcelStatus"
-              label={isAr ? 'الحالة الحالية' : 'Statut cultural'}
-              value={status}
-              onChange={(val) => setStatus(val as AgriParcelStatus)}
-              options={[
-                { value: 'Fallow', label: isAr ? 'بور / راحة' : 'En Repos (Jachère)' },
-                { value: 'Planted', label: isAr ? 'بذر حديث' : 'Ensemencée' },
-                { value: 'Growing', label: isAr ? 'قيد النمو' : 'En Végétation' },
-                { value: 'Harvesting', label: isAr ? 'موسم الجني' : 'En Récolte' },
-                { value: 'Damaged', label: isAr ? 'تلف / صقيع' : 'Sinistrée' },
-              ]}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div>
-            <LabelInput
-              field="ParcelNotes"
-              label={isAr ? 'ملاحظات وتوصيات agronomy' : 'Observations agronomiques'}
-              value={notes}
-              onChange={setNotes}
-              placeholder="Ex: Programme de fertilisation NPK et analyses de sol validées..."
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
-            <Button
-              type="button"
-              onClick={onClose}
-              tone="soft"
-              size={40}
-            >
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)]">
+            <Button type="button" onClick={onClose} tone="soft" size={40}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
             <Button tone="accent" size={40} type="submit">

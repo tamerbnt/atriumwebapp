@@ -10,6 +10,7 @@ import {
   X,
   QrCode,
   Printer,
+  ChevronDown,
 } from 'lucide-react';
 import {
   showToast,
@@ -39,6 +40,10 @@ import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -168,6 +173,7 @@ export const VenueRentersView: React.FC = () => {
   const [driverLicenseNumber, setDriverLicenseNumber] = useState('');
   const [driverLicenseExpiry, setDriverLicenseExpiry] = useState('');
   const [notes, setNotes] = useState('');
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -277,6 +283,7 @@ export const VenueRentersView: React.FC = () => {
     setDriverLicenseNumber('');
     setDriverLicenseExpiry('');
     setNotes('');
+    setShowOptionalDetails(false);
     setIsAddModalOpen(true);
   }, []);
 
@@ -290,6 +297,14 @@ export const VenueRentersView: React.FC = () => {
     setDriverLicenseNumber(renter.driverLicenseNumber || '');
     setDriverLicenseExpiry(renter.driverLicenseExpiry || '');
     setNotes(renter.notes || '');
+    setShowOptionalDetails(
+      resolveInitialDisclosureState(true, [
+        renter.idDocNumber,
+        renter.driverLicenseNumber,
+        renter.driverLicenseExpiry,
+        renter.notes,
+      ])
+    );
     setIsAddModalOpen(true);
   }, []);
 
@@ -1197,130 +1212,163 @@ export const VenueRentersView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-            <div className="p-6 border-b border-[var(--atr-divider)] flex items-center justify-between">
-              <h3 className="t-pod font-semibold text-[var(--ink)]">
-                {renterToEdit ? t('venue_renters_btn_edit') : t('venue_renters_btn_add')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
-              >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveRenter} className="p-6 space-y-4">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+            <h3 className="t-pod font-semibold text-[var(--ink)] text-start">
+              {renterToEdit ? t('venue_renters_btn_edit') : t('venue_renters_btn_add')}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(false)}
+              className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <form id="venue-renter-form" onSubmit={handleSaveRenter} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <LabelInput
+              label={isAr ? 'الاسم الكامل *' : isFr ? 'Nom Complet *' : 'Full Name *'}
+              placeholder="e.g. Tarek Benaissa"
+              value={fullName}
+              onChange={(v) => setFullName(extractStr(v))}
+              required
+            />
+            <LabelInput
+              label={
+                isAr
+                  ? 'اسم المؤسسة / الشركة المنظمة'
+                  : isFr
+                  ? "Nom de l'Entreprise / Organisation"
+                  : 'Company or Organization Name'
+              }
+              placeholder="e.g. SARL Event Horizon"
+              value={companyName}
+              onChange={(v) => setCompanyName(extractStr(v))}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <LabelInput
-                label={isAr ? 'الاسم الكامل *' : isFr ? 'Nom Complet *' : 'Full Name *'}
-                placeholder="e.g. Tarek Benaissa"
-                value={fullName}
-                onChange={(v) => setFullName(extractStr(v))}
+                label={
+                  isAr ? 'رقم الهاتف *' : isFr ? 'Numéro de Téléphone *' : 'Telephone *'
+                }
+                placeholder="+213 550 12 34 56"
+                value={phone}
+                onChange={(v) => setPhone(extractStr(v))}
                 required
               />
               <LabelInput
                 label={
-                  isAr
-                    ? 'اسم المؤسسة / الشركة المنظمة'
-                    : isFr
-                    ? "Nom de l'Entreprise / Organisation"
-                    : 'Company or Organization Name'
+                  isAr ? 'البريد الإلكتروني' : isFr ? 'Adresse E-mail' : 'Email Address'
                 }
-                placeholder="e.g. SARL Event Horizon"
-                value={companyName}
-                onChange={(v) => setCompanyName(extractStr(v))}
+                type="email"
+                placeholder="contact@organisation.dz"
+                value={email}
+                onChange={(v) => setEmail(extractStr(v))}
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <LabelInput
-                  label={
-                    isAr ? 'رقم الهاتف *' : isFr ? 'Numéro de Téléphone *' : 'Telephone *'
-                  }
-                  placeholder="+213 550 12 34 56"
-                  value={phone}
-                  onChange={(v) => setPhone(extractStr(v))}
-                  required
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                onClick={() => setShowOptionalDetails((prev) => !prev)}
+                aria-expanded={showOptionalDetails}
+                className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
+              >
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--muted)] group-hover:text-[var(--ink)] transition-colors block">
+                    {isAr ? 'الهوية، رخصة السياقة والملاحظات' : isFr ? 'Pièce d’identité, permis & remarques' : 'ID document, license & notes'}
+                  </span>
+                  {!showOptionalDetails && (
+                    <span className="t-cap text-[var(--muted)] block truncate">
+                      {formatDisclosureSummary(
+                        [idDocNumber, driverLicenseNumber, notes],
+                        isAr ? 'معلومات إضافية اختيارية' : isFr ? 'Documents et préférences optionnels' : 'Optional identity & notes'
+                      )}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showOptionalDetails ? 'rotate-180' : ''}`}
                 />
-                <LabelInput
-                  label={
-                    isAr ? 'البريد الإلكتروني' : isFr ? 'Adresse E-mail' : 'Email Address'
-                  }
-                  type="email"
-                  placeholder="contact@organisation.dz"
-                  value={email}
-                  onChange={(v) => setEmail(extractStr(v))}
-                />
-              </div>
-              <LabelInput
-                label={
-                  isAr
-                    ? 'رقم بطاقة الهوية / السجل التجاري'
-                    : isFr
-                    ? "N° Pièce d'Identité / Registre du Commerce"
-                    : 'National ID / RC / NIF'
-                }
-                placeholder="e.g. 16/00-1234567B19"
-                value={idDocNumber}
-                onChange={(v) => setIdDocNumber(extractStr(v))}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <LabelInput
-                  label={t('venue_depth_driver_license')}
-                  placeholder="16/987654-B"
-                  value={driverLicenseNumber}
-                  onChange={(v) => setDriverLicenseNumber(extractStr(v))}
-                />
-                <LabelInput
-                  label={t('venue_depth_driver_license_exp')}
-                  type="date"
-                  value={driverLicenseExpiry}
-                  onChange={(v) => setDriverLicenseExpiry(extractStr(v))}
-                />
-              </div>
-              <LabelTextarea
-                label={
-                  isAr
-                    ? 'ملاحظات وتفضيلات الحجز'
-                    : isFr
-                    ? 'Remarques & Préférences'
-                    : 'Notes & Preferences'
-                }
-                rows={3}
-                value={notes}
-                onChange={setNotes}
-                placeholder={
-                  isAr
-                    ? 'متطلبات تقنية، سجل المدفوعات...'
-                    : isFr
-                    ? 'Exigences techniques, historique...'
-                    : 'Technical needs, catering...'
-                }
-              />
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  data-sq="ctl"
-                  data-sq-border="none"
-                  className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-                >
-                  {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
-                </button>
-                <AtriumButton type="submit" variant="primary" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
-                  {renterToEdit
-                    ? isAr
-                      ? 'تحديث البيانات'
-                      : isFr
-                      ? 'Mettre à jour'
-                      : 'Update Renter'
-                    : isAr
-                    ? 'حفظ المستأجر'
-                    : isFr
-                    ? 'Enregistrer'
-                    : 'Save Renter'}
-                </AtriumButton>
-              </div>
-            </form>
+              </button>
+
+              {showOptionalDetails && (
+                <div className="space-y-4 pt-3">
+                  <LabelInput
+                    label={
+                      isAr
+                        ? 'رقم بطاقة الهوية / السجل التجاري'
+                        : isFr
+                        ? "N° Pièce d'Identité / Registre du Commerce"
+                        : 'National ID / RC / NIF'
+                    }
+                    placeholder="e.g. 16/00-1234567B19"
+                    value={idDocNumber}
+                    onChange={(v) => setIdDocNumber(extractStr(v))}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <LabelInput
+                      label={t('venue_depth_driver_license')}
+                      placeholder="16/987654-B"
+                      value={driverLicenseNumber}
+                      onChange={(v) => setDriverLicenseNumber(extractStr(v))}
+                    />
+                    <LabelInput
+                      label={t('venue_depth_driver_license_exp')}
+                      type="date"
+                      value={driverLicenseExpiry}
+                      onChange={(v) => setDriverLicenseExpiry(extractStr(v))}
+                    />
+                  </div>
+                  <LabelTextarea
+                    label={
+                      isAr
+                        ? 'ملاحظات وتفضيلات الحجز'
+                        : isFr
+                        ? 'Remarques & Préférences'
+                        : 'Notes & Preferences'
+                    }
+                    rows={3}
+                    value={notes}
+                    onChange={setNotes}
+                    placeholder={
+                      isAr
+                        ? 'متطلبات تقنية، سجل المدفوعات...'
+                        : isFr
+                        ? 'Exigences techniques, historique...'
+                        : 'Technical needs, catering...'
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          </form>
+          <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              onClick={() => setIsAddModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
+            </AtriumButton>
+            <AtriumButton type="submit" form="venue-renter-form" variant="primary" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+              {renterToEdit
+                ? isAr
+                  ? 'تحديث البيانات'
+                  : isFr
+                  ? 'Mettre à jour'
+                  : 'Update Renter'
+                : isAr
+                ? 'حفظ المستأجر'
+                : isFr
+                ? 'Enregistrer'
+                : 'Save Renter'}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 

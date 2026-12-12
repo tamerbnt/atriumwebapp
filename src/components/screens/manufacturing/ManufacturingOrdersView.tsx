@@ -1665,8 +1665,13 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
         scrimClassName="bg-black/60"
       >
         {retainedOrderForFiche && (
-          <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--atr-divider)] print:hidden">
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible [--sq-stroke:var(--sq-stroke-pop)]"
+          >
+            <div className="shrink-0 px-6 py-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
                   <Printer size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -1740,6 +1745,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
                 </button>
               </div>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 sm:p-8 print:overflow-visible print:p-0">
             <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 shadow-xs font-sans">
               <div className="flex justify-between items-start border-b pb-4" style={{ borderColor: mfgTemplate.accentColor || 'rgba(0,0,0,0.12)' }}>
                 <div>
@@ -1868,6 +1874,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
                   <div className="h-10 flex items-center justify-center text-black/75 italic">Ing. S. Mokrani</div>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         )}

@@ -1768,7 +1768,7 @@ export const PosOrdersView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+              <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-end gap-2 print:hidden">
                 <Button type="button" tone="soft" size={40} onClick={() => setSelectedSaleForReceipt(null)}>
                   {t('action_cancel')}
                 </Button>
@@ -1871,7 +1871,35 @@ export const PosOrdersView: React.FC = () => {
         onClose={() => setSelectedSaleForRefund(null)}
         title={isAr ? 'تأكيد استرجاع الوصل (Avoir)' : isEn ? 'Confirm Refund' : 'Confirmer le Remboursement (Avoir)'}
       >
-        <div className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+        <div className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            className="p-3.5 bg-[var(--pod)] flex items-center justify-between gap-3 tabular-nums"
+          >
+            <div>
+              <div className="t-cap text-[var(--muted)]">
+                {isAr ? 'مجموع الاسترجاع المقدر' : isEn ? 'Refund Estimate' : 'Montant estimé'}
+              </div>
+              <div className="t-card font-semibold text-[var(--brand-text)]">
+                {formatMoney(
+                  refundableLines.reduce((sum, line) => {
+                    const key = line.productId || line.productName;
+                    const qty = refundQuantities[key] ?? 0;
+                    const unitPrice =
+                      retainedSaleForRefund?.items.find((it) =>
+                        line.productId ? it.productId === line.productId : it.productName === line.productName
+                      )?.unitPrice || 0;
+                    return sum + qty * unitPrice;
+                  }, 0)
+                )}
+              </div>
+            </div>
+            <span className="t-cap text-[var(--muted)]">
+              #{retainedSaleForRefund?.id.slice(-8).toUpperCase()}
+            </span>
+          </div>
+
           <p className="t-cap text-[var(--muted)]">
             {isAr
               ? 'اختر الكميات المراد إرجاعها لكل منتج ليتم إعادتها إلى المخزون.'
@@ -1881,7 +1909,7 @@ export const PosOrdersView: React.FC = () => {
           </p>
 
           {refundableLines.length > 0 && (
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-60 overflow-y-auto pe-1">
               {refundableLines.map((line) => {
                 const key = line.productId || line.productName;
                 const qty = refundQuantities[key] ?? 0;
@@ -1949,37 +1977,20 @@ export const PosOrdersView: React.FC = () => {
             </div>
           )}
 
-          <div className="flex items-center justify-between text-sm font-semibold tabular-nums pt-1">
-            <span className="text-[var(--muted)]">
-              {isAr ? 'مجموع الاسترجاع:' : isEn ? 'Refund Estimate:' : 'Montant estimé:'}
-            </span>
-            <span className="text-[var(--brand-text)]">
-              {formatMoney(
-                refundableLines.reduce((sum, line) => {
-                  const key = line.productId || line.productName;
-                  const qty = refundQuantities[key] ?? 0;
-                  const unitPrice =
-                    retainedSaleForRefund?.items.find((it) =>
-                      line.productId ? it.productId === line.productId : it.productName === line.productName
-                    )?.unitPrice || 0;
-                  return sum + qty * unitPrice;
-                }, 0)
-              )}
-            </span>
+          <div className="pt-4 border-t border-[var(--atr-divider)]">
+            <LabelInput
+              field="RefundReason"
+              label={isAr ? 'سبب الإرجاع / الملاحظة' : isEn ? 'Refund reason' : 'Motif de retour / avoir'}
+              value={refundReason}
+              onChange={setRefundReason}
+              placeholder={isAr ? 'مثال: خطأ في الإدخال...' : isEn ? 'e.g. Entry mistake, defective item...' : 'Ex: Erreur de saisie, produit défectueux...'}
+              width="100%"
+              height={40}
+              corner={12}
+            />
           </div>
 
-          <LabelInput
-            field="RefundReason"
-            label={isAr ? 'سبب الإرجاع / الملاحظة' : isEn ? 'Refund reason' : 'Motif de retour / avoir'}
-            value={refundReason}
-            onChange={setRefundReason}
-            placeholder={isAr ? 'مثال: خطأ في الإدخال...' : isEn ? 'e.g. Entry mistake, defective item...' : 'Ex: Erreur de saisie, produit défectueux...'}
-            width="100%"
-            height={40}
-            corner={12}
-          />
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
             <Button
               type="button"
               tone="soft"

@@ -270,7 +270,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         <button
                           type="button"
                           onClick={() => onToggleChecklist(item, step.id)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-left rtl:text-right cursor-pointer"
+                          className="flex items-center gap-3 min-w-0 flex-1 text-start cursor-pointer"
                         >
                           <span
                             className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border transition-colors ${
@@ -576,7 +576,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         data-sq="ctl-sm"
                         data-sq-border="solid"
                         onClick={() => onToggleAssignee(item, member.id)}
-                        className={`px-3 py-2 flex items-center justify-between gap-2 text-left rtl:text-right cursor-pointer transition-colors ${
+                        className={`px-3 py-2 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors ${
                           isAssigned
                             ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
                             : 'bg-[var(--chip)] [--sq-stroke:var(--line)] text-[var(--muted)]'

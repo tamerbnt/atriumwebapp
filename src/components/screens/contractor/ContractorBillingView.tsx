@@ -1266,31 +1266,34 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    data-sq="ctl-sm"
-                    data-sq-border="none"
-                    className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
-                  >
-                    <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
-                  <h3 className="font-semibold t-label text-[var(--ink)]">
-                    {isAr ? 'تحرير كشف حساب جديد (DGP)' : 'Établir une Nouvelle Situation DGP'}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <div
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
+              >
+                <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-            <form onSubmit={handleCreateDgp} className="space-y-4">
+              <h3 className="font-semibold t-label text-[var(--ink)]">
+                {isAr ? 'تحرير كشف حساب جديد (DGP)' : 'Établir une Nouvelle Situation DGP'}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsModalOpen(false)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="contractor-dgp-form" onSubmit={handleCreateDgp} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <LabelInput
                 field="periodLabel"
                 width="100%"
@@ -1362,6 +1365,9 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                   onChange={setPenaltiesDzd}
                 />
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <div
                 data-sq="card"
                 data-sq-border="solid"
@@ -1412,21 +1418,23 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                 )}
               </div>
               <FiscalDateWarningBanner dateIso={new Date().toISOString().split('T')[0]} compact />
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {isAr ? 'حفظ الكشف' : 'Enregistrer situation'}
-                </Button>
-              </div>
-            </form>
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-dgp-form" tone="accent" size={40} type="submit">
+              {isAr ? 'حفظ الكشف' : 'Enregistrer situation'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <ContractorDecomptePrintModal
@@ -1451,9 +1459,10 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)]">
               {isAr ? 'تحرير اقتطاع الضمان' : 'Mainlevée Retenue de Garantie'}
             </h3>
@@ -1461,13 +1470,14 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
               type="button"
               onClick={() => setIsReleaseModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleReleaseRetention} className="space-y-4">
-            <div className="p-3 bg-[var(--panel)] rounded-xl t-cap space-y-1">
+
+          <form id="contractor-release-form" onSubmit={handleReleaseRetention} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] t-cap space-y-1">
               <div className="flex justify-between">
                 <span>Retenue totale retenue (DGP)</span>
                 <span className="font-semibold tabular-nums">{formatMoney(totalRetention, language)}</span>
@@ -1496,15 +1506,16 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
               onChange={setReleaseAmountDzd}
               required
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={36} onClick={() => setIsReleaseModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={36}>
-                {isAr ? 'تأكيد التحرير' : 'Libérer la Retenue'}
-              </Button>
-            </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsReleaseModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-release-form" type="submit" tone="accent" size={40}>
+              {isAr ? 'تأكيد التحرير' : 'Libérer la Retenue'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </div>

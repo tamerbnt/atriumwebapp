@@ -19,38 +19,48 @@ export const BoutiqueModalFrame: React.FC<{
   onClose: () => void;
   title: string;
   maxWidthClass?: string;
+  isPrintModal?: boolean;
   children: React.ReactNode;
-}> = ({ isOpen, onClose, title, maxWidthClass = 'max-w-md', children }) => (
-  <KineticModalShell
-    isOpen={isOpen}
-    onClose={onClose}
-    maxWidthClass={maxWidthClass}
-    ariaLabel={title}
-    zIndexClass="z-[9990]"
-  >
-    <div
-      data-sq="panel"
-      data-sq-border="solid"
-      className="w-full max-h-[88vh] rounded-[var(--r-panel,24px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-5 sm:p-6 flex flex-col gap-4 text-[var(--ink)] overflow-hidden select-text"
+}> = ({ isOpen, onClose, title, maxWidthClass = 'max-w-md', isPrintModal = false, children }) => {
+  const { language } = useAtriumSelector(
+    (s) => ({ language: s.language }),
+    shallowEqualObjects
+  );
+  const isAr = language === 'ar';
+  return (
+    <KineticModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass={maxWidthClass}
+      ariaLabel={title}
+      isPrintModal={isPrintModal}
+      zIndexClass="z-[9990]"
     >
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)] shrink-0">
-        <h3 className="m-0 text-[16px] font-semibold text-[var(--text-1)] truncate">
-          {title}
-        </h3>
-        <button
-          type="button"
-          data-no-liquid="true"
-          onClick={onClose}
-          aria-label="Close"
-          className="w-8 h-8 rounded-full hover:bg-[var(--atr-soft)] text-[var(--text-2)] hover:text-[var(--text-1)] grid place-items-center cursor-pointer shrink-0"
-        >
-          <X size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        data-sq="panel"
+        data-sq-border="solid"
+        className="w-full max-h-[88vh] rounded-[var(--r-panel,24px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-5 sm:p-6 flex flex-col gap-4 text-[var(--ink)] overflow-hidden select-text print:max-h-none print:overflow-visible print:shadow-none print:p-0 print:bg-white"
+      >
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
+          <h3 className="m-0 text-[16px] font-semibold text-[var(--text-1)] truncate">
+            {title}
+          </h3>
+          <button
+            type="button"
+            data-no-liquid="true"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-full hover:bg-[var(--atr-soft)] text-[var(--text-2)] hover:text-[var(--text-1)] grid place-items-center cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="overflow-y-auto min-h-0 flex-1 print:overflow-visible">{children}</div>
       </div>
-      <div className="overflow-y-auto min-h-0">{children}</div>
-    </div>
-  </KineticModalShell>
-);
+    </KineticModalShell>
+  );
+};
 
 export const TicketNoteModal: React.FC<{
   isOpen: boolean;
@@ -87,7 +97,7 @@ export const TicketNoteModal: React.FC<{
           autoFocus
           className="w-full p-3 rounded-[12px] border border-[var(--atr-line)] focus:border-[var(--brand-fill,#C9461F)] bg-[var(--atr-bg)] text-[14px] text-[var(--text-1)] outline-none resize-none"
         />
-        <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+        <div className="sticky bottom-0 bg-[var(--card)] flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
           <AtriumButton variant="secondary" size="sm" onClick={onClose}>
             {strings.close}
           </AtriumButton>
@@ -159,7 +169,7 @@ export const TicketQuantityKeypadModal: React.FC<{
           </button>
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+        <div className="sticky bottom-0 bg-[var(--card)] flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
           <AtriumButton variant="secondary" size="sm" onClick={onClose}>
             {strings.close}
           </AtriumButton>
@@ -379,9 +389,10 @@ export const ThermalReceiptModal: React.FC<{
       onClose={onClose}
       title={strings.printModalTitle}
       maxWidthClass="max-w-sm"
+      isPrintModal={true}
     >
       <div className="flex flex-col gap-3">
-        <div className="p-4 rounded-[12px] bg-[#FFFFFF] text-[#111111] border border-[var(--atr-line)] font-mono text-[12px] leading-relaxed shadow-xs">
+        <div className="printable-document print-format-80mm p-4 rounded-[12px] bg-[#FFFFFF] text-[#111111] border border-[var(--atr-line)] font-mono text-[12px] leading-relaxed shadow-xs print:border-0 print:shadow-none print:p-2">
           <div className="text-center border-b border-dashed border-neutral-300 pb-2 mb-2">
             <div className="font-bold text-[14px] uppercase">{businessName}</div>
             <div className="text-neutral-600">{branchName}</div>
@@ -445,7 +456,7 @@ export const ThermalReceiptModal: React.FC<{
           </div>
         </div>
 
-        <div className="sticky bottom-0 bg-[var(--card)] flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+        <div className="sticky bottom-0 bg-[var(--card)] flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
           <AtriumButton variant="secondary" size="sm" onClick={onClose}>
             {strings.close}
           </AtriumButton>

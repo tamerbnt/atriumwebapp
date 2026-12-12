@@ -1033,8 +1033,13 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
         scrimClassName="bg-black/60"
       >
         {retainedOrderForCertificate && (
-          <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible [--sq-stroke:var(--sq-stroke-pop)]"
+          >
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold shrink-0">
                   <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -1072,6 +1077,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                 </button>
               </div>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 sm:p-8 print:overflow-visible print:p-0">
             <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-emerald-600/40 text-black space-y-5 font-sans shadow-xs">
               <div className="flex justify-between items-start border-b pb-4">
                 <div>
@@ -1165,6 +1171,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                 </div>
               </div>
             </div>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -1180,9 +1187,10 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] overflow-y-auto"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
@@ -1199,14 +1207,16 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
               </button>
             </div>
 
-            <div
-              data-testid="mfg-cmup-hold-notice"
-              className="rounded-xl border border-amber-400/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
-            >
-              {t('step5_cmup_held_notice', language)}
-            </div>
+            <form id="mfg-scrap-ncr-form" onSubmit={handleSubmitScrapNcr} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <div
+                data-testid="mfg-cmup-hold-notice"
+                data-sq="card"
+                data-sq-border="solid"
+                className="border border-amber-400/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
+              >
+                {t('step5_cmup_held_notice', language)}
+              </div>
 
-            <form onSubmit={handleSubmitScrapNcr} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="ScrapQty"
@@ -1246,16 +1256,16 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                 height={40}
                 corner={12}
               />
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                <AtriumButton type="button" variant="ghost" onClick={() => setScrapModalOrder(null)}>
-                  {t('action_cancel', language)}
-                </AtriumButton>
-                <AtriumButton type="submit" variant="danger">
-                  {isAr ? 'تسجيل التالف وفتح بطاقة NCR' : isEn ? 'Record Scrap & NCR' : 'Enregistrer Rebut & Fiche NCR'}
-                </AtriumButton>
-              </div>
             </form>
+
+            <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+              <AtriumButton type="button" variant="ghost" onClick={() => setScrapModalOrder(null)}>
+                {t('action_cancel', language)}
+              </AtriumButton>
+              <AtriumButton form="mfg-scrap-ncr-form" type="submit" variant="danger">
+                {isAr ? 'تسجيل التالف وفتح بطاقة NCR' : isEn ? 'Record Scrap & NCR' : 'Enregistrer Rebut & Fiche NCR'}
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>

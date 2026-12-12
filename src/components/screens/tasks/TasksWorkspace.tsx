@@ -2279,38 +2279,40 @@ export const TasksWorkspace: React.FC = () => {
         ariaLabel={L('Reason for Blocking', 'Motif de blocage', 'سبب التوقف')}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {L('Reason for Blocking', 'Motif du blocage', 'سبب التوقف')}
             </h3>
             <button
               type="button"
               onClick={() => setBlockTargetTaskId(null)}
-              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleConfirmBlockedReason} className="space-y-4">
+          <form id="tasks-block-reason-form" onSubmit={handleConfirmBlockedReason} className="min-h-0 flex-1 overflow-y-auto p-6">
             <LabelInput
               label={L('What is blocking this task? *', 'Expliquez le blocage *', 'ما الذي يمنع إتمام المهمة؟ *')}
               required
               value={blockReasonInput}
               onChange={setBlockReasonInput}
             />
-            <div className="flex justify-end gap-2">
-              <Button type="button" tone="soft" size={40} onClick={() => setBlockTargetTaskId(null)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <AtriumButton type="submit" size="md">
-                {L('Confirm Blocked', 'Valider blocage', 'تأكيد التعليق')}
-              </AtriumButton>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setBlockTargetTaskId(null)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <AtriumButton type="submit" form="tasks-block-reason-form" size="md">
+              {L('Confirm Blocked', 'Valider blocage', 'تأكيد التعليق')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2323,23 +2325,25 @@ export const TasksWorkspace: React.FC = () => {
         ariaLabel={L('Save Task View', 'Enregistrer la vue', 'حفظ الفلتر')}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {L('Save Filter View', 'Enregistrer la vue filtrée', 'حفظ الفلتر الحالي')}
             </h3>
             <button
               type="button"
               onClick={() => setIsSaveFilterOpen(false)}
-              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveCurrentFilter} className="space-y-4">
+          <form id="tasks-save-view-form" onSubmit={handleSaveCurrentFilter} className="min-h-0 flex-1 overflow-y-auto p-6">
             <LabelInput
               label={L('View Name *', 'Nom de la vue *', 'اسم الفلتر *')}
               required
@@ -2347,15 +2351,15 @@ export const TasksWorkspace: React.FC = () => {
               onChange={setNewFilterName}
               placeholder={L('e.g. Urgent Afternoon', 'Ex: Urgences après-midi', 'مثال: مهام عاجلة')}
             />
-            <div className="flex justify-end gap-2">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsSaveFilterOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <AtriumButton type="submit" size="md">
-                {L('Save View', 'Enregistrer', 'حفظ')}
-              </AtriumButton>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsSaveFilterOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <AtriumButton type="submit" form="tasks-save-view-form" size="md">
+              {L('Save View', 'Enregistrer', 'حفظ')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2368,24 +2372,26 @@ export const TasksWorkspace: React.FC = () => {
         ariaLabel={L('Reassign Selected Tasks', 'Réaffecter les tâches', 'إعادة إسناد المهام')}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {L('Reassign Staff (One or Many)', 'Réaffecter à l’équipe', 'إعادة إسناد للفريق')}
             </h3>
             <button
               type="button"
               onClick={() => setIsBulkReassignOpen(false)}
-              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleConfirmBulkReassign} className="space-y-4">
-            <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto">
+          <form id="tasks-bulk-reassign-form" onSubmit={handleConfirmBulkReassign} className="min-h-0 flex-1 overflow-y-auto p-6">
+            <div className="grid grid-cols-1 gap-2">
               {activeStaff.map((member) => {
                 const selected = bulkReassignStaffIds.includes(member.id);
                 return (
@@ -2408,12 +2414,12 @@ export const TasksWorkspace: React.FC = () => {
                         : 'bg-[var(--card)]'
                     }`}
                   >
-                    <div className="text-left rtl:text-right min-w-0">
+                    <div className="text-start min-w-0">
                       <div className="t-small font-semibold truncate">{member.fullName}</div>
                       <div className="t-cap text-[var(--muted)] truncate">{member.role}</div>
                     </div>
                     <span
-                      className={`w-5 h-5 rounded-md grid place-items-center border ${
+                      className={`w-5 h-5 rounded-md grid place-items-center border shrink-0 ${
                         selected
                           ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
                           : 'border-[var(--atr-divider)] text-transparent'
@@ -2425,15 +2431,15 @@ export const TasksWorkspace: React.FC = () => {
                 );
               })}
             </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsBulkReassignOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <AtriumButton type="submit" size="md" disabled={bulkReassignStaffIds.length === 0}>
-                {L('Apply Assignment', 'Appliquer', 'تطبيق')}
-              </AtriumButton>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsBulkReassignOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <AtriumButton type="submit" form="tasks-bulk-reassign-form" size="md" disabled={bulkReassignStaffIds.length === 0}>
+              {L('Apply Assignment', 'Appliquer', 'تطبيق')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </div>

@@ -61,7 +61,7 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
       title={isAr ? 'تسجيل الحضور' : isEn ? 'Clock Kiosk' : 'Borne Pointage'}
       maxWidth="md"
     >
-      <div className="flex flex-col gap-[var(--s4,16px)]">
+      <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--s4,16px)]">
         {/* Punch Type Selector */}
         <LiveSegmentedControl
           fullWidth

@@ -804,7 +804,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                     size={30}
                     onClick={() => setDrawerCardSide((s) => (s === 'front' ? 'back' : 'front'))}
                   >
-                    <FlipHorizontal2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                    <FlipHorizontal2 size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                     {drawerCardSide === 'front'
                       ? L('Show Back', 'Voir Verso', 'عرض الخلف')
                       : L('Show Front', 'Voir Recto', 'عرض الأمام')}
@@ -831,9 +831,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                       }}
                     >
                       {drawerCardCopied ? (
-                        <Check size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                        <Check size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                       ) : (
-                        <Copy size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                        <Copy size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                       )}
                       {L('Copy URL', 'Copier lien', 'نسخ الرابط')}
                     </Button>
@@ -868,7 +868,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                           .finally(() => setIsIssuingDrawerCard(false));
                       }}
                     >
-                      <QrCode size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                      <QrCode size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                       {L('Issue Card', 'Émettre carte', 'إصدار بطاقة')}
                     </Button>
                   )}
@@ -879,7 +879,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                     size={30}
                     onClick={() => setIsSmartPassOpen(true)}
                   >
-                    <CreditCard size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+                    <CreditCard size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
                     {L('Card Studio & Export', 'Studio Carte & Export', 'استوديو البطاقة والتصدير')}
                   </Button>
                 </div>

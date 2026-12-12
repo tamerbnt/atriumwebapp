@@ -493,6 +493,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           typeof document !== 'undefined' &&
           createPortal(
             <div
+              dir={isAr ? 'rtl' : 'ltr'}
               className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-xs p-3 sm:p-5 flex flex-col items-center justify-center"
               role="dialog"
               aria-modal="true"

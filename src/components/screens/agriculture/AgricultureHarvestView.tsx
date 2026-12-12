@@ -2127,37 +2127,40 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    data-sq="tile"
-                    data-sq-border="none"
-                    className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-                  >
-                    <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
-                  <h2 className="t-card font-semibold text-[var(--ink)]">
-                    {ticketToEdit
-                      ? isAr
-                        ? 'تعديل وصل وزن المحصول'
-                        : 'Modifier le Bon de Pesée'
-                      : isAr
-                      ? 'تسجيل وصل وزن قبان جديد'
-                      : 'Nouveau Bon de Pesée Pont-Bascule'}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsModalOpen(false)}
-                  className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <div
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
+              >
+                <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-            <form onSubmit={handleSaveModal} className="space-y-4">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
+                {ticketToEdit
+                  ? isAr
+                    ? 'تعديل وصل وزن المحصول'
+                    : 'Modifier le Bon de Pesée'
+                  : isAr
+                  ? 'تسجيل وصل وزن قبان جديد'
+                  : 'Nouveau Bon de Pesée Pont-Bascule'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsModalOpen(false)}
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="agri-harvest-weighbridge-form" onSubmit={handleSaveModal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <FiscalDateWarningBanner dateIso={ticketToEdit?.date || new Date().toISOString().split('T')[0]} compact />
               {!weighbridgeDarCheck.allowed && (
                 <div
@@ -2227,6 +2230,9 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   required
                 />
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <LabelInput
                   field="GrossWeight"
@@ -2331,22 +2337,24 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   required
                 />
               </div>
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
-                <Button tone="soft" size={40} onClick={() => setIsModalOpen(false)} type="button">
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {ticketToEdit
-                    ? isAr
-                      ? 'حفظ التعديلات'
-                      : 'Enregistrer'
-                    : isAr
-                    ? 'تأكيد وصل الوزن'
-                    : 'Valider la Pesée'}
-                </Button>
-              </div>
-            </form>
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
+            <Button tone="soft" size={40} onClick={() => setIsModalOpen(false)} type="button">
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="agri-harvest-weighbridge-form" tone="accent" size={40} type="submit">
+              {ticketToEdit
+                ? isAr
+                  ? 'حفظ التعديلات'
+                  : 'Enregistrer'
+                : isAr
+                ? 'تأكيد وصل الوزن'
+                : 'Valider la Pesée'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <KineticModalShell
@@ -2359,142 +2367,145 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    data-sq="tile"
-                    data-sq-border="none"
-                    className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-                  >
-                    <Users size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
-                  <h2 className="t-card font-semibold text-[var(--ink)]">
-                    {isAr ? 'تسجيل حضور وجني لعامل' : 'Pointer un Ouvrier Saisonnier'}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsPointageModalOpen(false)}
-                  className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <div
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
+              >
+                <Users size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-            <form onSubmit={handleSavePointage} className="space-y-4">
-              <LabelSelect
-                field="PointageWorker"
-                label={isAr ? 'العامل السيزوني / التاشرون' : 'Ouvrier / Tâcheron'}
-                value={pointageWorkerId}
-                onChange={setPointageWorkerId}
-                options={workers.map((w) => ({
-                  value: w.id,
-                  label: `${w.fullName} (${w.defaultPieceRateDzd || 40} DA/caisse)`,
-                }))}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <LabelSelect
-                field="PointageParcel"
-                label={isAr ? 'القطعة الفلاحية' : "Parcelle d'Assignation"}
-                value={pointageParcelId}
-                onChange={setPointageParcelId}
-                options={parcels.map((pr) => ({
-                  value: pr.id,
-                  label: pr.name,
-                }))}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabelInput
-                  field="PointageCrates"
-                  label={isAr ? 'عدد الصناديق الأولية' : 'Nombre de Caisses'}
-                  type="number"
-                  placeholder="0"
-                  value={pointageCrates}
-                  onChange={setPointageCrates}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  required
-                />
-                <LabelInput
-                  field="PointageAdvance"
-                  label={isAr ? 'تسبيق نقدي (دج)' : 'Acompte Espèces (DZD)'}
-                  type="number"
-                  placeholder="0"
-                  value={pointageAdvance}
-                  onChange={setPointageAdvance}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-              </div>
-              {(() => {
-                const selectedWorker =
-                  workers.find((w) => w.id === pointageWorkerId) || workers[0];
-                const pieceRate = selectedWorker?.defaultPieceRateDzd || 40;
-                const cratesParsed = parseInt(pointageCrates, 10) || 0;
-                const advParsed = parseFloat(pointageAdvance) || 0;
-                const advEval = validateWorkerPointageAdvance({
-                  cratesCollected: cratesParsed,
-                  ratePerCrateDzd: pieceRate,
-                  cashAdvancePaidDzd: advParsed,
-                });
-                return (
-                  <div
-                    data-sq="card"
-                    data-sq-border="solid"
-                    className="p-3 bg-[var(--panel)] t-cap space-y-1"
-                  >
-                    <div className="flex justify-between">
-                      <span className="text-[var(--muted)]">
-                        Rémunération calculée ({pieceRate} DA/caisse) :
-                      </span>
-                      <span className="tabular-nums font-semibold text-[var(--ink)]">
-                        {formatMoney(advEval.grossWageDzd, language)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-amber-600 dark:text-amber-400">
-                      <span>Acompte déduit :</span>
-                      <span className="tabular-nums font-semibold">
-                        -{formatMoney(advEval.advanceDzd, language)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between font-semibold text-[var(--brand-text)] pt-1 border-t border-[var(--atr-divider)]">
-                      <span>Solde net dû :</span>
-                      <span className="tabular-nums">{formatMoney(advEval.netDueDzd, language)}</span>
-                    </div>
-                    {!advEval.valid && (
-                      <div className="pt-1 text-red-600 dark:text-red-400 font-semibold">
-                        {isAr
-                          ? 'التسبيق يتجاوز الأجر المستحق'
-                          : "Acompte supérieur au salaire gagné — enregistrement bloqué"}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  tone="soft"
-                  size={40}
-                  type="button"
-                  onClick={() => setIsPointageModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {isAr ? 'تأكيد التسجيل' : 'Enregistrer le Pointage'}
-                </Button>
-              </div>
-            </form>
+              <h2 className="t-card font-semibold text-[var(--ink)]">
+                {isAr ? 'تسجيل حضور وجني لعامل' : 'Pointer un Ouvrier Saisonnier'}
+              </h2>
             </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsPointageModalOpen(false)}
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="agri-pointage-form" onSubmit={handleSavePointage} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <LabelSelect
+              field="PointageWorker"
+              label={isAr ? 'العامل السيزوني / التاشرون' : 'Ouvrier / Tâcheron'}
+              value={pointageWorkerId}
+              onChange={setPointageWorkerId}
+              options={workers.map((w) => ({
+                value: w.id,
+                label: `${w.fullName} (${w.defaultPieceRateDzd || 40} DA/caisse)`,
+              }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <LabelSelect
+              field="PointageParcel"
+              label={isAr ? 'القطعة الفلاحية' : "Parcelle d'Assignation"}
+              value={pointageParcelId}
+              onChange={setPointageParcelId}
+              options={parcels.map((pr) => ({
+                value: pr.id,
+                label: pr.name,
+              }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelInput
+                field="PointageCrates"
+                label={isAr ? 'عدد الصناديق الأولية' : 'Nombre de Caisses'}
+                type="number"
+                placeholder="0"
+                value={pointageCrates}
+                onChange={setPointageCrates}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelInput
+                field="PointageAdvance"
+                label={isAr ? 'تسبيق نقدي (دج)' : 'Acompte Espèces (DZD)'}
+                type="number"
+                placeholder="0"
+                value={pointageAdvance}
+                onChange={setPointageAdvance}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+            {(() => {
+              const selectedWorker =
+                workers.find((w) => w.id === pointageWorkerId) || workers[0];
+              const pieceRate = selectedWorker?.defaultPieceRateDzd || 40;
+              const cratesParsed = parseInt(pointageCrates, 10) || 0;
+              const advParsed = parseFloat(pointageAdvance) || 0;
+              const advEval = validateWorkerPointageAdvance({
+                cratesCollected: cratesParsed,
+                ratePerCrateDzd: pieceRate,
+                cashAdvancePaidDzd: advParsed,
+              });
+              return (
+                <div
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3 bg-[var(--panel)] t-cap space-y-1"
+                >
+                  <div className="flex justify-between">
+                    <span className="text-[var(--muted)]">
+                      Rémunération calculée ({pieceRate} DA/caisse) :
+                    </span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">
+                      {formatMoney(advEval.grossWageDzd, language)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-amber-600 dark:text-amber-400">
+                    <span>Acompte déduit :</span>
+                    <span className="tabular-nums font-semibold">
+                      -{formatMoney(advEval.advanceDzd, language)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-[var(--brand-text)] pt-1 border-t border-[var(--atr-divider)]">
+                    <span>Solde net dû :</span>
+                    <span className="tabular-nums">{formatMoney(advEval.netDueDzd, language)}</span>
+                  </div>
+                  {!advEval.valid && (
+                    <div className="pt-1 text-red-600 dark:text-red-400 font-semibold">
+                      {isAr
+                        ? 'التسبيق يتجاوز الأجر المستحق'
+                        : "Acompte supérieur au salaire gagné — enregistrement bloqué"}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
+            <Button
+              tone="soft"
+              size={40}
+              type="button"
+              onClick={() => setIsPointageModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="agri-pointage-form" tone="accent" size={40} type="submit">
+              {isAr ? 'تأكيد التسجيل' : 'Enregistrer le Pointage'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <AgriWeighbridgePrintModal

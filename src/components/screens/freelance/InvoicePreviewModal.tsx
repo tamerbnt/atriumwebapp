@@ -162,9 +162,12 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
       scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
     >
       {invoice && (
-        <div className="bg-[var(--atr-pop)] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:shadow-none print-format-a4">
+        <div
+          dir={isRtl ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:overflow-visible print:shadow-none print-format-a4"
+        >
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 no-print print:hidden">
+        <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0 no-print print:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <span className="t-label font-semibold text-[var(--ink)] truncate">
               {t('free_inv_doc_invoice', language)} #{invoice.invoiceNumber}
@@ -201,7 +204,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
         </div>
 
         {/* Printable Invoice Paper Container */}
-        <div className="relative flex-1 overflow-y-auto p-8 space-y-8 bg-white text-black print:p-0">
+        <div className="relative min-h-0 flex-1 overflow-y-auto p-8 space-y-8 bg-white text-black print:overflow-visible print:p-0">
           {invoiceTemplate.watermarkText && (
             <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.06] text-6xl font-bold uppercase tracking-widest -rotate-12">
               {invoiceTemplate.watermarkText}
@@ -445,7 +448,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
         </div>
 
         {/* Pinned Modal Footer */}
-        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2 bg-[var(--panel)] shrink-0 no-print print:hidden">
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2 bg-[var(--atr-pop)] shrink-0 no-print print:hidden">
           <div className="flex flex-wrap items-center gap-1.5">
             <AtriumButton variant="secondary" size="sm" icon={<Download size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => void handleDownloadPng()}>
               PNG

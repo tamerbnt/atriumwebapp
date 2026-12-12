@@ -13,6 +13,7 @@ import {
   Boxes,
   Truck,
   ShieldAlert,
+  ChevronDown,
 } from 'lucide-react';
 import {
   showToast,
@@ -64,6 +65,10 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { AtriumButton } from '../../ui/AtriumButton';
+import {
+  resolveInitialDisclosureState,
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -370,6 +375,7 @@ export const VenueInventoryView: React.FC = () => {
   const [weekendMultiplier, setWeekendMultiplier] = useState('1');
   const [graceMinutes, setGraceMinutes] = useState('15');
   const [lateHourlyRate, setLateHourlyRate] = useState('');
+  const [showAdvancedUnitDetails, setShowAdvancedUnitDetails] = useState(false);
 
   // Sub-tab forms: Fleet / Gear Inspection
   const [logUnitId, setLogUnitId] = useState('');
@@ -519,6 +525,7 @@ export const VenueInventoryView: React.FC = () => {
     setWeekendMultiplier('1');
     setGraceMinutes('15');
     setLateHourlyRate('');
+    setShowAdvancedUnitDetails(false);
     setIsAddModalOpen(true);
   }, []);
 
@@ -545,6 +552,15 @@ export const VenueInventoryView: React.FC = () => {
     setWeekendMultiplier(unit.weekendMultiplier !== undefined ? String(unit.weekendMultiplier) : '1');
     setGraceMinutes(unit.graceMinutes !== undefined ? String(unit.graceMinutes) : '15');
     setLateHourlyRate(unit.lateHourlyRate !== undefined ? String(unit.lateHourlyRate) : '');
+    setShowAdvancedUnitDetails(
+      resolveInitialDisclosureState(true, [
+        unit.weekendMultiplier !== undefined && unit.weekendMultiplier !== 1,
+        unit.graceMinutes !== undefined && unit.graceMinutes !== 15,
+        unit.lateHourlyRate,
+        unit.amenities.length > 0,
+        unit.description,
+      ])
+    );
     setIsAddModalOpen(true);
   }, []);
 
@@ -2126,159 +2142,196 @@ export const VenueInventoryView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-            <div className="p-6 border-b border-[var(--atr-divider)] flex items-center justify-between">
-              <h3 className="t-pod font-semibold text-[var(--ink)]">
-                {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_new_space')}
-              </h3>
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+            <h3 className="t-pod font-semibold text-[var(--ink)] text-start">
+              {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_new_space')}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(false)}
+              className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <form id="venue-unit-form" onSubmit={handleSaveUnit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <LabelInput
+                label={`${t('venue_inv_space_name')} *`}
+                placeholder="e.g. Grand Hall Atlas"
+                value={name}
+                onChange={(v) => setName(extractStr(v))}
+                required
+              />
+              <LabelInput
+                label={t('venue_inv_code')}
+                placeholder="e.g. HALL-A"
+                value={code}
+                onChange={(v) => setCode(extractStr(v))}
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <LabelSelect
+                  label={t('venue_inv_type')}
+                  value={type}
+                  onChange={(val) => setType(extractStr(val) as RentableUnitType)}
+                  options={[
+                    { value: 'Hall', label: t('venue_type_hall') },
+                    { value: 'Studio', label: t('venue_type_studio') },
+                    { value: 'Room', label: t('venue_type_room') },
+                    { value: 'Court', label: t('venue_type_court') },
+                    { value: 'Desk', label: t('venue_type_desk') },
+                    { value: 'Vehicle', label: t('venue_type_vehicle') },
+                    { value: 'Gear', label: t('venue_type_gear') },
+                  ]}
+                />
+              </div>
+              <LabelInput
+                label={t('venue_inv_capacity')}
+                type="number"
+                min={1}
+                placeholder="50"
+                value={capacity}
+                onChange={(v) => setCapacity(extractStr(v))}
+                required
+              />
+              <LabelInput
+                label={t('venue_inv_surface')}
+                type="number"
+                min={1}
+                placeholder="120"
+                value={surfaceAreaSqm}
+                onChange={(v) => setSurfaceAreaSqm(extractStr(v))}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--atr-divider)]">
+              <LabelInput
+                label={`${t('venue_inv_hourly_rate')} (DZD) *`}
+                type="number"
+                min={0}
+                step="any"
+                placeholder="5000"
+                value={hourlyRate}
+                onChange={(v) => setHourlyRate(extractStr(v))}
+                required
+              />
+              <LabelInput
+                label={`${t('venue_inv_daily_rate')} (DZD) *`}
+                type="number"
+                min={0}
+                step="any"
+                placeholder="35000"
+                value={dailyRate}
+                onChange={(v) => setDailyRate(extractStr(v))}
+                required
+              />
+            </div>
+            {(type === 'Vehicle' || type === 'Gear' || type === 'Equipment') && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--atr-divider)]">
+                {type === 'Vehicle' ? (
+                  <>
+                    <LabelInput label="Plate Number" value={plateNumber} onChange={(v) => setPlateNumber(extractStr(v))} placeholder="00123-124-16" />
+                    <LabelInput label="Make & Model" value={makeModel} onChange={(v) => setMakeModel(extractStr(v))} placeholder="Renault Master / Dacia" />
+                    <LabelInput label="Odometer (km)" type="number" value={odometerKm} onChange={(v) => setOdometerKm(extractStr(v))} />
+                    <LabelInput label="Fuel Level (%)" type="number" min={0} max={100} value={fuelLevelPct} onChange={(v) => setFuelLevelPct(extractStr(v))} />
+                    <LabelInput label="Insurance Expiry" type="date" value={insuranceExpiry} onChange={(v) => setInsuranceExpiry(extractStr(v))} />
+                    <LabelInput label="Tech Control Expiry" type="date" value={techControlExpiry} onChange={(v) => setTechControlExpiry(extractStr(v))} />
+                  </>
+                ) : (
+                  <LabelInput label="Serial Number" value={serialNumber} onChange={(v) => setSerialNumber(extractStr(v))} placeholder="SN-CAM-001" />
+                )}
+              </div>
+            )}
+
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                onClick={() => setShowAdvancedUnitDetails((prev) => !prev)}
+                aria-expanded={showAdvancedUnitDetails}
+                className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
               >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveUnit} className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <LabelInput
-                  label={`${t('venue_inv_space_name')} *`}
-                  placeholder="e.g. Grand Hall Atlas"
-                  value={name}
-                  onChange={(v) => setName(extractStr(v))}
-                  required
-                />
-                <LabelInput
-                  label={t('venue_inv_code')}
-                  placeholder="e.g. HALL-A"
-                  value={code}
-                  onChange={(v) => setCode(extractStr(v))}
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <LabelSelect
-                    label={t('venue_inv_type')}
-                    value={type}
-                    onChange={(val) => setType(extractStr(val) as RentableUnitType)}
-                    options={[
-                      { value: 'Hall', label: t('venue_type_hall') },
-                      { value: 'Studio', label: t('venue_type_studio') },
-                      { value: 'Room', label: t('venue_type_room') },
-                      { value: 'Court', label: t('venue_type_court') },
-                      { value: 'Desk', label: t('venue_type_desk') },
-                      { value: 'Vehicle', label: t('venue_type_vehicle') },
-                      { value: 'Gear', label: t('venue_type_gear') },
-                    ]}
-                  />
-                </div>
-                <LabelInput
-                  label={t('venue_inv_capacity')}
-                  type="number"
-                  min={1}
-                  placeholder="50"
-                  value={capacity}
-                  onChange={(v) => setCapacity(extractStr(v))}
-                  required
-                />
-                <LabelInput
-                  label={t('venue_inv_surface')}
-                  type="number"
-                  min={1}
-                  placeholder="120"
-                  value={surfaceAreaSqm}
-                  onChange={(v) => setSurfaceAreaSqm(extractStr(v))}
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <LabelInput
-                  label={`${t('venue_inv_hourly_rate')} (DZD) *`}
-                  type="number"
-                  min={0}
-                  step="any"
-                  placeholder="5000"
-                  value={hourlyRate}
-                  onChange={(v) => setHourlyRate(extractStr(v))}
-                  required
-                />
-                <LabelInput
-                  label={`${t('venue_inv_daily_rate')} (DZD) *`}
-                  type="number"
-                  min={0}
-                  step="any"
-                  placeholder="35000"
-                  value={dailyRate}
-                  onChange={(v) => setDailyRate(extractStr(v))}
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <LabelInput
-                  label={t('venue_depth_weekend_mult')}
-                  type="number"
-                  step={0.05}
-                  value={weekendMultiplier}
-                  onChange={(v) => setWeekendMultiplier(extractStr(v))}
-                />
-                <LabelInput
-                  label={t('venue_depth_grace_minutes')}
-                  type="number"
-                  value={graceMinutes}
-                  onChange={(v) => setGraceMinutes(extractStr(v))}
-                />
-                <LabelInput
-                  label="Late Rate /h (DZD)"
-                  type="number"
-                  value={lateHourlyRate}
-                  onChange={(v) => setLateHourlyRate(extractStr(v))}
-                />
-              </div>
-              {(type === 'Vehicle' || type === 'Gear' || type === 'Equipment') && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--atr-divider)]">
-                  {type === 'Vehicle' ? (
-                    <>
-                      <LabelInput label="Plate Number" value={plateNumber} onChange={(v) => setPlateNumber(extractStr(v))} placeholder="00123-124-16" />
-                      <LabelInput label="Make & Model" value={makeModel} onChange={(v) => setMakeModel(extractStr(v))} placeholder="Renault Master / Dacia" />
-                      <LabelInput label="Odometer (km)" type="number" value={odometerKm} onChange={(v) => setOdometerKm(extractStr(v))} />
-                      <LabelInput label="Fuel Level (%)" type="number" min={0} max={100} value={fuelLevelPct} onChange={(v) => setFuelLevelPct(extractStr(v))} />
-                      <LabelInput label="Insurance Expiry" type="date" value={insuranceExpiry} onChange={(v) => setInsuranceExpiry(extractStr(v))} />
-                      <LabelInput label="Tech Control Expiry" type="date" value={techControlExpiry} onChange={(v) => setTechControlExpiry(extractStr(v))} />
-                    </>
-                  ) : (
-                    <LabelInput label="Serial Number" value={serialNumber} onChange={(v) => setSerialNumber(extractStr(v))} placeholder="SN-CAM-001" />
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--muted)] group-hover:text-[var(--ink)] transition-colors block">
+                    {isAr ? 'رسوم التأخير، التجهيزات والوصف' : isFr ? 'Règles de retard, équipements & description' : 'Overtime rules, amenities & description'}
+                  </span>
+                  {!showAdvancedUnitDetails && (
+                    <span className="t-cap text-[var(--muted)] block truncate">
+                      {formatDisclosureSummary(
+                        [
+                          weekendMultiplier !== '1' ? `×${weekendMultiplier}` : null,
+                          lateHourlyRate ? `${lateHourlyRate} DZD/h` : null,
+                          amenitiesStr || null,
+                        ],
+                        isAr ? 'خيارات إضافية للتسعير والوصف' : isFr ? 'Majoration week-end, équipements et notes' : 'Optional multipliers, amenities & description'
+                      )}
+                    </span>
                   )}
                 </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showAdvancedUnitDetails ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showAdvancedUnitDetails && (
+                <div className="space-y-4 pt-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <LabelInput
+                      label={t('venue_depth_weekend_mult')}
+                      type="number"
+                      step={0.05}
+                      value={weekendMultiplier}
+                      onChange={(v) => setWeekendMultiplier(extractStr(v))}
+                    />
+                    <LabelInput
+                      label={t('venue_depth_grace_minutes')}
+                      type="number"
+                      value={graceMinutes}
+                      onChange={(v) => setGraceMinutes(extractStr(v))}
+                    />
+                    <LabelInput
+                      label="Late Rate /h (DZD)"
+                      type="number"
+                      value={lateHourlyRate}
+                      onChange={(v) => setLateHourlyRate(extractStr(v))}
+                    />
+                  </div>
+                  <LabelInput
+                    label={t('venue_inv_amenities')}
+                    placeholder="Wifi, Climatisation, Rétroprojecteur, Sonorisation"
+                    value={amenitiesStr}
+                    onChange={(v) => setAmenitiesStr(extractStr(v))}
+                  />
+                  <LabelTextarea
+                    label={t('venue_inv_desc')}
+                    rows={2}
+                    value={description}
+                    onChange={setDescription}
+                    placeholder="Description commerciale de l'espace..."
+                  />
+                </div>
               )}
-              <LabelInput
-                label={t('venue_inv_amenities')}
-                placeholder="Wifi, Climatisation, Rétroprojecteur, Sonorisation"
-                value={amenitiesStr}
-                onChange={(v) => setAmenitiesStr(extractStr(v))}
-              />
-              <LabelTextarea
-                label={t('venue_inv_desc')}
-                rows={2}
-                value={description}
-                onChange={setDescription}
-                placeholder="Description commerciale de l'espace..."
-              />
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  data-sq="ctl"
-                  data-sq-border="none"
-                  className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-                >
-                  {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
-                </button>
-                <AtriumButton type="submit" variant="primary" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
-                  {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_save')}
-                </AtriumButton>
-              </div>
-            </form>
+            </div>
+          </form>
+          <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              onClick={() => setIsAddModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
+            </AtriumButton>
+            <AtriumButton type="submit" form="venue-unit-form" variant="primary" icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+              {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_save')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
 

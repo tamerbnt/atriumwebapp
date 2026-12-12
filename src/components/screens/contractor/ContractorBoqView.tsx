@@ -8,7 +8,10 @@ import {
   TrendingUp,
   Calculator,
   MapPin,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -121,6 +124,7 @@ export const ContractorBoqView: React.FC<any> = () => {
   const [plannedQty, setPlannedQty] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
   const [avenantReference, setAvenantReference] = useState('');
+  const [showAvenantField, setShowAvenantField] = useState(false);
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id || selectedProjectId);
 
   const [selectedItem, setSelectedItem] = useState<ContractorBoqItem | null>(null);
@@ -178,6 +182,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     setPlannedQty('');
     setUnitPrice('');
     setAvenantReference('');
+    setShowAvenantField(false);
     setTargetProjectId(projects[0]?.id || selectedProjectId);
     setIsModalOpen(true);
   }, [projects, selectedProjectId, defaultBoqUnit]);
@@ -190,6 +195,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     setPlannedQty(String(item.plannedQty));
     setUnitPrice(String(item.unitPriceDzd));
     setAvenantReference(item.avenantReference || '');
+    setShowAvenantField(resolveInitialDisclosureState(true, [item.avenantReference]));
     setTargetProjectId(item.projectId);
     setIsModalOpen(true);
   }, []);
@@ -1121,35 +1127,38 @@ export const ContractorBoqView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    data-sq="tile"
-                    data-sq-border="none"
-                    className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
-                  >
-                    <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2 className="t-card font-semibold text-[var(--ink)]">
-                      {itemToEdit
-                        ? isAr ? 'تعديل بند المقايسة' : 'Modifier le Poste BOQ'
-                        : isAr ? 'إضافة بند إلى الكشف التقديري' : 'Nouveau Poste au Bordereau BOQ'}
-                    </h2>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsModalOpen(false)}
-                  className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <div className="flex items-center gap-2.5">
+              <div
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
+              >
+                <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-            <form onSubmit={handleSaveModal} className="space-y-4">
+              <div>
+                <h2 className="t-card font-semibold text-[var(--ink)]">
+                  {itemToEdit
+                    ? isAr ? 'تعديل بند المقايسة' : 'Modifier le Poste BOQ'
+                    : isAr ? 'إضافة بند إلى الكشف التقديري' : 'Nouveau Poste au Bordereau BOQ'}
+                </h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsModalOpen(false)}
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="contractor-boq-form" onSubmit={handleSaveModal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="itemCode"
@@ -1192,6 +1201,9 @@ export const ContractorBoqView: React.FC<any> = () => {
                 onChange={setDesignation}
                 required
               />
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="plannedQty"
@@ -1218,33 +1230,57 @@ export const ContractorBoqView: React.FC<any> = () => {
                   required
                 />
               </div>
-              <LabelInput
-                field="avenantReference"
-                width="100%"
-                height={40}
-                corner={12}
-                label={isAr ? 'مرجع الملحق التعاقدي (اختياري)' : 'Référence Avenant (Optionnel)'}
-                placeholder="Ex: AVN-01"
-                value={avenantReference}
-                onChange={setAvenantReference}
-              />
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {itemToEdit
-                    ? isAr ? 'حفظ التعديلات' : 'Enregistrer'
-                    : isAr ? 'إضافة البند' : 'Ajouter au Bordereau'}
-                </Button>
-              </div>
-            </form>
+
+              <button
+                type="button"
+                onClick={() => setShowAvenantField((v) => !v)}
+                aria-expanded={showAvenantField}
+                className="w-full flex items-center justify-between gap-2 py-2 text-start cursor-pointer group"
+              >
+                <span className="t-cap font-semibold text-[var(--brand-text)] group-hover:underline">
+                  {isAr ? 'مرجع الملحق التعاقدي (اختياري)' : 'Référence avenant marché (optionnel)'}
+                </span>
+                <span className="inline-flex items-center gap-2 t-cap text-[var(--muted)]">
+                  {!showAvenantField && (
+                    <span className="truncate max-w-[160px]">
+                      {formatDisclosureSummary([avenantReference.trim()], isAr ? 'غير محدد' : 'Optionnel')}
+                    </span>
+                  )}
+                  {showAvenantField ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </span>
+              </button>
+
+              {showAvenantField && (
+                <LabelInput
+                  field="avenantReference"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'مرجع الملحق التعاقدي' : 'Référence Avenant'}
+                  placeholder="Ex: AVN-01"
+                  value={avenantReference}
+                  onChange={setAvenantReference}
+                />
+              )}
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="contractor-boq-form" tone="accent" size={40} type="submit">
+              {itemToEdit
+                ? isAr ? 'حفظ التعديلات' : 'Enregistrer'
+                : isAr ? 'إضافة البند' : 'Ajouter au Bordereau'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <PriceRevisionModal

@@ -281,7 +281,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       scrimClassName="bg-black/60"
       ariaLabel="Encaissement & Quittance de Loyer"
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col text-[var(--ink)]">
+      <div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col text-[var(--ink)]">
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">

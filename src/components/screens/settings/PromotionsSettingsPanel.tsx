@@ -730,7 +730,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
         }
         maxWidth="lg"
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
+        <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
           {/* Core Identity & Value */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
             <div className="sm:col-span-2">
@@ -1124,7 +1124,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
         title={L('Promotion & TVA Simulator', 'Simulateur Remises & TVA', 'محاكاة العروض والضريبة')}
         maxWidth="md"
       >
-        <div className="flex flex-col gap-[var(--s4,16px)]">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--s4,16px)]">
           {/* Focal Outcome Banner */}
           <div className="flex items-baseline justify-between gap-3 px-4 py-3 rounded-[var(--r-ctl,12px)] bg-[var(--panel)] border border-[var(--atr-divider)] tabular-nums">
             <span className="t-cap font-semibold uppercase tracking-wide text-[var(--muted)]">

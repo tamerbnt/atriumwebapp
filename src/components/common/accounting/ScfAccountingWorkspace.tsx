@@ -631,11 +631,12 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       >
         {reversalTarget && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="w-full bg-[var(--atr-pop)] text-[var(--ink)] p-5 space-y-4 [--sq-stroke:var(--sq-stroke-pop)]"
+            className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <span className="t-label font-semibold text-[var(--ink)]">
                 {isAr ? 'تأكيد عكس القيد' : isEn ? 'Confirm Reversal' : 'Contre-passation d’écriture'}
               </span>
@@ -643,16 +644,16 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                 type="button"
                 onClick={() => setReversalTarget(null)}
                 className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Fermer"
+                aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <p className="t-cap text-[var(--muted)]">
-              <span className="font-mono font-semibold text-[var(--ink)]">{reversalTarget.entryNumber}</span> ·{' '}
-              {reversalTarget.libelle}
-            </p>
-            <form onSubmit={handleConfirmReversal} className="space-y-3">
+            <form id="scf-reversal-form" onSubmit={handleConfirmReversal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <p className="t-cap text-[var(--muted)] pb-3 border-b border-[var(--atr-divider)]">
+                <span className="font-mono font-semibold text-[var(--ink)]">{reversalTarget.entryNumber}</span> ·{' '}
+                {reversalTarget.libelle}
+              </p>
               <LabelInput
                 type="date"
                 label={isAr ? 'تاريخ العكس' : isEn ? 'Reversal Date' : 'Date de contre-passation'}
@@ -666,15 +667,15 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                 value={reversalReason}
                 onChange={setReversalReason}
               />
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setReversalTarget(null)}>
-                  {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-                </AtriumButton>
-                <AtriumButton type="submit" variant="primary" size="sm" data-testid="scf-confirm-reversal-btn">
-                  {isAr ? 'تأكيد العكس' : isEn ? 'Post Reversal' : 'Valider Contre-passation'}
-                </AtriumButton>
-              </div>
             </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setReversalTarget(null)}>
+                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+              </AtriumButton>
+              <AtriumButton type="submit" form="scf-reversal-form" variant="primary" size="sm" data-testid="scf-confirm-reversal-btn">
+                {isAr ? 'تأكيد العكس' : isEn ? 'Post Reversal' : 'Valider Contre-passation'}
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>

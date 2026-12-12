@@ -969,7 +969,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
         }
       >
         {conversionLead && (
-          <div className="space-y-4">
+          <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="space-y-4">
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -1024,7 +1024,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                 ? "Dès validation, un badge NFC unique sera attribué, le dossier sera approuvé et l'adhérent actif immédiatement."
                 : 'Upon confirmation, a unique NFC card credential will be generated automatically, the lead will be marked Approved, and the member will be enrolled immediately.'}
             </div>
-            <div className="flex items-center justify-end gap-3 pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
               <AtriumButton type="button" variant="ghost" onClick={() => setConversionLead(null)}>
                 <span>{t('action_cancel', language)}</span>
               </AtriumButton>

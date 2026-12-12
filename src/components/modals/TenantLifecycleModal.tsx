@@ -497,7 +497,7 @@ export const TenantLifecycleModal: React.FC = () => {
   return (
     <Modal isOpen={isOpen} onClose={closeTenantLifecycleModal} title={modalTitle} maxWidth="lg">
       {createdPrompt ? (
-        <div className="space-y-5">
+        <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="space-y-5">
           <div
             data-sq="card"
             className="p-4 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3"
@@ -539,7 +539,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </div>
       ) : mode === 'create_business' ? (
-        <form onSubmit={handleSubmitCreateBusiness} className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBusiness} className="space-y-4">
           {renderPlanQuotaBanner(bizEntitlement, 'businesses')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -665,7 +665,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </form>
       ) : mode === 'edit_business' && editBusiness ? (
-        <form onSubmit={handleSubmitEditBusiness} className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitEditBusiness} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <LabelInput
               label={txt(language, 'Legal / Business Name *', 'Nom légal *', 'الاسم الرسمي *')}
@@ -702,7 +702,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </form>
       ) : mode === 'create_branch' ? (
-        <form onSubmit={handleSubmitCreateBranch} className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBranch} className="space-y-4">
           {renderPlanQuotaBanner(brEntitlement, 'branches')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -837,7 +837,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </form>
       ) : mode === 'edit_branch' && editBranch ? (
-        <form onSubmit={handleSubmitEditBranch} className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitEditBranch} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <LabelInput
               label={txt(language, 'Branch Name *', 'Nom de la succursale *', 'اسم الفرع *')}
@@ -900,7 +900,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </form>
       ) : mode === 'delete_or_archive' ? (
-        <div className="space-y-4">
+        <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="space-y-4">
           <div data-sq="tile" className="p-3.5 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3">
             <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--warn)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <div className="min-w-0">
@@ -980,7 +980,7 @@ export const TenantLifecycleModal: React.FC = () => {
 
               {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-end gap-2.5">
                 <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
                   {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
                 </AtriumButton>
@@ -1008,7 +1008,7 @@ export const TenantLifecycleModal: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="space-y-4">
           {archivedBusinesses.length === 0 && archivedBranches.length === 0 ? (
             <p className="text-sm text-[var(--muted)] py-6 text-center">
               {txt(language, 'No archived businesses or branches.', 'Aucun établissement ou succursale archivé.', 'لا توجد منشآت أو فروع مؤرشفة.')}

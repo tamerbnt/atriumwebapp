@@ -125,17 +125,17 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 		>
 			{patient && (
 				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
-<div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--pod)]">
-<div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Microscope size={20} strokeWidth={1.8} aria-hidden="true" /></div>
-<div className="flex items-center gap-2 flex-wrap">
-<h2 className="t-card font-semibold text-[var(--ink)]">Dossier Biologique & Imagerie Médicale</h2>
-<span data-sq="ctl-sm" data-sq-border="none" className="t-cap tabular-nums px-2 py-0.5 bg-neutral-200 dark:bg-neutral-700 text-[var(--atr-ink-2)]">{patient.fullName}</span>
+<div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--atr-pop)]">
+<div className="flex items-center gap-3 min-w-0">
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold shrink-0"><Microscope size={20} strokeWidth={1.8} aria-hidden="true" /></div>
+<div className="flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="t-dialog text-[var(--ink)] truncate">Dossier Biologique & Imagerie Médicale</h2>
+<span data-sq="ctl-sm" data-sq-border="none" className="t-cap tabular-nums px-2 py-0.5 bg-[var(--chip)] text-[var(--atr-ink-2)]">{patient.fullName}</span>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div className="shrink-0 px-6 pt-2 bg-[var(--atr-pop)]">
+<div className="shrink-0 px-6 pt-3 pb-1 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
 <BeadTabs
   variant="compact"
   value={activeTab}
@@ -148,7 +148,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
   ]}
 />
 </div>
-<div className="p-6 overflow-y-auto flex-1">
+<div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
 <TabTransitionPanel
   isSwitching={tabTransition.isSwitching}
   revealKey={tabTransition.revealKey}
@@ -171,17 +171,17 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 <span data-sq="ctl-sm" data-sq-border="none" className="t-small font-semibold tabular-nums px-2 py-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">{lab.status}</span>
 </div>
 <div data-sq="table" data-sq-border="solid" className="bg-[var(--card)] overflow-hidden">
-<table className="w-full t-cap text-left">
+<table className="w-full t-cap text-start">
 <thead>
-<tr className="bg-neutral-50 dark:bg-neutral-750 t-cap tabular-nums text-[var(--muted)] border-b border-[var(--atr-divider)]">
-<th className="py-2 px-3">Paramètre</th>
-<th className="py-2 px-3">Valeur Mesurée</th>
-<th className="py-2 px-3">Intervalle Normal</th>
-<th className="py-2 px-3 text-right">Statut</th>
+<tr className="bg-[var(--pod)] t-cap tabular-nums text-[var(--muted)] border-b border-[var(--atr-divider)]">
+<th className="py-2 px-3 text-start">Paramètre</th>
+<th className="py-2 px-3 text-start">Valeur Mesurée</th>
+<th className="py-2 px-3 text-start">Intervalle Normal</th>
+<th className="py-2 px-3 text-end">Statut</th>
 </tr>
 </thead>
 <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
-{lab.parameters.map((param: any, i: number) => /* @__PURE__ */ <tr key={i} className="hover:bg-neutral-50/50">
+{lab.parameters.map((param: any, i: number) => /* @__PURE__ */ <tr key={i} className="hover:bg-[var(--hover)]">
 <td className="py-2 px-3 font-sans font-semibold text-[var(--ink)]">{param.name}</td>
 <td className="py-2 px-3 font-semibold text-[var(--ink)]">
 {param.value}
@@ -195,7 +195,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 {" "}
 {param.unit}
 </td>
-<td className="py-2 px-3 text-right">
+<td className="py-2 px-3 text-end">
 {param.isAbnormal ? <span data-sq="ctl-sm" data-sq-border="none" className="px-2 py-0.5 t-small font-semibold bg-red-500/15 text-red-600 dark:text-red-400 inline-block">{param.status === "high" ? "ÉLEVÉ ▲" : "BAS ▼"}</span> : <span className="t-small font-semibold text-emerald-600 dark:text-emerald-400">Normal ✓</span>}
 </td>
 </tr>)}

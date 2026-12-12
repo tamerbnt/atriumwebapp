@@ -1745,24 +1745,29 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
         scrimClassName="bg-black/50"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[90vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[90vh] flex flex-col overflow-hidden"
         >
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {studentToEdit ? t('edu_modal_edit_student') : t('edu_modal_add_student')}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleSaveStudent} className="space-y-4 pt-4 t-cap">
+            <form
+              id="edu-student-form"
+              onSubmit={handleSaveStudent}
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
+            >
               <LabelInput
                 field="StudentFullName"
                 id="student-fullname"
@@ -1990,24 +1995,25 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                   </div>
                 )}
               </div>
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsAddModalOpen(false)}
-                >
-                  {t('common_cancel')}
-                </Button>
-                <Button
-                  type="submit"
-                  tone="accent"
-                  size={40}
-                >
-                  {t('edu_btn_save_student')}
-                </Button>
-              </div>
             </form>
+            <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => setIsAddModalOpen(false)}
+              >
+                {t('common_cancel')}
+              </Button>
+              <Button
+                type="submit"
+                form="edu-student-form"
+                tone="accent"
+                size={40}
+              >
+                {t('edu_btn_save_student')}
+              </Button>
+            </div>
             </div>
       </KineticModalShell>
 
@@ -2111,22 +2117,23 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           const targetFull = tgtCohort ? !checkCohortCapacity(tgtCohort, false).allowed : false;
           return (
             <div
+              dir={isAr ? 'rtl' : 'ltr'}
               data-sq="panel"
               data-sq-border="solid"
-              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <h2 className="t-card font-semibold text-[var(--ink)]">{t('edu_btn_transfer_cohort')}</h2>
                 <button
                   type="button"
                   onClick={() => setTransferSourceEnrollmentId(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <div className="space-y-3 t-cap">
-                <div className="p-3 rounded-xl bg-[var(--pod)]">
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
+                <div data-sq="card" data-sq-border="none" className="p-3.5 bg-[var(--pod)]">
                   <div className="font-semibold text-[var(--ink)]">{srcEnr.studentName}</div>
                   <div className="text-[var(--muted)]">{srcCohort.name}</div>
                 </div>
@@ -2146,7 +2153,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                   corner={12}
                 />
                 {targetFull && (
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between gap-2">
+                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between gap-2">
                     <span className="text-amber-800 dark:text-amber-300 font-medium">
                       {isAr ? 'الفوج مكتمل — تفعيل قائمة الانتظار؟' : isEn ? 'Target cohort full — allow waitlist?' : 'Cohorte pleine — liste d’attente ?'}
                     </span>
@@ -2158,7 +2165,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                   </div>
                 )}
                 {proration && (
-                  <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1 t-small">
+                  <div data-sq="card" data-sq-border="none" className="p-3.5 bg-[var(--panel)] space-y-1 t-small">
                     <div className="flex justify-between">
                       <span>{isAr ? 'الرصيد المحول التناسبي:' : isEn ? 'Carried Prorated Credit:' : 'Crédit proratisé reporté :'}</span>
                       <b className="tabular-nums text-emerald-600">{formatMoney(proration.carriedCreditDzd, businessCurrency)}</b>
@@ -2178,30 +2185,30 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                   height={40}
                   corner={12}
                 />
-                <div className="pt-3 flex justify-end gap-2 border-t border-[var(--atr-divider)]">
-                  <Button tone="soft" size={40} type="button" onClick={() => setTransferSourceEnrollmentId(null)}>
-                    {t('common_cancel')}
-                  </Button>
-                  <Button
-                    tone="accent"
-                    size={40}
-                    type="button"
-                    data-testid="confirm-transfer-cohort-btn"
-                    onClick={() => {
-                      const moved = transferStudentCohort(srcEnr.id, transferTargetCohortId, {
-                        allowWaitlist: transferAllowWaitlist,
-                        reason: transferReason || undefined,
-                      });
-                      if (moved) {
-                        setTransferSourceEnrollmentId(null);
-                        setTransferAllowWaitlist(false);
-                        setTransferReason('');
-                      }
-                    }}
-                  >
-                    {t('edu_btn_transfer_cohort')}
-                  </Button>
-                </div>
+              </div>
+              <div className="shrink-0 px-6 py-4 flex justify-end gap-2.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+                <Button tone="soft" size={40} type="button" onClick={() => setTransferSourceEnrollmentId(null)}>
+                  {t('common_cancel')}
+                </Button>
+                <Button
+                  tone="accent"
+                  size={40}
+                  type="button"
+                  data-testid="confirm-transfer-cohort-btn"
+                  onClick={() => {
+                    const moved = transferStudentCohort(srcEnr.id, transferTargetCohortId, {
+                      allowWaitlist: transferAllowWaitlist,
+                      reason: transferReason || undefined,
+                    });
+                    if (moved) {
+                      setTransferSourceEnrollmentId(null);
+                      setTransferAllowWaitlist(false);
+                      setTransferReason('');
+                    }
+                  }}
+                >
+                  {t('edu_btn_transfer_cohort')}
+                </Button>
               </div>
             </div>
           );

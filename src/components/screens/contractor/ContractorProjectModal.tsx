@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { HardHat, X } from 'lucide-react';
+import { ChevronDown, HardHat, X } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -17,6 +17,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import {
+  formatDisclosureSummary,
+  resolveInitialDisclosureState,
+} from '../../../utils/modalDisclosure';
 
 interface ContractorProjectModalProps {
   isOpen: boolean;
@@ -56,6 +60,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
   const [supervisorName, setSupervisorName] = useState('');
   const [status, setStatus] = useState<ContractorProject['status']>('InProgress');
   const [progressPercent, setProgressPercent] = useState('0');
+  const [showExecutionDetails, setShowExecutionDetails] = useState(false);
 
   useEffect(() => {
     if (initialData) {
@@ -69,6 +74,13 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       setSupervisorName(initialData.supervisorName);
       setStatus(initialData.status);
       setProgressPercent(String(initialData.progressPercent));
+      setShowExecutionDetails(
+        resolveInitialDisclosureState(true, [
+          initialData.supervisorName,
+          initialData.progressPercent > 0 ? initialData.progressPercent : undefined,
+          initialData.status !== 'InProgress' ? initialData.status : undefined,
+        ])
+      );
     } else {
       setProjectName('');
       setClientName('');
@@ -80,6 +92,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       setSupervisorName(currentUser?.fullName || '');
       setStatus('InProgress');
       setProgressPercent('0');
+      setShowExecutionDetails(false);
     }
   }, [initialData, isOpen, currentUser?.fullName, defaultRetPct]);
 
@@ -141,172 +154,216 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
       >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <div className="flex items-center gap-2">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-              >
-                <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <div>
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {initialData
-                    ? (isAr ? 'تعديل بيانات الورشة' : 'Modifier le Chantier')
-                    : (isAr ? 'فتح ورشة عمل جديدة (Chantier)' : 'Nouveau Chantier & Marché BTP')}
-                </h2>
+        <div className="shrink-0 flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              data-sq="tile"
+              data-sq-border="none"
+              className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
+            >
+              <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <h2 className="t-dialog font-semibold text-[var(--ink)] truncate">
+              {initialData
+                ? (isAr ? 'تعديل بيانات الورشة' : 'Modifier le Chantier')
+                : (isAr ? 'فتح ورشة عمل جديدة (Chantier)' : 'Nouveau Chantier & Marché BTP')}
+            </h2>
+          </div>
+          <button
+            type="button"
+            aria-label={isAr ? 'إغلاق' : 'Fermer'}
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-3">
+              <LabelInput
+                field="projectName"
+                width="100%"
+                height={40}
+                corner={12}
+                label={isAr ? 'اسم الورشة / المشروع *' : 'Intitulé du Projet / Chantier *'}
+                placeholder="Ex: Construction Immeuble R+5 ou Aménagement VRD"
+                value={projectName}
+                onChange={setProjectName}
+                required
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="clientName"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'صاحب المشروع (العميل) *' : 'Maître d’Ouvrage (Client) *'}
+                  placeholder="Ex: SPA Maghreb Invest"
+                  value={clientName}
+                  onChange={setClientName}
+                  required
+                />
+                <LabelInput
+                  field="siteLocation"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'موقع الورشة' : 'Localisation Chantier'}
+                  placeholder="Ex: Chéraga, Alger"
+                  value={siteLocation}
+                  onChange={setSiteLocation}
+                />
               </div>
             </div>
-            <button
-              type="button"
-              aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              onClick={onClose}
-              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="t-small font-semibold text-[var(--brand-text)]">
+                {isAr ? 'الصفقة والآجال التعاقدية' : 'Marché & Délais Contractuels'}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
+                <LabelInput
+                  field="contractAmount"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'مبلغ الصفقة الإجمالي (دج)' : 'Montant du Marché (DZD)'}
+                  type="number"
+                  placeholder="45000000"
+                  value={contractAmount}
+                  onChange={setContractAmount}
+                  required
+                />
+                <LabelSelect
+                  field="retentionPercent"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'نسبة الضمان (Retenue)' : 'Retenue de Garantie'}
+                  value={retentionPercent}
+                  onChange={setRetentionPercent}
+                  options={[
+                    ...(!['0', '5', '10'].includes(String(defaultRetPct))
+                      ? [{ value: String(defaultRetPct), label: `${defaultRetPct}% (${isAr ? 'افتراضي النشاط' : 'Défaut Paramètres'})` }]
+                      : []),
+                    { value: '5', label: '5% (Standard Marchés Publics)' },
+                    { value: '10', label: '10% (Privé / Sous-traitance)' },
+                    { value: '0', label: '0% (Sans Retenue)' },
+                  ]}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="startDate"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'تاريخ الانطلاق' : 'Date d’Ordre de Service (ODS)'}
+                  type="date"
+                  value={startDate}
+                  onChange={setStartDate}
+                />
+                <LabelInput
+                  field="targetEndDate"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label={isAr ? 'تاريخ التسليم المتوقع' : 'Délai Contractuel'}
+                  type="date"
+                  value={targetEndDate}
+                  onChange={setTargetEndDate}
+                />
+              </div>
+
+              <FiscalDateWarningBanner dateIso={startDate} compact />
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+              <button
+                type="button"
+                aria-expanded={showExecutionDetails}
+                onClick={() => setShowExecutionDetails((v) => !v)}
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] transition-colors text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-[var(--ink)]">
+                    {isAr ? 'المشرف، نسبة الإنجاز وحالة الاستلام' : 'Conducteur, Avancement & Réception'}
+                  </div>
+                  {!showExecutionDetails && (
+                    <div className="t-cap text-[var(--muted)] truncate">
+                      {formatDisclosureSummary(
+                        [
+                          supervisorName.trim() || null,
+                          Number(progressPercent) > 0 ? `${progressPercent}%` : null,
+                          status !== 'InProgress' ? status : null,
+                        ],
+                        isAr ? 'رئيس الورشة والحالة' : 'Chef de chantier et statut'
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showExecutionDetails ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showExecutionDetails && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <LabelInput
+                      field="supervisorName"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                      label={isAr ? 'رئيس الورشة / المهندس المشرف' : 'Chef de Chantier / Conducteur'}
+                      placeholder="Ex: Ing. Mourad Benali"
+                      value={supervisorName}
+                      onChange={setSupervisorName}
+                    />
+                    <LabelInput
+                      field="progressPercent"
+                      width="100%"
+                      height={40}
+                      corner={12}
+                      label={isAr ? 'نسبة الإنجاز (%)' : 'Avancement (%)'}
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={progressPercent}
+                      onChange={setProgressPercent}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
+                      {isAr ? 'الحالة' : 'Statut Chantier'}
+                    </label>
+                    <LiveSegmentedControl
+                      size="md"
+                      fullWidth
+                      value={status}
+                      onChange={(v) => setStatus(v as ContractorProject['status'])}
+                      options={[
+                        { value: 'InProgress', label: isAr ? 'قيد التنفيذ' : 'En Cours' },
+                        { value: 'ProvisionalHandover', label: isAr ? 'استلام مؤقت' : 'Réc. Provisoire' },
+                        { value: 'DefinitiveHandover', label: isAr ? 'استلام نهائي' : 'Réc. Définitive' },
+                      ]}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <LabelInput
-            field="projectName"
-            width="100%"
-            height={40}
-            corner={12}
-            label={isAr ? 'اسم الورشة / المشروع *' : 'Intitulé du Projet / Chantier *'}
-            placeholder="Ex: Construction Immeuble R+5 ou Aménagement VRD"
-            value={projectName}
-            onChange={setProjectName}
-            required
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="clientName"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'صاحب المشروع (العميل) *' : 'Maître d’Ouvrage (Client) *'}
-              placeholder="Ex: SPA Maghreb Invest"
-              value={clientName}
-              onChange={setClientName}
-              required
-            />
-            <LabelInput
-              field="siteLocation"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'موقع الورشة' : 'Localisation Chantier'}
-              placeholder="Ex: Chéraga, Alger"
-              value={siteLocation}
-              onChange={setSiteLocation}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="contractAmount"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'مبلغ الصفقة الإجمالي (دج)' : 'Montant du Marché (DZD)'}
-              type="number"
-              placeholder="45000000"
-              value={contractAmount}
-              onChange={setContractAmount}
-              required
-            />
-            <LabelSelect
-              field="retentionPercent"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'نسبة الضمان (Retenue)' : 'Retenue de Garantie'}
-              value={retentionPercent}
-              onChange={setRetentionPercent}
-              options={[
-                ...(!['0', '5', '10'].includes(String(defaultRetPct))
-                  ? [{ value: String(defaultRetPct), label: `${defaultRetPct}% (${isAr ? 'افتراضي النشاط' : 'Défaut Paramètres'})` }]
-                  : []),
-                { value: '5', label: '5% (Standard Marchés Publics)' },
-                { value: '10', label: '10% (Privé / Sous-traitance)' },
-                { value: '0', label: '0% (Sans Retenue)' },
-              ]}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="startDate"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'تاريخ الانطلاق' : 'Date d’Ordre de Service (ODS)'}
-              type="date"
-              value={startDate}
-              onChange={setStartDate}
-            />
-            <LabelInput
-              field="targetEndDate"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'تاريخ التسليم المتوقع' : 'Délai Contractuel'}
-              type="date"
-              value={targetEndDate}
-              onChange={setTargetEndDate}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelInput
-              field="supervisorName"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'رئيس الورشة / المهندس المشرف' : 'Chef de Chantier / Conducteur'}
-              placeholder="Ex: Ing. Mourad Benali"
-              value={supervisorName}
-              onChange={setSupervisorName}
-            />
-            <LabelInput
-              field="progressPercent"
-              width="100%"
-              height={40}
-              corner={12}
-              label={isAr ? 'نسبة الإنجاز (%)' : 'Avancement (%)'}
-              type="number"
-              min="0"
-              max="100"
-              value={progressPercent}
-              onChange={setProgressPercent}
-            />
-          </div>
-
-          <div>
-            <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
-              {isAr ? 'الحالة' : 'Statut Chantier'}
-            </label>
-            <LiveSegmentedControl
-              size="md"
-              fullWidth
-              value={status}
-              onChange={(v) => setStatus(v as ContractorProject['status'])}
-              options={[
-                { value: 'InProgress', label: isAr ? 'قيد التنفيذ' : 'En Cours' },
-                { value: 'ProvisionalHandover', label: isAr ? 'استلام مؤقت' : 'Réc. Provisoire' },
-                { value: 'DefinitiveHandover', label: isAr ? 'استلام نهائي' : 'Réc. Définitive' },
-              ]}
-            />
-          </div>
-
-          <FiscalDateWarningBanner dateIso={startDate} compact />
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)]">
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>

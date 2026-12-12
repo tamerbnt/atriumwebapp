@@ -237,6 +237,11 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     ? Math.min(parsedFee, Math.max(0, Number.isFinite(parseFloat(copay)) ? parseFloat(copay) : 0))
     : parsedFee;
   const cnasShare = Math.max(0, parsedFee - parsedCopay);
+  const selectedPatObj = effectivePatients.find((p) => p.id === patientId) || patient;
+  const patientOptions = effectivePatients.map((p) => ({
+    value: p.id,
+    label: `${p.fullName}${p.chifaCardNumber ? ` · Chifa ${p.chifaCardNumber}` : ''}`,
+  }));
 
   const vitalsSummary = formatDisclosureSummary(
     [

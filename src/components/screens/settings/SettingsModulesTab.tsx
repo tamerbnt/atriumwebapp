@@ -635,7 +635,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
         maxWidth="md"
       >
         {pendingDisablePrompt && (
-          <div className="flex flex-col gap-4 text-start">
+          <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-4 text-start">
             <div className="flex items-start gap-3">
               <div
                 data-sq="tile"
@@ -701,7 +701,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
               )}
             </p>
 
-            <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <AtriumButton
                 type="button"
                 variant="secondary"

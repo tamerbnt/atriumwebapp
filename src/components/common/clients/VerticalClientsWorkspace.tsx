@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  ChevronDown,
   Clock,
   CreditCard,
   Edit,
@@ -120,6 +121,7 @@ import { UnifiedInvoiceComposerModal } from '../invoicing/UnifiedInvoiceComposer
 import { UnifiedInvoicePrintModal } from '../invoicing/UnifiedInvoicePrintModal';
 import { EmptyState, resolveCompactInvoicesEmptyState } from '../../../atrium/components/EmptyState';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
@@ -487,6 +489,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   const [fNotes, setFNotes] = useState('');
   const [fConsentContact, setFConsentContact] = useState(true);
   const [fMeta, setFMeta] = useState<Record<string, string>>({});
+  const [showClientExtras, setShowClientExtras] = useState(false);
 
   // Smart Pass & Billing Modals
   const [passTarget, setPassTarget] = useState<VerticalClientRecord | null>(null);
@@ -802,6 +805,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         if (ef.defaultValue !== undefined) initialMeta[ef.key] = ef.defaultValue;
       });
       setFMeta(initialMeta);
+      setShowClientExtras(false);
       setFormOpen(true);
     },
     [roleFilter, roleTabs, extraFields]
@@ -841,6 +845,16 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         nextMeta[ef.key] = val !== undefined && val !== null ? String(val) : ef.defaultValue || '';
       });
       setFMeta(nextMeta);
+      setShowClientExtras(
+        Boolean(
+          client.nif ||
+            client.rc ||
+            client.nis ||
+            client.ai ||
+            (client.tags && client.tags.length > 0) ||
+            client.notes?.trim()
+        )
+      );
       setFormOpen(true);
     },
     [roleTabs, extraFields, crmParties]
@@ -2343,13 +2357,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         maxWidthClass="max-w-2xl"
         zIndexClass="z-[70]"
       >
-        <form
-          onSubmit={handleSaveForm}
+        <div
+          dir={locale === 'ar' ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
               <span
                 data-sq="tile"
@@ -2374,97 +2388,99 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2">
-              <LabelInput
-                field="clientFullName"
-                label={`${L('Full Name / Company', 'Nom complet / Raison sociale', 'الاسم الكامل / الشركة')} *`}
-                value={fFullName}
-                onChange={setFFullName}
-                placeholder={L('e.g. SARL Atlas Distribution', 'ex. Benali Mohamed / SARL Atlas', 'مثال: شركة أطلس')}
-                required
-              />
-            </div>
-
-            {roleTabs.length > 0 && (
-              <LabelSelect
-                field="clientRole"
-                label={L('Role / Category', 'Catégorie client', 'نوع العميل')}
-                value={fRole}
-                onChange={setFRole}
-                options={roleTabs.map((r) => ({ value: r.value, label: r.label }))}
-              />
-            )}
-
-            <LabelSelect
-              field="clientLifecycle"
-              label={L('CRM Stage', 'Statut CRM', 'مرحلة CRM')}
-              value={fLifecycle}
-              onChange={(v) => setFLifecycle(v as CrmLifecycleStage)}
-              options={(Object.keys(LIFECYCLE_LABELS) as CrmLifecycleStage[]).map((k) => ({
-                value: k,
-                label: LIFECYCLE_LABELS[k][locale],
-              }))}
-            />
-
-            <div className="space-y-1.5">
-              <LabelInput
-                field="clientPhone"
-                label={L('Phone / WhatsApp', 'Téléphone / WhatsApp', 'الهاتف / واتساب')}
-                value={fPhone}
-                onChange={setFPhone}
-                placeholder="0550 12 34 56"
-              />
-              {fPhone.trim().length > 0 && <WhatsAppReadyBadge phone={fPhone} language={locale} />}
-            </div>
-
-            <LabelInput
-              field="clientEmail"
-              label={L('Email', 'E-mail', 'البريد الإلكتروني')}
-              value={fEmail}
-              onChange={setFEmail}
-              placeholder="client@example.dz"
-            />
-
-            <div className="sm:col-span-2">
-              <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
-                <input
-                  type="checkbox"
-                  checked={fConsentContact}
-                  onChange={(e) => setFConsentContact(e.target.checked)}
-                  className="w-4 h-4 accent-[var(--pri)] shrink-0"
+          <form id="vertical-client-form" onSubmit={handleSaveForm} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <LabelInput
+                  field="clientFullName"
+                  label={`${L('Full Name / Company', 'Nom complet / Raison sociale', 'الاسم الكامل / الشركة')} *`}
+                  value={fFullName}
+                  onChange={setFFullName}
+                  placeholder={L('e.g. SARL Atlas Distribution', 'ex. Benali Mohamed / SARL Atlas', 'مثال: شركة أطلس')}
+                  required
                 />
-                <span>
-                  {L(
-                    'OK to contact by WhatsApp/email',
-                    'Accord pour contact par WhatsApp/e-mail',
-                    'موافق على التواصل عبر واتساب / البريد'
-                  )}
-                </span>
-              </label>
+              </div>
+
+              {roleTabs.length > 0 && (
+                <LabelSelect
+                  field="clientRole"
+                  label={L('Role / Category', 'Catégorie client', 'نوع العميل')}
+                  value={fRole}
+                  onChange={setFRole}
+                  options={roleTabs.map((r) => ({ value: r.value, label: r.label }))}
+                />
+              )}
+
+              <LabelSelect
+                field="clientLifecycle"
+                label={L('CRM Stage', 'Statut CRM', 'مرحلة CRM')}
+                value={fLifecycle}
+                onChange={(v) => setFLifecycle(v as CrmLifecycleStage)}
+                options={(Object.keys(LIFECYCLE_LABELS) as CrmLifecycleStage[]).map((k) => ({
+                  value: k,
+                  label: LIFECYCLE_LABELS[k][locale],
+                }))}
+              />
+
+              <div className="space-y-1.5">
+                <LabelInput
+                  field="clientPhone"
+                  label={L('Phone / WhatsApp', 'Téléphone / WhatsApp', 'الهاتف / واتساب')}
+                  value={fPhone}
+                  onChange={setFPhone}
+                  placeholder="0550 12 34 56"
+                />
+                {fPhone.trim().length > 0 && <WhatsAppReadyBadge phone={fPhone} language={locale} />}
+              </div>
+
+              <LabelInput
+                field="clientEmail"
+                label={L('Email', 'E-mail', 'البريد الإلكتروني')}
+                value={fEmail}
+                onChange={setFEmail}
+                placeholder="client@example.dz"
+              />
+
+              <div className="sm:col-span-2">
+                <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
+                  <input
+                    type="checkbox"
+                    checked={fConsentContact}
+                    onChange={(e) => setFConsentContact(e.target.checked)}
+                    className="w-4 h-4 accent-[var(--pri)] shrink-0"
+                  />
+                  <span>
+                    {L(
+                      'OK to contact by WhatsApp/email',
+                      'Accord pour contact par WhatsApp/e-mail',
+                      'موافق على التواصل عبر واتساب / البريد'
+                    )}
+                  </span>
+                </label>
+              </div>
+
+              <LabelSelect
+                field="clientWilaya"
+                label="Wilaya"
+                value={fWilaya}
+                onChange={setFWilaya}
+                options={ALGERIA_58_WILAYAS.map((w) => ({
+                  value: String(w.code).padStart(2, '0'),
+                  label: `${String(w.code).padStart(2, '0')} — ${locale === 'ar' ? w.nameAr : w.nameFr}`,
+                }))}
+              />
+
+              <LabelInput
+                field="clientAddress"
+                label={L('Address', 'Adresse', 'العنوان')}
+                value={fAddress}
+                onChange={setFAddress}
+                placeholder={L('Street / District', 'Rue, Commune', 'الحي / الشارع')}
+              />
             </div>
-
-            <LabelSelect
-              field="clientWilaya"
-              label="Wilaya"
-              value={fWilaya}
-              onChange={setFWilaya}
-              options={ALGERIA_58_WILAYAS.map((w) => ({
-                value: String(w.code).padStart(2, '0'),
-                label: `${String(w.code).padStart(2, '0')} — ${locale === 'ar' ? w.nameAr : w.nameFr}`,
-              }))}
-            />
-
-            <LabelInput
-              field="clientAddress"
-              label={L('Address', 'Adresse', 'العنوان')}
-              value={fAddress}
-              onChange={setFAddress}
-              placeholder={L('Street / District', 'Rue, Commune', 'الحي / الشارع')}
-            />
 
             {showBalanceField && (
-              <>
+              <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="clientBalance"
                   label={balanceLabel || L('Current Balance (DZD)', 'Solde actuel (DZD)', 'الرصيد الحالي (دج)')}
@@ -2479,99 +2495,146 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   value={fCreditLimitDzd}
                   onChange={setFCreditLimitDzd}
                 />
-              </>
-            )}
-
-            {showFiscalFields && (
-              <>
-                <LabelInput
-                  field="clientNif"
-                  label="NIF"
-                  value={fNif}
-                  onChange={setFNif}
-                  placeholder="001616012345678"
-                />
-                <LabelInput
-                  field="clientRc"
-                  label="RC"
-                  value={fRc}
-                  onChange={setFRc}
-                  placeholder="16/00-0123456B24"
-                />
-                <LabelInput
-                  field="clientNis"
-                  label="NIS"
-                  value={fNis}
-                  onChange={setFNis}
-                  placeholder="001616010012345"
-                />
-                <LabelInput
-                  field="clientAi"
-                  label="AI"
-                  value={fAi}
-                  onChange={setFAi}
-                  placeholder="16012345678"
-                />
-              </>
+              </div>
             )}
 
             {/* Vertical-specific custom fields */}
-            {extraFields
-              .filter((ef) => !ef.visibleForRoles || ef.visibleForRoles.includes(fRole))
-              .map((ef) =>
-                ef.type === 'select' && ef.options ? (
-                  <LabelSelect
-                    key={ef.key}
-                    field={`meta_${ef.key}`}
-                    label={ef.label}
-                    value={fMeta[ef.key] || ef.defaultValue || ef.options[0]?.value || ''}
-                    onChange={(v) => setFMeta((m) => ({ ...m, [ef.key]: v }))}
-                    options={ef.options}
-                  />
-                ) : (
-                  <LabelInput
-                    key={ef.key}
-                    field={`meta_${ef.key}`}
-                    label={ef.label}
-                    type={ef.type === 'number' ? 'number' : 'text'}
-                    value={fMeta[ef.key] || ''}
-                    onChange={(v) => setFMeta((m) => ({ ...m, [ef.key]: v }))}
-                    placeholder={ef.placeholder}
-                  />
-                )
+            {extraFields.filter((ef) => !ef.visibleForRoles || ef.visibleForRoles.includes(fRole)).length > 0 && (
+              <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {extraFields
+                  .filter((ef) => !ef.visibleForRoles || ef.visibleForRoles.includes(fRole))
+                  .map((ef) =>
+                    ef.type === 'select' && ef.options ? (
+                      <LabelSelect
+                        key={ef.key}
+                        field={`meta_${ef.key}`}
+                        label={ef.label}
+                        value={fMeta[ef.key] || ef.defaultValue || ef.options[0]?.value || ''}
+                        onChange={(v) => setFMeta((m) => ({ ...m, [ef.key]: v }))}
+                        options={ef.options}
+                      />
+                    ) : (
+                      <LabelInput
+                        key={ef.key}
+                        field={`meta_${ef.key}`}
+                        label={ef.label}
+                        type={ef.type === 'number' ? 'number' : 'text'}
+                        value={fMeta[ef.key] || ''}
+                        onChange={(v) => setFMeta((m) => ({ ...m, [ef.key]: v }))}
+                        placeholder={ef.placeholder}
+                      />
+                    )
+                  )}
+              </div>
+            )}
+
+            {/* Progressive Disclosure: Fiscal IDs, Tags & Notes */}
+            <div className="pt-4 border-t border-[var(--atr-divider)]">
+              <button
+                type="button"
+                aria-expanded={showClientExtras}
+                onClick={() => setShowClientExtras((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 py-1 text-start cursor-pointer group"
+              >
+                <div className="min-w-0">
+                  <span className="t-small font-semibold text-[var(--ink)] block">
+                    {showFiscalFields
+                      ? L('Fiscal IDs, Tags & Notes (optional)', 'Identifiants fiscaux, tags & notes (optionnel)', 'المعرفات الجبائية، الوسوم والملاحظات (اختياري)')
+                      : L('Tags & Internal Notes (optional)', 'Tags & notes internes (optionnel)', 'الوسوم والملاحظات (اختياري)')}
+                  </span>
+                  {!showClientExtras && (
+                    <span className="t-cap text-[var(--muted)] truncate block tabular-nums">
+                      {formatDisclosureSummary(
+                        [
+                          { label: 'NIF', value: fNif.trim() || undefined },
+                          { label: 'RC', value: fRc.trim() || undefined },
+                          { label: 'Tags', value: fTags.trim() || undefined },
+                          { label: L('Notes', 'Notes', 'ملاحظات'), active: Boolean(fNotes.trim()) },
+                        ],
+                        showFiscalFields
+                          ? L('NIF, RC, NIS, AI, tags or notes', 'NIF, RC, NIS, AI, tags ou notes', 'NIF، RC، الوسوم أو الملاحظات')
+                          : L('Tags or internal notes', 'Tags ou notes internes', 'الوسوم أو الملاحظات')
+                      )}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform ${showClientExtras ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showClientExtras && (
+                <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-150">
+                  {showFiscalFields && (
+                    <>
+                      <LabelInput
+                        field="clientNif"
+                        label="NIF"
+                        value={fNif}
+                        onChange={setFNif}
+                        placeholder="001616012345678"
+                      />
+                      <LabelInput
+                        field="clientRc"
+                        label="RC"
+                        value={fRc}
+                        onChange={setFRc}
+                        placeholder="16/00-0123456B24"
+                      />
+                      <LabelInput
+                        field="clientNis"
+                        label="NIS"
+                        value={fNis}
+                        onChange={setFNis}
+                        placeholder="001616010012345"
+                      />
+                      <LabelInput
+                        field="clientAi"
+                        label="AI"
+                        value={fAi}
+                        onChange={setFAi}
+                        placeholder="16012345678"
+                      />
+                    </>
+                  )}
+
+                  <div className="sm:col-span-2">
+                    <LabelInput
+                      field="clientTags"
+                      label={L('Tags (comma separated)', 'Tags (séparés par virgule)', 'الوسوم')}
+                      value={fTags}
+                      onChange={setFTags}
+                      placeholder="VIP, Grossiste, Alger"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <LabelTextarea
+                      field="clientNotes"
+                      label={L('Notes', 'Notes internes', 'ملاحظات')}
+                      value={fNotes}
+                      onChange={setFNotes}
+                      rows={2}
+                    />
+                  </div>
+                </div>
               )}
-
-            <div className="sm:col-span-2">
-              <LabelInput
-                field="clientTags"
-                label={L('Tags (comma separated)', 'Tags (séparés par virgule)', 'الوسوم')}
-                value={fTags}
-                onChange={setFTags}
-                placeholder="VIP, Grossiste, Alger"
-              />
             </div>
+          </form>
 
-            <div className="sm:col-span-2">
-              <LabelTextarea
-                field="clientNotes"
-                label={L('Notes', 'Notes internes', 'ملاحظات')}
-                value={fNotes}
-                onChange={setFNotes}
-                rows={2}
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
             <Button type="button" tone="soft" size={40} onClick={() => setFormOpen(false)}>
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
-            <Button type="submit" tone="accent" size={40}>
-              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+            <Button type="submit" form="vertical-client-form" tone="accent" size={40}>
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
               {L('Save Client', 'Enregistrer', 'حفظ العميل')}
             </Button>
           </div>
-        </form>
+        </div>
       </KineticModalShell>
 
       {/* CR80 Smart Pass (ISO QR + EAN-13 + WebNFC) */}
@@ -2685,13 +2748,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         maxWidthClass="max-w-xl"
         zIndexClass="z-[75]"
       >
-        <form
-          onSubmit={handleSendBulkCampaign}
+        <div
+          dir={locale === 'ar' ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
               <span
                 data-sq="tile"
@@ -2714,296 +2777,290 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <LabelSelect
-              field="campaignChannel"
-              label={L('Channel', 'Canal', 'القناة')}
-              value={campaignChannel}
-              onChange={(v) => setCampaignChannel(v as CrmChannel)}
-              options={[
-                { value: 'whatsapp', label: 'WhatsApp' },
-                { value: 'email', label: 'Email' },
-              ]}
-            />
-            <LabelSelect
-              field="campaignLang"
-              label={L('Language', 'Langue', 'اللغة')}
-              value={campaignLanguage}
-              onChange={(v) => setCampaignLanguage(v as 'en' | 'fr' | 'ar')}
-              options={[
-                { value: 'fr', label: 'Français' },
-                { value: 'ar', label: 'العربية' },
-                { value: 'en', label: 'English' },
-              ]}
-            />
-          </div>
+          <form id="vertical-bulk-campaign-form" onSubmit={handleSendBulkCampaign} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelSelect
+                field="campaignChannel"
+                label={L('Channel', 'Canal', 'القناة')}
+                value={campaignChannel}
+                onChange={(v) => setCampaignChannel(v as CrmChannel)}
+                options={[
+                  { value: 'whatsapp', label: 'WhatsApp' },
+                  { value: 'email', label: 'Email' },
+                ]}
+              />
+              <LabelSelect
+                field="campaignLang"
+                label={L('Language', 'Langue', 'اللغة')}
+                value={campaignLanguage}
+                onChange={(v) => setCampaignLanguage(v as 'en' | 'fr' | 'ar')}
+                options={[
+                  { value: 'fr', label: 'Français' },
+                  { value: 'ar', label: 'العربية' },
+                  { value: 'en', label: 'English' },
+                ]}
+              />
+            </div>
 
-          {crmMessageTemplates.length > 0 && (
-            <LabelSelect
-              field="campaignTemplate"
-              label={L('Template (Optional)', 'Modèle (Optionnel)', 'نموذج رسالة')}
-              value={campaignTemplateId}
-              onChange={(tplId) => {
-                setCampaignTemplateId(tplId);
-                const found = crmMessageTemplates.find((t) => t.id === tplId);
-                if (found) {
-                  const rendered = renderCrmTemplate(found, campaignLanguage, {
-                    name: '{{name}}',
-                    amount: '{{amount}}',
-                    company: currentBusiness?.name || 'ATRIUM',
-                  });
-                  setCampaignSubject(rendered.subject || '');
-                  setCampaignBody(rendered.body);
-                }
-              }}
-              options={[
-                { value: '', label: L('Custom message', 'Message libre', 'رسالة مخصصة') },
-                ...crmMessageTemplates.map((t) => ({ value: t.id, label: t.name })),
-              ]}
+            {crmMessageTemplates.length > 0 && (
+              <LabelSelect
+                field="campaignTemplate"
+                label={L('Template (Optional)', 'Modèle (Optionnel)', 'نموذج رسالة')}
+                value={campaignTemplateId}
+                onChange={(tplId) => {
+                  setCampaignTemplateId(tplId);
+                  const found = crmMessageTemplates.find((t) => t.id === tplId);
+                  if (found) {
+                    const rendered = renderCrmTemplate(found, campaignLanguage, {
+                      name: '{{name}}',
+                      amount: '{{amount}}',
+                      company: currentBusiness?.name || 'ATRIUM',
+                    });
+                    setCampaignSubject(rendered.subject || '');
+                    setCampaignBody(rendered.body);
+                  }
+                }}
+                options={[
+                  { value: '', label: L('Custom message', 'Message libre', 'رسالة مخصصة') },
+                  ...crmMessageTemplates.map((t) => ({ value: t.id, label: t.name })),
+                ]}
+              />
+            )}
+
+            {campaignChannel === 'email' && (
+              <LabelInput
+                field="campaignSubject"
+                label={L('Email Subject', 'Objet de l’email', 'موضوع البريد')}
+                value={campaignSubject}
+                onChange={setCampaignSubject}
+                placeholder={L('Follow-up from {{company}}', 'Suivi dossier {{company}}', 'متابعة من {{company}}')}
+              />
+            )}
+
+            <LabelTextarea
+              field="campaignBody"
+              label={L('Message ({{name}}, {{amount}}, {{company}})', 'Message ({{name}}, {{amount}}, {{company}})', 'نص الرسالة ({{name}}، {{amount}})')}
+              value={campaignBody}
+              onChange={setCampaignBody}
+              rows={4}
+              required
             />
-          )}
 
-          {campaignChannel === 'email' && (
-            <LabelInput
-              field="campaignSubject"
-              label={L('Email Subject', 'Objet de l’email', 'موضوع البريد')}
-              value={campaignSubject}
-              onChange={setCampaignSubject}
-              placeholder={L('Follow-up from {{company}}', 'Suivi dossier {{company}}', 'متابعة من {{company}}')}
-            />
-          )}
-
-          <LabelTextarea
-            field="campaignBody"
-            label={L('Message ({{name}}, {{amount}}, {{company}})', 'Message ({{name}}, {{amount}}, {{company}})', 'نص الرسالة ({{name}}، {{amount}})')}
-            value={campaignBody}
-            onChange={setCampaignBody}
-            rows={4}
-            required
-          />
-
-          {campaignChannel === 'whatsapp' ? (
-            <div className="space-y-3">
-              {/* Sticky Progress + Next client jump */}
-              {(() => {
-                const eligibleClients = bulkSelectedClients.filter((c) =>
-                  normalizePhoneNumber(c.phone, 'DZ').whatsappReady
-                );
-                const sentCount = eligibleClients.filter((c) => waChecklistStatus[c.id] === 'sent').length;
-                const nextUnsent = eligibleClients.find((c) => waChecklistStatus[c.id] !== 'sent');
-                return (
-                  <>
-                    <div
-                      data-sq="card"
-                      data-sq-border="none"
-                      className="p-3 bg-[var(--panel)] space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[var(--ink)] tabular-nums">
-                          {L(
-                            `${sentCount} of ${eligibleClients.length} sent`,
-                            `${sentCount} sur ${eligibleClients.length} envoyé(s)`,
-                            `تم إرسال ${sentCount} من ${eligibleClients.length}`
+            {campaignChannel === 'whatsapp' ? (
+              <div className="space-y-3">
+                {/* Sticky Progress + Next client jump */}
+                {(() => {
+                  const eligibleClients = bulkSelectedClients.filter((c) =>
+                    normalizePhoneNumber(c.phone, 'DZ').whatsappReady
+                  );
+                  const sentCount = eligibleClients.filter((c) => waChecklistStatus[c.id] === 'sent').length;
+                  const nextUnsent = eligibleClients.find((c) => waChecklistStatus[c.id] !== 'sent');
+                  return (
+                    <>
+                      <div
+                        data-sq="card"
+                        data-sq-border="none"
+                        className="p-3 bg-[var(--panel)] space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--ink)] tabular-nums">
+                            {L(
+                              `${sentCount} of ${eligibleClients.length} sent`,
+                              `${sentCount} sur ${eligibleClients.length} envoyé(s)`,
+                              `تم إرسال ${sentCount} من ${eligibleClients.length}`
+                            )}
+                          </span>
+                          {nextUnsent && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                waRowRefs.current[nextUnsent.id]?.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'center',
+                                })
+                              }
+                              className="min-h-[36px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              {L('Next client', 'Client suivant', 'العميل التالي')}
+                            </button>
                           )}
-                        </span>
-                        {nextUnsent && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              waRowRefs.current[nextUnsent.id]?.scrollIntoView({
-                                behavior: 'smooth',
-                                block: 'center',
-                              })
-                            }
-                            className="min-h-[36px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-                          >
-                            {L('Next client', 'Client suivant', 'العميل التالي')}
-                          </button>
-                        )}
+                        </div>
+                        <p className="text-xs text-[var(--muted)] m-0">
+                          {L(
+                            'WhatsApp opens one chat at a time with the message prefilled — you tap Send manually in WhatsApp.',
+                            'WhatsApp s’ouvre un contact à la fois avec le message pré-rempli — vous validez l’envoi dans WhatsApp.',
+                            'يفتح واتساب محادثة واحدة في كل مرة مع تجهيز النص — وأنت تضغط إرسال بنفسك.'
+                          )}
+                        </p>
                       </div>
-                      <p className="text-xs text-[var(--muted)] m-0">
-                        {L(
-                          'WhatsApp opens one chat at a time with the message prefilled — you tap Send manually in WhatsApp.',
-                          'WhatsApp s’ouvre un contact à la fois avec le message pré-rempli — vous validez l’envoi dans WhatsApp.',
-                          'يفتح واتساب محادثة واحدة في كل مرة مع تجهيز النص — وأنت تضغط إرسال بنفسك.'
-                        )}
-                      </p>
-                    </div>
 
-                    <div className="space-y-2 max-h-[260px] overflow-y-auto">
-                      {bulkSelectedClients.map((client) => {
-                        const pNorm = normalizePhoneNumber(client.phone, 'DZ');
-                        const rowState = waChecklistStatus[client.id] || 'to_send';
-                        const balStr = `${Math.round(centimesToDzd(client.balanceCentimes || 0)).toLocaleString('en-US')} ${tenantCurrency}`;
-                        const interpBody = campaignBody
-                          .replace(/\{\{\s*name\s*\}\}|\{\s*client_name\s*\}/gi, client.fullName)
-                          .replace(/\{\{\s*amount\s*\}\}|\{\s*amount\s*\}/gi, balStr)
-                          .replace(/\{\{\s*company\s*\}\}|\{\s*business_name\s*\}/gi, currentBusiness?.name || 'ATRIUM');
-                        const waUrl = pNorm.waDigits ? buildWhatsAppMeUrl(pNorm.waDigits, interpBody) : null;
+                      <div className="space-y-2 max-h-[260px] overflow-y-auto">
+                        {bulkSelectedClients.map((client) => {
+                          const pNorm = normalizePhoneNumber(client.phone, 'DZ');
+                          const rowState = waChecklistStatus[client.id] || 'to_send';
+                          const balStr = `${Math.round(centimesToDzd(client.balanceCentimes || 0)).toLocaleString('en-US')} ${tenantCurrency}`;
+                          const interpBody = campaignBody
+                            .replace(/\{\{\s*name\s*\}\}|\{\s*client_name\s*\}/gi, client.fullName)
+                            .replace(/\{\{\s*amount\s*\}\}|\{\s*amount\s*\}/gi, balStr)
+                            .replace(/\{\{\s*company\s*\}\}|\{\s*business_name\s*\}/gi, currentBusiness?.name || 'ATRIUM');
+                          const waUrl = pNorm.waDigits ? buildWhatsAppMeUrl(pNorm.waDigits, interpBody) : null;
 
-                        return (
-                          <div
-                            key={client.id}
-                            ref={(el) => {
-                              waRowRefs.current[client.id] = el;
-                            }}
-                            className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-2 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="font-semibold text-[var(--ink)] truncate">{client.fullName}</div>
-                                <div className="text-[var(--muted)] tabular-nums">
-                                  {pNorm.formatted || client.phone || L('No phone', 'Sans tél.', 'بدون هاتف')}
+                          return (
+                            <div
+                              key={client.id}
+                              ref={(el) => {
+                                waRowRefs.current[client.id] = el;
+                              }}
+                              className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-[var(--ink)] truncate">{client.fullName}</div>
+                                  <div className="text-[var(--muted)] tabular-nums">
+                                    {pNorm.formatted || client.phone || L('No phone', 'Sans tél.', 'بدون هاتف')}
+                                  </div>
                                 </div>
-                              </div>
-                              <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold ${
-                                  rowState === 'sent'
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                    : rowState === 'opened'
-                                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                    : 'bg-[var(--chip)] text-[var(--muted)]'
-                                }`}
-                              >
-                                {rowState === 'sent' ? (
-                                  <CheckCircle2 size={12} aria-hidden="true" />
-                                ) : rowState === 'opened' ? (
-                                  <Clock size={12} aria-hidden="true" />
-                                ) : (
-                                  <MessageCircle size={12} aria-hidden="true" />
-                                )}
-                                <span>
-                                  {rowState === 'sent'
-                                    ? L('Sent', 'Envoyé', 'تم الإرسال')
-                                    : rowState === 'opened'
-                                    ? L('Opened', 'Ouvert', 'تم الفتح')
-                                    : L('To send', 'À envoyer', 'بانتظار الإرسال')}
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold ${
+                                    rowState === 'sent'
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : rowState === 'opened'
+                                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                      : 'bg-[var(--chip)] text-[var(--muted)]'
+                                  }`}
+                                >
+                                  {rowState === 'sent' ? (
+                                    <CheckCircle2 size={12} aria-hidden="true" />
+                                  ) : rowState === 'opened' ? (
+                                    <Clock size={12} aria-hidden="true" />
+                                  ) : (
+                                    <MessageCircle size={12} aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {rowState === 'sent'
+                                      ? L('Sent', 'Envoyé', 'تم الإرسال')
+                                      : rowState === 'opened'
+                                      ? L('Opened', 'Ouvert', 'تم الفتح')
+                                      : L('To send', 'À envoyer', 'بانتظار الإرسال')}
+                                  </span>
                                 </span>
-                              </span>
-                            </div>
+                              </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={!waUrl || !interpBody.trim()}
-                                onClick={() => {
-                                  if (!waUrl) return;
-                                  const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
-                                  if (!win) {
-                                    setWaChecklistFallbackUrl({ clientId: client.id, url: waUrl });
-                                  } else {
-                                    setWaChecklistFallbackUrl(null);
-                                  }
-                                  setWaChecklistStatus((prev) => ({ ...prev, [client.id]: 'opened' }));
-                                  const { party } = ensurePartyForEntity({
-                                    businessId: client.businessId || businessId,
-                                    branchId: client.branchId || branchId,
-                                    sourceVertical,
-                                    entityType,
-                                    entityId: client.id,
-                                    partyKind: client.nif || client.rc ? 'company' : 'person',
-                                    displayName: client.fullName,
-                                    phone: client.phone,
-                                    email: client.email,
-                                    preferredLanguage: campaignLanguage,
-                                  });
-                                  logCrmCommunicationEvent({
-                                    partyId: party.id,
-                                    channel: 'whatsapp',
-                                    status: 'opened',
-                                    recipientAddress: pNorm.waDigits || client.phone || '',
-                                    body: interpBody,
-                                    templateId: campaignTemplateId || undefined,
-                                    providerName: 'click_to_whatsapp',
-                                  });
-                                  void trackFunnelEventClient('first_whatsapp_opened', {
-                                    mode: 'bulk_checklist_client_workspace',
-                                    partyId: party.id,
-                                  });
-                                }}
-                                className="min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
-                              >
-                                <MessageCircle size={15} aria-hidden="true" />
-                                <span>{L('Open in WhatsApp', 'Ouvrir WhatsApp', 'فتح واتساب')}</span>
-                                <ExternalLink size={13} aria-hidden="true" />
-                              </button>
-
-                              {rowState === 'opened' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setWaChecklistStatus((prev) => ({ ...prev, [client.id]: 'sent' }));
-                                      const { party } = ensurePartyForEntity({
-                                        businessId: client.businessId || businessId,
-                                        branchId: client.branchId || branchId,
-                                        sourceVertical,
-                                        entityType,
-                                        entityId: client.id,
-                                        partyKind: client.nif || client.rc ? 'company' : 'person',
-                                        displayName: client.fullName,
-                                        phone: client.phone,
-                                        email: client.email,
-                                        preferredLanguage: campaignLanguage,
-                                      });
-                                      logCrmCommunicationEvent({
-                                        partyId: party.id,
-                                        channel: 'whatsapp',
-                                        status: 'sent',
-                                        recipientAddress: pNorm.waDigits || client.phone || '',
-                                        body: interpBody,
-                                        templateId: campaignTemplateId || undefined,
-                                        providerName: 'click_to_whatsapp',
-                                      });
-                                      void trackFunnelEventClient('first_whatsapp_marked_sent', {
-                                        mode: 'bulk_checklist_client_workspace',
-                                        partyId: party.id,
-                                      });
-                                    }}
-                                    className="min-h-[44px] px-3 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold cursor-pointer"
-                                  >
-                                    {L('Yes, sent', 'Oui, envoyé', 'نعم، تم الإرسال')}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setWaChecklistStatus((prev) => ({ ...prev, [client.id]: 'to_send' }))
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={!waUrl || !interpBody.trim()}
+                                  onClick={() => {
+                                    if (!waUrl) return;
+                                    const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+                                    if (!win) {
+                                      setWaChecklistFallbackUrl({ clientId: client.id, url: waUrl });
+                                    } else {
+                                      setWaChecklistFallbackUrl(null);
                                     }
-                                    className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] font-semibold cursor-pointer"
-                                  >
-                                    {L('Not yet', 'Pas encore', 'ليس بعد')}
-                                  </button>
-                                </>
+                                    setWaChecklistStatus((prev) => ({ ...prev, [client.id]: 'opened' }));
+                                    const { party } = ensurePartyForEntity({
+                                      businessId: client.businessId || businessId,
+                                      branchId: client.branchId || branchId,
+                                      sourceVertical,
+                                      entityType,
+                                      entityId: client.id,
+                                      partyKind: client.nif || client.rc ? 'company' : 'person',
+                                      displayName: client.fullName,
+                                      phone: client.phone,
+                                      email: client.email,
+                                      preferredLanguage: campaignLanguage,
+                                    });
+                                    logCrmCommunicationEvent({
+                                      partyId: party.id,
+                                      channel: 'whatsapp',
+                                      status: 'opened',
+                                      recipientAddress: pNorm.waDigits || client.phone || '',
+                                      body: interpBody,
+                                      templateId: campaignTemplateId || undefined,
+                                      providerName: 'click_to_whatsapp',
+                                    });
+                                    void trackFunnelEventClient('first_whatsapp_opened', {
+                                      mode: 'bulk_checklist_client_workspace',
+                                      partyId: party.id,
+                                    });
+                                  }}
+                                  className="min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                                >
+                                  <MessageCircle size={15} aria-hidden="true" />
+                                  <span>{L('Open in WhatsApp', 'Ouvrir WhatsApp', 'فتح واتساب')}</span>
+                                  <ExternalLink size={13} aria-hidden="true" />
+                                </button>
+
+                                {rowState === 'opened' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setWaChecklistStatus((prev) => ({ ...prev, [client.id]: 'sent' }));
+                                        const { party } = ensurePartyForEntity({
+                                          businessId: client.businessId || businessId,
+                                          branchId: client.branchId || branchId,
+                                          sourceVertical,
+                                          entityType,
+                                          entityId: client.id,
+                                          partyKind: client.nif || client.rc ? 'company' : 'person',
+                                          displayName: client.fullName,
+                                          phone: client.phone,
+                                          email: client.email,
+                                          preferredLanguage: campaignLanguage,
+                                        });
+                                        logCrmCommunicationEvent({
+                                          partyId: party.id,
+                                          channel: 'whatsapp',
+                                          status: 'sent',
+                                          recipientAddress: pNorm.waDigits || client.phone || '',
+                                          body: interpBody,
+                                          templateId: campaignTemplateId || undefined,
+                                          providerName: 'click_to_whatsapp',
+                                        });
+                                        void trackFunnelEventClient('first_whatsapp_marked_sent', {
+                                          mode: 'bulk_checklist_client_workspace',
+                                          partyId: party.id,
+                                        });
+                                      }}
+                                      className="min-h-[44px] px-3 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold cursor-pointer"
+                                    >
+                                      {L('Yes, sent', 'Oui, envoyé', 'نعم، تم الإرسال')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setWaChecklistStatus((prev) => ({ ...prev, [client.id]: 'to_send' }))
+                                      }
+                                      className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] font-semibold cursor-pointer"
+                                    >
+                                      {L('Not yet', 'Pas encore', 'ليس بعد')}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+
+                              {waChecklistFallbackUrl?.clientId === client.id && (
+                                <a
+                                  href={waChecklistFallbackUrl.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 underline font-semibold"
+                                >
+                                  <ExternalLink size={13} aria-hidden="true" />
+                                  <span>{L('Pop-up blocked? Open link', 'Lien direct WhatsApp', 'رابط واتساب المباشر')}</span>
+                                </a>
                               )}
                             </div>
-
-                            {waChecklistFallbackUrl?.clientId === client.id && (
-                              <a
-                                href={waChecklistFallbackUrl.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 underline font-semibold"
-                              >
-                                <ExternalLink size={13} aria-hidden="true" />
-                                <span>{L('Pop-up blocked? Open link', 'Lien direct WhatsApp', 'رابط واتساب المباشر')}</span>
-                              </a>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                      <Button type="button" tone="soft" size={40} onClick={() => setBulkCampaignOpen(false)}>
-                        {L('Done', 'Terminer', 'تم')}
-                      </Button>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          ) : (
-            <>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : (
               <div
                 data-sq="card"
                 data-sq-border="none"
@@ -3020,21 +3077,29 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   {L('Sent via your Brevo connection', 'Envoyé via votre connexion Brevo', 'إرسال عبر اتصال Brevo الخاص بك')}
                 </span>
               </div>
+            )}
+          </form>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            {campaignChannel === 'whatsapp' ? (
+              <Button type="button" tone="soft" size={40} onClick={() => setBulkCampaignOpen(false)}>
+                {L('Done', 'Terminer', 'تم')}
+              </Button>
+            ) : (
+              <>
                 <Button type="button" tone="soft" size={40} onClick={() => setBulkCampaignOpen(false)}>
                   {L('Cancel', 'Annuler', 'إلغاء')}
                 </Button>
-                <Button type="submit" tone="accent" size={40} disabled={isCampaignSending || !campaignBody.trim()}>
-                  <Send size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+                <Button type="submit" form="vertical-bulk-campaign-form" tone="accent" size={40} disabled={isCampaignSending || !campaignBody.trim()}>
+                  <Send size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
                   {isCampaignSending
                     ? L('Sending...', 'Envoi...', 'جاري الإرسال...')
                     : L('Send Campaign', 'Envoyer la campagne', 'إرسال الحملة')}
                 </Button>
-              </div>
-            </>
-          )}
-        </form>
+              </>
+            )}
+          </div>
+        </div>
       </KineticModalShell>
 
       {/* Printable A4 8-up CR80 Smart Badge Sheet Modal (batch ClientSmartPassModal with PNG/SVG/Print/Share) */}

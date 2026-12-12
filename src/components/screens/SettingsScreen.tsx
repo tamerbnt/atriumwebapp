@@ -2911,7 +2911,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         onClose={() => setIsAddBranchOpen(false)}
         title={language === 'ar' ? 'إضافة فرع' : language === 'fr' ? 'Ajouter Succursale' : 'Add Branch'}
       >
-        <form onSubmit={handleCreateBranch} className="flex flex-col gap-[var(--modal-gap,20px)]">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleCreateBranch} className="flex flex-col gap-[var(--modal-gap,20px)]">
           {branchError && (
             <div
               data-sq="card"
@@ -2995,7 +2995,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         onClose={() => setIsAddDeviceOpen(false)}
         title={language === 'ar' ? 'إضافة جهاز' : language === 'fr' ? 'Ajouter Terminal' : 'Add Terminal'}
       >
-        <form onSubmit={handleRegisterDevice} className="flex flex-col gap-[var(--modal-gap,20px)]">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleRegisterDevice} className="flex flex-col gap-[var(--modal-gap,20px)]">
           {deviceError && (
             <div
               data-sq="card"
@@ -3030,7 +3030,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             corner={12}
           />
 
-          <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3,12px)]">
             <Button
               type="button"
               tone="soft"
@@ -3059,7 +3059,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         title={language === 'ar' ? 'تعديل الفرع' : language === 'fr' ? 'Modifier la succursale' : 'Edit Branch'}
       >
         {editingBranch && (
-          <form onSubmit={handleSaveBranchEdit} className="flex flex-col gap-[var(--modal-gap,20px)]">
+          <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSaveBranchEdit} className="flex flex-col gap-[var(--modal-gap,20px)]">
             {editBranchError && (
               <div
                 data-sq="card"
@@ -3114,7 +3114,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               corner={12}
             />
 
-            <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3,12px)]">
               <Button
                 type="button"
                 tone="soft"
@@ -3148,7 +3148,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         title={language === 'ar' ? 'استعادة قاعدة البيانات من النسخة الاحتياطية' : language === 'fr' ? 'Restaurer la base de données' : 'Restore Database from Backup'}
       >
         {pendingEncryptedEnvelope && !pendingBackupMeta ? (
-          <form onSubmit={(e) => void handleDecryptPendingBackup(e)} className="flex flex-col gap-[var(--modal-gap,20px)]">
+          <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={(e) => void handleDecryptPendingBackup(e)} className="flex flex-col gap-[var(--modal-gap,20px)]">
             <div
               data-sq="card"
               className="p-[var(--s4,16px)] bg-[var(--panel)] flex items-start gap-[var(--s3,12px)]"
@@ -3194,7 +3194,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               corner={12}
             />
 
-            <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3,12px)]">
               <Button
                 type="button"
                 tone="soft"
@@ -3214,7 +3214,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           </form>
         ) : (
-        <div className="flex flex-col gap-[var(--modal-gap,20px)]">
+        <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="flex flex-col gap-[var(--modal-gap,20px)]">
           <div
             data-sq="card"
             style={{ '--sq-stroke': 'rgba(245,158,11,0.4)' } as React.CSSProperties}
@@ -3307,7 +3307,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           )}
 
-          <div className="flex justify-end gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3,12px)]">
             <Button
               type="button"
               tone="soft"

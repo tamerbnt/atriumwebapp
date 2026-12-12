@@ -1456,7 +1456,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
               corner={12}
             />
           </div>
-          <div className="flex justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
             <Button
               type="button"
               tone="soft"
@@ -1667,7 +1667,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+                <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-end gap-2 print:hidden">
                   <Button
                     type="button"
                     tone="soft"

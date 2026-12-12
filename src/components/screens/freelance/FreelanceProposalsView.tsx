@@ -1612,24 +1612,25 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
         ariaLabel={t('free_prop_modal_new_title', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_prop_modal_new_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsDraftModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('free_clients_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSubmitProposal} className="space-y-4 t-cap">
+          <form id="free-draft-proposal-form" onSubmit={handleSubmitProposal} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 id="draft-client-name"
@@ -1690,7 +1691,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               width="100%"
               corner={12}
             />
-            <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
+            <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--ink)]">
                   {t('free_prop_scope', language)}
@@ -1731,7 +1732,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <LabelSelect
                 field="DraftCurrency"
                 label={t('free_invoices_currency', language)}
@@ -1788,19 +1789,19 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               height={40}
               corner={12}
             />
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsDraftModalOpen(false)}>
-                {t('free_clients_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {isAr
-                  ? 'حفظ عرض السعر'
-                  : isFr
-                  ? 'Enregistrer le Devis'
-                  : 'Save Proposal'}
-              </Button>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsDraftModalOpen(false)}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-draft-proposal-form" tone="accent" size={40}>
+              {isAr
+                ? 'حفظ عرض السعر'
+                : isFr
+                ? 'Enregistrer le Devis'
+                : 'Save Proposal'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -1821,12 +1822,13 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
       >
         {retainedProposalToEdit && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isAr
                   ? 'تعديل عرض السعر ونطاق العمل'
                   : isFr
@@ -1836,13 +1838,13 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               <button
                 type="button"
                 onClick={() => setProposalToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+                aria-label={t('free_clients_cancel', language)}
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleEditProposalSubmit} className="space-y-4 t-cap">
+            <form id="free-edit-proposal-form" onSubmit={handleEditProposalSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   id="edit-client-name"
@@ -1902,7 +1904,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                 width="100%"
                 corner={12}
               />
-              <div className="space-y-2">
+              <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
                 <div className="flex items-center justify-between">
                   <label className="font-semibold text-[var(--atr-ink-2)]">
                     {t('free_prop_scope', language)}
@@ -1957,7 +1959,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--atr-divider)]">
                 <LabelSelect
                   field="EditCurrency"
                   label={t('free_invoices_currency', language)}
@@ -2020,19 +2022,19 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                 height={40}
                 corner={12}
               />
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <Button type="button" tone="soft" size={40} onClick={() => setProposalToEdit(null)}>
-                  {t('free_clients_cancel', language)}
-                </Button>
-                <Button type="submit" tone="accent" size={40}>
-                  {isAr
-                    ? 'حفظ التعديلات'
-                    : isFr
-                    ? 'Enregistrer les Modifications'
-                    : 'Save Changes'}
-                </Button>
-              </div>
             </form>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+              <Button type="button" tone="soft" size={40} onClick={() => setProposalToEdit(null)}>
+                {t('free_clients_cancel', language)}
+              </Button>
+              <Button type="submit" form="free-edit-proposal-form" tone="accent" size={40}>
+                {isAr
+                  ? 'حفظ التعديلات'
+                  : isFr
+                  ? 'Enregistrer les Modifications'
+                  : 'Save Changes'}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>
@@ -2049,11 +2051,12 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
       >
         {retainedProposalToDelete && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center gap-3 text-rose-600 dark:text-rose-400 shrink-0">
               <div
                 data-sq="tile"
                 data-sq-border="none"
@@ -2061,18 +2064,20 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               >
                 <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isAr ? 'حذف عرض السعر' : isFr ? 'Supprimer le Devis' : 'Delete Proposal'}
               </h3>
             </div>
-            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
-              {isAr
-                ? `هل أنت متأكد من حذف عرض السعر "${retainedProposalToDelete.title}"؟`
-                : isFr
-                ? `Supprimer le devis "${retainedProposalToDelete.title}" du pipeline ?`
-                : `Delete proposal "${retainedProposalToDelete.title}" from your pipeline?`}
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
+                {isAr
+                  ? `هل أنت متأكد من حذف عرض السعر "${retainedProposalToDelete.title}"؟`
+                  : isFr
+                  ? `Supprimer le devis "${retainedProposalToDelete.title}" du pipeline ?`
+                  : `Delete proposal "${retainedProposalToDelete.title}" from your pipeline?`}
+              </p>
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
               <Button type="button" tone="soft" size={40} onClick={() => setProposalToDelete(null)}>
                 {t('free_clients_cancel', language)}
               </Button>
@@ -2104,24 +2109,25 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
         ariaLabel={t('free_depth_ctr_new', language)}
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] truncate">
               {t('free_depth_ctr_new', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsNewContractOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+              aria-label={t('free_clients_cancel', language)}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateContractSubmit} className="space-y-4 t-cap">
+          <form id="free-new-contract-form" onSubmit={handleCreateContractSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelSelect
                 field="CtrClient"
@@ -2208,7 +2214,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               height={40}
               corner={12}
             />
-            <div className="space-y-1">
+            <div className="space-y-1 pt-3 border-t border-[var(--atr-divider)]">
               <span className="t-small font-medium text-[var(--muted)]">
                 {selectedTemplate?.title}
               </span>
@@ -2216,15 +2222,15 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                 {contractPreview.renderedBody}
               </pre>
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsNewContractOpen(false)}>
-                {t('free_clients_cancel', language)}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {t('free_depth_ctr_new', language)}
-              </Button>
-            </div>
           </form>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsNewContractOpen(false)}>
+              {t('free_clients_cancel', language)}
+            </Button>
+            <Button type="submit" form="free-new-contract-form" tone="accent" size={40}>
+              {t('free_depth_ctr_new', language)}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2239,31 +2245,33 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
       >
         {contractToSign && (
           <div
+            dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_depth_ctr_sign_btn', language)} · {contractToSign.contractNumber}
               </h3>
               <button
                 type="button"
                 onClick={() => setContractToSign(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+                aria-label={t('free_clients_cancel', language)}
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
             <form
+              id="free-sign-contract-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!signerNameInput.trim()) return;
                 signFreelanceContract(contractToSign.id, signerNameInput.trim());
                 setContractToSign(null);
               }}
-              className="space-y-4 t-cap"
+              className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
             >
               <LabelInput
                 field="SignerFullName"
@@ -2275,15 +2283,15 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                 height={40}
                 corner={12}
               />
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-                <Button type="button" tone="soft" size={40} onClick={() => setContractToSign(null)}>
-                  {t('free_clients_cancel', language)}
-                </Button>
-                <Button type="submit" tone="accent" size={40}>
-                  {t('free_depth_ctr_sign_btn', language)}
-                </Button>
-              </div>
             </form>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-3 shrink-0">
+              <Button type="button" tone="soft" size={40} onClick={() => setContractToSign(null)}>
+                {t('free_clients_cancel', language)}
+              </Button>
+              <Button type="submit" form="free-sign-contract-form" tone="accent" size={40}>
+                {t('free_depth_ctr_sign_btn', language)}
+              </Button>
+            </div>
           </div>
         )}
       </KineticModalShell>

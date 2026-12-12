@@ -179,6 +179,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   return (
     <div
       id="m-form"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`ov ${open ? 'open' : ''}`}
       role="dialog"
       aria-modal="true"

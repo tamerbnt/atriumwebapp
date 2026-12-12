@@ -1090,28 +1090,29 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[92vh] overflow-y-auto"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <h3 className="font-semibold t-card text-[var(--ink)]">
+                <h3 className="font-semibold t-card text-[var(--ink)] text-start">
                   {t('venue_deduct_modal_title')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDeductionTarget(null)}
-                className="text-[var(--muted)] hover:text-[var(--ink)] p-1"
+                className="text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={handleConfirmDeduct} className="space-y-4">
+            <form id="venue-deposit-deduct-form" onSubmit={handleConfirmDeduct} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
               <div
-                data-sq="ctl"
+                data-sq="card"
                 data-sq-border="none"
-                className="p-3 bg-[var(--panel)] t-cap space-y-1"
+                className="p-3 bg-[var(--panel)] t-cap space-y-1 text-start"
               >
                 <div>
                   {isAr ? 'المستأجر:' : isFr ? 'Locataire :' : 'Renter:'}{' '}
@@ -1171,15 +1172,15 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
                     : t('venue_depth_deposit_positive_msg')}
                 </div>
               )}
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton variant="secondary" onClick={() => setDeductionTarget(null)}>
-                  {t('venue_action_cancel')}
-                </AtriumButton>
-                <AtriumButton variant="primary" type="submit" disabled={!deductionValidation.valid}>
-                  {t('venue_action_confirm_deduct')}
-                </AtriumButton>
-              </div>
             </form>
+            <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+              <AtriumButton type="button" variant="secondary" onClick={() => setDeductionTarget(null)}>
+                {t('venue_action_cancel')}
+              </AtriumButton>
+              <AtriumButton variant="primary" type="submit" form="venue-deposit-deduct-form" disabled={!deductionValidation.valid}>
+                {t('venue_action_confirm_deduct')}
+              </AtriumButton>
+            </div>
           </div>
         )}
       </KineticModalShell>

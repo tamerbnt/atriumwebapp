@@ -284,11 +284,12 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
         scrimClassName="bg-black/45"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Add Court / Resource', 'Nouveau Terrain / Zone', 'إضافة ملعب / مرفق')}
             </h3>
@@ -300,7 +301,11 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveUnit} className="space-y-4">
+          <form
+            id="gym-court-unit-form"
+            onSubmit={handleSaveUnit}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
             <LabelInput
               field="courtName"
               label={L('Resource Name', 'Nom du terrain / zone', 'اسم الملعب أو المرفق')}
@@ -327,15 +332,15 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               onChange={setHourlyRate}
               required
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAddUnitOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {L('Save', 'Enregistrer', 'حفظ')}
-              </Button>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAddUnitOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" form="gym-court-unit-form" tone="accent" size={40}>
+              {L('Save', 'Enregistrer', 'حفظ')}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -347,11 +352,12 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
         scrimClassName="bg-black/45"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Book Court / Resource', 'Réserver Terrain / Zone', 'حجز ملعب أو مرفق')}
             </h3>
@@ -363,7 +369,11 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveBooking} className="space-y-4">
+          <form
+            id="gym-court-booking-form"
+            onSubmit={handleSaveBooking}
+            className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4"
+          >
             <LabelSelect
               field="courtUnit"
               label={L('Court / Resource', 'Terrain / Ressource', 'الملعب / المرفق')}
@@ -386,7 +396,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                 onChange={setRenterPhone}
               />
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-3 gap-2">
               <LabelInput
                 field="bkDate"
                 label={L('Date', 'Date', 'التاريخ')}
@@ -420,15 +430,15 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
               onChange={setBookingAmount}
               required
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsAddBookingOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </Button>
-              <Button type="submit" tone="accent" size={40} disabled={!selectedUnitId}>
-                {L('Confirm Booking', 'Confirmer réservation', 'تأكيد الحجز')}
-              </Button>
-            </div>
           </form>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsAddBookingOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" form="gym-court-booking-form" tone="accent" size={40} disabled={!selectedUnitId}>
+              {L('Confirm Booking', 'Confirmer réservation', 'تأكيد الحجز')}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
     </div>

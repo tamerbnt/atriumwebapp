@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, CheckSquare, Link2, Plus, Trash2, Users } from 'lucide-react';
+import { Calendar, Check, CheckSquare, ChevronDown, Link2, Plus, Trash2, Users } from 'lucide-react';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button, Segmented } from '@/atrium/core';
+import {
+  formatDisclosureSummary,
+  resolveInitialDisclosureState,
+} from '../../../utils/modalDisclosure';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   addNotification,
@@ -97,6 +101,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
   const [dueTime, setDueTime] = useState('17:00');
   const [checklistDrafts, setChecklistDrafts] = useState<string[]>([]);
   const [newStepInput, setNewStepInput] = useState('');
+  const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
 
   useEffect(() => {
     if (!quickTaskModal?.isOpen) return;
@@ -125,6 +130,13 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
       }
       setChecklistDrafts(editingTask.checklist.map((c) => c.label));
       setNewStepInput('');
+      setShowAdvancedOptions(
+        resolveInitialDisclosureState(true, [
+          editingTask.checklist,
+          editingTask.linkType,
+          editingTask.linkLabel,
+        ])
+      );
       return;
     }
 
@@ -148,6 +160,9 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
     setDueTime('17:00');
     setChecklistDrafts([]);
     setNewStepInput('');
+    setShowAdvancedOptions(
+      Boolean(quickTaskModal.linkType || quickTaskModal.linkLabel)
+    );
   }, [
     quickTaskModal?.isOpen,
     quickTaskModal?.linkType,
@@ -334,7 +349,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
       }
       maxWidth="2xl"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s3,12px)]">
+      <form onSubmit={handleSubmit} dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-4">
         {!editingTask && (
           <div className="flex flex-col gap-1">
             <span className="t-cap text-[var(--text-2)] flex items-center gap-1.5">
@@ -427,14 +442,10 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
         </div>
 
         {/* Due Date & Time */}
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          className="p-3 bg-[var(--chip)] flex flex-col gap-2"
-        >
+        <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="t-cap font-semibold text-[var(--text-2)] flex items-center gap-1.5">
-              <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
+              <Calendar size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>{L('Schedule & Due Time', 'Échéance planifiée', 'موعد الاستحقاق')}</span>
             </span>
             <div className="flex items-center gap-1.5">
@@ -490,11 +501,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
         )}
 
         {shiftMode !== 'team_pool' && (
-          <div
-            data-sq="card"
-            data-sq-border="solid"
-            className="p-3 bg-[var(--chip)] flex flex-col gap-2.5"
-          >
+          <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -544,7 +551,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
               />
             ) : (
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-0.5"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pe-0.5"
                 role="group"
                 aria-label={L('Select staff assignees', 'Sélectionner les membres assignés', 'اختر الموظفين')}
               >
@@ -567,7 +574,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
                       data-sq="ctl-sm"
                       data-sq-border="solid"
                       onClick={() => toggleStaffSelection(member.id)}
-                      className={`px-3 py-2 flex items-center justify-between gap-2 text-left rtl:text-right transition-colors cursor-pointer ${
+                      className={`px-3 py-2 flex items-center justify-between gap-2 text-start transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
                           : 'bg-[var(--card)]/70 [--sq-stroke:var(--line)] text-[var(--muted)] hover:text-[var(--ink)]'
@@ -608,103 +615,145 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
           </div>
         )}
 
-        {/* Optional Subtask Checklist Steps */}
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          className="p-3 bg-[var(--chip)] flex flex-col gap-2"
-        >
-          <div className="flex items-center justify-between">
-            <span className="t-cap font-semibold text-[var(--muted)]">
-              {L('Checklist Steps (Optional)', 'Sous-tâches / Étapes', 'خطوات التحقق (اختياري)')}
-            </span>
-            <span className="t-cap text-[var(--muted)] tabular-nums">{checklistDrafts.length}</span>
-          </div>
-          {checklistDrafts.length > 0 && (
-            <div className="flex flex-col gap-1.5 max-h-28 overflow-y-auto">
-              {checklistDrafts.map((step, idx) => (
-                <div
-                  key={`${step}_${idx}`}
-                  data-sq="ctl-sm"
-                  className="px-2.5 py-1.5 bg-[var(--card)] flex items-center justify-between gap-2"
-                >
-                  <span className="t-cap text-[var(--ink)] truncate">
-                    {idx + 1}. {step}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setChecklistDrafts((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer shrink-0"
-                    aria-label={L('Remove step', 'Supprimer étape', 'حذف الخطوة')}
-                  >
-                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                  </button>
+        {/* Progressive Disclosure: Checklist Steps & Linked Record */}
+        <div className="pt-4 border-t border-[var(--atr-divider)]">
+          <button
+            type="button"
+            data-no-liquid="true"
+            aria-expanded={showAdvancedOptions}
+            onClick={() => setShowAdvancedOptions((v) => !v)}
+            className="w-full px-3 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--hover)] hover:bg-[var(--chip)] flex items-center justify-between gap-3 text-start cursor-pointer transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="t-small font-semibold text-[var(--ink)]">
+                {L(
+                  'Checklist Steps & Linked Record',
+                  'Sous-tâches & Élément lié',
+                  'الخطوات الفرعية والسجل المرتبط'
+                )}
+              </div>
+              {!showAdvancedOptions && (
+                <div className="t-cap text-[var(--text-2)] truncate mt-0.5">
+                  {formatDisclosureSummary(
+                    [
+                      checklistDrafts.length > 0
+                        ? `${checklistDrafts.length} ${L('steps', 'étapes', 'خطوات')}`
+                        : null,
+                      linkType ? linkLabel || linkType : null,
+                    ],
+                    L('Optional', 'Optionnel', 'اختياري')
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            <div className="flex-1">
-              <LabelInput
-                label=""
-                value={newStepInput}
-                onChange={setNewStepInput}
-                placeholder={L('Add a subtask step...', 'Ajouter une étape...', 'أضف خطوة فرعية...')}
-                height={36}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddChecklistDraft();
-                  }
-                }}
-              />
-            </div>
-            <Button
-              type="button"
-              tone="soft"
-              size="md"
-              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handleAddChecklistDraft}
-            >
-              {L('Add', 'Ajouter', 'إضافة')}
-            </Button>
-          </div>
-        </div>
-
-        {/* Linked Record */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)]">
-          <LabelSelect
-            label={L('Linked Record', 'Élément lié', 'سجل مرتبط')}
-            value={linkType}
-            onChange={setLinkType}
-            options={[
-              { value: '', label: L('None', 'Aucun', 'بدون ربط') },
-              ...compatibleLinks.map((l) => ({
-                value: l.linkType,
-                label: isAr ? l.labelAr : isFr ? l.labelFr : l.labelEn,
-              })),
-            ]}
-          />
-          {linkType && (
-            <LabelInput
-              label={L('Record Label / Ref', 'Référence liée', 'المرجع المرتبط')}
-              value={linkLabel}
-              onChange={setLinkLabel}
-              placeholder={L(
-                'e.g. INV-204 / Client name',
-                'Ex: FAC-204 / Nom client',
-                'مثال: مرجع الفاتورة أو العميل'
               )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--muted)] transition-transform ${
+                showAdvancedOptions ? 'rotate-180' : ''
+              }`}
             />
+          </button>
+
+          {showAdvancedOptions && (
+            <div className="mt-3 flex flex-col gap-4">
+              {/* Optional Subtask Checklist Steps */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="t-cap font-semibold text-[var(--muted)]">
+                    {L('Checklist Steps (Optional)', 'Sous-tâches / Étapes', 'خطوات التحقق (اختياري)')}
+                  </span>
+                  <span className="t-cap text-[var(--muted)] tabular-nums">{checklistDrafts.length}</span>
+                </div>
+                {checklistDrafts.length > 0 && (
+                  <div className="flex flex-col gap-1.5 max-h-28 overflow-y-auto">
+                    {checklistDrafts.map((step, idx) => (
+                      <div
+                        key={`${step}_${idx}`}
+                        data-sq="ctl-sm"
+                        className="px-2.5 py-1.5 bg-[var(--chip)] flex items-center justify-between gap-2"
+                      >
+                        <span className="t-cap text-[var(--ink)] truncate">
+                          {idx + 1}. {step}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChecklistDrafts((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer shrink-0"
+                          aria-label={L('Remove step', 'Supprimer étape', 'حذف الخطوة')}
+                        >
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <LabelInput
+                      label=""
+                      value={newStepInput}
+                      onChange={setNewStepInput}
+                      placeholder={L('Add a subtask step...', 'Ajouter une étape...', 'أضف خطوة فرعية...')}
+                      height={36}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddChecklistDraft();
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size="md"
+                    leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={handleAddChecklistDraft}
+                  >
+                    {L('Add', 'Ajouter', 'إضافة')}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Linked Record */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)] pt-3 border-t border-[var(--atr-divider)]">
+                <LabelSelect
+                  label={L('Linked Record', 'Élément lié', 'سجل مرتبط')}
+                  value={linkType}
+                  onChange={setLinkType}
+                  options={[
+                    { value: '', label: L('None', 'Aucun', 'بدون ربط') },
+                    ...compatibleLinks.map((l) => ({
+                      value: l.linkType,
+                      label: isAr ? l.labelAr : isFr ? l.labelFr : l.labelEn,
+                    })),
+                  ]}
+                />
+                {linkType && (
+                  <LabelInput
+                    label={L('Record Label / Ref', 'Référence liée', 'المرجع المرتبط')}
+                    value={linkLabel}
+                    onChange={setLinkLabel}
+                    placeholder={L(
+                      'e.g. INV-204 / Client name',
+                      'Ex: FAC-204 / Nom client',
+                      'مثال: مرجع الفاتورة أو العميل'
+                    )}
+                  />
+                )}
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
+        <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-3.5 -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-between">
           <span className="t-cap text-[var(--text-3)] flex items-center gap-1.5">
-            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
-            <Link2 size={20} strokeWidth={1.8} aria-hidden="true" />
+            <Users size={18} strokeWidth={1.8} aria-hidden="true" />
+            <Link2 size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>{category}</span>
           </span>
           <div className="flex items-center gap-[var(--s2,8px)]">

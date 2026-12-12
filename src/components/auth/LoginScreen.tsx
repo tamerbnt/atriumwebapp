@@ -662,6 +662,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         scrimClassName="bg-black/70"
       >
         <div
+          dir={language === 'ar' ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] p-[var(--modal-pad,24px)] text-[var(--ink)] flex flex-col gap-[var(--modal-gap,20px)]"

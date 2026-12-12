@@ -880,7 +880,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
         }
         maxWidth="md"
       >
-        <form onSubmit={handleSubmitModal} className="flex flex-col gap-[var(--s4,16px)]">
+        <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSubmitModal} className="flex flex-col gap-[var(--s4,16px)]">
           {descriptor.mode !== 'gym_plans' && descriptor.mode !== 'salon_services' && (
             <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
               <LabelInput

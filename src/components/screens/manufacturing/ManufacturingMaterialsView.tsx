@@ -2045,8 +2045,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[92vh] overflow-y-auto">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
+        >
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-card text-[var(--ink)]">
               {materialToEdit
                 ? isAr ? 'تعديل المادة الأولية' : 'Modifier la Matière Première'
@@ -2061,120 +2066,127 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleSaveMaterial} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+          <form id="mfg-material-form" onSubmit={handleSaveMaterial} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="matSku"
+                  label="Code SKU"
+                  value={sku}
+                  onChange={setSku}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelSelect
+                  field="matCategory"
+                  label={isAr ? 'الصنف الصناعي' : 'Catégorie'}
+                  value={category}
+                  onChange={(v) => setCategory(v as RawMaterialStockItem['category'])}
+                  options={[
+                    { value: 'Wood', label: 'Bois & Dérivés' },
+                    { value: 'Metals', label: 'Métallurgie & Aciers' },
+                    { value: 'Plastics', label: 'Polymères & Plastiques' },
+                    { value: 'Chemicals', label: 'Chimie, Peintures & Résines' },
+                    { value: 'Textiles', label: 'Textiles & Confection' },
+                    { value: 'Hardware', label: 'Quincaillerie & Visserie' },
+                  ]}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
               <LabelInput
-                field="matSku"
-                label="Code SKU"
-                value={sku}
-                onChange={setSku}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-              <LabelSelect
-                field="matCategory"
-                label={isAr ? 'الصنف الصناعي' : 'Catégorie'}
-                value={category}
-                onChange={(v) => setCategory(v as RawMaterialStockItem['category'])}
-                options={[
-                  { value: 'Wood', label: 'Bois & Dérivés' },
-                  { value: 'Metals', label: 'Métallurgie & Aciers' },
-                  { value: 'Plastics', label: 'Polymères & Plastiques' },
-                  { value: 'Chemicals', label: 'Chimie, Peintures & Résines' },
-                  { value: 'Textiles', label: 'Textiles & Confection' },
-                  { value: 'Hardware', label: 'Quincaillerie & Visserie' },
-                ]}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-            </div>
-            <LabelInput
-              field="matName"
-              label={isAr ? 'اسم المادة والمواصفات' : 'Désignation de la matière'}
-              value={name}
-              onChange={setName}
-              placeholder="Ex: Bois Chêne Brut Séché 50mm..."
-              width="100%"
-              height={40}
-              corner={12}
-              required
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <LabelInput
-                field="matStock"
-                label={isAr ? 'الكمية' : 'Stock Initial'}
-                type="number"
-                step="any"
-                placeholder="10"
-                value={stock}
-                onChange={setStock}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-              <LabelInput
-                field="matUnit"
-                label={isAr ? 'الوحدة' : 'Unité'}
-                value={unit}
-                onChange={setUnit}
-                placeholder="kg, m³, Pièce..."
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-              <LabelInput
-                field="matMinThreshold"
-                label={isAr ? 'عتبة التنبيه' : 'Seuil Mini'}
-                type="number"
-                step="any"
-                placeholder="3"
-                value={minThreshold}
-                onChange={setMinThreshold}
+                field="matName"
+                label={isAr ? 'اسم المادة والمواصفات' : 'Désignation de la matière'}
+                value={name}
+                onChange={setName}
+                placeholder="Ex: Bois Chêne Brut Séché 50mm..."
                 width="100%"
                 height={40}
                 corner={12}
                 required
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="matUnitCost"
-                label={isAr ? 'سعر الوحدة PMP (دج)' : 'Coût Unitaire PMP (DZD)'}
-                type="number"
-                placeholder="15000"
-                value={unitCostDzd}
-                onChange={setUnitCostDzd}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-              <LabelInput
-                field="matLocation"
-                label={isAr ? 'موقع التخزين (الرف/الممر)' : 'Emplacement Casier'}
-                value={warehouseLocation}
-                onChange={setWarehouseLocation}
-                placeholder="Ex: Rack A-02..."
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsMaterialModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {isAr ? 'حفظ المادة' : 'Enregistrer'}
-              </Button>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <LabelInput
+                  field="matStock"
+                  label={isAr ? 'الكمية' : 'Stock Initial'}
+                  type="number"
+                  step="any"
+                  placeholder="10"
+                  value={stock}
+                  onChange={setStock}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelInput
+                  field="matUnit"
+                  label={isAr ? 'الوحدة' : 'Unité'}
+                  value={unit}
+                  onChange={setUnit}
+                  placeholder="kg, m³, Pièce..."
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelInput
+                  field="matMinThreshold"
+                  label={isAr ? 'عتبة التنبيه' : 'Seuil Mini'}
+                  type="number"
+                  step="any"
+                  placeholder="3"
+                  value={minThreshold}
+                  onChange={setMinThreshold}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="matUnitCost"
+                  label={isAr ? 'سعر الوحدة PMP (دج)' : 'Coût Unitaire PMP (DZD)'}
+                  type="number"
+                  placeholder="15000"
+                  value={unitCostDzd}
+                  onChange={setUnitCostDzd}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelInput
+                  field="matLocation"
+                  label={isAr ? 'موقع التخزين (الرف/الممر)' : 'Emplacement Casier'}
+                  value={warehouseLocation}
+                  onChange={setWarehouseLocation}
+                  placeholder="Ex: Rack A-02..."
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+              </div>
             </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsMaterialModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="mfg-material-form" type="submit" tone="accent" size={40}>
+              {isAr ? 'حفظ المادة' : 'Enregistrer'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2185,8 +2197,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[92vh] overflow-y-auto">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
+        >
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-card text-[var(--ink)]">
               {isAr ? 'إصدار سند حركة مخزون (مرسوم 05-468)' : "Émission d'un Bon de Mouvement (Décret 05-468)"}
             </h3>
@@ -2199,62 +2216,67 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleCreateVoucher} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
-                {isAr ? 'نوع السند' : 'Type de Bon'}
-              </label>
-              <LiveSegmentedControl
-                value={voucherType}
-                onChange={(v) => setVoucherType(v as 'BonDeSortie' | 'BonDeReception' | 'BonDeTransfert')}
-                options={[
-                  { value: 'BonDeSortie', label: isAr ? 'صرف (BSM)' : 'Sortie (BSM)' },
-                  { value: 'BonDeReception', label: isAr ? 'استلام (BR)' : 'Réception (BR)' },
-                  { value: 'BonDeTransfert', label: isAr ? 'تحويل (BT)' : 'Transfert (BT)' },
-                ]}
-                size="sm"
-                fullWidth
-              />
-            </div>
-            <LabelSelect
-              field="voucherMaterialId"
-              label={isAr ? 'المادة الأولية المعنية' : 'Matière Première'}
-              value={voucherMaterialId}
-              onChange={setVoucherMaterialId}
-              options={materials.map((m) => ({
-                value: m.id,
-                label: `${m.name} (${m.sku} - Stock: ${m.currentStock} ${m.unit})`,
-              }))}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                field="voucherQty"
-                label={isAr ? 'الكمية المنقولة' : 'Quantité du Bon'}
-                type="number"
-                step="any"
-                placeholder="1"
-                value={voucherQty}
-                onChange={setVoucherQty}
+
+          <form id="mfg-voucher-form" onSubmit={handleCreateVoucher} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
+                  {isAr ? 'نوع السند' : 'Type de Bon'}
+                </label>
+                <LiveSegmentedControl
+                  value={voucherType}
+                  onChange={(v) => setVoucherType(v as 'BonDeSortie' | 'BonDeReception' | 'BonDeTransfert')}
+                  options={[
+                    { value: 'BonDeSortie', label: isAr ? 'صرف (BSM)' : 'Sortie (BSM)' },
+                    { value: 'BonDeReception', label: isAr ? 'استلام (BR)' : 'Réception (BR)' },
+                    { value: 'BonDeTransfert', label: isAr ? 'تحويل (BT)' : 'Transfert (BT)' },
+                  ]}
+                  size="sm"
+                  fullWidth
+                />
+              </div>
+              <LabelSelect
+                field="voucherMaterialId"
+                label={isAr ? 'المادة الأولية المعنية' : 'Matière Première'}
+                value={voucherMaterialId}
+                onChange={setVoucherMaterialId}
+                options={materials.map((m) => ({
+                  value: m.id,
+                  label: `${m.name} (${m.sku} - Stock: ${m.currentStock} ${m.unit})`,
+                }))}
                 width="100%"
                 height={40}
                 corner={12}
-                required
               />
-              <LabelInput
-                field="voucherRecipient"
-                label={isAr ? 'المستلم / المشغل' : 'Bénéficiaire / Demandeur'}
-                placeholder={isAr ? 'اسم المستلم' : 'Nom du bénéficiaire...'}
-                value={voucherRecipient}
-                onChange={setVoucherRecipient}
-                width="100%"
-                height={40}
-                corner={12}
-                required
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="voucherQty"
+                  label={isAr ? 'الكمية المنقولة' : 'Quantité du Bon'}
+                  type="number"
+                  step="any"
+                  placeholder="1"
+                  value={voucherQty}
+                  onChange={setVoucherQty}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+                <LabelInput
+                  field="voucherRecipient"
+                  label={isAr ? 'المستلم / المشغل' : 'Bénéficiaire / Demandeur'}
+                  placeholder={isAr ? 'اسم المستلم' : 'Nom du bénéficiaire...'}
+                  value={voucherRecipient}
+                  onChange={setVoucherRecipient}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  required
+                />
+              </div>
             </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <LabelInput
                 field="voucherNotes"
                 label={isAr ? 'سبب التحويل / ملاحظات' : 'Motif / Référence BL Fournisseur'}
@@ -2265,68 +2287,72 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 height={40}
                 corner={12}
               />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelSelect
-                field="voucherOrderId"
-                label={isAr ? 'أمر التصنيع المرتبط (اختياري)' : 'Ordre de Fabrication lié (Optionnel)'}
-                value={voucherOrderId}
-                onChange={setVoucherOrderId}
-                options={[
-                  { value: '', label: isAr ? '-- بدون ربط --' : '-- Aucun --' },
-                  ...orders.map((o) => ({ value: o.id, label: `${o.orderNumber} · ${o.productName}` })),
-                ]}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              {voucherType === 'BonDeReception' && (
-                <LabelInput
-                  field="voucherIncomingUnitCost"
-                  label={isAr ? 'سعر الشراء الجديد (دج)' : 'Prix Réception Unitaire (DZD)'}
-                  type="number"
-                  step="any"
-                  placeholder={String(materials.find((m) => m.id === voucherMaterialId)?.unitCostPmpDzd || 0)}
-                  value={voucherIncomingUnitCost}
-                  onChange={setVoucherIncomingUnitCost}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelSelect
+                  field="voucherOrderId"
+                  label={isAr ? 'أمر التصنيع المرتبط (اختياري)' : 'Ordre de Fabrication lié (Optionnel)'}
+                  value={voucherOrderId}
+                  onChange={setVoucherOrderId}
+                  options={[
+                    { value: '', label: isAr ? '-- بدون ربط --' : '-- Aucun --' },
+                    ...orders.map((o) => ({ value: o.id, label: `${o.orderNumber} · ${o.productName}` })),
+                  ]}
                   width="100%"
                   height={40}
                   corner={12}
                 />
-              )}
-            </div>
-            {lateReceiptPreview && lateReceiptPreview.unitDeltaCentimes !== 0 && (
-              <div
-                data-testid="mfg-late-receipt-cmup-preview"
-                className="p-3 rounded-[var(--r-ctl,12px)] bg-amber-50 dark:bg-amber-950/35 border border-amber-400/50 t-cap space-y-1 text-amber-900 dark:text-amber-200"
-              >
-                <div className="font-semibold flex items-center gap-1.5">
-                  <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
-                  <span>
-                    {isAr ? 'تحديث متوسط التكلفة المرجح CMUP' : 'Recalcul CMUP Réception Tardive'}
-                  </span>
-                </div>
-                <div className="tabular-nums">
-                  PMP: {formatMoney(centimesToDzd(lateReceiptPreview.previousCmupCentimes), businessCurrency)} →{' '}
-                  <strong>{formatMoney(centimesToDzd(lateReceiptPreview.newCmupCentimes), businessCurrency)}</strong>
-                </div>
-                {lateReceiptPreview.affectedOrders.length > 0 && (
-                  <div className="t-small">
-                    {lateReceiptPreview.affectedOrders.length}{' '}
-                    {isAr ? 'أمر تصنيع سيتأثر بالفرق:' : 'OF actif(s) impacté(s):'}{' '}
-                    {lateReceiptPreview.affectedOrders.map((a) => `${a.orderNumber} (${formatMoney(centimesToDzd(a.recalcDeltaCentimes), businessCurrency)})`).join(', ')}
-                  </div>
+                {voucherType === 'BonDeReception' && (
+                  <LabelInput
+                    field="voucherIncomingUnitCost"
+                    label={isAr ? 'سعر الشراء الجديد (دج)' : 'Prix Réception Unitaire (DZD)'}
+                    type="number"
+                    step="any"
+                    placeholder={String(materials.find((m) => m.id === voucherMaterialId)?.unitCostPmpDzd || 0)}
+                    value={voucherIncomingUnitCost}
+                    onChange={setVoucherIncomingUnitCost}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
                 )}
               </div>
-            )}
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button type="button" tone="soft" size={40} onClick={() => setIsVoucherModalOpen(false)}>
-                {isAr ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button type="submit" tone="accent" size={40}>
-                {isAr ? 'إصدار وطباعة السند' : 'Valider & Imprimer le Bon'}
-              </Button>
+              {lateReceiptPreview && lateReceiptPreview.unitDeltaCentimes !== 0 && (
+                <div
+                  data-testid="mfg-late-receipt-cmup-preview"
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3 bg-amber-50 dark:bg-amber-950/35 border border-amber-400/50 t-cap space-y-1 text-amber-900 dark:text-amber-200"
+                >
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <span>
+                      {isAr ? 'تحديث متوسط التكلفة المرجح CMUP' : 'Recalcul CMUP Réception Tardive'}
+                    </span>
+                  </div>
+                  <div className="tabular-nums">
+                    PMP: {formatMoney(centimesToDzd(lateReceiptPreview.previousCmupCentimes), businessCurrency)} →{' '}
+                    <strong>{formatMoney(centimesToDzd(lateReceiptPreview.newCmupCentimes), businessCurrency)}</strong>
+                  </div>
+                  {lateReceiptPreview.affectedOrders.length > 0 && (
+                    <div className="t-small">
+                      {lateReceiptPreview.affectedOrders.length}{' '}
+                      {isAr ? 'أمر تصنيع سيتأثر بالفرق:' : 'OF actif(s) impacté(s):'}{' '}
+                      {lateReceiptPreview.affectedOrders.map((a) => `${a.orderNumber} (${formatMoney(centimesToDzd(a.recalcDeltaCentimes), businessCurrency)})`).join(', ')}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+            <Button type="button" tone="soft" size={40} onClick={() => setIsVoucherModalOpen(false)}>
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="mfg-voucher-form" type="submit" tone="accent" size={40}>
+              {isAr ? 'إصدار وطباعة السند' : 'Valider & Imprimer le Bon'}
+            </Button>
+          </div>
         </div>
       </KineticModalShell>
 
@@ -2339,8 +2365,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         scrimClassName="bg-black/60"
       >
         {retainedPrintableVoucher && (
-          <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible [--sq-stroke:var(--sq-stroke-pop)]"
+          >
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
                   <Printer size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -2376,6 +2407,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 </button>
               </div>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 sm:p-8 print:overflow-visible print:p-0">
             <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 font-sans">
               <div className="flex justify-between items-start border-b border-black/[0.12] pb-4">
                 <div>
@@ -2462,6 +2494,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   <div className="h-10 flex items-center justify-center text-black/75 italic">M. Karim B.</div>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         )}

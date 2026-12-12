@@ -1961,11 +1961,11 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div className="relative flex flex-col items-center">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="relative flex flex-col items-center">
             <button
               type="button"
               onClick={() => setShowPhoneSimulator(false)}
-              className="absolute -top-10 right-0 text-[var(--hero-t)] font-semibold t-small bg-[var(--hero)] hover:opacity-90 px-3 py-2 rounded-full cursor-pointer flex items-center gap-2 transition-colors"
+              className="absolute -top-10 end-0 text-[var(--hero-t)] font-semibold t-small bg-[var(--hero)] hover:opacity-90 px-3 py-2 rounded-full cursor-pointer flex items-center gap-2 transition-colors"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'إغلاق المحاكي' : 'Fermer le Simulateur'}</span>

@@ -19,7 +19,10 @@ import {
   Printer,
   Share2,
   Download,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -193,6 +196,7 @@ export const AgricultureLivestockView: React.FC = () => {
   const [isMilkingModalOpen, setIsMilkingModalOpen] = useState(false);
   const [isAnimalModalOpen, setIsAnimalModalOpen] = useState(false);
   const [animalToEdit, setAnimalToEdit] = useState<AgriLivestock | null>(null);
+  const [showAnimalNotes, setShowAnimalNotes] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [speciesFilter, setSpeciesFilter] = useState<string>('All');
@@ -345,6 +349,7 @@ export const AgricultureLivestockView: React.FC = () => {
     setMilkProduction('25.0');
     setHealthStatus('Healthy');
     setNotes('Vaccination à jour. Bon état corporel.');
+    setShowAnimalNotes(false);
     setIsAnimalModalOpen(true);
   }, []);
 
@@ -361,6 +366,7 @@ export const AgricultureLivestockView: React.FC = () => {
     setMilkProduction(String(a.dailyProductionLiters || a.dailyAvgLiters || '20.0'));
     setHealthStatus(a.healthStatus || (a.isInWithholdingLockout ? 'InTreatment' : 'Healthy'));
     setNotes(a.notes || '');
+    setShowAnimalNotes(resolveInitialDisclosureState(true, [a.notes]));
     setIsAnimalModalOpen(true);
   }, []);
 
@@ -2680,28 +2686,31 @@ export const AgricultureLivestockView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
         >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h2 className="t-card font-semibold text-[var(--ink)]">
-                  {animalToEdit
-                    ? isAr
-                      ? 'تعديل بيانات رأس الماشية'
-                      : 'Modifier Fiche Bovine'
-                    : isAr
-                    ? 'تسجيل رأس ماشية في السجل'
-                    : 'Ajouter un Animal au Cheptel'}
-                </h2>
-                <button
-                  type="button"
-                  aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsAnimalModalOpen(false)}
-                  className="p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><X size={16} strokeWidth={2} aria-hidden="true" /></span>
-                </button>
-              </div>
-            <form onSubmit={handleSaveModal} className="space-y-4">
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
+              {animalToEdit
+                ? isAr
+                  ? 'تعديل بيانات رأس الماشية'
+                  : 'Modifier Fiche Bovine'
+                : isAr
+                ? 'تسجيل رأس ماشية في السجل'
+                : 'Ajouter un Animal au Cheptel'}
+            </h2>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsAnimalModalOpen(false)}
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <form id="agri-livestock-form" onSubmit={handleSaveModal} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="EarTag"
@@ -2754,6 +2763,9 @@ export const AgricultureLivestockView: React.FC = () => {
                   required
                 />
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelSelect
                   field="ReproStatus"
@@ -2816,30 +2828,54 @@ export const AgricultureLivestockView: React.FC = () => {
                   corner={12}
                 />
               </div>
-              <LabelInput
-                field="LivestockNotes"
-                label={isAr ? 'ملاحظات بيطرية وتطعيمات' : 'Observations & Prophylaxie'}
-                value={notes}
-                onChange={setNotes}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
-                <Button
-                  tone="soft"
-                  size={40}
-                  type="button"
-                  onClick={() => setIsAnimalModalOpen(false)}
-                >
-                  {isAr ? 'إلغاء' : 'Annuler'}
-                </Button>
-                <Button tone="accent" size={40} type="submit">
-                  {animalToEdit ? 'Enregistrer' : 'Ajouter Animal'}
-                </Button>
-              </div>
-            </form>
+
+              <button
+                type="button"
+                onClick={() => setShowAnimalNotes((v) => !v)}
+                aria-expanded={showAnimalNotes}
+                className="w-full flex items-center justify-between gap-2 py-2 text-start cursor-pointer group"
+              >
+                <span className="t-cap font-semibold text-[var(--brand-text)] group-hover:underline">
+                  {isAr ? 'ملاحظات بيطرية وتطعيمات (اختياري)' : 'Observations & prophylaxie (optionnel)'}
+                </span>
+                <span className="inline-flex items-center gap-2 t-cap text-[var(--muted)]">
+                  {!showAnimalNotes && (
+                    <span className="truncate max-w-[180px]">
+                      {formatDisclosureSummary([notes.trim()], isAr ? 'غير محدد' : 'Optionnel')}
+                    </span>
+                  )}
+                  {showAnimalNotes ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </span>
+              </button>
+
+              {showAnimalNotes && (
+                <LabelInput
+                  field="LivestockNotes"
+                  label={isAr ? 'ملاحظات بيطرية وتطعيمات' : 'Observations & Prophylaxie'}
+                  value={notes}
+                  onChange={setNotes}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              )}
             </div>
+          </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2.5">
+            <Button
+              tone="soft"
+              size={40}
+              type="button"
+              onClick={() => setIsAnimalModalOpen(false)}
+            >
+              {isAr ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button form="agri-livestock-form" tone="accent" size={40} type="submit">
+              {animalToEdit ? 'Enregistrer' : 'Ajouter Animal'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <AgriMilkingModal

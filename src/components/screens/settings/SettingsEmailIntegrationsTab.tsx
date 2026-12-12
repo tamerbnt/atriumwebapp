@@ -1549,7 +1549,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
         }
         maxWidth="sm"
       >
-        <div className="flex flex-col gap-3">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-3">
           <p className="t-small text-[var(--muted)]">
             {confirmGlobalToggle
               ? L(
@@ -1571,7 +1571,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setConfirmGlobalToggle(null)}
@@ -1598,7 +1598,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
         title={L('Disconnect Brevo email?', 'Déconnecter Brevo ?', 'فصل بريد Brevo؟')}
         maxWidth="sm"
       >
-        <div className="flex flex-col gap-3">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-3">
           <p className="t-small text-[var(--muted)]">
             {L(
               'Disconnecting permanently deletes your encrypted API key from Supabase Vault and stops email sending for:',
@@ -1614,7 +1614,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setConfirmDisconnectConn(null)}

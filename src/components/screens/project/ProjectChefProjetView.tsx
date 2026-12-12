@@ -2577,7 +2577,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       type="file"
                       accept="image/jpeg,image/png,image/webp,application/pdf"
                       onChange={handlePurchaseReceiptChange}
-                      className="block w-full t-cap text-[var(--ink)] file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[var(--chip)] file:font-semibold file:cursor-pointer"
+                      className="block w-full t-cap text-[var(--ink)] file:me-3 file:py-2 file:px-3 file:border-0 file:bg-[var(--chip)] file:font-semibold file:cursor-pointer"
                     />
                     {!purchaseReceiptFile && !businessConfig?.fiscalProfile?.nif && (
                       <p className="t-cap text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
@@ -3087,27 +3087,28 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       {/* Print Cart Drawer */}
       {isCartOpen && (
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md bg-[var(--atr-pop)] h-full p-6 flex flex-col justify-between shadow-2xl border-l border-[var(--atr-divider)]">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  {isAr ? 'أمر طلب الطباعة' : isEn ? 'Print Order Cart' : 'Bon de Commande Impression'}
-                </h3>
-                <button
-                  type="button"
-                  aria-label="Fermer"
-                  onClick={() => setIsCartOpen(false)}
-                  data-sq="ctl-sm"
-                  className="p-1 hover:bg-[var(--hover)] cursor-pointer"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </div>
+          <div className="w-full max-w-md bg-[var(--atr-pop)] h-full flex flex-col overflow-hidden shadow-2xl border-s border-[var(--atr-divider)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                {isAr ? 'أمر طلب الطباعة' : isEn ? 'Print Order Cart' : 'Bon de Commande Impression'}
+              </h3>
+              <button
+                type="button"
+                aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+                onClick={() => setIsCartOpen(false)}
+                data-sq="ctl-sm"
+                className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer shrink-0"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
               <div className="space-y-1">
                 <span className="t-cap text-[var(--muted)]">
                   {isAr ? 'الحملة المرتبطة:' : isEn ? 'Campaign:' : 'Campagne Associée :'}
@@ -3116,7 +3117,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   {selectedProject?.title}
                 </div>
               </div>
-              <div className="space-y-2 overflow-y-auto max-h-[50vh] pr-1">
+              <div className="space-y-2 pe-1">
                 {cartItems.length === 0 ? (
                   <KineticEmptyStateMotion motionKey={`chef-cart-empty-${language}`}>
                     <EmptyState
@@ -3171,7 +3172,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           type="button"
                           aria-label="Supprimer"
                           onClick={() => handleRemoveFromCart(ci.item.id)}
-                          className="p-1 text-red-500 hover:text-red-700 ml-1 cursor-pointer"
+                          className="p-1 text-red-500 hover:text-red-700 ms-1 cursor-pointer"
                         >
                           <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                         </button>
@@ -3181,7 +3182,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 )}
               </div>
             </div>
-            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+            <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3 shrink-0">
               <div className="flex justify-between items-center t-label font-semibold">
                 <span>{isAr ? 'الإجمالي التقديري:' : 'Total Estimé HT :'}</span>
                 <span className="tabular-nums t-body text-[var(--brand-text)]">
@@ -3214,38 +3215,41 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+            <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><MessageSquare size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               {isAr ? 'طلب تعديل على BAT' : 'Demande de Correction BAT'}
             </h3>
             <button
               type="button"
-              aria-label="Fermer"
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
               onClick={() => setIsCorrectionModalOpen(false)}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[var(--hover)] cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer shrink-0"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <LabelTextarea
-            field="CorrectionNote"
-            label={isAr ? 'تفاصيل التعديل المطلوب' : 'Modifications requises'}
-            rows={4}
-            value={correctionNote}
-            onChange={setCorrectionNote}
-            placeholder={
-              isAr
-                ? 'اذكر التعديلات المطلوبة...'
-                : 'Indiquez les modifications requises (ex: logo client flou, fond perdu insuffisant, coquille texte)...'
-            }
-          />
-          <div className="flex justify-end gap-2">
+          <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            <LabelTextarea
+              field="CorrectionNote"
+              label={isAr ? 'تفاصيل التعديل المطلوب' : 'Modifications requises'}
+              rows={4}
+              value={correctionNote}
+              onChange={setCorrectionNote}
+              placeholder={
+                isAr
+                  ? 'اذكر التعديلات المطلوبة...'
+                  : 'Indiquez les modifications requises (ex: logo client flou, fond perdu insuffisant, coquille texte)...'
+              }
+            />
+          </div>
+          <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end gap-2 shrink-0">
             <AtriumButton
               type="button"
               variant="ghost"
@@ -3271,46 +3275,49 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       >
         {retainedReceiptUrl && (
           <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'وصل الشراء الميداني' : "Justificatif d'Achat Terrain"}
               </h3>
               <button
                 type="button"
-                aria-label="Fermer"
+                aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                 onClick={() => setSelectedReceiptUrl(null)}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[var(--hover)] cursor-pointer"
+                className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer shrink-0"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <img
-              src={retainedReceiptUrl}
-              alt="Justificatif"
-              width={512}
-              height={288}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              data-sq="ctl"
-              data-sq-border="none"
-              className="w-full h-72 object-cover"
-            />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedReceiptUrl(null)}
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              <img
+                src={retainedReceiptUrl}
+                alt="Justificatif"
+                width={512}
+                height={288}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
                 data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                data-sq-border="none"
+                className="w-full h-72 object-cover"
+              />
+            </div>
+            <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex justify-end shrink-0">
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectedReceiptUrl(null)}
               >
                 {isAr ? 'إغلاق' : 'Fermer'}
-              </button>
+              </AtriumButton>
             </div>
           </div>
         )}

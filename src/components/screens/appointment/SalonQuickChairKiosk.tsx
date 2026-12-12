@@ -1286,114 +1286,119 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
               <div
                 data-sq="panel"
                 data-sq-border="solid"
-                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+                dir={isRtl ? 'rtl' : 'ltr'}
+                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
               >
-                <h3 className="t-card font-semibold text-[var(--ink)]">
-                  {isRtl ? 'تحصيل فاتورة الصالون' : 'Encaissement Express Salon'}
-                </h3>
-                <div
-                  data-sq="card"
-                  data-sq-border="none"
-                  className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
-                >
-                  <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
-                    <span>{retainedCheckoutStation.clientName}</span>
-                    <span className="text-[var(--muted)]">{retainedCheckoutStation.serviceName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>{isRtl ? 'سعر الخدمة' : 'Prestation'}</span>
-                    <span className="tabular-nums font-semibold">
-                      {formatMoney(grossPrice, businessCurrency)}
-                    </span>
-                  </div>
-                  {chairPromoDiscountDzd > 0 && (
-                    <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
-                      <span>{isRtl ? 'تخفيض العرض' : language === 'en' ? 'Promotion' : 'Remise Promotion'}</span>
-                      <span>-{formatMoney(chairPromoDiscountDzd, businessCurrency)}</span>
-                    </div>
-                  )}
-                  {checkoutRewardsDraft.totalDiscountDzd > 0 && (
-                    <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
-                      <span>{isRtl ? 'خصم المكافآت / الرصيد' : 'Déduction Fidélité / Avoir'}</span>
-                      <span>-{formatMoney(checkoutRewardsDraft.totalDiscountDzd, businessCurrency)}</span>
-                    </div>
-                  )}
-                  {paymentMethod === 'cash' && netAfterRewards > 0 && (
-                    <div className="flex justify-between text-amber-600 font-medium">
-                      <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                      <span>+{formatMoney(timbreAmt, businessCurrency)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
-                    <span>{isRtl ? 'الإجمالي' : 'Total Net'}</span>
-                    <span className="text-[var(--brand-text)] tabular-nums">
-                      {formatMoney(netAfterRewards + timbreAmt, businessCurrency)}
-                    </span>
-                  </div>
+                <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
+                  <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+                    {isRtl ? 'تحصيل فاتورة الصالون' : 'Encaissement Express Salon'}
+                  </h3>
                 </div>
-
-                <CheckoutPromotionsWidget
-                  branchId={currentBranch?.id}
-                  partyId={matchedParty?.id}
-                  customerName={retainedCheckoutStation.clientName}
-                  subtotalHtDzd={grossPrice}
-                  tvaRate={chairPromoTvaRate}
-                  itemIds={chairMatchedServiceIds}
-                  manualCode={checkoutPromoCode}
-                  onManualCodeChange={setCheckoutPromoCode}
-                  evaluation={chairPromoEval}
-                  compact
-                />
-
-                <CheckoutRewardsWidget
-                  partyId={matchedParty?.id}
-                  phone={retainedCheckoutStation.clientPhone}
-                  grossPayableDzd={grossAfterPromo}
-                  value={checkoutRewardsDraft}
-                  onChange={setCheckoutRewardsDraft}
-                  compact
-                />
-
-                {matchedParty && walletDzd > 0 && (
-                  <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tabular-nums">
-                    <span>{isRtl ? 'رصيد Avoir متاح' : 'Solde Avoir disponible'}</span>
-                    <span>{formatMoney(walletDzd, businessCurrency)}</span>
+                <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                  <div
+                    data-sq="card"
+                    data-sq-border="none"
+                    className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
+                  >
+                    <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
+                      <span>{retainedCheckoutStation.clientName}</span>
+                      <span className="text-[var(--muted)]">{retainedCheckoutStation.serviceName}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>{isRtl ? 'سعر الخدمة' : 'Prestation'}</span>
+                      <span className="tabular-nums font-semibold">
+                        {formatMoney(grossPrice, businessCurrency)}
+                      </span>
+                    </div>
+                    {chairPromoDiscountDzd > 0 && (
+                      <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
+                        <span>{isRtl ? 'تخفيض العرض' : language === 'en' ? 'Promotion' : 'Remise Promotion'}</span>
+                        <span>-{formatMoney(chairPromoDiscountDzd, businessCurrency)}</span>
+                      </div>
+                    )}
+                    {checkoutRewardsDraft.totalDiscountDzd > 0 && (
+                      <div className="flex justify-between text-[var(--ok-fg)] font-medium tabular-nums">
+                        <span>{isRtl ? 'خصم المكافآت / الرصيد' : 'Déduction Fidélité / Avoir'}</span>
+                        <span>-{formatMoney(checkoutRewardsDraft.totalDiscountDzd, businessCurrency)}</span>
+                      </div>
+                    )}
+                    {paymentMethod === 'cash' && netAfterRewards > 0 && (
+                      <div className="flex justify-between text-amber-600 font-medium tabular-nums">
+                        <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
+                        <span>+{formatMoney(timbreAmt, businessCurrency)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
+                      <span>{isRtl ? 'الإجمالي' : 'Total Net'}</span>
+                      <span className="text-[var(--brand-text)] tabular-nums">
+                        {formatMoney(netAfterRewards + timbreAmt, businessCurrency)}
+                      </span>
+                    </div>
                   </div>
-                )}
-                <LiveSegmentedControl
-                  size="md"
-                  fullWidth
-                  value={paymentMethod}
-                  onChange={setPaymentMethod}
-                  options={[
-                    { value: 'cash', label: 'Espèces' },
-                    { value: 'baridimob', label: 'BaridiMob' },
-                    { value: 'cib', label: 'CIB' },
-                    ...(matchedParty && walletDzd > 0
-                      ? [{ value: 'wallet', label: isRtl ? 'رصيد Avoir' : 'Avoir' }]
-                      : []),
-                  ]}
-                />
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <Button
-                type="button"
-                tone="soft"
-                size={40}
-                onClick={() => setCheckoutModalStationKey(null)}
-              >
-                {isRtl ? 'إلغاء' : 'Annuler'}
-              </Button>
-              <Button
-                type="button"
-                tone="accent"
-                size={40}
-                disabled={isCheckingOut}
-                onClick={() => void handleConfirmCheckout()}
-              >
-                {isRtl ? 'تأكيد' : 'Valider'}
-              </Button>
-            </div>
-          </div>
+
+                  <CheckoutPromotionsWidget
+                    branchId={currentBranch?.id}
+                    partyId={matchedParty?.id}
+                    customerName={retainedCheckoutStation.clientName}
+                    subtotalHtDzd={grossPrice}
+                    tvaRate={chairPromoTvaRate}
+                    itemIds={chairMatchedServiceIds}
+                    manualCode={checkoutPromoCode}
+                    onManualCodeChange={setCheckoutPromoCode}
+                    evaluation={chairPromoEval}
+                    compact
+                  />
+
+                  <CheckoutRewardsWidget
+                    partyId={matchedParty?.id}
+                    phone={retainedCheckoutStation.clientPhone}
+                    grossPayableDzd={grossAfterPromo}
+                    value={checkoutRewardsDraft}
+                    onChange={setCheckoutRewardsDraft}
+                    compact
+                  />
+
+                  {matchedParty && walletDzd > 0 && (
+                    <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tabular-nums">
+                      <span>{isRtl ? 'رصيد Avoir متاح' : 'Solde Avoir disponible'}</span>
+                      <span>{formatMoney(walletDzd, businessCurrency)}</span>
+                    </div>
+                  )}
+                  <LiveSegmentedControl
+                    size="md"
+                    fullWidth
+                    value={paymentMethod}
+                    onChange={setPaymentMethod}
+                    options={[
+                      { value: 'cash', label: 'Espèces' },
+                      { value: 'baridimob', label: 'BaridiMob' },
+                      { value: 'cib', label: 'CIB' },
+                      ...(matchedParty && walletDzd > 0
+                        ? [{ value: 'wallet', label: isRtl ? 'رصيد Avoir' : 'Avoir' }]
+                        : []),
+                    ]}
+                  />
+                </div>
+                <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size={40}
+                    onClick={() => setCheckoutModalStationKey(null)}
+                  >
+                    {isRtl ? 'إلغاء' : 'Annuler'}
+                  </Button>
+                  <Button
+                    type="button"
+                    tone="accent"
+                    size={40}
+                    disabled={isCheckingOut}
+                    onClick={() => void handleConfirmCheckout()}
+                  >
+                    {isRtl ? 'تأكيد' : 'Valider'}
+                  </Button>
+                </div>
+              </div>
           );
         })()}
       </KineticModalShell>
@@ -1408,109 +1413,111 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[92vh] overflow-y-auto"
+          dir={isRtl ? 'rtl' : 'ltr'}
+          className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
         >
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="t-card font-semibold text-[var(--ink)]">
-                  {isRtl ? 'تسكين زبون' : 'Installer un Client au Fauteuil'}
-                </h3>
-                <button
-                  type="button"
-                  aria-label={isRtl ? 'إغلاق' : 'Fermer'}
-                  onClick={() => setIsAddClientModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] cursor-pointer hover:bg-[var(--hover)] transition-colors"
-                >
-                  ✕
-                </button>
+          <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+            <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+              {isRtl ? 'تسكين زبون' : 'Installer un Client au Fauteuil'}
+            </h3>
+            <button
+              type="button"
+              aria-label={isRtl ? 'إغلاق' : 'Fermer'}
+              onClick={() => setIsAddClientModalOpen(false)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] cursor-pointer hover:bg-[var(--hover)] transition-colors"
+            >
+              ✕
+            </button>
+          </div>
+          <form id="salon-kiosk-add-client-form" onSubmit={handleAddNewClientToStation} noValidate className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+            {addClientError && (
+              <div role="alert" data-testid="salon-add-client-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+                {addClientError}
               </div>
-              <form onSubmit={handleAddNewClientToStation} noValidate className="space-y-4">
-                {addClientError && (
-                  <div role="alert" data-testid="salon-add-client-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
-                    {addClientError}
-                  </div>
-                )}
-                <LabelSelect
-                  field="targetStationId"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isRtl ? 'محطة العمل' : 'Poste'}
-                  value={targetStationId}
-                  onChange={setTargetStationId}
-                  options={workstationsList.map((ws) => ({
-                    value: ws.id,
-                    label: ws.name,
-                  }))}
-                />
-                <LabelInput
-                  field="newClientName"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isRtl ? 'اسم الزبون' : 'Nom du client'}
-                  required
-                  value={newClientName}
-                  onChange={(val) => {
-                    setNewClientName(val);
-                    if (newClientPartyId) setNewClientPartyId(undefined);
-                  }}
-                  placeholder="Ex: Karim Mansouri"
-                />
-                <LabelInput
-                  field="newClientPhone"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isRtl ? 'رقم الهاتف' : 'Téléphone'}
-                  value={newClientPhone}
-                  onChange={setNewClientPhone}
-                  placeholder="0550 12 34 56"
-                />
-                <LabelSelect
-                  field="selectedServiceId"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isRtl ? 'الخدمة' : 'Prestation'}
-                  value={selectedServiceId}
-                  onChange={setSelectedServiceId}
-                  options={servicesCatalog.map((s) => ({
-                    value: s.id,
-                    label: `${s.name} — ${formatMoney(s.price, businessCurrency)}`,
-                  }))}
-                />
-                <LabelSelect
-                  field="selectedStylistId"
-                  width="100%"
-                  height={40}
-                  corner={12}
-                  label={isRtl ? 'المصففة' : 'Styliste'}
-                  value={selectedStylistId}
-                  onChange={setSelectedStylistId}
-                  options={staff.map((st) => ({
-                    value: st.id,
-                    label: st.fullName,
-                  }))}
-                />
-                <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size={40}
-                    onClick={() => setIsAddClientModalOpen(false)}
-                  >
-                    {isRtl ? 'إلغاء' : 'Annuler'}
-                  </Button>
-                  <Button
-                    type="submit"
-                    tone="accent"
-                    size={40}
-                  >
-                    {isRtl ? 'تسكين' : 'Installer'}
-                  </Button>
-                </div>
-              </form>
-            </div>
+            )}
+            <LabelSelect
+              field="targetStationId"
+              width="100%"
+              height={40}
+              corner={12}
+              label={isRtl ? 'محطة العمل' : 'Poste'}
+              value={targetStationId}
+              onChange={setTargetStationId}
+              options={workstationsList.map((ws) => ({
+                value: ws.id,
+                label: ws.name,
+              }))}
+            />
+            <LabelInput
+              field="newClientName"
+              width="100%"
+              height={40}
+              corner={12}
+              label={isRtl ? 'اسم الزبون' : 'Nom du client'}
+              required
+              value={newClientName}
+              onChange={(val) => {
+                setNewClientName(val);
+                if (newClientPartyId) setNewClientPartyId(undefined);
+              }}
+              placeholder="Ex: Karim Mansouri"
+            />
+            <LabelInput
+              field="newClientPhone"
+              width="100%"
+              height={40}
+              corner={12}
+              label={isRtl ? 'رقم الهاتف' : 'Téléphone'}
+              value={newClientPhone}
+              onChange={setNewClientPhone}
+              placeholder="0550 12 34 56"
+            />
+            <LabelSelect
+              field="selectedServiceId"
+              width="100%"
+              height={40}
+              corner={12}
+              label={isRtl ? 'الخدمة' : 'Prestation'}
+              value={selectedServiceId}
+              onChange={setSelectedServiceId}
+              options={servicesCatalog.map((s) => ({
+                value: s.id,
+                label: `${s.name} — ${formatMoney(s.price, businessCurrency)}`,
+              }))}
+            />
+            <LabelSelect
+              field="selectedStylistId"
+              width="100%"
+              height={40}
+              corner={12}
+              label={isRtl ? 'المصففة' : 'Styliste'}
+              value={selectedStylistId}
+              onChange={setSelectedStylistId}
+              options={staff.map((st) => ({
+                value: st.id,
+                label: st.fullName,
+              }))}
+            />
+          </form>
+          <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => setIsAddClientModalOpen(false)}
+            >
+              {isRtl ? 'إلغاء' : 'Annuler'}
+            </Button>
+            <Button
+              type="submit"
+              form="salon-kiosk-add-client-form"
+              tone="accent"
+              size={40}
+            >
+              {isRtl ? 'تسكين' : 'Installer'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <PrintSheetModal

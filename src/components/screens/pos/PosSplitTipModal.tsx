@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Banknote,
   CheckCircle2,
+  ChevronDown,
   Coins,
   CreditCard,
   LockOpen,
@@ -23,6 +24,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import {
   CheckoutRewardsWidget,
   EMPTY_CHECKOUT_REWARDS_DRAFT,
@@ -139,13 +141,17 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
   const [promoManualCode, setPromoManualCode] = useState<string>('');
+  const [showTipAndPromos, setShowTipAndPromos] = useState<boolean>(false);
+  const [showStaffAndNotes, setShowStaffAndNotes] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setCustomerPhone(initialCustomerPhone);
     setPromoManualCode('');
-  }, [isOpen, initialCustomerPhone]);
+    setShowTipAndPromos(alreadyAppliedPromoSummary.length > 0);
+    setShowStaffAndNotes(Boolean(initialCustomerPhone));
+  }, [isOpen, initialCustomerPhone, alreadyAppliedPromoSummary.length]);
 
   const effectiveDeliveryFee = orderChannel === 'delivery' ? Math.max(0, deliveryFee || 0) : 0;
   const hasAlreadyAppliedPromos = alreadyAppliedPromoSummary.length > 0;
@@ -351,90 +357,154 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
           </div>
         )}
 
-        {/* Tip selector */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
-            <span>{L('Tip / Gratuity (Optional)', 'Pourboire (Optionnel)', 'الإكرامية (اختياري)')}</span>
-            <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
-              {tipInput > 0 ? `+${formatMoney(tipInput)}` : formatMoney(0)}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {[0, 100, 200, 500].map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                onClick={() => setTipInput(amt)}
-                data-sq="ctl-sm"
-                data-sq-border="solid"
-                className={`px-3 py-1.5 t-small font-semibold tabular-nums cursor-pointer ${
-                  tipInput === amt
-                    ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
-                    : 'bg-[var(--card)] text-[var(--ink)]'
-                }`}
-              >
-                {amt === 0 ? L('No Tip', 'Sans', 'بدون') : `+${amt} DA`}
-              </button>
-            ))}
-            <input
-              type="number"
-              min="0"
-              aria-label={L('Custom tip amount', 'Montant pourboire personnalisé', 'مبلغ الإكرامية')}
-              value={tipInput || ''}
-              onChange={(e) => setTipInput(Math.max(0, parseFloat(e.target.value) || 0))}
-              placeholder={L('Custom DA', 'Autre DA', 'مبلغ آخر')}
-              className="w-24 h-8 px-2.5 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
-            />
-          </div>
-        </div>
-
-        {hasAlreadyAppliedPromos ? (
-          <div className="p-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-1">
-            <div className="t-cap font-semibold text-[var(--ink)]">
-              {L('Applied Ticket Promotions', 'Promotions appliquées au ticket', 'العروض المطبقة على التذكرة')}
-            </div>
-            {alreadyAppliedPromoSummary.map((line, i) => (
-              <div key={i} className="t-cap text-[var(--ok-fg)] tabular-nums">
-                {line}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <CheckoutPromotionsWidget
-            branchId={branchId}
-            partyId={customerPartyId}
-            customerName={customerName}
-            subtotalHtDzd={modalPromoHtBase}
-            tvaRate={tvaRate}
-            itemIds={itemIds}
-            manualCode={promoManualCode}
-            onManualCodeChange={setPromoManualCode}
-            evaluation={modalPromoEval}
-            compact
-          />
-        )}
-
-        <CheckoutRewardsWidget
-          partyId={customerPartyId}
-          phone={customerPhone || initialCustomerPhone}
-          grossPayableDzd={grossPayableBeforeRewards}
-          value={rewardsDraft}
-          onChange={setRewardsDraft}
-          compact
-        />
-
-        {/* Payable summary */}
+        {/* Focal Payable Summary */}
         <div
-          data-sq="card"
-          data-sq-border="none"
-          className="p-3 bg-[var(--chip)] flex items-center justify-between tabular-nums"
+          data-sq="panel"
+          data-sq-border="solid"
+          className="p-4 bg-[var(--pod)] flex items-center justify-between gap-3 tabular-nums"
         >
-          <span className="t-small font-semibold text-[var(--ink)]/80">
-            {L('Total Payable (incl. Tip/Fee)', 'Total à encaisser (TTC + Pourboire)', 'المبلغ المستحق للدفع')}
-          </span>
-          <span className="t-pod font-semibold text-[var(--brand-text)]">
+          <div className="min-w-0">
+            <div className="t-cap font-medium text-[var(--muted)]">
+              {L('Total Payable (incl. Tip/Fee)', 'Total à encaisser (TTC + Pourboire)', 'المبلغ المستحق للدفع')}
+            </div>
+            {(tipInput > 0 || effectiveDeliveryFee > 0 || modalPromoTtcDzd > 0 || rewardsDraft.totalDiscountDzd > 0) && (
+              <div className="t-cap text-[var(--muted)] truncate mt-0.5">
+                {[
+                  tipInput > 0 ? `+${formatMoney(tipInput)} ${L('tip', 'pourboire', 'إكرامية')}` : '',
+                  effectiveDeliveryFee > 0 ? `+${formatMoney(effectiveDeliveryFee)} ${L('delivery', 'livr.', 'توصيل')}` : '',
+                  modalPromoTtcDzd + rewardsDraft.totalDiscountDzd > 0
+                    ? `-${formatMoney(modalPromoTtcDzd + rewardsDraft.totalDiscountDzd)} ${L('discounts', 'remises', 'خصم')}`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+          </div>
+          <span className="t-kpi-m font-semibold text-[var(--brand-text)] shrink-0">
             {formatMoney(payableDzd)}
           </span>
+        </div>
+
+        {/* Tip, Promotions & Loyalty Disclosure */}
+        <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+          <button
+            type="button"
+            aria-expanded={showTipAndPromos}
+            onClick={() => setShowTipAndPromos((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+          >
+            <div className="min-w-0">
+              <div className="t-small font-semibold text-[var(--ink)]">
+                {L('Tip, Promotions & Loyalty', 'Pourboire, promotions & fidélité', 'الإكرامية والعروض والولاء')}
+              </div>
+              {!showTipAndPromos && (
+                <div className="t-cap text-[var(--muted)] truncate tabular-nums">
+                  {formatDisclosureSummary(
+                    [
+                      { label: L('Tip', 'Pourboire', 'إكرامية'), value: tipInput > 0 ? `+${formatMoney(tipInput)}` : undefined },
+                      {
+                        label: L('Promos', 'Promos', 'عروض'),
+                        value:
+                          hasAlreadyAppliedPromos
+                            ? `${alreadyAppliedPromoSummary.length}`
+                            : modalPromoTtcDzd > 0
+                            ? `-${formatMoney(modalPromoTtcDzd)}`
+                            : undefined,
+                      },
+                      {
+                        label: L('Loyalty', 'Fidélité', 'ولاء'),
+                        value: rewardsDraft.totalDiscountDzd > 0 ? `-${formatMoney(rewardsDraft.totalDiscountDzd)}` : undefined,
+                      },
+                    ],
+                    L('Optional · Add tip or apply promo/points', 'Optionnel · Pourboire, code promo ou points', 'اختياري · إكرامية أو خصم ولاء')
+                  )}
+                </div>
+              )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--muted)] transition-transform ${showTipAndPromos ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {showTipAndPromos && (
+            <div className="space-y-3 pt-1">
+              {/* Tip selector */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
+                  <span>{L('Tip / Gratuity (Optional)', 'Pourboire (Optionnel)', 'الإكرامية (اختياري)')}</span>
+                  <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {tipInput > 0 ? `+${formatMoney(tipInput)}` : formatMoney(0)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[0, 100, 200, 500].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setTipInput(amt)}
+                      data-sq="ctl-sm"
+                      data-sq-border="solid"
+                      className={`px-3 py-1.5 t-small font-semibold tabular-nums cursor-pointer ${
+                        tipInput === amt
+                          ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
+                          : 'bg-[var(--card)] text-[var(--ink)]'
+                      }`}
+                    >
+                      {amt === 0 ? L('No Tip', 'Sans', 'بدون') : `+${amt} DA`}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min="0"
+                    aria-label={L('Custom tip amount', 'Montant pourboire personnalisé', 'مبلغ الإكرامية')}
+                    value={tipInput || ''}
+                    onChange={(e) => setTipInput(Math.max(0, parseFloat(e.target.value) || 0))}
+                    placeholder={L('Custom DA', 'Autre DA', 'مبلغ آخر')}
+                    className="w-24 h-8 px-2.5 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
+                  />
+                </div>
+              </div>
+
+              {hasAlreadyAppliedPromos ? (
+                <div className="p-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-1">
+                  <div className="t-cap font-semibold text-[var(--ink)]">
+                    {L('Applied Ticket Promotions', 'Promotions appliquées au ticket', 'العروض المطبقة على التذكرة')}
+                  </div>
+                  {alreadyAppliedPromoSummary.map((line, i) => (
+                    <div key={i} className="t-cap text-[var(--ok-fg)] tabular-nums">
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <CheckoutPromotionsWidget
+                  branchId={branchId}
+                  partyId={customerPartyId}
+                  customerName={customerName}
+                  subtotalHtDzd={modalPromoHtBase}
+                  tvaRate={tvaRate}
+                  itemIds={itemIds}
+                  manualCode={promoManualCode}
+                  onManualCodeChange={setPromoManualCode}
+                  evaluation={modalPromoEval}
+                  compact
+                />
+              )}
+
+              <CheckoutRewardsWidget
+                partyId={customerPartyId}
+                phone={customerPhone || initialCustomerPhone}
+                grossPayableDzd={grossPayableBeforeRewards}
+                value={rewardsDraft}
+                onChange={setRewardsDraft}
+                compact
+              />
+            </div>
+          )}
         </div>
 
         {/* Single vs Split Bill */}
@@ -667,40 +737,77 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--atr-divider)]">
-          <LabelSelect
-            field="CashierSplit"
-            label={t('shop_field_cashier')}
-            value={cashierName}
-            onChange={setCashierName}
-            options={staff.map((s) => ({ value: s.fullName, label: `${s.fullName} (${s.role})` }))}
-            height={38}
-            corner={12}
-          />
-          <LabelInput
-            field="CustPhoneSplit"
-            label={t('shop_field_phone_optional')}
-            type="tel"
-            value={customerPhone}
-            onChange={setCustomerPhone}
-            placeholder="+213 550..."
-            width="100%"
-            height={38}
-            corner={12}
-          />
-        </div>
-        <LabelInput
-          field="NotesSplit"
-          label={t('shop_field_notes_optional')}
-          value={notes}
-          onChange={setNotes}
-          placeholder="Ref BaridiMob / Note"
-          width="100%"
-          height={38}
-          corner={12}
-        />
+        <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+          <button
+            type="button"
+            aria-expanded={showStaffAndNotes}
+            onClick={() => setShowStaffAndNotes((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+          >
+            <div className="min-w-0">
+              <div className="t-small font-semibold text-[var(--ink)]">
+                {L('Cashier, Phone & Receipt Notes', 'Caissier, téléphone & note', 'أمين الصندوق والهاتف والملاحظات')}
+              </div>
+              {!showStaffAndNotes && (
+                <div className="t-cap text-[var(--muted)] truncate">
+                  {formatDisclosureSummary(
+                    [
+                      { label: L('Cashier', 'Caissier', 'أمين الصندوق'), value: cashierName },
+                      { label: L('Phone', 'Tél.', 'الهاتف'), value: customerPhone.trim() || undefined },
+                      { label: L('Note', 'Note', 'ملاحظة'), value: notes.trim() || undefined },
+                    ],
+                    L('Optional', 'Optionnel', 'اختياري')
+                  )}
+                </div>
+              )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--muted)] transition-transform ${showStaffAndNotes ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+          {showStaffAndNotes && (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelSelect
+                  field="CashierSplit"
+                  label={t('shop_field_cashier')}
+                  value={cashierName}
+                  onChange={setCashierName}
+                  options={staff.map((s) => ({ value: s.fullName, label: `${s.fullName} (${s.role})` }))}
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  field="CustPhoneSplit"
+                  label={t('shop_field_phone_optional')}
+                  type="tel"
+                  value={customerPhone}
+                  onChange={setCustomerPhone}
+                  placeholder="+213 550..."
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+              <LabelInput
+                field="NotesSplit"
+                label={t('shop_field_notes_optional')}
+                value={notes}
+                onChange={setNotes}
+                placeholder="Ref BaridiMob / Note"
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
           <Button type="button" tone="soft" size={40} onClick={onClose}>
             {t('action_cancel')}
           </Button>

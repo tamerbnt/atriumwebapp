@@ -306,6 +306,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
         scrimClassName="bg-black/60"
       >
         <div
+          dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
           className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden"

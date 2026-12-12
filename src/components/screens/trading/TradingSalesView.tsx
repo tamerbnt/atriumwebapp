@@ -1667,7 +1667,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         scrimClassName="bg-black/60"
       >
         {partialSourceDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+          <div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -1697,14 +1697,14 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                 }
               />
               <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
-                <table className="w-full text-left t-cap">
+                <table className="w-full text-start t-cap">
                   <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                     <tr>
                       <th className="py-2 px-3">Article</th>
-                      <th className="py-2 px-2 text-right">Total</th>
-                      <th className="py-2 px-2 text-right">Déjà conv.</th>
-                      <th className="py-2 px-2 text-right">Reliquat</th>
-                      <th className="py-2 px-3 text-right w-28">Qté à convertir</th>
+                      <th className="py-2 px-2 text-end">Total</th>
+                      <th className="py-2 px-2 text-end">Déjà conv.</th>
+                      <th className="py-2 px-2 text-end">Reliquat</th>
+                      <th className="py-2 px-3 text-end w-28">Qté à convertir</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
@@ -1714,9 +1714,9 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                     }).map((row) => (
                       <tr key={row.item.id}>
                         <td className="py-2 px-3 font-medium text-[var(--ink)]">{row.item.description}</td>
-                        <td className="py-2 px-2 text-right">{row.item.quantity}</td>
-                        <td className="py-2 px-2 text-right text-[var(--muted)]">{row.alreadyConvertedQty}</td>
-                        <td className="py-2 px-2 text-right font-semibold text-blue-600 dark:text-blue-400">{row.remainingQty}</td>
+                        <td className="py-2 px-2 text-end">{row.item.quantity}</td>
+                        <td className="py-2 px-2 text-end text-[var(--muted)]">{row.alreadyConvertedQty}</td>
+                        <td className="py-2 px-2 text-end font-semibold text-blue-600 dark:text-blue-400">{row.remainingQty}</td>
                         <td className="py-2 px-3">
                           <input
                             type="number"
@@ -1730,7 +1730,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                                 [row.item.id]: Math.max(0, parseFloat(e.target.value) || 0),
                               }))
                             }
-                            className="w-full h-8 rounded-[var(--r-check,6px)] bg-[var(--panel)] px-2 text-right tabular-nums text-[var(--ink)]"
+                            className="w-full h-8 rounded-[var(--r-check,6px)] bg-[var(--panel)] px-2 text-end tabular-nums text-[var(--ink)]"
                           />
                         </td>
                       </tr>
@@ -1759,7 +1759,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+        <div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">Nouvelle Tournée de Livraison</h2>
             <button type="button" aria-label="Fermer" onClick={() => setNewRoundOpen(false)} className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
@@ -1873,7 +1873,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         scrimClassName="bg-black/60"
       >
         {reconcilingRound && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+          <div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 Rapprochement Tournée · {reconcilingRound.roundNumber}
@@ -1951,7 +1951,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                       <span className="text-[var(--muted)] block">Total Encaissé</span>
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(summary.totalCollectedDzd, businessCurrency)}</span>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <span className="text-[var(--muted)] block">Écart</span>
                       <span className={`font-semibold ${summary.varianceDzd < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                         {formatMoney(summary.varianceDzd, businessCurrency)}

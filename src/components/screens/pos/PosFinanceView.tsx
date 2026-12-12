@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import {
   Wallet,
   Banknote,
+  ChevronDown,
   CreditCard,
   Coins,
   Printer,
@@ -12,6 +13,9 @@ import {
   AlertTriangle,
   ShieldCheck,
 } from 'lucide-react';
+import {
+  formatDisclosureSummary,
+} from '../../../utils/modalDisclosure';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
@@ -222,6 +226,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
   const [expAmount, setExpAmount] = useState<string>('');
   const [expMethod, setExpMethod] = useState<'Cash' | 'Card' | 'BaridiMob'>('Cash');
   const [expNotes, setExpNotes] = useState('');
+  const [showExpNotes, setShowExpNotes] = useState(false);
 
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedExpenseIds, setPinnedExpenseIds] = useState<Set<string>>(() => new Set<string>());
@@ -1234,76 +1239,110 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
         onClose={() => setIsExpenseModalOpen(false)}
         title={isAr ? 'تسجيل سحب نقدي من الصندوق' : isEn ? 'Record Petty Cash Expense' : 'Enregistrer une Sortie de Caisse'}
       >
-        <form onSubmit={handleAddExpense} noValidate className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+        <form onSubmit={handleAddExpense} noValidate className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
           {expenseFormError && (
             <div role="alert" data-testid="pos-expense-form-error" className="p-2.5 rounded-[var(--r-ctl-sm,10px)] bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
               {expenseFormError}
             </div>
           )}
-          <LabelInput
-            field="Payee"
-            label={isAr ? 'المستفيد / الجهة الموردة' : isEn ? 'Payee / Supplier' : 'Bénéficiaire / Fournisseur'}
-            required
-            value={expPayee}
-            onChange={setExpPayee}
-            placeholder={isAr ? 'مثال: مخبزة، مورد قهوة...' : isEn ? 'e.g. Bakery, Coffee supplier...' : 'Ex: Boulangerie, Fournisseur café...'}
-            width="100%"
-            height={40}
-            corner={12}
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-3">
             <LabelInput
-              field="Amount"
-              label={isAr ? `المبلغ (${businessCurrency})` : isEn ? `Amount (${businessCurrency})` : `Montant (${businessCurrency})`}
-              type="number"
+              field="Payee"
+              label={isAr ? 'المستفيد / الجهة الموردة' : isEn ? 'Payee / Supplier' : 'Bénéficiaire / Fournisseur'}
               required
-              value={expAmount}
-              onChange={setExpAmount}
+              value={expPayee}
+              onChange={setExpPayee}
+              placeholder={isAr ? 'مثال: مخبزة، مورد قهوة...' : isEn ? 'e.g. Bakery, Coffee supplier...' : 'Ex: Boulangerie, Fournisseur café...'}
               width="100%"
               height={40}
               corner={12}
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelInput
+                field="Amount"
+                label={isAr ? `المبلغ (${businessCurrency})` : isEn ? `Amount (${businessCurrency})` : `Montant (${businessCurrency})`}
+                type="number"
+                required
+                value={expAmount}
+                onChange={setExpAmount}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelSelect
+                field="Category"
+                label={isAr ? 'التصنيف' : isEn ? 'Category' : 'Catégorie de charge'}
+                value={expCategory}
+                onChange={(val) => setExpCategory(val as PosExpense['category'])}
+                options={[
+                  { value: 'Supplies', label: isAr ? 'لوازم وتغليف' : isEn ? 'Supplies & Packaging' : 'Fournitures & Emballages' },
+                  { value: 'Supplier', label: isAr ? 'تسديد للمورد' : isEn ? 'Supplier Settlement' : 'Règlement Fournisseur' },
+                  { value: 'Maintenance', label: isAr ? 'صيانة وإصلاح' : isEn ? 'Maintenance & Repair' : 'Entretien & Réparation' },
+                  { value: 'Transport', label: isAr ? 'نقل وتوصيل' : isEn ? 'Delivery & Transport' : 'Livraison & Course' },
+                  { value: 'StaffMeal', label: isAr ? 'وجبات الفريق' : isEn ? 'Staff Meals' : 'Collation / Repas équipe' },
+                  { value: 'Other', label: isAr ? 'مصاريف أخرى' : isEn ? 'Other Expense' : 'Autre dépense' },
+                ]}
+                height={40}
+                corner={12}
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
             <LabelSelect
-              field="Category"
-              label={isAr ? 'التصنيف' : isEn ? 'Category' : 'Catégorie de charge'}
-              value={expCategory}
-              onChange={(val) => setExpCategory(val as PosExpense['category'])}
+              field="Method"
+              label={isAr ? 'طريقة السحب' : isEn ? 'Payment Method' : 'Mode de paiement'}
+              value={expMethod}
+              onChange={(val) => setExpMethod(val as PosExpense['paymentMethod'])}
               options={[
-                { value: 'Supplies', label: isAr ? 'لوازم وتغليف' : isEn ? 'Supplies & Packaging' : 'Fournitures & Emballages' },
-                { value: 'Supplier', label: isAr ? 'تسديد للمورد' : isEn ? 'Supplier Settlement' : 'Règlement Fournisseur' },
-                { value: 'Maintenance', label: isAr ? 'صيانة وإصلاح' : isEn ? 'Maintenance & Repair' : 'Entretien & Réparation' },
-                { value: 'Transport', label: isAr ? 'نقل وتوصيل' : isEn ? 'Delivery & Transport' : 'Livraison & Course' },
-                { value: 'StaffMeal', label: isAr ? 'وجبات الفريق' : isEn ? 'Staff Meals' : 'Collation / Repas équipe' },
-                { value: 'Other', label: isAr ? 'مصاريف أخرى' : isEn ? 'Other Expense' : 'Autre dépense' },
+                { value: 'Cash', label: isAr ? 'نقداً (من درج الصندوق)' : isEn ? 'Cash (Drawer)' : 'Espèces (Du tiroir-caisse)' },
+                { value: 'Card', label: isAr ? 'بطاقة بنكية' : isEn ? 'Company Card' : 'Carte d’entreprise' },
+                { value: 'BaridiMob', label: isAr ? 'تحويل بريدي موب' : isEn ? 'BaridiMob Transfer' : 'Virement BaridiMob' },
               ]}
               height={40}
               corner={12}
             />
+
+            <button
+              type="button"
+              aria-expanded={showExpNotes}
+              onClick={() => setShowExpNotes((v) => !v)}
+              className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] transition-colors text-start cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="t-small font-semibold text-[var(--ink)]">
+                  {isAr ? 'ملاحظات أو رقم الفاتورة' : isEn ? 'Notes / Receipt Ref' : 'Notes & Réf. justificatif'}
+                </div>
+                {!showExpNotes && (
+                  <div className="t-cap text-[var(--muted)] truncate">
+                    {formatDisclosureSummary(
+                      [expNotes.trim() || null],
+                      isAr ? 'اختياري' : isEn ? 'Optional receipt ref' : 'Réf. facture optionnelle'
+                    )}
+                  </div>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showExpNotes ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {showExpNotes && (
+              <LabelInput
+                field="Notes"
+                label={isAr ? 'ملاحظات أو رقم الفاتورة' : isEn ? 'Notes / Receipt Ref' : 'Notes / Réf reçu'}
+                value={expNotes}
+                onChange={setExpNotes}
+                placeholder={isAr ? 'فاتورة #412...' : isEn ? 'Receipt #412...' : 'Facture #412...'}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            )}
           </div>
-          <LabelSelect
-            field="Method"
-            label={isAr ? 'طريقة السحب' : isEn ? 'Payment Method' : 'Mode de paiement'}
-            value={expMethod}
-            onChange={(val) => setExpMethod(val as PosExpense['paymentMethod'])}
-            options={[
-              { value: 'Cash', label: isAr ? 'نقداً (من درج الصندوق)' : isEn ? 'Cash (Drawer)' : 'Espèces (Du tiroir-caisse)' },
-              { value: 'Card', label: isAr ? 'بطاقة بنكية' : isEn ? 'Company Card' : 'Carte d’entreprise' },
-              { value: 'BaridiMob', label: isAr ? 'تحويل بريدي موب' : isEn ? 'BaridiMob Transfer' : 'Virement BaridiMob' },
-            ]}
-            height={40}
-            corner={12}
-          />
-          <LabelInput
-            field="Notes"
-            label={isAr ? 'ملاحظات أو رقم الفاتورة' : isEn ? 'Notes / Receipt Ref' : 'Notes / Réf reçu'}
-            value={expNotes}
-            onChange={setExpNotes}
-            placeholder={isAr ? 'فاتورة #412...' : isEn ? 'Receipt #412...' : 'Facture #412...'}
-            width="100%"
-            height={40}
-            corner={12}
-          />
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
             <Button type="button" tone="soft" size={40} onClick={() => setIsExpenseModalOpen(false)}>
               {t('action_cancel')}
             </Button>
@@ -1516,7 +1555,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
                     )}
                   </div>
                 </div>
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+                <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 print:hidden">
                   <Button type="button" tone="soft" size={40} onClick={() => setIsZReportOpen(false)}>
                     {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                   </Button>

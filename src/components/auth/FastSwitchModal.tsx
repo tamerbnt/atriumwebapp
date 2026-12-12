@@ -209,12 +209,13 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
       }
     >
       <div
+        dir={language === 'ar' ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] select-none"
+        className="relative w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden select-none"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-[var(--s3,12px)] border-b border-[var(--line)]">
+        <div className="shrink-0 flex items-center justify-between px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
               data-sq="tile"
@@ -255,6 +256,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
           )}
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto px-[var(--modal-pad,24px)] py-[var(--s4,16px)] flex flex-col gap-[var(--modal-gap,20px)]">
         {/* PIN Lockout Alert */}
         {lockStatus.isLocked && (
           <div
@@ -336,7 +338,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                 }}
                 className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-btn flex items-center gap-[var(--s2,8px)] cursor-pointer"
               >
-                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
                 <span>{t('phase2_sec_back_to_pin', language)}</span>
               </button>
 
@@ -448,8 +450,10 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
           </>
         )}
 
+        </div>
+
         {/* Actions Footer */}
-        <div className="pt-[var(--s3,12px)] border-t border-[var(--line)] flex items-center justify-between gap-[var(--s3,12px)]">
+        <div className="shrink-0 px-[var(--modal-pad,24px)] py-[var(--s3,12px)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-between gap-[var(--s3,12px)]">
           {!isSessionLocked ? (
             <button
               type="button"

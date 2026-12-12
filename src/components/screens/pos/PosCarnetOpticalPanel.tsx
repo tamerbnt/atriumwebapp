@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpenCheck, CheckCircle2, Eye, Plus, Wallet } from 'lucide-react';
+import { BookOpenCheck, CheckCircle2, ChevronDown, Eye, Plus, Wallet } from 'lucide-react';
 import {
   Member,
   PosCustomerCreditEntry,
@@ -10,6 +10,10 @@ import {
   summarizeCustomerCarnetBalance,
   validateOpticalPrescription,
 } from '../../../utils/posDepth';
+import {
+  formatDisclosureSummary,
+  resolveInitialDisclosureState,
+} from '../../../utils/modalDisclosure';
 import { useTranslation } from '../../../utils/useTranslation';
 import { ScreenPod } from '../../ui/kinetic';
 import { Modal } from '../../ui/Modal';
@@ -63,6 +67,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
   const [carnetAmount, setCarnetAmount] = useState('');
   const [carnetMethod, setCarnetMethod] = useState<'Cash' | 'Card' | 'BaridiMob'>('Cash');
   const [carnetNotes, setCarnetNotes] = useState('');
+  const [showCarnetOptional, setShowCarnetOptional] = useState(false);
 
   // Optical modal state
   const [isOpticalModalOpen, setIsOpticalModalOpen] = useState(false);
@@ -78,16 +83,38 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
   const [rxPdMm, setRxPdMm] = useState('63');
   const [rxFrameModel, setRxFrameModel] = useState('');
   const [rxLensType, setRxLensType] = useState('Anti-reflet + Aminci 1.6');
+  const [showRxFrameAndDoctor, setShowRxFrameAndDoctor] = useState(false);
 
   const carnetSummaries = useMemo(
     () => summarizeCustomerCarnetBalance(entries),
     [entries]
   );
 
-  const totalOutstandingDzd = useMemo(
-    () => carnetSummaries.reduce((sum, c) => sum + c.currentBalanceDzd, 0),
-    [carnetSummaries]
-  );
+  const openCarnetModal = (opts?: {
+    customerId?: string;
+    customerName?: string;
+    phone?: string;
+    type?: 'charge' | 'repayment';
+    amount?: string;
+  }) => {
+    const nextPhone = opts?.phone ?? '';
+    const nextId = opts?.customerId ?? '';
+    setCarnetCustomerId(nextId);
+    setCarnetCustomerName(opts?.customerName ?? '');
+    setCarnetPhone(nextPhone);
+    setCarnetType(opts?.type ?? 'repayment');
+    setCarnetAmount(opts?.amount ?? '');
+    setCarnetNotes('');
+    setShowCarnetOptional(resolveInitialDisclosureState(Boolean(nextPhone || nextId)));
+    setIsCarnetModalOpen(true);
+  };
+
+  const openOpticalModal = () => {
+    setShowRxFrameAndDoctor(
+      resolveInitialDisclosureState(Boolean(rxFrameModel || rxOptometrist))
+    );
+    setIsOpticalModalOpen(true);
+  };
 
   const handleCarnetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,6 +180,23 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
     delivered: 'delivered',
   };
 
+  const carnetOptionalSummary = formatDisclosureSummary(
+    [
+      carnetPhone.trim() || null,
+      carnetNotes.trim() || null,
+    ],
+    L('Phone, notes', 'Téléphone, notes', 'الهاتف، ملاحظات')
+  );
+
+  const rxFrameSummary = formatDisclosureSummary(
+    [
+      rxFrameModel.trim() || null,
+      rxLensType.trim() || null,
+      rxOptometrist.trim() || null,
+    ],
+    L('Frame, lenses, prescriber', 'Monture, verres, praticien', 'الإطار، العدسات، الطبيب')
+  );
+
   if (mode === 'carnet') {
     return (
       <div className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -169,10 +213,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
               tone="accent"
               size={36}
               leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => {
-                setCarnetType('repayment');
-                setIsCarnetModalOpen(true);
-              }}
+              onClick={() => openCarnetModal({ type: 'repayment' })}
             >
               {L('Record Charge / Repayment', 'Enregistrer Crédit / Encaissement', 'تسجيل دين أو تسديد')}
             </Button>
@@ -198,10 +239,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                   'Enregistrer Crédit / Encaissement',
                   'تسجيل دين أو تسديد'
                 )}
-                onPrimaryAction={() => {
-                  setCarnetType('repayment');
-                  setIsCarnetModalOpen(true);
-                }}
+                onPrimaryAction={() => openCarnetModal({ type: 'repayment' })}
                 locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
               />
             </div>
@@ -258,14 +296,15 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                         tone="soft"
                         size={32}
                         leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
-                        onClick={() => {
-                          setCarnetCustomerId(c.customerId || '');
-                          setCarnetCustomerName(c.customerName);
-                          setCarnetPhone(c.customerPhone || '');
-                          setCarnetType('repayment');
-                          setCarnetAmount(String(c.currentBalanceDzd || ''));
-                          setIsCarnetModalOpen(true);
-                        }}
+                        onClick={() =>
+                          openCarnetModal({
+                            customerId: c.customerId || '',
+                            customerName: c.customerName,
+                            phone: c.customerPhone || '',
+                            type: 'repayment',
+                            amount: String(c.currentBalanceDzd || ''),
+                          })
+                        }
                       >
                         {L('Collect Payment', 'Encaisser', 'تحصيل دفعة')}
                       </Button>
@@ -282,41 +321,41 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
           onClose={() => setIsCarnetModalOpen(false)}
           title={L('Carnet de dettes Entry', 'Écriture Carnet de Dettes', 'حركة في دفتر الديون')}
         >
-          <form onSubmit={handleCarnetSubmit} className="space-y-4">
-            <LabelSelect
-              field="CarnetType"
-              label={L('Entry Type', 'Type d’écriture', 'نوع العملية')}
-              value={carnetType}
-              onChange={(v) => setCarnetType(v as 'charge' | 'repayment')}
-              options={[
-                { value: 'repayment', label: L('Customer Repayment (Cash In)', 'Remboursement Client (Encaissement)', 'تسديد دين (قبض)') },
-                { value: 'charge', label: L('Add Credit Charge', 'Nouvelle dette / Achat à crédit', 'إضافة دين جديد') },
-              ]}
-              height={40}
-              corner={12}
-            />
-            {members.length > 0 && (
+          <form onSubmit={handleCarnetSubmit} className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
+            <div className="space-y-3">
               <LabelSelect
-                field="CarnetMember"
-                label={L('Select Existing Customer (Optional)', 'Client enregistré (Optionnel)', 'زبون مسجل (اختياري)')}
-                value={carnetCustomerId}
-                onChange={(id) => {
-                  setCarnetCustomerId(id);
-                  const found = members.find((m) => m.id === id);
-                  if (found) {
-                    setCarnetCustomerName(found.fullName);
-                    setCarnetPhone(found.phoneNumber || '');
-                  }
-                }}
+                field="CarnetType"
+                label={L('Entry Type', 'Type d’écriture', 'نوع العملية')}
+                value={carnetType}
+                onChange={(v) => setCarnetType(v as 'charge' | 'repayment')}
                 options={[
-                  { value: '', label: L('-- Walk-in / Manual Name --', '-- Saisie manuelle --', '-- إدخال يدوي --') },
-                  ...members.map((m) => ({ value: m.id, label: `${m.fullName} (${m.phoneNumber})` })),
+                  { value: 'repayment', label: L('Customer Repayment (Cash In)', 'Remboursement Client (Encaissement)', 'تسديد دين (قبض)') },
+                  { value: 'charge', label: L('Add Credit Charge', 'Nouvelle dette / Achat à crédit', 'إضافة دين جديد') },
                 ]}
                 height={40}
                 corner={12}
               />
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {members.length > 0 && (
+                <LabelSelect
+                  field="CarnetMember"
+                  label={L('Select Existing Customer (Optional)', 'Client enregistré (Optionnel)', 'زبون مسجل (اختياري)')}
+                  value={carnetCustomerId}
+                  onChange={(id) => {
+                    setCarnetCustomerId(id);
+                    const found = members.find((m) => m.id === id);
+                    if (found) {
+                      setCarnetCustomerName(found.fullName);
+                      setCarnetPhone(found.phoneNumber || '');
+                    }
+                  }}
+                  options={[
+                    { value: '', label: L('-- Walk-in / Manual Name --', '-- Saisie manuelle --', '-- إدخال يدوي --') },
+                    ...members.map((m) => ({ value: m.id, label: `${m.fullName} (${m.phoneNumber})` })),
+                  ]}
+                  height={40}
+                  corner={12}
+                />
+              )}
               <LabelInput
                 field="CarnetName"
                 label={L('Customer Name', 'Nom du client', 'اسم الزبون')}
@@ -327,17 +366,9 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 height={40}
                 corner={12}
               />
-              <LabelInput
-                field="CarnetPhone"
-                label={L('Phone', 'Téléphone', 'الهاتف')}
-                value={carnetPhone}
-                onChange={setCarnetPhone}
-                width="100%"
-                height={40}
-                corner={12}
-              />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="CarnetAmount"
                 label={L('Amount (DA)', 'Montant (DA)', 'المبلغ (د.ج)')}
@@ -364,16 +395,53 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 corner={12}
               />
             </div>
-            <LabelInput
-              field="CarnetNotes"
-              label={L('Reference / Notes', 'Référence / Notes', 'ملاحظات')}
-              value={carnetNotes}
-              onChange={setCarnetNotes}
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <div className="flex justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+
+            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+              <button
+                type="button"
+                aria-expanded={showCarnetOptional}
+                onClick={() => setShowCarnetOptional((v) => !v)}
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] transition-colors text-start cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="t-small font-semibold text-[var(--ink)]">
+                    {L('Contact & Ledger Notes', 'Contact & Référence', 'الهاتف والملاحظات')}
+                  </div>
+                  {!showCarnetOptional && (
+                    <div className="t-cap text-[var(--muted)] truncate">{carnetOptionalSummary}</div>
+                  )}
+                </div>
+                <ChevronDown
+                  size={16}
+                  className={`shrink-0 text-[var(--muted)] transition-transform ${showCarnetOptional ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {showCarnetOptional && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput
+                    field="CarnetPhone"
+                    label={L('Phone', 'Téléphone', 'الهاتف')}
+                    value={carnetPhone}
+                    onChange={setCarnetPhone}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="CarnetNotes"
+                    label={L('Reference / Notes', 'Référence / Notes', 'ملاحظات')}
+                    value={carnetNotes}
+                    onChange={setCarnetNotes}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
               <Button type="button" tone="soft" size={40} onClick={() => setIsCarnetModalOpen(false)}>
                 {t('action_cancel')}
               </Button>
@@ -403,7 +471,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
             tone="accent"
             size={36}
             leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => setIsOpticalModalOpen(true)}
+            onClick={openOpticalModal}
           >
             {L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
           </Button>
@@ -425,7 +493,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
               )}
               totalCount={0}
               primaryActionLabel={L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
-              onPrimaryAction={() => setIsOpticalModalOpen(true)}
+              onPrimaryAction={openOpticalModal}
               locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
             />
           </div>
@@ -497,7 +565,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
         onClose={() => setIsOpticalModalOpen(false)}
         title={L('Optical Prescription (OD / OS)', 'Ordonnance Optique (OD / OG)', 'وصفة العدسات والنظارات')}
       >
-        <form onSubmit={handleOpticalSubmit} className="space-y-4">
+        <form onSubmit={handleOpticalSubmit} className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <LabelInput
               field="RxCustName"
@@ -519,31 +587,65 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
               corner={12}
             />
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
-            <LabelInput field="OdSph" label="OD Sphere" type="number" step="0.25" value={rxOdSphere} onChange={setRxOdSphere} width="100%" height={38} corner={10} />
-            <LabelInput field="OdCyl" label="OD Cyl" type="number" step="0.25" value={rxOdCylinder} onChange={setRxOdCylinder} width="100%" height={38} corner={10} />
-            <LabelInput field="OdAxis" label="OD Axis (°)" type="number" min="0" max="180" value={rxOdAxis} onChange={setRxOdAxis} width="100%" height={38} corner={10} />
+
+          <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+            <div className="t-small font-semibold text-[var(--brand-text)]">
+              {L('Diopter & PD Measurements', 'Mesures Dioptries & Écart Pupillaire', 'قياسات النظر والبعد البؤري')}
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 tabular-nums">
+              <LabelInput field="OdSph" label="OD Sphere" type="number" step="0.25" value={rxOdSphere} onChange={setRxOdSphere} width="100%" height={40} corner={12} />
+              <LabelInput field="OdCyl" label="OD Cyl" type="number" step="0.25" value={rxOdCylinder} onChange={setRxOdCylinder} width="100%" height={40} corner={12} />
+              <LabelInput field="OdAxis" label="OD Axis (°)" type="number" min="0" max="180" value={rxOdAxis} onChange={setRxOdAxis} width="100%" height={40} corner={12} />
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 tabular-nums">
+              <LabelInput field="OsSph" label="OS Sphere" type="number" step="0.25" value={rxOsSphere} onChange={setRxOsSphere} width="100%" height={40} corner={12} />
+              <LabelInput field="OsCyl" label="OS Cyl" type="number" step="0.25" value={rxOsCylinder} onChange={setRxOsCylinder} width="100%" height={40} corner={12} />
+              <LabelInput field="OsAxis" label="OS Axis (°)" type="number" min="0" max="180" value={rxOsAxis} onChange={setRxOsAxis} width="100%" height={40} corner={12} />
+            </div>
+            <LabelInput field="RxPd" label="PD (mm)" type="number" min="40" max="85" value={rxPdMm} onChange={setRxPdMm} width="100%" height={40} corner={12} />
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
-            <LabelInput field="OsSph" label="OS Sphere" type="number" step="0.25" value={rxOsSphere} onChange={setRxOsSphere} width="100%" height={38} corner={10} />
-            <LabelInput field="OsCyl" label="OS Cyl" type="number" step="0.25" value={rxOsCylinder} onChange={setRxOsCylinder} width="100%" height={38} corner={10} />
-            <LabelInput field="OsAxis" label="OS Axis (°)" type="number" min="0" max="180" value={rxOsAxis} onChange={setRxOsAxis} width="100%" height={38} corner={10} />
+
+          <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+            <button
+              type="button"
+              aria-expanded={showRxFrameAndDoctor}
+              onClick={() => setShowRxFrameAndDoctor((v) => !v)}
+              className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] transition-colors text-start cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="t-small font-semibold text-[var(--ink)]">
+                  {L('Frame, Lenses & Prescriber', 'Monture, Verres & Ophtalmologue', 'الإطار، العدسات والطبيب')}
+                </div>
+                {!showRxFrameAndDoctor && (
+                  <div className="t-cap text-[var(--muted)] truncate">{rxFrameSummary}</div>
+                )}
+              </div>
+              <ChevronDown
+                size={16}
+                className={`shrink-0 text-[var(--muted)] transition-transform ${showRxFrameAndDoctor ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {showRxFrameAndDoctor && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <LabelInput field="RxFrame" label={L('Frame', 'Monture', 'الإطار')} value={rxFrameModel} onChange={setRxFrameModel} placeholder="Ray-Ban RX5154" width="100%" height={40} corner={12} />
+                  <LabelInput field="RxLens" label={L('Lens Type', 'Verres', 'نوع العدسات')} value={rxLensType} onChange={setRxLensType} width="100%" height={40} corner={12} />
+                </div>
+                <LabelInput
+                  field="RxOpto"
+                  label={L('Prescribing Optometrist / Dr', 'Ophtalmologue / Optométriste', 'الطبيب / الأخصائي')}
+                  value={rxOptometrist}
+                  onChange={setRxOptometrist}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+            )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <LabelInput field="RxPd" label="PD (mm)" type="number" min="40" max="85" value={rxPdMm} onChange={setRxPdMm} width="100%" height={38} corner={10} />
-            <LabelInput field="RxFrame" label={L('Frame', 'Monture', 'الإطار')} value={rxFrameModel} onChange={setRxFrameModel} placeholder="Ray-Ban RX5154" width="100%" height={38} corner={10} />
-            <LabelInput field="RxLens" label={L('Lens Type', 'Verres', 'نوع العدسات')} value={rxLensType} onChange={setRxLensType} width="100%" height={38} corner={10} />
-          </div>
-          <LabelInput
-            field="RxOpto"
-            label={L('Prescribing Optometrist / Dr', 'Ophtalmologue / Optométriste', 'الطبيب / الأخصائي')}
-            value={rxOptometrist}
-            onChange={setRxOptometrist}
-            width="100%"
-            height={38}
-            corner={10}
-          />
-          <div className="flex justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
             <Button type="button" tone="soft" size={40} onClick={() => setIsOpticalModalOpen(false)}>
               {t('action_cancel')}
             </Button>

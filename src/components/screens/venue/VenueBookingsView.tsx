@@ -1471,11 +1471,12 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto print:p-0 print:max-h-none print:shadow-none"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
             >
-              <div className="flex justify-between items-center border-b border-[var(--atr-divider)] pb-4 print:hidden">
+              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex justify-between items-center shrink-0 print:hidden">
                 <div>
-                  <h3 className="t-pod font-semibold text-[var(--ink)]">
+                  <h3 className="t-pod font-semibold text-[var(--ink)] text-start">
                     {t('venue_voucher_title')}
                   </h3>
                   <span className="t-cap tabular-nums text-[var(--muted)]">
@@ -1492,114 +1493,116 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <div className="printable-document print-format-a4 space-y-4 t-cap bg-white text-black p-4 rounded-xl border border-black/10">
-                <div className="flex items-start justify-between gap-3 border-b border-black/10 pb-3">
-                  <div>
-                    <h4 className="t-pod font-semibold text-black">{t('venue_voucher_title')}</h4>
-                    <div className="t-cap tabular-nums text-black/60">
-                      {t('venue_voucher_ref', language, { id: retainedPrintedBooking.id })}
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 print:overflow-visible print:p-0">
+                <div className="printable-document print-format-a4 space-y-4 t-cap bg-white text-black p-4 rounded-xl border border-black/10">
+                  <div className="flex items-start justify-between gap-3 border-b border-black/10 pb-3">
+                    <div>
+                      <h4 className="t-pod font-semibold text-black">{t('venue_voucher_title')}</h4>
+                      <div className="t-cap tabular-nums text-black/60">
+                        {t('venue_voucher_ref', language, { id: retainedPrintedBooking.id })}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="p-1 bg-white border border-black/10 rounded">
+                        <IsoQrSvg value={bookingVerifyUrl} sizePx={56} className="w-14 h-14" />
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="p-1 bg-white border border-black/10 rounded">
-                      <IsoQrSvg value={bookingVerifyUrl} sizePx={56} className="w-14 h-14" />
-                    </div>
-                  </div>
-                </div>
-                <div
-                  data-sq="card"
-                  data-sq-border="none"
-                  className="p-4 bg-[#F5F1EC] space-y-2"
-                >
-                  <div className="flex justify-between">
-                    <span className="text-black/60">
-                      {t('venue_voucher_renter_name')}
-                    </span>
-                    <span className="font-semibold text-black">
-                      {retainedPrintedBooking.renterName}
-                    </span>
-                  </div>
-                  {retainedPrintedBooking.renterCompany && (
+                  <div
+                    data-sq="card"
+                    data-sq-border="none"
+                    className="p-4 bg-[#F5F1EC] space-y-2"
+                  >
                     <div className="flex justify-between">
                       <span className="text-black/60">
-                        {t('venue_voucher_company')}
+                        {t('venue_voucher_renter_name')}
                       </span>
-                      <span className="font-medium text-black">
-                        {retainedPrintedBooking.renterCompany}
+                      <span className="font-semibold text-black">
+                        {retainedPrintedBooking.renterName}
                       </span>
                     </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="text-black/60">
-                      {t('venue_voucher_phone')}
-                    </span>
-                    <span className="tabular-nums text-black">
-                      {retainedPrintedBooking.renterPhone}
-                    </span>
+                    {retainedPrintedBooking.renterCompany && (
+                      <div className="flex justify-between">
+                        <span className="text-black/60">
+                          {t('venue_voucher_company')}
+                        </span>
+                        <span className="font-medium text-black">
+                          {retainedPrintedBooking.renterCompany}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-black/60">
+                        {t('venue_voucher_phone')}
+                      </span>
+                      <span className="tabular-nums text-black">
+                        {retainedPrintedBooking.renterPhone}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-black/60">
+                        {t('venue_voucher_space')}
+                      </span>
+                      <span className="font-semibold text-black">
+                        {retainedPrintedBooking.unitName}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-black/60">
+                        {t('venue_voucher_window')}
+                      </span>
+                      <span className="tabular-nums text-black">
+                        {retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)} -{' '}
+                        {retainedPrintedBooking.endDateTime.split('T')[1]?.slice(0, 5)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-black/60">
-                      {t('venue_voucher_space')}
-                    </span>
-                    <span className="font-semibold text-black">
-                      {retainedPrintedBooking.unitName}
-                    </span>
+                  <div
+                    data-sq="card"
+                    data-sq-border="none"
+                    className="p-4 bg-[#F5F1EC] space-y-2"
+                  >
+                    <div className="flex justify-between font-semibold text-black">
+                      <span>{t('venue_voucher_total_hire')}</span>
+                      <span className="tabular-nums">
+                        {formatCurrencyAmount(retainedPrintedBooking.totalAmount, retainedPrintedBooking.currency)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-black/75">
+                      <span>{t('venue_voucher_caution_held')}</span>
+                      <span className="font-medium text-emerald-700 tabular-nums">
+                        {formatCurrencyAmount(retainedPrintedBooking.depositAmount, retainedPrintedBooking.currency)} (
+                        {retainedPrintedBooking.depositStatus === 'Held'
+                          ? t('venue_held_status')
+                          : retainedPrintedBooking.depositStatus === 'Refunded'
+                          ? t('venue_refunded_status')
+                          : t('venue_deducted_status')}
+                        )
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-black/75">
+                      <span>{t('venue_voucher_balance_due')}</span>
+                      <span className="font-medium tabular-nums">
+                        {formatCurrencyAmount(retainedPrintedBooking.balanceDue, retainedPrintedBooking.currency)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-black/60">
-                      {t('venue_voucher_window')}
-                    </span>
-                    <span className="tabular-nums text-black">
-                      {retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)} -{' '}
-                      {retainedPrintedBooking.endDateTime.split('T')[1]?.slice(0, 5)}
-                    </span>
-                  </div>
-                </div>
-                <div
-                  data-sq="card"
-                  data-sq-border="none"
-                  className="p-4 bg-[#F5F1EC] space-y-2"
-                >
-                  <div className="flex justify-between font-semibold text-black">
-                    <span>{t('venue_voucher_total_hire')}</span>
-                    <span className="tabular-nums">
-                      {formatCurrencyAmount(retainedPrintedBooking.totalAmount, retainedPrintedBooking.currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-black/75">
-                    <span>{t('venue_voucher_caution_held')}</span>
-                    <span className="font-medium text-emerald-700 tabular-nums">
-                      {formatCurrencyAmount(retainedPrintedBooking.depositAmount, retainedPrintedBooking.currency)} (
-                      {retainedPrintedBooking.depositStatus === 'Held'
-                        ? t('venue_held_status')
-                        : retainedPrintedBooking.depositStatus === 'Refunded'
-                        ? t('venue_refunded_status')
-                        : t('venue_deducted_status')}
-                      )
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-black/75">
-                    <span>{t('venue_voucher_balance_due')}</span>
-                    <span className="font-medium tabular-nums">
-                      {formatCurrencyAmount(retainedPrintedBooking.balanceDue, retainedPrintedBooking.currency)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/10">
-                  <div className="flex-1 t-cap text-black/60 leading-relaxed">
-                    {t('venue_voucher_disclaimer')}
-                  </div>
-                  <div className="w-36 shrink-0">
-                    <StandardBarcodeSvg
-                      value={retainedPrintedBooking.id.toUpperCase()}
-                      format="code128"
-                      height={22}
-                      className="w-full h-5"
-                    />
+                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/10">
+                    <div className="flex-1 t-cap text-black/60 leading-relaxed">
+                      {t('venue_voucher_disclaimer')}
+                    </div>
+                    <div className="w-36 shrink-0">
+                      <StandardBarcodeSvg
+                        value={retainedPrintedBooking.id.toUpperCase()}
+                        format="code128"
+                        height={22}
+                        className="w-full h-5"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)] print:hidden">
+              <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">
                 <div className="flex items-center gap-1.5">
                   <AtriumButton
                     variant="outline"
@@ -1718,86 +1721,90 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="font-semibold t-card text-[var(--ink)]">
+              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+                <h3 className="font-semibold t-card text-[var(--ink)] text-start">
                   {t('venue_depth_checkout_modal_title')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setCheckoutTarget(null)}
-                  className="text-[var(--muted)] p-1"
+                  className="text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <LabelInput
-                label={t('venue_depth_actual_return')}
-                type="datetime-local"
-                value={checkoutReturnAt}
-                onChange={setCheckoutReturnAt}
-              />
-              <div
-                data-sq="ctl"
-                data-sq-border="none"
-                className="p-3 bg-[var(--panel)] t-cap space-y-1"
-              >
-                <div className="flex justify-between">
-                  <span>{t('venue_depth_late_fee_preview')}</span>
-                  <strong className="tabular-nums text-[var(--brand-text)]">
-                    {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
-                  </strong>
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                <LabelInput
+                  label={t('venue_depth_actual_return')}
+                  type="datetime-local"
+                  value={checkoutReturnAt}
+                  onChange={setCheckoutReturnAt}
+                />
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="p-3 bg-[var(--panel)] t-cap space-y-1"
+                >
+                  <div className="flex justify-between">
+                    <span>{t('venue_depth_late_fee_preview')}</span>
+                    <strong className="tabular-nums text-[var(--brand-text)]">
+                      {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
+                    </strong>
+                  </div>
+                  <div className="text-[var(--muted)] tabular-nums">
+                    Overdue: {feePreview.overdueMinutes} min ({feePreview.billableLateHours}h billed after {unit?.graceMinutes ?? 15}m grace)
+                  </div>
                 </div>
-                <div className="text-[var(--muted)]">
-                  Overdue: {feePreview.overdueMinutes} min ({feePreview.billableLateHours}h billed after {unit?.graceMinutes ?? 15}m grace)
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--atr-divider)]">
+                  <LabelInput
+                    label={t('venue_depth_odometer_in')}
+                    type="number"
+                    value={checkoutMileageIn}
+                    onChange={setCheckoutMileageIn}
+                  />
+                  <LabelInput
+                    label={t('venue_depth_fuel_in')}
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={checkoutFuelIn}
+                    onChange={setCheckoutFuelIn}
+                  />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
+                  <span className="t-cap font-medium flex items-center gap-1.5">
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                    {t('venue_depth_damage_detected')}
+                  </span>
+                  <LiveSwitch
+                    checked={checkoutDamageDetected}
+                    onCheckedChange={setCheckoutDamageDetected}
+                    aria-label={t('venue_depth_damage_detected')}
+                  />
+                </div>
+                {checkoutDamageDetected && (
+                  <LabelInput
+                    label={t('venue_depth_damage_charge')}
+                    type="number"
+                    value={checkoutDamageAmount}
+                    onChange={setCheckoutDamageAmount}
+                  />
+                )}
                 <LabelInput
-                  label={t('venue_depth_odometer_in')}
-                  type="number"
-                  value={checkoutMileageIn}
-                  onChange={setCheckoutMileageIn}
-                />
-                <LabelInput
-                  label={t('venue_depth_fuel_in')}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={checkoutFuelIn}
-                  onChange={setCheckoutFuelIn}
-                />
-              </div>
-              <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
-                <span className="t-cap font-medium flex items-center gap-1.5">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  {t('venue_depth_damage_detected')}
-                </span>
-                <LiveSwitch
-                  checked={checkoutDamageDetected}
-                  onCheckedChange={setCheckoutDamageDetected}
-                  aria-label={t('venue_depth_damage_detected')}
+                  label={t('venue_depth_condition_notes')}
+                  value={checkoutConditionNotes}
+                  onChange={setCheckoutConditionNotes}
                 />
               </div>
-              {checkoutDamageDetected && (
-                <LabelInput
-                  label={t('venue_depth_damage_charge')}
-                  type="number"
-                  value={checkoutDamageAmount}
-                  onChange={setCheckoutDamageAmount}
-                />
-              )}
-              <LabelInput
-                label={t('venue_depth_condition_notes')}
-                value={checkoutConditionNotes}
-                onChange={setCheckoutConditionNotes}
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton variant="secondary" onClick={() => setCheckoutTarget(null)}>
+              <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+                <AtriumButton type="button" variant="secondary" onClick={() => setCheckoutTarget(null)}>
                   {t('action_cancel')}
                 </AtriumButton>
                 <AtriumButton
+                  type="button"
                   variant="primary"
                   onClick={() => {
                     checkOutBooking(checkoutTarget.id, {
@@ -1852,83 +1859,87 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="font-semibold t-card text-[var(--ink)]">
+              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+                <h3 className="font-semibold t-card text-[var(--ink)] text-start">
                   {t('venue_depth_contract_title')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setContractTarget(null)}
-                  className="text-[var(--muted)] p-1"
+                  className="text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
                 >
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
-              <LabelSelect
-                label={t('venue_depth_contract_template')}
-                value={contractTemplatePick}
-                onChange={setContractTemplatePick}
-                options={[
-                  { value: '', label: t('venue_depth_default_template') },
-                  ...rentalContractTemplates.map((item) => ({ value: item.id, label: item.name })),
-                ]}
-              />
-              <pre className="p-3 bg-[var(--pod)] rounded-lg t-cap whitespace-pre-wrap text-[var(--ink)] max-h-48 overflow-y-auto">
-                {renderedDoc}
-              </pre>
-              <LabelInput
-                label={t('venue_depth_signer_name')}
-                value={contractSignerName}
-                onChange={setContractSignerName}
-              />
-              <div className="space-y-1.5">
-                <div className="flex justify-between t-cap text-[var(--muted)]">
-                  <span>{t('venue_depth_signature_pad')}</span>
-                  <button
-                    type="button"
-                    onClick={() => setContractSigPath('')}
-                    className="hover:text-[var(--brand-text)] cursor-pointer"
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+                <LabelSelect
+                  label={t('venue_depth_contract_template')}
+                  value={contractTemplatePick}
+                  onChange={setContractTemplatePick}
+                  options={[
+                    { value: '', label: t('venue_depth_default_template') },
+                    ...rentalContractTemplates.map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                />
+                <pre className="p-3 bg-[var(--pod)] rounded-lg t-cap whitespace-pre-wrap text-[var(--ink)] max-h-48 overflow-y-auto">
+                  {renderedDoc}
+                </pre>
+                <LabelInput
+                  label={t('venue_depth_signer_name')}
+                  value={contractSignerName}
+                  onChange={setContractSignerName}
+                />
+                <div className="space-y-1.5">
+                  <div className="flex justify-between t-cap text-[var(--muted)]">
+                    <span>{t('venue_depth_signature_pad')}</span>
+                    <button
+                      type="button"
+                      onClick={() => setContractSigPath('')}
+                      className="hover:text-[var(--brand-text)] cursor-pointer"
+                    >
+                      {t('venue_depth_clear_sig')}
+                    </button>
+                  </div>
+                  <svg
+                    ref={contractSigSvgRef}
+                    viewBox="0 0 320 80"
+                    onPointerDown={(e) => {
+                      const pt = getPt(e);
+                      if (!pt) return;
+                      setIsDrawingContractSig(true);
+                      setContractSigPath((p) => `${p ? `${p} ` : ''}M${pt[0]},${pt[1]}`);
+                    }}
+                    onPointerMove={(e) => {
+                      if (!isDrawingContractSig) return;
+                      const pt = getPt(e);
+                      if (pt) setContractSigPath((p) => `${p} L${pt[0]},${pt[1]}`);
+                    }}
+                    onPointerUp={() => setIsDrawingContractSig(false)}
+                    onPointerLeave={() => setIsDrawingContractSig(false)}
+                    className="w-full h-20 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
                   >
-                    {t('venue_depth_clear_sig')}
-                  </button>
+                    {contractSigPath && (
+                      <path
+                        d={contractSigPath}
+                        fill="none"
+                        stroke="var(--pri)"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+                  </svg>
                 </div>
-                <svg
-                  ref={contractSigSvgRef}
-                  viewBox="0 0 320 80"
-                  onPointerDown={(e) => {
-                    const pt = getPt(e);
-                    if (!pt) return;
-                    setIsDrawingContractSig(true);
-                    setContractSigPath((p) => `${p ? `${p} ` : ''}M${pt[0]},${pt[1]}`);
-                  }}
-                  onPointerMove={(e) => {
-                    if (!isDrawingContractSig) return;
-                    const pt = getPt(e);
-                    if (pt) setContractSigPath((p) => `${p} L${pt[0]},${pt[1]}`);
-                  }}
-                  onPointerUp={() => setIsDrawingContractSig(false)}
-                  onPointerLeave={() => setIsDrawingContractSig(false)}
-                  className="w-full h-20 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
-                >
-                  {contractSigPath && (
-                    <path
-                      d={contractSigPath}
-                      fill="none"
-                      stroke="var(--pri)"
-                      strokeWidth={2.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  )}
-                </svg>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <AtriumButton variant="secondary" onClick={() => setContractTarget(null)}>
+              <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+                <AtriumButton type="button" variant="secondary" onClick={() => setContractTarget(null)}>
                   {t('action_cancel')}
                 </AtriumButton>
                 <AtriumButton
+                  type="button"
                   variant="primary"
                   onClick={() => {
                     const ok = signRentalBookingContract(contractTarget.id, {
@@ -1959,44 +1970,48 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="font-semibold t-card text-[var(--ink)]">
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+              <h3 className="font-semibold t-card text-[var(--ink)] text-start">
                 {t('venue_depth_payment_modal_title')}
               </h3>
               <button
                 type="button"
                 onClick={() => setPaymentTarget(null)}
-                className="text-[var(--muted)] p-1"
+                className="text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
               >
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <LabelInput
-              label={t('venue_depth_payment_amount')}
-              type="number"
-              min={1}
-              value={paymentAmountDzd}
-              onChange={setPaymentAmountDzd}
-            />
-            <LabelSelect
-              label={t('venue_depth_payment_method')}
-              value={paymentMethod}
-              onChange={setPaymentMethod}
-              options={[
-                { value: 'cash', label: 'Cash / Espèces' },
-                { value: 'bank_transfer', label: 'Bank Transfer / Virement' },
-                { value: 'ccp', label: 'CCP' },
-                { value: 'cib_edahabia', label: 'CIB / Edahabia' },
-                { value: 'cheque', label: 'Cheque' },
-              ]}
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <AtriumButton variant="secondary" onClick={() => setPaymentTarget(null)}>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              <LabelInput
+                label={t('venue_depth_payment_amount')}
+                type="number"
+                min={1}
+                value={paymentAmountDzd}
+                onChange={setPaymentAmountDzd}
+              />
+              <LabelSelect
+                label={t('venue_depth_payment_method')}
+                value={paymentMethod}
+                onChange={setPaymentMethod}
+                options={[
+                  { value: 'cash', label: 'Cash / Espèces' },
+                  { value: 'bank_transfer', label: 'Bank Transfer / Virement' },
+                  { value: 'ccp', label: 'CCP' },
+                  { value: 'cib_edahabia', label: 'CIB / Edahabia' },
+                  { value: 'cheque', label: 'Cheque' },
+                ]}
+              />
+            </div>
+            <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+              <AtriumButton type="button" variant="secondary" onClick={() => setPaymentTarget(null)}>
                 {t('action_cancel')}
               </AtriumButton>
               <AtriumButton
+                type="button"
                 variant="primary"
                 onClick={() => {
                   const amt = Number(paymentAmountDzd) || 0;

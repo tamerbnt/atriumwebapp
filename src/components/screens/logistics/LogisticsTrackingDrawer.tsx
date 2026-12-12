@@ -180,7 +180,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
       }}
     >
       <div className="bg-[var(--card)] text-[var(--ink)] border-s border-[var(--atr-divider)] w-full max-w-lg h-full flex flex-col shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Share2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <div className="min-w-0">
@@ -196,13 +196,13 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-5">
           <div
             data-sq="card"
             className="p-4 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"

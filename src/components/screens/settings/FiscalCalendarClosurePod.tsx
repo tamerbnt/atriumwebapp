@@ -392,7 +392,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
         onClose={() => setIsHardModalOpen(false)}
         title={L('Confirm Definitive Fiscal Closure', 'Confirmer la clôture définitive', 'تأكيد الإغلاق المحاسبي النهائي')}
       >
-        <div className="flex flex-col gap-4">
+        <div dir={isAr ? 'rtl' : 'ltr'} className="flex flex-col gap-4">
           <div className="p-3 rounded-[12px] bg-rose-50 dark:bg-rose-950/35 border border-rose-300/60 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
             <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
             <p className="t-cap">
@@ -415,7 +415,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
             onChange={(val) => setHardConfirmText(val)}
             placeholder={isFr ? 'SCELLER' : 'SEAL'}
           />
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
             <AtriumButton type="button" variant="secondary" size="sm" onClick={() => setIsHardModalOpen(false)}>
               {L('Cancel', 'Annuler', 'إلغاء')}
             </AtriumButton>

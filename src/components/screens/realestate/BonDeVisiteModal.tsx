@@ -271,7 +271,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
       scrimClassName="bg-black/60"
       ariaLabel="Bon de Visite Numérique Certifié"
     >
-      <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
+      <div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
         <div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -293,7 +293,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
                 </div>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <div className="text-right">
+                <div className="text-end">
                   <div className="t-cap text-[var(--atr-ink-2)]">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
                   <div className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
                     {formatMoney(activeProp?.priceDzd || 0, businessCurrency)}

@@ -104,6 +104,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
   return (
     <div
       id={isCancel ? 'm-del' : 'm-ok'}
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`ov ${open ? 'open' : ''}`}
       role={isCancel ? 'alertdialog' : 'dialog'}
       aria-modal="true"

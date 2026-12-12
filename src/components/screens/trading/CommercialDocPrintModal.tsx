@@ -162,7 +162,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 			ariaLabel={docTitleFr || "Document Commercial"}
 		>
 			{doc && (
-				<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:border-none print:rounded-none print:shadow-none print-format-a4">
+				<div dir={language === 'ar' ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible print:border-none print:rounded-none print:shadow-none print-format-a4">
 <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-white/[0.10] bg-stone-900 text-white shrink-0 print:hidden">
 <div className="flex items-center gap-2 min-w-0">
 <span className="tabular-nums t-cap px-2 py-1 rounded-[var(--r-check,6px)] bg-white/10 text-white shrink-0">{doc.docNumber}</span>
@@ -170,7 +170,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 </div>
 <button type="button" onClick={onClose} data-sq="ctl-sm" data-sq-border="none" aria-label="Fermer" className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"><X size={16} strokeWidth={2} aria-hidden="true" /></button>
 </div>
-<div ref={printRef} className="relative p-8 sm:p-12 overflow-y-auto flex-1 bg-white text-black font-sans print:p-0 print:overflow-visible t-cap leading-relaxed">
+<div ref={printRef} dir="ltr" className="printable-document relative p-8 sm:p-12 overflow-y-auto flex-1 bg-white text-black font-sans print:p-0 print:overflow-visible t-cap leading-relaxed">
 {(resolvedTemplate.watermarkText || doc.status === 'Draft') && (
 <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.08]">
 <span className="text-5xl font-black uppercase tracking-[0.2em] -rotate-12 border-4 px-6 py-2 rounded-xl" style={{ color: accentColor, borderColor: accentColor }}>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Scale, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, Scale, Sparkles } from 'lucide-react';
 import {
   PosSelectedModifier,
   Product,
@@ -11,6 +11,7 @@ import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { Button } from '@/atrium/core';
 import { getEffectiveProductOrVariantStock } from '../../../utils/posDepth';
+import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface PosVariantModifierModalProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
   const [weightInput, setWeightInput] = useState<string>('1.000');
   const [qtyInput, setQtyInput] = useState<string>('1');
   const [lineNotes, setLineNotes] = useState<string>('');
+  const [showPrepNote, setShowPrepNote] = useState<boolean>(false);
 
   useEffect(() => {
     if (!product || !isOpen) return;
@@ -63,6 +65,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
     setWeightInput('1.000');
     setQtyInput('1');
     setLineNotes('');
+    setShowPrepNote(false);
   }, [product, isOpen]);
 
   const activeVariant = useMemo(
@@ -249,7 +252,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
           {product.isWeighted ? (
             <LabelInput
               field="WeightKg"
@@ -277,22 +280,52 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
               corner={12}
             />
           )}
-          <LabelInput
-            field="LineKitchenNote"
-            label={L('Kitchen / prep note', 'Note cuisine / préparation', 'ملاحظة التحضير')}
-            value={lineNotes}
-            onChange={setLineNotes}
-            placeholder={L('e.g. Well done, no onion', 'Ex: Bien cuit, sans oignon', 'مثال: بدون بصل')}
-            width="100%"
-            height={40}
-            corner={12}
-          />
+
+          <button
+            type="button"
+            aria-expanded={showPrepNote}
+            onClick={() => setShowPrepNote((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[var(--r-ctl,12px)] bg-[var(--pod)] hover:bg-[var(--hover)] text-start transition-colors cursor-pointer"
+          >
+            <div className="min-w-0">
+              <div className="t-small font-semibold text-[var(--ink)]">
+                {L('Kitchen / Prep Note', 'Note cuisine / préparation', 'ملاحظة التحضير')}
+              </div>
+              {!showPrepNote && (
+                <div className="t-cap text-[var(--muted)] truncate">
+                  {formatDisclosureSummary(
+                    [{ label: L('Note', 'Note', 'ملاحظة'), value: lineNotes.trim() || undefined }],
+                    L('Optional', 'Optionnel', 'اختياري')
+                  )}
+                </div>
+              )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--muted)] transition-transform ${showPrepNote ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {showPrepNote && (
+            <LabelInput
+              field="LineKitchenNote"
+              label={L('Kitchen / prep note', 'Note cuisine / préparation', 'ملاحظة التحضير')}
+              value={lineNotes}
+              onChange={setLineNotes}
+              placeholder={L('e.g. Well done, no onion', 'Ex: Bien cuit, sans oignon', 'مثال: بدون بصل')}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+          )}
         </div>
 
         <div
-          data-sq="card"
-          data-sq-border="none"
-          className="p-3.5 bg-[var(--chip)] flex items-center justify-between tabular-nums"
+          data-sq="panel"
+          data-sq-border="solid"
+          className="p-4 bg-[var(--pod)] flex items-center justify-between tabular-nums"
         >
           <div>
             <div className="t-cap text-[var(--muted)]">
@@ -306,13 +339,13 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
             <div className="t-cap text-[var(--muted)]">
               {L('Line Total', 'Total ligne', 'إجمالي السطر')}
             </div>
-            <div className="t-label font-semibold text-[var(--brand-text)]">
+            <div className="t-pod font-semibold text-[var(--brand-text)]">
               {formatMoney(Math.round(unitPriceDzd * effectiveQty))}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+        <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
           <Button type="button" tone="soft" size={40} onClick={onClose}>
             {t('action_cancel')}
           </Button>

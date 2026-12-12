@@ -155,7 +155,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
       title={isAr ? 'أجل قانوني جديد' : isEn ? 'New Legal Deadline' : 'Nouveau Délai CPCA'}
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
+      <form dir={isAr ? 'rtl' : 'ltr'} onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
         {/* Statutory Rule Hint */}
         <div
           data-sq="card"

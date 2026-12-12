@@ -285,9 +285,10 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   return (
     <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-4xl" zIndexClass="z-[9990]">
       <div
+        dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:shadow-none"
+        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
       >
         <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)] shrink-0 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -316,7 +317,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 t-cap">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6 t-cap print:overflow-visible print:p-0">
           {isRevokeInputOpen && activeCert && !isRevoked && (
             <div
               data-sq="card"
@@ -598,7 +599,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         </div>
 
         {/* Pinned Footer Bar */}
-        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">
+        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">
           <div className="flex flex-wrap items-center gap-1.5">
             {activeCert && !isRevoked && (
               <>

@@ -273,14 +273,25 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
       </div>
 
       <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden"
+        >
+          <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('Record Operator Piece Earnings', 'Enregistrer Prime à la Pièce', 'تسجيل مكافأة قطعة')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
+            <button
+              type="button"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+              onClick={() => setIsModalOpen(false)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+            >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <form onSubmit={handleRecord} className="space-y-3 t-cap">
+
+          <form id="mfg-piece-rate-form" onSubmit={handleRecord} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
             <LabelSelect
               label={L('Operator *', 'Opérateur *', 'المشغل *')}
               value={operatorStaffId}
@@ -302,29 +313,32 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
                 ...orders.map((o) => ({ value: o.id, label: `${o.orderNumber} · ${o.productName}` })),
               ]}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <LabelInput type="number" label={L('Conforming Units *', 'Pièces Conformes *', 'القطع السليمة *')} value={goodUnits} onChange={setGoodUnits} required />
-              <LabelInput type="number" step="any" label={L('Piece Rate (DZD/u) *', 'Tarif Pièce (DA/u) *', 'الأجر للقطعة (دج) *')} value={ratePerPieceDzd} onChange={setRatePerPieceDzd} required />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
-              <LabelInput type="text" label={L('Notes', 'Observations', 'ملاحظات')} value={notes} onChange={setNotes} placeholder="Poste 03 CNC..." />
-            </div>
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
-              <span className="text-[var(--muted)]">{L('Calculated Gross Bonus', 'Prime Brute Calculée', 'المكافأة الإجمالية')}</span>
-              <span className="t-label font-semibold text-[var(--brand-text)]">
-                {formatMoney(centimesToDzd(previewGrossCentimes), language)}
-              </span>
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
-              <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
-                {L('Cancel', 'Annuler', 'إلغاء')}
-              </AtriumButton>
-              <AtriumButton type="submit" variant="primary" size="sm">
-                {L('Save Earnings', 'Enregistrer', 'حفظ')}
-              </AtriumButton>
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <LabelInput type="number" label={L('Conforming Units *', 'Pièces Conformes *', 'القطع السليمة *')} value={goodUnits} onChange={setGoodUnits} required />
+                <LabelInput type="number" step="any" label={L('Piece Rate (DZD/u) *', 'Tarif Pièce (DA/u) *', 'الأجر للقطعة (دج) *')} value={ratePerPieceDzd} onChange={setRatePerPieceDzd} required />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
+                <LabelInput type="text" label={L('Notes', 'Observations', 'ملاحظات')} value={notes} onChange={setNotes} placeholder="Poste 03 CNC..." />
+              </div>
+              <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
+                <span className="text-[var(--muted)]">{L('Calculated Gross Bonus', 'Prime Brute Calculée', 'المكافأة الإجمالية')}</span>
+                <span className="t-label font-semibold text-[var(--brand-text)]">
+                  {formatMoney(centimesToDzd(previewGrossCentimes), language)}
+                </span>
+              </div>
             </div>
           </form>
+
+          <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2">
+            <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton form="mfg-piece-rate-form" type="submit" variant="primary" size="sm">
+              {L('Save Earnings', 'Enregistrer', 'حفظ')}
+            </AtriumButton>
+          </div>
         </div>
       </KineticModalShell>
     </ScreenPod>
