@@ -5410,8 +5410,8 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
 
 .stairs-curtain-grid {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: -2px;
+  right: -2px;
   top: -6dvh;
   height: 112dvh;
   display: flex;
@@ -5420,74 +5420,16 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
 }
 
 .stairs-curtain-col {
-  flex: 1 1 0%;
+  flex: 1 0 0%;
   position: relative;
   height: 100%;
+  margin-inline: -0.75px;
   border: 0;
+  box-shadow: none;
+  background-color: #0C0A09;
   transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  /* Soft feathered leading-edge glow only — zero visible column borders or side seams */
-  box-shadow: inset 0 24px 36px -12px rgba(244, 81, 30, 0.36);
-  background: linear-gradient(
-    180deg,
-    #4A1506 0%,
-    #220B05 11%,
-    #0C0A09 34%,
-    #140A07 52%,
-    #3A1105 68%,
-    #8C2608 82%,
-    #D94214 92%,
-    #F4511E 100%
-  );
-}
-
-.stairs-curtain-col:not(:last-child) {
-  margin-inline-end: -1px;
-}
-
-/* Reverse polarity (Step 1 -> Login): columns drop top-down with soft bottom glow */
-.stairs-curtain-col[data-direction="reverse"] {
-  box-shadow: inset 0 -24px 36px -12px rgba(244, 81, 30, 0.36);
-  background: linear-gradient(
-    0deg,
-    #4A1506 0%,
-    #220B05 11%,
-    #0C0A09 34%,
-    #140A07 52%,
-    #3A1105 68%,
-    #8C2608 82%,
-    #D94214 92%,
-    #F4511E 100%
-  );
-}
-
-@supports (background: linear-gradient(in oklab, black, white)) {
-  .stairs-curtain-col {
-    background: linear-gradient(
-      180deg in oklab,
-      #4A1506 0%,
-      #220B05 11%,
-      #0C0A09 34%,
-      #140A07 52%,
-      #3A1105 68%,
-      #8C2608 82%,
-      #D94214 92%,
-      #F4511E 100%
-    );
-  }
-  .stairs-curtain-col[data-direction="reverse"] {
-    background: linear-gradient(
-      0deg in oklab,
-      #4A1506 0%,
-      #220B05 11%,
-      #0C0A09 34%,
-      #140A07 52%,
-      #3A1105 68%,
-      #8C2608 82%,
-      #D94214 92%,
-      #F4511E 100%
-    );
-  }
 }
 
 @media print {

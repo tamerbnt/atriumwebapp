@@ -30,12 +30,6 @@ function getWaveDelaySec(index: number, count: number, isAr: boolean): number {
   return Number((STAGGER_SPREAD_SEC * Math.pow(normalized, 0.88)).toFixed(4));
 }
 
-function getCenterProximity(index: number, count: number): number {
-  if (count <= 1) return 1;
-  const mid = (count - 1) / 2;
-  return Number((1 - Math.abs(index - mid) / mid).toFixed(3));
-}
-
 const KEYFRAME_TIMES = [0, 0.36, 0.56, 1] as const;
 const SEGMENT_EASES = [
   [0.65, 0, 0.72, 0.92] as const, // Smooth entry gliding gently into center drift
@@ -75,15 +69,12 @@ export const StairsTransitionCurtain: React.FC<StairsTransitionCurtainProps> = (
       <div className="stairs-curtain-grid">
         {Array.from({ length: columnCount }, (_, idx) => {
           const delay = getWaveDelaySec(idx, columnCount, isAr);
-          const centerHeat = getCenterProximity(idx, columnCount);
-          const toneTier = centerHeat >= 0.66 ? 'core' : centerHeat >= 0.33 ? 'mid' : 'edge';
 
           return (
             <motion.div
               key={idx}
               className="stairs-curtain-col"
               data-direction={direction}
-              data-tier={toneTier}
               initial={{ y: keyframesY[0] }}
               animate={{ y: keyframesY }}
               transition={{
