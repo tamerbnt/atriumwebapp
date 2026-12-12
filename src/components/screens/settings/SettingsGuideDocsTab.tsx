@@ -158,7 +158,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
   const markRef = useRef<GuideAtriumMarkHandle | null>(null);
 
   const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
-    defaultExpandedId: 'guide_missions',
+    defaultExpandedId: null,
     focusSection,
     onClearFocus,
     allowMultiple: true,

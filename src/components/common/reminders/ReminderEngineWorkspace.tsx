@@ -171,7 +171,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   }, [remindersEligible, currentBusiness?.id, currentBranchId, getApiAuthHeaders]);
 
   const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
-    defaultExpandedId: 'reminder_rules',
+    defaultExpandedId: null,
     focusSection,
     onClearFocus,
     allowMultiple: true,
@@ -919,7 +919,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
           'افتح محادثة كل عميل يدوياً واحدة تلو الأخرى وأكد الإرسال'
         )}
         meta={`${waSentCount} / ${waChecklistItems.length}`}
-        isExpanded={isExpanded('reminder_whatsapp_checklist') || waChecklistItems.length > 0}
+        isExpanded={isExpanded('reminder_whatsapp_checklist')}
         onToggle={toggle}
         isHighlighted={highlightedId === 'reminder_whatsapp_checklist'}
         keepMounted

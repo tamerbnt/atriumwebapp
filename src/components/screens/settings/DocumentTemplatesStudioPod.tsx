@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
   FileText,
   Plus,
@@ -50,6 +49,7 @@ import { Modal } from '../../ui/Modal';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { SettingsAccordionRow } from './SettingsAccordionRow';
 
 const ACCENT_PRESETS = ['#E8643F', '#1F6F5C', '#2F4B8A', '#B7791F', '#8A3FA8', '#1F2937'];
 
@@ -376,124 +376,108 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         >
         {/* View 1: Grouped Templates Accordion */}
         {displayViewMode === 'templates' ? (
-          <div className="flex flex-col gap-2.5 px-1">
+          <div className="flex flex-col gap-[var(--card-gap,12px)] px-[var(--s3,12px)]">
             {visibleGroups.map((group) => {
               const isOpen = Boolean(expandedGroups[group.docTypeKey]);
               return (
-                <div
+                <SettingsAccordionRow
                   key={group.docTypeKey}
-                  data-sq="card"
-                  className="bg-[var(--card)] border border-[var(--line)] rounded-[14px] overflow-hidden"
+                  id={`tpl_group_${group.docTypeKey}`}
+                  icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
+                  title={group.label}
+                  summary={
+                    group.platformOnly
+                      ? L('Platform template only', 'Modèle plateforme uniquement', 'نموذج المنصة فقط')
+                      : L(
+                          `${group.templates.length} templates`,
+                          `${group.templates.length} modèles`,
+                          `${group.templates.length} نماذج`
+                        )
+                  }
+                  meta={group.paperFormat.toUpperCase()}
+                  isExpanded={isOpen}
+                  onToggle={() =>
+                    setExpandedGroups((prev) => ({
+                      ...prev,
+                      [group.docTypeKey]: !prev[group.docTypeKey],
+                    }))
+                  }
+                  keepMounted={false}
+                  bodyClassName="!p-0"
                 >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedGroups((prev) => ({
-                        ...prev,
-                        [group.docTypeKey]: !prev[group.docTypeKey],
-                      }))
-                    }
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--hover)] transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {isOpen ? (
-                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
-                      ) : (
-                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
-                      )}
-                      <span className="t-small font-semibold text-[var(--ink)] truncate">
-                        {group.label}
-                      </span>
-                      <span className="t-cap text-[var(--muted)] truncate">
-                        {group.platformOnly
-                          ? L('Platform template only', 'Modèle plateforme uniquement', 'نموذج المنصة فقط')
-                          : L(
-                              `${group.templates.length} templates`,
-                              `${group.templates.length} modèles`,
-                              `${group.templates.length} نماذج`
-                            )}
-                      </span>
-                    </div>
-                    <span className="t-cap text-[var(--muted)] uppercase shrink-0">
-                      {group.paperFormat}
-                    </span>
-                  </button>
-
-                  {isOpen && (
-                    <div className="border-t border-[var(--line)] divide-y divide-[var(--atr-divider)] bg-[var(--panel)]">
-                      {group.templates.map((tpl) => {
-                        const isActiveDefault = tpl.id === group.activeDefaultId;
-                        return (
-                          <div
-                            key={tpl.id}
-                            className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: tpl.accentColor || '#E8643F' }}
-                              />
-                              <span className="t-small font-medium text-[var(--ink)] truncate">
-                                {tpl.name || group.label}
+                  <div className="divide-y divide-[var(--atr-divider)] bg-[var(--panel)]">
+                    {group.templates.map((tpl) => {
+                      const isActiveDefault = tpl.id === group.activeDefaultId;
+                      return (
+                        <div
+                          key={tpl.id}
+                          className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: tpl.accentColor || '#E8643F' }}
+                            />
+                            <span className="t-small font-medium text-[var(--ink)] truncate">
+                              {tpl.name || group.label}
+                            </span>
+                            {isActiveDefault && (
+                              <span className="t-cap font-semibold text-[var(--ok-fg)]">
+                                · {L('Default', 'Par défaut', 'افتراضي')}
                               </span>
-                              {isActiveDefault && (
-                                <span className="t-cap font-semibold text-[var(--ok-fg)]">
-                                  · {L('Default', 'Par défaut', 'افتراضي')}
-                                </span>
-                              )}
-                            </div>
+                            )}
+                          </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                              {!isActiveDefault && canEdit && (
+                          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                            {!isActiveDefault && canEdit && (
+                              <AtriumButton
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                icon={<Star size={16} strokeWidth={2} aria-hidden="true" />}
+                                onClick={() => {
+                                  setDefaultPrintTemplate(group.docTypeKey, tpl.id);
+                                  showToast({
+                                    type: 'success',
+                                    title: L('Default Updated', 'Modèle par défaut modifié', 'تم تعيين القالب الافتراضي'),
+                                    message: tpl.name || group.label,
+                                  });
+                                }}
+                              >
+                                {L('Set Default', 'Définir défaut', 'تعيين كافتراضي')}
+                              </AtriumButton>
+                            )}
+                            {canEdit && (
+                              <>
                                 <AtriumButton
                                   type="button"
-                                  variant="ghost"
+                                  variant="outline"
                                   size="sm"
-                                  icon={<Star size={16} strokeWidth={2} aria-hidden="true" />}
-                                  onClick={() => {
-                                    setDefaultPrintTemplate(group.docTypeKey, tpl.id);
-                                    showToast({
-                                      type: 'success',
-                                      title: L('Default Updated', 'Modèle par défaut modifié', 'تم تعيين القالب الافتراضي'),
-                                      message: tpl.name || group.label,
-                                    });
-                                  }}
+                                  icon={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
+                                  onClick={() => openCloneOrCreate(tpl, Boolean(tpl.isPlatformDefault))}
                                 >
-                                  {L('Set Default', 'Définir défaut', 'تعيين كافتراضي')}
+                                  {tpl.isPlatformDefault
+                                    ? L('Customize Clone', 'Personnaliser', 'تخصيص نسخة')
+                                    : L('Edit', 'Modifier', 'تعديل')}
                                 </AtriumButton>
-                              )}
-                              {canEdit && (
-                                <>
-                                  <AtriumButton
+                                {!tpl.isPlatformDefault && (
+                                  <button
                                     type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    icon={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
-                                    onClick={() => openCloneOrCreate(tpl, Boolean(tpl.isPlatformDefault))}
+                                    onClick={() => deletePlatformPrintTemplate(tpl.id)}
+                                    className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                                    title={L('Delete template', 'Supprimer', 'حذف')}
                                   >
-                                    {tpl.isPlatformDefault
-                                      ? L('Customize Clone', 'Personnaliser', 'تخصيص نسخة')
-                                      : L('Edit', 'Modifier', 'تعديل')}
-                                  </AtriumButton>
-                                  {!tpl.isPlatformDefault && (
-                                    <button
-                                      type="button"
-                                      onClick={() => deletePlatformPrintTemplate(tpl.id)}
-                                      className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
-                                      title={L('Delete template', 'Supprimer', 'حذف')}
-                                    >
-                                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
+                                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </>
+                            )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </SettingsAccordionRow>
               );
             })}
           </div>

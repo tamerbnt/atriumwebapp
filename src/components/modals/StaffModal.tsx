@@ -127,8 +127,8 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [recruitmentType, setRecruitmentType] = useState<RecruitmentLegalType>('cdi');
 
   // Multi-Credential Authentication
-  const [canLoginEmail, setCanLoginEmail] = useState(true);
-  const [canLoginPhone, setCanLoginPhone] = useState(true);
+  const [canLoginEmail, setCanLoginEmail] = useState(false);
+  const [canLoginPhone, setCanLoginPhone] = useState(false);
   const [canLoginPin, setCanLoginPin] = useState(true);
   const [pinCode, setPinCode] = useState('');
 
@@ -232,8 +232,8 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setBankRib('');
       setRecruitmentType('cdi');
 
-      setCanLoginEmail(true);
-      setCanLoginPhone(true);
+      setCanLoginEmail(false);
+      setCanLoginPhone(false);
       setCanLoginPin(true);
       setPinCode(generateRandomPin());
 
@@ -494,7 +494,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 type="email"
                 value={email}
                 onChange={(val) => setEmail(val)}
-                required
+                required={canLoginEmail}
                 prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />
               {errors.email && <p className="t-cap text-red-500">{errors.email}</p>}
@@ -505,7 +505,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 field={isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone'}
                 value={phoneNumber}
                 onChange={(val) => setPhoneNumber(val)}
-                required
+                required={canLoginPhone}
                 placeholder="0550 12 34 56"
                 prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
               />

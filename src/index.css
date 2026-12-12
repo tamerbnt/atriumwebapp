@@ -5423,308 +5423,71 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
   flex: 1 1 0%;
   position: relative;
   height: 100%;
+  border: 0;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
-  /* 1px subpixel bridge + subtle fluted seam + luminous tangerine leading edge & feathered trailing horizon */
-  box-shadow:
-    1px 0 0 0 #0C0A09,
-    inset 1px 0 0 rgba(255, 125, 82, 0.055),
-    inset -1px 0 0 rgba(0, 0, 0, 0.32),
-    inset 0 2px 0 rgba(255, 168, 128, 0.84),
-    inset 0 24px 36px -12px rgba(244, 81, 30, 0.44);
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 125, 82, 0.04) 0%,
-      rgba(255, 125, 82, 0.01) 18%,
-      transparent 50%,
-      rgba(0, 0, 0, 0.16) 100%
-    ),
-    linear-gradient(
-      180deg,
-      #4A1506 0%,
-      #220B05 11%,
-      #0C0A09 34%,
-      #140A07 52%,
-      #3A1105 68%,
-      #8C2608 82%,
-      #D94214 92%,
-      #F4511E 100%
-    );
+  /* Soft feathered leading-edge glow only — zero visible column borders or side seams */
+  box-shadow: inset 0 24px 36px -12px rgba(244, 81, 30, 0.36);
+  background: linear-gradient(
+    180deg,
+    #4A1506 0%,
+    #220B05 11%,
+    #0C0A09 34%,
+    #140A07 52%,
+    #3A1105 68%,
+    #8C2608 82%,
+    #D94214 92%,
+    #F4511E 100%
+  );
 }
 
-.stairs-curtain-col[data-tier="mid"] {
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 125, 82, 0.045) 0%,
-      rgba(255, 125, 82, 0.01) 20%,
-      transparent 50%,
-      rgba(0, 0, 0, 0.14) 100%
-    ),
-    linear-gradient(
-      180deg,
-      #591907 0%,
-      #290C05 12%,
-      #0E0A08 35%,
-      #1A0B07 52%,
-      #4A1506 67%,
-      #9E2C0A 81%,
-      #E64A19 92%,
-      #FF6A36 100%
-    );
+.stairs-curtain-col:not(:last-child) {
+  margin-inline-end: -1px;
 }
 
-.stairs-curtain-col[data-tier="core"] {
-  box-shadow:
-    1px 0 0 0 #0C0A09,
-    inset 1px 0 0 rgba(255, 143, 99, 0.07),
-    inset -1px 0 0 rgba(0, 0, 0, 0.28),
-    inset 0 2px 0 rgba(255, 182, 144, 0.92),
-    inset 0 28px 40px -12px rgba(255, 125, 82, 0.52);
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 143, 99, 0.05) 0%,
-      rgba(255, 125, 82, 0.012) 22%,
-      transparent 52%,
-      rgba(0, 0, 0, 0.12) 100%
-    ),
-    linear-gradient(
-      180deg,
-      #6E1F08 0%,
-      #330F05 13%,
-      #120B08 36%,
-      #220C06 53%,
-      #5B1906 67%,
-      #B3320B 80%,
-      #F4511E 91%,
-      #FF7D52 100%
-    );
-}
-
-/* Reverse polarity (Step 1 -> Login): columns drop top-down with luminous bottom rim */
+/* Reverse polarity (Step 1 -> Login): columns drop top-down with soft bottom glow */
 .stairs-curtain-col[data-direction="reverse"] {
-  box-shadow:
-    1px 0 0 0 #0C0A09,
-    inset 1px 0 0 rgba(255, 125, 82, 0.055),
-    inset -1px 0 0 rgba(0, 0, 0, 0.32),
-    inset 0 -2px 0 rgba(255, 168, 128, 0.84),
-    inset 0 -24px 36px -12px rgba(244, 81, 30, 0.44);
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 125, 82, 0.04) 0%,
-      rgba(255, 125, 82, 0.01) 18%,
-      transparent 50%,
-      rgba(0, 0, 0, 0.16) 100%
-    ),
-    linear-gradient(
-      0deg,
-      #4A1506 0%,
-      #220B05 11%,
-      #0C0A09 34%,
-      #140A07 52%,
-      #3A1105 68%,
-      #8C2608 82%,
-      #D94214 92%,
-      #F4511E 100%
-    );
-}
-
-.stairs-curtain-col[data-direction="reverse"][data-tier="mid"] {
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 125, 82, 0.045) 0%,
-      rgba(255, 125, 82, 0.01) 20%,
-      transparent 50%,
-      rgba(0, 0, 0, 0.14) 100%
-    ),
-    linear-gradient(
-      0deg,
-      #591907 0%,
-      #290C05 12%,
-      #0E0A08 35%,
-      #1A0B07 52%,
-      #4A1506 67%,
-      #9E2C0A 81%,
-      #E64A19 92%,
-      #FF6A36 100%
-    );
-}
-
-.stairs-curtain-col[data-direction="reverse"][data-tier="core"] {
-  box-shadow:
-    1px 0 0 0 #0C0A09,
-    inset 1px 0 0 rgba(255, 143, 99, 0.07),
-    inset -1px 0 0 rgba(0, 0, 0, 0.28),
-    inset 0 -2px 0 rgba(255, 182, 144, 0.92),
-    inset 0 -28px 40px -12px rgba(255, 125, 82, 0.52);
-  background:
-    linear-gradient(
-      90deg,
-      rgba(255, 143, 99, 0.05) 0%,
-      rgba(255, 125, 82, 0.012) 22%,
-      transparent 52%,
-      rgba(0, 0, 0, 0.12) 100%
-    ),
-    linear-gradient(
-      0deg,
-      #6E1F08 0%,
-      #330F05 13%,
-      #120B08 36%,
-      #220C06 53%,
-      #5B1906 67%,
-      #B3320B 80%,
-      #F4511E 91%,
-      #FF7D52 100%
-    );
+  box-shadow: inset 0 -24px 36px -12px rgba(244, 81, 30, 0.36);
+  background: linear-gradient(
+    0deg,
+    #4A1506 0%,
+    #220B05 11%,
+    #0C0A09 34%,
+    #140A07 52%,
+    #3A1105 68%,
+    #8C2608 82%,
+    #D94214 92%,
+    #F4511E 100%
+  );
 }
 
 @supports (background: linear-gradient(in oklab, black, white)) {
   .stairs-curtain-col {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(255, 125, 82, 0.04) 0%,
-        rgba(255, 125, 82, 0.01) 18%,
-        transparent 50%,
-        rgba(0, 0, 0, 0.16) 100%
-      ),
-      linear-gradient(
-        180deg in oklab,
-        #4A1506 0%,
-        #220B05 11%,
-        #0C0A09 34%,
-        #140A07 52%,
-        #3A1105 68%,
-        #8C2608 82%,
-        #D94214 92%,
-        #F4511E 100%
-      );
-  }
-  .stairs-curtain-col[data-tier="mid"] {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(255, 125, 82, 0.045) 0%,
-        rgba(255, 125, 82, 0.01) 20%,
-        transparent 50%,
-        rgba(0, 0, 0, 0.14) 100%
-      ),
-      linear-gradient(
-        180deg in oklab,
-        #591907 0%,
-        #290C05 12%,
-        #0E0A08 35%,
-        #1A0B07 52%,
-        #4A1506 67%,
-        #9E2C0A 81%,
-        #E64A19 92%,
-        #FF6A36 100%
-      );
-  }
-  .stairs-curtain-col[data-tier="core"] {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(255, 143, 99, 0.05) 0%,
-        rgba(255, 125, 82, 0.012) 22%,
-        transparent 52%,
-        rgba(0, 0, 0, 0.12) 100%
-      ),
-      linear-gradient(
-        180deg in oklab,
-        #6E1F08 0%,
-        #330F05 13%,
-        #120B08 36%,
-        #220C06 53%,
-        #5B1906 67%,
-        #B3320B 80%,
-        #F4511E 91%,
-        #FF7D52 100%
-      );
+    background: linear-gradient(
+      180deg in oklab,
+      #4A1506 0%,
+      #220B05 11%,
+      #0C0A09 34%,
+      #140A07 52%,
+      #3A1105 68%,
+      #8C2608 82%,
+      #D94214 92%,
+      #F4511E 100%
+    );
   }
   .stairs-curtain-col[data-direction="reverse"] {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(255, 125, 82, 0.04) 0%,
-        rgba(255, 125, 82, 0.01) 18%,
-        transparent 50%,
-        rgba(0, 0, 0, 0.16) 100%
-      ),
-      linear-gradient(
-        0deg in oklab,
-        #4A1506 0%,
-        #220B05 11%,
-        #0C0A09 34%,
-        #140A07 52%,
-        #3A1105 68%,
-        #8C2608 82%,
-        #D94214 92%,
-        #F4511E 100%
-      );
+    background: linear-gradient(
+      0deg in oklab,
+      #4A1506 0%,
+      #220B05 11%,
+      #0C0A09 34%,
+      #140A07 52%,
+      #3A1105 68%,
+      #8C2608 82%,
+      #D94214 92%,
+      #F4511E 100%
+    );
   }
-  .stairs-curtain-col[data-direction="reverse"][data-tier="mid"] {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(255, 125, 82, 0.045) 0%,
-        rgba(255, 125, 82, 0.01) 20%,
-        transparent 50%,
-        rgba(0, 0, 0, 0.14) 100%
-      ),
-      linear-gradient(
-        0deg in oklab,
-        #591907 0%,
-        #290C05 12%,
-        #0E0A08 35%,
-        #1A0B07 52%,
-        #4A1506 67%,
-        #9E2C0A 81%,
-        #E64A19 92%,
-        #FF6A36 100%
-      );
-  }
-  .stairs-curtain-col[data-direction="reverse"][data-tier="core"] {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(255, 143, 99, 0.05) 0%,
-        rgba(255, 125, 82, 0.012) 22%,
-        transparent 52%,
-        rgba(0, 0, 0, 0.12) 100%
-      ),
-      linear-gradient(
-        0deg in oklab,
-        #6E1F08 0%,
-        #330F05 13%,
-        #120B08 36%,
-        #220C06 53%,
-        #5B1906 67%,
-        #B3320B 80%,
-        #F4511E 91%,
-        #FF7D52 100%
-      );
-  }
-}
-
-.stairs-curtain-col:last-child {
-  box-shadow:
-    inset 1px 0 0 rgba(255, 125, 82, 0.055),
-    inset -1px 0 0 rgba(0, 0, 0, 0.32),
-    inset 0 2px 0 rgba(255, 168, 128, 0.84),
-    inset 0 24px 36px -12px rgba(244, 81, 30, 0.44);
-}
-
-.stairs-curtain-col[data-direction="reverse"]:last-child {
-  box-shadow:
-    inset 1px 0 0 rgba(255, 125, 82, 0.055),
-    inset -1px 0 0 rgba(0, 0, 0, 0.32),
-    inset 0 -2px 0 rgba(255, 168, 128, 0.84),
-    inset 0 -24px 36px -12px rgba(244, 81, 30, 0.44);
 }
 
 @media print {

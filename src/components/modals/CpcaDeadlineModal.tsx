@@ -267,7 +267,6 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
                 value={bailiffName}
                 onChange={setBailiffName}
                 height={40}
-                required
               />
 
               <LabelInput

@@ -94,15 +94,15 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (total <= 0 || tankTemperature.trim() === '' || isNaN(parsedTemp)) {
+    if (total <= 0) {
       showToast({
         type: 'error',
         title: isAr ? 'بيانات ناقصة' : isEn ? 'Missing fields' : 'Champs requis',
         message: isAr
-          ? 'يرجى إدخال كمية الحليب وحرارة الخزان بشكل صحيح'
+          ? 'يرجى إدخال كمية الحليب بشكل صحيح'
           : isEn
-          ? 'Please enter total milking volume and tank temperature'
-          : 'Veuillez saisir le volume total trait et la température du tank',
+          ? 'Please enter total milking volume'
+          : 'Veuillez saisir le volume total trait',
       });
       return;
     }
@@ -150,12 +150,12 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       businessId: currentBusiness?.id || currentBranch?.businessId || '',
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
-      sessionDate,
+      sessionDate: sessionDate || new Date().toISOString().split('T')[0],
       sessionPeriod,
       totalTankLiters: total,
       rejectedWithholdingLiters: rejected,
       conformingLiters: subsidy.conformingLiters,
-      tankTemperatureCelsius: parsedTemp,
+      tankTemperatureCelsius: isTempEntered ? parsedTemp : 4.0,
       destinationDairy: resolvedDairyName,
       dairyDeliverySlipNo: dairyDeliverySlipNo.trim() || undefined,
       fatContentMg: parseFloat(fatContentMg) || undefined,
@@ -242,18 +242,17 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                 <LabelInput
                   field="SessionDate"
-                  label={isAr ? 'تاريخ الحلب *' : 'Date de la Traite *'}
+                  label={isAr ? 'تاريخ الحلب' : 'Date de la Traite'}
                   type="date"
                   value={sessionDate}
                   onChange={setSessionDate}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <div className="space-y-1">
                   <span className="block t-cap font-semibold text-[var(--muted)]">
-                    {isAr ? 'فترة الحلب *' : 'Période de Traite *'}
+                    {isAr ? 'فترة الحلب' : 'Période de Traite'}
                   </span>
                   <LiveSegmentedControl
                     size="md"
@@ -283,7 +282,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                 />
                 <LabelInput
                   field="TankTemperature"
-                  label={isAr ? 'حرارة الخزان (°C) *' : 'Température Tank Réfrigéré (°C) *'}
+                  label={isAr ? 'حرارة الخزان (°C)' : 'Température Tank Réfrigéré (°C)'}
                   type="number"
                   step="0.1"
                   placeholder="3.8"
@@ -292,7 +291,6 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
 
@@ -368,7 +366,15 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="RejectedWithholdingLiters"
-                  label={isAr ? 'اللترات المعزولة المهدورة *' : 'Litres Écartés / Jetés *'}
+                  label={
+                    lockedCows.length > 0
+                      ? isAr
+                        ? 'اللترات المعزولة المهدورة *'
+                        : 'Litres Écartés / Jetés *'
+                      : isAr
+                      ? 'اللترات المعزولة المهدورة'
+                      : 'Litres Écartés / Jetés'
+                  }
                   type="number"
                   placeholder="0"
                   value={rejectedWithholdingLiters}
@@ -376,11 +382,11 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
-                  required
+                  required={lockedCows.length > 0}
                 />
                 <LabelSelect
                   field="DestinationDairy"
-                  label={isAr ? 'الملبنة المستلمة المعتمدة *' : 'Laiterie Destinataire Agréée *'}
+                  label={isAr ? 'الملبنة المستلمة المعتمدة' : 'Laiterie Destinataire Agréée'}
                   value={destinationDairy}
                   onChange={setDestinationDairy}
                   options={dairyOptions}
@@ -400,7 +406,6 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               )}
             </div>

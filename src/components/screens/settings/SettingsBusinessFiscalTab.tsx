@@ -320,12 +320,6 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     }
   }, [focusSection, onClearFocus, setSettingsBusinessSubTab]);
 
-  useEffect(() => {
-    if (settingsBusinessSubTab === 'category_rules') {
-      expandGroup.expand('category_rules');
-    }
-  }, [settingsBusinessSubTab, expandGroup.expand]);
-
   const commitAccentHex = (rawHex: string, persist = true) => {
     const clean = normalizeHex(rawHex, accentHex);
     setAccentHex(clean);
@@ -552,7 +546,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const activeTaxRegime = fiscal.taxRegime || 'reel';
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+    <div className="flex flex-col gap-[var(--card-gap,12px)]">
       {/* Mon Entreprise Organization Governance Sub-navigation (6 consolidated tabs, reactive to category) */}
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -599,7 +593,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           />
         }
       >
-      <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+      <div className="flex flex-col gap-[var(--card-gap,12px)]">
       {!canEdit && (
         <div
           data-sq="card"
@@ -647,7 +641,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       )}
 
       {displaySubTab === 'profile_ids' && (
-      <div className="flex flex-col gap-[var(--row-gap,10px)]">
+      <div className="flex flex-col gap-[var(--card-gap,12px)]">
       {/* Row 1: Business Identity, Logo & Document Accent */}
       <form
         ref={identityRef}
@@ -1027,9 +1021,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       </div>
       )}
 
-      {(activeSubTab === 'profile_ids' || activeSubTab === 'category_rules') && (
-      <form onSubmit={handleSaveFiscalAndRules} className="flex flex-col gap-[var(--row-gap,10px)]">
-        {activeSubTab === 'profile_ids' && (
+      {(displaySubTab === 'profile_ids' || displaySubTab === 'category_rules') && (
+      <form onSubmit={handleSaveFiscalAndRules} className="flex flex-col gap-[var(--card-gap,12px)]">
+        {displaySubTab === 'profile_ids' && (
         <div ref={fiscalRef}>
           <SettingsAccordionRow
             id="fiscal_profile"

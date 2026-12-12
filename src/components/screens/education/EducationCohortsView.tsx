@@ -257,6 +257,8 @@ export const EducationCohortsView: React.FC = () => {
       });
       return;
     }
+    const resolvedStartDate = formData.startDate || new Date().toISOString().split('T')[0];
+    const resolvedMaxStudents = formData.maxStudents > 0 ? formData.maxStudents : 20;
     const newCohort = addEduCohort({
       courseId: course.id,
       courseTitle: course.title,
@@ -265,9 +267,9 @@ export const EducationCohortsView: React.FC = () => {
       classroomId: room?.id,
       classroomName: room?.name,
       name: formData.name || `${course.title} - Batch 01`,
-      startDate: formData.startDate,
+      startDate: resolvedStartDate,
       endDate: formData.endDate,
-      maxStudents: formData.maxStudents,
+      maxStudents: resolvedMaxStudents,
       tuitionFee: formData.tuitionFee,
       currency: businessCurrency,
       scheduleSummary: formData.scheduleSummary,
@@ -1183,7 +1185,6 @@ export const EducationCohortsView: React.FC = () => {
                   field="StartDate"
                   label={t('edu_field_start_date')}
                   type="date"
-                  required
                   value={formData.startDate}
                   onChange={(val) => setFormData({ ...formData, startDate: val })}
                   width="100%"
@@ -1194,7 +1195,6 @@ export const EducationCohortsView: React.FC = () => {
                   field="EndDate"
                   label={t('edu_field_end_date')}
                   type="date"
-                  required
                   value={formData.endDate}
                   onChange={(val) => setFormData({ ...formData, endDate: val })}
                   width="100%"
@@ -1218,9 +1218,9 @@ export const EducationCohortsView: React.FC = () => {
                   field="SeatLimit"
                   label={t('edu_field_max_students')}
                   type="number"
-                  required
-                  value={formData.maxStudents}
+                  value={formData.maxStudents ? String(formData.maxStudents) : ''}
                   onChange={(val) => setFormData({ ...formData, maxStudents: Number(val) || 0 })}
+                  placeholder="20"
                   width="100%"
                   height={40}
                   corner={12}

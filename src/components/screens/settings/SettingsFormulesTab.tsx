@@ -122,7 +122,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   const displayStudioSection = studioSectionTransition.settledTab;
 
   const expandGroup = useSettingsExpandGroup({
-    defaultExpandedId: 'formules_plans',
+    defaultExpandedId: null,
     focusSection,
     onClearFocus,
     allowMultiple: true,
@@ -409,7 +409,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     : descriptor.primaryRateLabelEn;
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+    <div className="flex flex-col gap-[var(--card-gap,12px)]">
       {showRewardsStudio && (
         <BeadTabs
           value={studioSection}
@@ -435,7 +435,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
         isSwitching={showRewardsStudio && studioSectionTransition.isSwitching}
         revealKey={studioSectionTransition.revealKey}
         skeleton={<VerticalTabSkeleton preset="form_cards" />}
-        className="flex flex-col gap-[var(--pod-gap,16px)]"
+        className="flex flex-col gap-[var(--card-gap,12px)]"
       >
       {showRewardsStudio && displayStudioSection === 'rewards' ? (
         <RewardsStudioView />

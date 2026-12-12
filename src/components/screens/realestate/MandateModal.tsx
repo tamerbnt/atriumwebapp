@@ -167,12 +167,12 @@ export const MandateModal: React.FC<MandateModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!ownerFullName.trim() || !ownerPhone.trim() || !ownerNationalId.trim()) {
+    if (!ownerFullName.trim() || !ownerPhone.trim()) {
       const msg = isAr
-        ? 'يرجى إدخال الاسم والهاتف ورقم التعريف الوطني للمالك.'
+        ? 'يرجى إدخال الاسم ورقم الهاتف للمالك.'
         : isEn
-        ? 'Owner full name, phone, and national ID are required.'
-        : 'Le nom, téléphone et N° CNI du mandant sont obligatoires.';
+        ? 'Owner full name and phone number are required.'
+        : 'Le nom et le téléphone du mandant sont obligatoires.';
       setFormError(msg);
       showToast({ type: 'error', title: isEn ? 'Missing Owner Identity' : 'Identité Mandant Requise', message: msg });
       return;
@@ -343,7 +343,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <LabelInput label="Nom & Prénom" value={ownerFullName} onChange={setOwnerFullName} required />
               <LabelInput label="N° Téléphone" value={ownerPhone} onChange={setOwnerPhone} required />
-              <LabelInput label="N° CNI / Passeport (18 Chiffres)" value={ownerNationalId} onChange={setOwnerNationalId} required />
+              <LabelInput label="N° CNI / Passeport (Optionnel)" value={ownerNationalId} onChange={setOwnerNationalId} />
             </div>
           </div>
 
@@ -378,7 +378,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
               </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <LabelInput type="date" label="Date d'Effet du Mandat" value={startDate} onChange={setStartDate} required />
+              <LabelInput type="date" label="Date d'Effet du Mandat" value={startDate} onChange={setStartDate} />
               <LabelSelect
                 label="Durée du Mandat"
                 value={durationMonths.toString()}

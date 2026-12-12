@@ -740,7 +740,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     <div
       data-testid="settings-email-integrations-tab"
       dir={isAr ? 'rtl' : 'ltr'}
-      className="flex flex-col gap-[var(--pod-gap,16px)]"
+      className="flex flex-col gap-[var(--card-gap,12px)]"
     >
       {/* Card Header + Status Chip */}
       <div className="sq-elev-card">

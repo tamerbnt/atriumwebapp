@@ -57,22 +57,32 @@ export function validateStaffCredentials(
     errors.fullName = 'Le nom complet est obligatoire (min 2 caractères).';
   }
 
-  // 2. Email validation & uniqueness
-  if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) {
+  // 2. Email validation & uniqueness (required only when email login is enabled)
+  const trimmedEmail = (data.email || '').trim();
+  if (trimmedEmail.length === 0) {
+    if (data.canLoginEmail) {
+      errors.email = 'Format d\'adresse email invalide.';
+    }
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
     errors.email = 'Format d\'adresse email invalide.';
   } else {
-    const cleanEmail = data.email.trim().toLowerCase();
+    const cleanEmail = trimmedEmail.toLowerCase();
     const emailConflict = otherStaff.some((s) => (s.email || '').toLowerCase() === cleanEmail);
     if (emailConflict) {
       errors.email = 'Cette adresse email est déjà attribuée à un autre collaborateur.';
     }
   }
 
-  // 3. Phone validation & uniqueness
-  if (!data.phoneNumber || data.phoneNumber.trim().length < 8) {
+  // 3. Phone validation & uniqueness (required only when phone login is enabled)
+  const trimmedPhone = (data.phoneNumber || '').trim();
+  if (trimmedPhone.length === 0) {
+    if (data.canLoginPhone) {
+      errors.phoneNumber = 'Numéro de téléphone requis (ex: 0550 12 34 56).';
+    }
+  } else if (trimmedPhone.length < 8) {
     errors.phoneNumber = 'Numéro de téléphone requis (ex: 0550 12 34 56).';
   } else {
-    const norm = normalizePhone(data.phoneNumber);
+    const norm = normalizePhone(trimmedPhone);
     const phoneConflict = otherStaff.some((s) => normalizePhone(s.phoneNumber) === norm);
     if (phoneConflict) {
       errors.phoneNumber = 'Ce numéro de téléphone est déjà utilisé par un autre collaborateur.';

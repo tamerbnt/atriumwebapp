@@ -91,12 +91,14 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
       notifyModalValidationError();
       return;
     }
+    const resolvedDate = date || initialDate || new Date().toISOString().slice(0, 10);
+    const resolvedStartTime = startTime || initialTime || '09:00';
     const doctor = practitioners.find((p) => p.id === doctorId);
     const conflict = evaluateAppointmentConflict({
       doctorId,
       doctorName: doctor?.fullName,
-      date,
-      startTime,
+      date: resolvedDate,
+      startTime: resolvedStartTime,
       durationMinutes,
       existingAppointments,
       isEmergencyBypass,
@@ -120,8 +122,8 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
       patientId: selectedPatientId || undefined,
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
-      date,
-      startTime,
+      date: resolvedDate,
+      startTime: resolvedStartTime,
       durationMinutes,
       reason: reason.trim(),
       status: 'Booked',
@@ -210,14 +212,14 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
               ]}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput field="patientName" width="100%" height={40} corner={12} label="Nom & Prénom du Patient" value={patientName} onChange={setPatientName} placeholder="ex: Amina Touati" required />
+              <LabelInput field="patientName" width="100%" height={40} corner={12} label="Nom & Prénom du Patient *" value={patientName} onChange={setPatientName} placeholder="ex: Amina Touati" required />
               <LabelInput field="patientPhone" width="100%" height={40} corner={12} label="Téléphone de Contact" value={patientPhone} onChange={setPatientPhone} placeholder="0550 ..." />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput field="date" width="100%" height={40} corner={12} label="Date du RDV" type="date" value={date} onChange={setDate} required />
-              <LabelInput field="startTime" width="100%" height={40} corner={12} label="Heure de Début" type="time" value={startTime} onChange={setStartTime} required />
+              <LabelInput field="date" width="100%" height={40} corner={12} label="Date du RDV" type="date" value={date} onChange={setDate} />
+              <LabelInput field="startTime" width="100%" height={40} corner={12} label="Heure de Début" type="time" value={startTime} onChange={setStartTime} />
             </div>
-            <LabelInput field="reason" width="100%" height={40} corner={12} label="Motif du Rendez-vous" value={reason} onChange={setReason} placeholder="ex: Bilan annuel, Consultation cardiologique" required />
+            <LabelInput field="reason" width="100%" height={40} corner={12} label="Motif du Rendez-vous" value={reason} onChange={setReason} placeholder="ex: Bilan annuel, Consultation cardiologique" />
           </div>
 
           <div className="pt-4 border-t border-[var(--atr-divider)]">

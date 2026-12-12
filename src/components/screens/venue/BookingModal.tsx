@@ -460,24 +460,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       });
       return;
     }
-    if (!purpose.trim()) {
-      showToast({
-        type: 'warning',
-        title:
-          language === 'ar'
-            ? 'طبيعة المناسبة مفقودة'
-            : language === 'fr'
-            ? "Motif de l'événement manquant"
-            : 'Missing Event Purpose',
-        message:
-          language === 'ar'
-            ? 'يرجى وصف طبيعة النشاط أو الفعالية.'
-            : language === 'fr'
-            ? 'Veuillez préciser la nature de la réservation.'
-            : 'Please describe the event or rental purpose.',
-      });
-      return;
-    }
     if (!selectedUnit) {
       showToast({
         type: 'warning',
@@ -598,22 +580,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     };
 
     if (!selectedRenterId) {
+      const summaryLabel = purpose.trim() || renterName.trim() || selectedUnit.name;
       runUndoBatch(
         {
           vertical: 'rental_booking',
           operationType: bookingToEdit ? 'edit' : 'create',
           summary: bookingToEdit
             ? language === 'ar'
-              ? `تعديل حجز: ${purpose.trim()}`
+              ? `تعديل حجز: ${summaryLabel}`
               : language === 'fr'
-              ? `Modification réservation : ${purpose.trim()}`
-              : `Update booking: ${purpose.trim()}`
+              ? `Modification réservation : ${summaryLabel}`
+              : `Update booking: ${summaryLabel}`
             : language === 'ar'
-            ? `حجز جديد: ${purpose.trim()}`
+            ? `حجز جديد: ${summaryLabel}`
             : language === 'fr'
-            ? `Nouvelle réservation : ${purpose.trim()}`
-            : `New booking: ${purpose.trim()}`,
-          entityLabel: purpose.trim(),
+            ? `Nouvelle réservation : ${summaryLabel}`
+            : `New booking: ${summaryLabel}`,
+          entityLabel: summaryLabel,
         },
         commitBooking
       );
@@ -770,7 +753,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 type="date"
                 value={endDate}
                 onChange={setEndDate}
-                required
               />
 
               <LabelInput
@@ -779,7 +761,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 type="time"
                 value={startTime}
                 onChange={setStartTime}
-                required
               />
 
               <LabelInput
@@ -788,7 +769,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 type="time"
                 value={endTime}
                 onChange={setEndTime}
-                required
               />
             </div>
           </div>
@@ -853,7 +833,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 width="100%"
                 height={40}
                 corner={12}
-                required
               />
 
               <LabelInput
@@ -877,7 +856,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
 

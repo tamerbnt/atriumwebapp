@@ -176,7 +176,7 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
   };
 
   return (
-    <div id="sec_auth_policy" className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
+    <div id="sec_auth_policy" className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--card-gap,12px)]">
       {/* Session & PIN Lockout Policy */}
       <form
         onSubmit={handleSaveSecurityPolicy}

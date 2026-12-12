@@ -178,8 +178,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !address.trim() || !ownerName.trim()) {
-      showToast("Veuillez renseigner le titre, l'adresse et le propriétaire", 'error');
+    if (!title.trim()) {
+      showToast("Veuillez renseigner le titre commercial du bien", 'error');
       return;
     }
     const activeAccountId = (propertyToEdit?.accountId || currentBranch?.accountId || account?.id || '').trim();
@@ -201,8 +201,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
       title: title.trim(),
       propertyType,
       listingType,
-      surfaceM2: parseFloat(surfaceM2) || 100,
-      roomsCount: parseInt(roomsCount, 10) || 3,
+      surfaceM2: parseFloat(surfaceM2) || 0,
+      roomsCount: parseInt(roomsCount, 10) || 0,
       address: address.trim(),
       cityWilaya: cityWilaya.trim() || currentBranch?.address || '',
       priceDzd: parseFloat(priceDzd) || 0,
@@ -314,18 +314,18 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                 <LabelInput type="number" label={listingType === 'Rental' ? 'Loyer Mensuel (DZD)' : 'Prix de Vente (DZD)'} value={priceDzd} onChange={setPriceDzd} required />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <LabelInput type="number" label="Superficie (m²)" value={surfaceM2} onChange={setSurfaceM2} required />
-                <LabelInput type="number" label="Nombre de Pièces" value={roomsCount} onChange={setRoomsCount} required />
+                <LabelInput type="number" label="Superficie (m²)" value={surfaceM2} onChange={setSurfaceM2} />
+                <LabelInput type="number" label="Nombre de Pièces" value={roomsCount} onChange={setRoomsCount} />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <LabelInput label="Adresse Exacte" value={address} onChange={setAddress} placeholder="Ex: Résidence Les Pins, Djenane El Malik" required />
-                <LabelInput label="Commune, Wilaya" value={cityWilaya} onChange={setCityWilaya} placeholder="Ex: Hydra, Alger" required />
+                <LabelInput label="Adresse Exacte" value={address} onChange={setAddress} placeholder="Ex: Résidence Les Pins, Djenane El Malik" />
+                <LabelInput label="Commune, Wilaya" value={cityWilaya} onChange={setCityWilaya} placeholder="Ex: Hydra, Alger" />
               </div>
               <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] space-y-3">
                 <div className="t-cap uppercase tracking-wide font-semibold text-[var(--brand-text)]">Coordonnées Propriétaire Mandant</div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <LabelInput label="Nom du Propriétaire" value={ownerName} onChange={setOwnerName} required />
-                  <LabelInput label="Téléphone" value={ownerPhone} onChange={setOwnerPhone} required />
+                  <LabelInput label="Nom du Propriétaire" value={ownerName} onChange={setOwnerName} />
+                  <LabelInput label="Téléphone" value={ownerPhone} onChange={setOwnerPhone} />
                   <LabelInput label="N° CNI (Optionnel)" value={ownerNationalId} onChange={setOwnerNationalId} />
                 </div>
               </div>

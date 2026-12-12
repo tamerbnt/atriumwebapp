@@ -310,15 +310,12 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
     const gross = parseFloat(grossWeight);
-    const tare = parseFloat(tareWeight);
+    const tare = tareWeight.trim() === '' ? 0 : parseFloat(tareWeight);
     const unitCrateTare = parseFloat(crateUnitTareKg) || 0;
     const cratesNum = parseInt(cratesCount, 10) || 0;
-    const pricePerKg = parseFloat(unitPrice);
+    const pricePerKg = unitPrice.trim() === '' ? 0 : parseFloat(unitPrice);
     if (
       !crop.trim() ||
-      !vehiclePlate.trim() ||
-      !driverName.trim() ||
-      !market.trim() ||
       isNaN(gross) ||
       gross <= 0 ||
       isNaN(tare) ||
@@ -331,8 +328,8 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         type: 'error',
         title: isAr ? 'بيانات ناقصة' : 'Champs requis',
         message: isAr
-          ? 'يرجى التحقق من الأوزان (القائم > الفارغ + الصناديق) وسعر الكيلوغرام وتفاصيل الشاحنة'
-          : 'Veuillez vérifier le produit, les poids (brut > tare camion + caisses) et le prix unitaire',
+          ? 'يرجى التحقق من اسم المحصول والأوزان (الوزن القائم > الفارغ + الصناديق)'
+          : 'Veuillez vérifier le produit et les poids (brut > tare camion + caisses)',
       });
       return;
     }
@@ -2216,7 +2213,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <LabelInput
                   field="DriverName"
@@ -2227,7 +2223,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
             </div>
@@ -2236,7 +2231,7 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <LabelInput
                   field="GrossWeight"
-                  label={isAr ? 'الوزن القائم (كغ)' : 'Poids Brut (Kg)'}
+                  label={isAr ? 'الوزن القائم (كغ) *' : 'Poids Brut (Kg) *'}
                   type="number"
                   placeholder="8000"
                   value={grossWeight}
@@ -2256,7 +2251,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <LabelInput
                   field="CratesCount"
@@ -2323,7 +2317,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <LabelInput
                   field="Market"
@@ -2334,7 +2327,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
             </div>

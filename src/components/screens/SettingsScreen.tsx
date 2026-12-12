@@ -1170,7 +1170,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         isSwitching={tabTransition.isSwitching}
         revealKey={displayTab}
         skeleton={<SettingsTabSkeleton tab={tabTransition.activeTab} />}
-        className="flex flex-col gap-[var(--pod-gap,16px)]"
+        className="flex flex-col gap-[var(--card-gap,12px)]"
       >
       {displayTab === 'business_fiscal' && (
         <SettingsBusinessFiscalTab

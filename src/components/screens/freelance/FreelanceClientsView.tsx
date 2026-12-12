@@ -312,8 +312,23 @@ export const FreelanceClientsView: React.FC = () => {
 
   const handleSubmitClient = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.email.trim()) {
+    const trimmedEmail = formData.email.trim();
+    if (!formData.name.trim()) {
       notifyModalValidationError();
+      return;
+    }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      notifyModalValidationError();
+      showToast({
+        type: 'error',
+        title: isAr ? 'بريد غير صالح' : isFr ? 'Email invalide' : 'Invalid email',
+        message: isAr
+          ? 'يرجى التحقق من صيغة البريد الإلكتروني.'
+          : isFr
+          ? 'Veuillez saisir une adresse email valide.'
+          : 'Please enter a valid email address.',
+        category: 'freelance_solo',
+      });
       return;
     }
 
@@ -1502,9 +1517,8 @@ export const FreelanceClientsView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="ClientEmail"
-                label={`${t('free_clients_email', language)} *`}
+                label={t('free_clients_email', language)}
                 type="email"
-                required
                 value={formData.email}
                 onChange={(v) => setFormData({ ...formData, email: v })}
                 placeholder={t('free_clients_ph_email', language)}

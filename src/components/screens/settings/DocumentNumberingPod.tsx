@@ -6,7 +6,6 @@ import {
   Hash,
   Layers,
   Package,
-  RefreshCw,
   Search,
   ShoppingBag,
   Sparkles,
@@ -179,34 +178,34 @@ export const DocumentNumberingPod: React.FC = () => {
       case 'sales':
         return {
           label: L('SALES', 'VENTES', 'المبيعات'),
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
         };
       case 'purchases':
         return {
           label: L('PURCHASES', 'ACHATS', 'المشتريات'),
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
         };
       case 'treasury':
         return {
           label: L('TREASURY', 'TRÉSORERIE', 'الخزينة'),
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><Coins size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          icon: <Coins size={20} strokeWidth={1.8} aria-hidden="true" />,
         };
       case 'stock':
         return {
           label: L('STOCK', 'STOCK', 'المخزون'),
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Package size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
         };
       case 'expenses':
         return {
           label: L('EXPENSES', 'DÉPENSES', 'المصاريف'),
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)] dark:text-[var(--danger-fg)]"><Hash size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          icon: <Hash size={20} strokeWidth={1.8} aria-hidden="true" />,
         };
       case 'vertical':
         return {
           label: `${L('SECTOR', 'MÉTIER', 'النشاط')} · ${
             isAr ? blueprint.labelAr : isFr ? blueprint.labelFr : blueprint.labelEn
           }`,
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
         };
     }
   };
@@ -356,23 +355,19 @@ export const DocumentNumberingPod: React.FC = () => {
         </div>
 
         {/* Domain Groups */}
-        <div className="flex flex-col gap-4 px-1">
+        <div className="flex flex-col gap-[var(--card-gap,12px)] px-[var(--s3,12px)]">
           {groupedByDomain.map((group) => {
             const meta = domainMeta(group.domain);
             return (
-              <div key={group.domain} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 px-2">
-                  {meta.icon}
+              <div key={group.domain} className="flex flex-col gap-[var(--card-gap,12px)]">
+                <div className="flex items-center justify-between gap-2 px-1">
                   <span className="t-cap font-semibold tracking-wide text-[var(--muted)] uppercase">
                     {meta.label}
                   </span>
                   <span className="t-cap text-[var(--muted)] tabular-nums">{group.items.length}</span>
                 </div>
 
-                <div
-                  data-sq="card"
-                  className="bg-[var(--card)] border border-[var(--line)] rounded-[14px] divide-y divide-[var(--atr-divider)] overflow-hidden"
-                >
+                <div className="flex flex-col gap-[var(--card-gap,12px)]">
                   {group.items.map((series) => {
                     const preview = resolveNextSeriesPreview(
                       series,
@@ -395,39 +390,51 @@ export const DocumentNumberingPod: React.FC = () => {
                         : L('Never used', 'Jamais utilisé', 'لم يُستخدم بعد');
 
                     return (
-                      <button
+                      <div
                         key={series.id}
-                        type="button"
-                        onClick={() => openEditor(series)}
-                        className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                        data-sq="card"
+                        data-sq-border="none"
+                        className="overflow-hidden transition-[box-shadow,background-color] duration-200 bg-[var(--card)]"
                       >
-                        <div className="min-w-0">
-                          <div className="t-small font-semibold text-[var(--ink)] truncate">
-                            {label}
+                        <button
+                          type="button"
+                          onClick={() => openEditor(series)}
+                          className="w-full min-h-[60px] px-[var(--s4,16px)] py-[var(--s3,10px)] flex items-center justify-between gap-[var(--s3,12px)] text-start cursor-pointer select-none transition-colors duration-150 hover:bg-[var(--hover)]"
+                        >
+                          <div className="flex items-center gap-[var(--s3,12px)] min-w-0 flex-1">
+                            <div
+                              data-sq="tile"
+                              data-sq-border="none"
+                              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
+                              className="w-9 h-9 flex items-center justify-center shrink-0"
+                            >
+                              {meta.icon}
+                            </div>
+                            <div className="flex flex-col gap-[2px] min-w-0 flex-1">
+                              <div className="t-label font-bold text-[var(--ink)] truncate">
+                                {label}
+                              </div>
+                              <div className="t-cap text-[var(--muted)] truncate">
+                                <span className="font-mono">{series.pattern}</span>
+                                <span> · {cadenceLabel(series.resetCadence)}</span>
+                                <span className="tabular-nums"> · {usedText}</span>
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[12px] font-mono text-[var(--muted)] truncate">
-                            {series.pattern}
-                          </div>
-                        </div>
 
-                        <div className="flex items-center gap-4 shrink-0">
-                          <div className="text-right">
-                            <div className="px-2.5 py-0.5 rounded-[8px] bg-[var(--chip)] border border-[var(--line)] font-mono text-[12px] font-semibold text-[var(--ink)] tabular-nums">
+                          <div className="flex items-center gap-[var(--s3,10px)] shrink-0">
+                            <div className="t-cap font-mono font-semibold text-[var(--ink)] tabular-nums">
                               {preview}
                             </div>
-                            <div className="t-cap text-[var(--muted)] mt-0.5 tabular-nums">
-                              {usedText}
-                            </div>
+                            <span
+                              aria-hidden="true"
+                              className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 bg-[var(--chip)] text-[var(--ink)] transition-colors duration-150"
+                            >
+                              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:rotate-180" />
+                            </span>
                           </div>
-
-                          <div className="hidden sm:flex items-center gap-1.5 t-cap text-[var(--muted)] min-w-[140px] justify-end">
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" /></span>
-                            <span>{cadenceLabel(series.resetCadence)}</span>
-                          </div>
-
-                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 rtl:rotate-180" /></span>
-                        </div>
-                      </button>
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

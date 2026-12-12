@@ -321,7 +321,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <LabelInput label={isAr ? 'اسم ولقب المشتري' : isEn ? 'Buyer Full Name' : "Nom & Prénom de l'Acquéreur"} value={clientFullName} onChange={setClientFullName} placeholder="Ex: Sofiane Medjahed" required />
             <LabelInput label={isAr ? 'رقم الهاتف' : isEn ? 'Mobile Phone' : 'Téléphone Portable'} value={clientPhone} onChange={setClientPhone} placeholder="Ex: 0550 49 11 22" required />
-            <LabelInput label={isAr ? 'رقم بطاقة التعريف الوطنية' : isEn ? 'National ID (CNI)' : 'N° CNI (18 Chiffres)'} value={clientNationalId} onChange={setClientNationalId} placeholder="Ex: 109823487192837461" required />
+            <LabelInput label={isAr ? 'رقم بطاقة التعريف الوطنية (اختياري)' : isEn ? 'National ID (optional)' : 'N° CNI (Optionnel)'} value={clientNationalId} onChange={setClientNationalId} placeholder="Ex: 109823487192837461" />
           </div>
 
           <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--atr-hl)] flex items-center justify-between gap-3">

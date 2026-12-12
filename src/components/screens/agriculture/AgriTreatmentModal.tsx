@@ -177,8 +177,9 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
       });
       return;
     }
+    const resolvedDate = treatmentDate || new Date().toISOString().split('T')[0];
     const dar = parseInt(darDays, 10) || 7;
-    const baseDate = new Date(treatmentDate);
+    const baseDate = new Date(resolvedDate);
     const allowedDate = new Date(baseDate.getTime() + dar * 24 * 60 * 60 * 1000)
       .toISOString()
       .split('T')[0];
@@ -191,7 +192,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
       staffId: currentUser?.id || '',
       parcelId,
       cropCycleId: cropCycleId || undefined,
-      treatmentDate,
+      treatmentDate: resolvedDate,
       commercialProductName: productName.trim(),
       activeIngredient: activeIngredient.trim() || 'Substance active homologuée',
       targetPestDisease: targetPest.trim(),
@@ -352,25 +353,23 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <LabelInput
               field="TargetPest"
-              label={isAr ? 'الآفة أو المرض المستهدف *' : 'Cible / Maladie *'}
+              label={isAr ? 'الآفة أو المرض المستهدف' : 'Cible / Maladie'}
               placeholder="Ex: Mildiou, Oïdium, Cératite"
               value={targetPest}
               onChange={setTargetPest}
               width="100%"
               height={40}
               corner={12}
-              required
             />
             <LabelInput
               field="Dosage"
-              label={isAr ? 'الجرعة بالهكتار *' : 'Dose / ha *'}
+              label={isAr ? 'الجرعة بالهكتار' : 'Dose / ha'}
               placeholder="Ex: 2.5 kg/ha"
               value={dosage}
               onChange={setDosage}
               width="100%"
               height={40}
               corner={12}
-              required
             />
             <LabelInput
               field="TotalQuantityUsed"
@@ -387,25 +386,23 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <LabelInput
               field="TreatmentDate"
-              label={isAr ? 'تاريخ المعالجة والرش *' : 'Date d’Application *'}
+              label={isAr ? 'تاريخ المعالجة والرش' : 'Date d’Application'}
               type="date"
               value={treatmentDate}
               onChange={setTreatmentDate}
               width="100%"
               height={40}
               corner={12}
-              required
             />
             <LabelInput
               field="DarDays"
-              label={isAr ? 'فترة الأمان DAR (أيام) *' : 'Délai Avant Récolte DAR (Jours) *'}
+              label={isAr ? 'فترة الأمان DAR (أيام)' : 'Délai Avant Récolte DAR (Jours)'}
               type="number"
               value={darDays}
               onChange={setDarDays}
               width="100%"
               height={40}
               corner={12}
-              required
             />
             <LabelInput
               field="Operator"
@@ -415,7 +412,6 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
               width="100%"
               height={40}
               corner={12}
-              required
             />
           </div>
 
@@ -526,7 +522,6 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
                     width="100%"
                     height={40}
                     corner={12}
-                    required
                   />
                   <LabelInput
                     field="TotalQuantityUsed"

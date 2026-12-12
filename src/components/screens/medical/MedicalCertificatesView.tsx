@@ -1128,7 +1128,6 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                   value={purpose}
                   onChange={setPurpose}
                   placeholder="ex: Football amateur, Visite d'embauche, Référé pour avis cardiologique"
-                  required
                 />
               )}
 
@@ -1140,7 +1139,6 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 value={clinicalFindings}
                 onChange={setClinicalFindings}
                 rows={3}
-                required
               />
             </form>
 

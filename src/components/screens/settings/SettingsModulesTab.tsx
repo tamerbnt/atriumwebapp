@@ -123,7 +123,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
   }, [openInfoCardId]);
 
   const expandGroup = useSettingsExpandGroup({
-    defaultExpandedId: 'cross_app_modules',
+    defaultExpandedId: null,
     focusSection,
     onClearFocus,
     allowMultiple: true,

@@ -164,27 +164,24 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedYear = Number.parseInt(year, 10);
-    const parsedMileage = Number.parseInt(mileage, 10);
+    const hasYear = year.trim() !== '';
+    const parsedYear = hasYear ? Number.parseInt(year, 10) : new Date().getFullYear();
+    const hasMileage = mileage.trim() !== '';
+    const parsedMileage = hasMileage ? Number.parseInt(mileage, 10) : 0;
     if (
       !plate.trim() ||
-      !brand.trim() ||
-      !model.trim() ||
       !ownerName.trim() ||
-      !Number.isFinite(parsedYear) ||
-      parsedYear < 1950 ||
-      parsedYear > new Date().getFullYear() + 1 ||
-      !Number.isFinite(parsedMileage) ||
-      parsedMileage < 0
+      (hasYear && (!Number.isFinite(parsedYear) || parsedYear < 1950 || parsedYear > new Date().getFullYear() + 1)) ||
+      (hasMileage && (!Number.isFinite(parsedMileage) || parsedMileage < 0))
     ) {
       showToast({
         type: 'error',
         title: isAr ? 'بيانات ناقصة' : isEn ? 'Required fields' : 'Champs requis',
         message: isAr
-          ? 'يرجى إدخال الترقيم، الماركة، الموديل، السنة، العداد وبيانات المالك'
+          ? 'يرجى إدخال لوحة الترقيم وبيانات المالك والتحقق من السنة والعداد عند إدخالهما'
           : isEn
-          ? 'Please enter valid plate, brand, model, year, odometer, and owner details.'
-          : 'Veuillez renseigner l’immatriculation, la marque, le modèle, l’année, le kilométrage et le propriétaire.',
+          ? 'Please enter the plate number and owner name (and valid year/odometer if provided).'
+          : 'Veuillez renseigner l’immatriculation et le propriétaire (ainsi qu’une année/kilométrage valides s’ils sont saisis).',
       });
       return;
     }
@@ -413,29 +410,27 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <LabelInput
               field="vehicleBrand"
-              label={isAr ? 'الماركة *' : 'Marque *'}
+              label={isAr ? 'الماركة' : 'Marque'}
               value={brand}
               onChange={setBrand}
               placeholder="Renault"
               width="100%"
               height={40}
               corner={12}
-              required
             />
             <LabelInput
               field="vehicleModel"
-              label={isAr ? 'الموديل *' : 'Modèle *'}
+              label={isAr ? 'الموديل' : 'Modèle'}
               value={model}
               onChange={setModel}
               placeholder="Clio 4 dCi"
               width="100%"
               height={40}
               corner={12}
-              required
             />
             <LabelInput
               field="vehicleYear"
-              label={isAr ? 'السنة *' : 'Année *'}
+              label={isAr ? 'السنة' : 'Année'}
               type="number"
               value={year}
               onChange={setYear}
@@ -443,7 +438,6 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
               width="100%"
               height={40}
               corner={12}
-              required
             />
           </div>
 
@@ -492,7 +486,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
             </div>
             <LabelInput
               field="vehicleMileage"
-              label={isAr ? 'العداد الحالي (km) *' : 'Kilométrage Actuel (km) *'}
+              label={isAr ? 'العداد الحالي (km)' : 'Kilométrage Actuel (km)'}
               type="number"
               value={mileage}
               onChange={setMileage}
@@ -500,7 +494,6 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
               width="100%"
               height={40}
               corner={12}
-              required
             />
           </div>
 

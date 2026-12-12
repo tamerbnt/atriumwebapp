@@ -115,24 +115,21 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const surfaceVal = parseFloat(surfaceAllocatedHa);
-    const projectedVal = parseFloat(projectedYieldQtx);
+    const projectedVal = projectedYieldQtx.trim() ? parseFloat(projectedYieldQtx) : 0;
     if (
       !parcelId ||
       !cropName.trim() ||
-      !variety.trim() ||
       isNaN(surfaceVal) ||
       surfaceVal <= 0 ||
-      !sowingDate ||
-      !projectedHarvestDate ||
       isNaN(projectedVal) ||
-      projectedVal <= 0
+      projectedVal < 0
     ) {
       showToast({
         type: 'error',
         title: isAr ? 'بيانات ناقصة' : 'Champs requis',
         message: isAr
-          ? 'يرجى إدخال كافة بيانات المحصول والمساحة والمردود المتوقع'
-          : 'Veuillez renseigner la parcelle, la culture, la surface, les dates et le rendement prévu',
+          ? 'يرجى إدخال القطعة الفلاحية واسم المحصول والمساحة المخصصة'
+          : 'Veuillez renseigner la parcelle, la culture et la surface allouée (> 0 ha)',
       });
       return;
     }
@@ -146,6 +143,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
       });
       return;
     }
+    const resolvedSowingDate = sowingDate || new Date().toISOString().split('T')[0];
     const payload: AgriCropCycle = {
       id: cycleToEdit?.id || `cycle_${Date.now()}`,
       accountId: activeAccountId,
@@ -159,9 +157,9 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
       surfaceAllocatedHa: surfaceVal,
       seedLotNumber:
         seedLotNumber.trim() ||
-        (!cycleToEdit ? allocateDocumentNumber('agri_cycle', sowingDate, 'CYC').formattedNumber : undefined),
+        (!cycleToEdit ? allocateDocumentNumber('agri_cycle', resolvedSowingDate, 'CYC').formattedNumber : undefined),
       seedQuantityKg: seedQuantityKg ? parseFloat(seedQuantityKg) : undefined,
-      sowingDate,
+      sowingDate: resolvedSowingDate,
       projectedHarvestDate,
       projectedYieldQtx: projectedVal,
       actualYieldQtx: actualYieldQtx ? parseFloat(actualYieldQtx) : undefined,
@@ -265,14 +263,13 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                 />
                 <LabelInput
                   field="Variety"
-                  label={isAr ? 'الصنف / السلالة *' : 'Variété / Cultivar *'}
+                  label={isAr ? 'الصنف / السلالة' : 'Variété / Cultivar'}
                   placeholder="Ex: Marmande F1, Spunta, Simeto"
                   value={variety}
                   onChange={setVariety}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
             </div>
@@ -297,7 +294,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                 />
                 <LabelInput
                   field="ProjectedYieldQtx"
-                  label={isAr ? 'المحصول المتوقع (قنطار) *' : 'Rendement Prévu (Quintaux) *'}
+                  label={isAr ? 'المحصول المتوقع (قنطار)' : 'Rendement Prévu (Quintaux)'}
                   type="number"
                   placeholder="1400"
                   value={projectedYieldQtx}
@@ -305,32 +302,29 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="SowingDate"
-                  label={isAr ? 'تاريخ البذر / الشتل *' : 'Date de Semis / Plantation *'}
+                  label={isAr ? 'تاريخ البذر / الشتل' : 'Date de Semis / Plantation'}
                   type="date"
                   value={sowingDate}
                   onChange={setSowingDate}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <LabelInput
                   field="ProjectedHarvestDate"
-                  label={isAr ? 'تاريخ الجني المتوقع *' : 'Date Récolte Prévue *'}
+                  label={isAr ? 'تاريخ الجني المتوقع' : 'Date Récolte Prévue'}
                   type="date"
                   value={projectedHarvestDate}
                   onChange={setProjectedHarvestDate}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
               <FiscalDateWarningBanner dateIso={sowingDate} compact />

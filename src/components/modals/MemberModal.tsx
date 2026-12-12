@@ -218,7 +218,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
     }
 
     const emailRegex = /^\S+@\S+\.\S+$/;
-    if (!email.trim() || !emailRegex.test(email)) {
+    if (email.trim() && !emailRegex.test(email.trim())) {
       newErrors.email =
         language === 'ar'
           ? 'يرجى إدخال بريد إلكتروني صحيح.'
@@ -465,8 +465,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   name="email"
                   type="email"
                   field="Email"
-                  label={`${t('modal_email', language)} *`}
-                  required
+                  label={t('modal_email', language)}
                   value={email}
                   error={errors.email}
                   errorId="email-error"

@@ -576,33 +576,34 @@ export const VenueInventoryView: React.FC = () => {
       });
       return;
     }
-    const parsedCapacity = parseInt(capacity, 10);
-    const parsedHourly = parseFloat(hourlyRate);
-    const parsedDaily = parseFloat(dailyRate);
+    const parsedCapacity = capacity.trim() === '' ? 1 : parseInt(capacity, 10);
+    const hasHourly = hourlyRate.trim() !== '';
+    const hasDaily = dailyRate.trim() !== '';
+    const parsedHourly = hasHourly ? parseFloat(hourlyRate) : 0;
+    const parsedDaily = hasDaily ? parseFloat(dailyRate) : 0;
     if (!Number.isFinite(parsedCapacity) || parsedCapacity < 1) {
       showToast({
         type: 'warning',
-        title: isFr ? 'Capacité requise' : 'Capacity Required',
+        title: isFr ? 'Capacité invalide' : 'Invalid Capacity',
         message: isFr
-          ? 'Veuillez saisir une capacité valide (au moins 1 place).'
-          : 'Please enter a valid guest capacity (at least 1).',
+          ? 'La capacité doit être d’au moins 1 place.'
+          : 'Capacity must be at least 1.',
       });
       return;
     }
     if (
-      hourlyRate.trim() === '' ||
+      (!hasHourly && !hasDaily) ||
       !Number.isFinite(parsedHourly) ||
       parsedHourly < 0 ||
-      dailyRate.trim() === '' ||
       !Number.isFinite(parsedDaily) ||
       parsedDaily < 0
     ) {
       showToast({
         type: 'warning',
-        title: isFr ? 'Tarifs requis' : 'Rates Required',
+        title: isFr ? 'Tarif requis' : 'Rate Required',
         message: isFr
-          ? 'Veuillez saisir les tarifs horaire et journalier (DZD).'
-          : 'Please enter valid hourly and daily rates (DZD).',
+          ? 'Veuillez saisir au moins un tarif horaire ou journalier (DZD).'
+          : 'Please enter at least an hourly or daily rate (DZD).',
       });
       return;
     }
@@ -2171,7 +2172,6 @@ export const VenueInventoryView: React.FC = () => {
                 placeholder="e.g. HALL-A"
                 value={code}
                 onChange={(v) => setCode(extractStr(v))}
-                required
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -2198,7 +2198,6 @@ export const VenueInventoryView: React.FC = () => {
                 placeholder="50"
                 value={capacity}
                 onChange={(v) => setCapacity(extractStr(v))}
-                required
               />
               <LabelInput
                 label={t('venue_inv_surface')}
@@ -2211,24 +2210,22 @@ export const VenueInventoryView: React.FC = () => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--atr-divider)]">
               <LabelInput
-                label={`${t('venue_inv_hourly_rate')} (DZD) *`}
+                label={`${t('venue_inv_hourly_rate')} (DZD)`}
                 type="number"
                 min={0}
                 step="any"
                 placeholder="5000"
                 value={hourlyRate}
                 onChange={(v) => setHourlyRate(extractStr(v))}
-                required
               />
               <LabelInput
-                label={`${t('venue_inv_daily_rate')} (DZD) *`}
+                label={`${t('venue_inv_daily_rate')} (DZD)`}
                 type="number"
                 min={0}
                 step="any"
                 placeholder="35000"
                 value={dailyRate}
                 onChange={(v) => setDailyRate(extractStr(v))}
-                required
               />
             </div>
             {(type === 'Vehicle' || type === 'Gear' || type === 'Equipment') && (

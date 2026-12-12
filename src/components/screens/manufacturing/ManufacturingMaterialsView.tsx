@@ -420,11 +420,21 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
   const handleSaveMaterial = (e: React.FormEvent) => {
     e.preventDefault();
-    const stockNum = parseFloat(stock);
-    const threshNum = parseFloat(minThreshold);
+    const trimmedName = name.trim();
+    const trimmedSku = sku.trim();
+    const stockNum = stock.trim() === '' ? 0 : parseFloat(stock);
+    const threshNum = minThreshold.trim() === '' ? 0 : parseFloat(minThreshold);
     const costNum = parseFloat(unitCostDzd);
-    if (!Number.isFinite(stockNum) || stockNum < 0 || !Number.isFinite(costNum) || costNum < 0) {
-      showToast(isAr ? 'يرجى إدخال كمية وسعر صحيحين' : 'Veuillez saisir un stock et un coût PMP valides', 'error');
+    const resolvedUnit = unit.trim() || 'pcs';
+    if (
+      !trimmedName ||
+      !trimmedSku ||
+      !Number.isFinite(stockNum) ||
+      stockNum < 0 ||
+      !Number.isFinite(costNum) ||
+      costNum < 0
+    ) {
+      showToast(isAr ? 'يرجى إدخال الاسم والرمز وسعر الوحدة' : 'Veuillez saisir le code SKU, la désignation et un coût PMP valide', 'error');
       return;
     }
     const safeThresh = Number.isFinite(threshNum) && threshNum >= 0 ? threshNum : 0;
@@ -441,16 +451,16 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     if (materialToEdit) {
       const updated: RawMaterialStockItem = {
         ...materialToEdit,
-        sku,
-        name,
+        sku: trimmedSku,
+        name: trimmedName,
         category,
         currentStock: stockNum,
         availableStock: Math.max(0, stockNum - materialToEdit.allocatedStock),
         reorderThreshold: safeThresh,
-        unit,
+        unit: resolvedUnit,
         unitCostPmpDzd: costNum,
         totalValuationDzd: stockNum * costNum,
-        warehouseLocation,
+        warehouseLocation: warehouseLocation.trim(),
       };
       updateMaterial(updated);
       if (selectedMaterial?.id === updated.id) setSelectedMaterial(updated);
@@ -461,17 +471,17 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         businessId: currentBusiness?.id || currentBranch?.businessId || '',
         branchId: activeBranchId,
         staffId: currentUser?.id || '',
-        sku,
-        name,
+        sku: trimmedSku,
+        name: trimmedName,
         category,
         currentStock: stockNum,
         allocatedStock: 0,
         availableStock: stockNum,
         reorderThreshold: safeThresh,
-        unit,
+        unit: resolvedUnit,
         unitCostPmpDzd: costNum,
         totalValuationDzd: stockNum * costNum,
-        warehouseLocation,
+        warehouseLocation: warehouseLocation.trim(),
         createdAt: new Date().toISOString(),
       };
       addMaterial(newItem);
@@ -2118,13 +2128,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   label={isAr ? 'الكمية' : 'Stock Initial'}
                   type="number"
                   step="any"
-                  placeholder="10"
+                  placeholder="0"
                   value={stock}
                   onChange={setStock}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <LabelInput
                   field="matUnit"
@@ -2135,26 +2144,24 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
                 <LabelInput
                   field="matMinThreshold"
                   label={isAr ? 'عتبة التنبيه' : 'Seuil Mini'}
                   type="number"
                   step="any"
-                  placeholder="3"
+                  placeholder="0"
                   value={minThreshold}
                   onChange={setMinThreshold}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="matUnitCost"
-                  label={isAr ? 'سعر الوحدة PMP (دج)' : 'Coût Unitaire PMP (DZD)'}
+                  label={isAr ? 'سعر الوحدة PMP (دج) *' : 'Coût Unitaire PMP (DZD) *'}
                   type="number"
                   placeholder="15000"
                   value={unitCostDzd}
@@ -2173,7 +2180,6 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
             </div>

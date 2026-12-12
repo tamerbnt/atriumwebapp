@@ -12,7 +12,8 @@ import {
   Microscope,
 } from 'lucide-react';
 import { MedicalLabRecord, MedicalPatient, MedicalPractitioner } from '../../../types';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
+import { showToast } from '../../../services/store';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -59,11 +60,73 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 	const handleCreateLab = (e: any) => {
 		e.preventDefault();
 		if (!patient) return;
+		const parameters: MedicalLabRecord['parameters'] = [];
+		if (glycemieVal.trim()) {
+			const glyNum = parseFloat(glycemieVal);
+			if (Number.isFinite(glyNum)) {
+				parameters.push({
+					name: "Glycémie à jeun",
+					value: glycemieVal.trim(),
+					unit: "g/L",
+					min: .7,
+					max: 1.1,
+					isAbnormal: glyNum > 1.1 || glyNum < .7,
+					status: glyNum > 1.1 ? "high" : glyNum < .7 ? "low" : "normal"
+				});
+			}
+		}
+		if (creatinineVal.trim()) {
+			const creatNum = parseFloat(creatinineVal);
+			if (Number.isFinite(creatNum)) {
+				parameters.push({
+					name: "Créatinine Sérique",
+					value: creatinineVal.trim(),
+					unit: "mg/L",
+					min: 7,
+					max: 12,
+					isAbnormal: creatNum > 12 || creatNum < 7,
+					status: creatNum > 12 ? "high" : creatNum < 7 ? "low" : "normal"
+				});
+			}
+		}
+		if (hbA1cVal.trim()) {
+			const hbaNum = parseFloat(hbA1cVal);
+			if (Number.isFinite(hbaNum)) {
+				parameters.push({
+					name: "Hémoglobine Glyquée (HbA1c)",
+					value: hbA1cVal.trim(),
+					unit: "%",
+					min: 4,
+					max: 6.5,
+					isAbnormal: hbaNum > 6.5,
+					status: hbaNum > 6.5 ? "high" : "normal"
+				});
+			}
+		}
+		if (crpVal.trim()) {
+			const crpNum = parseFloat(crpVal);
+			if (Number.isFinite(crpNum)) {
+				parameters.push({
+					name: "Protéine C-Réactive (CRP)",
+					value: crpVal.trim(),
+					unit: "mg/L",
+					min: 0,
+					max: 6,
+					isAbnormal: crpNum > 6,
+					status: crpNum > 6 ? "high" : "normal"
+				});
+			}
+		}
+		if (parameters.length === 0 && !clinicalConclusion.trim()) {
+			notifyModalValidationError();
+			showToast({
+				type: 'error',
+				title: 'Données insuffisantes',
+				message: 'Veuillez saisir au moins un paramètre biologique ou une conclusion clinique.',
+			});
+			return;
+		}
 		const doc = practitioners.find((p: any) => p.id === doctorId);
-		const glyNum = parseFloat(glycemieVal) || 1;
-		const creatNum = parseFloat(creatinineVal) || 10;
-		const hbaNum = parseFloat(hbA1cVal) || 6;
-		const crpNum = parseFloat(crpVal) || 3;
 		onAddLabRecord({
 			id: `lab_${Date.now()}`,
 			patientId: patient.id,
@@ -73,45 +136,8 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 			testCategory,
 			date: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
 			status: "Validé",
-			parameters: [
-				{
-					name: "Glycémie à jeun",
-					value: glycemieVal,
-					unit: "g/L",
-					min: .7,
-					max: 1.1,
-					isAbnormal: glyNum > 1.1 || glyNum < .7,
-					status: glyNum > 1.1 ? "high" : glyNum < .7 ? "low" : "normal"
-				},
-				{
-					name: "Créatinine Sérique",
-					value: creatinineVal,
-					unit: "mg/L",
-					min: 7,
-					max: 12,
-					isAbnormal: creatNum > 12 || creatNum < 7,
-					status: creatNum > 12 ? "high" : creatNum < 7 ? "low" : "normal"
-				},
-				{
-					name: "Hémoglobine Glyquée (HbA1c)",
-					value: hbA1cVal,
-					unit: "%",
-					min: 4,
-					max: 6.5,
-					isAbnormal: hbaNum > 6.5,
-					status: hbaNum > 6.5 ? "high" : "normal"
-				},
-				{
-					name: "Protéine C-Réactive (CRP)",
-					value: crpVal,
-					unit: "mg/L",
-					min: 0,
-					max: 6,
-					isAbnormal: crpNum > 6,
-					status: crpNum > 6 ? "high" : "normal"
-				}
-			],
-			clinicalConclusion
+			parameters,
+			clinicalConclusion: clinicalConclusion.trim()
 		});
 		setActiveTab("list");
 	};
@@ -251,7 +277,7 @@ Rapport d'Imagerie (
 <LabelInput field="crpVal" width="100%" height={40} corner={12} label="CRP (< 6.0 mg/L)" value={crpVal} onChange={setCrpVal} />
 </div>
 </div>
-<LabelTextarea field="clinicalConclusion" width="100%" corner={12} label="Conclusion & Interprétation Clinique" value={clinicalConclusion} onChange={setClinicalConclusion} rows={3} required />
+<LabelTextarea field="clinicalConclusion" width="100%" corner={12} label="Conclusion & Interprétation Clinique" value={clinicalConclusion} onChange={setClinicalConclusion} rows={3} />
 </form>}
 </TabTransitionPanel>
 </div>

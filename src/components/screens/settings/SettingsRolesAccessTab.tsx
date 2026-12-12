@@ -370,7 +370,7 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
   return (
     <div
       data-testid="settings-roles-access-tab"
-      className="flex flex-col gap-[var(--pod-gap,16px)]"
+      className="flex flex-col gap-[var(--card-gap,12px)]"
       dir={isAr ? 'rtl' : 'ltr'}
     >
       {/* Header & Role / Business Size Controls */}

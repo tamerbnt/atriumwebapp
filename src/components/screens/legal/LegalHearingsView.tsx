@@ -287,6 +287,13 @@ export const LegalHearingsView: React.FC<any> = () => {
       });
       return;
     }
+    if (!formHearingDate || !formCourtName.trim()) {
+      showToast(
+        isAr ? 'يرجى تحديد تاريخ الجلسة والمحكمة' : "Veuillez renseigner la date d'audience et la juridiction",
+        'error'
+      );
+      return;
+    }
     const matter = matters.find((m) => m.id === formMatterId);
     const check = validateOrShiftHearingDate(formHearingDate, holidays);
     const newH: LegalHearing = {
@@ -302,12 +309,12 @@ export const LegalHearingsView: React.FC<any> = () => {
       hearingDate: check.adjustedDate,
       originalRequestedDate: check.wasShifted ? check.requestedDate : undefined,
       autoShiftedReason: check.reason,
-      hearingTime: formHearingTime,
-      courtName: formCourtName,
-      courtRoom: formCourtRoom,
-      chamber: formChamber,
-      benchJudge: formBenchJudge,
-      purpose: formPurpose,
+      hearingTime: formHearingTime.trim(),
+      courtName: formCourtName.trim(),
+      courtRoom: formCourtRoom.trim(),
+      chamber: formChamber.trim(),
+      benchJudge: formBenchJudge.trim(),
+      purpose: formPurpose.trim(),
       purposeAr: isAr ? 'مرافعة وتبادل المذكرات' : undefined,
       resultSummary: "En cours d'instruction",
       postponementCode: formPostponementCode,
@@ -1563,7 +1570,7 @@ export const LegalHearingsView: React.FC<any> = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
-                label={isAr ? 'تاريخ الجلسة' : "Date d'Audience"}
+                label={isAr ? 'تاريخ الجلسة *' : "Date d'Audience *"}
                 type="date"
                 value={formHearingDate}
                 onChange={setFormHearingDate}
@@ -1574,7 +1581,6 @@ export const LegalHearingsView: React.FC<any> = () => {
                 type="time"
                 value={formHearingTime}
                 onChange={setFormHearingTime}
-                required
               />
             </div>
             {hearingDateCheck.wasShifted && (
@@ -1594,7 +1600,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
-                  label={isAr ? 'المحكمة / المجلس' : 'Juridiction / Tribunal'}
+                  label={isAr ? 'المحكمة / المجلس *' : 'Juridiction / Tribunal *'}
                   value={formCourtName}
                   onChange={setFormCourtName}
                   required
@@ -1603,7 +1609,6 @@ export const LegalHearingsView: React.FC<any> = () => {
                   label={isAr ? 'قاعة الجلسة' : "Salle d'Audience"}
                   value={formCourtRoom}
                   onChange={setFormCourtRoom}
-                  required
                 />
               </div>
 
@@ -1612,13 +1617,11 @@ export const LegalHearingsView: React.FC<any> = () => {
                   label={isAr ? 'الغرفة المختصة' : 'Chambre / Section'}
                   value={formChamber}
                   onChange={setFormChamber}
-                  required
                 />
                 <LabelInput
                   label={isAr ? 'القاضي رئيس الجلسة' : 'Président du Siège'}
                   value={formBenchJudge}
                   onChange={setFormBenchJudge}
-                  required
                 />
               </div>
             </div>
@@ -1628,7 +1631,6 @@ export const LegalHearingsView: React.FC<any> = () => {
                 label={isAr ? 'الهدف الإجرائي من الجلسة' : 'Démarche & Objet (Plaidoirie, RPP, etc.)'}
                 value={formPurpose}
                 onChange={setFormPurpose}
-                required
               />
 
               <LabelSelect

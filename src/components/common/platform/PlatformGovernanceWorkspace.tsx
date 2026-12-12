@@ -165,7 +165,7 @@ export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspacePr
   };
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+    <div className="flex flex-col gap-[var(--card-gap,12px)]">
       <div className="sq-elev-card">
         <div
           data-sq="panel"

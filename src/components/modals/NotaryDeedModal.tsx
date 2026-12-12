@@ -103,6 +103,18 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!titleFr.trim() && !titleAr.trim()) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'العنوان مطلوب' : isEn ? 'Title Required' : 'Intitulé Requis',
+        message: isAr
+          ? 'يرجى إدخال عنوان العقد بالفرنسية أو العربية على الأقل.'
+          : isEn
+          ? 'Please enter at least a French or Arabic deed title.'
+          : 'Veuillez saisir au moins un titre (français ou arabe).',
+      });
+      return;
+    }
     const scope = resolveActiveScopeOrFail();
     if (!scope) return;
     if (!scope.staffId) {
@@ -223,14 +235,12 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
               value={titleFr}
               onChange={setTitleFr}
               height={40}
-              required
             />
             <LabelInput
               label={isAr ? 'العنوان (عربية)' : isEn ? 'Title (Arabic)' : 'Titre (AR)'}
               value={titleAr}
               onChange={setTitleAr}
               height={40}
-              required
             />
           </div>
         </div>
@@ -249,11 +259,10 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
               required
             />
             <LabelInput
-              label={isAr ? 'الهوية الوطنية للبائع' : isEn ? 'Seller National ID' : 'NIN Vendeur'}
+              label={isAr ? 'الهوية الوطنية للبائع (اختياري)' : isEn ? 'Seller National ID (optional)' : 'NIN Vendeur (optionnel)'}
               value={vendorNin}
               onChange={setVendorNin}
               height={40}
-              required
             />
             <LabelInput
               label={isAr ? 'المشتري / المستفيد' : isEn ? 'Buyer / Recipient' : 'Acquéreur'}
@@ -263,11 +272,10 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
               required
             />
             <LabelInput
-              label={isAr ? 'الهوية الوطنية للمشتري' : isEn ? 'Buyer National ID' : 'NIN Acquéreur'}
+              label={isAr ? 'الهوية الوطنية للمشتري (اختياري)' : isEn ? 'Buyer National ID (optional)' : 'NIN Acquéreur (optionnel)'}
               value={purchaserNin}
               onChange={setPurchaserNin}
               height={40}
-              required
             />
           </div>
         </div>

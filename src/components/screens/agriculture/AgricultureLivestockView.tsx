@@ -2753,14 +2753,13 @@ export const AgricultureLivestockView: React.FC = () => {
                 />
                 <LabelInput
                   field="Breed"
-                  label={isAr ? 'السلالة *' : 'Race *'}
+                  label={isAr ? 'السلالة' : 'Race'}
                   placeholder="Ex: Holstein, Montbéliarde"
                   value={breed}
                   onChange={setBreed}
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
             </div>
@@ -2769,7 +2768,7 @@ export const AgricultureLivestockView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelSelect
                   field="ReproStatus"
-                  label={isAr ? 'الحالة التناسلية *' : 'Statut Reproduction *'}
+                  label={isAr ? 'الحالة التناسلية' : 'Statut Reproduction'}
                   value={reproStatus}
                   onChange={(val) => setReproStatus(val as CowReproStatus)}
                   options={[
@@ -2786,7 +2785,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 />
                 <LabelInput
                   field="MilkProduction"
-                  label={isAr ? 'الإنتاج اليومي (لتر) *' : 'Production Moyenne (L/j) *'}
+                  label={isAr ? 'الإنتاج اليومي (لتر)' : 'Production Moyenne (L/j)'}
                   type="number"
                   step="0.5"
                   value={milkProduction}
@@ -2794,7 +2793,6 @@ export const AgricultureLivestockView: React.FC = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  required
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2810,7 +2808,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 />
                 <LabelSelect
                   field="HealthStatus"
-                  label={isAr ? 'الحالة الصحية *' : 'Statut Sanitaire *'}
+                  label={isAr ? 'الحالة الصحية' : 'Statut Sanitaire'}
                   value={healthStatus}
                   onChange={(val) =>
                     setHealthStatus(

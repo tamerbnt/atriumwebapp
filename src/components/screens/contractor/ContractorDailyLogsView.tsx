@@ -558,12 +558,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const handleCreateConcretePour = (e: React.FormEvent) => {
     e.preventDefault();
     const volNum = parseFloat(pourVolume);
-    const slumpNum = parseFloat(pourSlump);
-    const cylNum = parseInt(pourCylinders, 10);
+    const slumpNum = pourSlump.trim() === '' ? 0 : parseFloat(pourSlump);
+    const cylNum = pourCylinders.trim() === '' ? 0 : parseInt(pourCylinders, 10);
     if (
       !pourElement.trim() ||
-      !pourSupplier.trim() ||
-      !pourSlip.trim() ||
       isNaN(volNum) ||
       volNum <= 0 ||
       isNaN(slumpNum) ||
@@ -573,8 +571,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     ) {
       showToast(
         isAr
-          ? 'يرجى إدخال العنصر والمورد ورقم وصل التسليم والقياسات'
-          : 'Veuillez renseigner l’élément, la centrale, le N° BL et des valeurs valides',
+          ? 'يرجى إدخال العنصر المصبوب والحجم (م³)'
+          : 'Veuillez renseigner l’élément structural et un volume valide (> 0 m³)',
         'error'
       );
       return;
@@ -589,6 +587,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       });
       return;
     }
+    const resolvedPourDate = pourDate || new Date().toISOString().split('T')[0];
     const s7 = parseFloat(pourStrength7D) || 0;
     const s28Parsed = parseFloat(pourStrength28D);
     const s28 = Number.isFinite(s28Parsed) && s28Parsed > 0 ? s28Parsed : undefined;
@@ -606,7 +605,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
       projectId: selectedProject?.id || selectedProjectId,
-      pourDate,
+      pourDate: resolvedPourDate,
       elementPoured: pourElement.trim(),
       supplierName: pourSupplier.trim(),
       deliverySlipNumber: pourSlip.trim(),
@@ -767,23 +766,21 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const handleCreateEquipmentLog = (e: React.FormEvent) => {
     e.preventDefault();
     const h = parseFloat(eqHours);
-    const liters = parseFloat(eqFuelLiters);
-    const theoreticalRate = parseFloat(eqTheoreticalBurnRate);
+    const liters = eqFuelLiters.trim() === '' ? 0 : parseFloat(eqFuelLiters);
+    const theoreticalRate = eqTheoreticalBurnRate.trim() === '' ? 0 : parseFloat(eqTheoreticalBurnRate);
     if (
       !eqName.trim() ||
-      !eqMatricule.trim() ||
-      !eqOperator.trim() ||
       isNaN(h) ||
       h <= 0 ||
       isNaN(liters) ||
       liters < 0 ||
       isNaN(theoreticalRate) ||
-      theoreticalRate <= 0
+      theoreticalRate < 0
     ) {
       showToast(
         isAr
-          ? 'يرجى إدخال بيانات الآلية والساعات والوقود بشكل صحيح'
-          : 'Veuillez renseigner l’engin, le matricule, le conducteur et des valeurs valides',
+          ? 'يرجى إدخال اسم الآلية وعدد الساعات بشكل صحيح'
+          : 'Veuillez renseigner la désignation de l’engin et les heures compteur (> 0)',
         'error'
       );
       return;
@@ -2327,7 +2324,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 width="100%"
                 height={40}
                 corner={12}
-                label={isAr ? 'العنصر المصبوب' : 'Élément structural coulé'}
+                label={isAr ? 'العنصر المصبوب *' : 'Élément structural coulé *'}
                 value={pourElement}
                 onChange={setPourElement}
                 required
@@ -2345,7 +2342,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="Ex: Centrale Béton Oued Smar"
                   value={pourSupplier}
                   onChange={setPourSupplier}
-                  required
                 />
                 <LabelInput
                   field="pourSlip"
@@ -2356,7 +2352,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="Ex: BL-2026-0412"
                   value={pourSlip}
                   onChange={setPourSlip}
-                  required
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2365,7 +2360,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  label="Volume (m³)"
+                  label="Volume (m³) *"
                   type="number"
                   placeholder="36"
                   value={pourVolume}
@@ -2382,7 +2377,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="12"
                   value={pourSlump}
                   onChange={setPourSlump}
-                  required
                 />
                 <LabelInput
                   field="pourCylinders"
@@ -2394,7 +2388,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="6"
                   value={pourCylinders}
                   onChange={setPourCylinders}
-                  required
                 />
               </div>
 
@@ -2539,7 +2532,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="Ex: PEL-16-554"
                   value={eqMatricule}
                   onChange={setEqMatricule}
-                  required
                 />
                 <LabelInput
                   field="eqOperator"
@@ -2550,7 +2542,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="Nom du conducteur"
                   value={eqOperator}
                   onChange={setEqOperator}
-                  required
                 />
               </div>
             </div>
@@ -2562,7 +2553,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  label="Heures compteur"
+                  label="Heures compteur *"
                   type="number"
                   placeholder="8"
                   value={eqHours}
@@ -2579,7 +2570,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="130"
                   value={eqFuelLiters}
                   onChange={setEqFuelLiters}
-                  required
                 />
                 <LabelInput
                   field="eqTheoreticalBurnRate"
@@ -2591,7 +2581,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   placeholder="16"
                   value={eqTheoreticalBurnRate}
                   onChange={setEqTheoreticalBurnRate}
-                  required
                 />
               </div>
             </div>

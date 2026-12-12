@@ -179,7 +179,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
     <div
       data-testid="settings-messaging-tab"
       dir={isAr ? 'rtl' : 'ltr'}
-      className="flex flex-col gap-[var(--pod-gap,16px)]"
+      className="flex flex-col gap-[var(--card-gap,12px)]"
     >
       {/* Click-to-WhatsApp Behavior Preferences */}
       <div className="sq-elev-card">
