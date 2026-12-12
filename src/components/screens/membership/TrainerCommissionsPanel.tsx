@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Award, CheckCircle2, Plus, Send, X } from 'lucide-react';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import {
   useAtriumActions,
   useAtriumSelector,
@@ -70,7 +70,10 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
     const coach = staffList.find((s) => s.id === staffId) || staffList[0];
-    if (!coach || !sourceLabel.trim()) return;
+    if (!coach || !sourceLabel.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const grossCentimes = dzdToCentimes(Math.max(0, parseFloat(grossDzd) || 0));
     const bps = Math.round(Math.max(0, parseFloat(ratePct) || 0) * 100);
     recordTrainerCommission({

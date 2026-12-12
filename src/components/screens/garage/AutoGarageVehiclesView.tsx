@@ -36,6 +36,7 @@ import {
 import { AutoVehicleModal } from './AutoVehicleModal';
 import { AutoOrderModal } from './AutoOrderModal';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
@@ -1411,7 +1412,10 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
             onSubmit={(e) => {
               e.preventDefault();
               const veh = vehicles.find((v) => v.id === tireVehicleId) || vehicles[0];
-              if (!veh || !tireSize.trim() || !tireRack.trim()) return;
+              if (!veh || !tireSize.trim() || !tireRack.trim()) {
+                notifyModalValidationError();
+                return;
+              }
               const entry: TireStorageEntry = {
                 id: `tire_${Date.now()}`,
                 branchId: veh.branchId || currentBranch?.id || 'branch_garage_main',

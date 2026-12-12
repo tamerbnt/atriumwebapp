@@ -69,7 +69,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { ScreenPod, useRetainedModalValue } from '../../ui/kinetic';
@@ -438,7 +438,10 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
   const handleAddCustomItem = (e: React.FormEvent) => {
     e.preventDefault();
     const parsedPrice = parseFloat(customItemPrice);
-    if (!customItemName.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) return;
+    if (!customItemName.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      notifyModalValidationError();
+      return;
+    }
     const activeAccountId = account?.id?.trim();
     if (!activeAccountId) {
       showToast({

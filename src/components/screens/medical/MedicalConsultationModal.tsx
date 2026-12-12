@@ -15,7 +15,7 @@ import { runUndoBatch } from '../../../services/undoEngine';
 import { MedicalPatient, MedicalConsultation } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { useMedicalData } from './medicalData';
 import { KineticModalShell } from '../../ui/kinetic';
@@ -121,6 +121,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     const pat = effectivePatients.find((p) => p.id === patientId) || patient;
     if (!pat) {
       setErrorMessage(language === 'ar' ? 'يرجى اختيار مريض' : 'Veuillez sélectionner un patient');
+      notifyModalValidationError();
       return;
     }
 
@@ -136,6 +137,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
             ? `خطأ سريري: ضغط الدم الانقباضي (${bpValidation.systolic}) يجب أن يكون أكبر قطعاً من الانبساطي (${bpValidation.diastolic})`
             : bpValidation.errorMessage || 'Tension artérielle invalide'
         );
+        notifyModalValidationError();
         return;
       }
     }
@@ -165,6 +167,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
           ? 'يرجى إدخال أتعاب الكشف وحصة المريض بشكل صحيح'
           : 'Veuillez saisir un tarif de consultation valide'
       );
+      notifyModalValidationError();
       return;
     }
 
@@ -289,7 +292,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
         <form id="med-consult-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {errorMessage && (
-            <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2 animate-in fade-in">
+            <div role="alert" data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2 animate-in fade-in">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>{errorMessage}</span>
             </div>

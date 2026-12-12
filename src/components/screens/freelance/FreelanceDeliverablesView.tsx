@@ -57,7 +57,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { FilterSelect } from '../../ui/FilterSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -399,7 +399,10 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   const handleCreateDeliverable = (e: React.FormEvent) => {
     e.preventDefault();
     const projectTarget = targetProjectId || freelanceProjects[0]?.id;
-    if (!deliverableTitle.trim() || !projectTarget) return;
+    if (!deliverableTitle.trim() || !projectTarget) {
+      notifyModalValidationError();
+      return;
+    }
     addDeliverable(
       projectTarget,
       deliverableTitle,
@@ -414,7 +417,10 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleEditDeliverableSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deliverableToEdit || !editDeliverableForm.title.trim()) return;
+    if (!deliverableToEdit || !editDeliverableForm.title.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     updateDeliverable(deliverableToEdit.project.id, deliverableToEdit.deliverable.id, {
       title: editDeliverableForm.title,
       description: editDeliverableForm.description,
@@ -426,7 +432,10 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newProjectData.title.trim() || !newProjectData.clientId) return;
+    if (!newProjectData.title.trim() || !newProjectData.clientId) {
+      notifyModalValidationError();
+      return;
+    }
     const client = freelanceClients.find((c) => c.id === newProjectData.clientId);
     addFreelanceProject({
       clientId: newProjectData.clientId,

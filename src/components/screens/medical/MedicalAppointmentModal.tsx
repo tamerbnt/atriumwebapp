@@ -7,7 +7,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { MedicalAppointmentSlot, MedicalPractitioner, MedicalPatient } from '../../../types';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -88,6 +88,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
     setErrorMsg('');
     if (!patientName.trim()) {
       setErrorMsg('Veuillez renseigner le nom du patient.');
+      notifyModalValidationError();
       return;
     }
     const doctor = practitioners.find((p) => p.id === doctorId);
@@ -108,6 +109,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
           ? `${conflict.errorMessage} Cochez "Sur-réservation d'urgence" ci-dessous pour forcer l'ajout.`
           : conflict.errorMessage || "Conflit d'horaire détecté."
       );
+      notifyModalValidationError();
       return;
     }
 
@@ -129,6 +131,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
     });
     if (res && typeof res === 'object' && res.ok === false) {
       setErrorMsg(res.errorMessage || "Impossible d'enregistrer ce rendez-vous.");
+      notifyModalValidationError();
       return;
     }
     onClose();
@@ -170,7 +173,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 
         <form id="med-apt-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4">
           {errorMsg && (
-            <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2">
+            <div role="alert" data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>{errorMsg}</span>
             </div>

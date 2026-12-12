@@ -129,6 +129,69 @@
   border-radius: 9999px;
 }
 
+/* ---- 60-120 FPS morph overlay (spinner + checkmark + circle ring) ---- */
+.root[data-atr-morph-active='true'] {
+  pointer-events: none;
+  cursor: default;
+}
+
+.morphOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+.morphBg {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.morphRing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--h);
+  height: var(--h);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.morphIconSlot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  margin-top: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.root[data-atr-morph-phase='done'] .morphCheckSlot {
+  color: var(--on-pri, #ffffff);
+}
+
+.morphSvg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: none;
+}
+
 /* ---- tier "off": no simulation, so plain CSS carries the feedback ---- */
 :global([data-atr-motion='off']) .root:hover .lq,
 :global([data-atr-motion='off']) .root:active .lq {

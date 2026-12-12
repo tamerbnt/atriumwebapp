@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, Plus, X, XCircle } from 'lucide-react';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import {
   useAtriumActions,
   useAtriumSelector,
@@ -69,7 +69,10 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
 
   const handleSaveUnit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!unitName.trim()) return;
+    if (!unitName.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const rate = Math.max(0, parseFloat(hourlyRate) || 3000);
     createRentableUnit({
       code: unitName.trim().slice(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'CRT1',
@@ -94,7 +97,10 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
   const handleSaveBooking = (e: React.FormEvent) => {
     e.preventDefault();
     const unit = courtUnits.find((u) => u.id === selectedUnitId);
-    if (!unit || !renterName.trim()) return;
+    if (!unit || !renterName.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const amount = Math.max(0, parseFloat(bookingAmount) || unit.hourlyRate || 3000);
     const startDt = `${bookingDate}T${startTime}:00`;
     const endDt = `${bookingDate}T${endTime}:00`;

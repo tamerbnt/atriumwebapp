@@ -22,6 +22,7 @@ import {
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
   useAtriumActions,
+  showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { CohortStatus, EduCohort, EduGradeScale, EduTradeMode } from '../../../types';
@@ -29,7 +30,7 @@ import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -213,7 +214,15 @@ export const EducationCohortsView: React.FC = () => {
     let course = eduCourses.find((co) => co.id === formData.courseId);
     if (!course) {
       const courseTitle = formData.newCourseTitle.trim() || formData.name.trim();
-      if (!courseTitle) return;
+      if (!courseTitle) {
+        notifyModalValidationError();
+        showToast({
+          type: 'warning',
+          title: isAr ? 'عنوان الدورة مطلوب' : isEn ? 'Course Title Required' : 'Titre requis',
+          message: isAr ? 'يرجى إدخال اسم الفوج أو الدورة.' : isEn ? 'Please enter a course or cohort title.' : 'Veuillez saisir un nom de cours ou de cohorte.',
+        });
+        return;
+      }
       course = addEduCourse({
         title: courseTitle,
         code: `CRS-${Math.floor(100 + Math.random() * 900)}`,
@@ -240,6 +249,12 @@ export const EducationCohortsView: React.FC = () => {
     const instructor = staff.find((s) => s.id === formData.instructorId);
     const resolvedInstructorId = instructor?.id || staff[0]?.id || currentUser?.id || '';
     if (!resolvedInstructorId) {
+      notifyModalValidationError();
+      showToast({
+        type: 'warning',
+        title: isAr ? 'المدرب مطلوب' : isEn ? 'Instructor Required' : 'Formateur requis',
+        message: isAr ? 'يرجى اختيار مدرب متاح قبل إنشاء الفوج.' : isEn ? 'Please select or add an instructor first.' : 'Veuillez sélectionner ou ajouter un formateur.',
+      });
       return;
     }
     const newCohort = addEduCohort({

@@ -9,7 +9,7 @@ import {
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { resolveRoleRank } from '../../utils/roleCatalog';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
-import { Button, LiquidButton } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 
 interface PinVerificationModalProps {
@@ -125,6 +125,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
       onSuccess();
       onClose();
     } else {
+      notifyModalValidationError();
       setIsError(true);
       setShake(true);
       setTimeout(() => {
@@ -286,14 +287,14 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
             >
               {isRtl ? 'إلغاء' : language === 'fr' ? 'Annuler' : 'Cancel'}
             </Button>
-            <LiquidButton
-              kind="confirm"
+            <Button
+              type="button"
+              tone="accent"
               disabled={pin.length < 4}
-              onPress={() => validatePin(pin)}
-              labels={{
-                idle: isRtl ? 'تأكيد' : language === 'fr' ? 'Valider' : 'Confirm',
-              }}
-            />
+              onClick={() => validatePin(pin)}
+            >
+              {isRtl ? 'تأكيد' : language === 'fr' ? 'Valider' : 'Confirm'}
+            </Button>
           </div>
       </div>
     </KineticModalShell>

@@ -17,6 +17,7 @@ import {
   shouldFinishModalClosing,
 } from './kineticMath';
 import { resolveModalOrigin } from './kineticModalTrigger';
+import { ModalMorphProvider, type ModalMorphShellBridge } from './ModalMorphContext';
 
 const SCRIM_CLICK_GUARD_MS = 140;
 const REDUCED_FADE_MS = 85;
@@ -110,11 +111,6 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   keepMounted = false,
   isPrintModal = false,
 }) => {
-  const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
-  if (isOpen && !shouldRender) {
-    setShouldRender(true);
-  }
-
   const modalTokenRef = useRef<symbol>(Symbol('kinetic-modal'));
   const scrimRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -127,6 +123,36 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   const hasLockedScrollRef = useRef<boolean>(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  const [morphHoldActive, setMorphHoldActive] = useState<boolean>(false);
+  const morphBridgeRef = useRef<ModalMorphShellBridge | null>(null);
+  const retainedChildrenRef = useRef<React.ReactNode>(children);
+  const forceClosedRef = useRef<boolean>(false);
+  const prevIsOpenRef = useRef<boolean>(isOpen);
+
+  const prevIsOpen = prevIsOpenRef.current;
+
+  if (isOpen) {
+    forceClosedRef.current = false;
+    retainedChildrenRef.current = children;
+    if (morphHoldActive) {
+      setMorphHoldActive(false);
+    }
+  } else if (
+    prevIsOpen &&
+    !isOpen &&
+    !morphHoldActive &&
+    !forceClosedRef.current &&
+    morphBridgeRef.current?.shouldHoldClose()
+  ) {
+    setMorphHoldActive(true);
+  }
+
+  const effectiveIsOpen = isOpen || morphHoldActive;
+  const [shouldRender, setShouldRender] = useState<boolean>(effectiveIsOpen);
+  if (effectiveIsOpen && !shouldRender) {
+    setShouldRender(true);
+  }
 
   if (!springRef.current) {
     springRef.current = new Sp(0, MODAL_SPRING_COEFFS);
@@ -168,10 +194,27 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     }
   }, [clearReducedTimer, keepMounted]);
 
+  const forceImmediateClose = useCallback(() => {
+    forceClosedRef.current = true;
+    morphBridgeRef.current?.forceReleaseCloseHold();
+    setMorphHoldActive(false);
+    onCloseRef.current();
+  }, []);
+
+  const releaseMorphCloseHold = useCallback(() => {
+    setMorphHoldActive(false);
+  }, []);
+
+  const forceCloseFromChild = useCallback(() => {
+    forceClosedRef.current = true;
+    setMorphHoldActive(false);
+    onCloseRef.current();
+  }, []);
+
   // LIFO Escape + modal stack registration
   useEffect(() => {
     const token = modalTokenRef.current;
-    if (!isOpen) {
+    if (!effectiveIsOpen) {
       const idx = activeModalStack.indexOf(token);
       if (idx !== -1) activeModalStack.splice(idx, 1);
       return;
@@ -187,7 +230,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         return;
       }
       e.stopPropagation();
-      onCloseRef.current();
+      forceImmediateClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
@@ -195,7 +238,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       const idx = activeModalStack.indexOf(token);
       if (idx !== -1) activeModalStack.splice(idx, 1);
     };
-  }, [isOpen, closeOnEscape]);
+  }, [effectiveIsOpen, closeOnEscape, forceImmediateClose]);
 
   // Cleanup scroll lock & spring on unmount
   useEffect(() => {
@@ -269,16 +312,18 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
 
   // Open / Close lifecycle orchestration
   useLayoutEffect(() => {
+    prevIsOpenRef.current = isOpen;
     if (!shouldRender) return;
     const scrim = scrimRef.current;
     const dialog = dialogRef.current;
     const s = springRef.current;
     if (!scrim || !dialog || !s) return;
 
-    if (isOpen) {
+    if (effectiveIsOpen) {
       const st = lifecycleRef.current;
       if (st === 'opening' || st === 'open') return;
 
+      morphBridgeRef.current?.resetOnOpen();
       clearReducedTimer();
       if (!hasLockedScrollRef.current) {
         hasLockedScrollRef.current = true;
@@ -414,7 +459,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       }
     }
   }, [
-    isOpen,
+    effectiveIsOpen,
     shouldRender,
     triggerRef,
     originElement,
@@ -432,6 +477,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     ? 'items-start justify-center pt-[var(--s8,48px)] sm:pt-[calc(var(--s8,48px)*2)] p-[var(--s4,16px)]'
     : 'items-center justify-center p-4';
 
+  const modalContent = morphHoldActive ? retainedChildrenRef.current : children;
+
   const node = (
       <div
       ref={scrimRef}
@@ -445,7 +492,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         pointerEvents: 'none',
         visibility: !shouldRender && keepMounted ? 'hidden' : 'visible',
       }}
-      aria-hidden={!isOpen}
+      aria-hidden={!effectiveIsOpen}
       onMouseDown={(e) => {
         scrimMouseDownRef.current = e.target === scrimRef.current;
       }}
@@ -460,7 +507,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
           onScrim &&
           performance.now() - openedAtRef.current >= SCRIM_CLICK_GUARD_MS;
         scrimMouseDownRef.current = false;
-        if (ok) onCloseRef.current();
+        if (ok) forceImmediateClose();
       }}
     >
       <div
@@ -476,7 +523,15 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         } select-text print:max-w-none print:transform-none print:shadow-none ${dialogClassName}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {children}
+        <ModalMorphProvider
+          isOpen={effectiveIsOpen}
+          dialogRef={dialogRef}
+          onReleaseCloseHold={releaseMorphCloseHold}
+          onForceImmediateClose={forceCloseFromChild}
+          bridgeRef={morphBridgeRef}
+        >
+          {modalContent}
+        </ModalMorphProvider>
       </div>
     </div>
   );

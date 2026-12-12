@@ -19,6 +19,7 @@ import {
   resolveDisclosureAfterValidation,
   resolveInitialDisclosureState,
 } from '../../../utils/modalDisclosure';
+import { notifyModalValidationError } from '@/atrium/core';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -348,6 +349,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      notifyModalValidationError();
       const nextDisclosures = resolveDisclosureAfterValidation(
         { scope: showPromoScope, schedule: showPromoSchedule },
         {
@@ -1094,7 +1096,7 @@ export const PromotionsSettingsPanel: React.FC<PromotionsSettingsPanelProps> = (
           </p>
 
           {Object.keys(formErrors).length > 0 && (
-            <div className="p-[var(--s2,8px)] rounded-[var(--r-ctl-sm,10px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 t-cap flex items-center gap-[var(--s2,8px)]">
+            <div role="alert" className="p-[var(--s2,8px)] rounded-[var(--r-ctl-sm,10px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 t-cap flex items-center gap-[var(--s2,8px)]">
               <AlertTriangle size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
               <span>{Object.values(formErrors)[0]}</span>
             </div>

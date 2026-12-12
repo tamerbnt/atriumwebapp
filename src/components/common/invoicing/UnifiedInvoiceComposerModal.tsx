@@ -23,6 +23,7 @@ import {
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
+import { notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -297,7 +298,10 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   );
 
   const handleSave = (issueImmediately: boolean) => {
-    if (!partyName.trim() || items.every((i) => !i.description.trim())) return;
+    if (!partyName.trim() || items.every((i) => !i.description.trim())) {
+      notifyModalValidationError();
+      return;
+    }
     const cleanItems = effectiveItems.filter((i) => i.description.trim().length > 0);
     if (editingDraft) {
       const updated = updateUnifiedDraft(editingDraft.id, {

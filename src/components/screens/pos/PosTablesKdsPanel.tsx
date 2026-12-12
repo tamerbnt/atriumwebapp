@@ -23,7 +23,7 @@ import { ScreenPod } from '../../ui/kinetic';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { showToast } from '../../../services/store';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -107,7 +107,10 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
 
   const handleSaveTable = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tableCode.trim() && !tableLabel.trim()) return;
+    if (!tableCode.trim() && !tableLabel.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     onUpsertFloorTable({
       tableCode: tableCode.trim() || `T${floorTables.length + 1}`,
       label: tableLabel.trim() || tableCode.trim(),

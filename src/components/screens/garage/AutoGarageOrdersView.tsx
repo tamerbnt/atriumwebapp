@@ -27,7 +27,7 @@ import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData, RepairOrder } from './garageData';
 import { AutoGarageBillingView } from './AutoGarageBillingView';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
@@ -473,7 +473,10 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
 
   const handleRequisitionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOrder || !selectedPartId) return;
+    if (!activeOrder || !selectedPartId) {
+      notifyModalValidationError();
+      return;
+    }
     const qty = parseInt(selectedPartQty, 10) || 1;
     if (requisitionPartToOrder(activeOrder.id, selectedPartId, qty)) {
       setIsRequisitionModalOpen(false);

@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
+import { AtriumButton } from '../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
@@ -155,6 +157,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
     const trimmed = voucherCode.trim().toUpperCase();
     const precheck = validateVoucherCode(trimmed);
     if (!precheck.isValid) {
+      notifyModalValidationError();
       setVoucherStatus({
         success: false,
         text:
@@ -182,6 +185,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
       setSelectedTier(null);
       setJustRedeemed(true);
     } else {
+      notifyModalValidationError();
       setVoucherStatus({
         success: false,
         text: res.message,
@@ -580,21 +584,29 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
                         autoComplete="off"
                         className="flex-1 min-h-[42px] px-3.5 rounded-[12px] bg-[#1A1512] border border-white/15 focus:border-white/40 focus:outline-none text-[13px] font-mono tracking-wider text-[#FBF8F5] placeholder:text-[#6E655D] uppercase tabular-nums"
                       />
-                      <button
+                      <AtriumButton
                         type="submit"
+                        variant="primary"
+                        size="md"
+                        morph="stay"
                         disabled={!voucherCode.trim()}
-                        style={{
-                          backgroundColor: activeTierSpec.hex,
-                          color: '#100D0B',
-                        }}
-                        className="min-h-[42px] px-4 rounded-[12px] text-[13px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
+                        style={
+                          {
+                            '--b': activeTierSpec.hex,
+                            '--ob': '#100D0B',
+                            '--q': activeTierSpec.hex,
+                            backgroundColor: activeTierSpec.hex,
+                            color: '#100D0B',
+                          } as React.CSSProperties
+                        }
+                        className="min-h-[42px] px-4 text-[13px] font-semibold shrink-0"
                       >
                         {language === 'ar'
                           ? 'تفعيل'
                           : language === 'fr'
                           ? 'Activer'
                           : 'Activate'}
-                      </button>
+                      </AtriumButton>
                     </div>
 
                     {/* Quick sample key helper (Demo Mode Only) */}

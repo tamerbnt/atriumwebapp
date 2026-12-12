@@ -21,7 +21,7 @@ import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect, SelectOption } from '../ui/LabelSelect';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
-import { Button, LiquidButton } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import {
   StaffMember,
   StaffRole,
@@ -316,6 +316,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
     const validation = validateStaffCredentials(payload, existingStaff, staffToEdit?.id);
     if (!validation.isValid) {
       setErrors(validation.errors);
+      notifyModalValidationError();
       const nextDisclosure = resolveDisclosureAfterValidation(
         { advanced: showAdvanced },
         validation.errors,
@@ -350,6 +351,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       onClose();
     } catch (err: any) {
       setErrors({ form: err.message || 'Une erreur est survenue lors de l\'enregistrement.' });
+      notifyModalValidationError();
     } finally {
       setIsSubmitting(false);
     }
@@ -405,6 +407,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s5)]" dir={isAr ? 'rtl' : 'ltr'}>
         {errors.form && (
           <div
+            role="alert"
             data-sq="card"
             style={{ '--sq-stroke': 'rgba(239,68,68,0.25)' } as React.CSSProperties}
             className="p-[var(--s3)] t-cap bg-red-500/10 text-red-500 flex items-center gap-[var(--s2)]"
@@ -886,24 +889,24 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </Button>
 
-          <LiquidButton
-            kind={staffToEdit ? 'confirm' : 'create'}
+          <Button
             type="submit"
+            tone="accent"
             disabled={isSubmitting}
-            labels={{
-              idle: staffToEdit
-                ? isAr
-                  ? 'حفظ'
-                  : isEn
-                  ? 'Save'
-                  : 'Enregistrer'
-                : isAr
-                ? 'إضافة'
+            morphLoading={isSubmitting}
+          >
+            {staffToEdit
+              ? isAr
+                ? 'حفظ'
                 : isEn
-                ? 'Add Staff'
-                : 'Ajouter',
-            }}
-          />
+                ? 'Save'
+                : 'Enregistrer'
+              : isAr
+              ? 'إضافة'
+              : isEn
+              ? 'Add Staff'
+              : 'Ajouter'}
+          </Button>
         </div>
       </form>
 

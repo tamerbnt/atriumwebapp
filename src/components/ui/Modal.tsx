@@ -2,6 +2,25 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { SkeletonModalForm } from './skeleton/StructuralSkeletons';
 import { KineticModalShell } from './kinetic/KineticModalShell';
+import { useModalMorph } from './kinetic/ModalMorphContext';
+
+const ModalCloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const morph = useModalMorph();
+  return (
+    <button
+      type="button"
+      data-no-liquid="true"
+      onClick={() => {
+        morph?.requestImmediateClose();
+        onClose();
+      }}
+      className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer shrink-0"
+      aria-label="Close modal"
+    >
+      <X size={16} strokeWidth={2} aria-hidden="true" />
+    </button>
+  );
+};
 
 interface ModalProps {
   isOpen: boolean;
@@ -62,15 +81,7 @@ export const Modal: React.FC<ModalProps> = ({
           <h2 className="t-dialog text-[var(--ink)] truncate min-w-0">
             {title}
           </h2>
-          <button
-            type="button"
-            data-no-liquid="true"
-            onClick={onClose}
-            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer shrink-0"
-            aria-label="Close modal"
-          >
-            <X size={16} strokeWidth={2} aria-hidden="true" />
-          </button>
+          <ModalCloseButton onClose={onClose} />
         </div>
 
         {/* Content Body */}

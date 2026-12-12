@@ -4,7 +4,7 @@ import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { Button, Segmented } from '@/atrium/core';
+import { Button, Segmented, notifyModalValidationError } from '@/atrium/core';
 import {
   formatDisclosureSummary,
   resolveInitialDisclosureState,
@@ -218,7 +218,15 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      notifyModalValidationError();
+      showToast({
+        type: 'warning',
+        title: L('Task title required', 'Titre requis', 'عنوان المهمة مطلوب'),
+        message: L('Please enter a task title.', 'Veuillez saisir un titre de tâche.', 'يرجى إدخال عنوان للمهمة.'),
+      });
+      return;
+    }
     const dueIso = buildDueIso();
     const effectiveStaffIds =
       shiftMode === 'team_pool'

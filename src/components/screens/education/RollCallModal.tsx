@@ -23,7 +23,7 @@ import {
 import { AttendanceStatus, EduSession } from '../../../types';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 
@@ -157,7 +157,10 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSessionId || !selectedCohortId) return;
+    if (!selectedSessionId || !selectedCohortId) {
+      notifyModalValidationError();
+      return;
+    }
 
     const records = studentsInCohort.map((st) => {
       const entry = rollState[st.id] || { status: 'Present' as AttendanceStatus };

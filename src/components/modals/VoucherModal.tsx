@@ -130,6 +130,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
         {/* Feedback Alert */}
         {resultMessage && (
           <div
+            role={resultMessage.success ? 'status' : 'alert'}
             data-sq="card"
             style={{
               '--sq-stroke': resultMessage.success ? 'rgba(16,185,129,0.4)' : 'rgba(244,63,94,0.4)',

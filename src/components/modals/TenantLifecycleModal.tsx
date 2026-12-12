@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { AtriumButton } from '../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { LiveSwitch } from '../ui/live/LiveSwitch';
@@ -312,6 +313,7 @@ export const TenantLifecycleModal: React.FC = () => {
     e.preventDefault();
     setFormError(null);
     if (!bizName.trim()) {
+      notifyModalValidationError();
       setFormError(txt(language, 'Business name is required.', 'Le nom de l’établissement est requis.', 'اسم المنشأة مطلوب.'));
       return;
     }
@@ -333,6 +335,7 @@ export const TenantLifecycleModal: React.FC = () => {
         sublabel: `${created.branch.name} (${created.branch.code})`,
       });
     } catch (err: any) {
+      notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to create business.', 'Création impossible.', 'تعذر إنشاء المنشأة.'));
     }
   };
@@ -342,6 +345,7 @@ export const TenantLifecycleModal: React.FC = () => {
     setFormError(null);
     if (!editBusiness) return;
     if (!bizName.trim()) {
+      notifyModalValidationError();
       setFormError(txt(language, 'Business name is required.', 'Le nom est requis.', 'الاسم مطلوب.'));
       return;
     }
@@ -359,6 +363,7 @@ export const TenantLifecycleModal: React.FC = () => {
     e.preventDefault();
     setFormError(null);
     if (!branchName.trim()) {
+      notifyModalValidationError();
       setFormError(txt(language, 'Branch name is required.', 'Le nom de la succursale est requis.', 'اسم الفرع مطلوب.'));
       return;
     }
@@ -384,6 +389,7 @@ export const TenantLifecycleModal: React.FC = () => {
         sublabel: `${targetBusinessForBranch?.displayName || targetBusinessForBranch?.name || ''} · ${created.code}`,
       });
     } catch (err: any) {
+      notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to add branch.', 'Ajout impossible.', 'تعذر إضافة الفرع.'));
     }
   };
@@ -393,6 +399,7 @@ export const TenantLifecycleModal: React.FC = () => {
     setFormError(null);
     if (!editBranch) return;
     if (!branchName.trim() || !branchCode.trim()) {
+      notifyModalValidationError();
       setFormError(txt(language, 'Name and branch code are required.', 'Le nom et le code sont requis.', 'الاسم والرمز مطلوبان.'));
       return;
     }
@@ -411,6 +418,7 @@ export const TenantLifecycleModal: React.FC = () => {
       });
       closeTenantLifecycleModal();
     } catch (err: any) {
+      notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to update branch.', 'Mise à jour impossible.', 'تعذر تحديث الفرع.'));
     }
   };
@@ -444,6 +452,7 @@ export const TenantLifecycleModal: React.FC = () => {
           `اكتب "${deletionTargetName}" بالضبط لتأكيد الحذف النهائي.`
         )
       );
+      notifyModalValidationError();
       return;
     }
     const res =
@@ -452,6 +461,7 @@ export const TenantLifecycleModal: React.FC = () => {
         : archiveOrDeleteBusiness(id, actionMode);
     if (!res.success) {
       setFormError(res.error || txt(language, 'Action blocked.', 'Action bloquée.', 'تعذر تنفيذ الإجراء.'));
+      notifyModalValidationError();
       return;
     }
     closeTenantLifecycleModal();
@@ -645,7 +655,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
 
           {formError && (
-            <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
+            <p role="alert" className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> {formError}
             </p>
           )}
@@ -691,7 +701,7 @@ export const TenantLifecycleModal: React.FC = () => {
               onChange={setBizPhone}
             />
           </div>
-          {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
+          {formError && <p role="alert" className="text-xs text-[var(--atr-danger)]">{formError}</p>}
           <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
             <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
@@ -817,7 +827,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
 
           {formError && (
-            <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
+            <p role="alert" className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> {formError}
             </p>
           )}
@@ -889,7 +899,7 @@ export const TenantLifecycleModal: React.FC = () => {
               <LiveSwitch checked={setMainBranch} onCheckedChange={setSetMainBranch} />
             </div>
           )}
-          {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
+          {formError && <p role="alert" className="text-xs text-[var(--atr-danger)]">{formError}</p>}
           <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
             <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
@@ -978,7 +988,7 @@ export const TenantLifecycleModal: React.FC = () => {
                 </div>
               )}
 
-              {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
+              {formError && <p role="alert" className="text-xs text-[var(--atr-danger)]">{formError}</p>}
 
               <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-end gap-2.5">
                 <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>

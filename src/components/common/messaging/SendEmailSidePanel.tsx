@@ -31,6 +31,8 @@ import {
   resolveEmailLanguage,
 } from '../../../utils/emailErrorMessages';
 import { resolveCrmText } from '../../../utils/crmPartyEngine';
+import { AtriumButton } from '../../ui/AtriumButton';
+import { ModalMorphProvider, notifyModalValidationError } from '@/atrium/core';
 
 export interface EmailAvailabilityInfo {
   connected: boolean;
@@ -490,6 +492,7 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
             errorMessage: friendly,
           });
         }
+        notifyModalValidationError();
         setStatusMessage({
           tone: 'error',
           text: friendly,
@@ -497,6 +500,7 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
         });
       }
     } catch {
+      notifyModalValidationError();
       const langKey = resolveEmailLanguage(language);
       const friendly = EMAIL_ERROR_MESSAGES.network_error[langKey];
       setStatusMessage({
@@ -510,6 +514,8 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
     }
   };
 
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
   if (!isOpen) return null;
 
   return (
@@ -520,7 +526,11 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
       aria-modal="true"
       aria-label={L('Send email', 'Envoyer un e-mail', 'إرسال بريد إلكتروني')}
     >
-      <div className="w-full max-w-[560px] h-full bg-[var(--atr-pop)] text-[var(--ink)] border-s border-[var(--line)] shadow-2xl flex flex-col overflow-hidden">
+      <div
+        ref={panelRef}
+        className="w-full max-w-[560px] h-full bg-[var(--atr-pop)] text-[var(--ink)] border-s border-[var(--line)] shadow-2xl flex flex-col overflow-hidden"
+      >
+        <ModalMorphProvider isOpen={isOpen} dialogRef={panelRef} onReleaseCloseHold={() => {}}>
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -909,25 +919,24 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
               <span>{L('Send test to me', 'M’envoyer un test', 'إرسال تجربة لي')}</span>
             </button>
 
-            <button
+            <AtriumButton
               type="button"
+              variant="primary"
+              size="md"
+              morph="stay"
+              loading={sending}
               disabled={sending || sendingTest || cooldownSec > 0 || blockedByOptOut || unconsentedNeedsAck}
               onClick={() => void handleDispatchEmail({ isTestToSelf: false })}
-              className="min-h-[44px] px-5 rounded-xl bg-[var(--pri)] text-[var(--on-pri)] text-sm font-semibold inline-flex items-center gap-2 hover:opacity-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pri)] cursor-pointer"
+              icon={<Send size={16} aria-hidden="true" />}
+              className="px-5"
             >
-              {sending ? (
-                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Send size={16} aria-hidden="true" />
-              )}
-              <span>
-                {cooldownSec > 0
-                  ? L(`Wait ${cooldownSec}s`, `Patientez ${cooldownSec}s`, `انتظر ${cooldownSec}ث`)
-                  : L('Send now', 'Envoyer maintenant', 'إرسال الآن')}
-              </span>
-            </button>
+              {cooldownSec > 0
+                ? L(`Wait ${cooldownSec}s`, `Patientez ${cooldownSec}s`, `انتظر ${cooldownSec}ث`)
+                : L('Send now', 'Envoyer maintenant', 'إرسال الآن')}
+            </AtriumButton>
           </div>
         )}
+        </ModalMorphProvider>
       </div>
     </div>
   );

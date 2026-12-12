@@ -24,6 +24,7 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 
 export interface AutoGaragePurchasingPanelProps {
   mode: 'purchasing' | 'warranties';
@@ -82,7 +83,10 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
 
   const handleSaveSupplier = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supName.trim()) return;
+    if (!supName.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const created = addSupplier({
       name: supName.trim(),
       phone: supPhone.trim() || '—',

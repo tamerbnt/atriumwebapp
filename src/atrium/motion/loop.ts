@@ -143,8 +143,14 @@ export function getLoop(): Loop {
   if (!singleton) {
     initMotionEnv();
     singleton = new Loop({
-      request: (cb) => requestAnimationFrame(cb),
-      cancel: (h) => cancelAnimationFrame(h),
+      request: (cb) =>
+        typeof requestAnimationFrame === 'function'
+          ? requestAnimationFrame(cb)
+          : (setTimeout(() => cb(typeof performance !== 'undefined' ? performance.now() : Date.now()), 16) as unknown as number),
+      cancel: (h) => {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(h);
+        else clearTimeout(h);
+      },
     });
   }
   return singleton;

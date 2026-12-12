@@ -70,7 +70,7 @@ import { AppPalette, AppThemeMode, BusinessCategory, SettingsTabId } from '../..
 import { Modal } from '../ui/Modal';
 import { AuditLogViewerModal } from '../modals/AuditLogViewerModal';
 import { LabelInput } from '../ui/LabelInput';
-import { Button, LiquidButton, Toggle } from '@/atrium/core';
+import { Button, LiquidButton, Toggle, notifyModalValidationError } from '@/atrium/core';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../ui/live/BeadTabs';
 import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
@@ -832,6 +832,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       setBranchPhone('');
     } catch (err: any) {
       setBranchError(err.message || 'Failed to create branch');
+      notifyModalValidationError();
     }
   };
 
@@ -855,6 +856,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       });
     } catch (err: any) {
       setEditBranchError(err?.message || 'Failed to update branch');
+      notifyModalValidationError();
     }
   };
 
@@ -868,6 +870,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       setDeviceHwId('');
     } catch (err: any) {
       setDeviceError(err.message || 'Failed to register terminal');
+      notifyModalValidationError();
     }
   };
 
@@ -2914,6 +2917,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleCreateBranch} className="flex flex-col gap-[var(--modal-gap,20px)]">
           {branchError && (
             <div
+              role="alert"
               data-sq="card"
               style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
               className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 t-cap"
@@ -2998,6 +3002,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleRegisterDevice} className="flex flex-col gap-[var(--modal-gap,20px)]">
           {deviceError && (
             <div
+              role="alert"
               data-sq="card"
               style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
               className="p-[var(--s3,12px)] bg-rose-50 text-rose-700 t-cap"
@@ -3062,6 +3067,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSaveBranchEdit} className="flex flex-col gap-[var(--modal-gap,20px)]">
             {editBranchError && (
               <div
+                role="alert"
                 data-sq="card"
                 style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
                 className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 t-cap"

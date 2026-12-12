@@ -3,7 +3,7 @@ import { CheckCircle2, Clock, ArrowRight } from 'lucide-react';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
-import { LiquidButton } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { StaffMember } from '../../../types/index';
 
 interface QuickPointageModalProps {
@@ -45,12 +45,18 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
       setTimeout(() => {
         setSuccessMessage(null);
       }, 3000);
+      return true;
     }
+    notifyModalValidationError();
+    return false;
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputCode.trim()) return;
+    if (!inputCode.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     handleSimulateScan(inputCode.trim());
   };
 
@@ -95,16 +101,9 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
           />
 
           <div className="flex justify-center">
-            <LiquidButton
-              kind="scan"
-              type="submit"
-              size="md"
-              labels={{
-                idle: isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Valider',
-                busy: isAr ? 'مسح...' : isEn ? 'Scanning...' : 'Scan...',
-                done: isAr ? 'تم' : isEn ? 'Done' : 'Fait',
-              }}
-            />
+            <Button type="submit" tone="accent" size="md">
+              {isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Valider'}
+            </Button>
           </div>
         </form>
 

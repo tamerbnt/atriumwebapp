@@ -25,6 +25,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { StockMovementModal } from './StockMovementModal';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
@@ -298,7 +299,15 @@ export const TradingInventoryView: React.FC = () => {
 
   const handleCreateDepot = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!depotCode || !depotName) return;
+    if (!depotCode.trim() || !depotName.trim()) {
+      notifyModalValidationError();
+      showToast({
+        type: 'warning',
+        title: language === 'ar' ? 'بيانات المستودع مطلوبة' : language === 'en' ? 'Warehouse details required' : 'Champs requis',
+        message: language === 'ar' ? 'يرجى إدخال رمز واسم المستودع' : language === 'en' ? 'Please enter both warehouse code and name.' : 'Veuillez saisir le code et le nom du dépôt.',
+      });
+      return;
+    }
     const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {

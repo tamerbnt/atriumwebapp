@@ -20,6 +20,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { FiscalDateWarningBanner } from '../governance/FiscalDateWarningBanner';
+import { notifyModalValidationError } from '@/atrium/core';
 
 interface ScfManualEntryModalProps {
   isOpen: boolean;
@@ -130,10 +131,12 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
       setSubmitError(
         isAr ? 'يرجى إدخال بيان القيد' : isEn ? 'Entry description is required.' : 'Le libellé de l’écriture est requis.'
       );
+      notifyModalValidationError();
       return;
     }
     if (!validation.isValid) {
       setSubmitError(validation.errorMessage || 'Écriture SCF déséquilibrée.');
+      notifyModalValidationError();
       return;
     }
 
@@ -161,6 +164,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
     }
 
     setSubmitError(res.errorMessage || 'Erreur de comptabilisation SCF.');
+    notifyModalValidationError();
   };
 
   return (
@@ -350,6 +354,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
 
             {(submitError || (!validation.isValid && lines.some((l) => l.debitStr || l.creditStr))) && (
               <div
+                role="alert"
                 data-testid="scf-balance-error"
                 className="px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-500/12 text-[var(--atr-danger)] t-cap"
               >

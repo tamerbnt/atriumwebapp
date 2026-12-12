@@ -33,6 +33,7 @@ import {
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
+import { notifyModalValidationError } from '@/atrium/core';
 import { formatCurrencyAmount } from '../../../utils/rules';
 import {
   computeInvoiceDzdEquivalent,
@@ -396,6 +397,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
           ? t('free_depth_inv_fx_locked_msg', language)
           : t('free_depth_inv_fx_rate', language)
       );
+      notifyModalValidationError();
       return;
     }
     const taxAmt = (invoiceToEdit.subtotal * Number(editTaxPercent)) / 100;
@@ -2139,7 +2141,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
               )}
 
               {editError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
+                <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-medium">
                   {editError}
                 </div>
               )}

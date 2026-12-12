@@ -318,7 +318,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                 className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
               />
             </label>
-            <AtriumButton type="submit" variant="primary" size="md" className="w-full justify-center">
+            <AtriumButton type="submit" variant="primary" size="md" morph="stay" className="w-full justify-center">
               <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />
               <span>
                 {isAr ? 'إرسال وتسجيل الإشعار' : isEn ? 'Send & Log Notification' : 'Envoyer & Journaliser l’Avis'}

@@ -29,6 +29,7 @@ import {
 } from '../../../services/store';
 import { Toggle } from '@/atrium/core';
 import { Modal } from '../../ui/Modal';
+import { AtriumButton } from '../../ui/AtriumButton';
 
 interface EmailWizardDraft {
   brevoOpened?: boolean;
@@ -1572,21 +1573,23 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
             ))}
           </ul>
           <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
-            <button
+            <AtriumButton
               type="button"
+              variant="outline"
+              size="md"
               onClick={() => setConfirmGlobalToggle(null)}
-              className="min-h-[44px] px-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] t-btn font-semibold cursor-pointer"
             >
               {L('Cancel', 'Annuler', 'إلغاء')}
-            </button>
-            <button
+            </AtriumButton>
+            <AtriumButton
               type="button"
-              disabled={togglingMode}
+              variant="primary"
+              size="md"
+              loading={togglingMode}
               onClick={() => void handleConfirmModeToggle()}
-              className="min-h-[44px] px-4 rounded-xl bg-[var(--pri)] text-[var(--on-pri)] t-btn font-semibold cursor-pointer disabled:opacity-50"
             >
               {L('Confirm', 'Confirmer', 'تأكيد')}
-            </button>
+            </AtriumButton>
           </div>
         </div>
       </Modal>
@@ -1615,21 +1618,23 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
             ))}
           </ul>
           <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
-            <button
+            <AtriumButton
               type="button"
+              variant="outline"
+              size="md"
               onClick={() => setConfirmDisconnectConn(null)}
-              className="min-h-[44px] px-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] t-btn font-semibold cursor-pointer"
             >
               {L('Cancel', 'Annuler', 'إلغاء')}
-            </button>
-            <button
+            </AtriumButton>
+            <AtriumButton
               type="button"
-              disabled={disconnecting}
+              variant="danger"
+              size="md"
+              loading={disconnecting}
               onClick={() => void handleConfirmDisconnect()}
-              className="min-h-[44px] px-4 rounded-xl bg-[var(--bad-fg)] text-white t-btn font-semibold cursor-pointer disabled:opacity-50"
             >
               {L('Delete key & disconnect', 'Supprimer la clé & déconnecter', 'حذف المفتاح وفصل الحساب')}
-            </button>
+            </AtriumButton>
           </div>
         </div>
       </Modal>

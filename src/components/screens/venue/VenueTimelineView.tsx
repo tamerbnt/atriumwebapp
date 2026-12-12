@@ -34,6 +34,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { VenueCloudSyncModal, useCanAccessVenueCloudDiagnostics } from './VenueCloudSyncModal';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -1354,7 +1355,10 @@ export const VenueTimelineView: React.FC = () => {
               type="button"
               variant="primary"
               onClick={() => {
-                if (!icsInputText.trim()) return;
+                if (!icsInputText.trim()) {
+                  notifyModalValidationError();
+                  return;
+                }
                 const res = importRentalIcsBookings(icsInputText);
                 setIcsResult(res);
               }}

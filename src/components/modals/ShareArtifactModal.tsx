@@ -299,8 +299,11 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                 {L('Did you send it?', 'L’avez-vous envoyé ?', 'هل قمت بإرسالها؟')}
               </span>
               <div className="flex items-center gap-2">
-                <button
+                <AtriumButton
                   type="button"
+                  variant="success"
+                  size="sm"
+                  morph="stay"
                   onClick={() => {
                     setWaConfirmPending(false);
                     if (partyId) {
@@ -320,10 +323,9 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                       message: title,
                     });
                   }}
-                  className="min-h-[38px] px-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer"
                 >
                   {L('Yes, sent', 'Oui, envoyé', 'نعم، تم الإرسال')}
-                </button>
+                </AtriumButton>
                 <button
                   type="button"
                   onClick={() => setWaConfirmPending(false)}
@@ -370,6 +372,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
             <AtriumButton
               variant="primary"
               size="md"
+              morph="stay"
               onClick={() => {
                 onClose();
                 onOpenPrintPdf();

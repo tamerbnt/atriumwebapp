@@ -7,6 +7,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { notifyModalValidationError } from '@/atrium/core';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 
 interface SalaryAdvanceModalProps {
@@ -42,10 +43,16 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const staff = staffList.find((s) => s.id === selectedStaffId);
-    if (!staff) return;
+    if (!staff) {
+      notifyModalValidationError();
+      return;
+    }
 
     const parsedAmount = parseInt(amount, 10);
-    if (!Number.isFinite(parsedAmount) || parsedAmount < 500) return;
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 500) {
+      notifyModalValidationError();
+      return;
+    }
 
     onCreateAdvance({
       staffId: staff.id,

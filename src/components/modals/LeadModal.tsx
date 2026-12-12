@@ -12,7 +12,7 @@ import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
-import { Button, LiquidButton } from '@/atrium/core';
+import { Button } from '@/atrium/core';
 import { t } from '../../utils/i18n';
 import { formatDisclosureSummary } from '../../utils/modalDisclosure';
 
@@ -206,13 +206,9 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
           >
             {t('action_cancel', language)}
           </Button>
-          <LiquidButton
-            kind="create"
-            type="submit"
-            labels={{
-              idle: t('action_save', language),
-            }}
-          />
+          <Button type="submit" tone="accent">
+            {t('action_save', language)}
+          </Button>
         </div>
       </form>
     </Modal>

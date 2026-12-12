@@ -678,9 +678,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       totalCostDzd: cartTotalDzd,
       status: 'sent_to_crea',
     });
-    setCartItems([]);
-    setIsCartOpen(false);
-    setActiveTab('orders');
+    setTimeout(() => {
+      setCartItems([]);
+      setIsCartOpen(false);
+      setActiveTab('orders');
+    }, 880);
   };
 
   const handleApproveBat = useCallback(
@@ -3192,6 +3194,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               <AtriumButton
                 type="button"
                 variant="primary"
+                morph="stay"
                 className="w-full"
                 onClick={handleTransmitToCrea}
                 disabled={cartItems.length === 0}

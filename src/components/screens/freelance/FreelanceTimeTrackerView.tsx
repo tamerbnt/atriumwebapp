@@ -34,7 +34,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -408,7 +408,10 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
 
   const handleEditLogSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!logToEdit || !editLogForm.taskDescription.trim()) return;
+    if (!logToEdit || !editLogForm.taskDescription.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const durationSeconds = Number(editLogForm.hours) * 3600 + Number(editLogForm.minutes) * 60;
     updateTimeLog(logToEdit.id, {
       taskDescription: editLogForm.taskDescription,
@@ -421,7 +424,10 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
 
   const handleManualLogSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualForm.taskDescription.trim()) return;
+    if (!manualForm.taskDescription.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const client = freelanceClients.find((c) => c.id === manualForm.clientId);
     const project = freelanceProjects.find((p) => p.id === manualForm.projectId);
     const durationSeconds = Number(manualForm.hours) * 3600 + Number(manualForm.minutes) * 60;

@@ -45,7 +45,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -348,7 +348,10 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
 
   const handleSubmitProposal = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.clientName.trim() || !formData.title.trim()) return;
+    if (!formData.clientName.trim() || !formData.title.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     createFreelanceProposal({
       clientName: formData.clientName,
       clientCompany: formData.clientCompany,
@@ -385,7 +388,10 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
 
   const handleEditProposalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!proposalToEdit || !editFormData.clientName.trim() || !editFormData.title.trim()) return;
+    if (!proposalToEdit || !editFormData.clientName.trim() || !editFormData.title.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     updateFreelanceProposal(proposalToEdit.id, {
       clientName: editFormData.clientName,
       clientCompany: editFormData.clientCompany,

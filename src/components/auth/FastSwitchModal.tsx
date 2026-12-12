@@ -23,6 +23,8 @@ import {
   evaluatePinAttemptLockout,
 } from '../../utils/securityPolicy';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
+import { AtriumButton } from '../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 
 interface FastSwitchModalProps {
   isOpen: boolean;
@@ -122,6 +124,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
       setError(null);
       return;
     }
+    notifyModalValidationError();
     setError(res.message || t('phase2_sec_pin_invalid', language));
     setTimeout(() => setPinInput(''), 500);
   };
@@ -131,6 +134,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
     if (!pending2faPin) return;
     const clean = totpCode.trim();
     if (!clean) {
+      notifyModalValidationError();
       setError(t('phase2_sec_2fa_enter_code', language));
       return;
     }
@@ -146,11 +150,13 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
       setError(null);
       onClose();
     } else if (res.locked) {
+      notifyModalValidationError();
       setPending2faPin(null);
       setPending2faName(null);
       setTotpCode('');
       setError(res.message || null);
     } else {
+      notifyModalValidationError();
       setError(res.message || t('phase2_sec_2fa_invalid_code', language));
     }
   };
@@ -324,7 +330,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             </div>
 
             {error && (
-              <div className="text-center text-[var(--atr-danger)] t-small">{error}</div>
+              <div role="alert" className="text-center text-[var(--atr-danger)] t-small">{error}</div>
             )}
 
             <div className="flex items-center justify-between gap-[var(--s2,8px)]">
@@ -342,13 +348,14 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                 <span>{t('phase2_sec_back_to_pin', language)}</span>
               </button>
 
-              <button
+              <AtriumButton
                 type="submit"
+                variant="primary"
+                size="md"
                 disabled={lockStatus.isLocked}
-                className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-40"
               >
                 {t('phase2_sec_2fa_verify_btn', language)}
-              </button>
+              </AtriumButton>
             </div>
           </form>
         ) : (
@@ -422,7 +429,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               </div>
 
               {error && (
-                <div className="text-center text-[var(--atr-danger)] t-small animate-in fade-in">
+                <div role="alert" className="text-center text-[var(--atr-danger)] t-small animate-in fade-in">
                   {error}
                 </div>
               )}

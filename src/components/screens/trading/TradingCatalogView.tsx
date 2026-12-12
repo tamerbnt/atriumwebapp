@@ -26,6 +26,7 @@ import { formatMoney } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { notifyModalValidationError } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -362,7 +363,10 @@ export const TradingCatalogView: React.FC = () => {
 
   const handleSubmitPriceList = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!plName.trim()) return;
+    if (!plName.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     upsertTradingPriceList({
       id: editingPriceList?.id,
       name: plName.trim(),
@@ -413,7 +417,10 @@ export const TradingCatalogView: React.FC = () => {
     e.preventDefault();
     const parsedPrice = parseFloat(priceAmount);
     const parsedCost = costAmount.trim() === '' ? 0 : parseFloat(costAmount);
-    if (!name.trim() || isNaN(parsedPrice) || parsedPrice <= 0) return;
+    if (!name.trim() || isNaN(parsedPrice) || parsedPrice <= 0) {
+      notifyModalValidationError();
+      return;
+    }
     if (editingProduct) {
       updateProduct(editingProduct.id, {
         name: name.trim(),

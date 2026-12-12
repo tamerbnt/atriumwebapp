@@ -39,7 +39,7 @@ import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
-import { Button, LiquidButton } from '@/atrium/core';
+import { Button } from '@/atrium/core';
 import { formatMoney, localizeStatus } from '../../utils/rules';
 import { t, getLocalizedService, getLocalizedServiceCategory } from '../../utils/i18n';
 import { centimesToDzd, dzdToCentimes } from '../../utils/money';
@@ -1021,6 +1021,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             <div
               role="alert"
               data-testid="apt-availability-warning"
+              data-atr-advisory={availability.issues.includes('APPOINTMENT_OVERLAP') ? undefined : 'true'}
               className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small space-y-1"
             >
               <div className="flex items-center gap-2 font-semibold">
@@ -1062,6 +1063,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             <div
               role="alert"
               data-testid="apt-allergy-alert"
+              data-atr-advisory={allergyOverrideConfirmed ? 'true' : undefined}
               className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 space-y-2"
             >
               <div className="flex items-center gap-2 t-small font-semibold">
@@ -1263,13 +1265,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               <Button type="button" tone="soft" onClick={onClose}>
                 {t('action_cancel', language)}
               </Button>
-              <LiquidButton
-                kind={isEditing ? 'confirm' : 'create'}
-                type="submit"
-                labels={{
-                  idle: isEditing ? t('action_save', language) : t('apt_btn_confirm', language),
-                }}
-              />
+              <Button type="submit" tone="accent">
+                {isEditing ? t('action_save', language) : t('apt_btn_confirm', language)}
+              </Button>
             </div>
           </div>
         </form>

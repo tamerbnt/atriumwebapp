@@ -5,6 +5,7 @@ import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { V7ModalHaloArtwork } from '../common/V7MembershipArtwork';
 import { resolveEmblemSpec } from '../../guide/emblems/v7NativeEmblems';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
+import { AtriumButton } from '../ui/AtriumButton';
 
 export interface WorkspaceSwitchConfirmModalProps {
   isOpen: boolean;
@@ -301,23 +302,28 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
 
             {/* Soft Glow Primary Confirm Pill + Quiet Cancel Action */}
             <div className="mt-6 flex flex-col items-center gap-2 w-full">
-              <button
+              <AtriumButton
                 type="button"
-                data-no-liquid="true"
+                variant="primary"
+                size="lg"
+                shape="capsule"
                 data-sound="select"
                 onClick={onConfirm}
-                style={{
-                  backgroundColor: '#FBF8F5',
-                  color: '#100D0B',
-                  boxShadow: `0 0 34px -4px ${emblemSpec.accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
-                }}
-                className="min-h-[44px] px-7 py-2.5 rounded-full text-[14.5px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
+                icon={<ArrowUpRight style={{ color: '#100D0B' }} size={16} strokeWidth={2} aria-hidden="true" />}
+                style={
+                  {
+                    '--b': '#FBF8F5',
+                    '--ob': '#100D0B',
+                    '--q': '#EDE6E0',
+                    backgroundColor: '#FBF8F5',
+                    color: '#100D0B',
+                    boxShadow: `0 0 34px -4px ${emblemSpec.accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
+                  } as React.CSSProperties
+                }
+                className="px-7 text-[14.5px] font-semibold tracking-[0.01em] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
               >
-                <ArrowUpRight style={{ color: '#100D0B' }} size={16} strokeWidth={2} aria-hidden="true" />
-                <span>
-                  {mtxt(language, 'Confirm & Switch', 'Confirmer et basculer', 'تأكيد والانتقال')}
-                </span>
-              </button>
+                {mtxt(language, 'Confirm & Switch', 'Confirmer et basculer', 'تأكيد والانتقال')}
+              </AtriumButton>
 
               <button
                 type="button"

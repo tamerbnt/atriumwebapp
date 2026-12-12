@@ -1,5 +1,5 @@
 export { Button } from './components/Button/Button';
-export type { ButtonProps, Tone } from './components/Button/Button';
+export type { ButtonProps, Tone, MorphMode } from './components/Button/Button';
 
 export { Icon } from './components/Icon/Icon';
 export type { IconProps, IconVariant } from './components/Icon/Icon';
@@ -43,3 +43,9 @@ export type { Placement } from './components/Panel/position';
 
 export { configureMotion, motion, PHI, ZETA } from './motion';
 export type { MotionTier, MotionConfig } from './motion';
+export {
+  ModalMorphProvider,
+  useModalMorph,
+  notifyModalActionFeedback,
+  notifyModalValidationError,
+} from './motion/modalMorphContext';

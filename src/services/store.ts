@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { invokeSearchCacheReset } from '../utils/search/searchCacheRegistry';
 import { emitGuideAction } from '../guide/guideStore';
+import { notifyModalActionFeedback } from '../atrium/motion/modalMorphContext';
 import {
   runAppearanceTransition,
   type AppearanceTransitionOptions,
@@ -9628,6 +9629,10 @@ export function showToast(
       ? { label: undoLabel, onClick: undoHandler }
       : action,
   };
+
+  if (type === 'error' || type === 'warning') {
+    notifyModalActionFeedback(type);
+  }
 
   if (currentIsCritical && !incomingIsCritical) {
     globalState = {

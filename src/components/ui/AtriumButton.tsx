@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react';
 import { Loader2 } from 'lucide-react';
-import { Button as AtriumCoreButton, Tone as AtriumTone } from '@/atrium/core';
-import type { Size as AtriumSize } from '@/atrium/core';
+import { Button as AtriumCoreButton, Tone as AtriumTone, useModalMorph } from '@/atrium/core';
+import type { MorphMode, Size as AtriumSize } from '@/atrium/core';
 
 export interface AtriumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
@@ -11,6 +11,8 @@ export interface AtriumButtonProps extends React.ButtonHTMLAttributes<HTMLButton
   iconPosition?: 'left' | 'right';
   loading?: boolean;
   shape?: 'squircle' | 'capsule';
+  /** Controls fluid shrink-to-spinner-to-checkmark morph inside modals (auto-enabled for primary/success/danger/submit actions). */
+  morph?: MorphMode;
 }
 
 export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(function AtriumButton(
@@ -25,10 +27,13 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
     disabled = false,
     className = '',
     type = 'button',
+    morph,
     ...props
   },
-  ref
+  ref,
 ) {
+  const modalMorph = useModalMorph();
+
   // Map variant to official Atrium Button tone
   let tone: AtriumTone = 'accent';
   let dangerClass = '';
@@ -74,11 +79,31 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
     }
   }
 
-  const leading = loading ? (
-    <Loader2 size={20} strokeWidth={1.8} aria-hidden="true" className="animate-spin" />
-  ) : icon && iconPosition === 'left' ? (
-    icon
-  ) : undefined;
+  // Danger confirm buttons inside modals (with label text) also morph unless explicitly opted out
+  const hasLabelContent = Boolean(children);
+  const resolvedMorph: MorphMode | undefined =
+    morph !== undefined
+      ? morph
+      : variant === 'danger' && modalMorph?.insideModal && hasLabelContent
+      ? true
+      : undefined;
+
+  const isMorphActive =
+    resolvedMorph === true ||
+    resolvedMorph === 'action' ||
+    resolvedMorph === 'stay' ||
+    (resolvedMorph !== false &&
+      Boolean(modalMorph?.insideModal) &&
+      hasLabelContent &&
+      (variant === 'primary' || variant === 'success' || variant === 'danger' || type === 'submit'));
+
+  // Inside modals, let MorphBody's circular spinner handle `loading` rather than dimming the button or duplicating Loader2
+  const leading =
+    loading && !isMorphActive ? (
+      <Loader2 size={20} strokeWidth={1.8} aria-hidden="true" className="animate-spin" />
+    ) : icon && iconPosition === 'left' ? (
+      icon
+    ) : undefined;
 
   const trailing = !loading && icon && iconPosition === 'right' ? icon : undefined;
 
@@ -88,7 +113,9 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
       type={type}
       tone={tone}
       size={atrSize}
-      disabled={disabled || loading}
+      disabled={isMorphActive ? disabled : disabled || loading}
+      morph={resolvedMorph}
+      morphLoading={isMorphActive ? loading : undefined}
       leading={leading}
       trailing={trailing}
       className={[dangerClass, className].filter(Boolean).join(' ')}

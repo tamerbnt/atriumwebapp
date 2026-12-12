@@ -97,10 +97,15 @@ class LiquidBody implements Body {
         this.lastClip = clip;
       }
     }
-    const tf = `translate3d(${f(this.bx.x * H)}px,${f(this.by.x * H)}px,0) scale(${f(this.sx.x)},${f(this.sy.x)})`;
-    if (tf !== this.lastTf) {
-      this.el.style.transform = tf;
-      this.lastTf = tf;
+    const morphOwnsTransform = this.el.hasAttribute('data-atr-morph-active');
+    if (!morphOwnsTransform) {
+      const tf = `translate3d(${f(this.bx.x * H)}px,${f(this.by.x * H)}px,0) scale(${f(this.sx.x)},${f(this.sy.x)})`;
+      if (tf !== this.lastTf) {
+        this.el.style.transform = tf;
+        this.lastTf = tf;
+      }
+    } else {
+      this.lastTf = '';
     }
   }
 
@@ -115,14 +120,18 @@ class LiquidBody implements Body {
   }
 
   onWake(): void {
-    this.el.style.willChange = 'transform';
+    if (!this.el.hasAttribute('data-atr-morph-active')) {
+      this.el.style.willChange = 'transform';
+    }
   }
   onSleep(): void {
-    this.el.style.willChange = '';
-    // leave no transform behind at rest: it would create a stacking context for nothing
-    if (!motion.instant && this.lastTf !== '') {
-      this.el.style.transform = '';
-      this.lastTf = '';
+    if (!this.el.hasAttribute('data-atr-morph-active')) {
+      this.el.style.willChange = '';
+      // leave no transform behind at rest: it would create a stacking context for nothing
+      if (!motion.instant && this.lastTf !== '') {
+        this.el.style.transform = '';
+        this.lastTf = '';
+      }
     }
   }
 

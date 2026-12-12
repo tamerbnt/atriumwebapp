@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { shallowEqualObjects, useAtriumSelector, showToast } from '../../services/store';
 import { Modal } from '../ui/Modal';
-import { Button, LiquidButton } from '@/atrium/core';
+import { Button } from '@/atrium/core';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { formatMoney } from '../../utils/rules';
@@ -268,7 +268,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                 rows={2}
                 placeholder={isAr ? 'أضف ملاحظة...' : isEn ? 'Add note...' : 'Notes...'}
               />
-              {notesError && <p className="t-cap text-[var(--atr-danger)]">{notesError}</p>}
+              {notesError && <p role="alert" className="t-cap text-[var(--atr-danger)]">{notesError}</p>}
             </div>
           )}
         </div>
@@ -278,13 +278,9 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
           <Button tone="soft" onClick={onClose} type="button">
             {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
           </Button>
-          <LiquidButton
-            kind="confirm"
-            type="submit"
-            labels={{
-              idle: isAr ? 'إغلاق الصندوق' : isEn ? 'Close Cash' : 'Clôturer',
-            }}
-          />
+          <Button tone="accent" type="submit">
+            {isAr ? 'إغلاق الصندوق' : isEn ? 'Close Cash' : 'Clôturer'}
+          </Button>
         </div>
       </form>
     </Modal>

@@ -446,6 +446,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
               <AtriumButton
                 variant="primary"
                 size="sm"
+                morph="stay"
                 disabled={pages.length === 0}
                 onClick={handlePrint}
                 icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}

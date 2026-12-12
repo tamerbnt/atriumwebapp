@@ -39,7 +39,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -411,7 +411,10 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
 
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!vendor.trim() || !description.trim()) return;
+    if (!vendor.trim() || !description.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const created = addFreelanceExpense({
       vendor,
       description,

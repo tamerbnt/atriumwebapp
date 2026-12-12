@@ -25,6 +25,7 @@ import {
   selectCurrentRentableUnitsFromState,
   selectCurrentEduCoursesFromState,
 } from '../../../services/store';
+import { notifyModalValidationError } from '@/atrium/core';
 import {
   CategoryFormule,
   CurrencyCode,
@@ -254,6 +255,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     );
     if (Object.keys(validation).length > 0) {
       setFormErrors(validation);
+      notifyModalValidationError();
       return;
     }
 
@@ -1081,7 +1083,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           )}
 
           {Object.keys(formErrors).length > 0 && (
-            <div className="p-[var(--s2,8px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 t-cap flex items-center gap-[var(--s2,8px)]">
+            <div role="alert" className="p-[var(--s2,8px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 t-cap flex items-center gap-[var(--s2,8px)]">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <span>{Object.values(formErrors)[0]}</span>
             </div>

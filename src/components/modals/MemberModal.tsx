@@ -17,7 +17,7 @@ import {
   registerKineticMemberModalOpener,
 } from './memberModalMotion';
 import { KineticModalShell, useRetainedModalValue } from '../ui/kinetic/KineticModalShell';
-import { Button, LiquidButton } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
@@ -230,6 +230,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
     if (Object.keys(newErrors).length > 0) {
       formDirtyRef.current = true;
       setErrors(newErrors);
+      notifyModalValidationError();
       if (newErrors.fullName) {
         nameInputRef.current?.focus();
       } else if (newErrors.email) {
@@ -711,20 +712,21 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
               {t('action_cancel', language)}
             </Button>
 
-            <LiquidButton
-              kind={displayedEdit ? 'confirm' : 'create'}
+            <Button
               type="submit"
+              tone="accent"
+              size={40}
               disabled={isSubmitting}
-              labels={{
-                idle: displayedEdit
-                  ? t('action_save', language)
-                  : language === 'ar'
-                  ? `تسجيل ${terminology.memberSingle}`
-                  : language === 'en'
-                  ? `Enroll ${terminology.memberSingle}`
-                  : `Inscrire ${terminology.memberSingle.toLowerCase()}`,
-              }}
-            />
+              morphLoading={isSubmitting}
+            >
+              {displayedEdit
+                ? t('action_save', language)
+                : language === 'ar'
+                ? `تسجيل ${terminology.memberSingle}`
+                : language === 'en'
+                ? `Enroll ${terminology.memberSingle}`
+                : `Inscrire ${terminology.memberSingle.toLowerCase()}`}
+            </Button>
           </div>
         </form>
       </div>

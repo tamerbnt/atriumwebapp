@@ -12,6 +12,7 @@ import {
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
+import { notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -125,8 +126,14 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) return;
-    if (isInstrument && netCashToCollectDzd > 0 && !instrumentNumber.trim()) return;
+    if (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) {
+      notifyModalValidationError();
+      return;
+    }
+    if (isInstrument && netCashToCollectDzd > 0 && !instrumentNumber.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const allocations = Array.from(selectedDocIds).map((docId) => ({ documentId: docId }));
 
     const targetPartyId = rewardsDraft.resolvedPartyId || resolvedPartyId;

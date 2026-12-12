@@ -36,7 +36,7 @@ import { dedupeEduAttendanceRecords } from '../../../utils/step6Persistence';
 import { extractAutoIdTokenFromInput } from '../../../utils/autoIdEngine';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { FilterSelect } from '../../ui/FilterSelect';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
@@ -324,7 +324,10 @@ export const AcademyRollCallKiosk: React.FC = () => {
 
   const handleConfirmUnlockReason = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSession || !unlockReason.trim()) return;
+    if (!activeSession || !unlockReason.trim()) {
+      notifyModalValidationError();
+      return;
+    }
     const reasonText = unlockReason.trim();
     unlockEduSessionAttendance(activeSession.id, reasonText);
     setPendingSaveReason(reasonText);
