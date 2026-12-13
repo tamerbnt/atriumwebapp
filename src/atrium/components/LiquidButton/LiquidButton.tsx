@@ -245,8 +245,8 @@ export const LiquidButton = forwardRef<HTMLButtonElement, LiquidButtonProps>(fun
         ref={(n) => { txtRefs.current[j] = n; }}
         className={s.txt}
         x={kind === 'continue' ? 28 : 92}
-        y={46}
-        fontSize={28}
+        y={kind === 'continue' ? 49 : 46}
+        fontSize={kind === 'continue' ? 36 : 28}
         textAnchor="start"
         style={{ direction: 'ltr', unicodeBidi: 'plaintext' }}
       />

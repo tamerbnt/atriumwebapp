@@ -4,22 +4,24 @@ import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
 import { FULL_16_VERTICAL_CATALOG } from '../../utils/businessMapping';
 
 export const DISCOVERY_STEP_COUNT = 7;
-export const OBLIGATORY_STAGE_STEPS = [8, 9, 10] as const;
-export const MAX_ONBOARDING_STEP = 10;
+export const OBLIGATORY_STAGE_STEPS = [8, 9, 10, 11] as const;
+export const MAX_ONBOARDING_STEP = 11;
 
 export type OnboardingStageGroup =
   | 'auth'
   | 'discovery'
   | 'category'
   | 'profile'
-  | 'paywall';
+  | 'forfait'
+  | 'greeting';
 
 export function getOnboardingStageGroup(step: number): OnboardingStageGroup {
   if (step <= 0) return 'auth';
   if (step <= DISCOVERY_STEP_COUNT) return 'discovery';
   if (step === 8) return 'category';
   if (step === 9) return 'profile';
-  return 'paywall';
+  if (step === 10) return 'forfait';
+  return 'greeting';
 }
 
 export function shouldTriggerStageCurtain(fromStep: number, toStep: number): boolean {
@@ -183,31 +185,62 @@ export function getStage10Greeting(params: {
   const firstName = extractGreetingFirstName(params.fullName);
   const commaName = firstName ? `, ${firstName}` : '';
   const arName = firstName ? ` يا ${firstName}` : '';
-  const biz = (params.workspaceName || '').trim();
 
   if (params.language === 'ar') {
     return {
-      eyebrow: '🚀 المرحلة الأخيرة · الإطلاق والتفعيل',
-      title: biz
-        ? `تهانينا${arName}! مساحة «${biz}» جاهزة للانطلاق`
-        : `تهانينا${arName}! مساحتك في قطاع ${params.categoryTitle} جاهزة`,
-      subtext: '💎 اختر طريقة الانطلاق المناسبة: مجاناً على الويب، تجربة 14 يوماً، أو تفعيل مفتاح ترخيص.',
+      eyebrow: '💎 المرحلة الإلزامية 3 · اختيار الباقة',
+      title: `اختر باقتك المناسبة${arName}`,
+      subtext: 'يمكنك اختيار خطة أو تخطي هذه الخطوة والبدء فوراً بتجربة مجانية كاملة لمدة 14 يوماً.',
     };
   }
   if (params.language === 'fr') {
     return {
-      eyebrow: '🚀 Dernière étape · Choix du forfait',
-      title: biz
-        ? `Tout est prêt${commaName} ! « ${biz} » n’attend plus que vous`
-        : `Tout est prêt${commaName} ! Votre espace ${params.categoryTitle} est calibré`,
-      subtext: '💎 Choisissez votre formule : démarrer gratuitement sur le Web, tester 14 jours sans engagement, ou activer une licence.',
+      eyebrow: '💎 Étape requise 3 · Votre forfait',
+      title: `Choisissez votre forfait${commaName}`,
+      subtext: 'Sélectionnez une formule ou passez cette étape pour profiter de 14 jours d’essai gratuit.',
     };
   }
   return {
-    eyebrow: '🚀 Final Step · Launch Plan',
+    eyebrow: '💎 Required Setup 3 · Your Plan',
+    title: `Choose your plan${commaName}`,
+    subtext: 'Select a plan or skip this step for now to launch immediately with a 14-day free trial.',
+  };
+}
+
+export function getStage11Greeting(params: {
+  fullName?: string;
+  workspaceName?: string;
+  categoryTitle: string;
+  language: SupportedLanguage;
+}): StageGreetingCopy {
+  const firstName = extractGreetingFirstName(params.fullName);
+  const commaName = firstName ? `, ${firstName}` : '';
+  const arName = firstName ? ` يا ${firstName}` : '';
+  const biz = (params.workspaceName || '').trim();
+
+  if (params.language === 'ar') {
+    return {
+      eyebrow: '🚀 جاهز للانطلاق',
+      title: biz
+        ? `أهلاً بك${arName}! مساحة «${biz}» جاهزة بالكامل`
+        : `أهلاً بك${arName}! مساحتك في قطاع ${params.categoryTitle} جاهزة`,
+      subtext: 'تم إعداد وحدات النشاط، الأدوار وبيئة العمل الخاصة بك. يمكنك الدخول إلى تطبيقك الآن.',
+    };
+  }
+  if (params.language === 'fr') {
+    return {
+      eyebrow: '🚀 Prêt au décollage',
+      title: biz
+        ? `Bienvenue${commaName} ! « ${biz} » est prêt`
+        : `Bienvenue${commaName} ! Votre espace ${params.categoryTitle} est prêt`,
+      subtext: 'Votre secteur, vos rôles et votre espace de travail sont configurés. Accédez à votre application.',
+    };
+  }
+  return {
+    eyebrow: '🚀 Ready for Launch',
     title: biz
-      ? `Welcome aboard${commaName}! ${biz} is calibrated and ready`
+      ? `Welcome aboard${commaName}! ${biz} is ready`
       : `Welcome aboard${commaName}! Your ${params.categoryTitle} space is ready`,
-    subtext: '💎 Pick how you want to launch: start Free on Web, unlock a 14-day Trial, or activate a license key.',
+    subtext: 'Your vertical modules, team roles, and workspace are calibrated. Proceed to your app whenever you are ready.',
   };
 }

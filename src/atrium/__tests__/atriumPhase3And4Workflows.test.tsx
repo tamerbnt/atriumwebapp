@@ -162,7 +162,10 @@ import {
   DISCOVERY_STEP_COUNT,
   getOnboardingInitialDefaults,
   getOnboardingStageGroup,
+  getStage10Greeting,
+  getStage11Greeting,
   MAX_ONBOARDING_STEP,
+  OBLIGATORY_STAGE_STEPS,
   shouldTriggerStageCurtain,
 } from '../../components/auth/onboardingConfig';
 import { CategoryDetailsModal } from '../../components/modals/CategoryDetailsModal';
@@ -8003,11 +8006,13 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
     expect(html.length).toBeGreaterThan(200);
     expect(html).not.toContain('NaN');
     expect(html).toContain('id="onb-step-0-continue"');
+    expect(html).toContain('font-size="36"');
   });
 
   it('enforces 7-step discovery boundary, stage curtain transitions, 240-trade catalog count, and empty non-demo defaults', () => {
     expect(DISCOVERY_STEP_COUNT).toBe(7);
-    expect(MAX_ONBOARDING_STEP).toBe(10);
+    expect(OBLIGATORY_STAGE_STEPS).toEqual([8, 9, 10, 11]);
+    expect(MAX_ONBOARDING_STEP).toBe(11);
     expect(FULL_16_VERTICAL_CATALOG).toHaveLength(240);
 
     const sectors = buildCatalogSectors();
@@ -8018,13 +8023,20 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
     expect(getOnboardingStageGroup(7)).toBe('discovery');
     expect(getOnboardingStageGroup(8)).toBe('category');
     expect(getOnboardingStageGroup(9)).toBe('profile');
-    expect(getOnboardingStageGroup(10)).toBe('paywall');
+    expect(getOnboardingStageGroup(10)).toBe('forfait');
+    expect(getOnboardingStageGroup(11)).toBe('greeting');
 
     expect(shouldTriggerStageCurtain(0, 1)).toBe(true);
     expect(shouldTriggerStageCurtain(1, 2)).toBe(false);
     expect(shouldTriggerStageCurtain(3, 8)).toBe(true);
     expect(shouldTriggerStageCurtain(8, 9)).toBe(true);
     expect(shouldTriggerStageCurtain(9, 10)).toBe(true);
+    expect(shouldTriggerStageCurtain(10, 11)).toBe(true);
+
+    const stage10 = getStage10Greeting({ fullName: 'Mehdi', workspaceName: 'Atlas', categoryTitle: 'Retail', language: 'en' });
+    const stage11 = getStage11Greeting({ fullName: 'Mehdi', workspaceName: 'Atlas', categoryTitle: 'Retail', language: 'en' });
+    expect(stage10.title).toContain('Mehdi');
+    expect(stage11.title).toContain('Atlas');
 
     const demoSpy = vi.spyOn(tenantContextModule, 'isDemoModeEnabled').mockReturnValue(false);
     const cleanDefaults = getOnboardingInitialDefaults();

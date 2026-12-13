@@ -24,6 +24,9 @@
   appearance: none;
   -webkit-appearance: none;
 }
+.root[data-kind='continue'] {
+  width: calc(var(--h) * 4.5);
+}
 .root:disabled { cursor: not-allowed; opacity: 0.4; }
 .root[aria-busy='true'] { cursor: progress; }
 .root:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

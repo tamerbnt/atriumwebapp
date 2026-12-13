@@ -388,8 +388,9 @@ export class LiquidButtonBody implements Body {
   private fit(j: number): void {
     const t = this.els.texts[j];
     if (!t || typeof t.getComputedTextLength !== 'function') return;
-    const avail = this.kind === 'continue' ? this.W - 28 - 118 : this.W - 92 - 24;
-    const base = 28;
+    const isContinue = this.kind === 'continue';
+    const avail = isContinue ? this.W - 28 - 108 : this.W - 92 - 24;
+    const base = isContinue ? H / 2 : 28;
     t.removeAttribute('textLength');
     t.removeAttribute('lengthAdjust');
     t.setAttribute('font-size', String(base));
@@ -413,7 +414,7 @@ export class LiquidButtonBody implements Body {
         t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
       }
     }
-    t.setAttribute('y', f(H / 2 + fs * 0.36));
+    t.setAttribute('y', f(H / 2 + fs * 0.35));
   }
 
   private enter(s: LiquidStatus): void {

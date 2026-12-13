@@ -41,6 +41,9 @@ import {
   AlertCircle,
   TrendingUp,
   X,
+  KeyRound,
+  Globe,
+  CheckCircle2,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -78,10 +81,7 @@ import {
 } from '../../utils/categoryCapabilities';
 import { CATEGORY_SECTOR_CONTEXT } from '../screens/settings/moduleCatalogContext';
 import { V7NativeEmblem } from '../../guide/emblems/V7NativeEmblem';
-import {
-  PaywallScreen,
-  type PaywallOnboardingLaunchPayload,
-} from '../screens/PaywallScreen';
+import type { PaywallOnboardingLaunchPayload } from '../screens/PaywallScreen';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
@@ -97,9 +97,22 @@ import {
   getStage08Greeting,
   getStage09Greeting,
   getStage10Greeting,
+  getStage11Greeting,
   MAX_ONBOARDING_STEP,
   shouldTriggerStageCurtain,
 } from './onboardingConfig';
+import {
+  formatLicensingAmount,
+  getTierCycleSavings,
+  LICENSING_CONFIG,
+  PAID_TIER_ORDER,
+  TIER_CATALOG_SPECS,
+  type BillingCycleKey,
+  type PaidTierKey,
+} from '../../utils/membershipUpgradeContext';
+import { validateVoucherCode } from '../../utils/rules';
+import { RollingDigits } from '@/atrium/charts';
+import { ScrollJumpPill } from '../ui/ScrollJumpPill';
 import { LiquidButton, notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { isPhase2_5Enabled } from '../../config/featureFlags';
@@ -198,8 +211,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     window.dispatchEvent(new CustomEvent('atrium:replayintro'));
   };
 
-  // Stage Flow: 0 = Auth | 1..7 = Skippable Discovery | 8 = Category Cards | 9 = Business Info | 10 = Paywall
+  // Stage Flow: 0 = Auth | 1..7 = Skippable Discovery | 8 = Category Cards | 9 = Business Info | 10 = Forfait | 11 = Greeting & Launch
   const [currentStep, setCurrentStep] = useState<number>(0);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+  const step6ListRef = useRef<HTMLDivElement | null>(null);
   const stepTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const curtainTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const isContinuePendingRef = useRef(false);
@@ -374,7 +389,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     if (Math.abs(deltaX) > 50) {
       const movingForward = isAr ? deltaX > 0 : deltaX < 0;
       if (movingForward) {
-        if (currentStep === 9) {
+        if (currentStep === 9 || currentStep === 10) {
           setTouchStartX(null);
           return;
         }
@@ -453,6 +468,80 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   // Stage 08 State: Category Cards & Illustrated Details Modal
   const [manualCategoryOverride, setManualCategoryOverride] = useState<BusinessCategory | null>(null);
   const [activeDetailsCategory, setActiveDetailsCategory] = useState<BusinessCategory | null>(null);
+
+  // Stage 10 & 11 State: Forfait Selection + 14-day Trial Skip + Final Launch Payload
+  const [selectedPlanTier, setSelectedPlanTier] = useState<PaidTierKey>('growth');
+  const [selectedBillingCycle, setSelectedBillingCycle] = useState<BillingCycleKey>('yearly');
+  const [showLicenseKeyPanel, setShowLicenseKeyPanel] = useState(false);
+  const [licenseKeyInput, setLicenseKeyInput] = useState('');
+  const [appliedVoucherCode, setAppliedVoucherCode] = useState<string | undefined>(undefined);
+  const [appliedVoucherTier, setAppliedVoucherTier] = useState<PaidTierKey | null>(null);
+  const [appliedVoucherCycle, setAppliedVoucherCycle] = useState<BillingCycleKey | null>(null);
+  const [licenseKeyError, setLicenseKeyError] = useState<string | null>(null);
+  const [selectedPlanLaunch, setSelectedPlanLaunch] = useState<PaywallOnboardingLaunchPayload>({
+    planTier: 'growth',
+    billingCycle: 'yearly',
+    isTrial: true,
+  });
+
+  const handleApplyLicenseKey = () => {
+    const trimmed = licenseKeyInput.trim().toUpperCase();
+    const res = validateVoucherCode(trimmed);
+    if (!res.isValid || !res.tierRank) {
+      notifyModalValidationError();
+      setAppliedVoucherCode(undefined);
+      setAppliedVoucherTier(null);
+      setAppliedVoucherCycle(null);
+      setLicenseKeyError(
+        isAr
+          ? 'رمز الترخيص غير صالح. الصيغة المطلوبة: ATR-GROWTH-YR-XXXX-XXXX'
+          : isFr
+          ? 'Clé de licence invalide. Format attendu : ATR-GROWTH-YR-XXXX-XXXX'
+          : 'Invalid license key. Expected format: ATR-GROWTH-YR-XXXX-XXXX'
+      );
+      return;
+    }
+    const tierKey: PaidTierKey =
+      res.tierRank === 1
+        ? 'essential'
+        : res.tierRank === 2
+        ? 'growth'
+        : res.tierRank === 3
+        ? 'business'
+        : 'scale';
+    const cycleKey: BillingCycleKey = res.billingCycle ?? 'yearly';
+    setLicenseKeyError(null);
+    setAppliedVoucherCode(trimmed);
+    setAppliedVoucherTier(tierKey);
+    setAppliedVoucherCycle(cycleKey);
+    setSelectedPlanTier(tierKey);
+    if (cycleKey !== 'lifetime' || TIER_CATALOG_SPECS[tierKey].lifetimeDzd !== null) {
+      setSelectedBillingCycle(cycleKey);
+    }
+  };
+
+  const commitForfaitSelectionAndContinue = (forceSkipFreeTrial = false) => {
+    if (!forceSkipFreeTrial && appliedVoucherCode && appliedVoucherTier && appliedVoucherCycle) {
+      setSelectedPlanLaunch({
+        planTier: appliedVoucherTier,
+        billingCycle: appliedVoucherCycle,
+        voucherCode: appliedVoucherCode,
+        isTrial: false,
+      });
+    } else {
+      const effectiveCycle: BillingCycleKey =
+        TIER_CATALOG_SPECS[selectedPlanTier].lifetimeDzd === null && selectedBillingCycle === 'lifetime'
+          ? 'yearly'
+          : selectedBillingCycle;
+      setSelectedPlanLaunch({
+        planTier: selectedPlanTier,
+        billingCycle: effectiveCycle,
+        voucherCode: undefined,
+        isTrial: true,
+      });
+    }
+    triggerStageTransition(11);
+  };
 
   // Auto-advancement transitions (Higgsfield single-selection UX: select & jump smoothly)
   const handleSelectFrustration = (id: FrustrationId) => {
@@ -727,9 +816,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     [fullName, workspaceName, activeCategoryTitle, language]
   );
 
+  const stage11Greeting = useMemo(
+    () =>
+      getStage11Greeting({
+        fullName,
+        workspaceName,
+        categoryTitle: activeCategoryTitle,
+        language,
+      }),
+    [fullName, workspaceName, activeCategoryTitle, language]
+  );
+
   const catalogTotalCount = FULL_16_VERTICAL_CATALOG.length;
 
-  // Question & Stage Metadata (0 = Auth, 1..7 = Skippable Discovery, 8 = Category Cards, 9 = Profile, 10 = Paywall)
+  // Question & Stage Metadata (0 = Auth, 1..7 = Skippable Discovery, 8 = Category Cards, 9 = Profile, 10 = Forfait, 11 = Greeting)
   const questionsMeta = [
     {
       eyebrow: '',
@@ -846,101 +946,176 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       title: stage10Greeting.title,
       subtext: stage10Greeting.subtext,
     },
+    {
+      eyebrow: stage11Greeting.eyebrow,
+      title: stage11Greeting.title,
+      subtext: stage11Greeting.subtext,
+    },
   ];
 
-  // Helper Renderer: Bottom Navigation Bar
-  const renderBottomNavigation = (withMtAuto = false) => {
-    if (currentStep >= 10) return null;
+  // Unified concise label for every primary Continue CTA across onboarding
+  const primaryContinueLabel = isAr ? 'متابعة' : isFr ? 'Continuer' : 'Continue';
 
-    const continueConfig =
-      currentStep === 0
-        ? {
-            id: 'onb-step-0-continue',
-            label: undefined,
-            onClick: () => scheduleAfterContinueSlingshot(() => triggerStageTransition(1)),
-          }
-        : currentStep === 2
-        ? {
-            id: 'onb-step-2-continue',
-            label: undefined,
-            onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(3)),
-          }
-        : currentStep === 4 && teamScale
-        ? {
-            id: 'onb-step-4-continue',
-            label: undefined,
-            onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(5)),
-          }
-        : currentStep === 6
-        ? {
-            id: 'onb-step-6-continue',
-            label: undefined,
-            onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(7)),
-          }
-        : currentStep === 8
-        ? {
-            id: 'onb-step-8-continue',
-            label: isAr
-              ? 'متابعة لبيانات المؤسسة'
-              : isFr
-              ? 'Continuer · Infos entreprise'
-              : 'Continue · Business Info',
-            onClick: () => scheduleAfterContinueSlingshot(() => triggerStageTransition(9)),
-          }
-        : currentStep === 9
-        ? {
-            id: 'onb-step-9-continue',
-            label: isAr
-              ? 'متابعة لاختيار الباقة'
-              : isFr
-              ? 'Continuer · Choisir un forfait'
-              : 'Continue · Choose Plan',
-            onClick: () => {
-              if (!validateStage9()) return;
-              scheduleAfterContinueSlingshot(() => triggerStageTransition(10));
-            },
-          }
-        : null;
+  const getContinueConfig = () => {
+    switch (currentStep) {
+      case 0:
+        return {
+          id: 'onb-step-0-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => triggerStageTransition(1)),
+        };
+      case 1:
+        return {
+          id: 'onb-step-1-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(2)),
+        };
+      case 2:
+        return {
+          id: 'onb-step-2-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(3)),
+        };
+      case 3:
+        return {
+          id: 'onb-step-3-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(4)),
+        };
+      case 4:
+        return {
+          id: 'onb-step-4-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(5)),
+        };
+      case 5:
+        return {
+          id: 'onb-step-5-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(6)),
+        };
+      case 6:
+        return {
+          id: 'onb-step-6-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(7)),
+        };
+      case 7:
+        return {
+          id: 'onb-step-7-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => triggerStageTransition(8)),
+        };
+      case 8:
+        return {
+          id: 'onb-step-8-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => triggerStageTransition(9)),
+        };
+      case 9:
+        return {
+          id: 'onb-step-9-continue',
+          onClick: () => {
+            if (!validateStage9()) return;
+            scheduleAfterContinueSlingshot(() => triggerStageTransition(10));
+          },
+        };
+      case 10:
+        return {
+          id: 'onb-step-10-continue',
+          onClick: () => scheduleAfterContinueSlingshot(() => commitForfaitSelectionAndContinue(false)),
+        };
+      default:
+        return null;
+    }
+  };
+
+  // Inline bottom bar used inside Step 0 auth card
+  const renderStep0BottomNavigation = () => {
+    const continueConfig = getContinueConfig();
+    if (!continueConfig) return null;
+    return (
+      <div className="mt-[clamp(10px,1.5dvh,16px)] pt-[clamp(10px,1.3dvh,14px)] border-t border-white/[0.08] flex items-center justify-end gap-[var(--s3,12px)] shrink-0 w-full">
+        <LiquidButton
+          key="onb-continue-btn-step0"
+          kind="continue"
+          size={36}
+          onPress={continueConfig.onClick}
+          aria-label={primaryContinueLabel}
+          labels={{
+            idle: primaryContinueLabel,
+            busy: primaryContinueLabel,
+            done: primaryContinueLabel,
+          }}
+          id={continueConfig.id}
+        />
+      </div>
+    );
+  };
+
+  // Floating individual controls for Steps 1..10 (buttons float alone with zero bar container)
+  const renderFloatingBottomNavigation = () => {
+    if (currentStep <= 0 || currentStep >= 11) return null;
+    const continueConfig = getContinueConfig();
+    const isStep8 = currentStep === 8;
+    const primaryBtnHeight = isStep8 ? 44 : 36;
 
     return (
       <div
-        className={`${
-          withMtAuto ? 'mt-auto' : ''
-        } mt-[clamp(8px,1.5dvh,16px)] pt-[clamp(8px,1.3dvh,14px)] border-t border-white/[0.08] flex items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full`}
+        data-testid="onb-floating-nav"
+        className="pointer-events-none absolute inset-x-0 bottom-[clamp(10px,1.8dvh,20px)] z-20 px-[clamp(16px,3vw,44px)] flex justify-center"
       >
-        {currentStep > 0 ? (
+        <div
+          className={`w-full ${
+            isStep8 ? 'max-w-[1180px]' : currentStep === 10 ? 'max-w-[1120px]' : 'max-w-[880px]'
+          } flex items-center justify-between gap-[var(--s3,12px)]`}
+        >
           <button
             type="button"
             data-sq="ctl-sm"
-            data-sq-border="none"
+            data-sq-border="solid"
             onClick={() => goToStepImmediate(Math.max(0, currentStep - 1))}
-            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] flex items-center gap-[var(--btn-sm-gap,6px)] rounded-[var(--r-ctl-sm,10px)] t-btn text-[var(--ob-text-muted,#CBB6A8)] hover:text-[#FAF5F0] hover:bg-white/[0.06] transition-colors cursor-pointer active:scale-95"
+            className="pointer-events-auto h-[36px] px-[14px] flex items-center gap-[6px] rounded-[var(--r-ctl-sm,10px)] t-small font-semibold bg-white/[0.06] backdrop-blur-md [--sq-stroke:rgba(255,255,255,0.14)] text-[#FAF5F0] hover:bg-white/[0.12] transition-colors cursor-pointer active:scale-95 shrink-0"
           >
             <ChevronLeft
-              size={16}
+              size={15}
               strokeWidth={2}
               aria-hidden="true"
               className={isAr ? 'rotate-180' : ''}
             />
             <span>{isAr ? 'السابق' : isFr ? 'Précédent' : 'Back'}</span>
           </button>
-        ) : (
-          <div />
-        )}
 
-        {continueConfig && (
-          <div className="ms-auto">
-            <LiquidButton
-              key="onb-continue-btn"
-              kind="continue"
-              size={isTightHeight ? 'sm' : 'md'}
-              onPress={continueConfig.onClick}
-              aria-label={continueConfig.label}
-              labels={{ idle: continueConfig.label }}
-              id={continueConfig.id}
-            />
+          <div className="pointer-events-auto flex items-center gap-[var(--s2,8px)] sm:gap-[var(--s3,12px)] ms-auto">
+            {currentStep === 10 && (
+              <button
+                type="button"
+                data-sq="ctl-sm"
+                data-sq-border="solid"
+                data-testid="onb-skip-forfait-trial"
+                onClick={() => commitForfaitSelectionAndContinue(true)}
+                className="h-[36px] px-[14px] rounded-[var(--r-ctl-sm,10px)] [--sq-stroke:rgba(255,255,255,0.14)] bg-white/[0.06] backdrop-blur-md hover:bg-white/[0.12] text-[#FAF5F0] t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles size={14} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                <span>
+                  {isAr
+                    ? 'تخطي · تجربة 14 يوماً مجاناً'
+                    : isFr
+                    ? 'Passer · 14 jours gratuits'
+                    : 'Skip · Free 14 days'}
+                </span>
+              </button>
+            )}
+
+            {continueConfig && (
+              <LiquidButton
+                key={`onb-continue-btn-${isStep8 ? 'lg' : 'std'}`}
+                kind="continue"
+                size={primaryBtnHeight}
+                onPress={continueConfig.onClick}
+                aria-label={primaryContinueLabel}
+                labels={{
+                  idle: primaryContinueLabel,
+                  busy: primaryContinueLabel,
+                  done: primaryContinueLabel,
+                }}
+                id={continueConfig.id}
+                className="shrink-0"
+              />
+            )}
           </div>
-        )}
+        </div>
       </div>
     );
   };
@@ -1071,6 +1246,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         num: '10',
         label: isAr ? 'الباقة' : isFr ? 'Forfait' : 'Plan',
       },
+      {
+        step: 11,
+        num: '11',
+        label: isAr ? 'الانطلاق' : isFr ? 'Bienvenue' : 'Launch',
+      },
     ];
 
     return (
@@ -1157,9 +1337,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
   const flowMaxWidthClass =
     currentStep === 10
-      ? 'max-w-[1260px]'
+      ? 'max-w-[1120px]'
       : currentStep === 8
       ? 'max-w-[1180px]'
+      : currentStep === 11
+      ? 'max-w-[820px]'
       : currentStep === 6 || currentStep === 7 || currentStep === 9
       ? 'max-w-[880px]'
       : 'max-w-[780px]';
@@ -1174,9 +1356,19 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       isLaunching={isLaunchingToDashboard}
       className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
-      {/* Main Responsive Workstation Canvas */}
-      <main className="relative z-10 w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] py-[clamp(8px,1.5dvh,20px)] flex-1 min-h-0 flex flex-col items-center overflow-y-auto">
-        <div className="relative w-full min-h-0 max-h-[860px] flex-1 my-auto flex flex-col">
+      {/* Main Responsive Workstation Canvas + Overlay Controls */}
+      <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
+        <main
+          ref={mainScrollRef}
+          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(8px,1.5dvh,20px)] ${
+            !isAuthStage && currentStep < 11 ? 'pb-[78px]' : 'pb-[clamp(8px,1.5dvh,20px)]'
+          } flex-1 min-h-0 flex flex-col items-center overflow-y-auto`}
+        >
+          <div
+            className={`relative w-full min-h-0 flex-1 flex flex-col ${
+              isAuthStage ? 'max-h-[860px] my-auto' : ''
+            }`}
+          >
           {isAuthStage ? (
             /* =============================================================== */
             /* LOGIN STAGE: SPLIT LAYOUT (SHOWCASE LEFT + AUTHENTICATION RIGHT)*/
@@ -1352,13 +1544,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   </div>
                 </div>
 
-                {/* Zone 4: Anchored Bottom CTA */}
-                {renderBottomNavigation(false)}
+                {/* Zone 4: Inline Auth CTA */}
+                {renderStep0BottomNavigation()}
               </div>
             </motion.div>
           ) : (
             /* =============================================================== */
-            /* STAGE 1..10: CENTERED FLOATING CANVAS (NO LEFT IMAGE)           */
+            /* STAGE 1..11: CENTERED FLOATING CANVAS (NO LEFT IMAGE)           */
             /* =============================================================== */
             <motion.div
               key="stage-flow"
@@ -1386,7 +1578,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   : { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
               }
               style={{ willChange: 'transform, opacity' }}
-              className={`mx-auto w-full ${flowMaxWidthClass} min-h-full flex-1 flex flex-col justify-between py-[clamp(6px,1.4dvh,16px)]`}
+              className={`mx-auto w-full ${flowMaxWidthClass} ${
+                currentStep === 6 ? 'h-full min-h-0' : 'min-h-full'
+              } flex-1 flex flex-col justify-start py-[clamp(6px,1.4dvh,16px)]`}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -1396,7 +1590,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   {renderAuthBanner()}
                   {renderProgressTrack(true)}
                 </div>
-                {currentStep < 10 && renderQuestionHeader(true, true)}
+                {renderQuestionHeader(true, true)}
               </div>
 
               {/* Zone 3: Centered Active Step Body (instant non-blocking micro-fade between steps) */}
@@ -2039,7 +2233,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   })()}
 
                   {/* Trades Grid Container (Adapts dynamically to available height) */}
-                  <div data-sq="card" data-sq-border="none" className="overflow-y-auto pe-[var(--s1,4px)] flex-1 min-h-[120px] focus:outline-none scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent hover:scrollbar-thumb-white/30">
+                  <div ref={step6ListRef} data-sq="card" data-sq-border="none" className="overflow-y-auto pe-[var(--s1,4px)] flex-1 min-h-[120px] focus:outline-none scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent hover:scrollbar-thumb-white/30">
                     {filteredCatalogTrades.length > 0 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--s2,8px)]">
                         {filteredCatalogTrades.map((trade, idx) => {
@@ -2469,39 +2663,442 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               })()}
 
               {/* ------------------------------------------------------------- */}
-              {/* STAGE 10: OBLIGATORY — SHARED ATRIUM PAYWALLSCREEN            */}
+              {/* STAGE 10: OBLIGATORY — FORFAIT SELECTION ALONE + 14D TRIAL    */}
               {/* ------------------------------------------------------------- */}
-              {currentStep === 10 && (
-                <div className="w-full pb-4">
-                  <PaywallScreen
-                    mode="onboarding"
-                    onClose={() => goToStepImmediate(9)}
-                    onBackToProfile={() => goToStepImmediate(9)}
-                    initialTier="growth"
-                    onboardingContext={{
-                      fullName,
-                      email,
-                      businessName: workspaceName,
-                      category: activeCategory,
-                      wilayaCode,
-                    }}
-                    greetingEyebrow={stage10Greeting.eyebrow}
-                    greetingTitle={stage10Greeting.title}
-                    greetingSubtext={stage10Greeting.subtext}
-                    isLaunching={isLaunchingToDashboard}
-                    onLaunchOnboardingPlan={handleLaunchWorkspace}
-                  />
-                </div>
-              )}
+              {currentStep === 10 && (() => {
+                const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
+                const savingsRef = getTierCycleSavings('growth');
+                const cycleOptions: Array<{ id: BillingCycleKey; label: string; badge?: string }> = [
+                  {
+                    id: 'monthly',
+                    label: isAr ? 'شهري' : isFr ? 'Mensuel' : 'Monthly',
+                  },
+                  {
+                    id: 'yearly',
+                    label: isAr ? 'سنوي' : isFr ? 'Annuel' : 'Annual',
+                    badge: isAr
+                      ? `${savingsRef.annualFreeMonths} أشهر مجاناً`
+                      : isFr
+                      ? `${savingsRef.annualFreeMonths} mois offerts`
+                      : `${savingsRef.annualFreeMonths} mo free`,
+                  },
+                  {
+                    id: 'lifetime',
+                    label: isAr ? 'مدى الحياة' : isFr ? 'Perpétuel' : 'Lifetime',
+                  },
+                ];
+
+                return (
+                  <div data-testid="onb-forfait-step" className="flex flex-col gap-[clamp(14px,2dvh,20px)] w-full pb-2">
+                    {/* Top Row: Billing Cycle Pill Switcher & Optional License Key Toggle */}
+                    <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)]">
+                      <div className="inline-flex items-center p-1 rounded-[14px] bg-white/[0.05] border border-white/[0.1] gap-1">
+                        {cycleOptions.map((c) => {
+                          const active = selectedBillingCycle === c.id;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              data-testid={`onb-cycle-${c.id}`}
+                              onClick={() => setSelectedBillingCycle(c.id)}
+                              className={`h-[34px] px-[12px] sm:px-[16px] rounded-[10px] t-small font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[var(--pri)] text-[var(--on-pri)] shadow-sm'
+                                  : 'text-[var(--ob-text-muted,#CBB6A8)] hover:text-white hover:bg-white/[0.06]'
+                              }`}
+                            >
+                              <span>{c.label}</span>
+                              {c.badge && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    active ? 'bg-black/20 text-white' : 'bg-[var(--brand-on-dark,#FF8F63)]/15 text-[var(--brand-on-dark,#FF8F63)]'
+                                  }`}
+                                >
+                                  {c.badge}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid="onb-toggle-license-key"
+                        onClick={() => setShowLicenseKeyPanel((v) => !v)}
+                        className="h-[36px] px-[14px] rounded-[12px] bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] t-small font-semibold text-[#FAF5F0] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <KeyRound size={15} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)]" />
+                        <span>
+                          {isAr
+                            ? 'لدي مفتاح ترخيص'
+                            : isFr
+                            ? 'J’ai une clé de licence'
+                            : 'I have a license key'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Optional Inline License Key Bar */}
+                    {showLicenseKeyPanel && (
+                      <div
+                        data-sq="ctl"
+                        data-sq-border="solid"
+                        className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.05] [--sq-stroke:rgba(255,255,255,0.14)] flex flex-col sm:flex-row items-stretch sm:items-center gap-[var(--s2,8px)]"
+                      >
+                        <input
+                          type="text"
+                          value={licenseKeyInput}
+                          onChange={(e) => {
+                            setLicenseKeyInput(e.target.value);
+                            if (licenseKeyError) setLicenseKeyError(null);
+                          }}
+                          placeholder="ATR-GROWTH-YR-XXXX-XXXX"
+                          className="flex-1 h-[38px] px-3 rounded-[10px] bg-black/35 border border-white/15 text-white placeholder-white/40 t-small font-mono outline-none focus:border-[var(--pri)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyLicenseKey}
+                          className="h-[38px] px-4 rounded-[10px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold cursor-pointer shrink-0 transition-colors"
+                        >
+                          {isAr ? 'تحقق وتفعيل' : isFr ? 'Valider la clé' : 'Verify key'}
+                        </button>
+                      </div>
+                    )}
+
+                    {licenseKeyError && (
+                      <div className="px-3 py-2 rounded-[10px] bg-[var(--danger-bg)] text-[var(--danger-fg)] t-small font-medium flex items-center gap-2">
+                        <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                        <span>{licenseKeyError}</span>
+                      </div>
+                    )}
+
+                    {appliedVoucherCode && appliedVoucherTier && (
+                      <div className="px-3 py-2 rounded-[10px] bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 t-small font-medium flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="text-emerald-300 shrink-0" />
+                          <span className="truncate">
+                            {isAr
+                              ? `مفتاح ${TIER_CATALOG_SPECS[appliedVoucherTier].name} جاهز للتفعيل عند الدخول`
+                              : isFr
+                              ? `Licence ${TIER_CATALOG_SPECS[appliedVoucherTier].name} prête à l’activation`
+                              : `${TIER_CATALOG_SPECS[appliedVoucherTier].name} license ready to activate on launch`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAppliedVoucherCode(undefined);
+                            setAppliedVoucherTier(null);
+                            setAppliedVoucherCycle(null);
+                          }}
+                          className="t-cap text-white/75 hover:text-white underline cursor-pointer shrink-0"
+                        >
+                          {isAr ? 'إلغاء' : isFr ? 'Retirer' : 'Remove'}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* 4 Native Dark-Glass Forfait Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--s3,12px)] w-full">
+                      {PAID_TIER_ORDER.map((tierKey, idx) => {
+                        const spec = TIER_CATALOG_SPECS[tierKey];
+                        const isSelected = selectedPlanTier === tierKey;
+                        const effectiveCycleForCard: BillingCycleKey =
+                          selectedBillingCycle === 'lifetime' && spec.lifetimeDzd === null
+                            ? 'yearly'
+                            : selectedBillingCycle;
+                        const amount =
+                          effectiveCycleForCard === 'monthly'
+                            ? spec.monthlyDzd
+                            : effectiveCycleForCard === 'yearly'
+                            ? spec.yearlyDzd
+                            : spec.lifetimeDzd ?? spec.yearlyDzd;
+                        const cycleSuffix =
+                          effectiveCycleForCard === 'monthly'
+                            ? isAr ? '/ شهر' : isFr ? '/ mois' : '/ mo'
+                            : effectiveCycleForCard === 'yearly'
+                            ? isAr ? '/ سنة' : isFr ? '/ an' : '/ yr'
+                            : isAr ? 'دفع وحيد' : isFr ? 'à vie' : 'one-time';
+
+                        return (
+                          <article
+                            key={tierKey}
+                            data-testid={`onb-forfait-card-${tierKey}`}
+                            data-sq="card"
+                            data-sq-border="solid"
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setSelectedPlanTier(tierKey);
+                              if (appliedVoucherTier && appliedVoucherTier !== tierKey) {
+                                setAppliedVoucherCode(undefined);
+                                setAppliedVoucherTier(null);
+                                setAppliedVoucherCycle(null);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedPlanTier(tierKey);
+                              }
+                            }}
+                            style={{ '--cascade-idx': idx, '--cascade-step': '32ms' } as React.CSSProperties}
+                            className={`onb-cascade-item flex flex-col justify-between gap-[var(--s3,12px)] p-[var(--s4,16px)] rounded-[var(--r-card,16px)] text-start transition-all duration-200 cursor-pointer group hover:scale-[1.01] min-w-0 ${
+                              isSelected
+                                ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_12%,transparent)] [--sq-stroke:var(--pri)]'
+                                : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.1)] hover:[--sq-stroke:rgba(255,255,255,0.24)] hover:bg-white/[0.065]'
+                            }`}
+                          >
+                            <div className="flex flex-col gap-[var(--s2,8px)]">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: spec.hex }}
+                                    aria-hidden="true"
+                                  />
+                                  <h3
+                                    className={`t-label font-bold truncate ${
+                                      isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[#FAF5F0]'
+                                    }`}
+                                  >
+                                    {spec.name}
+                                  </h3>
+                                </div>
+
+                                {isSelected ? (
+                                  <span className="w-[22px] h-[22px] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center shrink-0">
+                                    <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+                                  </span>
+                                ) : spec.isRecommended ? (
+                                  <span className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+                                    <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
+                                    <span>{isAr ? 'الأنسب' : isFr ? 'Populaire' : 'Popular'}</span>
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              <p className="t-cap text-[var(--text-dark-2,#A99E92)] leading-snug">
+                                {spec.audienceTag[langKey]}
+                              </p>
+
+                              <div className="pt-1 flex items-baseline gap-1.5 flex-wrap">
+                                <span className="text-[22px] sm:text-[24px] font-bold tracking-tight text-[#FFF5EE] tabular-nums">
+                                  <RollingDigits value={formatLicensingAmount(amount, language, LICENSING_CONFIG.defaultCurrency)} />
+                                </span>
+                                <span className="t-cap text-[var(--ob-text-dim,#BFA395)]">
+                                  {cycleSuffix}
+                                </span>
+                              </div>
+                              {selectedBillingCycle === 'lifetime' && spec.lifetimeDzd === null && (
+                                <span className="t-cap text-amber-300/90">
+                                  {isAr ? 'سنوي أو شهري فقط' : isFr ? 'Annuel / Mensuel uniquement' : 'Annual / Monthly only'}
+                                </span>
+                              )}
+                            </div>
+
+                            <ul className="pt-[var(--s2,8px)] border-t border-white/[0.08] flex flex-col gap-[6px]">
+                              {spec.unlockBullets[langKey].map((bullet, bIdx) => (
+                                <li key={bIdx} className="flex items-start gap-2 t-cap text-[#E9DDD5]/90 leading-snug">
+                                  <Check size={13} strokeWidth={2.4} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)] shrink-0 mt-0.5" />
+                                  <span>{bullet}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    {/* Clear 14-day Free Trial Highlight Strip */}
+                    <div
+                      data-sq="ctl"
+                      data-sq-border="solid"
+                      className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.045] [--sq-stroke:rgba(255,255,255,0.12)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-[var(--s3,12px)]"
+                    >
+                      <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
+                        <div className="w-[36px] h-[36px] rounded-[10px] bg-[var(--brand-on-dark,#FF8F63)]/15 text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center shrink-0">
+                          <Globe size={18} strokeWidth={2} aria-hidden="true" />
+                        </div>
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="t-small font-semibold text-[#FAF5F0]">
+                            {isAr
+                              ? 'تجربة مجانية 14 يوماً بدون بطاقة أو التزام'
+                              : isFr
+                              ? 'Essai gratuit 14 jours sans carte ni engagement'
+                              : '14-day free trial with no card or commitment'}
+                          </span>
+                          <span className="t-cap text-[var(--ob-text-muted,#CBB6A8)]">
+                            {isAr
+                              ? 'يمكنك التخطي الآن وتجربة جميع المزايا، ثم التفعيل متى شئت.'
+                              : isFr
+                              ? 'Vous pouvez passer cette étape maintenant et activer une licence plus tard.'
+                              : 'Skip choosing right now to test everything live, and activate a plan whenever you want.'}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => commitForfaitSelectionAndContinue(true)}
+                        className="h-[36px] px-[14px] rounded-[10px] bg-white/[0.09] hover:bg-white/[0.16] text-[#FFF5EE] t-small font-semibold whitespace-nowrap cursor-pointer transition-colors shrink-0"
+                      >
+                        {isAr
+                          ? 'تخطي · تجربة مجانية 14 يوماً'
+                          : isFr
+                          ? 'Passer · 14 jours gratuits'
+                          : 'Skip to 14-day free trial'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* ------------------------------------------------------------- */}
+              {/* STAGE 11: OBLIGATORY — WARM GREETING & BIG LAUNCH CTA         */}
+              {/* ------------------------------------------------------------- */}
+              {currentStep === 11 && (() => {
+                const selectedWilayaLabel =
+                  wilayaOptions.find((w) => w.value === wilayaCode)?.label || wilayaCode;
+                const selectedTierSpec =
+                  TIER_CATALOG_SPECS[
+                    selectedPlanLaunch.planTier === 'free' ? 'growth' : selectedPlanLaunch.planTier
+                  ];
+                const launchPlanSummary = selectedPlanLaunch.voucherCode
+                  ? isAr
+                    ? `ترخيص ${selectedTierSpec.name} مفعل`
+                    : isFr
+                    ? `Licence ${selectedTierSpec.name} prête`
+                    : `${selectedTierSpec.name} License Ready`
+                  : isAr
+                  ? `تجربة مجانية 14 يوماً · ${selectedTierSpec.name}`
+                  : isFr
+                  ? `Essai gratuit 14 jours · ${selectedTierSpec.name}`
+                  : `14-day Free Trial · ${selectedTierSpec.name}`;
+
+                return (
+                  <div
+                    data-testid="onb-greeting-step"
+                    className="w-full max-w-[740px] mx-auto flex flex-col items-center text-center gap-[clamp(18px,2.8dvh,28px)] py-2"
+                  >
+                    <div
+                      data-sq="card"
+                      data-sq-border="solid"
+                      className="w-full p-[clamp(20px,3.2vw,36px)] rounded-[24px] bg-white/[0.05] [--sq-stroke:rgba(255,255,255,0.14)] backdrop-blur-xl flex flex-col items-center gap-[clamp(14px,2.2dvh,22px)] shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
+                    >
+                      {/* Branded Category Emblem Glow */}
+                      <div className="relative flex items-center justify-center">
+                        <div
+                          className="absolute -inset-3 rounded-[22px] blur-xl opacity-45 pointer-events-none"
+                          style={{ background: 'radial-gradient(circle, var(--pri) 0%, transparent 72%)' }}
+                          aria-hidden="true"
+                        />
+                        <div
+                          data-sq="tile"
+                          data-sq-border="solid"
+                          className="relative w-[72px] h-[72px] rounded-[18px] overflow-hidden [--sq-stroke:rgba(255,255,255,0.2)] shadow-lg"
+                        >
+                          <V7NativeEmblem
+                            emblemKey={`cat_${activeCategory}`}
+                            category={activeCategory}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Workspace Calibration Summary Chips */}
+                      <div className="flex flex-wrap items-center justify-center gap-[var(--s2,8px)]">
+                        <span className="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-white/[0.08] border border-white/[0.12] t-small font-semibold text-[#FAF5F0]">
+                          <Building2 size={14} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)]" />
+                          <span>{workspaceName.trim() || activeCategoryTitle}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-white/[0.08] border border-white/[0.12] t-small font-medium text-[var(--ob-text-muted,#D9BEB0)]">
+                          <MapPin size={14} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)]" />
+                          <span>{selectedWilayaLabel}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-[var(--brand-on-dark,#FF8F63)]/15 border border-[var(--brand-on-dark,#FF8F63)]/35 t-small font-semibold text-[var(--brand-on-dark,#FF8F63)]">
+                          <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+                          <span>{launchPlanSummary}</span>
+                        </span>
+                      </div>
+
+                      {/* Big Prominent CTA: Proceed to your app */}
+                      <button
+                        type="button"
+                        id="onb-step-11-launch"
+                        data-testid="onb-proceed-to-app"
+                        disabled={isLaunchingToDashboard}
+                        onClick={() => handleLaunchWorkspace(selectedPlanLaunch)}
+                        className="w-full sm:w-auto min-w-[240px] sm:min-w-[300px] h-[52px] sm:h-[56px] px-[26px] sm:px-[32px] rounded-[16px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold leading-none text-[clamp(18px,2.4vw,24px)] inline-flex items-center justify-center gap-3 shadow-[0_14px_36px_rgba(201,70,31,0.42)] hover:shadow-[0_18px_44px_rgba(201,70,31,0.54)] active:scale-[0.985] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Rocket size={21} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+                        <span>
+                          {isLaunchingToDashboard
+                            ? isAr
+                              ? 'جارٍ فتح التطبيق...'
+                              : isFr
+                              ? 'Ouverture en cours...'
+                              : 'Launching workspace...'
+                            : isAr
+                            ? 'الانتقال إلى تطبيقك'
+                            : isFr
+                            ? 'Accéder à votre application'
+                            : 'Proceed to your app'}
+                        </span>
+                        <ArrowRight
+                          size={21}
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                          className={`shrink-0 ${isAr ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+
+                      {/* Quiet Back link to switch plan */}
+                      <button
+                        type="button"
+                        disabled={isLaunchingToDashboard}
+                        onClick={() => goToStepImmediate(10)}
+                        className="t-small font-medium text-[var(--ob-text-muted,#CBB6A8)] hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <ChevronLeft
+                          size={15}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                          className={isAr ? 'rotate-180' : ''}
+                        />
+                        <span>
+                          {isAr
+                            ? 'العودة لتغيير الباقة'
+                            : isFr
+                            ? 'Retour au choix du forfait'
+                            : 'Back to plan selection'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
                 </motion.div>
               </div>
-
-              {/* Zone 4: Anchored Bottom Navigation (Steps 1..9; Stage 10 uses PaywallScreen controls) */}
-              {renderBottomNavigation(false)}
             </motion.div>
           )}
-        </div>
-      </main>
+          </div>
+        </main>
+
+        {/* Universal Branded Scroll Jump Pill for Onboarding Lists (Step 6 trades, Step 8 categories, Step 10 plans) */}
+        {!isAuthStage && currentStep < 11 && (
+          <ScrollJumpPill
+            key={currentStep === 6 ? 'onb-jump-step6' : `onb-jump-step-${currentStep}`}
+            containerRef={currentStep === 6 ? step6ListRef : mainScrollRef}
+            overflowThreshold={40}
+            bottomThreshold={140}
+            className={currentStep === 8 ? '!bottom-[72px] z-30' : '!bottom-[68px] z-30'}
+          />
+        )}
+
+        {/* Floating Individual Buttons (Steps 1..10) */}
+        {renderFloatingBottomNavigation()}
+      </div>
 
       {/* Full-Bleed Plain Low-Opacity Text Footer with Replay Intro Trigger */}
       <footer className="relative z-10 w-full text-center py-[var(--s2,8px)] shrink-0 flex items-center justify-center gap-[var(--s4,16px)]">
