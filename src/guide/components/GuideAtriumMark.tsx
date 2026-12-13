@@ -1,10 +1,13 @@
 import React from 'react';
+import {
+  BRAND_COLORS,
+  MARK_DIAMOND,
+  MARK_PETALS,
+} from '../../atrium/components/Logo/atriumBrandData';
 
 export interface GuideAtriumMarkHandle {
   updateProgress: (progress: number) => void;
 }
-
-const CIRCUMFERENCE = 2 * Math.PI * 9.6;
 
 export interface GuideAtriumMarkProps {
   /** Static initial or controlled progress (0..1). Live frames can also call handle.updateProgress */
@@ -14,33 +17,29 @@ export interface GuideAtriumMarkProps {
   markRef?: React.Ref<GuideAtriumMarkHandle>;
 }
 
-const CORNER_POSITIONS: ReadonlyArray<[number, number]> = [
-  [0, 0],
-  [33.6, 0],
-  [0, 33.6],
-  [33.6, 33.6],
-];
-
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
 export const GuideAtriumMark: React.FC<GuideAtriumMarkProps> = React.memo(
   ({ progress = 0, size = 44, className = '', markRef }) => {
-    const cornerRefs = React.useRef<Array<SVGRectElement | null>>([null, null, null, null]);
-    const ringRef = React.useRef<SVGCircleElement | null>(null);
+    const petalRefs = React.useRef<Array<SVGPathElement | null>>([null, null, null, null]);
+    const diamondRef = React.useRef<SVGPathElement | null>(null);
 
     const applyProgress = React.useCallback((p: number) => {
       const clamped = clamp01(p);
       const q = clamped * 4;
       for (let i = 0; i < 4; i++) {
-        const rect = cornerRefs.current[i];
-        if (rect) {
-          rect.setAttribute('opacity', String(clamp01(q - i)));
+        const el = petalRefs.current[i];
+        if (el) {
+          el.setAttribute('opacity', String(clamp01(q - i)));
         }
       }
-      if (ringRef.current) {
-        ringRef.current.setAttribute('stroke-dashoffset', String(CIRCUMFERENCE * (1 - clamped)));
+      if (diamondRef.current) {
+        const dOp = clamp01(clamped * 1.35);
+        const dScale = 0.72 + 0.28 * clamp01(clamped);
+        diamondRef.current.setAttribute('opacity', String(dOp));
+        diamondRef.current.setAttribute('transform', `scale(${dScale.toFixed(4)})`);
       }
     }, []);
 
@@ -60,59 +59,44 @@ export const GuideAtriumMark: React.FC<GuideAtriumMarkProps> = React.memo(
 
     return (
       <svg
-        viewBox="0 0 44 44"
+        viewBox="0 0 625 625"
         width={size}
         height={size}
         fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
         aria-hidden="true"
         className={`shrink-0 ${className}`}
+        style={{ background: 'transparent' }}
       >
-        {/* Base neutral corners & ring */}
-        <g fill="none" stroke="var(--gd-mark-base, #DDD3CA)" strokeWidth={2.2}>
-          {CORNER_POSITIONS.map(([x, y], idx) => (
-            <rect key={`base-${idx}`} x={x + 1.1} y={y + 1.1} width={8.2} height={8.2} rx={1.5} />
-          ))}
-        </g>
-        <circle
-          cx={22}
-          cy={22}
-          r={9.6}
-          fill="none"
-          stroke="var(--gd-mark-base, #DDD3CA)"
-          strokeWidth={4}
-        />
+        <g transform="translate(312.5 312.5)">
+          {/* Base neutral Atrium mark silhouette */}
+          <g fill="var(--gd-mark-base, #DDD3CA)" opacity={0.45}>
+            {MARK_PETALS.map((d, idx) => (
+              <path key={`base-${idx}`} d={d} />
+            ))}
+            <path d={MARK_DIAMOND} />
+          </g>
 
-        {/* Progressive Atrium orange overlay */}
-        <g fill="none" stroke="var(--brand-accent, #D5532F)" strokeWidth={2.2}>
-          {CORNER_POSITIONS.map(([x, y], idx) => (
-            <rect
-              key={`active-${idx}`}
-              ref={(el) => {
-                cornerRefs.current[idx] = el;
-              }}
-              x={x + 1.1}
-              y={y + 1.1}
-              width={8.2}
-              height={8.2}
-              rx={1.5}
-              opacity={clamp01(p0 * 4 - idx)}
-            />
-          ))}
+          {/* Progressive active Atrium v1.0 overlay */}
+          <g fill="var(--ink, #141414)">
+            {MARK_PETALS.map((d, idx) => (
+              <path
+                key={`active-${idx}`}
+                ref={(el) => {
+                  petalRefs.current[idx] = el;
+                }}
+                d={d}
+                opacity={clamp01(p0 * 4 - idx)}
+              />
+            ))}
+          </g>
+          <path
+            ref={diamondRef}
+            d={MARK_DIAMOND}
+            fill={BRAND_COLORS.orange}
+            opacity={clamp01(p0 * 1.35)}
+            transform={`scale(${(0.72 + 0.28 * p0).toFixed(4)})`}
+          />
         </g>
-        <circle
-          ref={ringRef}
-          cx={22}
-          cy={22}
-          r={9.6}
-          fill="none"
-          stroke="var(--brand-accent, #D5532F)"
-          strokeWidth={4}
-          strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-          strokeDashoffset={CIRCUMFERENCE * (1 - p0)}
-          transform="rotate(-90 22 22)"
-        />
       </svg>
     );
   }

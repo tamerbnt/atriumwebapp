@@ -31,8 +31,8 @@ export interface SidebarProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** logo mark (shown in the rail) + name (shown when expanded) */
-  brand?: { mark: ReactNode; title: string };
+  /** logo mark (shown in the rail) + optional wordmark SVG + accessible title */
+  brand?: { mark: ReactNode; wordmark?: ReactNode; title: string };
   /** optional custom brand click override (defaults to toggling pinned state) */
   onBrandClick?: () => void;
   footer?: ReactNode;
@@ -367,7 +367,7 @@ function SidebarInner({
             >
               <span className={s.brandMark}>{brand.mark}</span>
               <span className={s.brandWordmark} aria-hidden="true">
-                {brand.title}
+                {brand.wordmark ?? brand.title}
               </span>
             </button>
           ) : (

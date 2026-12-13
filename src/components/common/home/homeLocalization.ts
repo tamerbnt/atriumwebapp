@@ -61,7 +61,7 @@ export const CATEGORY_HOME_RATIO: Record<BusinessCategory, HomeColumnRatio> = {
 };
 
 export const getHomeStrings = (language: SupportedLanguage) => ({
-  dashboardCta: l3(language, 'Tableau de bord', 'Dashboard', 'لوحة القيادة'),
+  dashboardCta: l3(language, 'Analytique', 'Analytics', 'التحليلات'),
   quickActions: l3(language, 'Actions rapides', 'Quick actions', 'إجراءات سريعة'),
   viewAll: l3(language, 'Tout voir', 'View all', 'عرض الكل'),
   openModule: l3(language, 'Ouvrir', 'Open', 'فتح'),

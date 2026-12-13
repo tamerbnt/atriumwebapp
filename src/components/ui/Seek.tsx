@@ -42,6 +42,7 @@ export interface SeekProps {
   ariaControls?: string;
   ariaActiveDescendant?: string;
   ariaHasPopup?: React.AriaAttributes["aria-haspopup"];
+  inputTestId?: string;
 }
 
 export const Seek: React.FC<SeekProps> = React.memo(({
@@ -66,6 +67,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   ariaControls,
   ariaActiveDescendant,
   ariaHasPopup,
+  inputTestId,
 }) => {
   const language = useAtriumSelector((s) => s.language);
   const defaultPlaceholder = language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...';
@@ -289,6 +291,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           ref={inputRef}
           className="sek-field"
           type="text"
+          data-testid={inputTestId}
           role={ariaControls ? "combobox" : undefined}
           aria-expanded={ariaControls ? Boolean(ariaExpanded) : undefined}
           aria-controls={ariaControls}

@@ -5242,13 +5242,10 @@ svg[data-icon-role='checklist-check'],
   stroke-width: 2.4;
 }
 
-/* Brand Logo size=26, strokeWidth=2.2 */
+/* Brand Logo: transparent vector artwork (size controlled proportionally via component attrs) */
 svg[data-icon-role='logo'],
 [data-icon-role='logo'] {
-  width: 26px;
-  height: 26px;
-  stroke-width: 2.2;
-  fill: none !important;
+  background: transparent;
 }
 
 /* Standard disabled opacity & focus-visible rings */

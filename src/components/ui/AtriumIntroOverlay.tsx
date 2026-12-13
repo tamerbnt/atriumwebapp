@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronsRight, Volume2, VolumeX } from 'lucide-react';
 import { getAppliedMotionTier } from '../../utils/motionCoordinator';
+import {
+  BRAND_COLORS,
+  MARK_DIAMOND,
+  MARK_PETALS,
+  WORDMARK_LETTERS,
+  WORDMARK_ORDER,
+} from '../../atrium/components/Logo/atriumBrandData';
 
 declare global {
   interface Window {
@@ -86,54 +93,39 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
     }
 
     // ==========================================
-    // EXACT ATRIUM CONFLUENCE V2 ANIMATION MODEL
+    // OFFICIAL ATRIUM v1.0 CONFLUENCE ANIMATION
     // ==========================================
-    const GL: Record<string, { d: string; x0: number; x1: number }> = {
-      A: {
-        d: 'M64.0 0.0V-539.0H90.0V0.0H154.0V-770.0C154.0 -812.0 119.0 -847.0 77.0 -847.0C35.0 -847.0 0.0 -812.0 0.0 -770.0V0.0ZM64.0 -757.0C64.0 -764.0 70.0 -770.0 77.0 -770.0C84.0 -770.0 90.0 -764.0 90.0 -757.0V-616.0H64.0Z',
-        x0: 0,
-        x1: 154,
-      },
-      I: {
-        d: 'M77.0 -847.0H0.0V0.0H77.0Z',
-        x0: 0,
-        x1: 77,
-      },
-      M: {
-        d: 'M64.0 0.0V-770.0H90.0V0.0H143.0V-770.0H155.0C162.0 -770.0 168.0 -764.0 168.0 -757.0V0.0H232.0V-770.0C232.0 -812.0 198.0 -847.0 155.0 -847.0H0.0V0.0Z',
-        x0: 0,
-        x1: 232,
-      },
-      R: {
-        d: 'M0.0 0.0H64.0V-539.0H77.0C84.0 -539.0 90.0 -533.0 90.0 -526.0V0.0H154.0V-540.0C154.0 -561.0 137.0 -578.0 116.0 -578.0C137.0 -578.0 154.0 -595.0 154.0 -615.0V-770.0C154.0 -812.0 119.0 -847.0 77.0 -847.0H0.0ZM64.0 -769.0H77.0C84.0 -769.0 90.0 -764.0 90.0 -757.0V-628.0C90.0 -621.0 84.0 -616.0 77.0 -616.0H64.0Z',
-        x0: 0,
-        x1: 154,
-      },
-      T: {
-        d: 'M0.0 -770.0H45.0V0.0H109.0V-770.0H154.0V-847.0H0.0Z',
-        x0: 0,
-        x1: 154,
-      },
-      U: {
-        d: 'M0.0 -77.0C0.0 -34.0 34.0 0.0 77.0 0.0C119.0 0.0 154.0 -34.0 154.0 -77.0V-847.0H90.0V-90.0C90.0 -83.0 84.0 -77.0 77.0 -77.0C70.0 -77.0 64.0 -83.0 64.0 -90.0V-847.0H0.0Z',
-        x0: 0,
-        x1: 154,
-      },
+    const GLYPH_BOUNDS: Record<'a' | 't' | 'r' | 'i' | 'u' | 'm', { x0: number; x1: number }> = {
+      a: { x0: 894.9, x1: 1318.3 },
+      t: { x0: 1369.9, x1: 1623.7 },
+      r: { x0: 1649.2, x1: 1909.6 },
+      i: { x0: 1962.3, x1: 2084.4 },
+      u: { x0: 2136.6, x1: 2536.5 },
+      m: { x0: 2586.3, x1: 3272.4 },
     };
 
-    const T = '#D3542E';
+    const PETAL_PATHS = [
+      new Path2D(MARK_PETALS[3]), // [-1, -1] top-left
+      new Path2D(MARK_PETALS[0]), // [ 1, -1] top-right
+      new Path2D(MARK_PETALS[2]), // [-1,  1] bottom-left
+      new Path2D(MARK_PETALS[1]), // [ 1,  1] bottom-right
+    ];
+    const DIAMOND_PATH = new Path2D(MARK_DIAMOND);
+
+    const T = BRAND_COLORS.orange;
     const K = '#F1E8DD';
-    const B = '#0A0A0A';
+    const B = BRAND_COLORS.ink;
     const G = '#E9A23B';
-    const W = '#FFFFFF';
+    const W = BRAND_COLORS.paper;
 
     const PHI = 1.618034;
-    const M_VAL = 847;
-    const STEM = 77;
+    const MARK_LEFT = 61.16;
+    const MARK_TOP = 69.16;
+    const MARK_CX = 373.5;
+    const BASE_Y = 581.0;
+    const M_VAL = 625;
+    const STEM = 122;
     const c3 = M_VAL / PHI ** 3;
-    const RC = STEM / PHI ** 2;
-    const RO = M_VAL / PHI ** 6;
-    const GAP = STEM / PHI;
     const END = 6;
     const cs0 = M_VAL - 2 * c3 - STEM;
 
@@ -171,31 +163,36 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       return s / 4294967296;
     };
 
-    // ---------- word ----------
-    const ADJ: Record<string, number> = { AT: -18, TR: -18 };
-    let xx = 0;
-    let pv: string | null = null;
-    const items: Array<{ ch: string; w: number; g: { d: string; x0: number; x1: number }; p: Path2D }> = [];
+    // ---------- word (lowercase 'atrium') ----------
+    const items: Array<{
+      ch: 'a' | 't' | 'r' | 'i' | 'u' | 'm';
+      w: number;
+      g: { d: string; x0: number; x1: number };
+      p: Path2D;
+    }> = [];
     const gapU: number[] = [];
-    for (const ch of 'ATRIUM') {
-      const g = GL[ch];
-      let gp = 0;
-      if (pv !== null) {
-        gp = GAP + (ADJ[pv + ch] || 0);
-        xx += gp;
-        gapU.push(gp);
+    let prevX1: number | null = null;
+    for (const ch of WORDMARK_ORDER) {
+      const bnd = GLYPH_BOUNDS[ch];
+      const d = WORDMARK_LETTERS[ch];
+      if (prevX1 !== null) {
+        gapU.push(bnd.x0 - prevX1);
       }
-      items.push({ ch, w: g.x1 - g.x0, g, p: new Path2D(g.d) });
-      xx += g.x1 - g.x0;
-      pv = ch;
+      items.push({
+        ch,
+        w: bnd.x1 - bnd.x0,
+        g: { d, x0: bnd.x0, x1: bnd.x1 },
+        p: new Path2D(d),
+      });
+      prevX1 = bnd.x1;
     }
-    const WW = xx;
-    const X0 = M_VAL + STEM * PHI;
-    const LW = X0 + WW;
+    const WW = 3272.4 - 894.9;
+    const X0 = 894.9 - MARK_LEFT;
+    const LW = 3272.4 - MARK_LEFT;
     const SUMW = items.reduce((a, b) => a + b.w, 0);
     const ZN = [
       [[0.3, 0.7]],
-      [[0, 0.33], [0.67, 1]],
+      [[0.25, 0.72]],
       [[0.3, 0.75]],
       [],
       [[0.3, 0.7]],
@@ -547,13 +544,13 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       cy = vh / 2;
       sc = Math.min(vw, vh) / 1080;
       const asp = vw / vh;
-      Lw = Math.min(vw * (asp > 1.25 ? 0.46 : 0.8), 1100);
+      Lw = Math.min(vw * (asp > 1.25 ? 0.56 : 0.84), 1180);
       k0 = Lw / LW;
       Hh = M_VAL * k0;
       ox = cx - Lw / 2;
       oy = cy - Hh / 2;
-      by = oy + Hh;
-      cx0 = ox + (M_VAL / 2) * k0;
+      by = oy + (BASE_Y - MARK_TOP) * k0;
+      cx0 = ox + (MARK_CX - MARK_LEFT) * k0;
       const mk1 = Math.min(Lw * 0.62, Math.min(vw, vh) * 0.6);
       WU = Math.min(mk1 / MS, vw * 0.92, (vh * 0.92) / 0.56);
       wl0 = cx - (WW * k0) / 2;
@@ -616,33 +613,31 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       }
     }
 
-    function drawMark(X: number, Y: number, s: number, P: { dist: number[]; arc: number[]; dip: number[]; col: string; rot: number; rs: number }) {
+    function drawMark(
+      X: number,
+      Y: number,
+      s: number,
+      P: { dist: number[]; arc: number[]; dip: number[]; col: string; diamondCol?: string; rot: number; rs: number }
+    ) {
       ctx!.save();
       ctx!.translate(X, Y);
       ctx!.scale(s, s);
-      ctx!.translate(-M_VAL / 2, -M_VAL / 2);
       for (let i = 0; i < 4; i++) {
-        const cx_ = (i & 1) * (M_VAL - c3) + c3 / 2;
-        const cy_ = (i >> 1) * (M_VAL - c3) + c3 / 2;
         const d = P.dist[i];
         const ar = P.arc[i];
         ctx!.save();
         ctx!.translate(DIR[i][0] * d - DIR[i][1] * ar, DIR[i][1] * d + DIR[i][0] * ar);
-        ctx!.translate(cx_, cy_);
+        ctx!.translate(DIR[i][0] * 165, DIR[i][1] * 165);
         ctx!.scale(P.dip[i], P.dip[i]);
-        ctx!.translate(-cx_, -cy_);
+        ctx!.translate(-DIR[i][0] * 165, -DIR[i][1] * 165);
         ctx!.fillStyle = P.col;
-        rr((i & 1) * (M_VAL - c3), (i >> 1) * (M_VAL - c3), c3, c3, RC);
-        ctx!.fill();
+        ctx!.fill(PETAL_PATHS[i]);
         ctx!.restore();
       }
-      ctx!.translate(M_VAL / 2, M_VAL / 2);
       ctx!.rotate((P.rot * Math.PI) / 180);
       ctx!.scale(Math.max(P.rs, 1e-4), Math.max(P.rs, 1e-4));
-      ctx!.strokeStyle = P.col;
-      ctx!.lineWidth = STEM;
-      rr(-cs0 / 2, -cs0 / 2, cs0, cs0, RO - STEM / 2);
-      ctx!.stroke();
+      ctx!.fillStyle = P.diamondCol ?? W;
+      ctx!.fill(DIAMOND_PATH);
       ctx!.restore();
     }
 
@@ -662,8 +657,16 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         ctx!.save();
         ctx!.translate(sx + ox_, by + oy_);
         ctx!.scale(k0 * f, k0 * hs);
-        ctx!.translate(-g.x0, 0);
+        ctx!.translate(-g.x0, -BASE_Y);
         ctx!.fill(it.p);
+        if (it.ch === 'i') {
+          ctx!.save();
+          ctx!.translate(2023.1, 181.0);
+          ctx!.scale(0.7435, 0.7435);
+          ctx!.fillStyle = W;
+          ctx!.fill(DIAMOND_PATH);
+          ctx!.restore();
+        }
         ctx!.restore();
         return;
       }
@@ -688,7 +691,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         ctx!.clip();
         ctx!.translate(D - a * k0 * f + ox_, by + oy_);
         ctx!.scale(k0 * f, k0 * hs);
-        ctx!.translate(-g.x0, 0);
+        ctx!.translate(-g.x0, -BASE_Y);
         ctx!.fill(it.p);
         ctx!.restore();
         D += wd;
@@ -889,16 +892,16 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           ctx!.fill();
         });
 
-        const ringW = ((absorb * STEM) / M_VAL) * MS * WU;
+        const ringW = ((absorb * STEM) / M_VAL) * MS * WU * 0.45;
         if (ringW > 0.3) {
-          const sz = (cs0 / M_VAL) * MS * WU;
+          const sz = (145 / M_VAL) * MS * WU;
           const rot = 200 * ease((t - 2.75) / 0.6, 4);
           ctx.save();
           ctx.translate(cx, cy);
-          ctx.rotate((rot * Math.PI) / 180);
+          ctx.rotate((rot * Math.PI) / 180 + Math.PI / 4);
           ctx.strokeStyle = B;
           ctx.lineWidth = ringW;
-          rr(-sz / 2, -sz / 2, sz, sz, (((RO - STEM / 2) / M_VAL) * MS * WU));
+          rr(-sz / 2, -sz / 2, sz, sz, sz * 0.24);
           ctx.stroke();
           ctx.restore();
         }
@@ -996,7 +999,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
 
         DROPS.forEach(([td, k, vol]) => {
           const mx = xs[k] + (wU[k] * k0) / 2;
-          const top = by - Hh * hs[k];
+          const top = by - 400 * k0 * hs[k];
           const t0 = td - 0.4;
           if (t > t0 && t < td) {
             const u = (t - t0) / 0.4;
@@ -1034,6 +1037,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
             arc: [] as number[],
             dip: [] as number[],
             col: B,
+            diamondCol: W,
             rot: -90 * (1 - ease((t - 5.3) / 0.4, 6)),
             rs: spr((t - 5.3) / 0.35, 8),
           };
@@ -1359,9 +1363,9 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         .atrium-ctl {
           position: absolute;
           bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-          color: #0a0a0a;
+          color: #141414;
           background: rgba(255,255,255,.5);
-          border: 1px solid rgba(10,10,10,.28);
+          border: 1px solid rgba(20,20,20,.28);
           -webkit-backdrop-filter: blur(12px);
           backdrop-filter: blur(12px);
           min-height: 44px;

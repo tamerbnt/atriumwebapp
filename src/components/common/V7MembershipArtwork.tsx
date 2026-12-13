@@ -654,8 +654,14 @@ export interface V7PaywallHeroArtworkProps {
   accentHex: string;
   haloPalette: [string, string, string, string, string];
   isRtl?: boolean;
+  variant?: 'card' | 'hero';
   className?: string;
 }
+
+const PW_HERO_VB_W = 1440;
+const PW_HERO_VB_H = 560;
+const PW_HERO_CX = 720;
+const PW_HERO_CY = 248;
 
 /**
  * Full-Screen Paywall Hero Illustration built on the V7 geometric constellation engine.
@@ -669,6 +675,7 @@ export const V7PaywallHeroArtwork: React.FC<V7PaywallHeroArtworkProps> = React.m
     accentHex,
     haloPalette,
     isRtl = false,
+    variant = 'card',
     className = '',
   }) => {
     const uid = useId().replace(/:/g, '');
@@ -695,7 +702,6 @@ export const V7PaywallHeroArtwork: React.FC<V7PaywallHeroArtworkProps> = React.m
         : activeTier === 'growth'
         ? 5
         : 4;
-    const haloRadii = [58, 82, 108, 136, 168, 204, 242].slice(0, tierRingCount);
 
     const branchSatellites =
       activeTier === 'scale'
@@ -705,6 +711,181 @@ export const V7PaywallHeroArtwork: React.FC<V7PaywallHeroArtworkProps> = React.m
         : activeTier === 'growth'
         ? 3
         : 1;
+
+    if (variant === 'hero') {
+      const heroHaloRadii = [112, 160, 214, 274, 342, 418, 504].slice(0, tierRingCount);
+      const maskStyle: React.CSSProperties = {
+        backgroundColor: V7_DARK_GROUND,
+        maskImage:
+          'linear-gradient(to bottom, #000 0%, #000 54%, rgba(0,0,0,0.88) 66%, rgba(0,0,0,0.56) 78%, rgba(0,0,0,0.22) 90%, transparent 100%)',
+        WebkitMaskImage:
+          'linear-gradient(to bottom, #000 0%, #000 54%, rgba(0,0,0,0.88) 66%, rgba(0,0,0,0.56) 78%, rgba(0,0,0,0.22) 90%, transparent 100%)',
+      };
+
+      const centerCushionGradient = `radial-gradient(ellipse 52% 60% at 50% 44%, ${hexToRgba(
+        V7_DARK_GROUND,
+        0.8
+      )} 0%, ${hexToRgba(V7_DARK_GROUND, 0.46)} 56%, rgba(16, 13, 11, 0) 100%)`;
+
+      const bottomShadowVeil = `linear-gradient(to bottom, rgba(16, 13, 11, 0) 48%, ${hexToRgba(
+        V7_DARK_GROUND,
+        0.65
+      )} 82%, ${hexToRgba(V7_DARK_GROUND, 0.92)} 100%)`;
+
+      return (
+        <div
+          className={`pointer-events-none select-none overflow-hidden ${className}`}
+          style={maskStyle}
+          aria-hidden="true"
+        >
+          <svg
+            viewBox={`0 0 ${PW_HERO_VB_W} ${PW_HERO_VB_H}`}
+            preserveAspectRatio="xMidYMid slice"
+            shapeRendering="geometricPrecision"
+            className="w-full h-full block"
+            style={{ backgroundColor: V7_DARK_GROUND }}
+          >
+            <defs>
+              <radialGradient id={coreGlowId} cx="50%" cy="44%" r="58%">
+                <stop offset="0%" stopColor={accentHex} stopOpacity="0.34" />
+                <stop offset="36%" stopColor={haloPalette[1]} stopOpacity="0.16" />
+                <stop offset="72%" stopColor={richSpectrum[3]} stopOpacity="0.06" />
+                <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id={edgeFadeId} cx="50%" cy="44%" r="68%">
+                <stop offset="44%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+                <stop offset="82%" stopColor={V7_DARK_GROUND} stopOpacity="0.62" />
+                <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0.96" />
+              </radialGradient>
+            </defs>
+
+            <rect x="0" y="0" width={PW_HERO_VB_W} height={PW_HERO_VB_H} fill={V7_DARK_GROUND} />
+            <rect x="0" y="0" width={PW_HERO_VB_W} height={PW_HERO_VB_H} fill={`url(#${coreGlowId})`} />
+
+            {/* Subtle panoramic horizon hairline & wide outer arcs */}
+            <line
+              x1="40"
+              y1={PW_HERO_CY}
+              x2={PW_HERO_VB_W - 40}
+              y2={PW_HERO_CY}
+              stroke={V7_WARM_IVORY}
+              strokeWidth="0.7"
+              strokeOpacity="0.08"
+              strokeDasharray="4 10"
+            />
+            <ellipse
+              cx={PW_HERO_CX}
+              cy={PW_HERO_CY}
+              rx="620"
+              ry="230"
+              fill="none"
+              stroke={richSpectrum[2]}
+              strokeWidth="0.85"
+              strokeOpacity="0.14"
+              strokeDasharray="2 9"
+            />
+
+            {/* Category-native V7 generator backdrop scaled for wide hero */}
+            <g
+              opacity={0.54}
+              transform={`translate(${PW_HERO_CX - 210 * 1.68} ${PW_HERO_CY - 210 * 1.68}) scale(1.68)`}
+            >
+              {generatorNodes}
+            </g>
+
+            {/* Scale / Business architectural diamond framing */}
+            {(activeTier === 'scale' || activeTier === 'business') && (
+              <polygon
+                points={`${PW_HERO_CX},${PW_HERO_CY - 214} ${PW_HERO_CX + 260},${PW_HERO_CY} ${PW_HERO_CX},${PW_HERO_CY + 214} ${PW_HERO_CX - 260},${PW_HERO_CY}`}
+                fill="none"
+                stroke={activeTier === 'scale' ? accentHex : V7_WARM_IVORY}
+                strokeWidth={activeTier === 'scale' ? 1.25 : 0.9}
+                strokeOpacity={activeTier === 'scale' ? 0.42 : 0.2}
+                strokeDasharray={activeTier === 'business' ? '5 8' : undefined}
+              />
+            )}
+
+            {/* Tier-progressive orbital rings spanning full upper canvas */}
+            <g>
+              {heroHaloRadii.map((r, idx) => (
+                <circle
+                  key={`pwhr-${idx}`}
+                  cx={PW_HERO_CX}
+                  cy={PW_HERO_CY}
+                  r={r}
+                  fill="none"
+                  stroke={richSpectrum[idx % richSpectrum.length]}
+                  strokeWidth={idx === 1 ? 1.6 : 1.05}
+                  strokeOpacity={Math.max(0.14, 0.46 - idx * 0.04)}
+                  strokeDasharray={idx === 2 ? '3 8' : idx === 5 ? '1 9' : undefined}
+                />
+              ))}
+            </g>
+
+            {/* Multi-branch network constellation nodes framing the centered hero copy */}
+            <g>
+              {Array.from({ length: branchSatellites }).map((_, idx) => {
+                const angle = (idx / Math.max(1, branchSatellites)) * Math.PI * 2 - Math.PI / 2;
+                const radius = idx % 2 === 0 ? 214 : 274;
+                const nx = Number((PW_HERO_CX + Math.cos(angle) * radius).toFixed(2));
+                const ny = Number((PW_HERO_CY + Math.sin(angle) * radius).toFixed(2));
+                return (
+                  <g key={`pwhn-${idx}`}>
+                    <line
+                      x1={PW_HERO_CX}
+                      y1={PW_HERO_CY}
+                      x2={nx}
+                      y2={ny}
+                      stroke={accentHex}
+                      strokeWidth={0.85}
+                      strokeOpacity={0.22}
+                      strokeDasharray="2 6"
+                    />
+                    <circle
+                      cx={nx}
+                      cy={ny}
+                      r={7}
+                      fill={V7_DARK_GROUND}
+                      stroke={richSpectrum[idx % richSpectrum.length]}
+                      strokeWidth={1.4}
+                    />
+                    <circle cx={nx} cy={ny} r={2.3} fill={V7_CORE_CREAM} />
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* Category core hero vector */}
+            <g
+              opacity={0.88}
+              transform={`translate(${PW_HERO_CX - 210 * 1.42} ${PW_HERO_CY - 210 * 1.42}) scale(1.42)`}
+            >
+              {heroNodes}
+            </g>
+
+            <StarSpark cx={isRtl ? 1120 : 320} cy={126} size={15} />
+            <StarSpark cx={isRtl ? 320 : 1120} cy={138} size={13} />
+            <StarSpark cx={isRtl ? 1190 : 250} cy={312} size={9} />
+            <StarSpark cx={isRtl ? 250 : 1190} cy={304} size={10} />
+
+            <rect x="0" y="0" width={PW_HERO_VB_W} height={PW_HERO_VB_H} fill={`url(#${edgeFadeId})`} />
+          </svg>
+
+          {/* Center contrast cushion behind centered white/ivory hero typography */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: centerCushionGradient }}
+          />
+          {/* Deep bottom ambient shadow veil before alpha mask dissolve */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: bottomShadowVeil }}
+          />
+        </div>
+      );
+    }
+
+    const haloRadii = [58, 82, 108, 136, 168, 204, 242].slice(0, tierRingCount);
 
     return (
       <div

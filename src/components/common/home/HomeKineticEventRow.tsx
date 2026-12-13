@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { IconButton, StatusDot } from '@/atrium/core';
 import { setActivePmSubScreenAction, setScreenAction } from '../../../services/store';
 import { AtriumButton } from '../../ui/AtriumButton';
 import {
@@ -164,33 +165,37 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
         role="listitem"
         data-testid={`historique-row-${event.id}`}
         data-expanded={isExpanded ? 'true' : undefined}
-        className="group/hrow relative bg-[var(--card)] hover:bg-[var(--hover)] transition-colors duration-150 overflow-hidden"
+        className={`group/hrow relative transition-colors duration-150 overflow-hidden ${
+          isExpanded
+            ? 'bg-[var(--atr-hl)]/45 [--sq-stroke:color-mix(in_srgb,var(--brand-text)_30%,var(--line))]'
+            : 'bg-[var(--pod)]/80 hover:bg-[var(--hover)] [--sq-stroke:var(--line)]'
+        }`}
         data-sq="row"
         data-sq-border="solid"
       >
         <div
           onClick={() => onToggleExpand(event.id)}
-          className="px-[var(--s3,12px)] sm:px-[var(--s4,16px)] py-[var(--s2,10px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] cursor-pointer select-none"
+          className="min-h-[68px] px-[var(--s4,16px)] sm:px-[var(--s5,20px)] py-[var(--s3,12px)] sm:py-[14px] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] cursor-pointer select-none"
         >
           {/* Identity & Summary */}
           <div className="flex items-center gap-[var(--s3,12px)] min-w-0 flex-1">
             <span
-              className="w-[var(--av-table,36px)] h-[var(--av-table,36px)] rounded-full grid place-items-center t-small font-semibold shrink-0"
+              className="w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full grid place-items-center t-label font-semibold shrink-0"
               style={{ backgroundColor: avatarBg, color: avatarFg }}
               aria-hidden="true"
             >
               {initials}
             </span>
-            <div className="min-w-0 flex-1 flex flex-col gap-[2px]">
+            <div className="min-w-0 flex-1 flex flex-col gap-[3px]">
               <div className="flex items-center gap-[var(--s2,8px)] min-w-0 flex-wrap">
                 <span className="t-label font-semibold text-[var(--ink)] truncate">
                   {event.title}
                 </span>
-                <span className="inline-flex items-center h-[var(--pill-h,22px)] px-[var(--pill-px,8px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] whitespace-nowrap shrink-0">
                   {event.categoryBadge}
                 </span>
               </div>
-              <p className="t-cap text-[var(--muted)] truncate tabular-nums">
+              <p className="t-small text-[var(--muted)] truncate tabular-nums">
                 {event.subtitle}
               </p>
             </div>
@@ -201,11 +206,11 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
             <span
               className={`inline-flex items-center gap-[6px] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small whitespace-nowrap ${STATUS_BADGE_CLASSES[event.statusTone]}`}
             >
-              <i className="w-[6px] h-[6px] rounded-full bg-current shrink-0" />
+              <StatusDot className="w-[6px] h-[6px] shrink-0" />
               {event.statusLabel}
             </span>
 
-            <div className="text-end min-w-[78px] hidden md:block">
+            <div className="text-end min-w-[84px] hidden md:block">
               <div className="t-label font-semibold tabular-nums text-[var(--ink)] whitespace-nowrap">
                 {event.metricPrimary}
               </div>
@@ -216,64 +221,71 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
               )}
             </div>
 
-            <div className="hidden lg:flex flex-col items-end min-w-[74px]">
+            <div className="hidden lg:flex flex-col items-end min-w-[80px]">
               <span className="t-small font-medium tabular-nums text-[var(--ink)] whitespace-nowrap">
                 {event.timeLabel}
               </span>
-              <span className="t-cap text-[var(--muted)] truncate max-w-[110px]">
+              <span className="t-cap text-[var(--muted)] truncate max-w-[120px]">
                 {event.actorOrBranch}
               </span>
             </div>
 
-            {/* Hover Action Fan (<= 200ms staggered right-to-left) */}
+            {/* Hover Action Fan (Atrium IconButton) */}
             {fanActions.length > 0 && (
-              <div className="hidden sm:flex items-center gap-[4px]">
+              <div className="hidden sm:flex items-center gap-[6px]">
                 {fanActions.map((act, idx) => {
                   const staggerIdx = fanActions.length - 1 - idx;
                   return (
-                    <button
+                    <IconButton
                       key={act.id}
                       type="button"
-                      data-no-liquid="true"
+                      size="sm"
+                      shape="capsule"
+                      tone={act.isDanger ? 'outline' : 'soft'}
+                      morph={false}
+                      icon={act.icon}
+                      aria-label={act.label}
+                      title={act.label}
                       onClick={(e) => {
                         e.stopPropagation();
                         act.onClick();
                       }}
-                      aria-label={act.label}
-                      title={act.label}
                       style={{
                         transitionDelay: `${staggerIdx * 28}ms`,
                       }}
-                      className={`w-[30px] h-[30px] rounded-full flex items-center justify-center cursor-pointer transition-all duration-150 opacity-0 translate-x-2 rtl:-translate-x-2 group-hover/hrow:opacity-100 group-hover/hrow:translate-x-0 focus-visible:opacity-100 focus-visible:translate-x-0 motion-reduce:opacity-100 motion-reduce:translate-x-0 ${
-                        act.isDanger
-                          ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:bg-[var(--danger-solid)] hover:text-[var(--on-danger)]'
-                          : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)]'
+                      className={`transition-all duration-150 opacity-0 translate-x-2 rtl:-translate-x-2 group-hover/hrow:opacity-100 group-hover/hrow:translate-x-0 focus-visible:opacity-100 focus-visible:translate-x-0 motion-reduce:opacity-100 motion-reduce:translate-x-0 ${
+                        act.isDanger ? '!text-[var(--danger-fg)]' : ''
                       }`}
-                    >
-                      {act.icon}
-                    </button>
+                    />
                   );
                 })}
               </div>
             )}
 
-            <button
+            <IconButton
               type="button"
-              data-no-liquid="true"
+              size="sm"
+              shape="capsule"
+              tone={isExpanded ? 'accent' : 'soft'}
+              morph={false}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleExpand(event.id);
               }}
               aria-expanded={isExpanded}
               aria-label={event.title}
-              className={`w-[32px] h-[32px] rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                isExpanded
-                  ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
-                  : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--atr-hl)] hover:text-[var(--brand-text)]'
-              }`}
-            >
-              <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${ isExpanded ? 'rotate-180' : '' }`} />
-            </button>
+              icon={
+                <ChevronDown
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`transition-transform duration-200 motion-reduce:transition-none ${
+                    isExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              }
+              className="shrink-0"
+            />
           </div>
         </div>
 
@@ -286,7 +298,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                 ? { maxHeight: isExpanded ? '280px' : '0px', opacity: isExpanded ? 1 : 0 }
                 : undefined
             }
-            className="overflow-hidden border-t border-[var(--line)] bg-[var(--panel)]"
+            className="overflow-hidden border-t border-[var(--atr-divider)] bg-[var(--card)]"
           >
             <div className="px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)] flex-1 min-w-0">

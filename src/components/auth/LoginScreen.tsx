@@ -25,7 +25,7 @@ import { authService } from '../../lib/supabase/services/authService';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { t } from '../../utils/i18n';
 
-import { FiveCubesLogo } from './AtriumMonolith';
+import { AtriumLogo } from '@/atrium/core';
 import { LabelInput } from '../ui/LabelInput';
 import { AtriumButton } from '../ui/AtriumButton';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
@@ -322,16 +322,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           data-sq-border="solid"
           className="relative w-full rounded-[var(--r-panel,28px)] bg-[#1E1B19]/95 [--sq-stroke:rgba(255,255,255,0.08)] p-[var(--modal-pad,24px)] sm:p-[var(--s8,48px)] text-white backdrop-blur-xl flex flex-col gap-[var(--modal-gap,20px)]"
         >
-          {/* Atrium Brand Emblem */}
-          <div className="flex flex-col items-center text-center gap-[var(--s2,8px)]">
-            <div
-              data-sq="tile-lg"
-              data-sq-border="solid"
-              className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-white/[0.06] [--sq-stroke:rgba(255,255,255,0.14)] flex items-center justify-center p-[var(--s2,8px)]"
-            >
-              <FiveCubesLogo size={26} cubeColor="var(--logo)" />
-            </div>
-            <h1 className="t-page text-white">ATRIUM</h1>
+          {/* Atrium Brand Logo (transparent, no container box) */}
+          <div className="flex items-center justify-center py-[var(--s1,4px)]">
+            <AtriumLogo variant="horizontal" tone="on-black" height={34} />
           </div>
 
           <div className="flex flex-col gap-[var(--s2,8px)]">

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { History, RotateCcw, Search, ChevronDown } from 'lucide-react';
-import { DashboardPod } from '../dashboard';
+import { History, RotateCcw, ChevronDown } from 'lucide-react';
+import { StatusDot } from '@/atrium/core';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { HOME_POD_HISTORIQUE_CLASS, useHomeAccess } from './HomeShell';
+import { Seek } from '../../ui/Seek';
+import { LiveSegmentedControl, type SegmentedOption } from '../../ui/live/LiveSegmentedControl';
+import { useHomeAccess } from './HomeShell';
 import { HomeKineticEventRow } from './HomeKineticEventRow';
 import { getHomeStrings } from './homeLocalization';
 import type { HomeDailyEvent, HomeHistoriqueFilterOption } from './homeTypes';
@@ -18,13 +20,13 @@ export interface HomeLiveHistoryPodProps {
   className?: string;
 }
 
-const INCREMENT_STEP = 12;
+const INCREMENT_STEP = 16;
 
 export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   title,
   events,
   filters = [],
-  initialLimit = 8,
+  initialLimit = 12,
   className = '',
 }) => {
   const { language } = useTranslation();
@@ -64,6 +66,16 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
     return base;
   }, [accessibleEvents, filters, strings.historiqueAllFilter, activeFilter]);
 
+  const segmentedOptions: SegmentedOption[] = useMemo(
+    () =>
+      filterChips.map((chip) => ({
+        value: chip.id,
+        label: chip.label,
+        count: chip.count,
+      })),
+    [filterChips]
+  );
+
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return accessibleEvents.filter((ev) => {
@@ -95,81 +107,81 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   };
 
   return (
-    <DashboardPod
-      title={title || strings.historiqueTitle}
-      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      badge={
-        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--atr-hl)] text-[var(--brand-text)]">
-          {filteredEvents.length} {strings.historiqueEventsCount}
-        </span>
-      }
-      rightControls={
-        <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
-          <div className="relative min-w-[200px] sm:min-w-[240px]">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" /></span>
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={strings.historiqueSearchPlaceholder}
-              aria-label={strings.historiqueSearchPlaceholder}
-              data-testid="home-historique-search"
-              className="w-full h-[36px] ps-8 pe-3 rounded-[var(--r-ctl,10px)] bg-[var(--chip)] border border-transparent t-small text-[var(--ink)] placeholder:text-[var(--muted)] focus:bg-[var(--card)] focus:outline-none focus:border-[var(--focus-ring)] focus:ring-2 focus:ring-[var(--atr-hl)] transition-colors"
-            />
+    <section
+      data-sq="panel"
+      data-sq-border="solid"
+      className={`relative sq-elev-card rounded-[var(--r-panel,28px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] sm:p-[var(--s6,24px)] min-h-[420px] flex flex-col justify-between gap-[var(--s4,16px)] min-w-0 ${className}`}
+    >
+      {/* Card Header Matching Home Anchor / Preview Cards */}
+      <div className="flex items-center justify-between gap-[var(--card-head-gap,12px)] flex-wrap shrink-0">
+        <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
+          <span
+            data-sq="ctl-sm"
+            data-sq-border="solid"
+            className="relative w-[var(--tile-md,36px)] h-[var(--tile-md,36px)] flex items-center justify-center shrink-0 bg-[color-mix(in_srgb,var(--m1)_72%,var(--atr-hl))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_22%,transparent)] text-[var(--brand-text)]"
+          >
+            <History size={18} strokeWidth={1.9} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1 flex items-center gap-[var(--s2,8px)] flex-wrap">
+            <h2 className="t-dialog dark:font-medium text-[var(--ink)] truncate">
+              {title || strings.historiqueTitle}
+            </h2>
+            <span className="inline-flex items-center gap-[6px] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--atr-hl)] text-[var(--brand-text)] shrink-0">
+              <StatusDot className="w-[6px] h-[6px] shrink-0" />
+              <span>
+                {filteredEvents.length} {strings.historiqueEventsCount}
+              </span>
+            </span>
           </div>
+        </div>
 
+        <div className="flex items-center gap-[var(--s2,8px)] flex-wrap shrink-0">
           {hasFilters && (
             <AtriumButton
               variant="outline"
               size="sm"
+              morph={false}
               onClick={resetFilters}
-              icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
+              icon={<RotateCcw size={15} strokeWidth={2} aria-hidden="true" />}
               className="whitespace-nowrap shrink-0"
             >
               {strings.historiqueReset}
             </AtriumButton>
           )}
+          <Seek
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={strings.historiqueSearchPlaceholder}
+            shape="squircle"
+            squircleSize="ctl"
+            shutSize={40}
+            openWidth={300}
+            inputTestId="home-historique-search"
+          />
         </div>
-      }
-      className={`${HOME_POD_HISTORIQUE_CLASS} ${className}`}
-    >
-      <div data-testid="home-row-historique" className="flex flex-col gap-[var(--s3,12px)] min-w-0">
-        {/* Context/Role-Derived Filter Strip */}
-        {filterChips.length > 1 && (
-          <div className="flex items-center gap-[var(--s2,8px)] flex-wrap" role="tablist">
-            {filterChips.map((chip) => {
-              const isSelected = activeFilter === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  data-no-liquid="true"
-                  onClick={() => setActiveFilter(chip.id)}
-                  className={`inline-flex items-center gap-[6px] h-[30px] px-3 rounded-full t-small font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                      : 'bg-[var(--card)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  <span>{chip.label}</span>
-                  <span
-                    className={`tabular-nums text-[11px] ${
-                      isSelected ? 'opacity-85' : 'opacity-65'
-                    }`}
-                  >
-                    {chip.count}
-                  </span>
-                </button>
-              );
-            })}
+      </div>
+
+      {/* Main Content Area */}
+      <div
+        data-testid="home-row-historique"
+        className="flex-1 flex flex-col gap-[var(--s4,16px)] min-w-0"
+      >
+        {/* Official Atrium Segmented Filter Control */}
+        {segmentedOptions.length > 1 && (
+          <div className="max-w-full overflow-x-auto pb-0.5 shrink-0">
+            <LiveSegmentedControl
+              size="md"
+              aria-label={title || strings.historiqueTitle}
+              options={segmentedOptions}
+              value={activeFilter}
+              onValueChange={setActiveFilter}
+            />
           </div>
         )}
 
         {/* Live Kinetic Activity Rows */}
         {visibleEvents.length > 0 ? (
-          <div role="list" className="flex flex-col gap-[var(--s2,8px)] min-w-0">
+          <div role="list" className="flex-1 flex flex-col gap-[var(--s2,10px)] min-w-0">
             {visibleEvents.map((event, idx) => (
               <HomeKineticEventRow
                 key={event.id}
@@ -182,27 +194,34 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
             ))}
           </div>
         ) : (
-          <EmptyState
-            variant="compact"
-            tone="neutral"
-            icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-            title={strings.historiqueEmptyTitle}
-            secondaryAction={
-              hasFilters
-                ? {
-                    label: strings.historiqueEmptyCta,
-                    onClick: resetFilters,
-                  }
-                : undefined
-            }
-          />
+          <div className="flex-1 flex flex-col justify-center py-[var(--s6,24px)]">
+            <EmptyState
+              variant="compact"
+              tone="neutral"
+              icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
+              title={strings.historiqueEmptyTitle}
+              secondaryAction={
+                hasFilters
+                  ? {
+                      label: strings.historiqueEmptyCta,
+                      onClick: resetFilters,
+                    }
+                  : undefined
+              }
+            />
+          </div>
         )}
 
+        {/* Footer Expand/Collapse Bar */}
         {filteredEvents.length > initialLimit && (
-          <div className="flex justify-center pt-[var(--s1,4px)]">
+          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex items-center justify-between gap-[var(--s3,12px)] shrink-0">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
+              {visibleEvents.length} / {filteredEvents.length} {strings.historiqueEventsCount}
+            </span>
             <AtriumButton
               variant="outline"
-              size="sm"
+              size="md"
+              morph={false}
               onClick={() =>
                 setVisibleCount((prev) =>
                   prev >= filteredEvents.length
@@ -228,6 +247,6 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
           </div>
         )}
       </div>
-    </DashboardPod>
+    </section>
   );
 };

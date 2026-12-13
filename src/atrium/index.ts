@@ -39,7 +39,7 @@ export { AppShell, ShellContext } from './components/Shell/AppShell';
 export type { AppShellProps, ShellContextValue } from './components/Shell/AppShell';
 
 export { AtriumLogo } from './components/Logo/AtriumLogo';
-export type { AtriumLogoProps } from './components/Logo/AtriumLogo';
+export type { AtriumLogoProps, AtriumLogoVariant, AtriumLogoTone } from './components/Logo/AtriumLogo';
 
 export type { Size } from './hooks';
 export type { Placement } from './components/Panel/position';

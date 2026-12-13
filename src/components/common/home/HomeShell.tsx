@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react';
-import { ArrowUpRight, CheckSquare, LayoutDashboard, Plus, ChevronDown, Compass } from 'lucide-react';
+import { Activity, ArrowUpRight, CheckSquare, Plus, ChevronDown, Compass } from 'lucide-react';
 import { Menu, MenuEntry } from '@/atrium/core';
 import {
   ActiveScreen,
@@ -398,7 +398,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                 data-testid="home-open-dashboard-btn"
               >
                 <span className="inline-flex items-center gap-[var(--btn-icon-gap,8px)] whitespace-nowrap">
-                  <LayoutDashboard size={16} strokeWidth={2} aria-hidden="true" className="opacity-90" />
+                  <Activity size={16} strokeWidth={2} aria-hidden="true" className="opacity-90" />
                   {dashboardLabel || strings.dashboardCta}
                 </span>
               </AtriumButton>

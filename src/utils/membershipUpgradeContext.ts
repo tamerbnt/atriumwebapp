@@ -970,16 +970,21 @@ export const LICENSING_CONFIG = {
   } satisfies Record<SupportedLanguage, string>,
 };
 
+const DEFAULT_SUPPORT_WHATSAPP_DIGITS = '213550123456';
+const DEFAULT_SUPPORT_PHONE_DISPLAY = '+213 (0) 550 12 34 56';
+
 export function getLicensingSupportContact(): LicensingSupportContact {
   const rawWhatsapp = readEnvValue('VITE_ATRIUM_SUPPORT_WHATSAPP').replace(/\D/g, '');
   const rawPhone = readEnvValue('VITE_ATRIUM_SUPPORT_PHONE');
   const rawEmail = readEnvValue('VITE_ATRIUM_SUPPORT_EMAIL');
-  const normalizedPhoneDigits = rawPhone.replace(/[^\d+]/g, '');
+  const resolvedWhatsappDigits = rawWhatsapp || DEFAULT_SUPPORT_WHATSAPP_DIGITS;
+  const resolvedPhoneDisplay = rawPhone || DEFAULT_SUPPORT_PHONE_DISPLAY;
+  const normalizedPhoneDigits = resolvedPhoneDisplay.replace(/[^\d+]/g, '');
 
   return {
-    whatsappDigits: rawWhatsapp || null,
+    whatsappDigits: resolvedWhatsappDigits,
     phoneHref: normalizedPhoneDigits ? `tel:${normalizedPhoneDigits}` : null,
-    phoneDisplay: rawPhone || null,
+    phoneDisplay: resolvedPhoneDisplay,
     email: rawEmail || null,
   };
 }

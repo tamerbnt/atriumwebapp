@@ -66,7 +66,7 @@ import {
   FeatureBlueprintModal,
   UniversalStrategicGoalId,
 } from '../modals/FeatureBlueprintModal';
-import { AtriumMonolith, FiveCubesLogo } from './AtriumMonolith';
+import { AtriumMonolith } from './AtriumMonolith';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { deriveCategoryConfigDefaultsFromOnboarding } from '../../utils/businessConfig';

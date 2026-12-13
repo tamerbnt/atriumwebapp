@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Copy,
+  ExternalLink,
   Globe,
   KeyRound,
   Mail,
@@ -15,7 +16,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { Button, IconButton, notifyModalValidationError } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { RollingDigits } from '@/atrium/charts';
 import {
   selectCurrentBusinessConfigFromState,
@@ -391,103 +392,115 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       dir={isRtl ? 'rtl' : 'ltr'}
       className="fixed inset-0 z-[9960] overflow-y-auto overflow-x-hidden bg-[var(--app)] text-[var(--ink)]"
     >
-      {/* Top-Corner Atrium Squircle Close Control */}
-      <IconButton
-        data-paywall-close="true"
-        tone="soft"
-        size={44}
-        shape="squircle"
-        icon={<X size={20} strokeWidth={2} aria-hidden="true" />}
-        aria-label={closeLabel}
-        title={`${closeLabel} (Esc)`}
-        onClick={onClose}
-        className="fixed top-4 right-4 sm:top-6 sm:right-7 rtl:right-auto rtl:left-4 sm:rtl:left-7 z-40 shadow-sm"
-      />
+      {/* Top-Corner Atrium Obsidian Close Control */}
+      <div className="fixed top-4 end-4 sm:top-6 sm:end-6 z-50">
+        <button
+          type="button"
+          data-paywall-close="true"
+          data-no-liquid="true"
+          aria-label={closeLabel}
+          title={`${closeLabel} (Esc)`}
+          onClick={onClose}
+          className="w-10 h-10 rounded-full flex items-center justify-center text-[#CFC6BC] hover:text-[#FBF8F5] bg-[#100D0B]/75 hover:bg-white/12 border border-white/12 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
+        >
+          <X size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
 
-      <main className="max-w-[1240px] mx-auto px-[var(--container-pad,20px)] pt-16 sm:pt-12 pb-[var(--s8,48px)] flex flex-col gap-[var(--section-gap,32px)] sm:gap-12">
-        {/* 1. Outcome-Oriented Hero + Live-Reactive V7 Artwork */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-[var(--s6,24px)] items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-center gap-[var(--s4,16px)]">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 t-small uppercase tracking-[0.08em] text-[var(--muted)]">
-              <span className="font-bold text-[var(--brand-text)]">
-                {previewSpec.name}
-              </span>
-              <span aria-hidden="true" className="opacity-35">
-                ·
-              </span>
-              <span>{ctx.categoryFacilityLabel}</span>
-              {ctx.isAlertState && (
-                <>
-                  <span aria-hidden="true" className="opacity-35">
-                    ·
-                  </span>
-                  <span className="font-semibold text-[var(--danger-fg)]">
-                    {language === 'ar'
-                      ? 'الترقية مطلوبة للمتابعة'
-                      : language === 'fr'
-                      ? 'Déblocage requis'
-                      : 'Capacity upgrade ready'}
-                  </span>
-                </>
-              )}
-            </div>
+      {/* 1. Full-Bleed V7 Obsidian Hero Screen with Centered Text & Seamless Bottom Dissolve */}
+      <header className="relative w-full overflow-hidden">
+        <V7PaywallHeroArtwork
+          variant="hero"
+          category={ctx.category}
+          activeTier={activePreviewTier}
+          accentHex={previewSpec.hex}
+          haloPalette={previewSpec.haloPalette}
+          isRtl={isRtl}
+          className="absolute inset-0 w-full h-full"
+        />
 
-            <h1 className="t-page normal-case text-[var(--ink)]">
-              {outcomeHeadline}
-            </h1>
+        {/* Continuous atmospheric dissolve into page ground with soft lower depth */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-32 sm:h-40"
+          style={{
+            background:
+              'linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--app) 45%, transparent) 52%, var(--app) 100%)',
+          }}
+        />
 
-            <p className="t-card font-normal leading-[1.6] text-[var(--text-2)] max-w-[58ch]">
-              {ctx.sentence}
-            </p>
-
-            <div className="pt-[var(--s1,4px)] flex flex-wrap items-center gap-x-5 gap-y-2 t-label text-[var(--ink)]">
-              <span className="inline-flex items-center gap-[var(--s2,8px)]">
-                <ShieldCheck
-                  size={17}
-                  strokeWidth={2}
-                  className="shrink-0 text-[var(--ok-fg)]"
-                  aria-hidden="true"
-                />
-                <span>{guaranteeText}</span>
-              </span>
-              <span className="inline-flex items-center gap-[var(--s2,8px)]">
-                <Globe
-                  size={17}
-                  strokeWidth={2}
-                  className="shrink-0 text-[var(--brand-text)]"
-                  aria-hidden="true"
-                />
-                <span>
-                  {language === 'ar'
-                    ? 'موقع ويب لكل فرع مشمول'
-                    : language === 'fr'
-                    ? 'Site web par succursale inclus'
-                    : 'Website for every branch included'}
+        <div className="relative z-10 max-w-[920px] mx-auto px-[var(--container-pad,20px)] pt-16 pb-24 sm:pt-20 sm:pb-28 flex flex-col items-center text-center gap-[var(--s4,16px)]">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 t-small uppercase tracking-[0.08em] text-[#CFC6BC]">
+            <span className="font-bold" style={{ color: previewSpec.hex }}>
+              {previewSpec.name}
+            </span>
+            <span aria-hidden="true" className="opacity-40">
+              ·
+            </span>
+            <span>{ctx.categoryFacilityLabel}</span>
+            {ctx.isAlertState && (
+              <>
+                <span aria-hidden="true" className="opacity-40">
+                  ·
                 </span>
-              </span>
-              <span className="inline-flex items-center gap-[var(--s2,8px)]">
-                <KeyRound
-                  size={17}
-                  strokeWidth={2}
-                  className="shrink-0 text-[var(--info-fg)]"
-                  aria-hidden="true"
-                />
-                <span>{LICENSING_CONFIG.paymentRailsSummary[language]}</span>
-              </span>
-            </div>
+                <span className="font-semibold text-[#FF8A82]">
+                  {language === 'ar'
+                    ? 'الترقية مطلوبة للمتابعة'
+                    : language === 'fr'
+                    ? 'Déblocage requis'
+                    : 'Capacity upgrade ready'}
+                </span>
+              </>
+            )}
           </div>
 
-          <div className="lg:col-span-5 flex flex-col sq-elev-card">
-            <V7PaywallHeroArtwork
-              category={ctx.category}
-              activeTier={activePreviewTier}
-              accentHex={previewSpec.hex}
-              haloPalette={previewSpec.haloPalette}
-              isRtl={isRtl}
-              className="min-h-[250px] lg:h-full"
-            />
+          <h1 className="t-page normal-case text-[#FBF8F5] max-w-[22ch] drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
+            {outcomeHeadline}
+          </h1>
+
+          <p className="t-card font-normal leading-[1.6] text-[#D8CFC5] max-w-[56ch] drop-shadow-[0_1px_12px_rgba(0,0,0,0.6)]">
+            {ctx.sentence}
+          </p>
+
+          <div className="pt-[var(--s1,4px)] flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 t-label text-[#F5EFE9]">
+            <span className="inline-flex items-center gap-[var(--s2,8px)]">
+              <ShieldCheck
+                size={17}
+                strokeWidth={2}
+                className="shrink-0 text-[#6EE7B7]"
+                aria-hidden="true"
+              />
+              <span>{guaranteeText}</span>
+            </span>
+            <span className="inline-flex items-center gap-[var(--s2,8px)]">
+              <Globe
+                size={17}
+                strokeWidth={2}
+                className="shrink-0 text-[#FF8F63]"
+                aria-hidden="true"
+              />
+              <span>
+                {language === 'ar'
+                  ? 'موقع ويب لكل فرع مشمول'
+                  : language === 'fr'
+                  ? 'Site web par succursale inclus'
+                  : 'Website for every branch included'}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-[var(--s2,8px)]">
+              <KeyRound
+                size={17}
+                strokeWidth={2}
+                className="shrink-0 text-[#93C5FD]"
+                aria-hidden="true"
+              />
+              <span>{LICENSING_CONFIG.paymentRailsSummary[language]}</span>
+            </span>
           </div>
-        </section>
+        </div>
+      </header>
+
+      <main className="relative z-20 max-w-[1240px] mx-auto px-[var(--container-pad,20px)] -mt-10 sm:-mt-12 pb-[var(--s8,48px)] flex flex-col gap-[var(--section-gap,32px)] sm:gap-12">
 
         {/* 2. Branded Atrium Segmented Switcher (Monthly ↔ Annual ↔ Lifetime) */}
         <section className="flex flex-col items-center text-center gap-[var(--s3,12px)]">
@@ -993,6 +1006,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                                       ? `(${supportContact.phoneDisplay})`
                                       : ''}
                                   </span>
+                                  <ExternalLink size={14} strokeWidth={2} aria-hidden="true" className="opacity-70 shrink-0" />
                                 </a>
                               )}
 
@@ -1205,7 +1219,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)] items-start">
+          <div className="flex flex-col gap-[var(--card-gap,12px)]">
             {faqs.map((faq) => {
               const isOpen = openFaqId === faq.id;
               return (

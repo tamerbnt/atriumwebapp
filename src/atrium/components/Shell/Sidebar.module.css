@@ -7,7 +7,7 @@
   --wx: var(--atr-rail-open, 236px);
   --span: calc(var(--wx) - var(--wr));
   --r: var(--atr-r-sidebar, 20px);
-  --sb-top-pad: 18px;
+  --sb-top-pad: 0px;
   --sb-bottom-pad: 14px;
   --sb-group-pt: 16px;
   --sb-group-pb: 6px;
@@ -111,21 +111,24 @@
   will-change: transform;
 }
 
-/* Logo row: padding 0 8 4 -> 28x28 mark spans 20..48px (center 34px), wordmark starts at 56px */
+/* Logo row: matches TopBar 56px height (center 28px) + 16px gap so nav starts flush with main workspace card (72px) */
 .brandRow {
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 4px;
+  height: var(--top-h, 56px);
+  padding: 0 9px;
+  margin-bottom: var(--top-to-container, 16px);
+  box-sizing: border-box;
   flex: none;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -149,7 +152,7 @@
 .brandMark {
   width: 26px;
   height: 26px;
-  color: var(--logo);
+  background: transparent;
   display: grid;
   place-items: center;
   flex: none;
@@ -163,19 +166,18 @@
 .brandWordmark {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding-top: 2px;
+  height: 26px;
+  background: transparent;
   box-sizing: border-box;
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-weight: 700;
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: 0.14em;
-  color: var(--atr-side-ink, var(--rail-ict));
   white-space: nowrap;
   user-select: none;
   opacity: clamp(0, (var(--open) - 0.34) * 2.5, 1);
   transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * -8px), 0, 0);
+}
+
+.brandWordmark svg {
+  display: block;
+  transform: translateY(-1.5px);
 }
 
 .root:not([data-open]) .brandWordmark {
@@ -554,10 +556,10 @@
   border-color: rgba(251, 248, 245, 0.26);
 }
 
-/* Original floating handle on the panel's leading edge: rides on a transform with zero layout work */
+/* Original floating handle on the panel's leading edge: centered on the 56px TopBar/brandRow centerline (28px) */
 .edge {
   position: absolute;
-  top: var(--s6, 24px);
+  top: calc(var(--top-h, 56px) / 2 - 11px);
   left: calc(var(--wr) - 11px);
   width: 22px;
   height: 22px;
@@ -594,10 +596,9 @@
   outline-offset: 2px;
 }
 
-/* Responsive vertical rhythm for desktop & laptop viewports (mobile screens excluded) */
+/* Responsive vertical rhythm for desktop & laptop viewports (header band stays locked to TopBar height) */
 @media (max-height: 830px) {
   .root {
-    --sb-top-pad: 14px;
     --sb-bottom-pad: 12px;
     --sb-group-pt: 12px;
     --sb-group-pb: 4px;
@@ -608,7 +609,6 @@
 @media (max-height: 750px) {
   .root {
     --sb-item: 36px;
-    --sb-top-pad: 12px;
     --sb-bottom-pad: 10px;
     --sb-group-pt: 9px;
     --sb-group-pb: 3px;

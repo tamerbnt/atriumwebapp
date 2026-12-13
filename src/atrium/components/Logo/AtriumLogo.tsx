@@ -1,72 +1,185 @@
-import type { CSSProperties, SVGAttributes } from 'react';
+import type { CSSProperties, ReactNode, SVGAttributes } from 'react';
+import {
+  BRAND_COLORS,
+  LOCKUP_METRICS,
+  MARK_DIAMOND,
+  MARK_PETALS,
+  WORDMARK_LETTERS,
+  WORDMARK_ORDER,
+} from './atriumBrandData';
 
-/*
- * Geometry is taken from the final logo sheet and kept exact:
- *   mark height = name height · mark stroke = one letter stem · gap mark→name = stem × φ
- *   gap between letters = stem ÷ φ (A–T and T–R tightened by eye) · corner squares = mark ÷ φ³
- *   clear space = one mark
- * The artwork uses currentColor, so colour it with CSS `color`.
- */
+export type AtriumLogoVariant =
+  | 'full'
+  | 'horizontal'
+  | 'stacked'
+  | 'mark'
+  | 'wordmark'
+  | 'favicon';
 
-const MARK = (
-  <g fill="none" stroke="currentColor" strokeWidth="71.67" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="35.8" y="35.8" width="128.3" height="128.3" rx="22" />
-    <rect x="682.9" y="35.8" width="128.3" height="128.3" rx="22" />
-    <rect x="35.8" y="682.9" width="128.3" height="128.3" rx="22" />
-    <rect x="682.9" y="682.9" width="128.3" height="128.3" rx="22" />
-    <rect x="238.4" y="238.4" width="370.1" height="370.1" rx="8.7" />
-  </g>
-);
+export type AtriumLogoTone =
+  | 'on-white'
+  | 'on-black'
+  | 'on-orange'
+  | 'mono-black'
+  | 'mono-white'
+  | 'auto';
 
-const WORD = (
-  <g fill="currentColor">
-    <path d="M1035.6 847.0V308.0H1061.6V847.0H1125.6V77.0C1125.6 35.0 1090.6 0.0 1048.6 0.0C1006.6 0.0 971.6 35.0 971.6 77.0V847.0ZM1035.6 90.0C1035.6 83.0 1041.6 77.0 1048.6 77.0C1055.6 77.0 1061.6 83.0 1061.6 90.0V231.0H1035.6Z" />
-    <path d="M1155.2 77.0H1200.2V847.0H1264.2V77.0H1309.2V0.0H1155.2Z" />
-    <path d="M1338.8 847.0H1402.8V308.0H1415.8C1422.8 308.0 1428.8 314.0 1428.8 321.0V847.0H1492.8V307.0C1492.8 286.0 1475.8 269.0 1454.8 269.0C1475.8 269.0 1492.8 252.0 1492.8 232.0V77.0C1492.8 35.0 1457.8 0.0 1415.8 0.0H1338.8ZM1402.8 78.0H1415.8C1422.8 78.0 1428.8 83.0 1428.8 90.0V219.0C1428.8 226.0 1422.8 231.0 1415.8 231.0H1402.8Z" />
-    <path d="M1617.4 0.0H1540.4V847.0H1617.4Z" />
-    <path d="M1664.9 770.0C1664.9 813.0 1698.9 847.0 1741.9 847.0C1783.9 847.0 1818.9 813.0 1818.9 770.0V0.0H1754.9V757.0C1754.9 764.0 1748.9 770.0 1741.9 770.0C1734.9 770.0 1728.9 764.0 1728.9 757.0V0.0H1664.9Z" />
-    <path d="M1930.5 847.0V77.0H1956.5V847.0H2009.5V77.0H2021.5C2028.5 77.0 2034.5 83.0 2034.5 90.0V847.0H2098.5V77.0C2098.5 35.0 2064.5 0.0 2021.5 0.0H1866.5V847.0Z" />
-  </g>
-);
-
-export interface AtriumLogoProps extends Omit<SVGAttributes<SVGSVGElement>, 'height' | 'width'> {
-  /** 'full': mark + name · 'mark': the symbol alone */
-  variant?: 'full' | 'mark';
-  /** rendered height in px (width follows the artwork's proportions) */
+export interface AtriumLogoProps
+  extends Omit<SVGAttributes<SVGSVGElement>, 'height' | 'width'> {
+  /** 'full' | 'horizontal': mark + wordmark · 'stacked': vertical lockup · 'mark': 4-petal symbol · 'wordmark': lowercase wordmark · 'favicon': center diamond */
+  variant?: AtriumLogoVariant;
+  /** Colorway matching the background surface. Defaults to 'auto' (currentColor + #CF5A2E diamond). */
+  tone?: AtriumLogoTone;
+  /** Rendered height in px (width follows the artwork's exact proportions) */
   height?: number;
-  /** adds the clear space the brand sheet requires: one mark (= the logo's height) on every side */
+  /** Optional proportional width in px (used only when height is omitted) */
+  width?: number;
+  /** Adds official brand clear space around the lockup with transparent background */
   clearSpace?: boolean;
-  /** accessible name; default "Atrium" */
+  /** Accessible name; default "Atrium" */
   title?: string;
 }
 
+function resolveToneColors(tone: AtriumLogoTone): { fg: string; accent: string } {
+  switch (tone) {
+    case 'on-white':
+      return { fg: BRAND_COLORS.ink, accent: BRAND_COLORS.orange };
+    case 'on-black':
+      return { fg: BRAND_COLORS.paper, accent: BRAND_COLORS.orange };
+    case 'on-orange':
+      return { fg: BRAND_COLORS.ink, accent: BRAND_COLORS.paper };
+    case 'mono-black':
+      return { fg: BRAND_COLORS.ink, accent: BRAND_COLORS.ink };
+    case 'mono-white':
+      return { fg: BRAND_COLORS.paper, accent: BRAND_COLORS.paper };
+    case 'auto':
+    default:
+      return { fg: 'currentColor', accent: BRAND_COLORS.orange };
+  }
+}
+
+function renderMark(fg: string, accent: string, transform: string) {
+  return (
+    <g transform={transform}>
+      {MARK_PETALS.map((d, idx) => (
+        <path key={idx} d={d} fill={fg} />
+      ))}
+      <path d={MARK_DIAMOND} fill={accent} />
+    </g>
+  );
+}
+
+function renderWordmark(fg: string, accent: string, transform?: string) {
+  const { iDotCenter, iDotScale } = LOCKUP_METRICS.horizontal;
+  return (
+    <g transform={transform}>
+      {WORDMARK_ORDER.map((ch) => (
+        <path key={ch} d={WORDMARK_LETTERS[ch]} fill={fg} />
+      ))}
+      <path
+        d={MARK_DIAMOND}
+        fill={accent}
+        transform={`translate(${iDotCenter[0]} ${iDotCenter[1]}) scale(${iDotScale})`}
+      />
+    </g>
+  );
+}
+
 /**
- * The Atrium logo as inline SVG. Colour it with `color`:
- *   ink on light      color: #0A0A0A
- *   orange on dark    color: #E8643F
- *   on the brand orange ground, use ink.
+ * Official Atrium v1.0 vector logo — always transparent background, no filters or decorative fills.
  */
-export function AtriumLogo({ variant = 'full', height = 26, clearSpace = false, title = 'Atrium', style, ...rest }: AtriumLogoProps) {
-  const full = variant === 'full';
-  const width = full ? (height * 2098.5) / 847 : height;
-  const pad: CSSProperties = clearSpace ? { padding: height } : {};
+export function AtriumLogo({
+  variant = 'horizontal',
+  tone = 'auto',
+  height,
+  width,
+  clearSpace = false,
+  title = 'Atrium',
+  style,
+  ...rest
+}: AtriumLogoProps) {
+  const normalized = variant === 'full' ? 'horizontal' : variant;
+  const spec = LOCKUP_METRICS[normalized];
+  const aspect = spec.width / spec.height;
+
+  const resolvedHeight =
+    height !== undefined ? height : width !== undefined ? width / aspect : 26;
+  const resolvedWidth =
+    width !== undefined && height === undefined
+      ? width
+      : resolvedHeight * aspect;
+
+  const { fg, accent } = resolveToneColors(tone);
+
+  const clearPadPx =
+    clearSpace && 'clearSpace' in spec
+      ? (resolvedHeight * spec.clearSpace) / spec.height
+      : 0;
+  const padStyle: CSSProperties = clearSpace ? { padding: clearPadPx } : {};
+
+  let content: ReactNode;
+  if (normalized === 'mark') {
+    const [cx, cy] = LOCKUP_METRICS.mark.center;
+    content = renderMark(fg, accent, `translate(${cx} ${cy})`);
+  } else if (normalized === 'wordmark') {
+    content = renderWordmark(fg, accent);
+  } else if (normalized === 'stacked') {
+    const { markCenter, markScale, wordTranslate } = LOCKUP_METRICS.stacked;
+    content = (
+      <>
+        {renderMark(
+          fg,
+          accent,
+          `translate(${markCenter[0]} ${markCenter[1]}) scale(${markScale})`
+        )}
+        {renderWordmark(
+          fg,
+          accent,
+          `translate(${wordTranslate[0]} ${wordTranslate[1]})`
+        )}
+      </>
+    );
+  } else if (normalized === 'favicon') {
+    content = <path d={MARK_DIAMOND} fill={accent} />;
+  } else {
+    const [mx, my] = LOCKUP_METRICS.horizontal.markCenter;
+    content = (
+      <>
+        {renderMark(fg, accent, `translate(${mx} ${my})`)}
+        {renderWordmark(fg, accent)}
+      </>
+    );
+  }
+
+  const ariaLabel =
+    normalized === 'mark'
+      ? `${title} mark`
+      : normalized === 'favicon'
+        ? `${title} icon`
+        : title;
+
   return (
     <svg
       role="img"
-      aria-label={variant === 'mark' ? `${title} mark` : title}
-      data-icon-role={variant === 'mark' ? 'logo' : undefined}
-      viewBox={full ? '0 0 2098.5 847' : '0 0 847 847'}
-      width={width}
-      height={height}
+      aria-label={ariaLabel}
+      data-icon-role="logo"
+      data-logo-variant={normalized}
+      viewBox={spec.viewBox}
+      width={resolvedWidth}
+      height={resolvedHeight}
       fill="none"
-      strokeWidth={variant === 'mark' ? 2.2 : undefined}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ display: 'block', boxSizing: 'content-box', ...pad, ...style }}
+      xmlns="http://www.w3.org/2000/svg"
+      style={{
+        display: 'block',
+        background: 'transparent',
+        boxSizing: 'content-box',
+        flexShrink: 0,
+        ...padStyle,
+        ...style,
+      }}
       {...rest}
     >
-      {MARK}
-      {full ? WORD : null}
+      {content}
     </svg>
   );
 }

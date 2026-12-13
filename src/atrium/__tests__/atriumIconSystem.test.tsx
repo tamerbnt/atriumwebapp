@@ -67,23 +67,31 @@ describe('Atrium Icon Configuration System', () => {
     expect(checklistHtml).toContain('aria-hidden="true"');
   });
 
-  it('renders AtriumLogo and FiveCubesLogo at size=26, strokeWidth=2.2, stroke-only (fill="none")', () => {
-    const logoHtml = renderToStaticMarkup(<AtriumLogo variant="mark" />);
-    expect(logoHtml).toContain('data-icon-role="logo"');
-    expect(logoHtml).toContain('width="26"');
-    expect(logoHtml).toContain('height="26"');
-    expect(logoHtml).toContain('stroke-width="2.2"');
-    expect(logoHtml).toContain('stroke="currentColor"');
-    expect(logoHtml).toContain('fill="none"');
+  it('renders AtriumLogo and FiveCubesLogo with official Atrium v1.0 transparent vector geometry', () => {
+    const markHtml = renderToStaticMarkup(<AtriumLogo variant="mark" tone="on-black" />);
+    expect(markHtml).toContain('data-icon-role="logo"');
+    expect(markHtml).toContain('data-logo-variant="mark"');
+    expect(markHtml).toContain('width="26"');
+    expect(markHtml).toContain('height="26"');
+    expect(markHtml).toContain('viewBox="0 0 625 625"');
+    expect(markHtml).toContain('fill="#FFFFFF"');
+    expect(markHtml).toContain('fill="#CF5A2E"');
+    expect(markHtml).toContain('background:transparent');
+
+    const fullHtml = renderToStaticMarkup(<AtriumLogo variant="horizontal" tone="on-white" height={34} />);
+    expect(fullHtml).toContain('data-icon-role="logo"');
+    expect(fullHtml).toContain('data-logo-variant="horizontal"');
+    expect(fullHtml).toContain('viewBox="61 69 3212 625"');
+    expect(fullHtml).toContain('fill="#141414"');
+    expect(fullHtml).toContain('fill="#CF5A2E"');
+    expect(fullHtml).toContain('background:transparent');
 
     const cubesHtml = renderToStaticMarkup(<FiveCubesLogo />);
     expect(cubesHtml).toContain('data-icon-role="logo"');
     expect(cubesHtml).toContain('width="26"');
     expect(cubesHtml).toContain('height="26"');
-    expect(cubesHtml).toContain('stroke-width="2.2"');
-    expect(cubesHtml).toContain('stroke="currentColor"');
-    expect(cubesHtml).toContain('fill="none"');
-    expect(cubesHtml).toContain('var(--logo, var(--ink))');
+    expect(cubesHtml).toContain('fill="#CF5A2E"');
+    expect(cubesHtml).toContain('bg-transparent');
   });
 
   it('enforces sidebar token colors, disabled opacity, focus rings, and reduced-motion rules in CSS', () => {
