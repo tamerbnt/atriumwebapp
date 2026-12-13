@@ -2687,7 +2687,7 @@ export const AgricultureLivestockView: React.FC = () => {
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90dvh] overflow-hidden"
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">

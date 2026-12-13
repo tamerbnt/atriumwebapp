@@ -945,7 +945,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden">
               <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
                 <div className="flex items-center gap-3">
                   <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
@@ -1173,7 +1173,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
       >
         {retainedActivePrintCert && (
-          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl print:border-0 print:shadow-none flex flex-col max-h-[92vh] print:max-h-none overflow-hidden print:overflow-visible">
+          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl print:border-0 print:shadow-none flex flex-col max-h-[92dvh] print:max-h-none overflow-hidden print:overflow-visible">
             <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible p-8 print:p-0 flex flex-col justify-between">
             <div className="border-b-2 pb-4 flex justify-between items-start" style={{ borderColor: certTemplate.accentColor || '#d4522f' }}>
               <div>

@@ -13,7 +13,7 @@
   box-sizing: border-box;
   width: calc(var(--h) * 8);
   min-width: var(--field-min, 200px);
-  max-height: min(70vh, 480px);
+  max-height: min(70dvh, 480px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--s2, 8px);

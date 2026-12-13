@@ -83,7 +83,7 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
           data-testid="crm-merge-modal"
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
         >
           {/* Sticky Header */}
           <div className="shrink-0 flex items-center justify-between gap-[var(--s3,12px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">

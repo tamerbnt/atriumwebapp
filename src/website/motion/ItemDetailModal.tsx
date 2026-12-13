@@ -232,7 +232,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       !item.catalogItem.priceOnRequest;
 
     return (
-      <div className="flex flex-col max-h-[85vh] overflow-hidden">
+      <div className="flex flex-col max-h-[85dvh] overflow-hidden">
         {visualHeader()}
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">

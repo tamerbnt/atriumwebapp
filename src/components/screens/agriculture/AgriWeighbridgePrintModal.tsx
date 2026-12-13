@@ -130,7 +130,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
           dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92vh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[92dvh] overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4"
         >
           {/* Sticky Modal Controls */}
           <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">

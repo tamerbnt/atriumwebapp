@@ -80,7 +80,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div
           dir={language === 'ar' ? 'rtl' : 'ltr'}
-          className="min-h-screen w-screen flex items-center justify-center bg-[var(--app,#0E0D0C)] text-[var(--ink,#FFFFFF)] p-[var(--s6,24px)] font-sans"
+          className="min-h-dvh w-full flex items-center justify-center bg-[var(--app,#0E0D0C)] text-[var(--ink,#FFFFFF)] p-[var(--s6,24px)] font-sans"
         >
           <div className="max-w-md w-full sq-elev-pop">
             <div

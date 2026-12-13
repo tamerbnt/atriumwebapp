@@ -715,7 +715,7 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
           data-sq="panel"
           dir={isAr ? 'rtl' : 'ltr'}
           style={{ '--sq-stroke': 'var(--hero-line)' } as React.CSSProperties}
-          className="relative w-full bg-[var(--hero)] overflow-hidden flex flex-col max-h-[90vh]"
+          className="relative w-full bg-[var(--hero)] overflow-hidden flex flex-col max-h-[90dvh]"
         >
         
         {/* Ambient Top Glow */}

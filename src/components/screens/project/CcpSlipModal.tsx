@@ -92,7 +92,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           dir={language === 'ar' ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:overflow-visible print:shadow-none"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90dvh] print:max-h-none print:overflow-visible print:shadow-none"
         >
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--atr-pop)] shrink-0 print:hidden">

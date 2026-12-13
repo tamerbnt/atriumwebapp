@@ -309,7 +309,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
           borderRadius: 'var(--r-table, 20px)',
           ['--sq-stroke' as string]: 'var(--sq-stroke-pop)',
         }}
-        className="flex flex-col max-h-[min(72vh,480px)] overflow-hidden text-[var(--ink)] border border-[var(--atr-line)]"
+        className="flex flex-col max-h-[min(72dvh,480px)] overflow-hidden text-[var(--ink)] border border-[var(--atr-line)]"
         onMouseDown={(e) => {
           // Keep focus inside TopBar Seek input while clicking rows/buttons inside dropdown
           e.preventDefault();

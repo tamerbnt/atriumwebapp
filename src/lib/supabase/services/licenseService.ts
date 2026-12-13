@@ -227,7 +227,7 @@ export const licenseService = {
     const client = getSupabaseClient();
     if (!client) return null;
 
-    const rpcFn = client.rpc.bind(client) as (
+    const rpcFn = client.rpc.bind(client) as unknown as (
       fn: string,
       args: Record<string, unknown>
     ) => Promise<{ data: unknown; error: { message: string } | null }>;

@@ -205,7 +205,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-freeze-modal"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -515,7 +515,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-plan-switch-modal"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -707,7 +707,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-session-refund-modal"
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2.5 min-w-0">

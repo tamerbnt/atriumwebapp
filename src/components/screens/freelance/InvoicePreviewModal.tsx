@@ -164,7 +164,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
       {invoice && (
         <div
           dir={isRtl ? 'rtl' : 'ltr'}
-          className="bg-[var(--atr-pop)] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:overflow-visible print:shadow-none print-format-a4"
+          className="bg-[var(--atr-pop)] rounded-[var(--r-panel,28px)] w-full max-h-[92dvh] flex flex-col overflow-hidden printable-document print:max-h-none print:overflow-visible print:shadow-none print-format-a4"
         >
         {/* Modal Top Bar */}
         <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0 no-print print:hidden">

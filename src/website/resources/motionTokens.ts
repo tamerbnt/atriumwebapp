@@ -938,7 +938,7 @@ export const SITE_MOTION_CSS = `
 }
 [data-atrium-site="true"] .md2.dtl {
   width: min(740px, 100%);
-  max-height: min(88vh, 720px);
+  max-height: min(88dvh, 720px);
   padding: 0;
   overflow: hidden;
   text-align: start;

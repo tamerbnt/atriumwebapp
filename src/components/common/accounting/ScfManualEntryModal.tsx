@@ -180,7 +180,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] flex flex-col overflow-hidden"
       >
         {/* Pinned Header */}
         <div className="shrink-0 flex items-center justify-between gap-3 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">

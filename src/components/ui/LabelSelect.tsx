@@ -193,7 +193,12 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   commitSvgPaths.current = () => {
     const svg = svgRef.current;
     if (!svg) return;
-    const rawW = typeof width === 'number' ? width : measuredBoxWRef.current;
+    const rawW =
+      typeof width === 'number'
+        ? measuredBoxWRef.current > 0
+          ? Math.min(width, measuredBoxWRef.current)
+          : width
+        : measuredBoxWRef.current;
     if (rawW <= 0) return;
     const W = Math.max(80, Math.round(rawW));
     const lw = measuredLabWRef.current > 0 ? measuredLabWRef.current : lastGeomRef.current.lw;
@@ -221,7 +226,12 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
     const svg = svgRef.current;
     if (!box || !svg) return;
 
-    const rawW = typeof width === 'number' ? width : box.offsetWidth;
+    const rawW =
+      typeof width === 'number'
+        ? box.offsetWidth > 0
+          ? Math.min(width, box.offsetWidth)
+          : width
+        : box.offsetWidth;
     if (rawW <= 0) return;
     measuredBoxWRef.current = rawW;
     if (lab.current && lab.current.offsetWidth > 0) {
@@ -367,7 +377,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
       data-has-prefix={Boolean(prefix)}
       data-rtl={isRtl ? 'true' : undefined}
       style={{
-        width: typeof width === 'number' ? `${width}px` : width,
+        width: typeof width === 'number' ? `min(100%, ${width}px)` : width,
         '--lbi-scale': String(S),
         '--lbi-lift': `${H / 2}px`,
       } as React.CSSProperties}
@@ -376,7 +386,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
         className="lbi-box"
         style={
           {
-            width: typeof width === 'number' ? `${width}px` : '100%',
+            width: '100%',
             height: H,
             '--lbi-x': `${initialPaths.lx}px`,
           } as React.CSSProperties
@@ -472,7 +482,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
           placement={isRtl ? 'bottom-end' : 'bottom-start'}
           width="anchor"
           focus={showSearch ? null : 'selected'}
-          className="max-h-[min(55vh,340px)]"
+          className="max-h-[min(55dvh,340px)]"
           onRequestClose={handleClose}
         >
           {showSearch && (

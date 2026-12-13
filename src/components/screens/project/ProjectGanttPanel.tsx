@@ -296,7 +296,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
             >
               <div className="min-w-[680px] space-y-2.5">
                 <div className="grid grid-cols-12 gap-3 pb-2 border-b border-[var(--atr-divider)] t-cap font-semibold text-[var(--muted)]">
-                  <div className="col-span-4">{t('pm_depth_gantt_col_task')}</div>
+                  <div className="col-span-4 sticky start-0 z-10 bg-[var(--card)] pe-2">{t('pm_depth_gantt_col_task')}</div>
                   <div className="col-span-2 text-center">{t('pm_depth_gantt_col_dates')}</div>
                   <div className="col-span-5">{t('pm_depth_gantt_col_timeline')}</div>
                   <div className="col-span-1 text-right">{t('pm_depth_gantt_col_progress')}</div>
@@ -312,13 +312,19 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                     <div
                       key={item.id}
                       data-testid={item.id}
-                      className={`grid grid-cols-12 gap-3 items-center py-2 px-2 rounded-[var(--r-ctl-sm,10px)] ${
+                      className={`group grid grid-cols-12 gap-3 items-center py-2 px-2 rounded-[var(--r-ctl-sm,10px)] ${
                         isProject
-                          ? 'bg-[var(--chip)]/80 font-semibold'
+                          ? 'bg-[var(--chip)] font-semibold'
                           : 'hover:bg-[var(--hover)]'
                       }`}
                     >
-                      <div className="col-span-4 min-w-0">
+                      <div
+                        className={`col-span-4 min-w-0 sticky start-0 z-10 pe-2 ${
+                          isProject
+                            ? 'bg-[var(--chip)]'
+                            : 'bg-[var(--card)] group-hover:bg-[var(--hover)]'
+                        }`}
+                      >
                         <div className="flex items-center gap-2">
                           {isProject ? (
                             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>

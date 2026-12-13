@@ -192,7 +192,7 @@ export const FormModal: React.FC<FormModalProps> = ({
       <div
         ref={panelRef}
         className={`md2 relative text-start items-stretch ${open ? 'open' : ''}`}
-        style={{ width: 'min(520px, 100%)', maxHeight: 'min(90vh, 720px)', overflowY: 'auto' }}
+        style={{ width: 'min(520px, 100%)', maxHeight: 'min(90dvh, 720px)', overflowY: 'auto' }}
       >
         <button
           type="button"

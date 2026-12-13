@@ -317,15 +317,15 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     if (!pp || !hold) return;
 
     // 1. Panel + Scrim (only when pp moves or target changes)
-    const pm = computePanelMetrics(pp.x, pp.t);
-    const txQ = Math.round(pm.translateX * 2) / 2;
-    const opQ = Math.round(pm.scrimOpacity * 100) / 100;
-    const vis = pm.visible ? 'visible' : 'hidden';
-    const ptr = pp.t > 0 ? 'auto' : 'none';
+    const panelTravel = panelRef.current?.offsetWidth ? panelRef.current.offsetWidth + 40 : 620;
     const isRtl =
       typeof document !== 'undefined' &&
       (document.documentElement.dir === 'rtl' || document.documentElement.getAttribute('dir') === 'rtl');
-    const signedTx = isRtl ? -txQ : txQ;
+    const pm = computePanelMetrics(pp.x, pp.t, panelTravel, isRtl);
+    const signedTx = Math.round(pm.translateX * 2) / 2;
+    const opQ = Math.round(pm.scrimOpacity * 100) / 100;
+    const vis = pm.visible ? 'visible' : 'hidden';
+    const ptr = pp.t > 0 ? 'auto' : 'none';
     const panelKey = `${vis}|${signedTx}|${opQ}|${ptr}`;
 
     const isPanelMoving = !pp.rest();
@@ -632,7 +632,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
         aria-labelledby="member-drawer-title"
         data-sq="panel"
         data-sq-border="solid"
-        className="pnl pnl-inspector fixed end-[14px] top-[14px] bottom-[14px] w-[560px] max-w-[calc(100vw-28px)] z-[51] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)] flex flex-col overflow-hidden font-sans select-none"
+        className="pnl pnl-inspector fixed end-[14px] top-[14px] bottom-[14px] w-[clamp(420px,42vw,680px)] max-w-[calc(100vw-28px)] z-[51] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)] flex flex-col overflow-hidden font-sans select-none"
       >
         {activeMember && (
           <>

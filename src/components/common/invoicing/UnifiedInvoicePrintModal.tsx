@@ -204,7 +204,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
           dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className={`w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none ${
+          className={`w-full bg-white text-black flex flex-col max-h-[94dvh] overflow-hidden print:max-h-none print:border-none ${
             formatMode === '80mm' ? 'print-format-80mm' : 'print-format-a4'
           }`}
         >

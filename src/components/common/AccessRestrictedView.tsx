@@ -21,7 +21,7 @@ export const AccessRestrictedView: React.FC<AccessRestrictedViewProps> = ({
     <div
       data-testid="access-restricted-view"
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full min-h-[55vh] flex items-center justify-center p-6 animate-in fade-in duration-200"
+      className="w-full min-h-[55dvh] flex items-center justify-center p-6 animate-in fade-in duration-200"
     >
       <div className="max-w-lg w-full rounded-[24px] bg-[var(--card)] border border-[var(--line)] shadow-sm p-8 text-center space-y-5">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/12 text-[var(--atr-danger)] flex items-center justify-center">

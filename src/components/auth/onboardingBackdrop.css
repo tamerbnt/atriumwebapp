@@ -47,10 +47,8 @@
   --ob-title-lh: clamp(38px, min(7.2vw, 7.9dvh), 68px);
 
   position: relative;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
   height: 100dvh;
-  max-height: 100vh;
   max-height: 100dvh;
   overflow: hidden;
   background-color: var(--ob-base);

@@ -252,6 +252,60 @@ html[data-atr-motion='off']::view-transition-new(*) {
   justify-self: start;
 }
 
+/* Fluid Container-Query Adaptation for Collection Stages (768px..3840px) */
+.atr-list-cq {
+  container-type: inline-size;
+}
+.dc {
+  grid-template-columns: 1fr 1fr 1.2fr auto;
+  gap: 24px;
+  padding: 16px 20px;
+}
+
+@container (max-width: 979px) {
+  .th-adherents,
+  .rows .row > .in {
+    grid-template-columns: 20px minmax(140px, 1.3fr) minmax(92px, 0.85fr) minmax(84px, auto) minmax(90px, 0.9fr) minmax(84px, 0.85fr);
+    gap: 10px;
+    padding: 0 128px 0 var(--row-inset, 12px);
+  }
+  [dir="rtl"] .th-adherents,
+  [dir="rtl"] .rows .row > .in {
+    padding: 0 var(--row-inset, 12px) 0 128px;
+  }
+  .dc {
+    gap: 14px;
+    padding: 14px 16px;
+  }
+}
+
+@container (max-width: 739px) {
+  .th-adherents,
+  .rows .row > .in {
+    grid-template-columns: 20px minmax(120px, 1.4fr) minmax(72px, auto) minmax(80px, 0.9fr);
+    gap: 10px;
+    padding: 0 72px 0 var(--row-inset, 12px);
+  }
+  [dir="rtl"] .th-adherents,
+  [dir="rtl"] .rows .row > .in {
+    padding: 0 var(--row-inset, 12px) 0 72px;
+  }
+  .th-adherents > :nth-child(3),
+  .th-adherents > :nth-child(6),
+  .rows:not([data-v="g"]) .c-fm,
+  .rows:not([data-v="g"]) .c-sd {
+    display: none;
+  }
+  .dc {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-rows: auto;
+    align-content: start;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    overflow-y: auto;
+  }
+}
+
 .rb {
   position: absolute;
   top: calc((var(--row-h, 64px) - var(--expand-btn, 40px)) / 2);
@@ -414,6 +468,9 @@ html[data-atr-motion='off']::view-transition-new(*) {
     visibility: visible;
     translate: calc(var(--i) * -40px - 46px) 0;
     scale: 1;
+  }
+  [dir="rtl"] .row[data-expanded="true"] .act {
+    translate: calc(var(--i) * 40px + 46px) 0;
   }
 }
 
@@ -2013,7 +2070,7 @@ div[tabindex],
   display: flex;
   flex-direction: column;
   gap: var(--s3, 12px);
-  width: 272px;
+  width: min(272px, calc(100vw - 32px));
   padding: var(--card-pad, 20px);
   border-radius: var(--nod-r, var(--r-table, 20px));
   background: var(--fill-slab, var(--card));
@@ -2136,7 +2193,8 @@ div[tabindex],
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  width: var(--frame, 260px);
+  width: min(var(--frame, 260px), 100%);
+  max-width: 100%;
   height: var(--frameh, 40px);
   font-family: var(--font-ui);
   contain: layout style;
@@ -2144,7 +2202,8 @@ div[tabindex],
 
 .sek-skin {
   position: relative;
-  width: var(--w);
+  width: min(var(--w), 100%);
+  max-width: 100%;
   height: var(--shut);
   border-radius: var(--sek-r, 9999px);
   background: var(--chip);
@@ -3151,7 +3210,7 @@ div[tabindex],
   box-sizing: border-box;
   width: calc(var(--h) * 8);
   min-width: var(--field-min, 200px);
-  max-height: min(70vh, 480px);
+  max-height: min(70dvh, 480px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--s2, 8px);
@@ -3612,6 +3671,20 @@ div[tabindex],
 [data-list-pod-expanded="true"] [data-list-pod-active="true"] > [data-sq="panel"] > .grid {
   flex: 1 1 auto;
   align-content: start;
+}
+
+[data-list-pod-expanded="true"] .atr-collection-stage-outer,
+[data-list-pod-expanded="true"] .atr-collection-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+[data-list-pod-expanded="true"] .atr-collection-stage {
+  flex: 1 1 auto;
+  min-height: 360px;
+  height: auto !important;
 }
 
 /* ============================================================
@@ -4190,7 +4263,7 @@ div[tabindex],
    ========================================================================== */
 .boutique-caisse-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px 292px;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 27vw, 410px) clamp(248px, 20vw, 310px);
   gap: 16px;
 }
 
@@ -4277,14 +4350,14 @@ div[tabindex],
 
 @media (max-width: 1280px) and (min-width: 1024px) {
   .boutique-caisse-grid {
-    grid-template-columns: minmax(0, 1fr) 340px 264px;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 348px) clamp(240px, 22vw, 272px);
     gap: 14px;
   }
 }
 
 @media (max-width: 1023px) and (min-width: 768px) {
   .boutique-caisse-grid {
-    grid-template-columns: minmax(0, 1fr) 296px 242px;
+    grid-template-columns: minmax(180px, 1fr) clamp(248px, 33vw, 296px) clamp(208px, 27vw, 242px);
     gap: 12px;
   }
 }
@@ -4426,7 +4499,7 @@ div[tabindex],
   direction: ltr;
   width: clamp(500px, 53vw, 760px);
   max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(240px, 0.96fr);
   padding: 0;
@@ -4468,7 +4541,7 @@ div[tabindex],
   padding: clamp(18px, 2.4vh, 26px) clamp(20px, 2.2vw, 28px) clamp(16px, 2vh, 22px);
   min-width: 0;
   min-height: 0;
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
@@ -4713,7 +4786,7 @@ div[tabindex],
 @media (max-width: 1079px) and (min-width: 768px) {
   .atrium-guide-card {
     width: clamp(460px, 60vw, 620px);
-    max-height: min(68vh, 420px);
+    max-height: min(68dvh, 420px);
     grid-template-columns: minmax(0, 1.12fr) minmax(175px, 0.88fr);
     grid-template-rows: auto;
     border-radius: var(--r-card, 20px);
@@ -4722,14 +4795,14 @@ div[tabindex],
   .atrium-guide-content {
     grid-column: 1;
     grid-row: 1;
-    max-height: min(68vh, 420px);
+    max-height: min(68dvh, 420px);
     padding: 16px 20px 18px;
   }
 
   .atrium-guide-art {
     grid-column: 2;
     grid-row: 1;
-    min-height: clamp(210px, 28vh, 300px);
+    min-height: clamp(210px, 28dvh, 300px);
     height: 100%;
     border-left: 1px solid rgba(255, 255, 255, 0.08);
     border-bottom: 0;
@@ -4742,7 +4815,7 @@ div[tabindex],
 
 @media (max-height: 720px) and (min-width: 768px) {
   .atrium-guide-card {
-    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
   }
 
   .atrium-guide-art {
@@ -4750,7 +4823,7 @@ div[tabindex],
   }
 
   .atrium-guide-content {
-    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
     padding: 16px 20px 16px;
   }
 
@@ -4784,7 +4857,7 @@ div[tabindex],
   .atrium-guide-card {
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
-    max-height: min(50vh, 360px);
+    max-height: min(50dvh, 360px);
     grid-template-columns: minmax(0, 1.15fr) minmax(136px, 0.85fr);
     grid-template-rows: auto;
     border-radius: var(--r-card, 16px);
@@ -4793,7 +4866,7 @@ div[tabindex],
   .atrium-guide-content {
     grid-column: 1;
     grid-row: 1;
-    max-height: min(50vh, 360px);
+    max-height: min(50dvh, 360px);
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -4842,9 +4915,9 @@ div[tabindex],
 
 @media (max-width: 499px) {
   .atrium-guide-card {
-    max-height: min(58vh, 410px);
+    max-height: min(58dvh, 410px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) clamp(68px, 11vh, 88px);
+    grid-template-rows: minmax(0, 1fr) clamp(68px, 11dvh, 88px);
   }
 
   .atrium-guide-content {

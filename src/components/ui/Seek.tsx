@@ -212,7 +212,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           containerRefExternal.current = el;
         }
       }}
-      className={`sek ${className}`}
+      className={`sek max-w-full ${className}`}
       data-open={isOpen ? "true" : "false"}
       data-press="false"
       data-busy="false"

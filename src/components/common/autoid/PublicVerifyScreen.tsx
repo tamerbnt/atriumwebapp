@@ -202,7 +202,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
     <div
       data-print-modal="true"
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="min-h-screen w-screen bg-[var(--app)] text-[var(--ink)] flex items-center justify-center p-4 sm:p-8 print:bg-white print:p-0"
+      className="min-h-dvh w-full bg-[var(--app)] text-[var(--ink)] flex items-center justify-center p-4 sm:p-8 print:bg-white print:p-0"
     >
       <div className="w-full max-w-[680px] rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-[0_20px_60px_rgba(23,19,15,0.12)] overflow-hidden print:shadow-none print:border-[var(--line)]">
         {/* Top verification status strip */}

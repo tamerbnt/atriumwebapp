@@ -93,20 +93,28 @@ export function AppShell({
 
     const sbGapRaw = parseFloat(cs.getPropertyValue('--sb-to-content'));
     const sbGap = Number.isFinite(sbGapRaw) && sbGapRaw > 0 ? sbGapRaw : 16;
-    const sideEl = side.current;
-    const measuredSideW = sideEl ? sideEl.offsetWidth : 0;
-    const isExpanded = root.current.hasAttribute('data-expanded');
-    const tokenSideW = parseFloat(
-      cs.getPropertyValue(isExpanded ? '--atr-rail-open' : '--sb-w'),
-    );
-    const sbW = measuredSideW > 0
-      ? measuredSideW
-      : Number.isFinite(tokenSideW) && tokenSideW > 0
-      ? tokenSideW
-      : isExpanded
-      ? 236
-      : 68;
-    b.W = sbW + sbGap;
+    const isOverlayRail =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 1023px)').matches;
+    if (isOverlayRail) {
+      b.W = 0;
+    } else {
+      const sideEl = side.current;
+      const measuredSideW = sideEl ? sideEl.offsetWidth : 0;
+      const isExpanded = root.current.hasAttribute('data-expanded');
+      const tokenSideW = parseFloat(
+        cs.getPropertyValue(isExpanded ? '--atr-rail-open' : '--sb-w'),
+      );
+      const sbW = measuredSideW > 0
+        ? measuredSideW
+        : Number.isFinite(tokenSideW) && tokenSideW > 0
+        ? tokenSideW
+        : isExpanded
+        ? 236
+        : 68;
+      b.W = sbW + sbGap;
+    }
     b.isRtl = cs.direction === 'rtl';
   }, []);
 

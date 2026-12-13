@@ -40,7 +40,7 @@ export const BoutiqueModalFrame: React.FC<{
         dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full max-h-[88vh] rounded-[var(--r-panel,24px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-5 sm:p-6 flex flex-col gap-4 text-[var(--ink)] overflow-hidden select-text print:max-h-none print:overflow-visible print:shadow-none print:p-0 print:bg-white"
+        className="w-full max-h-[88dvh] rounded-[var(--r-panel,24px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-5 sm:p-6 flex flex-col gap-4 text-[var(--ink)] overflow-hidden select-text print:max-h-none print:overflow-visible print:shadow-none print:p-0 print:bg-white"
       >
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
           <h3 className="m-0 text-[16px] font-semibold text-[var(--text-1)] truncate">

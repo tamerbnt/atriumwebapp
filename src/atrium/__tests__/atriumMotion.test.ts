@@ -12,7 +12,8 @@ import { LiquidButtonBody } from '../components/LiquidButton/liquidButtonBody';
 import type { LbEls, LiquidKind } from '../components/LiquidButton/liquidButtonBody';
 import { Sp, setReducedMotionOverride, clamp, TUNES } from '../../components/screens/membership/motion/adherentsMotion';
 import { BinderTabsController, BINDER_PY, BINDER_TOP0 } from '../../components/ui/live/binderPhysics';
-import { ROW_H, ROW_H_COMPACT, ROW_H_DEFAULT, ROW_H_COMFORTABLE, getRowHeightForDensity, ROW_G, ROW_DH, ROW_B, CARD_H, WINDOW_OVERSCAN_PX, computeRowTargets, computeRowVisualGeometry, doesRowOverlapWindow, computePanelMetrics, computeBulkBarMetrics } from '../../components/screens/membership/motion/adherentsMath';
+import { ROW_H, ROW_H_COMPACT, ROW_H_DEFAULT, ROW_H_COMFORTABLE, getRowHeightForDensity, ROW_G, ROW_DH, ROW_B, CARD_H, WINDOW_OVERSCAN_PX, getGridColumnCount, computeRowTargets, computeRowVisualGeometry, doesRowOverlapWindow, computePanelMetrics, computeBulkBarMetrics } from '../../components/screens/membership/motion/adherentsMath';
+import { findWindowRange } from '../../components/ui/kinetic/useKineticCollectionLayout';
 import { computeMemberModalMetrics, computeModalTransformOrigin } from '../../components/modals/memberModalMotion';
 import { SidebarBody, BarBody, SidebarHoverBody, SidebarActiveBody, SIDEBAR_SPRING_K, SIDEBAR_SPRING_Z, SHELL_SPRING_K, SHELL_SPRING_Z } from '../components/Shell/shellBodies';
 import { ToggleBody } from '../components/Toggle/toggleBody';
@@ -1414,6 +1415,53 @@ describe('useKineticRowLayout math & physics', () => {
       800
     );
     expect(origin).toBe('-180px -104px');
+  });
+
+  it('scales grid columns across 768px..3840px breakpoints, parameterizes windowing, and supports custom RTL panel widths', () => {
+    expect(getGridColumnCount(720)).toBe(2);
+    expect(getGridColumnCount(780)).toBe(3);
+    expect(getGridColumnCount(1200)).toBe(3);
+    expect(getGridColumnCount(1216)).toBe(3);
+    expect(getGridColumnCount(1550)).toBe(4);
+    expect(getGridColumnCount(2100)).toBe(5);
+
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const emptyExp = new Set<string>();
+
+    const twoCol = computeRowTargets(ids, emptyExp, 720, 'grid');
+    expect(twoCol.totalHeight).toBe(3 * (CARD_H + ROW_G));
+    expect(twoCol.targets.get('c')?.y).toBe(CARD_H + ROW_G);
+
+    const fourCol = computeRowTargets(ids, emptyExp, 1680, 'grid');
+    expect(fourCol.totalHeight).toBe(2 * (CARD_H + ROW_G));
+    expect(fourCol.targets.get('d')?.y).toBe(0);
+    expect(fourCol.targets.get('e')?.x).toBe(0);
+    expect(fourCol.targets.get('e')?.y).toBe(CARD_H + ROW_G);
+
+    const fiveCol = computeRowTargets(ids, emptyExp, 2240, 'grid');
+    expect(fiveCol.totalHeight).toBe(2 * (CARD_H + ROW_G));
+    expect(fiveCol.targets.get('e')?.y).toBe(0);
+    expect(fiveCol.targets.get('f')?.y).toBe(CARD_H + ROW_G);
+
+    const [start5, end5] = findWindowRange(
+      ids,
+      (x) => x,
+      fiveCol.targets,
+      'grid',
+      0,
+      CARD_H + 10,
+      5
+    );
+    expect(start5).toBe(0);
+    expect(end5).toBe(6);
+
+    const rtlClosed = computePanelMetrics(0, 0, 720, true);
+    expect(rtlClosed.visible).toBe(false);
+    expect(rtlClosed.translateX).toBe(-720);
+
+    const rtlOpen = computePanelMetrics(100, 100, 720, true);
+    expect(rtlOpen.visible).toBe(true);
+    expect(rtlOpen.translateX).toBe(0);
   });
 });
 });

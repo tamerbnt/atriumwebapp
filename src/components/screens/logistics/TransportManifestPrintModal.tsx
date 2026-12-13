@@ -133,7 +133,7 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 			ariaLabel={isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 		>
 			{manifest && (
-				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] flex flex-col overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
+				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] flex flex-col overflow-hidden print:p-0 print:shadow-none print:max-h-none print:overflow-visible print-format-a4">
 					<div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 print:hidden">
 						<div className="flex items-center gap-2 min-w-0">
 							<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>

@@ -157,7 +157,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
             '--sq-stroke': 'rgba(251, 248, 245, 0.12)',
           } as React.CSSProperties
         }
-        className="relative w-full max-h-[90vh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="relative w-full max-h-[90dvh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
       >
         {/* Top-corner close control (>= 40px touch target) */}
         <button
@@ -170,7 +170,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
           <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
-        <div className="max-h-[90vh] overflow-y-auto overflow-x-hidden flex flex-col">
+        <div className="max-h-[90dvh] overflow-y-auto overflow-x-hidden flex flex-col">
           {networkMode === 'force_skeleton' ? (
             <div className="p-8 relative z-10 flex flex-col items-center gap-5 animate-pulse">
               <div className="w-full h-[220px] rounded-[16px] bg-white/5" />

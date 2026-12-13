@@ -131,6 +131,16 @@ describe('Sidebar 1B Layout, Contextual Groups, Live Badges & Bottom Switcher', 
     expect(html).toContain('>CLUB<');
     expect(html).not.toContain('SYSTÈME');
   });
+
+  it('keeps desktop Arabic RTL sidebar on-screen without unscoped rtl:translate-x-full overriding lg:translate-x-0', () => {
+    setLanguageAction('ar');
+    const html = renderToStaticMarkup(<Sidebar open={false} onOpenChange={() => {}} />);
+
+    expect(html).toContain('lg:translate-x-0');
+    expect(html).toContain('lg:rtl:translate-x-0');
+    expect(html).toContain('max-lg:rtl:translate-x-full');
+    expect(html).not.toMatch(/(?:^|[\s"])rtl:translate-x-full/);
+  });
 });
 });
 // --- Source: focusMode.test.tsx ---
@@ -199,6 +209,47 @@ describe('Focus Mode State, Shell Contract & Localization', () => {
     expect(css).toContain(".root[data-focus='true'][data-settled] .side");
     expect(css).toContain(".root[data-focus='true'][data-settled] .bar");
     expect(css).toContain(".root[data-focus='true'] .mainFrame");
+  });
+
+  it('collapses sidebar column below 1024px without horizontal card shift in BarBody Focus Mode', async () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/atrium/components/Shell/AppShell.module.css'),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /@media\s*\(max-width:\s*1023px\)\s*\{\s*\.root\s*\{[^}]*grid-template-columns:\s*0px\s+minmax\(0,\s*1fr\);[^}]*column-gap:\s*0;/,
+    );
+
+    const shellSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/atrium/components/Shell/AppShell.tsx'),
+      'utf8',
+    );
+    expect(shellSrc).toContain("window.matchMedia('(max-width: 1023px)').matches");
+    expect(shellSrc).toContain('b.W = 0');
+
+    const { BarBody } = await import('../components/Shell/shellBodies');
+    const makeEl = () =>
+      ({
+        style: { transform: '', opacity: '' },
+        setAttribute: () => {},
+        removeAttribute: () => {},
+        isConnected: true,
+      }) as unknown as HTMLElement;
+
+    const barEl = makeEl();
+    const mainEl = makeEl();
+    const rootEl = makeEl();
+    const sideEl = makeEl();
+    const body = new BarBody(barEl, mainEl, rootEl, false, false, sideEl);
+    body.H = 72;
+    body.W = 0;
+
+    // Entering Focus Mode at <1024px collapses topbar vertically without shifting mainFrame horizontally
+    body.setShellState(true, true);
+    body.render();
+    expect(mainEl.style.transform).toBe('translate3d(0,72px,0)');
+    expect(sideEl.style.transform).toBe('translate3d(0px,0,0)');
+    body.dispose();
   });
 
   it('keeps sidebar z-index above document-body edge-nav FABs and suppresses occluded edge buttons during sidebar overlay', () => {

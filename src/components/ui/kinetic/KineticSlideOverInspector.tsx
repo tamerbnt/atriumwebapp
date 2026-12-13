@@ -155,7 +155,11 @@ function KineticSlideOverInspectorInner<T>({
     const hold = holdRef.current;
     if (!pp || !hold) return;
 
-    const pm = computePanelMetrics(pp.x, pp.t);
+    const panelTravel = panelRef.current?.offsetWidth ? panelRef.current.offsetWidth + 40 : 620;
+    const isRtl =
+      typeof document !== 'undefined' &&
+      (document.documentElement.dir === 'rtl' || document.documentElement.getAttribute('dir') === 'rtl');
+    const pm = computePanelMetrics(pp.x, pp.t, panelTravel, isRtl);
     const txQ = Math.round(pm.translateX * 2) / 2;
     const opQ = Math.round(pm.scrimOpacity * 100) / 100;
     const vis = pm.visible ? 'visible' : 'hidden';
@@ -379,7 +383,7 @@ function KineticSlideOverInspectorInner<T>({
         aria-modal="true"
         aria-hidden={!isOpen}
         aria-labelledby="kinetic-pnl-title"
-        className="pnl fixed right-3 rtl:right-auto rtl:left-3 top-3 bottom-3 w-[560px] max-w-[calc(100vw-24px)] z-[61] sq-elev-pop flex flex-col"
+        className="pnl fixed right-3 rtl:right-auto rtl:left-3 top-3 bottom-3 w-[clamp(420px,42vw,680px)] max-w-[calc(100vw-24px)] z-[61] sq-elev-pop flex flex-col"
         style={{
           visibility: 'hidden',
           transform: 'translate3d(620px, 0, 0)',

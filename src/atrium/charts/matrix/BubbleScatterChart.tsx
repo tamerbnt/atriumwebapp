@@ -223,7 +223,7 @@ export const BubbleScatterChart: React.FC<BubbleScatterChartProps> = React.memo(
         <div className="relative" onPointerLeave={() => setActiveId(null)}>
           <svg
             viewBox={`0 0 ${geom.W} ${geom.H}`}
-            className="w-full h-52 overflow-visible select-none"
+            className="w-full h-[clamp(188px,26cqw,260px)] overflow-visible select-none"
             role="img"
             aria-label={ariaSummary}
           >

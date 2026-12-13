@@ -1091,7 +1091,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
             data-sq="panel"
             data-sq-border="solid"
             dir={isAr ? 'rtl' : 'ltr'}
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">

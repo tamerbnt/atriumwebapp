@@ -196,7 +196,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
         dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden"
+        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90dvh] overflow-hidden"
       >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)]">

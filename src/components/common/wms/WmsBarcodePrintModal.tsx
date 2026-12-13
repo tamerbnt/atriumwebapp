@@ -173,7 +173,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
           dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className={`w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:border-none print:bg-white print:text-black ${printFormatClass}`}
+          className={`w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[90dvh] overflow-hidden print:max-h-none print:border-none print:bg-white print:text-black ${printFormatClass}`}
         >
           <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
             <div className="flex items-center gap-2 min-w-0">

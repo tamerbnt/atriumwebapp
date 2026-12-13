@@ -613,8 +613,8 @@ export const VenueTimelineView: React.FC = () => {
           className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] sq-elev-card overflow-x-auto"
         >
           <div className="min-w-[920px]">
-            <div className="flex border-b border-[var(--atr-divider)] bg-[var(--pod)] sticky top-0 z-10 t-cap tabular-nums text-[var(--muted)]">
-              <div className="w-56 sm:w-64 p-3 font-semibold text-[var(--atr-ink-2)] border-r border-[var(--atr-divider)] shrink-0">
+            <div className="flex border-b border-[var(--atr-divider)] bg-[var(--pod)] sticky top-0 z-20 t-cap tabular-nums text-[var(--muted)]">
+              <div className="sticky start-0 z-30 bg-[var(--pod)] w-52 sm:w-60 p-3 font-semibold text-[var(--atr-ink-2)] border-e border-[var(--atr-divider)] shrink-0">
                 {t('venue_space_asset_header', language, { count: filteredUnits.length })}
               </div>
               <div className="flex-1 grid grid-cols-16 divide-x divide-[var(--atr-divider)]">
@@ -644,7 +644,7 @@ export const VenueTimelineView: React.FC = () => {
                       key={unit.id}
                       className="flex min-h-[76px] relative group hover:bg-[var(--hover)] transition-colors"
                     >
-                      <div className="w-56 sm:w-64 p-3 border-r border-[var(--atr-divider)] shrink-0 flex flex-col justify-center">
+                      <div className="sticky start-0 z-10 bg-[var(--card)] group-hover:bg-[var(--hover)] w-52 sm:w-60 p-3 border-e border-[var(--atr-divider)] shrink-0 flex flex-col justify-center transition-colors">
                         <div className="flex items-center gap-2">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -1302,7 +1302,7 @@ export const VenueTimelineView: React.FC = () => {
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
         >
           <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
             <h3 className="font-semibold t-card text-[var(--ink)] text-start">
@@ -1394,7 +1394,7 @@ export const VenueTimelineView: React.FC = () => {
               data-sq="panel"
               data-sq-border="solid"
               dir={isAr ? 'rtl' : 'ltr'}
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
             >
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
                 <h3 className="font-semibold t-card text-[var(--ink)] text-start">

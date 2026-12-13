@@ -162,7 +162,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 			ariaLabel={docTitleFr || "Document Commercial"}
 		>
 			{doc && (
-				<div dir={language === 'ar' ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible print:border-none print:rounded-none print:shadow-none print-format-a4">
+				<div dir={language === 'ar' ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden print:max-h-none print:overflow-visible print:border-none print:rounded-none print:shadow-none print-format-a4">
 <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-white/[0.10] bg-stone-900 text-white shrink-0 print:hidden">
 <div className="flex items-center gap-2 min-w-0">
 <span className="tabular-nums t-cap px-2 py-1 rounded-[var(--r-check,6px)] bg-white/10 text-white shrink-0">{doc.docNumber}</span>

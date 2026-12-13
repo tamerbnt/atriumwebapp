@@ -1094,7 +1094,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               <div className="overflow-x-auto">
                 <div className="min-w-[760px]">
                   <div className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] border-b border-[var(--atr-divider)] bg-[var(--panel)]">
-                    <div className="p-4 text-center t-small font-semibold text-[var(--muted)] border-r border-[var(--atr-divider)] flex items-center justify-center">
+                    <div className="sticky start-0 z-20 bg-[var(--panel)] p-4 text-center t-small font-semibold text-[var(--muted)] border-e border-[var(--atr-divider)] flex items-center justify-center">
                       <Clock size={20} strokeWidth={1.8} aria-hidden="true" className="mr-1" />
                       {t('salon_timeline', language)}
                     </div>
@@ -1136,7 +1136,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                         key={time}
                         className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] min-h-[68px]"
                       >
-                        <div className="p-3 t-small tabular-nums font-semibold text-[var(--muted)] text-center border-r border-[var(--atr-divider)] pt-3">
+                        <div className="sticky start-0 z-10 bg-[var(--card)] p-3 t-small tabular-nums font-semibold text-[var(--muted)] text-center border-e border-[var(--atr-divider)] pt-3">
                           {time}
                         </div>
                         {salonStylists.map((stylist, index) => {
@@ -1593,7 +1593,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                 data-sq="panel"
                 data-sq-border="solid"
                 dir={isAr ? 'rtl' : 'ltr'}
-                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
               >
                 <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
                   <h3 className="t-card font-semibold text-[var(--ink)] text-start">
@@ -1724,7 +1724,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               data-sq="panel"
               data-sq-border="solid"
               dir={isAr ? 'rtl' : 'ltr'}
-              className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+              className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
             >
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
                 <h3 className="t-card font-semibold text-[var(--ink)] text-start">

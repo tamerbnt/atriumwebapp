@@ -189,7 +189,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full max-w-[580px] max-h-[90vh] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[580px] max-h-[90dvh] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Pinned Header */}
         <div className="shrink-0 flex items-center justify-between gap-3 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">

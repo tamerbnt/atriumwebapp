@@ -277,7 +277,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90dvh] overflow-hidden"
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <h2 className="t-card font-semibold text-[var(--ink)]">{L('Record Operator Piece Earnings', 'Enregistrer Prime à la Pièce', 'تسجيل مكافأة قطعة')}</h2>

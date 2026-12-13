@@ -188,12 +188,12 @@
   --top-gap: var(--s2);
   --top-ctl-h: 40px;
   --top-to-container: 16px;
-  --container-pad: 24px;
+  --container-pad: clamp(16px, 1.67vw, 28px);
   --section-gap: var(--s7);
   --ph-tile: 48px;
   --ph-gap: var(--s4);
   --ph-sub-gap: var(--s1);
-  --ph-mb: 24px;
+  --ph-mb: clamp(16px, 1.67vw, 28px);
 
   /* Atrium shell aliases mapped strictly to scale tokens */
   --atr-r-card: var(--r-app);
@@ -301,9 +301,9 @@
   --sw-transition-ms: 180ms;
 
   /* 7) Modals, Drawers, Popovers */
-  --modal-pad: var(--s6);
+  --modal-pad: clamp(16px, 1.67vw, 28px);
   --modal-gap: var(--s5);
-  --drawer-pad: var(--s6);
+  --drawer-pad: clamp(16px, 1.67vw, 28px);
   --drawer-section-gap: var(--s6);
   --pop-pad-y: var(--s3);
   --pop-pad-x: var(--s4);
@@ -336,10 +336,10 @@
   --atr-font-ui: var(--font-ui);
   --atr-font-brand: var(--font-display);
 
-  --t-hero: 400 72px/72px var(--font-display);
-  --t-kpi: 400 56px/56px var(--font-display);
-  --t-kpi-m: 400 40px/40px var(--font-display);
-  --t-page: 700 44px/48px var(--font-display);
+  --t-hero: 400 clamp(52px, 5vw, 76px)/1 var(--font-display);
+  --t-kpi: 400 clamp(42px, 3.89vw, 60px)/1 var(--font-display);
+  --t-kpi-m: 400 clamp(32px, 2.78vw, 44px)/1 var(--font-display);
+  --t-page: 700 clamp(34px, 3.056vw, 48px)/1.091 var(--font-display);
   --t-dialog: 600 20px/24px var(--font-ui);
   --t-pod: 600 17px/22px var(--font-ui);
   --t-card: 600 15px/20px var(--font-ui);

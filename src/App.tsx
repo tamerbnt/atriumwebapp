@@ -761,7 +761,7 @@ export default function App() {
       const isNarrow = typeof window !== 'undefined' && window.innerWidth < 1024;
       if (guideWantsMobileDrawer && isNarrow && !isFocusMode) {
         setIsMobileSidebarOpen(true);
-      } else if (prevGuideWantsDrawerRef.current && (!guideWantsMobileDrawer || !isNarrow)) {
+      } else if (!isNarrow || (prevGuideWantsDrawerRef.current && !guideWantsMobileDrawer)) {
         setIsMobileSidebarOpen(false);
       }
     };
@@ -2577,7 +2577,7 @@ export default function App() {
       )}
 
       {showPowerOnboarding || isOnboardingOpen ? (
-        <React.Suspense fallback={<div className="min-h-screen w-screen bg-[#121110]" />}>
+        <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#121110]" />}>
           <PowerOnboardingScreen
             onComplete={handleCompleteOrSkipOnboarding}
             onSkipToDashboard={handleCompleteOrSkipOnboarding}
@@ -2586,13 +2586,13 @@ export default function App() {
           />
         </React.Suspense>
       ) : !isAuthenticated ? (
-        <div className="min-h-screen w-screen bg-[#121110]">
+        <div className="min-h-dvh w-full bg-[#121110]">
           <React.Suspense fallback={<ScreenSuspenseFallback />}>
             <LoginScreen onStartOnboarding={openOnboarding} />
           </React.Suspense>
         </div>
       ) : (
-        <div className="h-screen w-screen overflow-hidden bg-[var(--color-window-bg)]">
+        <div className="h-dvh w-full overflow-hidden bg-[var(--color-window-bg)]">
           <AppShell
             autoHide={isTopBarAutoHide}
             barHidden={isTopBarCollapsed}
@@ -2658,7 +2658,7 @@ export default function App() {
               data-list-pod-expanded={
                 isFocusEligibleScreen && isListPodExpanded ? 'true' : 'false'
               }
-              className="relative w-full min-h-full flex flex-col p-[var(--container-pad)]"
+              className="relative w-full max-w-[1840px] mx-auto min-h-full flex flex-col p-[var(--container-pad)]"
             >
               <ScreenFocusProvider eligible={isFocusEligibleScreen}>
                 {isRouteAllowed &&

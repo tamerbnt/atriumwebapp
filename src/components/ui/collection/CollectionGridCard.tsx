@@ -137,10 +137,10 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       }}
       className="relative flex flex-col pt-12 pr-11 pb-4 pl-3 select-none"
     >
-      {/* 260px Fixed Width Card */}
+      {/* Fluid Grid Card */}
       <div
         onClick={onCardClick}
-        className={`relative w-[260px] p-6 sq-elev-card sq-elev-card-hover flex flex-col items-center justify-center text-center cursor-pointer ${
+        className={`relative w-full max-w-[320px] p-6 sq-elev-card sq-elev-card-hover flex flex-col items-center justify-center text-center cursor-pointer ${
           isSelected ? 'text-[var(--on-pri)]' : ''
         }`}
       >

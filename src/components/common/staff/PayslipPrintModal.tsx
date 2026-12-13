@@ -188,7 +188,7 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
           data-sq="panel"
           data-sq-border="solid"
           style={{ '--sq-stroke': 'var(--sq-stroke-pop)' } as React.CSSProperties}
-          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible flex flex-col relative print:p-0 print:bg-white print:shadow-none"
+          className="bg-[var(--atr-pop)] w-full max-h-[92dvh] overflow-hidden print:max-h-none print:overflow-visible flex flex-col relative print:p-0 print:bg-white print:shadow-none"
         >
           {/* Sticky Header Bar (hidden on print) */}
           <div className="flex items-center justify-between px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)] print:hidden gap-2 shrink-0">

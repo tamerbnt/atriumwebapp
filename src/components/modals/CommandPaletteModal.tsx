@@ -242,7 +242,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
-        className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[80vh]"
+        className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[80dvh]"
       >
         {/* Kinetic Search Input Bar */}
         <div

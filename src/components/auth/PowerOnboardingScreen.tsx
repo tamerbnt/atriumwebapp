@@ -1450,8 +1450,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
       {/* Main Responsive Workstation Canvas */}
-      <main className="relative z-10 w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] py-[clamp(8px,1.5dvh,20px)] flex-1 min-h-0 flex flex-col justify-center items-center overflow-hidden">
-        <div className="relative w-full h-full max-h-[860px] flex-1 min-h-0">
+      <main className="relative z-10 w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] py-[clamp(8px,1.5dvh,20px)] flex-1 min-h-0 flex flex-col items-center overflow-y-auto">
+        <div className="relative w-full min-h-0 max-h-[860px] flex-1 my-auto flex flex-col">
           {isAuthStage ? (
             /* =============================================================== */
             /* LOGIN STAGE: SPLIT LAYOUT (SHOWCASE LEFT + AUTHENTICATION RIGHT)*/
@@ -1482,7 +1482,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   : { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
               }
               style={{ willChange: 'transform, opacity' }}
-              className="absolute inset-0 w-full h-full flex flex-col justify-center lg:grid lg:grid-cols-[minmax(360px,1.05fr)_minmax(56px,0.28fr)_minmax(430px,1fr)] items-stretch"
+              className="w-full min-h-full flex-1 flex flex-col justify-center lg:grid lg:grid-cols-[minmax(360px,1.05fr)_minmax(56px,0.28fr)_minmax(430px,1fr)] items-stretch"
             >
               {/* Left Column: Visual Showcase Card (Login only) */}
               <div className="hidden lg:flex h-full min-h-0 flex-col">
@@ -1649,7 +1649,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   : { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
               }
               style={{ willChange: 'transform, opacity' }}
-              className={`absolute inset-0 m-auto w-full ${flowMaxWidthClass} h-full flex flex-col justify-between py-[clamp(6px,1.4dvh,16px)]`}
+              className={`mx-auto w-full ${flowMaxWidthClass} min-h-full flex-1 flex flex-col justify-between py-[clamp(6px,1.4dvh,16px)]`}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -2709,7 +2709,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           dir={isAr ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="w-full max-h-[92vh] rounded-[var(--r-panel,28px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col overflow-hidden"
+          className="w-full max-h-[92dvh] rounded-[var(--r-panel,28px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col overflow-hidden"
         >
             {/* Header */}
             <div className="shrink-0 flex items-center justify-between px-[var(--modal-pad,24px)] pt-[var(--modal-pad,24px)] pb-[var(--s3,12px)] border-b border-[var(--hero-line)]">

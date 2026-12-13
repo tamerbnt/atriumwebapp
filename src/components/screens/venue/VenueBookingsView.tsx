@@ -1472,7 +1472,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               data-sq="panel"
               data-sq-border="solid"
               dir={isAr ? 'rtl' : 'ltr'}
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
             >
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex justify-between items-center shrink-0 print:hidden">
                 <div>
@@ -1722,7 +1722,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               data-sq="panel"
               data-sq-border="solid"
               dir={isAr ? 'rtl' : 'ltr'}
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
             >
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
                 <h3 className="font-semibold t-card text-[var(--ink)] text-start">
@@ -1860,7 +1860,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               data-sq="panel"
               data-sq-border="solid"
               dir={isAr ? 'rtl' : 'ltr'}
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
             >
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
                 <h3 className="font-semibold t-card text-[var(--ink)] text-start">
@@ -1971,7 +1971,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             data-sq="panel"
             data-sq-border="solid"
             dir={isAr ? 'rtl' : 'ltr'}
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
               <h3 className="font-semibold t-card text-[var(--ink)] text-start">

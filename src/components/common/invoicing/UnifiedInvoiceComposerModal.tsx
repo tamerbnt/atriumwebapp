@@ -405,7 +405,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92dvh] overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] shrink-0 bg-[var(--atr-pop)]">
           <div className="flex items-center gap-3 min-w-0">

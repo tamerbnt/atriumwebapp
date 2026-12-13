@@ -119,7 +119,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	};
 	return (
 <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
-<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90dvh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
 <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[var(--atr-divider)] px-6 py-4 print:hidden">
 <div className="flex items-center gap-2.5 min-w-0">
 <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-blue-500/15 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Cloud size={20} strokeWidth={1.8} aria-hidden="true" /></div>

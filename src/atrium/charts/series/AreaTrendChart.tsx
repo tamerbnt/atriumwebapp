@@ -414,7 +414,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
           <svg
             ref={svgRef}
             viewBox={`0 0 ${geom.W} ${geom.H}`}
-            className="w-full h-48 overflow-visible ax-plot-focus cursor-crosshair select-none touch-pan-y"
+            className="w-full h-[clamp(176px,24cqw,240px)] overflow-visible ax-plot-focus cursor-crosshair select-none touch-pan-y"
             tabIndex={0}
             role="img"
             aria-label={ariaSummary}

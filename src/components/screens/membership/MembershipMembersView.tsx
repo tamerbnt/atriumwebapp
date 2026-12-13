@@ -1926,7 +1926,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           data-sq="panel"
           data-sq-border="solid"
           data-testid="members-autorenew-modal"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[88vh] flex flex-col overflow-hidden"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[88dvh] flex flex-col overflow-hidden"
         >
           <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -2079,7 +2079,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               dir={language === 'ar' ? 'rtl' : 'ltr'}
               data-sq="panel"
               data-sq-border="solid"
-              className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)] max-h-[90vh] flex flex-col overflow-hidden"
+              className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)] max-h-[90dvh] flex flex-col overflow-hidden"
             >
               <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <h3 className="t-card font-semibold">

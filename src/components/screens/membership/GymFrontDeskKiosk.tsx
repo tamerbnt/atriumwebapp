@@ -1191,7 +1191,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92dvh] flex flex-col overflow-hidden"
         >
               <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -1356,7 +1356,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
             dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="printable-document print-format-80mm bg-[var(--atr-pop)] print:bg-white print:text-black [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
+            className="printable-document print-format-80mm bg-[var(--atr-pop)] print:bg-white print:text-black [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92dvh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
           >
             <div className="min-h-0 flex-1 overflow-y-auto p-6 text-center print:overflow-visible print:p-0">
               <div
@@ -1480,7 +1480,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
         >
           <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">

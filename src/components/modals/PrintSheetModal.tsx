@@ -209,7 +209,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
         aria-modal="true"
         aria-label={title}
       >
-        <div className={`w-full ${widthClass} ${printFormatClass} max-h-[90vh] flex flex-col rounded-2xl bg-[var(--atr-pop)] border border-[var(--line)] shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white`}>
+        <div className={`w-full ${widthClass} ${printFormatClass} max-h-[90dvh] flex flex-col rounded-2xl bg-[var(--atr-pop)] border border-[var(--line)] shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white`}>
           {/* Header bar (hidden on print) */}
           <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--line)] print:hidden">
             <div className="min-w-0">

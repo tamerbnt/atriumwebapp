@@ -1363,10 +1363,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
       {/* Kinetic Spring-Driven Sidebar from Atrium UI */}
       <div
         className={
-          "h-full w-[var(--atr-rail-open,236px)] lg:w-auto select-none shrink-0 z-40 fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 transition-transform lg:static lg:translate-x-0 " +
+          "h-full w-[var(--atr-rail-open,236px)] lg:w-auto select-none shrink-0 z-40 max-lg:fixed max-lg:inset-y-0 max-lg:start-0 transition-transform lg:static lg:translate-x-0 lg:rtl:translate-x-0 " +
           (isOpenMobile && !isFocusMode
-            ? "translate-x-0 shadow-2xl"
-            : "-translate-x-full rtl:translate-x-full lg:translate-x-0") +
+            ? "max-lg:translate-x-0 max-lg:shadow-2xl"
+            : "max-lg:-translate-x-full max-lg:rtl:translate-x-full") +
           (isFocusMode ? " pointer-events-none" : "")
         }
       >
@@ -1379,7 +1379,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           open={openProp}
           onOpenChange={onOpenChangeProp}
           expandOn="hover"
-          holdOpen={clientMenuOpen || guideWantsSidebarOpen}
+          holdOpen={clientMenuOpen || guideWantsSidebarOpen || (isOpenMobile && !isFocusMode)}
           brand={brandConfig}
           footer={footerContent}
         />
@@ -1391,7 +1391,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
         onRequestClose={() => setClientMenuOpen(false)}
         placement="top-start"
         width={324}
-        className="!border !border-solid !border-[var(--line)] !shadow-[var(--atr-shadow-pop)] max-h-[75vh] overflow-y-auto"
+        className="!border !border-solid !border-[var(--line)] !shadow-[var(--atr-shadow-pop)] max-h-[75dvh] overflow-y-auto"
         aria-label={
           language === 'ar'
             ? 'المنشآت والفروع'

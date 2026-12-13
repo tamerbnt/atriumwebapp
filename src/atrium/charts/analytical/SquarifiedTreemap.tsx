@@ -189,7 +189,7 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
         }
       >
         <div
-          className="ax-tmw relative w-full h-[200px] rounded-[var(--r-card,16px)] overflow-hidden select-none"
+          className="ax-tmw relative w-full h-[clamp(184px,24cqw,248px)] rounded-[var(--r-card,16px)] overflow-hidden select-none"
           role="list"
           aria-label={ariaSummary}
           onPointerLeave={() => setActiveId(null)}

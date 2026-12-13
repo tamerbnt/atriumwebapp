@@ -811,7 +811,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className={`bg-[var(--atr-pop)] text-[var(--ink)] w-full flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:border-none ${printFormatClass}`}
+        className={`bg-[var(--atr-pop)] text-[var(--ink)] w-full flex flex-col max-h-[92dvh] overflow-hidden print:max-h-none print:border-none ${printFormatClass}`}
       >
         {/* Top Studio Bar */}
         <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0 print:hidden">

@@ -64,12 +64,12 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
       zIndexClass="z-[9999]"
       ariaLabel={dialogTitle}
       scrimClassName="bg-black/45 dark:bg-black/70 p-4 sm:p-6"
-      dialogClassName="max-h-[85vh] flex flex-col"
+      dialogClassName="max-h-[85dvh] flex flex-col"
     >
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full max-h-[85vh] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] text-[var(--ink)] overflow-hidden select-text"
+        className="relative w-full max-h-[85dvh] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] text-[var(--ink)] overflow-hidden select-text"
       >
         <div className="flex items-center justify-between pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0">
           <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
@@ -108,7 +108,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
           </div>
         </div>
 
-        <div className="flex flex-col gap-[var(--s4,16px)] overflow-y-auto pe-[var(--s1,4px)] max-h-[58vh]">
+        <div className="flex flex-col gap-[var(--s4,16px)] overflow-y-auto pe-[var(--s1,4px)] max-h-[58dvh]">
           {sections.map((section) => {
             const resetVal = section.resetValue ?? 'All';
             const resetText =

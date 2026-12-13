@@ -186,7 +186,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         dir={isAr ? 'rtl' : 'ltr'}
-        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90dvh] overflow-hidden"
       >
         <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-3 min-w-0">

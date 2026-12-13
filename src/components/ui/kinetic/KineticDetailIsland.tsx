@@ -45,9 +45,6 @@ const DC_CONTROLLED_BASE_STYLE: React.CSSProperties = {
   display: 'none',
   top: `${ROW_H + ROW_G}px`,
   height: `${ROW_DH}px`,
-  gridTemplateColumns: '1fr 1fr 1.2fr auto',
-  gap: '24px',
-  padding: '16px 20px',
 };
 
 export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.memo(({
@@ -117,9 +114,6 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
                 height: `${ROW_DH}px`,
                 opacity,
                 pointerEvents: isInteractive ? 'auto' : 'none',
-                gridTemplateColumns: '1fr 1fr 1.2fr auto',
-                gap: '24px',
-                padding: '16px 20px',
               }
         }
         aria-hidden={dcRef ? true : !isInteractive}

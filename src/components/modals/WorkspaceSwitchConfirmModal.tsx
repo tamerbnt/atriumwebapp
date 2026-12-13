@@ -180,7 +180,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
             '--sq-stroke': 'rgba(251, 248, 245, 0.12)',
           } as React.CSSProperties
         }
-        className="relative w-full max-h-[90vh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="relative w-full max-h-[90dvh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
       >
         <button
           type="button"
@@ -192,7 +192,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
           <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
-        <div className="max-h-[90vh] overflow-y-auto overflow-x-hidden flex flex-col">
+        <div className="max-h-[90dvh] overflow-y-auto overflow-x-hidden flex flex-col">
           {/* Category-native V7 radiating halo illustration */}
           <V7ModalHaloArtwork
             category={targetCategory}

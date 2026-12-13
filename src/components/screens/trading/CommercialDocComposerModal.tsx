@@ -575,7 +575,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			scrimClassName="bg-black/60"
 			ariaLabel={isEditDisplay ? t("trading_composer_edit_title") : t("trading_composer_title")}
 		>
-			<div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+			<div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden">
 <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>
@@ -769,17 +769,17 @@ options={[
 </button>
 </div>
 <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
-<table className="w-full text-start t-cap">
+<table className="w-full min-w-[660px] text-start t-cap">
 <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
 <tr>
-<th className="py-2 px-3 w-[260px]">Article / Service</th>
-<th className="py-2 px-2 w-[80px]">Unité</th>
-<th className="py-2 px-2 w-[70px] text-end">Qté</th>
-<th className="py-2 px-2 w-[110px] text-end">P.U. HT (DA)</th>
-<th className="py-2 px-2 w-[70px] text-end">TVA %</th>
-<th className="py-2 px-2 w-[70px] text-end">Remise %</th>
-<th className="py-2 px-3 w-[110px] text-end">Total HT</th>
-<th className="py-2 px-2 w-[40px] text-center" />
+<th className="py-2 px-3 w-[32%]">Article / Service</th>
+<th className="py-2 px-2 w-[10%]">Unité</th>
+<th className="py-2 px-2 w-[8%] text-end">Qté</th>
+<th className="py-2 px-2 w-[14%] text-end">P.U. HT (DA)</th>
+<th className="py-2 px-2 w-[9%] text-end">TVA %</th>
+<th className="py-2 px-2 w-[9%] text-end">Remise %</th>
+<th className="py-2 px-3 w-[13%] text-end">Total HT</th>
+<th className="py-2 px-2 w-[5%] text-center" />
 </tr>
 </thead>
 <tbody className="divide-y divide-[var(--atr-divider)]">

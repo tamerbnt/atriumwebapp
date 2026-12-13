@@ -442,7 +442,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         scrimClassName="bg-black/60"
         ariaLabel={L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}
       >
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] overflow-hidden flex flex-col">
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}</h3>
             <button
@@ -477,7 +477,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         scrimClassName="bg-black/60"
         ariaLabel={L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}
       >
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] overflow-hidden flex flex-col">
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">{L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}</h3>
             <button
@@ -528,7 +528,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         ariaLabel={L('Goods Receipt (BL)', 'Réception Marchandise (BL)', 'استلام وصل التسليم (BL)')}
       >
         {poToReceive && (
-          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col">
+          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] overflow-hidden flex flex-col">
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Goods Receipt (BL)', 'Réception Marchandise (BL)', 'استلام وصل التسليم (BL)')} — {poToReceive.poNumber}

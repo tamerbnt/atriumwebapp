@@ -24,6 +24,12 @@
   grid-template-columns: 0px minmax(0, 1fr);
   column-gap: 0;
 }
+@media (max-width: 1023px) {
+  .root {
+    grid-template-columns: 0px minmax(0, 1fr);
+    column-gap: 0;
+  }
+}
 
 .side {
   grid-column: 1;

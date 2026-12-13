@@ -280,7 +280,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] overflow-hidden flex flex-col max-h-[90dvh]"
       >
         <div className="flex items-center justify-between px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">

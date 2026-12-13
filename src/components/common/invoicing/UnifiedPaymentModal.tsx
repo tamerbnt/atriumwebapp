@@ -206,7 +206,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92dvh] overflow-hidden"
       >
         {/* Sticky Header */}
         <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">

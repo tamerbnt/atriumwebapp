@@ -119,7 +119,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none print-format-a4"
+        className="w-full bg-white text-black flex flex-col max-h-[94dvh] overflow-hidden print:max-h-none print:border-none print-format-a4"
       >
         <div className="flex items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
           <span className="t-small font-semibold truncate">{reportTitle}</span>

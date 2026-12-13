@@ -67,6 +67,7 @@ import {
   Shield,
   QrCode,
   CheckSquare,
+  Check,
 } from 'lucide-react';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
 import {
@@ -113,6 +114,10 @@ import { LiveButton, LiveIconButton } from '../ui/live';
 import { canAccessRoute } from '../../utils/routePermissions';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../utils/staffRules';
 import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
+import { getAllRolesForCategory, normalizeCategoryRoleKey } from '../../utils/roleCatalog';
+import { getCategoryScreenDefs } from '../../utils/categoryScreens';
+import { isNonPrintProjectPreset } from '../../utils/projectDepth';
+import type { PMRole, SupportedLanguage } from '../../types/index';
 import {
   TopBarSearchDropdown,
   type TopBarSearchDropdownHandle,
@@ -330,6 +335,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const canOpenPreferences = canAccessRoute(topBarCategory, topBarPermState, 'preferences');
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [pmRoleMenuOpen, setPmRoleMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [tasksTick, setTasksTick] = useState(0);
@@ -337,6 +343,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
   const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
+
+  const showDevPmRoleSwitcher = Boolean(
+    import.meta.env.DEV && topBarCategory === 'project_milestone'
+  );
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -403,6 +413,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       setTasksOpen(false);
       setSearchOpen(false);
       setUserMenuOpen(false);
+      setPmRoleMenuOpen(false);
     }
   }, [isFocusMode]);
 
@@ -415,6 +426,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   };
 
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const pmRoleMenuRef = useRef<HTMLDivElement>(null);
   const userButtonRef = useRef<HTMLButtonElement>(null);
   const networkMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
@@ -429,6 +441,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     setUserMenuOpen((prev) => {
       const next = !prev;
       if (next) {
+        setPmRoleMenuOpen(false);
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
         setTasksOpen(false);
@@ -444,6 +457,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       const next = !prev;
       if (next) {
         setUserMenuOpen(false);
+        setPmRoleMenuOpen(false);
         setNotificationsOpen(false);
         setTasksOpen(false);
         setSearchOpen(false);
@@ -458,6 +472,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       const next = !prev;
       if (next) {
         setUserMenuOpen(false);
+        setPmRoleMenuOpen(false);
         setNetworkMenuOpen(false);
         setTasksOpen(false);
         setSearchOpen(false);
@@ -472,6 +487,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       const next = !prev;
       if (next) {
         setUserMenuOpen(false);
+        setPmRoleMenuOpen(false);
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
         setSearchOpen(false);
@@ -482,7 +498,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
   // Auto-close any open dropdown when clicking or touching anywhere outside, or when pressing Escape
   useEffect(() => {
-    const isAnyOpen = userMenuOpen || networkMenuOpen || notificationsOpen || tasksOpen;
+    const isAnyOpen =
+      userMenuOpen || pmRoleMenuOpen || networkMenuOpen || notificationsOpen || tasksOpen;
     if (!isAnyOpen) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
@@ -495,6 +512,15 @@ const TopBarInner: React.FC<TopBarProps> = ({
         ).some((popover) => popover.contains(target));
         if (!insideOpenMenu) {
           setUserMenuOpen(false);
+        }
+      }
+
+      if (pmRoleMenuOpen && pmRoleMenuRef.current && !pmRoleMenuRef.current.contains(target)) {
+        const insideOpenMenu = Array.from(
+          document.querySelectorAll('[data-atr-popover-open="true"][role="menu"], .i[role="menu"]')
+        ).some((popover) => popover.contains(target));
+        if (!insideOpenMenu) {
+          setPmRoleMenuOpen(false);
         }
       }
 
@@ -522,6 +548,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setUserMenuOpen(false);
+        setPmRoleMenuOpen(false);
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
         setTasksOpen(false);
@@ -535,16 +562,154 @@ const TopBarInner: React.FC<TopBarProps> = ({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [userMenuOpen, networkMenuOpen, notificationsOpen, tasksOpen]);
+  }, [userMenuOpen, pmRoleMenuOpen, networkMenuOpen, notificationsOpen, tasksOpen]);
 
-  // Close dropdowns upon screen navigation
+  // Close dropdowns upon screen navigation or leaving project_milestone
   useEffect(() => {
     setUserMenuOpen(false);
+    setPmRoleMenuOpen(false);
     setNetworkMenuOpen(false);
     setNotificationsOpen(false);
     setTasksOpen(false);
     setSearchOpen(false);
-  }, [activeScreen]);
+  }, [activeScreen, showDevPmRoleSwitcher]);
+
+  const langKey: SupportedLanguage =
+    language === 'ar' || language === 'en' ? language : 'fr';
+  const normalizedActivePmRole = normalizeCategoryRoleKey(
+    'project_milestone',
+    activePmRole
+  );
+  const isNonPrintProjectTrade = isNonPrintProjectPreset(
+    businessConfig?.onboardingContext?.selectedTradeId
+  );
+
+  const devPmRoleData = useMemo(() => {
+    if (!showDevPmRoleSwitcher) {
+      return { activeLabel: '', activeRoleKey: 'direction', items: [] };
+    }
+
+    const roleDefs = getAllRolesForCategory('project_milestone').filter(
+      (r) => r.key !== 'other'
+    );
+    const categoryScreens = getCategoryScreenDefs('project_milestone', {
+      isNonPrintProjectTrade,
+      accountId,
+    });
+
+    const getPmRoleIcon = (roleKey: string) => {
+      switch (roleKey) {
+        case 'direction':
+          return <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'chef_projet':
+          return <Kanban size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'crea':
+          return <Layers size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'superviseur':
+          return <Radio size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'rh':
+          return <Users size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'compta':
+          return <Wallet size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'account_director':
+          return <Briefcase size={16} strokeWidth={2} aria-hidden="true" />;
+        case 'cfo_auditor':
+          return <Scale size={16} strokeWidth={2} aria-hidden="true" />;
+        default:
+          return <Shield size={16} strokeWidth={2} aria-hidden="true" />;
+      }
+    };
+
+    const homeLabel =
+      langKey === 'ar' ? 'الرئيسية' : langKey === 'fr' ? 'Accueil' : 'Home';
+    const prefsLabel =
+      langKey === 'ar'
+        ? 'التفضيلات'
+        : langKey === 'fr'
+        ? 'Préférences'
+        : 'Preferences';
+    const activeBadgeText =
+      langKey === 'ar' ? 'نشط' : langKey === 'fr' ? 'Actif' : 'Active';
+    const readOnlyNote =
+      langKey === 'ar'
+        ? 'قراءة فقط'
+        : langKey === 'fr'
+        ? 'lecture seule'
+        : 'read-only';
+
+    const items = roleDefs.map((def) => {
+      const isSelected = normalizedActivePmRole === def.key;
+      const roleState = { ...topBarPermState, activePmRole: def.key };
+      const visibleScreens = categoryScreens
+        .filter((scr) => canAccessRoute('project_milestone', roleState, scr.id))
+        .map((scr) => scr.label[langKey] || scr.label.fr || scr.id);
+
+      const canAccessSettingsScreen = canAccessRoute(
+        'project_milestone',
+        roleState,
+        'settings'
+      );
+      const screenNames = [
+        homeLabel,
+        ...visibleScreens,
+        ...(!canAccessSettingsScreen ? [prefsLabel] : []),
+      ];
+
+      const roleTitle = def.label[langKey] || def.label.fr || def.key;
+      const roleFeatures = def.description[langKey] || def.description.fr || '';
+      const screensPrefix =
+        langKey === 'ar'
+          ? `${screenNames.length} شاشات`
+          : langKey === 'fr'
+          ? `${screenNames.length} écrans`
+          : `${screenNames.length} screens`;
+      const screensLine = `${screensPrefix}${
+        def.isReadOnlyAuditor ? ` (${readOnlyNote})` : ''
+      }: ${screenNames.join(' · ')}`;
+
+      return {
+        id: `dev-pm-role-${def.key}`,
+        label: isSelected ? `${roleTitle} · ${activeBadgeText}` : roleTitle,
+        description: (
+          <>
+            <span className="block">{roleFeatures}</span>
+            <span className="block mt-0.5 text-[var(--brand-text)]/90 font-medium">
+              {screensLine}
+            </span>
+          </>
+        ),
+        icon: isSelected ? (
+          <Check
+            size={16}
+            strokeWidth={2.2}
+            aria-hidden="true"
+            className="text-[var(--brand-text)]"
+          />
+        ) : (
+          getPmRoleIcon(def.key)
+        ),
+        onSelect: () => setActivePmRole(def.key as PMRole),
+      };
+    });
+
+    const activeDef =
+      roleDefs.find((d) => d.key === normalizedActivePmRole) || roleDefs[0];
+
+    return {
+      activeLabel: activeDef?.label[langKey] || activeDef?.label.fr || 'Direction',
+      activeRoleKey: activeDef?.key || 'direction',
+      items,
+    };
+  }, [
+    showDevPmRoleSwitcher,
+    isNonPrintProjectTrade,
+    accountId,
+    langKey,
+    normalizedActivePmRole,
+    currentUser,
+    currentBusinessId,
+    businessConfig,
+  ]);
 
   const isFreelance = currentBusiness?.category === 'freelance_solo';
   const isRental = currentBusiness?.category === 'rental_booking';
@@ -597,10 +762,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   data-sq="bar-ctl"
                   data-sq-border="none"
                   onClick={node.onClick}
-                  className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] px-[var(--s2,8px)] rounded-[8px] t-small text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--atr-ghost-hover)] active:scale-[0.98] transition-all duration-150 cursor-pointer min-w-0 shrink-0"
+                  className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] px-[var(--s2,8px)] rounded-[8px] t-small text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--atr-ghost-hover)] active:scale-[0.98] transition-all duration-150 cursor-pointer min-w-0 shrink"
                 >
                   {node.isHome && <Home size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />}
-                  <span className="truncate max-w-[120px] sm:max-w-[160px]">{node.label}</span>
+                  <span className="truncate max-w-[96px] sm:max-w-[160px]">{node.label}</span>
                 </button>
               )}
             </React.Fragment>
@@ -1194,10 +1359,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
       {!isProjectMilestone && <TopBarTimerWidget isFreelance={isFreelance} language={language} />}
 
       {/* Right Controls */}
-      <div className="flex items-center gap-[var(--top-gap,8px)] shrink-0 relative z-[2]">
+      <div className="flex items-center gap-[var(--top-gap,8px)] min-w-0 shrink relative z-[2]">
         {/* Expanding Search Lens / Inline Contextual Dropdown & Command Palette Trigger */}
         {onOpenCommandPalette && (
-          <div data-guide-target="topbar-search" className="relative flex items-center shrink-0">
+          <div data-guide-target="topbar-search" className="relative flex items-center min-w-0 max-w-[min(260px,32vw)] lg:max-w-none shrink">
             <Seek
               value={topBarSearch}
               onChange={(val) => {
@@ -1206,6 +1371,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   setNotificationsOpen(false);
                   setTasksOpen(false);
                   setUserMenuOpen(false);
+                  setPmRoleMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
                 }
@@ -1229,6 +1395,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   setNotificationsOpen(false);
                   setTasksOpen(false);
                   setUserMenuOpen(false);
+                  setPmRoleMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
                 } else {
@@ -1240,6 +1407,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   setNotificationsOpen(false);
                   setTasksOpen(false);
                   setUserMenuOpen(false);
+                  setPmRoleMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
                 }
@@ -1283,6 +1451,74 @@ const TopBarInner: React.FC<TopBarProps> = ({
         )}
 
         <div data-guide-target="topbar-tools" className="flex items-center gap-[var(--top-gap,8px)] shrink-0">
+        {/* Dev-mode only: Project & Milestone Role Switcher */}
+        {showDevPmRoleSwitcher && (
+          <div ref={pmRoleMenuRef} className="relative">
+            <Menu
+              open={pmRoleMenuOpen}
+              onOpenChange={(open) => {
+                setPmRoleMenuOpen(open);
+                if (open) {
+                  setUserMenuOpen(false);
+                  setNotificationsOpen(false);
+                  setTasksOpen(false);
+                  setNetworkMenuOpen(false);
+                  setSearchOpen(false);
+                }
+              }}
+              placement="bottom-end"
+              aria-label={
+                language === 'ar'
+                  ? 'تبديل دور إدارة المشاريع (وضع التطوير)'
+                  : language === 'fr'
+                  ? 'Changer de rôle Projet & Jalons (Mode Dev)'
+                  : 'Switch Project & Milestone role (Dev Mode)'
+              }
+              items={devPmRoleData.items}
+              trigger={(props: MenuTriggerProps, { open }: { open: boolean }) => (
+                <LiveButton
+                  {...props}
+                  data-testid="dev-pm-role-switcher"
+                  data-active-pm-role={devPmRoleData.activeRoleKey}
+                  shape="squircle"
+                  data-sq="bar-ctl"
+                  tone={open ? 'accent' : 'soft'}
+                  className="!rounded-[8px] !px-[var(--s2,8px)] !py-[var(--s1,4px)] !h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] gap-[var(--s1,4px)] cursor-pointer select-none"
+                  title={
+                    language === 'ar'
+                      ? 'وضع التطوير: تبديل الدور لمعاينة الشاشات والميزات المتاحة في إدارة المشاريع'
+                      : language === 'fr'
+                      ? 'Mode Dev : changer de rôle Projet & Jalons pour voir écrans et fonctionnalités accessibles'
+                      : 'Dev Mode: switch Project & Milestone role to inspect accessible screens and features'
+                  }
+                  aria-label={
+                    language === 'ar'
+                      ? `تبديل الدور (وضع التطوير): ${devPmRoleData.activeLabel}`
+                      : language === 'fr'
+                      ? `Rôle Dev : ${devPmRoleData.activeLabel}`
+                      : `Dev Role: ${devPmRoleData.activeLabel}`
+                  }
+                >
+                  <span className="t-cap font-bold uppercase tracking-wider text-[var(--brand-text)] shrink-0">
+                    DEV
+                  </span>
+                  <span className="t-small font-semibold text-[var(--ink)] truncate max-w-[120px] xl:max-w-[170px] hidden md:inline">
+                    {devPmRoleData.activeLabel}
+                  </span>
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                    <ChevronDown
+                      size={14}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className={`transition-transform ${open ? 'rotate-180' : ''}`}
+                    />
+                  </span>
+                </LiveButton>
+              )}
+            />
+          </div>
+        )}
+
         {/* Focus Mode / Collapse Header Button */}
         <LiveIconButton
           icon={<ChevronUp size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1367,6 +1603,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             onOpenChange={(open) => {
               setUserMenuOpen(open);
               if (open) {
+                setPmRoleMenuOpen(false);
                 setNotificationsOpen(false);
                 setTasksOpen(false);
                 setNetworkMenuOpen(false);

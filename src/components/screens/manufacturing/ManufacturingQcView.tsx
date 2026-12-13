@@ -1037,7 +1037,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
             data-sq="panel"
             data-sq-border="solid"
             dir={isAr ? 'rtl' : 'ltr'}
-            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:overflow-visible [--sq-stroke:var(--sq-stroke-pop)]"
+            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90dvh] overflow-hidden print:max-h-none print:overflow-visible [--sq-stroke:var(--sq-stroke-pop)]"
           >
             <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
@@ -1188,7 +1188,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
             data-sq="panel"
             data-sq-border="solid"
             dir={isAr ? 'rtl' : 'ltr'}
-            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90vh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
+            className="bg-[var(--atr-pop)] w-full flex flex-col max-h-[90dvh] overflow-hidden [--sq-stroke:var(--sq-stroke-pop)]"
           >
             <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2.5">

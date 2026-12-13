@@ -1870,7 +1870,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92dvh] overflow-hidden flex flex-col"
             >
               <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -2086,7 +2086,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             language as 'fr' | 'en' | 'ar'
           );
           return (
-          <div className="printable-document print-format-a4 relative bg-white rounded-[var(--r-panel,28px)] w-full shadow-2xl border border-black/[0.14] text-black max-h-[92vh] print:max-h-none flex flex-col overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
+          <div className="printable-document print-format-a4 relative bg-white rounded-[var(--r-panel,28px)] w-full shadow-2xl border border-black/[0.14] text-black max-h-[92dvh] print:max-h-none flex flex-col overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
             {garagePrintTemplate.watermarkText && (
               <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.06] text-6xl font-bold uppercase tracking-widest -rotate-12">
                 {garagePrintTemplate.watermarkText}
@@ -2297,7 +2297,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92dvh] overflow-hidden flex flex-col"
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
@@ -2401,7 +2401,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-hidden flex flex-col"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92dvh] overflow-hidden flex flex-col"
           >
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2 min-w-0">

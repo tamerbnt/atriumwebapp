@@ -52,7 +52,7 @@ export interface ScreenCollectionToolbarProps {
 const EXPORT_BTN_STYLE: React.CSSProperties = {
   height: 'var(--btn-h, 40px)',
   maxHeight: 'var(--btn-h, 40px)',
-  width: '148px',
+  width: 'clamp(124px, 10.5vw, 156px)',
 };
 
 export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = React.memo(({
@@ -218,8 +218,8 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
     <div className="flex flex-col gap-[var(--s3,12px)]">
       <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] w-full pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s1,4px)]">
         {/* Left: Inter SemiBold 17px/22px Pod Title + Polite aria-live count */}
-        <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-          <h2 className="t-pod text-[var(--ink)]">
+        <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
+          <h2 className="t-pod text-[var(--ink)] truncate">
             {title}
           </h2>
           {liveRegionText && (
@@ -230,7 +230,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
         </div>
 
         {/* Right: Exact Control Order & 40px Height */}
-        <div className="flex flex-wrap items-center justify-end gap-[var(--s2,8px)] min-w-0 ms-auto">
+        <div className="flex flex-wrap items-center justify-end gap-[var(--s2,8px)] min-w-0 max-w-full ms-auto">
           {/* 1. Seek Expanding Search */}
           <Seek
             value={searchQuery}
@@ -239,7 +239,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             shutSize={40}
             openWidth={260}
             shape="squircle"
-            className="shrink-0"
+            className="shrink max-w-full"
           />
 
           {/* 2. Quick Status Segmented Control */}

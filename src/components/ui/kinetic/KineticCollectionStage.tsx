@@ -232,13 +232,11 @@ function KineticCollectionStageInner<T>({
   const emptyKey = `${emptyTone}-${emptyTitle}`;
 
   return (
-    <div className="w-full">
-      <div className="w-full members-x-wrap">
+    <div className="w-full atr-collection-stage-outer">
+      <div className="w-full members-x-wrap atr-collection-stage-wrap">
         <div
           ref={stageRef}
-          className={`w-full flex flex-col gap-[var(--row-gap,8px)] h-[560px] sm:h-[702px] relative ${
-            viewMode === 'list' && showRowsStage ? 'min-w-[980px]' : 'min-w-0'
-          }`}
+          className="atr-collection-stage atr-list-cq w-full min-w-0 flex flex-col gap-[var(--row-gap,8px)] h-[clamp(440px,calc(100dvh-280px),840px)] relative"
           data-stage-mode={viewMode === 'grid' ? 'g' : 'l'}
         >
           {headerBar}

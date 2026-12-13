@@ -19,6 +19,7 @@ import {
   WINDOW_OVERSCAN_PX,
   WINDOW_HYSTERESIS_PX,
   RowTargetPlacement,
+  getGridColumnCount,
   computeRowTargets,
   computeRowVisualGeometry,
   doesRowOverlapWindow,
@@ -365,17 +366,19 @@ export function findWindowRange<T>(
   targets: ReadonlyMap<string, RowTargetPlacement>,
   mode: 'list' | 'grid',
   minY: number,
-  maxY: number
+  maxY: number,
+  gridCols = 3
 ): [number, number] {
   const len = itemsList.length;
   if (len === 0) return [0, 0];
   if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return [0, len];
 
   if (mode === 'grid') {
+    const cols = Math.max(1, gridCols);
     const pitch = CARD_H + ROW_G;
     const startRow = Math.max(0, Math.floor(minY / pitch));
     const endRow = Math.max(0, Math.floor(maxY / pitch) + 1);
-    return [Math.min(len, startRow * 3), Math.min(len, endRow * 3)];
+    return [Math.min(len, startRow * cols), Math.min(len, endRow * cols)];
   }
 
   let lo = 0;
@@ -670,7 +673,8 @@ export function useKineticCollectionLayout<T>({
     const { minY, maxY, hasScroller } = getWindowBounds(0);
     if (!hasScroller) return;
 
-    const metaKey = `${itemsList.length}:${mode}:${rowHeightRef.current}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
+    const gridCols = getGridColumnCount(containerWidthRef.current || 1200);
+    const metaKey = `${itemsList.length}:${mode}:${gridCols}:${rowHeightRef.current}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
     const visMinY = scrollTopRef.current;
     const visMaxY = visMinY + viewportHRef.current;
     const prevWin = mountedWindowRef.current;
@@ -693,7 +697,15 @@ export function useKineticCollectionLayout<T>({
       return;
     }
 
-    const [startIdx, endIdx] = findWindowRange(itemsList, getId, targets, mode, minY, maxY);
+    const [startIdx, endIdx] = findWindowRange(
+      itemsList,
+      getId,
+      targets,
+      mode,
+      minY,
+      maxY,
+      gridCols
+    );
     const windowKey = `${startIdx}:${endIdx}:${metaKey}`;
     if (
       windowKey === lastScrollWindowKeyRef.current &&
@@ -725,7 +737,8 @@ export function useKineticCollectionLayout<T>({
       targets,
       mode,
       keepBounds.minY,
-      keepBounds.maxY
+      keepBounds.maxY,
+      gridCols
     );
 
     const wantedSet = new Set<string>();
@@ -1095,7 +1108,8 @@ export function useKineticCollectionLayout<T>({
         finalOrderedIds = mergedIds;
       }
 
-      const metaKey = `${itemsList.length}:${mode}:${rowHeightRef.current}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
+      const gridCols = getGridColumnCount(W);
+      const metaKey = `${itemsList.length}:${mode}:${gridCols}:${rowHeightRef.current}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
       mountedWindowRef.current = hasScroller
         ? {
             minY,

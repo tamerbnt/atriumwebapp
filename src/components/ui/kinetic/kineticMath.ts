@@ -51,6 +51,14 @@ export interface RowTargetPlacement {
   eTarget: number;
 }
 
+export function getGridColumnCount(containerWidth: number): number {
+  const width = Math.max(300, containerWidth || 1200);
+  if (width < 780) return 2;
+  if (width < 1550) return 3;
+  if (width < 2100) return 4;
+  return 5;
+}
+
 /**
  * Computes list ('l' | 'list') or grid ('g' | 'grid') target placements and total container height.
  */
@@ -62,7 +70,8 @@ export function computeRowTargets(
   rowHeight = ROW_H
 ): { targets: Map<string, RowTargetPlacement>; totalHeight: number } {
   const W = Math.max(300, containerWidth || 1200);
-  const cw = (W - 2 * ROW_G) / 3;
+  const cols = getGridColumnCount(W);
+  const cw = (W - (cols - 1) * ROW_G) / cols;
   const isList = viewMode === 'l' || viewMode === 'list';
   let y = 0;
 
@@ -82,8 +91,8 @@ export function computeRowTargets(
         eTarget: exp ? 100 : 0,
       });
     } else {
-      const x = (i % 3) * (cw + ROW_G);
-      const yy = Math.floor(i / 3) * (CARD_H + ROW_G);
+      const x = (i % cols) * (cw + ROW_G);
+      const yy = Math.floor(i / cols) * (CARD_H + ROW_G);
       targets.set(id, {
         x,
         y: yy,
@@ -94,7 +103,7 @@ export function computeRowTargets(
     }
   }
 
-  const totalHeight = isList ? y : Math.ceil(ids.length / 3) * (CARD_H + ROW_G);
+  const totalHeight = isList ? y : Math.ceil(ids.length / cols) * (CARD_H + ROW_G);
   return { targets, totalHeight };
 }
 
@@ -178,11 +187,17 @@ export interface PanelVisualMetrics {
   visible: boolean;
 }
 
-export function computePanelMetrics(ppX: number, ppTarget: number): PanelVisualMetrics {
+export function computePanelMetrics(
+  ppX: number,
+  ppTarget: number,
+  travelDistance = 620,
+  isRtl = false
+): PanelVisualMetrics {
   const pq = clamp(ppX / 100, 0, 1.08);
+  const rawTx = (1 - pq) * travelDistance;
   return {
     pq,
-    translateX: (1 - pq) * 620,
+    translateX: isRtl ? (rawTx === 0 ? 0 : -rawTx) : rawTx,
     scrimOpacity: clamp(pq, 0, 1),
     visible: !(ppX < 1 && ppTarget === 0),
   };

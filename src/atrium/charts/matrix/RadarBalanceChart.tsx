@@ -169,7 +169,7 @@ export const RadarBalanceChart: React.FC<RadarBalanceChartProps> = React.memo(
         <div className="flex justify-center">
           <svg
             viewBox="0 0 260 228"
-            className="w-full max-w-[280px] h-[222px] overflow-visible select-none"
+            className="w-full max-w-[clamp(220px,62cqw,300px)] aspect-[260/228] overflow-visible select-none"
             role="img"
             aria-label={ariaSummary}
             onPointerLeave={() => setActiveIdx(null)}

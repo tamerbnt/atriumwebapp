@@ -76,7 +76,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         dir={isAr ? 'rtl' : 'ltr'}
-        className="bg-[var(--atr-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden relative [--sq-stroke:var(--sq-css-pop)]"
+        className="bg-[var(--atr-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden relative [--sq-stroke:var(--sq-css-pop)]"
       >
         {/* Pinned Header */}
         <div className="shrink-0 flex items-center justify-between gap-[var(--s3,12px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">

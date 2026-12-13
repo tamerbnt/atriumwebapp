@@ -181,7 +181,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
         dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="printable-document print-format-a4 bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] print:max-h-none overflow-hidden print:overflow-visible flex flex-col"
+        className="printable-document print-format-a4 bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] print:max-h-none overflow-hidden print:overflow-visible flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">

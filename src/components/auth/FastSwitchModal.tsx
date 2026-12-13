@@ -218,7 +218,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
         dir={language === 'ar' ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden select-none"
+        className="relative w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] flex flex-col max-h-[92dvh] overflow-hidden select-none"
       >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">

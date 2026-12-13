@@ -382,7 +382,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         data-sq="panel"
         data-sq-border="solid"
         dir={language === 'ar' ? 'rtl' : 'ltr'}
-        className="relative w-full max-h-[90vh] overflow-hidden flex flex-col bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)]"
+        className="relative w-full max-h-[90dvh] overflow-hidden flex flex-col bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)]"
       >
         {/* Sticky Header */}
         <div className="shrink-0 flex items-center justify-between gap-[var(--s4)] p-[var(--modal-pad,24px)] pb-[var(--s4)] border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">

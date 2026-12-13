@@ -1234,7 +1234,7 @@ export const LogisticsScannerView: React.FC = () => {
             dir={isAr ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-hidden flex flex-col"
+            className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] overflow-hidden flex flex-col"
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
               <div className="flex items-center gap-2">

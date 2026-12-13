@@ -153,7 +153,12 @@ export function LabelInput({
   commitSvgPaths.current = () => {
     const svg = svgRef.current;
     if (!svg) return;
-    const rawW = typeof width === "number" ? width : measuredBoxWRef.current;
+    const rawW =
+      typeof width === "number"
+        ? measuredBoxWRef.current > 0
+          ? Math.min(width, measuredBoxWRef.current)
+          : width
+        : measuredBoxWRef.current;
     if (rawW <= 0) return;
     const W = Math.max(80, Math.round(rawW));
     const lw = measuredLabWRef.current > 0 ? measuredLabWRef.current : lastGeomRef.current.lw;
@@ -187,7 +192,12 @@ export function LabelInput({
     const svg = svgRef.current;
     if (!box || !svg) return;
 
-    const rawW = typeof width === "number" ? width : box.offsetWidth;
+    const rawW =
+      typeof width === "number"
+        ? box.offsetWidth > 0
+          ? Math.min(width, box.offsetWidth)
+          : width
+        : box.offsetWidth;
     if (rawW <= 0) return;
     measuredBoxWRef.current = rawW;
     if (lab.current && lab.current.offsetWidth > 0) {
@@ -287,7 +297,7 @@ export function LabelInput({
       data-invalid={Boolean(error)}
       data-rtl={isRtl ? "true" : undefined}
       style={{
-        width: typeof width === "number" ? `${width}px` : width,
+        width: typeof width === "number" ? `min(100%, ${width}px)` : width,
         "--lbi-scale": String(S),
         "--lbi-lift": `${H / 2}px`,
       } as React.CSSProperties}
@@ -295,7 +305,7 @@ export function LabelInput({
       <div
         className="lbi-box"
         style={{
-          width: typeof width === "number" ? `${width}px` : "100%",
+          width: "100%",
           height: H,
           "--lbi-x": `${initialPaths.lx}px`,
         } as React.CSSProperties}

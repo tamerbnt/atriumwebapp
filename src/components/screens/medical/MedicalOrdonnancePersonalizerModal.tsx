@@ -160,7 +160,7 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 			isPrintModal={true}
 			ariaLabel="Studio de Personnalisation d'Ordonnance"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] print:max-h-none [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden print:overflow-visible print:border-0">
+			<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92dvh] print:max-h-none [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden print:overflow-visible print:border-0">
 <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[var(--pod)] print:hidden">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Sliders size={20} strokeWidth={1.8} aria-hidden="true" /></div>

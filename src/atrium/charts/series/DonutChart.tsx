@@ -128,7 +128,7 @@ export const DonutChart: React.FC<DonutChartProps> = React.memo(
       >
         <div className="flex flex-col items-center gap-4">
           {/* 192px Centered Ring */}
-          <div className="relative w-[192px] h-[192px] flex items-center justify-center">
+          <div className="relative w-[clamp(160px,42cqw,208px)] aspect-square flex items-center justify-center">
             <svg
               viewBox="0 0 100 100"
               className="w-full h-full -rotate-90 overflow-visible"

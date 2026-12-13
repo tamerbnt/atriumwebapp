@@ -165,7 +165,7 @@ export const RadialGauge: React.FC<RadialGaugeProps> = React.memo(
         <div className="relative flex items-center justify-center py-[var(--s1,4px)]">
           <svg
             viewBox="0 0 200 200"
-            className="w-[200px] h-[200px] overflow-visible"
+            className="w-[clamp(164px,44cqw,216px)] aspect-square overflow-visible"
             role="img"
             aria-label={ariaSummary}
           >

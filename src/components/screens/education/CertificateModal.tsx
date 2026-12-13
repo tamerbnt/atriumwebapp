@@ -288,7 +288,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
+        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
       >
         <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)] shrink-0 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">

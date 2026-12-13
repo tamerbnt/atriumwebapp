@@ -188,7 +188,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="bg-[var(--atr-pop)] text-[var(--ink)] w-full [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[92vh]"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] w-full [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[92dvh]"
         >
           <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
