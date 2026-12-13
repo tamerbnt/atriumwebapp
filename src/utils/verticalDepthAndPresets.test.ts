@@ -5595,10 +5595,10 @@ const NON_CAFE_TRADES_CHECK = [
   'trade_car_parts',
 ];
 
-test('all 160 trades in FULL_16_VERTICAL_CATALOG have complete presets and exact availability split', () => {
-  assert.equal(FULL_16_VERTICAL_CATALOG.length, 160, 'Expected 160 catalog trades');
+test('all 240 trades in FULL_16_VERTICAL_CATALOG have complete presets and exact availability split', () => {
+  assert.equal(FULL_16_VERTICAL_CATALOG.length, 240, 'Expected 240 catalog trades');
   const allPresets = getAllTradePresets();
-  assert.equal(allPresets.length, 160, 'Expected 160 trade presets');
+  assert.equal(allPresets.length, 240, 'Expected 240 trade presets');
 
   const catalogIds = new Set(FULL_16_VERTICAL_CATALOG.map((t) => t.id));
   const presetIds = new Set(allPresets.map((p) => p.tradeId));
@@ -5607,7 +5607,7 @@ test('all 160 trades in FULL_16_VERTICAL_CATALOG have complete presets and exact
   const comingSoon = allPresets.filter((p) => p.availability === 'coming_soon');
   const ready = allPresets.filter((p) => p.availability === 'ready');
   assert.equal(comingSoon.length, 7, 'Expected exactly 7 unshipped medical specialty trades marked coming_soon');
-  assert.equal(ready.length, 153, 'Expected 153 ready trades across the 16 verticals');
+  assert.equal(ready.length, 233, 'Expected 233 ready trades across the 16 verticals');
   assert.deepEqual(
     comingSoon.map((p) => p.tradeId).sort(),
     [...EXPECTED_COMING_SOON_TRADES].sort()
@@ -5622,7 +5622,7 @@ test('all 160 trades in FULL_16_VERTICAL_CATALOG have complete presets and exact
   }
 });
 
-test('every one of the 160 trades provisions valid config, starter formules, products, members, and 5 setup steps across en/fr/ar', () => {
+test('every one of the 240 trades provisions valid config, starter formules, products, members, and 5 setup steps across en/fr/ar', () => {
   const langs: SupportedLanguage[] = ['en', 'fr', 'ar'];
 
   for (const catalogTrade of FULL_16_VERTICAL_CATALOG) {
@@ -5766,7 +5766,7 @@ test('all 16 categories have a ready default trade ID and scoped preset queries'
     const defaultTradeId = getDefaultTradeIdForCategory(cat);
     assert.equal(isTradeComingSoon(defaultTradeId), false, `Default trade for ${cat} must be ready`);
     const categoryPresets = getTradePresetsForCategory(cat);
-    assert.equal(categoryPresets.length, 10, `Category ${cat} should expose 10 catalog trades`);
+    assert.equal(categoryPresets.length, 15, `Category ${cat} should expose 15 catalog trades`);
     const formules = createStarterFormulesForCategory(cat, 'biz_x', 'acc_x', 'br_x', 'DZD', 19, defaultTradeId);
     assert.ok(formules.length >= 3);
   }

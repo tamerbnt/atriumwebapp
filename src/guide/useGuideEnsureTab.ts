@@ -8,7 +8,7 @@ import { guideController } from './guideStore';
 export function useGuideEnsureTab<T extends string>(
   screens: string | readonly string[],
   validTabs: readonly T[],
-  setTab: (tab: T) => void
+  setTab: (tab: any) => void
 ): void {
   const handledNonceRef = useRef<number>(0);
   const screensKey = typeof screens === 'string' ? screens : screens.join('|');

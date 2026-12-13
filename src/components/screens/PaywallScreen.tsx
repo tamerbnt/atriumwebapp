@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   Copy,
   ExternalLink,
   Globe,
@@ -12,6 +13,7 @@ import {
   MessageCircle,
   Minus,
   Phone,
+  Rocket,
   ShieldCheck,
   Sparkles,
   X,
@@ -49,7 +51,22 @@ import {
   V7PaywallHeroArtwork,
   V7PlanTierEmblem,
 } from '../common/V7MembershipArtwork';
-import type { SupportedLanguage } from '../../types/index';
+import type { BusinessCategory, SupportedLanguage } from '../../types/index';
+
+export interface PaywallOnboardingContext {
+  fullName?: string;
+  email?: string;
+  businessName?: string;
+  category: BusinessCategory;
+  wilayaCode?: string;
+}
+
+export interface PaywallOnboardingLaunchPayload {
+  planTier: 'free' | PaidTierKey;
+  billingCycle: BillingCycleKey;
+  voucherCode?: string;
+  isTrial: boolean;
+}
 
 export interface PaywallScreenProps {
   onClose: () => void;
@@ -57,6 +74,14 @@ export interface PaywallScreenProps {
   reason?: DesktopUpgradeReason;
   autoOpenKeyDropdown?: boolean;
   onReady?: () => void;
+  mode?: 'standalone' | 'onboarding';
+  onboardingContext?: PaywallOnboardingContext;
+  onBackToProfile?: () => void;
+  onLaunchOnboardingPlan?: (payload: PaywallOnboardingLaunchPayload) => void;
+  greetingEyebrow?: string;
+  greetingTitle?: string;
+  greetingSubtext?: string;
+  isLaunching?: boolean;
 }
 
 export const PaywallScreen: React.FC<PaywallScreenProps> = ({
@@ -65,6 +90,14 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   reason = 'general',
   autoOpenKeyDropdown = false,
   onReady,
+  mode = 'standalone',
+  onboardingContext,
+  onBackToProfile,
+  onLaunchOnboardingPlan,
+  greetingEyebrow,
+  greetingTitle,
+  greetingSubtext,
+  isLaunching = false,
 }) => {
   const { redeemVoucher } = useAtriumActions();
   const {
@@ -93,10 +126,15 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   );
 
   const isRtl = language === 'ar';
+  const isOnboardingMode = mode === 'onboarding';
   const activeCurrency = (
     currentBusinessConfig?.currency ||
     LICENSING_CONFIG.defaultCurrency
   ).toUpperCase();
+  const effectiveCategory: BusinessCategory =
+    (isOnboardingMode ? onboardingContext?.category : undefined) ||
+    currentBusiness?.category ||
+    'membership_session';
 
   const ctx = useMemo(
     () =>
@@ -106,7 +144,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         branches,
         devices,
         staff,
-        category: currentBusiness?.category || 'membership_session',
+        category: effectiveCategory,
         reason,
         language,
         targetTierOverride: initialTier ?? undefined,
@@ -117,7 +155,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       branches,
       devices,
       staff,
-      currentBusiness?.category,
+      effectiveCategory,
       reason,
       language,
       initialTier,
@@ -150,6 +188,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   }, [onReady]);
 
   useEffect(() => {
+    if (isOnboardingMode) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -159,7 +198,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     };
     window.addEventListener('keydown', handleEsc, true);
     return () => window.removeEventListener('keydown', handleEsc, true);
-  }, [onClose]);
+  }, [isOnboardingMode, onClose]);
 
   const activePreviewTier = hoveredTier || openDropdownTier || selectedTier;
   const previewSpec = TIER_CATALOG_SPECS[activePreviewTier];
@@ -267,6 +306,31 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       return;
     }
 
+    if (isOnboardingMode) {
+      const effectiveCycle: BillingCycleKey =
+        tierKey === 'scale' && billingCycle === 'lifetime' ? 'yearly' : billingCycle;
+      const spec = TIER_CATALOG_SPECS[tierKey];
+      setVoucherStatusByTier((prev) => ({
+        ...prev,
+        [tierKey]: {
+          success: true,
+          text:
+            language === 'ar'
+              ? `تم التحقق من مفتاح ${spec.name} بنجاح! جارٍ تشغيل مساحتك...`
+              : language === 'fr'
+              ? `Clé ${spec.name} validée ! Lancement de votre espace...`
+              : `${spec.name} key validated! Launching your workspace...`,
+        },
+      }));
+      onLaunchOnboardingPlan?.({
+        planTier: tierKey,
+        billingCycle: effectiveCycle,
+        voucherCode: raw,
+        isTrial: false,
+      });
+      return;
+    }
+
     const res = redeemVoucher(raw);
     if (res.success) {
       setVoucherStatusByTier((prev) => ({
@@ -324,13 +388,20 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         ? 'Perpétuel (plafonné)'
         : 'Lifetime (Capped)';
 
+    const businessLabel =
+      (isOnboardingMode ? onboardingContext?.businessName : undefined) ||
+      currentBusiness?.name ||
+      'Workspace';
+    const accountLabel =
+      (isOnboardingMode ? onboardingContext?.email : undefined) ||
+      currentUser?.email ||
+      'Owner';
+
     return `Atrium OS License Request | Plan: ${spec.name} | Cycle: ${cycleLabel} | Price: ${formatLicensingAmount(
       price,
       'en',
       activeCurrency
-    )} | Business: ${currentBusiness?.name || 'Workspace'} | Account: ${
-      currentUser?.email || 'Owner'
-    }`;
+    )} | Business: ${businessLabel} | Account: ${accountLabel}`;
   };
 
   const handleCopyOrderSummary = (tierKey: PaidTierKey, cycle: BillingCycleKey) => {
@@ -384,28 +455,59 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       ? `Garantie ${LICENSING_CONFIG.refundGuaranteeDays} jours`
       : `${LICENSING_CONFIG.refundGuaranteeDays}-day ${activeCurrency} refund guarantee`;
 
+  const heroHeadline = (isOnboardingMode && greetingTitle) || outcomeHeadline;
+  const heroSubtext = (isOnboardingMode && greetingSubtext) || ctx.sentence;
+
   return (
     <div
       data-paywall-screen="true"
+      data-paywall-mode={mode}
       data-current-tier={ctx.currentTier}
       data-active-cycle={billingCycle}
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-[9960] overflow-y-auto overflow-x-hidden bg-[var(--app)] text-[var(--ink)]"
+      className={
+        isOnboardingMode
+          ? 'relative w-full rounded-[var(--r-panel,28px)] overflow-hidden bg-[var(--app)] text-[var(--ink)] shadow-2xl border border-[var(--hero-line)]'
+          : 'fixed inset-0 z-[9960] overflow-y-auto overflow-x-hidden bg-[var(--app)] text-[var(--ink)]'
+      }
     >
-      {/* Top-Corner Atrium Obsidian Close Control */}
-      <div className="fixed top-4 end-4 sm:top-6 sm:end-6 z-50">
-        <button
-          type="button"
-          data-paywall-close="true"
-          data-no-liquid="true"
-          aria-label={closeLabel}
-          title={`${closeLabel} (Esc)`}
-          onClick={onClose}
-          className="w-10 h-10 rounded-full flex items-center justify-center text-[#CFC6BC] hover:text-[#FBF8F5] bg-[#100D0B]/75 hover:bg-white/12 border border-white/12 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
-        >
-          <X size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
+      {/* Top-Corner Close (Standalone) OR Back to Profile (Onboarding) */}
+      {isOnboardingMode ? (
+        onBackToProfile && (
+          <div className="absolute top-4 start-4 sm:top-6 sm:start-6 z-30">
+            <button
+              type="button"
+              data-paywall-back="true"
+              data-no-liquid="true"
+              onClick={onBackToProfile}
+              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full flex items-center gap-[var(--btn-sm-gap,6px)] text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[var(--hero)]/80 hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md t-btn transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
+            >
+              <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" className={isRtl ? 'rotate-180' : ''} />
+              <span>
+                {language === 'ar'
+                  ? 'بيانات المؤسسة'
+                  : language === 'fr'
+                  ? 'Infos entreprise'
+                  : 'Business Info'}
+              </span>
+            </button>
+          </div>
+        )
+      ) : (
+        <div className="fixed top-4 end-4 sm:top-6 sm:end-6 z-50">
+          <button
+            type="button"
+            data-paywall-close="true"
+            data-no-liquid="true"
+            aria-label={closeLabel}
+            title={`${closeLabel} (Esc)`}
+            onClick={onClose}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[var(--hero)]/80 hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* 1. Full-Bleed V7 Obsidian Hero Screen with Centered Text & Seamless Bottom Dissolve */}
       <header className="relative w-full overflow-hidden">
@@ -430,7 +532,20 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         />
 
         <div className="relative z-10 max-w-[920px] mx-auto px-[var(--container-pad,20px)] pt-16 pb-24 sm:pt-20 sm:pb-28 flex flex-col items-center text-center gap-[var(--s4,16px)]">
-          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 t-small uppercase tracking-[0.08em] text-[#CFC6BC]">
+          <div
+            style={{ '--cascade-idx': 0, '--cascade-step': '40ms' } as React.CSSProperties}
+            className="onb-cascade-item flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 t-small uppercase tracking-[0.08em] text-[var(--hero-m)]"
+          >
+            {isOnboardingMode && greetingEyebrow ? (
+              <>
+                <span className="font-semibold text-[var(--brand-on-dark)]">
+                  {greetingEyebrow}
+                </span>
+                <span aria-hidden="true" className="opacity-40">
+                  ·
+                </span>
+              </>
+            ) : null}
             <span className="font-bold" style={{ color: previewSpec.hex }}>
               {previewSpec.name}
             </span>
@@ -438,12 +553,12 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               ·
             </span>
             <span>{ctx.categoryFacilityLabel}</span>
-            {ctx.isAlertState && (
+            {ctx.isAlertState && !isOnboardingMode && (
               <>
                 <span aria-hidden="true" className="opacity-40">
                   ·
                 </span>
-                <span className="font-semibold text-[#FF8A82]">
+                <span className="font-semibold text-[color-mix(in_srgb,var(--danger-fg)_45%,var(--hero-t))]">
                   {language === 'ar'
                     ? 'الترقية مطلوبة للمتابعة'
                     : language === 'fr'
@@ -454,20 +569,29 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             )}
           </div>
 
-          <h1 className="t-page normal-case text-[#FBF8F5] max-w-[22ch] drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
-            {outcomeHeadline}
+          <h1
+            style={{ '--cascade-idx': 1, '--cascade-step': '45ms' } as React.CSSProperties}
+            className="onb-cascade-item t-page normal-case text-[var(--hero-t)] max-w-[24ch] drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]"
+          >
+            {heroHeadline}
           </h1>
 
-          <p className="t-card font-normal leading-[1.6] text-[#D8CFC5] max-w-[56ch] drop-shadow-[0_1px_12px_rgba(0,0,0,0.6)]">
-            {ctx.sentence}
+          <p
+            style={{ '--cascade-idx': 2, '--cascade-step': '45ms' } as React.CSSProperties}
+            className="onb-cascade-item t-card font-normal leading-[1.6] text-[var(--hero-b)] max-w-[58ch] drop-shadow-[0_1px_12px_rgba(0,0,0,0.6)]"
+          >
+            {heroSubtext}
           </p>
 
-          <div className="pt-[var(--s1,4px)] flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 t-label text-[#F5EFE9]">
+          <div
+            style={{ '--cascade-idx': 3, '--cascade-step': '45ms' } as React.CSSProperties}
+            className="onb-cascade-item pt-[var(--s1,4px)] flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 t-label text-[var(--hero-t)]"
+          >
             <span className="inline-flex items-center gap-[var(--s2,8px)]">
               <ShieldCheck
                 size={17}
                 strokeWidth={2}
-                className="shrink-0 text-[#6EE7B7]"
+                className="shrink-0 text-[color-mix(in_srgb,var(--ok-fg)_45%,var(--hero-t))]"
                 aria-hidden="true"
               />
               <span>{guaranteeText}</span>
@@ -476,7 +600,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               <Globe
                 size={17}
                 strokeWidth={2}
-                className="shrink-0 text-[#FF8F63]"
+                className="shrink-0 text-[var(--brand-on-dark)]"
                 aria-hidden="true"
               />
               <span>
@@ -491,7 +615,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               <KeyRound
                 size={17}
                 strokeWidth={2}
-                className="shrink-0 text-[#93C5FD]"
+                className="shrink-0 text-[color-mix(in_srgb,var(--info-fg)_45%,var(--hero-t))]"
                 aria-hidden="true"
               />
               <span>{LICENSING_CONFIG.paymentRailsSummary[language]}</span>
@@ -538,10 +662,10 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
           }
           className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-[var(--s5,20px)] items-start"
         >
-          {PAID_TIER_ORDER.map((tierKey) => {
+          {PAID_TIER_ORDER.map((tierKey, tierIdx) => {
             const spec = TIER_CATALOG_SPECS[tierKey];
             const tierSavings = getTierCycleSavings(tierKey);
-            const isCurrentExact = !ctx.isExpiredOrGrace && ctx.currentTierRank === spec.rank;
+            const isCurrentExact = !isOnboardingMode && !ctx.isExpiredOrGrace && ctx.currentTierRank === spec.rank;
             const isDropdownOpen = openDropdownTier === tierKey;
             const isAskOpen = askLicenseTier === tierKey;
             const isScaleOnLifetime = tierKey === 'scale' && billingCycle === 'lifetime';
@@ -595,7 +719,11 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               : 'text-[var(--info-fg)]';
 
             return (
-              <div key={tierKey} className="sq-elev-card">
+              <div
+                key={tierKey}
+                style={{ '--cascade-idx': tierIdx + 1, '--cascade-step': '45ms' } as React.CSSProperties}
+                className="sq-elev-card onb-cascade-item"
+              >
                 <article
                   data-paywall-tier-card={tierKey}
                   data-sq="card"
@@ -827,6 +955,41 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                       data-paywall-dropdown={tierKey}
                       className="atr-tab-reveal pt-[var(--s4,16px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]"
                     >
+                      {isOnboardingMode && onLaunchOnboardingPlan && (
+                        <div className="flex flex-col gap-[var(--s2,8px)] pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
+                          <AtriumButton
+                            type="button"
+                            variant="primary"
+                            size="md"
+                            morph={false}
+                            data-paywall-trial-cta={tierKey}
+                            disabled={isLaunching}
+                            icon={<Rocket size={16} strokeWidth={2} aria-hidden="true" />}
+                            onClick={() =>
+                              onLaunchOnboardingPlan({
+                                planTier: tierKey,
+                                billingCycle: effectiveCycleForCard,
+                                isTrial: true,
+                              })
+                            }
+                            className="w-full"
+                          >
+                            {language === 'ar'
+                              ? `بدء تجربة مجانية ${LICENSING_CONFIG.refundGuaranteeDays} يوماً`
+                              : language === 'fr'
+                              ? `Démarrer l’essai gratuit ${LICENSING_CONFIG.refundGuaranteeDays} jours`
+                              : `Start ${LICENSING_CONFIG.refundGuaranteeDays}-Day Free Trial`}
+                          </AtriumButton>
+                          <span className="t-cap text-[var(--muted)] text-center">
+                            {language === 'ar'
+                              ? 'أو فعّل مفتاح ترخيص مباشرة'
+                              : language === 'fr'
+                              ? 'Ou activez une clé de licence directement'
+                              : 'Or activate a license key directly'}
+                          </span>
+                        </div>
+                      )}
+
                       <form
                         onSubmit={(e) => handleVoucherSubmit(tierKey, e)}
                         className="flex flex-col gap-[var(--s3,12px)]"
@@ -1098,6 +1261,57 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             );
           })}
         </section>
+
+        {isOnboardingMode && onLaunchOnboardingPlan && (
+          <div className="sq-elev-card">
+            <div
+              data-paywall-free-bar="true"
+              data-sq="card"
+              data-sq-border="solid"
+              className="rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] px-[var(--card-pad,20px)] py-[var(--s4,16px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+            >
+              <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="t-label font-bold text-[var(--ink)]">
+                    {language === 'ar' ? 'خطة الويب المجانية (Free Web)' : language === 'fr' ? 'Édition Free Web' : 'Free Web Edition'}
+                  </span>
+                  <span className="t-small font-semibold text-[var(--ok-fg)] tabular-nums">
+                    0 {activeCurrency}
+                  </span>
+                </div>
+                <p className="t-cap text-[var(--muted)]">
+                  {language === 'ar'
+                    ? '1 منشأة · 1 فرع · 3 مستخدمين — ابدأ مجاناً فوراً دون التزام ويمكنك الترقية في أي وقت.'
+                    : language === 'fr'
+                    ? '1 Commerce · 1 Succursale · 3 Utilisateurs — démarrez gratuitement sur le Web et évoluez à tout moment.'
+                    : '1 Business · 1 Branch · 3 Users — launch free on the web immediately and upgrade anytime.'}
+                </p>
+              </div>
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="md"
+                morph={false}
+                data-paywall-free-cta="true"
+                disabled={isLaunching}
+                onClick={() =>
+                  onLaunchOnboardingPlan({
+                    planTier: 'free',
+                    billingCycle: 'lifetime',
+                    isTrial: false,
+                  })
+                }
+                className="shrink-0"
+              >
+                {language === 'ar'
+                  ? 'انطلق مجاناً على الويب'
+                  : language === 'fr'
+                  ? 'Continuer en Free Web'
+                  : 'Continue with Free Web'}
+              </AtriumButton>
+            </div>
+          </div>
+        )}
 
         {/* 4. Full Feature Comparison Matrix */}
         <div className="sq-elev-card">

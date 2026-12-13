@@ -409,6 +409,40 @@ html[data-atr-motion="off"] .onboarding-backdrop[data-launching="true"] .onboard
   background: rgba(20, 17, 15, 0.45) !important;
 }
 
+/* ========================================================================= */
+/* GPU-COMPOSITED CASCADE REVEAL (CARDS & HEADERS — STRICT REDUCED MOTION)   */
+/* ========================================================================= */
+@keyframes obCascadeReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.onb-cascade-item {
+  animation: obCascadeReveal 0.44s cubic-bezier(0.24, 1.34, 0.38, 1) both;
+  animation-delay: calc(var(--cascade-idx, 0) * var(--cascade-step, 30ms) + var(--cascade-base, 0ms));
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-cascade-item {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+html[data-atr-motion="off"] .onb-cascade-item {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
 /* Print/PDF Disablement: Strip decorative layers for clean printer output */
 @media print {
   .onboarding-layer-mesh,
@@ -421,3 +455,4 @@ html[data-atr-motion="off"] .onboarding-backdrop[data-launching="true"] .onboard
     color: #000000 !important;
   }
 }
+

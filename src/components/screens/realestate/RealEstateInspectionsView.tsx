@@ -803,7 +803,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
         >
         {displayMainTab === 'inspections' ? (
-          <UniversalDataCollection
+          <UniversalDataCollection<RealEstateInspection>
             hideToolbar
             items={sortedInspections}
             keyExtractor={(insp) => insp.id}

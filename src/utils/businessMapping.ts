@@ -1247,7 +1247,7 @@ export function calculateCategoryRecommendation(params: {
 }
 
 // ============================================================================
-// EXHAUSTIVE 16-VERTICAL BUSINESS ACTIVITY CATALOG (160+ REAL TRADES)
+// EXHAUSTIVE 16-VERTICAL BUSINESS ACTIVITY CATALOG (240+ REAL TRADES)
 // ============================================================================
 
 export interface CatalogBusinessTrade {
@@ -1330,6 +1330,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Pistes & Murs', ar: 'تسلق', en: 'Athletics' },
     keywords: ['escalade', 'climbing', 'athletisme', 'تسلق'],
   },
+  {
+    id: 'trade_indoor_cycling',
+    category: 'membership_session',
+    name: { fr: 'Studio Spinning & Indoor Cycling', ar: 'استوديو سبينينغ ودراجات داخلية', en: 'Indoor Cycling & Spin Studio' },
+    badge: { fr: 'Vélos & Rythme', ar: 'دراجات داخلية', en: 'Cycling' },
+    keywords: ['spinning', 'cycling', 'velo indoor', 'rpm', 'سبينينغ', 'دراجات داخلية'],
+  },
+  {
+    id: 'trade_personal_training',
+    category: 'membership_session',
+    name: { fr: 'Studio Coaching Privé & Prépa Physique', ar: 'مركز تدريب شخصي وتأهيل بدني', en: 'Personal Training Studio' },
+    badge: { fr: 'Coaching 1-on-1', ar: 'تدريب شخصي', en: '1-on-1 Coach' },
+    keywords: ['personal trainer', 'coach prive', 'preparation physique', 'مدرب شخصي'],
+  },
+  {
+    id: 'trade_futsal_five',
+    category: 'membership_session',
+    name: { fr: 'Complexe Foot à 5 & Terrains Synthétiques', ar: 'مجمع ملاعب كرة قدم خماسية', en: '5-a-Side Futsal Complex' },
+    badge: { fr: 'Terrains Foot', ar: 'ملاعب خماسية', en: 'Futsal' },
+    keywords: ['futsal', 'foot 5', 'terrain gazon', 'stade', 'كرة قدم خماسية', 'ملعب معشوشب'],
+  },
+  {
+    id: 'trade_equestrian_club',
+    category: 'membership_session',
+    name: { fr: 'Centre Équestre & Club d’Équitation', ar: 'نادي فروسية وتدريب ركوب الخيل', en: 'Equestrian & Riding Club' },
+    badge: { fr: 'Manège & Chevaux', ar: 'فروسية', en: 'Equestrian' },
+    keywords: ['equitation', 'centre equestre', 'cheval', 'فروسية', 'نادي خيول'],
+  },
+  {
+    id: 'trade_squash_badminton',
+    category: 'membership_session',
+    name: { fr: 'Club de Squash & Badminton Indoor', ar: 'نادي سكواش وبادمنتون', en: 'Squash & Badminton Club' },
+    badge: { fr: 'Raquettes Indoor', ar: 'سكواش', en: 'Racquet Club' },
+    keywords: ['squash', 'badminton', 'raquette', 'سكواش', 'بادمنتون'],
+  },
 
   // 2. Appointment & Beauty
   {
@@ -1401,6 +1436,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Centre d’Esthétique Avancée', ar: 'مركز تجميل متخصص وليزر', en: 'Advanced Aesthetics & Laser' },
     badge: { fr: 'Esthétique Pro', ar: 'ليزر تجميلي', en: 'Aesthetics' },
     keywords: ['esthetique medicale', 'laser', 'epilation', 'ليزر', 'عناية متخصصة'],
+  },
+  {
+    id: 'trade_bridal_makeup',
+    category: 'appointment_service',
+    name: { fr: 'Studio Maquillage Mariée & Tesdira', ar: 'استوديو مكياج العرائس والتسريحة', en: 'Bridal Makeup & Styling Suite' },
+    badge: { fr: 'Mariées VIP', ar: 'عرائس VIP', en: 'Bridal Glam' },
+    keywords: ['maquillage mariee', 'makeup artist', 'tesdira', 'coiffure mariee', 'مكياج عرائس', 'تصديرة'],
+  },
+  {
+    id: 'trade_hijama_wellness',
+    category: 'appointment_service',
+    name: { fr: 'Centre Hijama & Bien-Être Traditionnel', ar: 'مركز حجامة وعلاج طبيعي تقليدي', en: 'Cupping & Traditional Wellness' },
+    badge: { fr: 'Cabines Stériles', ar: 'حجامة وعافية', en: 'Cupping Care' },
+    keywords: ['hijama', 'cupping', 'ventouses', 'bien etre', 'حجامة', 'تداوي تقليدي'],
+  },
+  {
+    id: 'trade_mens_grooming_spa',
+    category: 'appointment_service',
+    name: { fr: 'Lounge Soin Visage & Barbier VIP', ar: 'نادي عناية للرجال وحلاقة فاخرة', en: "Men's Grooming Lounge & Facial" },
+    badge: { fr: 'Barbier Prestige', ar: 'عناية رجالية', en: 'Grooming VIP' },
+    keywords: ['men spa', 'barbier vip', 'soin visage homme', 'حلاقة فاخرة', 'عناية بالبشرة للرجال'],
+  },
+  {
+    id: 'trade_permanent_makeup',
+    category: 'appointment_service',
+    name: { fr: 'Atelier Dermopigmentation & Microshading', ar: 'مركز تجميل دائم وميكروشادينغ', en: 'Permanent Makeup & Microshading' },
+    badge: { fr: 'Dermopigmentation', ar: 'تجميل دائم', en: 'PMU Studio' },
+    keywords: ['microshading', 'dermopigmentation', 'maquillage permanent', 'تجميل دائم'],
+  },
+  {
+    id: 'trade_mobile_home_beauty',
+    category: 'appointment_service',
+    name: { fr: 'Coiffure & Esthétique à Domicile', ar: 'خدمات التجميل والحلاقة بالمنزل', en: 'On-Demand Home Beauty Team' },
+    badge: { fr: 'À Domicile', ar: 'خدمة منزلية', en: 'Mobile Glam' },
+    keywords: ['coiffure domicile', 'estheticienne mobile', 'soin maison', 'تجميل في المنزل'],
   },
 
   // 3. POS & Retail Inventory
@@ -1474,6 +1544,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Montures & Verres', ar: 'بصريات', en: 'Optics' },
     keywords: ['optique', 'opticien', 'lunettes', 'نظارات', 'بصريات'],
   },
+  {
+    id: 'trade_butcher_charcuterie',
+    category: 'pos_inventory',
+    name: { fr: 'Boucherie, Volaille & Charcuterie', ar: 'جزارة ولحوم حمراء ودواجن', en: 'Butcher Shop & Poultry Market' },
+    badge: { fr: 'Balance & Frais', ar: 'جزارة ولحوم', en: 'Butchery' },
+    keywords: ['boucherie', 'viande', 'volaille', 'charcuterie', 'جزارة', 'لحوم'],
+  },
+  {
+    id: 'trade_catering_traiteur',
+    category: 'pos_inventory',
+    name: { fr: 'Traiteur & Plats Préparés à Emporter', ar: 'مأكولات جاهزة وخدمات الضيافة', en: 'Deli Traiteur & Ready Meals' },
+    badge: { fr: 'Commandes & Barq.', ar: 'مأكولات جاهزة', en: 'Traiteur' },
+    keywords: ['traiteur', 'plats prepares', 'buffet', 'مأكولات جاهزة', 'ضيافة'],
+  },
+  {
+    id: 'trade_florist_gifts',
+    category: 'pos_inventory',
+    name: { fr: 'Fleuriste, Bouquets & Coffrets Cadeaux', ar: 'محل زهور وهدايا وتنسيق باقات', en: 'Florist & Gift Boutique' },
+    badge: { fr: 'Fleurs & Cadeaux', ar: 'زهور وهدايا', en: 'Florist' },
+    keywords: ['fleuriste', 'fleurs', 'bouquet', 'cadeaux', 'زهور', 'هدايا'],
+  },
+  {
+    id: 'trade_bookstore_stationery',
+    category: 'pos_inventory',
+    name: { fr: 'Librairie, Papeterie & Fournitures', ar: 'مكتبة ووراقة وأدوات مدرسية', en: 'Bookstore & Office Stationery' },
+    badge: { fr: 'Livres & Ramettes', ar: 'مكتبة ووراقة', en: 'Stationery' },
+    keywords: ['librairie', 'papeterie', 'fournitures scolaires', 'livres', 'مكتبة', 'أدوات مدرسية'],
+  },
+  {
+    id: 'trade_electronics_retail',
+    category: 'pos_inventory',
+    name: { fr: 'Boutique Téléphonie, High-Tech & Accessoires', ar: 'متجر هواتف ذكية وإلكترونيات', en: 'Electronics & Smartphone Retail' },
+    badge: { fr: 'IMEI & Garantie', ar: 'هواتف وتقنية', en: 'Tech Retail' },
+    keywords: ['telephone', 'smartphone', 'accessoires tel', 'informatique', 'هواتف', 'إلكترونيات'],
+  },
 
   // 4. Projects & Milestones (Agency)
   {
@@ -1545,6 +1650,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Cabinet Conseil en Stratégie de Marque', ar: 'مكتب استشارات العلامات التجارية', en: 'Brand Strategy Consultancy' },
     badge: { fr: 'Stratégie', ar: 'استشارات', en: 'Strategy' },
     keywords: ['branding', 'strategie', 'conseil', 'rebranding', 'استشارات هوية'],
+  },
+  {
+    id: 'trade_architecture_firm',
+    category: 'project_milestone',
+    name: { fr: 'Cabinet d’Architecture & Urbanisme', ar: 'مكتب هندسة معمارية وتعمير', en: 'Architecture & Urban Design Firm' },
+    badge: { fr: 'Phases APS/APD', ar: 'هندسة معمارية', en: 'Architecture' },
+    keywords: ['architecte', 'architecture', 'plans permis', 'urbanisme', 'مهندس معماري', 'مخططات'],
+  },
+  {
+    id: 'trade_interior_design',
+    category: 'project_milestone',
+    name: { fr: 'Agence d’Architecture d’Intérieur & Déco', ar: 'مكتب تصميم داخلي وديكور', en: 'Interior Architecture & Fit-Out' },
+    badge: { fr: 'Aménagement 3D', ar: 'تصميم داخلي', en: 'Interior Design' },
+    keywords: ['architecte interieur', 'decoration', 'amenagement', 'تصميم داخلي', 'ديكور'],
+  },
+  {
+    id: 'trade_engineering_bet',
+    category: 'project_milestone',
+    name: { fr: 'Bureau d’Études Techniques (BET) & Génie', ar: 'مكتب دراسات تقنية وهندسة مدنية', en: 'Technical Engineering Bureau (BET)' },
+    badge: { fr: 'Génie Civil & Fluides', ar: 'دراسات تقنية', en: 'Engineering' },
+    keywords: ['bureau etudes', 'bet', 'genie civil', 'calcul structure', 'مكتب دراسات', 'هندسة مدنية'],
+  },
+  {
+    id: 'trade_management_consulting',
+    category: 'project_milestone',
+    name: { fr: 'Cabinet Conseil Organisation & ISO', ar: 'مكتب استشارات إدارية وجودة ISO', en: 'Management & ISO Consulting Firm' },
+    badge: { fr: 'Missions Audit', ar: 'استشارات إدارية', en: 'Consulting' },
+    keywords: ['cabinet conseil', 'iso 9001', 'organisation', 'transformation', 'استشارات شركات'],
+  },
+  {
+    id: 'trade_scenic_staging',
+    category: 'project_milestone',
+    name: { fr: 'Régie Scénique, Éclairage & Écrans LED', ar: 'تجهيز المنصات والإضاءة وشاشات LED', en: 'Stage Production & LED Scenography' },
+    badge: { fr: 'Scène & Écrans LED', ar: 'منصات وإضاءة', en: 'Staging' },
+    keywords: ['scenographie', 'ecran led', 'regie spectacle', 'sonorisation concert', 'إضاءة مسارح'],
   },
 
   // 5. Rental & Venue Spaces
@@ -1618,6 +1758,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Tables & Tentes', ar: 'أثاث حفلات', en: 'Party Rentals' },
     keywords: ['location chaises', 'tentes', 'chapiteau', 'كراء طاولات وكراسي'],
   },
+  {
+    id: 'trade_self_storage',
+    category: 'rental_booking',
+    name: { fr: 'Box de Stockage & Garde-Meubles', ar: 'تأجير مستودعات صغيرة وصناديق حفظ', en: 'Self-Storage & Locker Vaults' },
+    badge: { fr: 'Box Mensuels', ar: 'مخازن مؤجرة', en: 'Self-Storage' },
+    keywords: ['garde meubles', 'box stockage', 'self storage', 'تخزين أثاث', 'صناديق حفظ'],
+  },
+  {
+    id: 'trade_dark_kitchen_rental',
+    category: 'rental_booking',
+    name: { fr: 'Cuisine Partagée & Labo Culinaire à Louer', ar: 'مطابخ سحابية ومخابر طبخ للإيجار', en: 'Shared Cloud Kitchen Rental' },
+    badge: { fr: 'Postes Labo', ar: 'مطابخ مشتركة', en: 'Cloud Kitchen' },
+    keywords: ['dark kitchen', 'cuisine partagee', 'labo patisserie louer', 'مطبخ سحابي'],
+  },
+  {
+    id: 'trade_mobility_rental',
+    category: 'rental_booking',
+    name: { fr: 'Location Vélos, Trottinettes & Quads', ar: 'كراء الدراجات والكواد للسياحة', en: 'Bikes, Scooters & Quad Rental' },
+    badge: { fr: 'Parcs Mobilité', ar: 'دراجات وكواد', en: 'Mobility' },
+    keywords: ['location velo', 'trottinette', 'quad', 'loisirs', 'كراء دراجات', 'كواد'],
+  },
+  {
+    id: 'trade_machinery_rental',
+    category: 'rental_booking',
+    name: { fr: 'Location Outillage Pro & Groupes Électrogènes', ar: 'كراء المعدات الصناعية والمولدات', en: 'Pro Tools & Generator Rental' },
+    badge: { fr: 'Matériel BTP/Élec', ar: 'كراء معدات', en: 'Tool Rental' },
+    keywords: ['location outillage', 'groupe electrogene', 'compresseur', 'كراء مولدات', 'أدوات بناء'],
+  },
+  {
+    id: 'trade_podcast_media_room',
+    category: 'rental_booking',
+    name: { fr: 'Studio Podcast, Streaming & Plateau Vidéo', ar: 'استوديو بودكاست وبث مرئي للإيجار', en: 'Podcast & Streaming Room Rental' },
+    badge: { fr: 'Créateurs & Live', ar: 'استوديو بودكاست', en: 'Podcast Hub' },
+    keywords: ['podcast', 'streaming', 'plateau youtube', 'studio video', 'بودكاست', 'بث مباشر'],
+  },
 
   // 6. Education, Academy & Cohorts
   {
@@ -1689,6 +1864,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Institut de Gestion & Management', ar: 'معهد إدارة وتسيير الأعمال', en: 'Business Management Academy' },
     badge: { fr: 'MBA & Masters', ar: 'تسيير أعمال', en: 'Business School' },
     keywords: ['management', 'gestion', 'comptabilite', 'mba', 'تسيير أعمال', 'مناجمنت'],
+  },
+  {
+    id: 'trade_creche_kindergarten',
+    category: 'education_cohort',
+    name: { fr: 'Crèche, Jardin d’Enfants & Maternelle', ar: 'روضة أطفال وحضانة تربوية', en: 'Nursery, Crèche & Preschool' },
+    badge: { fr: 'Sections Éveil', ar: 'روضة أطفال', en: 'Preschool' },
+    keywords: ['creche', 'jardin enfants', 'maternelle', 'garderie', 'روضة أطفال', 'حضانة'],
+  },
+  {
+    id: 'trade_culinary_academy',
+    category: 'education_cohort',
+    name: { fr: 'École de Cuisine, Pâtisserie & Hôtellerie', ar: 'مدرسة تكوين في الطبخ والحلويات', en: 'Culinary & Pastry Academy' },
+    badge: { fr: 'Ateliers Chefs', ar: 'أكاديمية الطبخ', en: 'Culinary' },
+    keywords: ['ecole cuisine', 'atelier patisserie', 'formation chef', 'تعليم الطبخ', 'أكاديمية حلويات'],
+  },
+  {
+    id: 'trade_moto_driving_school',
+    category: 'education_cohort',
+    name: { fr: 'Formation Permis Moto & Poids Lourds', ar: 'مدرسة رخص الدراجات والوزن الثقيل', en: 'Heavy Fleet & Moto Driving School' },
+    badge: { fr: 'Catégories A/C/D', ar: 'سياقة شاحنات', en: 'Pro Driving' },
+    keywords: ['permis poids lourd', 'permis moto', 'auto ecole c d', 'رخصة وزن ثقيل'],
+  },
+  {
+    id: 'trade_beauty_academy',
+    category: 'education_cohort',
+    name: { fr: 'Académie Coiffure, Maquillage & Esthétique', ar: 'أكاديمية تعليم الحلاقة والتجميل', en: 'Hair & Beauty Training Academy' },
+    badge: { fr: 'Stages Beauté', ar: 'تكوين تجميل', en: 'Beauty School' },
+    keywords: ['ecole coiffure', 'formation esthetique', 'make up academy', 'تعليم الحلاقة'],
+  },
+  {
+    id: 'trade_exam_certification_prep',
+    category: 'education_cohort',
+    name: { fr: 'Centre Préparation Concours & Certifs Pro', ar: 'مركز تحضير المسابقات والشهادات المهنية', en: 'Certification & Exam Prep Center' },
+    badge: { fr: 'Examens Blancs', ar: 'تحضير مسابقات', en: 'Exam Prep' },
+    keywords: ['concours', 'preparation examen', 'certification', 'pmp', 'تحضير مسابقات'],
   },
 
   // 7. Freelance & Solo Practice
@@ -1762,6 +1972,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Dashboards Data', ar: 'تحليل بيانات', en: 'Data Analyst' },
     keywords: ['data analyst', 'power bi', 'sql', 'excel pro', 'محلل بيانات'],
   },
+  {
+    id: 'trade_solo_architect',
+    category: 'freelance_solo',
+    name: { fr: 'Architecte & Décorateur Indépendant', ar: 'مهندس معماري ومصمم ديكور مستقل', en: 'Solo Architect & Interior Stylist' },
+    badge: { fr: 'Plans & Rendus', ar: 'تصميم معماري', en: 'Solo Architect' },
+    keywords: ['architecte freelance', 'decorateur solo', 'autocad', 'revit', 'مهندس مستقل'],
+  },
+  {
+    id: 'trade_solo_tutor',
+    category: 'freelance_solo',
+    name: { fr: 'Professeur Particulier & Formateur Solo', ar: 'أستاذ خصوصي ومكون مستقل', en: 'Independent Tutor & Trainer' },
+    badge: { fr: 'Cours à l’Heure', ar: 'دروس خصوصية', en: 'Solo Tutor' },
+    keywords: ['professeur particulier', 'formateur independant', 'coaching scolaire', 'أستاذ خصوصي'],
+  },
+  {
+    id: 'trade_solo_finance_consultant',
+    category: 'freelance_solo',
+    name: { fr: 'Consultant Finance & Contrôle de Gestion Solo', ar: 'مستشار مالي ومراقبة التسيير مستقل', en: 'Solo Finance & CFO Advisor' },
+    badge: { fr: 'Audit & Tableaux', ar: 'استشارات مالية', en: 'Fractional CFO' },
+    keywords: ['consultant finance', 'daf externalise', 'controleur gestion', 'مستشار مالي'],
+  },
+  {
+    id: 'trade_solo_devops',
+    category: 'freelance_solo',
+    name: { fr: 'Ingénieur Cloud, DevOps & Sécurité Solo', ar: 'مهندس سحابة إلكترونية وأمن سيبراني مستقل', en: 'Solo Cloud & DevOps Engineer' },
+    badge: { fr: 'Infra & Audit', ar: 'سحابة وأمن', en: 'Solo DevOps' },
+    keywords: ['devops', 'cloud aws', 'cybersecurite', 'sysadmin freelance', 'أمن سيبراني'],
+  },
+  {
+    id: 'trade_solo_voiceover_audio',
+    category: 'freelance_solo',
+    name: { fr: 'Comédien Voix-Off & Ingénieur Son Solo', ar: 'معلق صوتي ومهندس صوت مستقل', en: 'Solo Voice-Over & Sound Artist' },
+    badge: { fr: 'Studios & Spots', ar: 'تعليق صوتي', en: 'Voice-Over' },
+    keywords: ['voix off', 'voice over', 'ingenieur son', 'podcast edit', 'تعليق صوتي'],
+  },
 
   // 8. B2B Commercial Trading & Wholesale
   {
@@ -1833,6 +2078,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Dépôt de Distribution de Boissons', ar: 'مستودع توزيع المشروبات والمياه المعدنية', en: 'Beverages Distribution Depot' },
     badge: { fr: 'Packs & Casiers', ar: 'مشروبات ومياه', en: 'Beverage Depot' },
     keywords: ['boissons', 'eau minerale', 'jus', 'depot boisson', 'مشروبات', 'مياه معدنية بالجملة'],
+  },
+  {
+    id: 'trade_car_parts',
+    category: 'trading_commercial',
+    name: { fr: 'Négociant Pièces Auto & Lubrifiants B2B', ar: 'تاجر جملة لقطع الغيار والزيوت', en: 'B2B Auto Parts & Lubricants Trade' },
+    badge: { fr: 'Références OEM', ar: 'قطع غيار وزيوت', en: 'Auto Trade' },
+    keywords: ['pieces auto b2b', 'lubrifiants gros', 'huile moteur', 'قطع غيار', 'زيوت محركات'],
+  },
+  {
+    id: 'trade_parapharma_wholesale',
+    category: 'trading_commercial',
+    name: { fr: 'Grossiste Parapharmacie & Matériel Médical', ar: 'توزيع شبه الصيدلاني والمعدات الطبية بالجملة', en: 'Medical & Parapharma Wholesaler' },
+    badge: { fr: 'Lots FEFO Santé', ar: 'توزيع طبي', en: 'Parapharma B2B' },
+    keywords: ['parapharmacie gros', 'materiel medical', 'repartiteur', 'معدات طبية جملة'],
+  },
+  {
+    id: 'trade_hvac_plumbing_wholesale',
+    category: 'trading_commercial',
+    name: { fr: 'Grossiste Plomberie, Chauffage & Climatisation', ar: 'توزيع تجهيزات السباكة والتدفئة والتكييف', en: 'Plumbing & HVAC Supply Wholesaler' },
+    badge: { fr: 'Chaudières & Tubes', ar: 'سباكة وتكييف جملة', en: 'HVAC Supply' },
+    keywords: ['grossiste plomberie', 'chaudiere gros', 'climatisation b2b', 'تجهيزات التدفئة جملة'],
+  },
+  {
+    id: 'trade_solar_energy_wholesale',
+    category: 'trading_commercial',
+    name: { fr: 'Distributeur Panneaux Solaires & Onduleurs', ar: 'موزع ألواح الطاقة الشمسية والمحولات', en: 'Solar Panels & Energy Wholesaler' },
+    badge: { fr: 'Kits Photovoltaïques', ar: 'طاقة شمسية جملة', en: 'Solar B2B' },
+    keywords: ['panneau solaire', 'photovoltaique', 'onduleur', 'batterie lithium', 'طاقة شمسية'],
+  },
+  {
+    id: 'trade_agri_inputs_wholesale',
+    category: 'trading_commercial',
+    name: { fr: 'Grossiste Semences, Engrais & Aliments Bétail', ar: 'توزيع البذور والأسمدة وأعلاف الماشية بالجملة', en: 'Agri-Inputs & Livestock Feed Supply' },
+    badge: { fr: 'Sacs & Tonnage', ar: 'مدخلات فلاحية', en: 'Agri Supply' },
+    keywords: ['engrais gros', 'semences', 'aliment betail', 'phytosanitaire', 'أسمدة وأعلاف'],
   },
 
   // 9. Medical Clinic & Health Practice
@@ -1906,6 +2186,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Bilans & Voix', ar: 'تخاطب ونطق', en: 'Speech Therapy' },
     keywords: ['orthophoniste', 'psychologue', 'langage', 'autisme', 'أخصائي نطق', 'تخاطب'],
   },
+  {
+    id: 'trade_medical_analysis_lab',
+    category: 'medical_clinic',
+    name: { fr: 'Laboratoire d’Analyses Médicales', ar: 'مخبر التحاليل الطبية والبيولوجية', en: 'Clinical Medical Analysis Lab' },
+    badge: { fr: 'Bilans & Prélèvements', ar: 'تحاليل طبية', en: 'Medical Lab' },
+    keywords: ['laboratoire analyses', 'prise de sang', 'bilan bio', 'مخبر تحاليل طبية'],
+  },
+  {
+    id: 'trade_pharmacy_officine',
+    category: 'medical_clinic',
+    name: { fr: 'Pharmacie d’Officine & Parapharmacie', ar: 'صيدلية ومستحضرات شبه صيدلانية', en: 'Community Pharmacy & Dispensary' },
+    badge: { fr: 'Chifa & Lots FEFO', ar: 'صيدلية وشفاء', en: 'Pharmacy' },
+    keywords: ['pharmacie', 'medicaments', 'chifa', 'officine', 'صيدلية', 'أدوية'],
+  },
+  {
+    id: 'trade_veterinary_clinic',
+    category: 'medical_clinic',
+    name: { fr: 'Clinique Vétérinaire & Soins Animaux', ar: 'عيادة بيطرية وعناية بالحيوانات', en: 'Veterinary Clinic & Animal Care' },
+    badge: { fr: 'Vaccins & Chirurgie', ar: 'طب بيطري', en: 'Veterinary' },
+    keywords: ['veterinaire', 'clinique veto', 'animaux', 'chiens', 'chats', 'بيطري', 'حيوانات'],
+  },
+  {
+    id: 'trade_nutrition_dietetics',
+    category: 'medical_clinic',
+    name: { fr: 'Cabinet de Nutrition & Diététique', ar: 'عيادة التغذية العلاجية والحمية', en: 'Clinical Nutrition & Dietetics' },
+    badge: { fr: 'Plans Alimentaires', ar: 'تغذية وحمية', en: 'Nutrition' },
+    keywords: ['nutritionniste', 'dieteticien', 'regime', 'imc', 'أخصائي تغذية', 'حمية'],
+  },
+  {
+    id: 'trade_medical_polyclinic',
+    category: 'medical_clinic',
+    name: { fr: 'Polyclinique & Centre Médico-Chirurgical', ar: 'عيادة متعددة التخصصات ومركز طبي', en: 'Multi-Specialty Polyclinic' },
+    badge: { fr: 'Multi-Praticiens', ar: 'متعدد التخصصات', en: 'Polyclinic' },
+    keywords: ['polyclinique', 'centre medical', 'clinique privee', 'urgences', 'عيادة شاملة', 'مصحة'],
+  },
 
   // 10. Automotive Garage & Repair
   {
@@ -1977,6 +2292,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Garage de Réparation Motos & Scooters', ar: 'ورشة صيانة دراجات نارية وسكوتر', en: 'Motorcycle & Scooter Repair' },
     badge: { fr: 'Deux-Roues', ar: 'دراجات نارية', en: 'Moto Repair' },
     keywords: ['moto', 'scooter', 'reparation moto', 'صيانة دراجات'],
+  },
+  {
+    id: 'trade_fleet_truck_garage',
+    category: 'auto_garage',
+    name: { fr: 'Garage Poids Lourds, Camions & Engins', ar: 'ورشة صيانة الشاحنات والوزن الثقيل', en: 'Heavy Truck & Diesel Fleet Garage' },
+    badge: { fr: 'Flottes & Diesel', ar: 'وزن ثقيل', en: 'Truck Garage' },
+    keywords: ['poids lourd', 'garage camion', 'diesel lourd', 'engins btp', 'صيانة شاحنات'],
+  },
+  {
+    id: 'trade_car_glass_tint',
+    category: 'auto_garage',
+    name: { fr: 'Atelier Pare-Brise & Vitrage Automobile', ar: 'ورشة تركيب زجاج السيارات والتظليل', en: 'Auto Glass & Windshield Workshop' },
+    badge: { fr: 'Vitrage & Sinistres', ar: 'زجاج سيارات', en: 'Auto Glass' },
+    keywords: ['pare brise', 'vitrage auto', 'teinte vitres', 'زجاج سيارات'],
+  },
+  {
+    id: 'trade_radiator_exhaust',
+    category: 'auto_garage',
+    name: { fr: 'Atelier Radiateurs, Échappement & FAP', ar: 'ورشة إصلاح الرادياتور والعادم FAP', en: 'Radiator, Exhaust & DPF Service' },
+    badge: { fr: 'Refroidissement & FAP', ar: 'رادياتور وعادم', en: 'Exhaust & FAP' },
+    keywords: ['radiateur', 'echappement', 'fap', 'catalyseur', 'رادياتور', 'عادم'],
+  },
+  {
+    id: 'trade_hybrid_ev_service',
+    category: 'auto_garage',
+    name: { fr: 'Atelier Hybride, Batteries & Véhicules Élec.', ar: 'ورشة صيانة السيارات الهجينة والكهربائية', en: 'Hybrid & EV High-Voltage Service' },
+    badge: { fr: 'Haute Tension HV', ar: 'سيارات هجينة', en: 'Hybrid & EV' },
+    keywords: ['hybride', 'vehicule electrique', 'batterie hv', 'سيارات هجينة', 'سيارات كهربائية'],
+  },
+  {
+    id: 'trade_gearbox_transmission',
+    category: 'auto_garage',
+    name: { fr: 'Spécialiste Boîtes Automatiques & Embrayages', ar: 'مختص تصليح علب السرعة الأوتوماتيكية', en: 'Automatic Gearbox & Clutch Lab' },
+    badge: { fr: 'BVA & Mécatronique', ar: 'علب السرعة', en: 'Transmission' },
+    keywords: ['boite automatique', 'bva', 'dsg', 'embrayage', 'علبة سرعة أوتوماتيك'],
   },
 
   // 11. Real Estate & Property
@@ -2050,6 +2400,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Saisonnier', ar: 'إيجار موسمي', en: 'Vacation' },
     keywords: ['location vacances', 'saisonnier', 'bungalow', 'شقق سياحية', 'إيجار فندقي'],
   },
+  {
+    id: 'trade_coworking_property_ops',
+    category: 'real_estate',
+    name: { fr: 'Gestionnaire Bureaux Équipés & Business Center', ar: 'تسيير مراكز الأعمال والمكاتب المجهزة', en: 'Serviced Office & Business Center' },
+    badge: { fr: 'Baux Flexibles', ar: 'مراكز أعمال', en: 'Business Center' },
+    keywords: ['centre affaires', 'bureaux equipes', 'domiciliation', 'مراكز أعمال', 'توطين شركات'],
+  },
+  {
+    id: 'trade_industrial_park_realty',
+    category: 'real_estate',
+    name: { fr: 'Zones Industrielles & Locaux Logistiques', ar: 'عقارات المناطق الصناعية والمستودعات', en: 'Industrial Warehouses & Logistics RE' },
+    badge: { fr: 'Hangars & Zones Ind.', ar: 'مناطق صناعية', en: 'Industrial RE' },
+    keywords: ['zone industrielle', 'hangar logistique', 'entrepot a louer', 'مستودعات صناعية'],
+  },
+  {
+    id: 'trade_real_estate_concierge',
+    category: 'real_estate',
+    name: { fr: 'Conciergerie Immobilière & Gestion Clés', ar: 'خدمات إدارة الممتلكات وتسليم المفاتيح', en: 'Property Concierge & Key Holding' },
+    badge: { fr: 'Check-In & Travaux', ar: 'خدمة عقارية', en: 'Concierge RE' },
+    keywords: ['conciergerie immo', 'gestion cles', 'airbnb host', 'تسيير شقق'],
+  },
+  {
+    id: 'trade_retail_mall_leasing',
+    category: 'real_estate',
+    name: { fr: 'Commercialisation Centres Commerciaux', ar: 'تأجير وتسويق المحلات بالمراكز التجارية', en: 'Shopping Mall & Retail Leasing' },
+    badge: { fr: 'Boutiques & Kiosques', ar: 'مراكز تجارية', en: 'Retail Leasing' },
+    keywords: ['centre commercial', 'galerie marchande', 'local commercial', 'محلات مول'],
+  },
+  {
+    id: 'trade_luxury_villa_brokerage',
+    category: 'real_estate',
+    name: { fr: 'Immobilier de Prestige & Villas Standing', ar: 'وساطة العقارات الفاخرة والفيلات', en: 'Luxury Villas & Prestige Realty' },
+    badge: { fr: 'Biens Prestige', ar: 'عقارات فاخرة', en: 'Luxury Realty' },
+    keywords: ['villa luxe', 'immobilier prestige', 'penthouse', 'فيلات فاخرة'],
+  },
 
   // 12. Manufacturing & Workshop Production
   {
@@ -2121,6 +2506,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Usinage CNC & Découpe Laser Industrielle', ar: 'خراطة وتفريز بالليزر وCNC', en: 'CNC Machining & Laser Cutting' },
     badge: { fr: 'Tolerie Fine & CNC', ar: 'قص ليزر وCNC', en: 'CNC Laser' },
     keywords: ['laser cutting', 'cnc', 'decoupe laser', 'fraisage', 'قص ليزر', 'خراطة سي ان سي'],
+  },
+  {
+    id: 'trade_food_agro_processing',
+    category: 'manufacturing_production',
+    name: { fr: 'Unité Agroalimentaire & Conditionnement', ar: 'وحدة تصنيع وتغليف المنتجات الغذائية', en: 'Food Processing & Packaging Plant' },
+    badge: { fr: 'Lots & Traçabilité', ar: 'تصنيع غذائي', en: 'Food Plant' },
+    keywords: ['agroalimentaire usine', 'biscuiterie', 'conserverie', 'conditionnement alimentaire', 'مصنع غذائي'],
+  },
+  {
+    id: 'trade_detergent_cosmetic_lab',
+    category: 'manufacturing_production',
+    name: { fr: 'Unité Fabrication Détergents & Cosmétiques', ar: 'مصنع مواد التنظيف ومستحضرات التجميل', en: 'Detergent & Cosmetic Formulation Lab' },
+    badge: { fr: 'Cuves & Formules', ar: 'مواد تنظيف وتجميل', en: 'Cosmetic Lab' },
+    keywords: ['fabrication detergent', 'savonnerie', 'laboratoire cosmetique', 'تصنيع منظفات'],
+  },
+  {
+    id: 'trade_bakery_central_lab',
+    category: 'manufacturing_production',
+    name: { fr: 'Laboratoire Central Boulangerie & Pâtisserie', ar: 'مخبر مركزي لإنتاج الحلويات والمخبوزات', en: 'Central Bakery & Pastry Production' },
+    badge: { fr: 'Fournil Industriel', ar: 'مخبر حلويات مركزي', en: 'Central Bakery' },
+    keywords: ['labo patisserie', 'boulangerie industrielle', 'pates surgeles', 'مخبر حلويات'],
+  },
+  {
+    id: 'trade_electrical_panel_assembly',
+    category: 'manufacturing_production',
+    name: { fr: 'Atelier Câblage Armoires Électriques & TGBT', ar: 'ورشة تجميع اللوحات الكهربائية الصناعية', en: 'Switchgear & Electrical Panel Assembly' },
+    badge: { fr: 'Câblage & Tests', ar: 'لوحات كهربائية', en: 'Switchgear' },
+    keywords: ['armoire electrique usine', 'tgbt', 'cablage industriel', 'تجميع لوحات كهربائية'],
+  },
+  {
+    id: 'trade_shoe_leather_factory',
+    category: 'manufacturing_production',
+    name: { fr: 'Unité Fabrication Chaussures & Maroquinerie', ar: 'ورشة تصنيع الأحذية والمنتجات الجلدية', en: 'Footwear & Leather Goods Factory' },
+    badge: { fr: 'Patronage & Piquage', ar: 'تصنيع أحذية وجلد', en: 'Shoe Factory' },
+    keywords: ['fabrication chaussures', 'usine cuir', 'maroquinerie prod', 'تصنيع أحذية'],
   },
 
   // 13. Legal Cabinet, Notary & Accounting
@@ -2194,6 +2614,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Business Plans', ar: 'دراسات مالية', en: 'Finance Advisory' },
     keywords: ['conseil financier', 'business plan', 'levee de fonds', 'دراسة جدوى', 'استشارات مالية'],
   },
+  {
+    id: 'trade_ip_trademark_office',
+    category: 'legal_accounting',
+    name: { fr: 'Cabinet Propriété Industrielle & Marques', ar: 'مكتب حماية الملكية الفكرية والعلامات', en: 'IP, Patents & Trademark Counsel' },
+    badge: { fr: 'Dépôts INAPI', ar: 'علامات وبراءات', en: 'IP Counsel' },
+    keywords: ['propriete intellectuelle', 'marque', 'brevet', 'inapi', 'ملكية فكرية', 'علامة تجارية'],
+  },
+  {
+    id: 'trade_customs_trade_counsel',
+    category: 'legal_accounting',
+    name: { fr: 'Conseil Juridique Douanes & Commerce Extérieur', ar: 'استشارات قانونية في الجمارك والتجارة الخارجية', en: 'Customs & Trade Regulation Counsel' },
+    badge: { fr: 'Contentieux Douanier', ar: 'قانون الجمارك', en: 'Trade Law' },
+    keywords: ['droit douanier', 'commerce exterieur', 'litige banque', 'قانون الجمارك'],
+  },
+  {
+    id: 'trade_real_estate_legal',
+    category: 'legal_accounting',
+    name: { fr: 'Cabinet Juridique Foncier & Urbanisme', ar: 'مكتب قضايا العقار والملكية والتعمير', en: 'Real Estate & Land Law Practice' },
+    badge: { fr: 'Litiges Fonciers', ar: 'قضاء عقاري', en: 'Property Law' },
+    keywords: ['droit immobilier', 'avocat foncier', 'urbanisme litige', 'محامي عقاري'],
+  },
+  {
+    id: 'trade_tax_audit_defense',
+    category: 'legal_accounting',
+    name: { fr: 'Cabinet Accompagnement Contrôle Fiscal & G50', ar: 'مكتب مرافقة المراقبة الجبائية وتصريحات G50', en: 'Tax Audit Defense & G50 Compliance' },
+    badge: { fr: 'Contentieux DGI', ar: 'تدقيق ومراقبة جبائية', en: 'Tax Defense' },
+    keywords: ['controle fiscal', 'redressement dgi', 'reclamation fiscale', 'مراقبة جبائية'],
+  },
+  {
+    id: 'trade_family_inheritance_law',
+    category: 'legal_accounting',
+    name: { fr: 'Cabinet Droit de la Famille & Successions', ar: 'مكتب قضايا الأسرة والمواريث والتركات', en: 'Family Law & Estate Practice' },
+    badge: { fr: 'Actes & Partages', ar: 'شؤون الأسرة', en: 'Family Law' },
+    keywords: ['droit famille', 'succession', 'heritage', 'tutelle', 'أحوال شخصية', 'مواريث'],
+  },
 
   // 14. Logistics, Couriers & Delivery
   {
@@ -2265,6 +2720,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Société de Dépannage & Remorquage Lourd', ar: 'خدمات سحب وشحن المركبات والشاحنات', en: 'Vehicle Recovery & Heavy Towing' },
     badge: { fr: 'Dépanneuses', ar: 'سحب مركبات', en: 'Towing' },
     keywords: ['remorquage', 'depannage auto', 'porte engin', 'سحب سيارات'],
+  },
+  {
+    id: 'trade_medical_courier',
+    category: 'logistics_delivery',
+    name: { fr: 'Coursier Médical & Échantillons Biologiques', ar: 'نقل طبي سريع للعينات والتحاليل المخبرية', en: 'Medical Specimen & Pharma Courier' },
+    badge: { fr: 'Bio-Sécurité', ar: 'نقل طبي سريع', en: 'Medical Courier' },
+    keywords: ['coursier medical', 'transport echantillons', 'labo navette', 'نقل عينات طبية'],
+  },
+  {
+    id: 'trade_b2b_pallet_distribution',
+    category: 'logistics_delivery',
+    name: { fr: 'Distribution Palettes & Navettes Inter-Dépôts', ar: 'توزيع المنصات والربط بين المستودعات', en: 'B2B Pallet & Linehaul Distribution' },
+    badge: { fr: 'Navettes Régulières', ar: 'توزيع منصات', en: 'Pallet Network' },
+    keywords: ['distribution palettes', 'navette depot', 'messagerie b2b', 'توزيع بضائع'],
+  },
+  {
+    id: 'trade_lastmile_grocery_delivery',
+    category: 'logistics_delivery',
+    name: { fr: 'Livraison Express Courses & Repas Multi-Points', ar: 'توصيل سريع للمقاضي والوجبات داخل المدن', en: 'Hyperlocal Food & Grocery Fleet' },
+    badge: { fr: 'Créneaux 30 min', ar: 'توصيل فوري', en: 'Quick Commerce' },
+    keywords: ['livraison repas', 'courses domicile', 'quick commerce', 'توصيل طلبات'],
+  },
+  {
+    id: 'trade_stopdesk_relay_hub',
+    category: 'logistics_delivery',
+    name: { fr: 'Réseau Points Relais & Consignes Stop-Desk', ar: 'شبكة مكاتب الاستلام ونقاط التوزيع Stop-Desk', en: 'Stop-Desk Parcel Pickup Network' },
+    badge: { fr: 'Guichets Retrait', ar: 'نقاط استلام', en: 'Pickup Hubs' },
+    keywords: ['stop desk', 'point relais', 'retrait colis', 'مكتب طرود'],
+  },
+  {
+    id: 'trade_airport_port_shuttle',
+    category: 'logistics_delivery',
+    name: { fr: 'Fret Aérien, Liaison Portuaire & Bagages', ar: 'نقل البضائع من الموانئ والمطارات', en: 'Port Drayage & Air Cargo Transfer' },
+    badge: { fr: 'Ports & Aéroports', ar: 'نقل مينائي وجوي', en: 'Port Cargo' },
+    keywords: ['fret aerien', 'port drayage', 'sortie conteneur', 'نقل حاويات الميناء'],
   },
 
   // 15. Construction & BTP Contracting
@@ -2338,6 +2828,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     badge: { fr: 'Déblaiement', ar: 'هدم وتنظيف', en: 'Demolition' },
     keywords: ['demolition', 'deblaiement', 'gravats', 'هدم بنايات', 'رفع مخلفات'],
   },
+  {
+    id: 'trade_solar_pv_contractor',
+    category: 'construction_contractor',
+    name: { fr: 'Installateur Solaire Photovoltaïque & Énergie', ar: 'مقاولة تركيب محطات الطاقة الشمسية', en: 'Solar PV & Energy Contractor' },
+    badge: { fr: 'Centrales & Toitures', ar: 'طاقة شمسية', en: 'Solar EPC' },
+    keywords: ['installation solaire', 'centrale pv', 'energie renouvelable', 'تركيب طاقة شمسية'],
+  },
+  {
+    id: 'trade_fire_safety_hvac',
+    category: 'construction_contractor',
+    name: { fr: 'Sécurité Incendie, Désenfumage & RIA', ar: 'أنظمة الحماية من الحريق وتجديد الهواء', en: 'Fire Protection & Smoke Control' },
+    badge: { fr: 'Sprinklers & SSI', ar: 'سلامة وحريق', en: 'Fire Safety' },
+    keywords: ['securite incendie', 'ria', 'sprinkler', 'desenfumage', 'وقاية من الحريق'],
+  },
+  {
+    id: 'trade_scaffolding_formwork',
+    category: 'construction_contractor',
+    name: { fr: 'Entreprise Coffrage, Échafaudage & Béton', ar: 'أشغال الصب والقولبة والسقالات', en: 'Formwork, Scaffolding & Concrete' },
+    badge: { fr: 'Dalles & Voiles', ar: 'قولبة وسقالات', en: 'Formwork' },
+    keywords: ['coffrage', 'echafaudage', 'ferraillage', 'سقالات', 'قولبة خرسانة'],
+  },
+  {
+    id: 'trade_facade_glazing_btp',
+    category: 'construction_contractor',
+    name: { fr: 'Pose Façades Vitrées, Mur-Rideau & Alucobond', ar: 'تغليف الواجهات الزجاجية والألوكوبوند', en: 'Curtain Wall & Cladding Contractor' },
+    badge: { fr: 'Façades & Vitrage', ar: 'واجهات زجاجية', en: 'Facades' },
+    keywords: ['mur rideau', 'alucobond', 'facade vitree', 'تغليف واجهات', 'ألوكوبوند'],
+  },
+  {
+    id: 'trade_water_drilling_btp',
+    category: 'construction_contractor',
+    name: { fr: 'Entreprise Forage Hydraulique & Réseaux AEP', ar: 'مقاولة حفر الآبار وشبكات المياه والصرف', en: 'Water Well Drilling & Hydraulic Works' },
+    badge: { fr: 'Forages & Conduites', ar: 'حفر آبار وشبكات', en: 'Hydraulics' },
+    keywords: ['forage eau', 'hydraulique', 'aep', 'assainissement', 'حفر آبار', 'شبكات مياه'],
+  },
 
   // 16. Agriculture & Livestock Farming
   {
@@ -2409,6 +2934,41 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     name: { fr: 'Station de Conditionnement de Fruits & Légumes', ar: 'محطة فرز وتوضيب المحاصيل الفلاحية', en: 'Fruit & Vegetable Packing Station' },
     badge: { fr: 'Calibrage & Caisses', ar: 'توضيب محاصيل', en: 'Packing Station' },
     keywords: ['conditionnement fruits', 'calibrage', 'chambre froide agri', 'توضيب فواكه', 'تبريد فلاحي'],
+  },
+  {
+    id: 'trade_date_palm_sahara',
+    category: 'agriculture_farming',
+    name: { fr: 'Phœniciculture & Exploitation Dattes Deglet Nour', ar: 'واحات النخيل وإنتاج تمور دقلة نور', en: 'Date Palm Oasis & Deglet Nour Farm' },
+    badge: { fr: 'Palmeraies & Dattes', ar: 'واحات وتمور', en: 'Date Palms' },
+    keywords: ['dattes', 'deglet nour', 'palmier dattier', 'phoeniciculture', 'نخيل', 'تمور', 'دقلة نور'],
+  },
+  {
+    id: 'trade_aquaculture_fish_farm',
+    category: 'agriculture_farming',
+    name: { fr: 'Ferme Aquacole & Élevage Piscicole', ar: 'مزرعة تربية الأسماك والأحياء المائية', en: 'Aquaculture & Fish Farming' },
+    badge: { fr: 'Bassins & Cages', ar: 'تربية الأسماك', en: 'Aquaculture' },
+    keywords: ['aquaculture', 'pisciculture', 'ferme poissons', 'tilapia', 'تربية الأسماك'],
+  },
+  {
+    id: 'trade_mushroom_hydroponics',
+    category: 'agriculture_farming',
+    name: { fr: 'Champignonnière & Culture Hydroponique', ar: 'مزرعة الفطر والزراعة المائية الحديثة', en: 'Mushroom & Hydroponic Farm' },
+    badge: { fr: 'Salles Climatisées', ar: 'زراعة مائية وفطر', en: 'Hydroponics' },
+    keywords: ['hydroponie', 'champignonnierre', 'champignons', 'زراعة مائية', 'فطر'],
+  },
+  {
+    id: 'trade_potato_onion_storage',
+    category: 'agriculture_farming',
+    name: { fr: 'Grande Culture Pomme de Terre & Stockage', ar: 'زراعة وتخزين البطاطا والبصل بكميات كبرى', en: 'Potato, Onion & Cold-Vault Farming' },
+    badge: { fr: 'Silos & Récolte T.', ar: 'بطاطا وتبريد', en: 'Root Crops' },
+    keywords: ['pomme de terre', 'oignon', 'stockage frigo', 'زراعة البطاطا', 'بصل'],
+  },
+  {
+    id: 'trade_camel_equine_breeding',
+    category: 'agriculture_farming',
+    name: { fr: 'Élevage Camelin, Équin & Pastoralisme', ar: 'تربية الإبل والخيول والرعي الصحراوي', en: 'Camel, Equine & Pastoral Ranch' },
+    badge: { fr: 'Cheptel Steppe/Sud', ar: 'تربية الإبل والخيول', en: 'Pastoral Ranch' },
+    keywords: ['elevage camelin', 'chameaux', 'elevage equin', 'pastoral', 'تربية الإبل', 'مراعي'],
   },
 ];
 

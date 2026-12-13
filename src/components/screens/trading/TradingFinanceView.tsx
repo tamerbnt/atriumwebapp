@@ -846,7 +846,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
             };
           }}
           getFanActions={(inv) => {
-            const actions = [];
+            const actions: any[] = [];
             if (inv.status !== 'Paid' && !isReadOnlyAuditor) {
               actions.push({
                 id: 'settle',
@@ -864,7 +864,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
             return actions;
           }}
           getDetailActions={(inv) => {
-            const actions = [];
+            const actions: any[] = [];
             if (inv.status !== 'Paid' && !isReadOnlyAuditor) {
               actions.push({
                 id: 'settle',

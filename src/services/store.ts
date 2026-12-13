@@ -1828,10 +1828,10 @@ let globalState: AppState = backfillTraceability((() => {
 
         const isVersion2 = parsed.storageVersion === ATRIUM_STORAGE_VERSION;
 
-        let mergedProducts = [];
-        let mergedSales = [];
-        let mergedMembers = [];
-        let mergedStaff = [];
+        let mergedProducts: any[] = [];
+        let mergedSales: any[] = [];
+        let mergedMembers: any[] = [];
+        let mergedStaff: any[] = [];
 
         if (isVersion2) {
           mergedProducts = Array.isArray(parsed.products) ? parsed.products : INITIAL_PRODUCTS;

@@ -2,17 +2,12 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Building2,
   Check,
-  ChevronRight,
   ChevronLeft,
   Rocket,
   MapPin,
   Sparkles,
   Users,
-  CheckCircle2,
   Search,
-  KeyRound,
-  ChevronDown,
-  ChevronUp,
   ShieldCheck,
   Calendar,
   Clock,
@@ -21,11 +16,17 @@ import {
   FileText,
   CreditCard,
   Building,
-  Upload,
-  Target,
   ArrowRight,
   Eye,
-  Compass,
+  Instagram,
+  Linkedin,
+  Youtube,
+  Facebook,
+  MessagesSquare,
+  Bot,
+  Newspaper,
+  CalendarDays,
+  Ellipsis,
   Laptop,
   Utensils,
   Scissors,
@@ -33,16 +34,13 @@ import {
   Briefcase,
   Stethoscope,
   Truck,
-  Copy,
-  ExternalLink,
-  MessageCircle,
-  X,
   Phone,
   Mail,
   Lock,
   User,
   AlertCircle,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -53,7 +51,6 @@ import {
 } from '../../services/store';
 import { preloadDashboardDestination } from '../screens/lazyScreens';
 import { BusinessCategory, BusinessSize, OnboardingParams } from '../../types/index';
-import { validateVoucherCode } from '../../utils/rules';
 import {
   CATEGORY_METADATA,
   FULL_16_VERTICAL_CATALOG,
@@ -61,21 +58,31 @@ import {
   CatalogBusinessTrade,
   OnboardingTeamScale,
 } from '../../utils/businessMapping';
-import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import {
   FeatureBlueprintModal,
   UniversalStrategicGoalId,
 } from '../modals/FeatureBlueprintModal';
-import { AtriumMonolith } from './AtriumMonolith';
+import { CategoryDetailsModal } from '../modals/CategoryDetailsModal';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
-import { deriveCategoryConfigDefaultsFromOnboarding } from '../../utils/businessConfig';
 import {
   BUSINESS_SIZE_TIERS,
   getBusinessSizeMeta,
   getStandardRolesForCategorySize,
 } from '../../utils/roleCatalog';
 import { getTradePresetById, isTradeComingSoon } from '../../utils/tradePresets';
+import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
+import {
+  CORE_MODULE_DEFS_BY_CATEGORY,
+  getConfigurableModulesForCategory,
+} from '../../utils/categoryCapabilities';
+import { CATEGORY_SECTOR_CONTEXT } from '../screens/settings/moduleCatalogContext';
+import { V7NativeEmblem } from '../../guide/emblems/V7NativeEmblem';
+import {
+  PaywallScreen,
+  type PaywallOnboardingLaunchPayload,
+} from '../screens/PaywallScreen';
+import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import {
@@ -83,7 +90,17 @@ import {
   STAIRS_SWAP_DELAY_MS,
   STAIRS_TOTAL_DURATION_MS,
 } from './StairsTransitionCurtain';
-import { LiquidButton } from '@/atrium/core';
+import {
+  buildCatalogSectors,
+  DISCOVERY_STEP_COUNT,
+  getOnboardingInitialDefaults,
+  getStage08Greeting,
+  getStage09Greeting,
+  getStage10Greeting,
+  MAX_ONBOARDING_STEP,
+  shouldTriggerStageCurtain,
+} from './onboardingConfig';
+import { LiquidButton, notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { isPhase2_5Enabled } from '../../config/featureFlags';
 
@@ -102,168 +119,56 @@ interface PowerOnboardingScreenProps {
   ) => void;
 }
 
-export type SubscriptionPlanTier = 'free' | 'essential' | 'growth' | 'business' | 'scale';
-export type OnboardingBillingCycle = 'monthly' | 'yearly' | 'lifetime';
+type ReferralIconComponent = React.ComponentType<{
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+  'aria-hidden'?: React.AriaAttributes['aria-hidden'];
+}>;
 
-export interface PlanMeta {
-  tier: SubscriptionPlanTier;
-  tierRank: 0 | 1 | 2 | 3 | 4;
-  name: string;
-  monthlyDzd: number;
-  yearlyDzd: number;
-  lifetimeDzd: number | null;
-  badgeFr: string;
-  badgeAr: string;
-  badgeEn: string;
-  priceFr: string;
-  priceAr: string;
-  priceEn: string;
-  descFr: string;
-  descAr: string;
-  descEn: string;
-  featuresFr: string[];
-  featuresAr: string[];
-  featuresEn: string[];
-  isRecommended?: boolean;
-}
+const TikTokIcon: ReferralIconComponent = ({
+  size = 16,
+  strokeWidth = 2,
+  className,
+  'aria-hidden': ariaHidden = true,
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden={ariaHidden}
+    className={className}
+  >
+    <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+  </svg>
+);
 
-export const SUBSCRIPTION_PLANS: PlanMeta[] = [
-  {
-    tier: 'free',
-    tierRank: 0,
-    name: 'Free Web',
-    monthlyDzd: 0,
-    yearlyDzd: 0,
-    lifetimeDzd: 0,
-    badgeFr: 'Gratuit · Web',
-    badgeAr: 'مجاني · الويب',
-    badgeEn: 'Free · Web',
-    priceFr: '0 DZD',
-    priceAr: '0 د.ج',
-    priceEn: '0 DZD',
-    descFr: '1 Entreprise · 1 Succursale · 3 Utilisateurs',
-    descAr: '1 منشأة · 1 فرع · 3 مستخدمين',
-    descEn: '1 Business · 1 Branch · 3 Users',
-    featuresFr: ['1 Entreprise & 1 Succursale', '3 Utilisateurs inclus', 'Moteur de vente & CCP SFP 01', 'Sans site web dédié'],
-    featuresAr: ['1 منشأة وفرع واحد', '3 مستخدمين مشمولين', 'محطة مبيعات وCCP SFP 01', 'بدون موقع إلكتروني'],
-    featuresEn: ['1 Business & 1 Branch', '3 Users included', 'Sales engine & CCP SFP 01 slips', 'No branch website'],
-  },
-  {
-    tier: 'essential',
-    tierRank: 1,
-    name: 'Essential',
-    monthlyDzd: 4900,
-    yearlyDzd: 49000,
-    lifetimeDzd: 147000,
-    badgeFr: '1 Succursale · Essai 14j',
-    badgeAr: 'فرع واحد · تجربة 14 يوم',
-    badgeEn: '1 Branch · 14d Trial',
-    priceFr: '4 900 DZD',
-    priceAr: '4,900 د.ج',
-    priceEn: '4,900 DZD',
-    descFr: '1 Entreprise · 1 Succursale · 3 Utilisateurs',
-    descAr: '1 منشأة · 1 فرع · 3 مستخدمين',
-    descEn: '1 Business · 1 Branch · 3 Users',
-    featuresFr: ['1 Entreprise • 1 Succursale • 3 Users', 'Site web dédié pour votre succursale', 'Bureau hors-ligne & DGI Timbre', 'Inventaire & alertes de seuil'],
-    featuresAr: ['1 منشأة • 1 فرع • 3 مستخدمين', 'موقع إلكتروني لفرعك', 'نسخة سطح مكتب دون إنترنت ودمغة جبائية', 'مراقبة المخزون والتنبيهات'],
-    featuresEn: ['1 Business • 1 Branch • 3 Users', 'Dedicated branch website included', 'Offline Desktop & DGI Stamp duty', 'Stock alerts & inventory log'],
-  },
-  {
-    tier: 'growth',
-    tierRank: 2,
-    name: 'Growth',
-    monthlyDzd: 9900,
-    yearlyDzd: 99000,
-    lifetimeDzd: 297000,
-    isRecommended: true,
-    badgeFr: 'Recommandé · Essai 14j',
-    badgeAr: 'الأكثر اختياراً · تجربة 14 يوم',
-    badgeEn: 'Recommended · 14d Trial',
-    priceFr: '9 900 DZD',
-    priceAr: '9,900 د.ج',
-    priceEn: '9,900 DZD',
-    descFr: '1 Entreprise · 3 Succursales · 8 Utilisateurs',
-    descAr: '1 منشأة · 3 فروع · 8 مستخدمين',
-    descEn: '1 Business · 3 Branches · 8 Users',
-    featuresFr: ['1 Entreprise • 3 Succursales • 8 Users', 'Site web pour chaque succursale (3)', 'Rapports BI consolidés multi-sites', 'Synchronisation stock & caisses'],
-    featuresAr: ['1 منشأة • 3 فروع • 8 مستخدمين', 'موقع إلكتروني لكل فرع (حتى 3)', 'تقارير BI موحدة بين الفروع', 'مزامنة المخزون ونقاط البيع'],
-    featuresEn: ['1 Business • 3 Branches • 8 Users', 'Website for every branch (up to 3)', 'Consolidated cross-branch BI reports', 'Multi-branch stock & register sync'],
-  },
-  {
-    tier: 'business',
-    tierRank: 3,
-    name: 'Business',
-    monthlyDzd: 19900,
-    yearlyDzd: 199000,
-    lifetimeDzd: 597000,
-    badgeFr: 'Multi-enseignes · Essai 14j',
-    badgeAr: 'متعدد المنشآت · تجربة 14 يوم',
-    badgeEn: 'Multi-Entity · 14d Trial',
-    priceFr: '19 900 DZD',
-    priceAr: '19,900 د.ج',
-    priceEn: '19,900 DZD',
-    descFr: '3 Entreprises · 10 Succursales · 20 Utilisateurs',
-    descAr: '3 منشآت · 10 فروع · 20 مستخدماً',
-    descEn: '3 Businesses · 10 Branches · 20 Users',
-    featuresFr: ['3 Entreprises • 10 Succursales • 20 Users', 'Site web pour chaque succursale (10)', 'Base clients partagée inter-sites', 'Export fiscal CNAS & TVA complet'],
-    featuresAr: ['3 منشآت • 10 فروع • 20 مستخدماً', 'موقع إلكتروني لكل فرع (حتى 10)', 'قاعدة عملاء مشتركة عبر الفروع', 'تصدير جبائي CNAS وTVA كامل'],
-    featuresEn: ['3 Businesses • 10 Branches • 20 Users', 'Website for every branch (up to 10)', 'Shared multi-branch client network', 'Full CNAS & TVA fiscal exports'],
-  },
-  {
-    tier: 'scale',
-    tierRank: 4,
-    name: 'Scale',
-    monthlyDzd: 39900,
-    yearlyDzd: 399000,
-    lifetimeDzd: null,
-    badgeFr: 'Réseau + Site sur mesure',
-    badgeAr: 'شبكات + موقع مخصّص',
-    badgeEn: 'Network + Custom Site',
-    priceFr: '39 900 DZD',
-    priceAr: '39,900 د.ج',
-    priceEn: '39,900 DZD',
-    descFr: '10 Entreprises · 30 Succursales · 50 Utilisateurs',
-    descAr: '10 منشآت · 30 فرعاً · 50 مستخدماً',
-    descEn: '10 Businesses · 30 Branches · 50 Users',
-    featuresFr: ['10 Entreprises • 30 Succursales • 50 Users', 'Site web sur mesure + sites succursales', 'Mensuel ou Annuel uniquement', 'Support prioritaire VIP & piste d’audit'],
-    featuresAr: ['10 منشآت • 30 فرعاً • 50 مستخدماً', 'موقع إلكتروني مخصّص + مواقع الفروع', 'اشتراك شهري أو سنوي فقط', 'دعم VIP وسجل تدقيق شامل'],
-    featuresEn: ['10 Businesses • 30 Branches • 50 Users', 'Custom Website included + branch sites', 'Monthly or Yearly only (No Lifetime)', 'Dedicated VIP SLA & audit log'],
-  },
+const REFERRAL_SOURCES: Array<{
+  id: string;
+  icon: ReferralIconComponent;
+  labelFr: string;
+  labelAr: string;
+  labelEn: string;
+}> = [
+  { id: 'instagram', icon: Instagram, labelFr: 'Instagram', labelAr: 'إنستغرام', labelEn: 'Instagram' },
+  { id: 'tiktok', icon: TikTokIcon, labelFr: 'TikTok', labelAr: 'تيك توك', labelEn: 'TikTok' },
+  { id: 'linkedin', icon: Linkedin, labelFr: 'LinkedIn', labelAr: 'لينكد إن', labelEn: 'LinkedIn' },
+  { id: 'word_of_mouth', icon: MessagesSquare, labelFr: 'Bouche-à-oreille', labelAr: 'توصية زميل / شريك', labelEn: 'Word of mouth' },
+  { id: 'google_search', icon: Search, labelFr: 'Recherche Google', labelAr: 'بحث جوجل', labelEn: 'Google search' },
+  { id: 'ai_assistant', icon: Bot, labelFr: 'Assistant IA (Claude, GPT)', labelAr: 'مساعد ذكاء اصطناعي', labelEn: 'AI Assistant' },
+  { id: 'youtube', icon: Youtube, labelFr: 'YouTube', labelAr: 'يوتيوب', labelEn: 'YouTube' },
+  { id: 'facebook', icon: Facebook, labelFr: 'Facebook', labelAr: 'فيسبوك', labelEn: 'Facebook' },
+  { id: 'news_press', icon: Newspaper, labelFr: 'Presse & Médias DZ', labelAr: 'الصحافة والإعلام', labelEn: 'Press & Media' },
+  { id: 'events', icon: CalendarDays, labelFr: 'Salons & Événements', labelAr: 'معارض وملتقيات', labelEn: 'Events & Expos' },
+  { id: 'other', icon: Ellipsis, labelFr: 'Autre source', labelAr: 'مصدر آخر', labelEn: 'Other' },
 ];
 
-const REFERRAL_SOURCES = [
-  { id: 'instagram', labelFr: 'Instagram', labelAr: 'إنستغرام', labelEn: 'Instagram' },
-  { id: 'tiktok', labelFr: 'TikTok', labelAr: 'تيك توك', labelEn: 'TikTok' },
-  { id: 'linkedin', labelFr: 'LinkedIn', labelAr: 'لينكد إن', labelEn: 'LinkedIn' },
-  { id: 'word_of_mouth', labelFr: 'Bouche-à-oreille', labelAr: 'توصية زميل / شريك', labelEn: 'Word of mouth' },
-  { id: 'google_search', labelFr: 'Recherche Google', labelAr: 'بحث جوجل', labelEn: 'Google search' },
-  { id: 'ai_assistant', labelFr: 'Assistant IA (Claude, GPT)', labelAr: 'مساعد ذكاء اصطناعي', labelEn: 'AI Assistant' },
-  { id: 'youtube', labelFr: 'YouTube', labelAr: 'يوتيوب', labelEn: 'YouTube' },
-  { id: 'facebook', labelFr: 'Facebook', labelAr: 'فيسبوك', labelEn: 'Facebook' },
-  { id: 'news_press', labelFr: 'Presse & Médias DZ', labelAr: 'الصحافة والإعلام', labelEn: 'Press & Media' },
-  { id: 'events', labelFr: 'Salons & Événements', labelAr: 'معارض وملتقيات', labelEn: 'Events & Expos' },
-  { id: 'other', labelFr: 'Autre source', labelAr: 'مصدر آخر', labelEn: 'Other' },
-];
-
-const CATALOG_SECTORS: { id: BusinessCategory | 'all'; labelFr: string; labelAr: string; labelEn: string }[] = [
-  { id: 'all', labelFr: 'Tous (160+)', labelAr: 'الكل (160+)', labelEn: 'All (160+)' },
-  { id: 'pos_inventory', labelFr: 'Commerce & POS', labelAr: 'تجارة ومطاعم', labelEn: 'Retail & POS' },
-  { id: 'appointment_service', labelFr: 'Beauté & Salons', labelAr: 'صالونات وتجميل', labelEn: 'Salon & Beauty' },
-  { id: 'medical_clinic', labelFr: 'Santé & Médical', labelAr: 'صحة وعيادات', labelEn: 'Medical Clinic' },
-  { id: 'construction_contractor', labelFr: 'BTP & Travaux', labelAr: 'مقاولات وبناء', labelEn: 'Construction' },
-  { id: 'freelance_solo', labelFr: 'Freelance & Studio', labelAr: 'مهن حرة واستشارات', labelEn: 'Freelance' },
-  { id: 'membership_session', labelFr: 'Sport & Fitness', labelAr: 'رياضة ولياقة', labelEn: 'Fitness & Gym' },
-  { id: 'auto_garage', labelFr: 'Garages Auto', labelAr: 'ميكانيك وسيارات', labelEn: 'Auto & Repair' },
-  { id: 'trading_commercial', labelFr: 'Négoce & Gros', labelAr: 'تجارة جملة وتوزيع', labelEn: 'Wholesale & Trade' },
-  { id: 'project_milestone', labelFr: 'Agences & Projets', labelAr: 'وكالات ومشاريع', labelEn: 'Agencies & Projects' },
-  { id: 'education_cohort', labelFr: 'Éducation & Cours', labelAr: 'تعليم وتدريب', labelEn: 'Education' },
-  { id: 'legal_accounting', labelFr: 'Droit & Comptabilité', labelAr: 'قانون ومحاسبة', labelEn: 'Legal & Accounting' },
-  { id: 'real_estate', labelFr: 'Immobilier', labelAr: 'عقارات', labelEn: 'Real Estate' },
-  { id: 'logistics_delivery', labelFr: 'Logistique & Colis', labelAr: 'لوجستيك وتوصيل', labelEn: 'Logistics' },
-  { id: 'manufacturing_production', labelFr: 'Ateliers & Industrie', labelAr: 'صناعة وورشات', labelEn: 'Manufacturing' },
-  { id: 'rental_booking', labelFr: 'Location & Salles', labelAr: 'تأجير وقاعات', labelEn: 'Rentals & Venues' },
-  { id: 'agriculture_farming', labelFr: 'Agriculture & Élevage', labelAr: 'فلاحة وتربية مواشي', labelEn: 'Agri & Farming' },
-];
+const ALL_BUSINESS_CATEGORIES = Object.keys(CATEGORY_METADATA) as BusinessCategory[];
 
 export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   onComplete,
@@ -293,10 +198,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     window.dispatchEvent(new CustomEvent('atrium:replayintro'));
   };
 
-  // Stage 2: 10 Conversational Question Cards (Indices 0 to 9)
+  // Stage Flow: 0 = Auth | 1..7 = Skippable Discovery | 8 = Category Cards | 9 = Business Info | 10 = Paywall
   const [currentStep, setCurrentStep] = useState<number>(0);
-  // Ref that collects every step-transition setTimeout handle so they can be
-  // cleared if the component unmounts or the user manually navigates elsewhere.
   const stepTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const curtainTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const isContinuePendingRef = useRef(false);
@@ -335,8 +238,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
   const triggerStageTransition = (targetStep: number) => {
     const fromStep = currentStepRef.current;
-    const crossesStageBoundary =
-      (fromStep === 0 && targetStep >= 1) || (fromStep >= 1 && targetStep === 0);
+    const crossesStageBoundary = shouldTriggerStageCurtain(fromStep, targetStep);
 
     if (!crossesStageBoundary) {
       setCurrentStep(targetStep);
@@ -361,7 +263,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     clearCurtainTimers();
     isCurtainLockedRef.current = true;
 
-    const direction: 'forward' | 'reverse' = targetStep >= 1 ? 'forward' : 'reverse';
+    const direction: 'forward' | 'reverse' = targetStep >= fromStep ? 'forward' : 'reverse';
     const columnCount = window.innerWidth < 768 ? 5 : 6;
     const id = ++curtainIdRef.current;
 
@@ -389,9 +291,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const scheduleStep = (step: number, delay: number) => {
     clearStepTimers();
     const fromStep = currentStepRef.current;
-    const crossesStageBoundary =
-      (fromStep === 0 && step >= 1) || (fromStep >= 1 && step === 0);
-    if (crossesStageBoundary) {
+    if (shouldTriggerStageCurtain(fromStep, step)) {
       triggerStageTransition(step);
       return;
     }
@@ -456,56 +356,68 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       document.documentElement.getAttribute('data-atr-motion') === 'off');
 
   const isAuthStage = currentStep === 0;
+  const isAr = language === 'ar';
+  const isFr = language === 'fr';
+
+  const initialDefaults = useMemo(() => getOnboardingInitialDefaults(), []);
 
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (currentStep >= MAX_ONBOARDING_STEP) return;
     setTouchStartX(e.touches[0].clientX);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX === null) return;
+    if (touchStartX === null || currentStep >= MAX_ONBOARDING_STEP) return;
     const deltaX = e.changedTouches[0].clientX - touchStartX;
     if (Math.abs(deltaX) > 50) {
-      const target =
-        deltaX < 0
-          ? isAr
-            ? Math.max(0, currentStep - 1)
-            : Math.min(9, currentStep + 1)
-          : isAr
-          ? Math.min(9, currentStep + 1)
-          : Math.max(0, currentStep - 1);
-      if (target !== currentStep) {
-        goToStepImmediate(target);
+      const movingForward = isAr ? deltaX > 0 : deltaX < 0;
+      if (movingForward) {
+        if (currentStep === 9) {
+          setTouchStartX(null);
+          return;
+        }
+        const target = Math.min(9, currentStep + 1);
+        if (target !== currentStep) goToStepImmediate(target);
+      } else {
+        const target = Math.max(0, currentStep - 1);
+        if (target !== currentStep) goToStepImmediate(target);
       }
     }
     setTouchStartX(null);
   };
 
-  // Step 0 State: Admin Account & Authentication
-  const [fullName, setFullName] = useState('Mehdi Samih');
-  const [email, setEmail] = useState('mehdisamih79@gmail.com');
-  const [password, setPassword] = useState('Atrium2026!');
+  // Step 0 State: Admin Account & Authentication (demo-gated defaults)
+  const [fullName, setFullName] = useState(initialDefaults.fullName);
+  const [email, setEmail] = useState(initialDefaults.email);
+  const [password, setPassword] = useState(initialDefaults.password);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [authInfoNotice, setAuthInfoNotice] = useState<string | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(true);
 
-  // Step 8 & 9 State: Deferred Workspace Naming, Phone & Subscription Plan Switcher
-  const [workspaceName, setWorkspaceName] = useState('Atlas Creative Studio');
-  const [phone, setPhone] = useState('+213 550 12 34 56');
-  const [branchAddress, setBranchAddress] = useState('14 Boulevard Didouche Mourad, Alger');
-  const [wilayaCode, setWilayaCode] = useState('16');
-  const [selectedPlanTier, setSelectedPlanTier] = useState<SubscriptionPlanTier | null>(null);
-  const [selectedBillingCycle, setSelectedBillingCycle] = useState<OnboardingBillingCycle>('yearly');
-  const [voucherCode, setVoucherCode] = useState('');
-  const [showLicenseModal, setShowLicenseModal] = useState(false);
-  const [testVoucherCopied, setTestVoucherCopied] = useState(false);
-  const [paidVoucherError, setPaidVoucherError] = useState<string | null>(null);
+  // Stage 09 State: Obligatory Business Profile (demo-gated defaults, zero TVA)
+  const [workspaceName, setWorkspaceName] = useState(initialDefaults.workspaceName);
+  const [phone, setPhone] = useState(initialDefaults.phone);
+  const [branchAddress, setBranchAddress] = useState(initialDefaults.branchAddress);
+  const [wilayaCode, setWilayaCode] = useState(initialDefaults.wilayaCode);
+  const [stage9Error, setStage9Error] = useState<string | null>(null);
 
-  // One-Click Google Authentication Simulator for Step 0
   const handleGoogleLogin = () => {
+    setAuthInfoNotice(null);
+    if (!isDemoModeEnabled()) {
+      setAuthInfoNotice(
+        isAr
+          ? 'يرجى إدخال اسمك وبريدك المهني أدناه للمتابعة.'
+          : isFr
+          ? 'Veuillez renseigner votre nom et e-mail professionnel ci-dessous pour continuer.'
+          : 'Please enter your name and work email below to continue.'
+      );
+      return;
+    }
     setIsGoogleLoading(true);
-    setFullName('Mehdi Samih');
-    setEmail('mehdisamih79@gmail.com');
+    setFullName(initialDefaults.fullName);
+    setEmail(initialDefaults.email);
     setIsGoogleLoading(false);
     triggerStageTransition(1);
   };
@@ -526,33 +438,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     | 'wholesale_dispatch';
   type SettlementStyleId = 'pos_cash' | 'b2b_tva' | 'ccp_postal' | 'recurring_retainer';
 
-  // Step 1 State: Operational Challenge / Frustration (unselected initially)
+  // Step 1..7 Discovery State (unselected initially)
   const [primaryFrustration, setPrimaryFrustration] = useState<FrustrationId | null>(null);
-
-  // Step 2 State: Strategic Goal & Feature Blueprint Modal (unselected initially)
   const [selectedGoalId, setSelectedGoalId] = useState<UniversalStrategicGoalId | null>(null);
   const [activeGoalModalId, setActiveGoalModalId] = useState<UniversalStrategicGoalId | null>(null);
-
-  // Step 3 State: Daily Customer & Operational Interaction (unselected initially)
   const [dailyWorkflow, setDailyWorkflow] = useState<DailyWorkflowId | null>(null);
-
-  // Step 4 State: Team Scale & Working Hierarchy (unselected initially)
   const [teamScale, setTeamScale] = useState<OnboardingTeamScale | null>(null);
-
-  // Step 5 State: Primary Payment & Settlement Flow (unselected initially)
   const [settlementStyle, setSettlementStyle] = useState<SettlementStyleId | null>(null);
-
-  // Step 6 State: Specific Business Domain & Catalog (unselected initially)
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
   const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
   const [selectedCatalogCategoryFilter, setSelectedCatalogCategoryFilter] = useState<string>('all');
-
-  // Step 7 State: Referral Source (unselected initially)
   const [referralSource, setReferralSource] = useState<string | null>(null);
 
-  // Step 8 State: Category Recommendation & Manual Override
+  // Stage 08 State: Category Cards & Illustrated Details Modal
   const [manualCategoryOverride, setManualCategoryOverride] = useState<BusinessCategory | null>(null);
-  const [isOverrideSelectorOpen, setIsOverrideSelectorOpen] = useState(false);
+  const [activeDetailsCategory, setActiveDetailsCategory] = useState<BusinessCategory | null>(null);
 
   // Auto-advancement transitions (Higgsfield single-selection UX: select & jump smoothly)
   const handleSelectFrustration = (id: FrustrationId) => {
@@ -610,6 +510,27 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     scheduleStep(8, 60);
   };
 
+  // Dynamic sectors list reflecting exact catalog total
+  const catalogSectors = useMemo(
+    () => buildCatalogSectors(FULL_16_VERTICAL_CATALOG.length),
+    []
+  );
+
+  // Sorted 58 Wilaya select options
+  const wilayaOptions = useMemo(
+    () =>
+      [...ALGERIAN_WILAYAS]
+        .sort((a, b) => a.code - b.code)
+        .map((w) => {
+          const padded = String(w.code).padStart(2, '0');
+          return {
+            value: padded,
+            label: `${padded} · ${isAr ? w.nameAr : w.nameFr}`,
+          };
+        }),
+    [isAr]
+  );
+
   // Find currently selected trade in catalog
   const selectedTrade = useMemo(() => {
     if (customTradeObject && selectedTradeId === customTradeObject.id) {
@@ -632,12 +553,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     return list;
   }, [catalogSearchQuery, selectedCatalogCategoryFilter]);
 
-  // Derive modules and recommended vertical from interview selections
-  const { derivedCategory, matchConfidence } = useMemo(() => {
+  // Derive recommended vertical from discovery selections
+  const { derivedCategory } = useMemo(() => {
     if (selectedTrade) {
       return {
         derivedCategory: selectedTrade.category,
-        matchConfidence: 99,
       };
     }
 
@@ -658,12 +578,16 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
     return {
       derivedCategory: bestCategory,
-      matchConfidence: dailyWorkflow ? 96 : 85,
     };
   }, [selectedTrade, dailyWorkflow, teamScale]);
 
   const activeCategory = manualCategoryOverride || derivedCategory;
-  const activeCategoryMeta = CATEGORY_METADATA[activeCategory];
+  const activeCategoryTitle =
+    CATEGORY_SECTOR_CONTEXT[activeCategory]?.title[language] ||
+    CATEGORY_METADATA[activeCategory].title;
+  const recommendedCategoryTitle =
+    CATEGORY_SECTOR_CONTEXT[derivedCategory]?.title[language] ||
+    CATEGORY_METADATA[derivedCategory].title;
 
   useEffect(() => {
     if (currentStep >= 8) {
@@ -677,51 +601,65 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     }
   }, [isAuthenticated, currentUser, currentActiveScreen, currentBusinessCategory]);
 
-  // Voucher validation
-  const voucherValidation = useMemo(() => {
-    if (!voucherCode.trim()) return null;
-    return validateVoucherCode(voucherCode.trim());
-  }, [voucherCode]);
-
-  // Final submission handler
-  const handleLaunchWorkspace = () => {
-    setPaidVoucherError(null);
-    if (selectedTradeId && isTradeComingSoon(selectedTradeId)) {
-      const blockedPreset = getTradePresetById(selectedTradeId, activeCategory);
-      setComingSoonNoticeTradeId(selectedTradeId);
-      setPaidVoucherError(
-        blockedPreset.comingSoonReason?.[language] ||
-          (language === 'ar'
-            ? 'هذا التخصص سيكون متاحاً قريباً.'
-            : language === 'fr'
-            ? 'Ce métier spécialisé sera bientôt disponible.'
-            : 'This specialty trade is coming soon.')
+  const validateStage9 = (): boolean => {
+    if (!workspaceName.trim()) {
+      notifyModalValidationError();
+      setStage9Error(
+        isAr
+          ? 'يرجى إدخال اسم المؤسسة أو مساحة العمل للمتابعة.'
+          : isFr
+          ? 'Veuillez saisir le nom de votre entreprise pour continuer.'
+          : 'Please enter your business or workspace name to continue.'
       );
-      setCurrentStep(6);
+      return false;
+    }
+    if (!phone.trim()) {
+      notifyModalValidationError();
+      setStage9Error(
+        isAr
+          ? 'يرجى إدخال رقم هاتف الاتصال للمتابعة.'
+          : isFr
+          ? 'Veuillez saisir un numéro de téléphone de contact pour continuer.'
+          : 'Please enter a contact phone number to continue.'
+      );
+      return false;
+    }
+    setStage9Error(null);
+    return true;
+  };
+
+  // Final submission handler triggered from embedded Stage 10 PaywallScreen
+  const handleLaunchWorkspace = (planParams: PaywallOnboardingLaunchPayload) => {
+    if (!validateStage9()) {
+      goToStepImmediate(9);
       return;
     }
 
-    const finalBusinessName = workspaceName.trim() || 'Mon Entreprise Atrium';
-    const finalBranchName = 'Siège Principal';
-    const effectivePlanTier: SubscriptionPlanTier = selectedPlanTier ?? 'free';
+    if (selectedTradeId && isTradeComingSoon(selectedTradeId)) {
+      setComingSoonNoticeTradeId(selectedTradeId);
+      goToStepImmediate(6);
+      return;
+    }
 
-    const isVoucherValid = voucherValidation && voucherValidation.isValid;
-    const isTrial = effectivePlanTier !== 'free' && !isVoucherValid;
+    const cleanName = workspaceName.trim();
+    const cleanPhone = phone.trim();
+    const cleanAddress = branchAddress.trim() || ALGERIAN_WILAYAS.find((w) => String(w.code).padStart(2, '0') === wilayaCode)?.nameFr || '';
+    const finalBranchName = isAr ? 'المقر الرئيسي' : isFr ? 'Siège Principal' : 'Main Headquarters';
 
     const params: OnboardingParams = {
-      fullName: fullName.trim() || 'Admin Atrium',
-      email: email.trim() || 'contact@atrium-dz.com',
-      password: password.trim() || 'Atrium2026!',
-      phone: phone.trim() || '+213 550 12 34 56',
-      businessName: finalBusinessName,
+      fullName: fullName.trim() || (isAr ? 'المسؤول' : isFr ? 'Administrateur' : 'Owner'),
+      email: email.trim(),
+      password: password.trim(),
+      phone: cleanPhone,
+      businessName: cleanName,
       category: activeCategory,
       branchName: finalBranchName,
-      branchAddress: branchAddress.trim() || '14 Boulevard Didouche Mourad, Alger',
+      branchAddress: cleanAddress,
       wilayaCode,
-      voucherCode: isVoucherValid ? voucherCode.trim() : undefined,
-      planTier: effectivePlanTier,
-      billingCycle: selectedBillingCycle,
-      isTrial,
+      voucherCode: planParams.voucherCode,
+      planTier: planParams.planTier,
+      billingCycle: planParams.billingCycle,
+      isTrial: planParams.isTrial,
       onboardingContext: {
         primaryFrustration: primaryFrustration ?? undefined,
         selectedGoalId: selectedGoalId ?? undefined,
@@ -757,13 +695,44 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     }
   };
 
-  // Trilingual copy dictionaries
-  const isAr = language === 'ar';
-  const isFr = language === 'fr';
+  // Interactive Stage 08 / 09 / 10 warm greetings
+  const stage08Greeting = useMemo(
+    () =>
+      getStage08Greeting({
+        fullName,
+        recommendedCategoryTitle,
+        language,
+      }),
+    [fullName, recommendedCategoryTitle, language]
+  );
 
-  // Question metadata
+  const stage09Greeting = useMemo(
+    () =>
+      getStage09Greeting({
+        fullName,
+        categoryTitle: activeCategoryTitle,
+        language,
+      }),
+    [fullName, activeCategoryTitle, language]
+  );
+
+  const stage10Greeting = useMemo(
+    () =>
+      getStage10Greeting({
+        fullName,
+        workspaceName,
+        categoryTitle: activeCategoryTitle,
+        language,
+      }),
+    [fullName, workspaceName, activeCategoryTitle, language]
+  );
+
+  const catalogTotalCount = FULL_16_VERTICAL_CATALOG.length;
+
+  // Question & Stage Metadata (0 = Auth, 1..7 = Skippable Discovery, 8 = Category Cards, 9 = Profile, 10 = Paywall)
   const questionsMeta = [
     {
+      eyebrow: '',
       title: isAr
         ? 'أنشئ حساب المسؤول الرئيسي'
         : isFr
@@ -772,7 +741,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       subtext: '',
     },
     {
-      title: isAr ? 'ما هو التحدي التشغيلي الأكبر لك؟' : isFr ? 'Quel défi opérationnel souhaitez-vous résoudre ?' : 'Which operational challenge do you want to solve?',
+      eyebrow: isAr ? 'الاستكشاف 1 من 7' : isFr ? 'Découverte 1 sur 7' : 'Discovery 1 of 7',
+      title: isAr
+        ? 'ما هو التحدي التشغيلي الأكبر لك؟'
+        : isFr
+        ? 'Quel défi opérationnel souhaitez-vous résoudre ?'
+        : 'Which operational challenge do you want to solve?',
       subtext: isAr
         ? 'سنقوم بتخصيص لوحة القيادة والمؤشرات الحيوية وفقاً لأولوياتك'
         : isFr
@@ -780,7 +754,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : "We'll tailor your dashboard and reports to your priorities",
     },
     {
-      title: isAr ? 'ما الذي تريد تحقيقه مع أتريوم؟' : isFr ? 'Que souhaitez-vous accomplir avec Atrium ?' : 'What do you want to achieve with Atrium?',
+      eyebrow: isAr ? 'الاستكشاف 2 من 7' : isFr ? 'Découverte 2 sur 7' : 'Discovery 2 of 7',
+      title: isAr
+        ? 'ما الذي تريد تحقيقه مع أتريوم؟'
+        : isFr
+        ? 'Que souhaitez-vous accomplir avec Atrium ?'
+        : 'What do you want to achieve with Atrium?',
       subtext: isAr
         ? 'انقر على أي خيار لمعاينة المخطط التشغيلي والآليات الحقيقية المفعّلة'
         : isFr
@@ -788,7 +767,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : 'Click any goal to inspect the concrete feature blueprint and automation engine',
     },
     {
-      title: isAr ? 'كيف يتعامل عملاؤك معك يومياً؟' : isFr ? 'Comment vos clients interagissent-ils au quotidien ?' : 'How do customers interact with you daily?',
+      eyebrow: isAr ? 'الاستكشاف 3 من 7' : isFr ? 'Découverte 3 sur 7' : 'Discovery 3 of 7',
+      title: isAr
+        ? 'كيف يتعامل عملاؤك معك يومياً؟'
+        : isFr
+        ? 'Comment vos clients interagissent-ils au quotidien ?'
+        : 'How do customers interact with you daily?',
       subtext: isAr
         ? 'يحدد هذا محطات الصندوق السريع، جداول الحجوزات أو بوابات العبور'
         : isFr
@@ -796,31 +780,51 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : 'This determines your front-desk terminals, schedule columns, or delivery manifests',
     },
     {
-      title: isAr ? 'ما هو حجم فريق العمل في مؤسستك؟' : isFr ? 'Quelle est la taille de votre entreprise ?' : 'What is your business size & team scale?',
-      subtext: isAr
-        ? 'متاح مجاناً في جميع الخطط • يضبط الأدوار القياسية وقائمة الفريق ومصفوفة الصلاحيات'
+      eyebrow: isAr ? 'الاستكشاف 4 من 7' : isFr ? 'Découverte 4 sur 7' : 'Discovery 4 of 7',
+      title: isAr
+        ? 'ما هو حجم فريق العمل في مؤسستك؟'
         : isFr
-        ? 'Inclus gratuitement • Configure automatiquement vos rôles disponibles et la matrice RBAC'
-        : 'Included on every plan • Automatically tailors available roles and RBAC defaults',
+        ? 'Quelle est la taille de votre entreprise ?'
+        : 'What is your business size & team scale?',
+      subtext: isAr
+        ? 'يضبط الأدوار القياسية وقائمة الفريق ومصفوفة الصلاحيات تلقائياً'
+        : isFr
+        ? 'Configure automatiquement vos rôles disponibles et la matrice RBAC'
+        : 'Automatically tailors available roles and RBAC defaults',
     },
     {
-      title: isAr ? 'كيف يتم تحصيل أموالك وتسوية المعاملات؟' : isFr ? 'Comment encaissez-vous vos recettes ?' : 'How do you collect revenue & settle balances?',
+      eyebrow: isAr ? 'الاستكشاف 5 من 7' : isFr ? 'Découverte 5 sur 7' : 'Discovery 5 of 7',
+      title: isAr
+        ? 'كيف يتم تحصيل أموالك وتسوية المعاملات؟'
+        : isFr
+        ? 'Comment encaissez-vous vos recettes ?'
+        : 'How do you collect revenue & settle balances?',
       subtext: isAr
         ? 'ستتوافق دفاتر الحسابات ونماذج الفواتير فوراً مع طريقتك'
         : isFr
         ? 'Vos journaux comptables et modèles de factures se synchroniseront automatiquement'
-        : 'Your ledgers, invoice formats, and tax rules will align instantly',
+        : 'Your ledgers, invoice formats, and workflows will align instantly',
     },
     {
-      title: isAr ? 'ما هو مجال عملك بالتحديد؟' : isFr ? 'Quelle est votre activité précise ?' : 'What is your specific business trade?',
-      subtext: isAr
-        ? 'اختر من دليل المهن الشامل (160+ نشاط جزائري) أو ابحث بالاسم'
+      eyebrow: isAr ? 'الاستكشاف 6 من 7' : isFr ? 'Découverte 6 sur 7' : 'Discovery 6 of 7',
+      title: isAr
+        ? 'ما هو مجال عملك بالتحديد؟'
         : isFr
-        ? 'Recherchez ou sélectionnez parmi 160+ métiers et verticaux réels'
-        : 'Search or select your exact trade from our exhaustive 160+ business catalog',
+        ? 'Quelle est votre activité précise ?'
+        : 'What is your specific business trade?',
+      subtext: isAr
+        ? `اختر من دليل المهن الشامل (${catalogTotalCount} نشاط حقيقي) أو ابحث بالاسم`
+        : isFr
+        ? `Recherchez ou sélectionnez parmi ${catalogTotalCount} métiers et verticaux réels`
+        : `Search or select your exact trade from our ${catalogTotalCount}-trade business catalog`,
     },
     {
-      title: isAr ? 'كيف سمعت عن منصة أتريوم؟' : isFr ? 'Comment avez-vous entendu parler d’Atrium ?' : 'How did you hear about Atrium?',
+      eyebrow: isAr ? 'الاستكشاف 7 من 7' : isFr ? 'Découverte 7 sur 7' : 'Discovery 7 of 7',
+      title: isAr
+        ? 'كيف سمعت عن منصة أتريوم؟'
+        : isFr
+        ? 'Comment avez-vous entendu parler d’Atrium ?'
+        : 'How did you hear about Atrium?',
       subtext: isAr
         ? 'يساعدنا هذا في تخصيص موارد الدعم وشركاء التكوين في ولايتك'
         : isFr
@@ -828,426 +832,26 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : 'This helps us connect you with relevant local ecosystem guides and resources',
     },
     {
-      title: isAr
-        ? 'تخصيص مساحة العمل وهوية المؤسسة'
-        : isFr
-        ? 'Finalisez votre espace de travail'
-        : 'Finalize your workspace identity',
-      subtext: isAr
-        ? 'حدد اسم مؤسستك ورقم هاتفك لتكوين السجلات والفرع الرئيسي'
-        : isFr
-        ? 'Nommez votre entreprise et confirmez votre secteur d’activité'
-        : 'Name your business and confirm your primary operating vertical',
+      eyebrow: stage08Greeting.eyebrow,
+      title: stage08Greeting.title,
+      subtext: stage08Greeting.subtext,
     },
     {
-      title: isAr
-        ? 'اختر خطة التشغيل المناسبة لمؤسستك'
-        : isFr
-        ? 'Choisissez votre forfait Atrium OS'
-        : 'Select your Atrium OS Plan',
-      subtext: isAr
-        ? 'ترخيص دائم لمدى الحياة • إمكانية التقييم والتجربة المجانية 14 يوماً'
-        : isFr
-        ? 'Licence perpétuelle sans abonnement mensuel • Essai 14 jours inclus'
-        : 'Perpetual lifetime license • 14-day full evaluation trial included',
+      eyebrow: stage09Greeting.eyebrow,
+      title: stage09Greeting.title,
+      subtext: stage09Greeting.subtext,
+    },
+    {
+      eyebrow: stage10Greeting.eyebrow,
+      title: stage10Greeting.title,
+      subtext: stage10Greeting.subtext,
     },
   ];
 
-  const formatPlanCyclePrice = (plan: PlanMeta, cycle: OnboardingBillingCycle): string => {
-    if (plan.tier === 'free') return isAr ? '0 د.ج' : '0 DZD';
-    if (cycle === 'lifetime' && plan.lifetimeDzd === null) {
-      return isAr ? 'غير متاح مدى الحياة' : isFr ? 'Non offert à vie' : 'Not offered';
-    }
-    const amt =
-      cycle === 'monthly'
-        ? plan.monthlyDzd
-        : cycle === 'yearly'
-        ? plan.yearlyDzd
-        : plan.lifetimeDzd ?? plan.yearlyDzd;
-    const formatted = amt.toLocaleString('en-US');
-    return isAr ? `${formatted} د.ج` : `${formatted} DZD`;
-  };
-
-  // Helper Renderer: Standalone SaaS Plan Tier Cards (Viewport-Adaptive)
-  const renderPlanCards = (isWide: boolean) => {
-    const visibleFeatureCount = isTightHeight || (viewportHeight < 690 && !isWide) ? 2 : isWide ? 4 : 3;
-    const paidPlans = SUBSCRIPTION_PLANS.filter((p) => p.tier !== 'free');
-    const freePlan = SUBSCRIPTION_PLANS[0];
-    const isFreeSelected = selectedPlanTier === 'free';
-
-    return (
-      <div className="flex flex-col gap-[clamp(8px,1.2dvh,12px)] w-full">
-        {/* Billing Cycle Segmented Control */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div
-            role="tablist"
-            aria-label={isAr ? 'دورة الفوترة' : isFr ? 'Cycle de facturation' : 'Billing cycle'}
-            className="inline-flex items-center gap-1 p-1 rounded-[12px] bg-white/[0.04] border border-white/10"
-          >
-            {(
-              [
-                {
-                  id: 'monthly' as const,
-                  label: isAr ? 'شهري' : isFr ? 'Mensuel' : 'Monthly',
-                },
-                {
-                  id: 'yearly' as const,
-                  label: isAr ? 'سنوي (شهران مجاناً)' : isFr ? 'Annuel (2 mois offerts)' : 'Yearly (2 mo free)',
-                },
-                {
-                  id: 'lifetime' as const,
-                  label: isAr ? 'مدى الحياة (محدود)' : isFr ? 'À vie (Plafonné)' : 'Lifetime (Capped)',
-                },
-              ] as const
-            ).map((opt) => {
-              const active = selectedBillingCycle === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setSelectedBillingCycle(opt.id);
-                    if (opt.id === 'lifetime' && selectedPlanTier === 'scale') {
-                      setSelectedPlanTier('business');
-                    }
-                  }}
-                  className={`h-[30px] px-3 rounded-[9px] t-cap font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--pri)] text-[var(--on-pri)] shadow-xs'
-                      : 'text-[var(--text-dark-2,#A99E92)] hover:text-white'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <span className="t-cap text-[var(--text-dark-2,#A99E92)] hidden sm:inline">
-            {selectedBillingCycle === 'yearly'
-              ? isAr
-                ? 'وفر شهرين مقارنة بالدفع الشهري'
-                : isFr
-                ? 'Économisez 2 mois sur l’année complète'
-                : 'Save 2 full months vs monthly billing'
-              : selectedBillingCycle === 'lifetime'
-              ? isAr
-                ? 'ترخيص دائم بحدود الباقة (Scale شهري/سنوي فقط)'
-                : isFr
-                ? 'Licence perpétuelle plafonnée (Scale mensuel/annuel uniquement)'
-                : 'Capped perpetual license · Scale is Monthly/Yearly only'
-              : isAr
-              ? 'فوترة شهرية مرنة بالدينار الجزائري'
-              : isFr
-              ? 'Facturation mensuelle flexible en DZD'
-              : 'Flexible monthly billing in DZD'}
-          </span>
-        </div>
-
-        <div
-          className={`grid ${
-            isWide
-              ? 'grid-cols-2 lg:grid-cols-4 gap-x-[var(--ob-grid-gap)] gap-y-[clamp(10px,1.5dvh,14px)]'
-              : 'grid-cols-2 gap-x-[var(--ob-grid-gap)] gap-y-[clamp(10px,1.5dvh,14px)]'
-          } w-full pt-[6px]`}
-        >
-          {paidPlans.map((plan) => {
-            const isLifetimeUnavailable = selectedBillingCycle === 'lifetime' && plan.lifetimeDzd === null;
-            const isSelected = selectedPlanTier === plan.tier && !isLifetimeUnavailable;
-            const badge = isAr ? plan.badgeAr : isFr ? plan.badgeFr : plan.badgeEn;
-            const priceText = formatPlanCyclePrice(plan, selectedBillingCycle);
-            const features = isAr ? plan.featuresAr : isFr ? plan.featuresFr : plan.featuresEn;
-            const cycleSuffix =
-              selectedBillingCycle === 'monthly'
-                ? isAr
-                  ? '/ شهر'
-                  : isFr
-                  ? '/ mois'
-                  : '/ mo'
-                : selectedBillingCycle === 'yearly'
-                ? isAr
-                  ? '/ سنة'
-                  : isFr
-                  ? '/ an'
-                  : '/ yr'
-                : isAr
-                ? 'مدى الحياة'
-                : isFr
-                ? 'à vie'
-                : 'lifetime';
-
-            return (
-              <div
-                key={plan.tier}
-                onClick={() => {
-                  if (isLifetimeUnavailable) {
-                    setSelectedBillingCycle('yearly');
-                  }
-                  setSelectedPlanTier(plan.tier);
-                  setPaidVoucherError(null);
-                }}
-                className={`relative flex flex-col min-w-0 cursor-pointer group transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] ${
-                  isLifetimeUnavailable ? 'opacity-75' : ''
-                }`}
-              >
-                {plan.isRecommended && (
-                  <div className="absolute -top-[10px] inset-x-0 z-20 flex justify-center pointer-events-none">
-                    <span className="inline-flex items-center h-[20px] px-[var(--pill-px,10px)] t-small font-semibold rounded-full bg-[var(--pri)] text-[var(--on-pri)] shadow-md">
-                      {badge}
-                    </span>
-                  </div>
-                )}
-
-                <div
-                  data-sq="card"
-                  data-sq-border="solid"
-                  data-sq-stroke-w={isSelected ? '1.5' : '1'}
-                  className={`flex-1 flex flex-col justify-between gap-[clamp(4px,0.8dvh,8px)] p-[var(--ob-card-pad)] ${
-                    plan.isRecommended ? 'pt-[calc(var(--ob-card-pad)+4px)]' : ''
-                  } rounded-[var(--r-card,16px)] transition-colors duration-200 text-start ${
-                    isSelected
-                      ? 'bg-[var(--brand-on-dark)]/12 [--sq-stroke:var(--pri)]'
-                      : 'bg-white/[0.035] [--sq-stroke:rgba(255,255,255,0.1)] hover:[--sq-stroke:rgba(255,255,255,0.22)] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <div className="flex flex-col gap-[clamp(4px,0.7dvh,8px)] min-w-0">
-                    <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-                      <span
-                        className={`t-small font-semibold truncate ${
-                          isSelected ? 'text-[var(--brand-on-dark)]' : 'text-[var(--text-dark-2)]'
-                        }`}
-                      >
-                        {plan.isRecommended
-                          ? isAr
-                            ? 'الأكثر اختياراً'
-                            : isFr
-                            ? 'Recommandé'
-                            : 'Recommended'
-                          : badge}
-                      </span>
-                      <div
-                        className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center transition-colors shrink-0 ${
-                          isSelected ? 'bg-[var(--brand-fill,#C9461F)]' : 'bg-white/15'
-                        }`}
-                      >
-                        {isSelected && (
-                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]">
-                            <Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-[2px] min-w-0">
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <h3 className="t-card font-medium text-white">{plan.name}</h3>
-                        <div className="flex items-baseline gap-[4px]">
-                          <span className="t-label sm:t-unit font-semibold text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
-                            {priceText}
-                          </span>
-                          {!isTightHeight && !isLifetimeUnavailable && (
-                            <span className="t-cap text-[var(--text-dark-2,#A99E92)] hidden sm:inline">
-                              {cycleSuffix}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {!isTightHeight && (
-                        <p className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-1 tabular-nums">
-                          {isAr ? plan.descAr : isFr ? plan.descFr : plan.descEn}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col gap-[clamp(2px,0.45dvh,4px)] pt-[clamp(4px,0.7dvh,8px)] border-t border-white/10">
-                      {features.slice(0, visibleFeatureCount).map((feat, fIdx) => (
-                        <div key={fIdx} className="flex items-center gap-[var(--s2,8px)] t-cap text-white/80 min-w-0">
-                          <span
-                            className={`inline-flex items-center justify-center shrink-0 ${
-                              isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[var(--ok-fg)]'
-                            }`}
-                          >
-                            <CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />
-                          </span>
-                          <span className="truncate">{feat}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {!isTightHeight && (
-                    <div className="pt-[2px]">
-                      <span
-                        data-sq="ctl-sm"
-                        data-sq-border="none"
-                        className={`w-full h-[clamp(26px,3.6dvh,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] t-btn flex items-center justify-center transition-colors ${
-                          isSelected
-                            ? 'bg-[var(--brand-fill,#C9461F)] text-white font-semibold'
-                            : 'bg-white/5 group-hover:bg-white/10 text-[#F0DACF]'
-                        }`}
-                      >
-                        {isLifetimeUnavailable
-                          ? isAr
-                            ? 'التبديل للسنوي'
-                            : isFr
-                            ? 'Passer en Annuel'
-                            : 'Switch to Yearly'
-                          : isSelected
-                          ? isAr
-                            ? 'الخطة المحددة'
-                            : isFr
-                            ? 'Formule sélectionnée'
-                            : 'Selected Plan'
-                          : isAr
-                          ? 'اختيار'
-                          : isFr
-                          ? 'Choisir ce plan'
-                          : 'Select tier'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Free Web starter bar */}
-        <button
-          type="button"
-          data-sq="ctl"
-          data-sq-border="solid"
-          onClick={() => {
-            setSelectedPlanTier('free');
-            setPaidVoucherError(null);
-          }}
-          className={`w-full px-[var(--s3,12px)] py-[clamp(6px,0.8dvh,9px)] rounded-[var(--r-ctl,12px)] flex flex-wrap items-center justify-between gap-2 text-start transition-colors cursor-pointer ${
-            isFreeSelected
-              ? 'bg-emerald-500/15 [--sq-stroke:rgba(16,185,129,0.55)] text-white'
-              : 'bg-white/[0.025] [--sq-stroke:rgba(255,255,255,0.09)] hover:bg-white/[0.05] text-[var(--text-dark-2,#A99E92)]'
-          }`}
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-white">{freePlan.name}</span>
-            <span className="t-cap truncate">
-              · {isAr ? freePlan.descAr : isFr ? freePlan.descFr : freePlan.descEn}
-            </span>
-          </span>
-          <span className="t-cap font-semibold text-emerald-300 tabular-nums shrink-0">
-            0 DZD ·{' '}
-            {isFreeSelected
-              ? isAr
-                ? 'محددة'
-                : isFr
-                ? 'Sélectionnée'
-                : 'Selected'
-              : isAr
-              ? 'البدء مجاناً'
-              : isFr
-              ? 'Démarrer gratuitement'
-              : 'Start free'}
-          </span>
-        </button>
-      </div>
-    );
-  };
-
-  // Helper Renderer: Voucher & Free Trial Bar
-  const renderVoucherBar = () => (
-    <div className="w-full shrink-0">
-      {selectedPlanTier === null ? (
-        <div
-          data-sq="ctl"
-          data-sq-border="solid"
-          className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,8px)] rounded-[var(--r-ctl,12px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.1)] flex items-center justify-between gap-[var(--s2,8px)] t-small"
-        >
-          <div className="flex items-center gap-[var(--s2,8px)] text-[var(--text-dark-2,#A99E92)]">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-            <span className="t-small">
-              {isAr
-                ? 'اختر خطة أعلاه للمتابعة أو اطلب رمز ترخيص مخصص.'
-                : isFr
-                ? 'Sélectionnez une formule ci-dessus pour continuer ou saisir un code voucher.'
-                : 'Select a plan above to continue or enter a license voucher.'}
-            </span>
-          </div>
-        </div>
-      ) : selectedPlanTier === 'free' ? (
-        <div
-          data-sq="ctl"
-          data-sq-border="solid"
-          className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,8px)] rounded-[var(--r-ctl,12px)] bg-emerald-500/10 [--sq-stroke:rgba(16,185,129,0.25)] flex items-center justify-between t-small"
-        >
-          <div className="flex items-center gap-[var(--s2,8px)] text-emerald-300">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-            <span className="t-small">
-              {isAr
-                ? 'خطة Free Web مفعّلة فورياً • لا تتطلب أي رمز قسيمة أو دفع مالي لبدء التشغيل.'
-                : isFr
-                ? 'Édition Free Web incluse • Lancement immédiat sans code voucher ni règlement.'
-                : 'Free Web edition included • Instant launch with zero payment or voucher required.'}
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div
-          data-sq="ctl"
-          data-sq-border="solid"
-          className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,8px)] rounded-[var(--r-ctl,12px)] bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.1)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s2,8px)]"
-        >
-          <div className="flex items-center gap-[var(--s2,8px)] text-[#FFF5EE] t-small min-w-0">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-            <span className="truncate">
-              {isAr
-                ? `نمط تجريبي مجاني 14 يوماً (${selectedPlanTier.toUpperCase()}) • دخول مباشر دون دفع.`
-                : isFr
-                ? `Essai Gratuit 14 Jours inclus (${selectedPlanTier.toUpperCase()}) • Accès direct.`
-                : `14-Day Free Trial included (${selectedPlanTier.toUpperCase()}) • Direct access.`}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-            <div className="w-36 sm:w-44">
-              <LabelInput
-                field="voucherCode"
-                label={
-                  isAr
-                    ? `قسيمة (${selectedPlanTier.toUpperCase()})`
-                    : `Voucher (${selectedPlanTier.toUpperCase()})`
-                }
-                value={voucherCode}
-                onChange={(val) => {
-                  setVoucherCode(String(val).toUpperCase());
-                  setPaidVoucherError(null);
-                }}
-                prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                height={32}
-                corner={10}
-              />
-            </div>
-
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              data-sq-border="solid"
-              onClick={() => setShowLicenseModal(true)}
-              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/10 hover:bg-white/15 text-[#F0DACF] hover:text-white t-btn [--sq-stroke:rgba(255,255,255,0.12)] flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-all cursor-pointer whitespace-nowrap active:scale-95"
-            >
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark,#FF8F63)]"><Sparkles size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span>
-                {isAr ? 'طلب ترخيص' : isFr ? 'Demander licence' : 'Request License'}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
   // Helper Renderer: Bottom Navigation Bar
   const renderBottomNavigation = (withMtAuto = false) => {
+    if (currentStep >= 10) return null;
+
     const continueConfig =
       currentStep === 0
         ? {
@@ -1276,19 +880,34 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : currentStep === 8
         ? {
             id: 'onb-step-8-continue',
-            label: isAr ? 'متابعة لاختيار الخطة' : isFr ? 'Continuer (forfaits)' : 'Continue to plans',
-            onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(9)),
+            label: isAr
+              ? 'متابعة لبيانات المؤسسة'
+              : isFr
+              ? 'Continuer · Infos entreprise'
+              : 'Continue · Business Info',
+            onClick: () => scheduleAfterContinueSlingshot(() => triggerStageTransition(9)),
           }
         : currentStep === 9
         ? {
-            id: 'onb-step-9-launch',
-            label: isAr ? 'إطلاق مساحة العمل' : isFr ? 'Lancer mon espace' : 'Launch workspace',
-            onClick: () => scheduleAfterContinueSlingshot(handleLaunchWorkspace),
+            id: 'onb-step-9-continue',
+            label: isAr
+              ? 'متابعة لاختيار الباقة'
+              : isFr
+              ? 'Continuer · Choisir un forfait'
+              : 'Continue · Choose Plan',
+            onClick: () => {
+              if (!validateStage9()) return;
+              scheduleAfterContinueSlingshot(() => triggerStageTransition(10));
+            },
           }
         : null;
 
     return (
-      <div className={`${withMtAuto ? 'mt-auto' : ''} mt-[clamp(8px,1.5dvh,16px)] pt-[clamp(8px,1.3dvh,14px)] border-t border-white/[0.08] flex items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full`}>
+      <div
+        className={`${
+          withMtAuto ? 'mt-auto' : ''
+        } mt-[clamp(8px,1.5dvh,16px)] pt-[clamp(8px,1.3dvh,14px)] border-t border-white/[0.08] flex items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full`}
+      >
         {currentStep > 0 ? (
           <button
             type="button"
@@ -1297,7 +916,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             onClick={() => goToStepImmediate(Math.max(0, currentStep - 1))}
             className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] flex items-center gap-[var(--btn-sm-gap,6px)] rounded-[var(--r-ctl-sm,10px)] t-btn text-[var(--ob-text-muted,#CBB6A8)] hover:text-[#FAF5F0] hover:bg-white/[0.06] transition-colors cursor-pointer active:scale-95"
           >
-            <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" className={isAr ? 'rotate-180' : ''} />
+            <ChevronLeft
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={isAr ? 'rotate-180' : ''}
+            />
             <span>{isAr ? 'السابق' : isFr ? 'Précédent' : 'Back'}</span>
           </button>
         ) : (
@@ -1374,68 +998,169 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       </div>
     ) : null;
 
-  // Shared Renderer: Progress Step Track for the 9 Onboarding Steps (1 to 9)
-  const renderProgressTrack = (centered: boolean) => (
-    <div className={`flex items-center gap-[var(--s2,8px)] shrink-0 ${centered ? 'justify-center' : 'justify-start'}`}>
-      <div className="flex items-center gap-[var(--s2,8px)]">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((idx) => {
-          const isActive = currentStep === idx;
-          const isCompleted = currentStep > idx;
+  // Shared Renderer: Progress Track (7 Always-Skippable Discovery Steps vs 3 Obligatory Setup Stages)
+  const renderProgressTrack = (centered: boolean) => {
+    if (currentStep >= 1 && currentStep <= DISCOVERY_STEP_COUNT) {
+      return (
+        <div
+          className={`flex flex-wrap items-center gap-[var(--s3,12px)] shrink-0 ${
+            centered ? 'justify-center' : 'justify-start'
+          }`}
+        >
+          <div className="flex items-center gap-[var(--s2,8px)]">
+            <div className="flex items-center gap-[var(--s2,8px)]">
+              {Array.from({ length: DISCOVERY_STEP_COUNT }, (_, i) => i + 1).map((idx) => {
+                const isActive = currentStep === idx;
+                const isCompleted = currentStep > idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => goToStepImmediate(idx)}
+                    title={isAr ? `المرحلة ${idx}` : isFr ? `Étape ${idx}` : `Step ${idx}`}
+                    aria-label={isAr ? `المرحلة ${idx}` : isFr ? `Étape ${idx}` : `Step ${idx}`}
+                    className={`h-[var(--s1,4px)] rounded-full transition-all duration-300 cursor-pointer ${
+                      isActive
+                        ? 'w-[var(--tile-m,40px)] bg-[var(--ob-amber,#FF8F63)] shadow-[0_0_12px_rgba(255,143,99,0.55)]'
+                        : isCompleted
+                        ? 'w-[var(--s4,16px)] bg-[#F0DACF]/55 hover:bg-[#F0DACF]/85'
+                        : 'w-[var(--s4,16px)] bg-white/20 hover:bg-white/40'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            <span
+              data-testid="onb-discovery-counter"
+              className="t-cap font-medium text-[var(--ob-text-dim,#BFA395)] tabular-nums ms-[4px]"
+            >
+              {String(currentStep).padStart(2, '0')} / {String(DISCOVERY_STEP_COUNT).padStart(2, '0')}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            data-testid="onb-skip-discovery"
+            data-sq="ctl-sm"
+            data-sq-border="solid"
+            onClick={() => goToStepImmediate(8)}
+            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] t-small font-semibold text-[#FAF5F0] inline-flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
+          >
+            <span>
+              {isAr ? 'تخطي للاختيار' : isFr ? 'Passer cette phase' : 'Skip Discovery'}
+            </span>
+            <ArrowRight size={14} strokeWidth={2} aria-hidden="true" className={isAr ? 'rotate-180' : ''} />
+          </button>
+        </div>
+      );
+    }
+
+    const obligatoryStages = [
+      {
+        step: 8,
+        num: '08',
+        label: isAr ? 'القطاع' : isFr ? 'Secteur' : 'Category',
+      },
+      {
+        step: 9,
+        num: '09',
+        label: isAr ? 'بيانات المؤسسة' : isFr ? 'Entreprise' : 'Business Info',
+      },
+      {
+        step: 10,
+        num: '10',
+        label: isAr ? 'الباقة' : isFr ? 'Forfait' : 'Plan',
+      },
+    ];
+
+    return (
+      <div
+        data-testid="onb-obligatory-stepper"
+        className={`flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0 ${
+          centered ? 'justify-center' : 'justify-start'
+        }`}
+      >
+        {obligatoryStages.map((stage, idx) => {
+          const isActive = currentStep === stage.step;
+          const isCompleted = currentStep > stage.step;
+          const canNavigateBack = stage.step < currentStep;
+
           return (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => goToStepImmediate(idx)}
-              title={isAr ? `المرحلة ${idx}` : isFr ? `Étape ${idx}` : `Step ${idx}`}
-              aria-label={isAr ? `المرحلة ${idx}` : isFr ? `Étape ${idx}` : `Step ${idx}`}
-              className={`h-[var(--s1,4px)] rounded-full transition-all duration-300 cursor-pointer ${
-                isActive
-                  ? 'w-[var(--tile-m,40px)] bg-[var(--ob-amber,#FF8F63)] shadow-[0_0_12px_rgba(255,143,99,0.55)]'
-                  : isCompleted
-                  ? 'w-[var(--s4,16px)] bg-[#F0DACF]/55 hover:bg-[#F0DACF]/85'
-                  : 'w-[var(--s4,16px)] bg-white/20 hover:bg-white/40'
-              }`}
-            />
+            <React.Fragment key={stage.step}>
+              <button
+                type="button"
+                disabled={!canNavigateBack}
+                onClick={() => {
+                  if (canNavigateBack) goToStepImmediate(stage.step);
+                }}
+                className={`h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] inline-flex items-center gap-[var(--s2,8px)] t-small font-semibold transition-colors tabular-nums ${
+                  isActive
+                    ? 'bg-[var(--brand-on-dark,#FF8F63)]/18 text-[var(--brand-on-dark,#FF8F63)] border border-[var(--brand-on-dark,#FF8F63)]/45'
+                    : isCompleted
+                    ? 'bg-white/[0.08] text-[#FAF5F0] hover:bg-white/[0.14] cursor-pointer'
+                    : 'bg-white/[0.03] text-[var(--ob-text-dim,#BFA395)]/70 cursor-default'
+                }`}
+              >
+                <span>{stage.num}</span>
+                <span>{stage.label}</span>
+              </button>
+              {idx < obligatoryStages.length - 1 && (
+                <span aria-hidden="true" className="text-[var(--ob-text-dim,#BFA395)]/40 t-small">
+                  /
+                </span>
+              )}
+            </React.Fragment>
           );
         })}
       </div>
-      <span className="t-cap font-medium text-[var(--ob-text-dim,#BFA395)] tabular-nums ms-[4px]">
-        {String(currentStep).padStart(2, '0')} / 09
-      </span>
-    </div>
-  );
+    );
+  };
 
-  // Shared Renderer: Eyebrow + Headline + Subtext Visual Hierarchy Unit
-  const renderQuestionHeader = (centered: boolean, showStepEyebrow = true) => (
-    <div
-      className={`flex flex-col gap-[clamp(4px,0.7dvh,8px)] shrink-0 ${
-        centered ? 'items-center text-center mx-auto max-w-[840px]' : 'items-start text-start'
-      }`}
-    >
-      {showStepEyebrow && (
-        <span className="t-small font-semibold uppercase tracking-[0.08em] text-[var(--ob-amber,#FF8F63)]">
-          {isAr ? `المرحلة ${currentStep} من 9` : isFr ? `Étape ${currentStep} sur 9` : `Step ${currentStep} of 9`}
-        </span>
-      )}
-      <h1 className="onboarding-title text-[var(--ob-text-heading,#FFF5EE)]">
-        {questionsMeta[currentStep]?.title}
-      </h1>
-      {questionsMeta[currentStep]?.subtext && (
-        <p
-          className={`text-[var(--ob-text-muted,#D9BEB0)] ${
-            isTightHeight ? 't-small line-clamp-1' : 't-small sm:text-[15px] leading-snug'
-          } ${centered ? 'max-w-[58ch]' : 'max-w-[52ch]'}`}
+  // Shared Renderer: Eyebrow + Headline + Subtext Visual Hierarchy Unit with Cascade Reveal
+  const renderQuestionHeader = (centered: boolean, showStepEyebrow = true) => {
+    const meta = questionsMeta[currentStep];
+    if (!meta) return null;
+    return (
+      <div
+        key={`hdr-${currentStep}`}
+        className={`flex flex-col gap-[clamp(4px,0.7dvh,8px)] shrink-0 ${
+          centered ? 'items-center text-center mx-auto max-w-[840px]' : 'items-start text-start'
+        }`}
+      >
+        {showStepEyebrow && meta.eyebrow && (
+          <span
+            style={{ '--cascade-idx': 0, '--cascade-step': '40ms' } as React.CSSProperties}
+            className="onb-cascade-item t-small font-semibold uppercase tracking-[0.08em] text-[var(--ob-amber,#FF8F63)]"
+          >
+            {meta.eyebrow}
+          </span>
+        )}
+        <h1
+          style={{ '--cascade-idx': 1, '--cascade-step': '45ms' } as React.CSSProperties}
+          className="onb-cascade-item onboarding-title text-[var(--ob-text-heading,#FFF5EE)]"
         >
-          {questionsMeta[currentStep].subtext}
-        </p>
-      )}
-    </div>
-  );
+          {meta.title}
+        </h1>
+        {meta.subtext && (
+          <p
+            style={{ '--cascade-idx': 2, '--cascade-step': '45ms' } as React.CSSProperties}
+            className={`onb-cascade-item text-[var(--ob-text-muted,#D9BEB0)] ${
+              isTightHeight ? 't-small line-clamp-1' : 't-small sm:text-[15px] leading-snug'
+            } ${centered ? 'max-w-[62ch]' : 'max-w-[54ch]'}`}
+          >
+            {meta.subtext}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   const flowMaxWidthClass =
-    currentStep === 9
-      ? 'max-w-[1160px]'
-      : currentStep === 6 || currentStep === 7
+    currentStep === 10
+      ? 'max-w-[1260px]'
+      : currentStep === 8
+      ? 'max-w-[1180px]'
+      : currentStep === 6 || currentStep === 7 || currentStep === 9
       ? 'max-w-[880px]'
       : 'max-w-[780px]';
 
@@ -1553,6 +1278,16 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       </span>
                     </button>
 
+                    {authInfoNotice && (
+                      <div
+                        role="status"
+                        className="px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-white/[0.06] border border-white/15 t-cap text-[var(--hero-b)] flex items-center gap-[var(--s2,8px)]"
+                      >
+                        <AlertCircle size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 text-[var(--brand-on-dark,#FF8F63)]" />
+                        <span>{authInfoNotice}</span>
+                      </div>
+                    )}
+
                     {/* Glass-Matching Divider */}
                     <div className="relative flex items-center justify-center">
                       <div className="absolute inset-0 flex items-center">
@@ -1623,7 +1358,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             </motion.div>
           ) : (
             /* =============================================================== */
-            /* STAGE 1..9: CENTERED FLOATING CANVAS (NO LEFT IMAGE)            */
+            /* STAGE 1..10: CENTERED FLOATING CANVAS (NO LEFT IMAGE)           */
             /* =============================================================== */
             <motion.div
               key="stage-flow"
@@ -1637,14 +1372,16 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   ? isReducedMotion
                     ? { opacity: 0 }
                     : { opacity: 0.08, y: -38, scale: 0.975 }
-                  : curtainState?.direction === 'reverse'
-                  ? { opacity: 0.28, y: 28, scale: 0.985 }
+                  : curtainState
+                  ? curtainState.direction === 'forward'
+                    ? { opacity: 0.28, y: -24, scale: 0.985 }
+                    : { opacity: 0.28, y: 24, scale: 0.985 }
                   : { opacity: 1, y: 0, scale: 1 }
               }
               transition={
                 isReducedMotion
                   ? { duration: 0.12 }
-                  : isLaunchingToDashboard || curtainState?.direction === 'reverse'
+                  : isLaunchingToDashboard || curtainState
                   ? { duration: 0.48, ease: [0.76, 0, 0.24, 1] }
                   : { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
               }
@@ -1659,11 +1396,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   {renderAuthBanner()}
                   {renderProgressTrack(true)}
                 </div>
-                {renderQuestionHeader(true, true)}
+                {currentStep < 10 && renderQuestionHeader(true, true)}
               </div>
 
-              {/* Zone 3: Centered Active Step Body (instant non-blocking micro-fade between steps 1..9) */}
-              <div className={`w-full flex-1 min-h-0 flex flex-col ${currentStep === 6 ? 'justify-start' : 'justify-center'} mt-[clamp(10px,1.8dvh,20px)]`}>
+              {/* Zone 3: Centered Active Step Body (instant non-blocking micro-fade between steps) */}
+              <div className={`w-full flex-1 min-h-0 flex flex-col ${currentStep === 6 || currentStep === 8 || currentStep === 10 ? 'justify-start' : 'justify-center'} mt-[clamp(10px,1.8dvh,20px)]`}>
                 <motion.div
                   key={currentStep}
                   initial={isReducedMotion ? { opacity: 1 } : { opacity: 0.72 }}
@@ -1714,7 +1451,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       title: isAr ? 'الفواتير المعقدة ونزاعات الضريبة' : isFr ? 'Devis, BL & Litiges Fiscaux' : 'Complex B2B Quotes & BL',
                       desc: isAr ? 'سندات التسليم، الرسم الجبائي وحساب TVA التلقائي' : isFr ? 'Bons de livraison, timbre fiscal & retenue garantie' : 'Delivery notes, stamp duty & Algerian TVA math',
                     },
-                  ].map((item) => {
+                  ].map((item, idx) => {
                     const isSelected = primaryFrustration === item.id;
                     const Icon = item.icon;
                     return (
@@ -1724,7 +1461,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         data-sq="card"
                         data-sq-border="solid"
                         onClick={() => handleSelectFrustration(item.id)}
-                        className={`flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] justify-between gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
+                        style={{ '--cascade-idx': idx, '--cascade-step': '32ms' } as React.CSSProperties}
+                        className={`onb-cascade-item flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] justify-between gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
                           isSelected
                             ? 'bg-[var(--brand-on-dark)]/10 [--sq-stroke:rgba(255,255,255,0.2)]'
                             : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
@@ -1815,7 +1553,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           ? 'Historique complet des interactions, alertes proactives et suivi de performance en direct.'
                           : 'Complete interaction history, smart reminders, and live business health insights.',
                       },
-                    ].map((goal) => {
+                    ].map((goal, idx) => {
                       const isSelected = selectedGoalId === goal.id;
                       const Icon = goal.icon;
                       return (
@@ -1824,7 +1562,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           data-sq="card"
                           data-sq-border="solid"
                           onClick={() => handleConfirmGoalAndContinue(goal.id)}
-                          className={`p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out flex flex-col justify-between gap-[clamp(4px,0.8dvh,8px)] cursor-pointer group hover:scale-[1.015] active:scale-[0.99] min-w-0 ${
+                          style={{ '--cascade-idx': idx, '--cascade-step': '38ms' } as React.CSSProperties}
+                          className={`onb-cascade-item p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out flex flex-col justify-between gap-[clamp(4px,0.8dvh,8px)] cursor-pointer group hover:scale-[1.015] active:scale-[0.99] min-w-0 ${
                             isSelected
                               ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_8%,transparent)] [--sq-stroke:rgba(255,255,255,0.2)]'
                               : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
@@ -1938,7 +1677,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       title: isAr ? 'طلبيات جملة وشاحنات نقل' : isFr ? 'Commerce de gros & Livraisons' : 'Wholesale Orders & COD',
                       desc: isAr ? 'توزيع B2B، مذكرات تسليم وتحصيل عند الاستلام' : isFr ? 'Distribution B2B, bons de livraison & flux COD' : 'B2B trading, warehouse manifests & cash on delivery',
                     },
-                  ].map((item) => {
+                  ].map((item, idx) => {
                     const isSelected = dailyWorkflow === item.id;
                     const Icon = item.icon;
                     return (
@@ -1948,7 +1687,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         data-sq="card"
                         data-sq-border="solid"
                         onClick={() => handleSelectWorkflow(item.id)}
-                        className={`flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
+                        style={{ '--cascade-idx': idx, '--cascade-step': '32ms' } as React.CSSProperties}
+                        className={`onb-cascade-item flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
                           isSelected
                             ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_8%,transparent)] [--sq-stroke:rgba(255,255,255,0.2)]'
                             : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
@@ -2031,7 +1771,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           badge: BUSINESS_SIZE_TIERS[3].headcountRange[langKey],
                           desc: BUSINESS_SIZE_TIERS[3].subtitle[langKey],
                         },
-                      ].map((item) => {
+                      ].map((item, idx) => {
                         const isSelected = teamScale === item.id;
                         const Icon = item.icon;
                         return (
@@ -2045,7 +1785,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             onFocus={() => setHoveredTeamScale(item.id)}
                             onMouseLeave={() => setHoveredTeamScale(null)}
                             onClick={() => handleSelectTeamScale(item.id)}
-                            className={`flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
+                            style={{ '--cascade-idx': idx, '--cascade-step': '38ms' } as React.CSSProperties}
+                            className={`onb-cascade-item flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
                               isSelected
                                 ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_8%,transparent)] [--sq-stroke:rgba(255,255,255,0.2)]'
                                 : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
@@ -2135,7 +1876,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       title: isAr ? 'أقساط، ودائع ضمان واشتراكات' : isFr ? 'Acomptes, Cautions & Forfaits' : 'Installments & Escrows',
                       desc: isAr ? 'إيداعات تأمين القاعات، أقساط دورات أو دفعات مسبقة' : isFr ? 'Dépôts de garantie, règlements échelonnés & forfaits' : 'Caution deposits, multi-tranche billing & retainers',
                     },
-                  ].map((item) => {
+                  ].map((item, idx) => {
                     const isSelected = settlementStyle === item.id;
                     const Icon = item.icon;
                     return (
@@ -2145,7 +1886,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         data-sq="card"
                         data-sq-border="solid"
                         onClick={() => handleSelectSettlement(item.id)}
-                        className={`flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
+                        style={{ '--cascade-idx': idx, '--cascade-step': '38ms' } as React.CSSProperties}
+                        className={`onb-cascade-item flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
                           isSelected
                             ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_8%,transparent)] [--sq-stroke:rgba(255,255,255,0.2)]'
                             : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
@@ -2229,7 +1971,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
                     {/* Curated Sector Filter Chips (All 16 Verticals, Fluid Scrollable Bar) */}
                     <div className="flex items-center gap-[var(--s2,8px)] overflow-x-auto pb-[2px] t-small scrollbar-none shrink-0">
-                      {CATALOG_SECTORS.map((cat) => {
+                      {catalogSectors.map((cat) => {
                         const isFilterActive = selectedCatalogCategoryFilter === cat.id;
                         return (
                           <button
@@ -2300,7 +2042,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   <div data-sq="card" data-sq-border="none" className="overflow-y-auto pe-[var(--s1,4px)] flex-1 min-h-[120px] focus:outline-none scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent hover:scrollbar-thumb-white/30">
                     {filteredCatalogTrades.length > 0 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--s2,8px)]">
-                        {filteredCatalogTrades.map((trade) => {
+                        {filteredCatalogTrades.map((trade, idx) => {
                           const isSelected = selectedTradeId === trade.id;
                           const comingSoon = isTradeComingSoon(trade.id);
                           const title = isAr ? trade.name.ar : isFr ? trade.name.fr : trade.name.en;
@@ -2314,7 +2056,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               data-availability={comingSoon ? 'coming_soon' : 'ready'}
                               aria-disabled={comingSoon}
                               onClick={() => handleSelectTrade(trade)}
-                              className={`flex items-center justify-between gap-[var(--s2,8px)] p-[var(--s2,8px)] rounded-[12px] border text-start transition-[background-color,border-color,transform] duration-150 ease-out cursor-pointer group hover:scale-[1.015] active:scale-[0.98] min-h-[44px] [content-visibility:auto] [contain-intrinsic-size:auto_58px] ${
+                              style={{ '--cascade-idx': Math.min(idx, 18), '--cascade-step': '18ms' } as React.CSSProperties}
+                              className={`onb-cascade-item flex items-center justify-between gap-[var(--s2,8px)] p-[var(--s2,8px)] rounded-[12px] border text-start transition-[background-color,border-color,transform] duration-150 ease-out cursor-pointer group hover:scale-[1.015] active:scale-[0.98] min-h-[44px] [content-visibility:auto] [contain-intrinsic-size:auto_58px] ${
                                 isSelected
                                   ? 'bg-[var(--brand-on-dark)]/12 border-[var(--pri)]'
                                   : comingSoon
@@ -2394,28 +2137,41 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               )}
 
               {/* ------------------------------------------------------------- */}
-              {/* STEP 7: HOW DID YOU HEAR ABOUT ATRIUM? (ZERO SCROLL GRID)     */}
+              {/* STEP 7: HOW DID YOU HEAR ABOUT ATRIUM? (DISTINCT ICONS GRID)  */}
               {/* ------------------------------------------------------------- */}
               {currentStep === 7 && (
                 <div className="w-full">
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-[var(--ob-grid-gap)]">
-                    {REFERRAL_SOURCES.map((src) => {
+                    {REFERRAL_SOURCES.map((src, idx) => {
                       const isSelected = referralSource === src.id;
                       const label = isAr ? src.labelAr : isFr ? src.labelFr : src.labelEn;
+                      const SourceIcon = src.icon;
                       return (
                         <button
                           key={src.id}
                           type="button"
                           data-sq="ctl"
                           data-sq-border="solid"
+                          data-referral-id={src.id}
                           onClick={() => handleSelectReferral(src.id)}
-                          className={`flex items-center gap-[var(--s2,8px)] p-[var(--ob-card-pad)] rounded-[var(--r-ctl,12px)] t-label transition-all duration-200 ease-out cursor-pointer hover:scale-[1.015] active:scale-[0.99] min-w-0 ${
+                          style={{ '--cascade-idx': idx, '--cascade-step': '26ms' } as React.CSSProperties}
+                          className={`onb-cascade-item flex items-center gap-[var(--s3,12px)] p-[var(--ob-card-pad)] rounded-[var(--r-ctl,12px)] t-label transition-all duration-200 ease-out cursor-pointer hover:scale-[1.015] active:scale-[0.99] min-w-0 ${
                             isSelected
                               ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_12%,transparent)] [--sq-stroke:rgba(255,255,255,0.2)] text-[var(--brand-on-dark,#FF8F63)]'
                               : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] text-[#F0DACF] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:text-white'
                           }`}
                         >
-                          <Compass size={16} strokeWidth={2} aria-hidden="true" className={`shrink-0 transition-colors ${isSelected ? '' : 'opacity-80'}`} />
+                          <span
+                            data-sq="ctl-sm"
+                            data-sq-border="none"
+                            className={`w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center shrink-0 transition-colors ${
+                              isSelected
+                                ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_18%,transparent)] text-[var(--brand-on-dark,#FF8F63)]'
+                                : 'bg-white/[0.06] text-[#F0DACF]'
+                            }`}
+                          >
+                            <SourceIcon size={16} strokeWidth={2} aria-hidden="true" />
+                          </span>
                           <span className="truncate">{label}</span>
                           {isSelected && <Check size={16} strokeWidth={2} aria-hidden="true" className="ms-auto shrink-0" />}
                         </button>
@@ -2426,238 +2182,321 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               )}
 
               {/* ------------------------------------------------------------- */}
-              {/* STEP 8: WORKSPACE IDENTITY & SYSTEM DEFAULTS (PROXIMITY UX)   */}
+              {/* STAGE 08: OBLIGATORY — 16 CATEGORY CARDS + ILLUSTRATED MODAL  */}
               {/* ------------------------------------------------------------- */}
               {currentStep === 8 && (
-                <div className="flex flex-col gap-[clamp(12px,1.8dvh,18px)] w-full max-w-[740px] mx-auto">
-                  {/* Group A: Vertical Engine Match + Workspace Identity Inputs */}
-                  <div className="flex flex-col gap-[clamp(8px,1.1dvh,12px)] w-full">
-                    {/* Synthesis Vertical Match Pill + Floating Popover Override */}
-                    <div className="relative">
-                      <div
-                        data-sq="ctl"
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--s3,12px)] w-full pb-2">
+                  {ALL_BUSINESS_CATEGORIES.map((cat, idx) => {
+                    const isSelected = activeCategory === cat;
+                    const isRecommended = derivedCategory === cat;
+                    const sector = CATEGORY_SECTOR_CONTEXT[cat];
+                    const coreCount = (CORE_MODULE_DEFS_BY_CATEGORY[cat] || []).length;
+                    const configurable = getConfigurableModulesForCategory(cat);
+                    const totalModuleCount =
+                      coreCount +
+                      configurable.verticalPacks.length +
+                      configurable.crossApp.length +
+                      configurable.channels.length;
+                    const tradeCount = FULL_16_VERTICAL_CATALOG.filter(
+                      (t) => t.category === cat
+                    ).length;
+
+                    return (
+                      <article
+                        key={cat}
+                        data-testid={`onb-cat-card-${cat}`}
+                        data-sq="card"
                         data-sq-border="solid"
-                        className="p-[var(--ob-card-pad)] bg-white/[0.055] [--sq-stroke:rgba(255,255,255,0.1)] flex items-center justify-between gap-[var(--s3,12px)]"
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isSelected}
+                        onClick={() => setManualCategoryOverride(cat)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setManualCategoryOverride(cat);
+                          }
+                        }}
+                        style={{ '--cascade-idx': Math.min(idx, 15), '--cascade-step': '26ms' } as React.CSSProperties}
+                        className={`onb-cascade-item flex flex-col justify-between gap-[var(--s3,12px)] p-[var(--s4,16px)] rounded-[var(--r-card,16px)] text-start transition-all duration-200 cursor-pointer group hover:scale-[1.01] min-w-0 ${
+                          isSelected
+                            ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_12%,transparent)] [--sq-stroke:var(--pri)]'
+                            : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.1)] hover:[--sq-stroke:rgba(255,255,255,0.24)] hover:bg-white/[0.065]'
+                        }`}
                       >
-                        <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
-                          <div
-                            data-sq="ctl-sm"
-                            data-sq-border="solid"
-                            className="w-[clamp(28px,3.8dvh,32px)] h-[clamp(28px,3.8dvh,32px)] bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_12%,transparent)] [--sq-stroke:rgba(255,255,255,0.1)] flex items-center justify-center shrink-0"
-                          >
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                        <div className="flex flex-col gap-[var(--s2,8px)] min-w-0">
+                          <div className="flex items-start justify-between gap-[var(--s2,8px)]">
+                            <div
+                              data-sq="tile"
+                              data-sq-border="solid"
+                              className="w-[46px] h-[46px] rounded-[var(--r-tile,12px)] overflow-hidden shrink-0 [--sq-stroke:rgba(255,255,255,0.12)]"
+                            >
+                              <V7NativeEmblem
+                                emblemKey={`cat_${cat}`}
+                                category={cat}
+                                compact
+                              />
+                            </div>
+
+                            {isSelected ? (
+                              <span
+                                aria-label={isAr ? 'محدد' : isFr ? 'Sélectionné' : 'Selected'}
+                                className="w-[22px] h-[22px] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center shrink-0"
+                              >
+                                <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+                              </span>
+                            ) : isRecommended ? (
+                              <span className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+                                <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
+                                <span>
+                                  {isAr ? 'مقترح' : isFr ? 'Suggéré' : 'Recommended'}
+                                </span>
+                              </span>
+                            ) : null}
                           </div>
-                          <div className="min-w-0 flex flex-col gap-[2px]">
-                            <div className="t-small font-semibold text-[var(--ob-amber,#E88B38)] truncate">
-                              {isAr ? 'النظام المقترح وفق نشاطك' : isFr ? 'Système métier calibré' : 'Calibrated vertical engine'}
-                            </div>
-                            <div className="t-label font-semibold text-[#FAF5F0] truncate">
-                              {selectedTrade ? (isAr ? selectedTrade.name.ar : isFr ? selectedTrade.name.fr : selectedTrade.name.en) : activeCategoryMeta.title}
-                            </div>
+
+                          <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
+                            <h3
+                              className={`t-label font-semibold leading-snug line-clamp-1 ${
+                                isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[#FAF5F0]'
+                              }`}
+                            >
+                              {sector.title[language] || sector.title.en}
+                            </h3>
+                            <p className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-2 leading-relaxed">
+                              {sector.contextLine[language] || sector.contextLine.en}
+                            </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-                          <span className="inline-flex items-center h-[var(--badge-h,22px)] px-[var(--pill-px,10px)] t-small font-semibold rounded-full bg-emerald-500/15 text-emerald-400 tabular-nums">
-                            {matchConfidence} % Match
+
+                        <div className="pt-[var(--s2,8px)] border-t border-white/[0.08] flex items-center justify-between gap-[var(--s2,8px)]">
+                          <span className="t-cap text-[var(--ob-text-dim,#BFA395)] tabular-nums truncate">
+                            {totalModuleCount}{' '}
+                            {isAr ? 'وحدة' : isFr ? 'modules' : 'modules'} · {tradeCount}{' '}
+                            {isAr ? 'مهنة' : isFr ? 'métiers' : 'trades'}
                           </span>
+
                           <button
                             type="button"
-                            onClick={() => setIsOverrideSelectorOpen(!isOverrideSelectorOpen)}
-                            className="p-[var(--s1,4px)] text-[var(--ob-text-muted,#CBB6A8)] hover:text-white transition-colors cursor-pointer"
-                            title={isAr ? 'تغيير يدوي' : isFr ? 'Changer' : 'Change'}
+                            data-testid={`cat-details-${cat}`}
+                            data-sq="ctl-sm"
+                            data-sq-border="solid"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDetailsCategory(cat);
+                            }}
+                            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.14] [--sq-stroke:rgba(255,255,255,0.14)] text-[#FAF5F0] t-small font-semibold inline-flex items-center gap-[var(--btn-sm-gap,6px)] shrink-0 transition-colors cursor-pointer"
                           >
-                            {isOverrideSelectorOpen ? <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />}
+                            <Eye size={14} strokeWidth={2} aria-hidden="true" />
+                            <span>{isAr ? 'التفاصيل' : isFr ? 'Détails' : 'Details'}</span>
                           </button>
                         </div>
-                      </div>
-
-                      {/* Manual Category Override Floating Popover */}
-                      {isOverrideSelectorOpen && (
-                        <div className="absolute inset-x-0 top-full mt-1.5 z-40">
-                          <div
-                            data-sq="ctl"
-                            data-sq-border="solid"
-                            className="p-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] shadow-2xl grid grid-cols-2 sm:grid-cols-4 gap-[var(--s1,4px)] t-small"
-                          >
-                            {(Object.keys(CATEGORY_METADATA) as BusinessCategory[]).map((catKey) => {
-                              const meta = CATEGORY_METADATA[catKey];
-                              const isPicked = activeCategory === catKey;
-                              return (
-                                <button
-                                  key={catKey}
-                                  type="button"
-                                  onClick={() => {
-                                    setManualCategoryOverride(catKey);
-                                    setIsOverrideSelectorOpen(false);
-                                  }}
-                                  data-sq="ctl-sm"
-                                  data-sq-border="none"
-                                  className={`w-full h-[var(--btn-sm-h,32px)] px-[var(--s2,8px)] rounded-[var(--r-ctl-sm,10px)] flex items-center justify-between gap-[var(--s1,4px)] text-start transition-colors cursor-pointer ${
-                                    isPicked
-                                      ? 'bg-[var(--pri)] text-[var(--on-pri)] font-semibold'
-                                      : 'hover:bg-white/10 text-white/80'
-                                  }`}
-                                >
-                                  <span className="truncate">{meta.title}</span>
-                                  {isPicked && <Check size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--ob-grid-gap)]">
-                      <LabelInput
-                        field="workspaceName"
-                        label={isAr ? 'اسم المؤسسة / مساحة العمل' : isFr ? "Nom de l'entreprise ou marque" : 'Workspace / Business Name'}
-                        value={workspaceName}
-                        onChange={(val) => setWorkspaceName(String(val))}
-                        prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                        height={isCompactHeight ? 36 : 40}
-                        corner={12}
-                      />
-
-                      <LabelInput
-                        field="phone"
-                        type="tel"
-                        label={isAr ? 'رقم هاتف الاتصال' : isFr ? 'Téléphone de contact' : 'Contact Phone'}
-                        value={phone}
-                        onChange={(val) => setPhone(String(val))}
-                        prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                        height={isCompactHeight ? 36 : 40}
-                        corner={12}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-[1fr_200px] gap-[var(--ob-grid-gap)] items-center">
-                      <LabelInput
-                        field="branchAddress"
-                        label={isAr ? 'عنوان الفرع الرئيسي' : isFr ? 'Adresse du siège / établissement' : 'Headquarters Address'}
-                        value={branchAddress}
-                        onChange={(val) => setBranchAddress(String(val))}
-                        prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                        height={isCompactHeight ? 36 : 40}
-                        corner={12}
-                      />
-                      <LabelSelect
-                        field="wilayaCode"
-                        label={isAr ? 'الولاية' : 'Wilaya'}
-                        value={wilayaCode}
-                        onChange={setWilayaCode}
-                        height={isCompactHeight ? 36 : 40}
-                        corner={12}
-                        options={[
-                          { value: '16', label: '16 · Alger' },
-                          { value: '31', label: '31 · Oran' },
-                          { value: '25', label: '25 · Constantine' },
-                          { value: '09', label: '09 · Blida' },
-                          { value: '19', label: '19 · Sétif' },
-                          { value: '06', label: '06 · Béjaïa' },
-                          { value: '23', label: '23 · Annaba' },
-                          { value: '15', label: '15 · Tizi Ouzou' },
-                          { value: '13', label: '13 · Tlemcen' },
-                          { value: '30', label: '30 · Ouargla' },
-                        ]}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Group B: Fiscal Defaults & Team Roles Summary Cluster */}
-                  {(() => {
-                    const derivedPreview = deriveCategoryConfigDefaultsFromOnboarding(activeCategory, {
-                      teamScale: teamScale ?? undefined,
-                      settlementStyle: settlementStyle ?? undefined,
-                      selectedTradeId: selectedTradeId ?? undefined,
-                      wilayaCode,
-                    });
-                    const activeTradePreset = getTradePresetById(selectedTradeId || '', activeCategory);
-                    const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
-                    const effectiveSize: BusinessSize =
-                      (teamScale as BusinessSize | null) ||
-                      (activeCategory === 'freelance_solo' ? 'solo' : 'small');
-                    const unlockedRoles = getStandardRolesForCategorySize(activeCategory, effectiveSize);
-                    return (
-                      <div className="flex flex-col gap-[6px]">
-                        <div
-                          data-sq="ctl"
-                          data-sq-border="solid"
-                          className="px-[var(--s3,12px)] py-[clamp(5px,0.8dvh,8px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.09)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)] t-small"
-                        >
-                          <span className="text-[var(--ob-text-muted,#CBB6A8)] tabular-nums">
-                            {isAr
-                              ? `${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · ${activeTradePreset.defaultDocumentTemplates.prefix} (${activeTradePreset.defaultDocumentTemplates.paperSize}) · ${activeTradePreset.enabledModules.length} وحدات`
-                              : isFr
-                              ? `${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · Docs ${activeTradePreset.defaultDocumentTemplates.prefix} (${activeTradePreset.defaultDocumentTemplates.paperSize}) · ${activeTradePreset.enabledModules.length} modules`
-                              : `${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · Docs ${activeTradePreset.defaultDocumentTemplates.prefix} (${activeTradePreset.defaultDocumentTemplates.paperSize}) · ${activeTradePreset.enabledModules.length} modules`}
-                          </span>
-                          <span className="text-emerald-400 font-medium tabular-nums">
-                            {derivedPreview.applyTimbreFiscal
-                              ? isAr ? 'طابع جبائي مفعّل' : isFr ? 'Timbre Fiscal DGI actif' : 'Timbre Fiscal On'
-                              : isAr ? 'بدون طابع جبائي' : isFr ? 'Exonéré Timbre' : 'Timbre Exempt'}
-                          </span>
-                        </div>
-
-                        <div
-                          data-sq="ctl"
-                          data-sq-border="solid"
-                          className="px-[var(--s3,12px)] py-[clamp(5px,0.8dvh,8px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.09)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)] t-cap"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[var(--ob-text-muted,#CBB6A8)] shrink-0">
-                              {isAr ? 'حجم المنشأة:' : isFr ? 'Taille :' : 'Size:'}
-                            </span>
-                            <span className="text-[#FAF5F0] font-semibold truncate tabular-nums">
-                              {getBusinessSizeMeta(effectiveSize).label[langKey]} · {unlockedRoles.length}{' '}
-                              {isAr ? 'أدوار' : isFr ? 'rôles' : 'roles'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {BUSINESS_SIZE_TIERS.map((tier) => {
-                              const active = effectiveSize === tier.id;
-                              return (
-                                <button
-                                  key={tier.id}
-                                  type="button"
-                                  onClick={() => setTeamScale(tier.id)}
-                                  className={`h-[26px] px-2 rounded-[6px] border text-[11px] font-semibold transition-colors cursor-pointer ${
-                                    active
-                                      ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
-                                      : 'bg-white/[0.04] border-white/10 text-[var(--ob-text-muted)] hover:text-white'
-                                  }`}
-                                >
-                                  {tier.id === 'solo'
-                                    ? 'Solo'
-                                    : tier.id === 'small'
-                                    ? '2–5'
-                                    : tier.id === 'mid'
-                                    ? '6–20'
-                                    : '20+'}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
+                      </article>
                     );
-                  })()}
+                  })}
                 </div>
               )}
 
               {/* ------------------------------------------------------------- */}
-              {/* STEP 9: CENTERED 4-COLUMN PLANS MATRIX + VOUCHER STRIP        */}
+              {/* STAGE 09: OBLIGATORY — BUSINESS INFO FORM (ZERO TVA)          */}
               {/* ------------------------------------------------------------- */}
-              {currentStep === 9 && (
-                <div className="flex flex-col gap-[clamp(10px,1.5dvh,16px)] w-full">
-                  {renderPlanCards(true)}
-                  {renderVoucherBar()}
+              {currentStep === 9 && (() => {
+                const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
+                const effectiveSize: BusinessSize =
+                  (teamScale as BusinessSize | null) ||
+                  (activeCategory === 'freelance_solo' ? 'solo' : 'small');
+                const unlockedRoles = getStandardRolesForCategorySize(activeCategory, effectiveSize);
+
+                return (
+                  <div className="flex flex-col gap-[clamp(12px,1.8dvh,18px)] w-full max-w-[780px] mx-auto">
+                    {/* Selected Category Context Strip */}
+                    <div
+                      data-sq="ctl"
+                      data-sq-border="solid"
+                      style={{ '--cascade-idx': 0, '--cascade-step': '35ms' } as React.CSSProperties}
+                      className="onb-cascade-item p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.055] [--sq-stroke:rgba(255,255,255,0.12)] flex items-center justify-between gap-[var(--s3,12px)]"
+                    >
+                      <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
+                        <div className="w-[38px] h-[38px] rounded-[var(--r-tile,12px)] overflow-hidden shrink-0">
+                          <V7NativeEmblem
+                            emblemKey={`cat_${activeCategory}`}
+                            category={activeCategory}
+                            compact
+                          />
+                        </div>
+                        <div className="min-w-0 flex flex-col gap-[2px]">
+                          <span className="t-small font-semibold text-[var(--brand-on-dark,#FF8F63)] truncate">
+                            {isAr ? 'القطاع المختار' : isFr ? 'Secteur sélectionné' : 'Selected vertical'}
+                          </span>
+                          <span className="t-label font-semibold text-[#FAF5F0] truncate">
+                            {activeCategoryTitle}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-sq="ctl-sm"
+                        data-sq-border="solid"
+                        onClick={() => goToStepImmediate(8)}
+                        className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] t-small font-semibold text-[#FAF5F0] shrink-0 transition-colors cursor-pointer"
+                      >
+                        {isAr ? 'تغيير القطاع' : isFr ? 'Changer' : 'Change'}
+                      </button>
+                    </div>
+
+                    {/* Inline Validation Error Banner */}
+                    {stage9Error && (
+                      <div
+                        role="alert"
+                        data-testid="onb-step-9-error"
+                        data-sq="ctl"
+                        data-sq-border="solid"
+                        className="px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small font-medium flex items-center gap-[var(--s2,8px)]"
+                      >
+                        <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                        <span>{stage9Error}</span>
+                      </div>
+                    )}
+
+                    {/* Business Identity Inputs (Name, Phone, Address, 58 Wilayas) */}
+                    <div
+                      style={{ '--cascade-idx': 1, '--cascade-step': '40ms' } as React.CSSProperties}
+                      className="onb-cascade-item flex flex-col gap-[var(--s3,12px)] w-full"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--ob-grid-gap)]">
+                        <LabelInput
+                          field="workspaceName"
+                          label={isAr ? 'اسم المؤسسة / مساحة العمل *' : isFr ? "Nom de l'entreprise *" : 'Business / Workspace Name *'}
+                          value={workspaceName}
+                          onChange={(val) => {
+                            setWorkspaceName(String(val));
+                            if (stage9Error) setStage9Error(null);
+                          }}
+                          prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+                          height={isCompactHeight ? 38 : 42}
+                          corner={12}
+                        />
+
+                        <LabelInput
+                          field="phone"
+                          type="tel"
+                          label={isAr ? 'رقم هاتف الاتصال *' : isFr ? 'Téléphone de contact *' : 'Contact Phone *'}
+                          value={phone}
+                          onChange={(val) => {
+                            setPhone(String(val));
+                            if (stage9Error) setStage9Error(null);
+                          }}
+                          prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+                          height={isCompactHeight ? 38 : 42}
+                          corner={12}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-[var(--ob-grid-gap)] items-center">
+                        <LabelInput
+                          field="branchAddress"
+                          label={isAr ? 'عنوان الفرع الرئيسي' : isFr ? 'Adresse du siège / établissement' : 'Business Address'}
+                          value={branchAddress}
+                          onChange={(val) => setBranchAddress(String(val))}
+                          prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><MapPin size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
+                          height={isCompactHeight ? 38 : 42}
+                          corner={12}
+                        />
+                        <LabelSelect
+                          field="wilayaCode"
+                          label={isAr ? 'الولاية' : 'Wilaya'}
+                          value={wilayaCode}
+                          onChange={setWilayaCode}
+                          height={isCompactHeight ? 38 : 42}
+                          corner={12}
+                          options={wilayaOptions}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Business Size Selector (4 Tiers from BUSINESS_SIZE_TIERS + Unlocked Roles Preview) */}
+                    <div
+                      style={{ '--cascade-idx': 2, '--cascade-step': '40ms' } as React.CSSProperties}
+                      className="onb-cascade-item flex flex-col gap-[var(--s2,8px)] w-full"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="t-small font-semibold text-[#FAF5F0]">
+                          {isAr ? 'حجم المؤسسة والفريق' : isFr ? 'Taille de l’entreprise' : 'Business size & team'}
+                        </span>
+                        <span className="t-cap text-[var(--ob-text-muted,#CBB6A8)] tabular-nums">
+                          {getBusinessSizeMeta(effectiveSize).label[langKey]} · {unlockedRoles.length}{' '}
+                          {isAr ? 'أدوار مفعّلة' : isFr ? 'rôles configurés' : 'roles configured'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--s2,8px)]">
+                        {BUSINESS_SIZE_TIERS.map((tier) => {
+                          const isSizeActive = effectiveSize === tier.id;
+                          return (
+                            <button
+                              key={tier.id}
+                              type="button"
+                              data-testid={`stage9-size-${tier.id}`}
+                              data-sq="card"
+                              data-sq-border="solid"
+                              onClick={() => setTeamScale(tier.id)}
+                              className={`p-[var(--s3,12px)] rounded-[var(--r-card,16px)] text-start flex flex-col gap-[2px] transition-all cursor-pointer ${
+                                isSizeActive
+                                  ? 'bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_12%,transparent)] [--sq-stroke:var(--pri)] text-[#FAF5F0]'
+                                  : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.1)] text-[var(--ob-text-muted,#CBB6A8)] hover:bg-white/[0.07] hover:text-white'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className={`t-small font-semibold ${isSizeActive ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[#FAF5F0]'}`}>
+                                  {tier.label[langKey]}
+                                </span>
+                                {isSizeActive && <Check size={14} strokeWidth={2.4} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+                              </div>
+                              <span className="t-cap tabular-nums opacity-85">
+                                {tier.headcountRange[langKey]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <p className="t-cap text-[var(--ob-text-dim,#BFA395)] truncate">
+                        {unlockedRoles.map((r) => r.label[langKey]).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* ------------------------------------------------------------- */}
+              {/* STAGE 10: OBLIGATORY — SHARED ATRIUM PAYWALLSCREEN            */}
+              {/* ------------------------------------------------------------- */}
+              {currentStep === 10 && (
+                <div className="w-full pb-4">
+                  <PaywallScreen
+                    mode="onboarding"
+                    onClose={() => goToStepImmediate(9)}
+                    onBackToProfile={() => goToStepImmediate(9)}
+                    initialTier="growth"
+                    onboardingContext={{
+                      fullName,
+                      email,
+                      businessName: workspaceName,
+                      category: activeCategory,
+                      wilayaCode,
+                    }}
+                    greetingEyebrow={stage10Greeting.eyebrow}
+                    greetingTitle={stage10Greeting.title}
+                    greetingSubtext={stage10Greeting.subtext}
+                    isLaunching={isLaunchingToDashboard}
+                    onLaunchOnboardingPlan={handleLaunchWorkspace}
+                  />
                 </div>
               )}
                 </motion.div>
               </div>
 
-              {/* Zone 4: Anchored Bottom Navigation (Steps 1..9) */}
+              {/* Zone 4: Anchored Bottom Navigation (Steps 1..9; Stage 10 uses PaywallScreen controls) */}
               {renderBottomNavigation(false)}
             </motion.div>
           )}
@@ -2684,7 +2523,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         </button>
       </footer>
 
-      {/* Feature Blueprint Modal */}
+      {/* Feature Blueprint Modal (Step 2) */}
       <FeatureBlueprintModal
         isOpen={Boolean(activeGoalModalId)}
         onClose={() => setActiveGoalModalId(null)}
@@ -2697,150 +2536,22 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         language={language}
       />
 
-      {/* Commercial License & Voucher Request Modal */}
-      <KineticModalShell
-        isOpen={showLicenseModal}
-        onClose={() => setShowLicenseModal(false)}
-        maxWidthClass="max-w-lg"
-        zIndexClass="z-[9992]"
-        scrimClassName="bg-black/75"
-      >
-        <div
-          dir={isAr ? 'rtl' : 'ltr'}
-          data-sq="panel"
-          data-sq-border="solid"
-          className="w-full max-h-[92dvh] rounded-[var(--r-panel,28px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col overflow-hidden"
-        >
-            {/* Header */}
-            <div className="shrink-0 flex items-center justify-between px-[var(--modal-pad,24px)] pt-[var(--modal-pad,24px)] pb-[var(--s3,12px)] border-b border-[var(--hero-line)]">
-              <div className="flex items-center gap-[var(--s3,12px)]">
-                <div
-                  data-sq="tile"
-                  data-sq-border="solid"
-                  className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-white/10 [--sq-stroke:var(--hero-line)] flex items-center justify-center shrink-0"
-                >
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                </div>
-                <h3 className="t-dialog font-medium text-[var(--hero-t)]">
-                  {isAr ? 'الحصول على ترخيص Atrium OS' : isFr ? 'Obtenir une licence Atrium OS' : 'Get an Atrium OS License'}
-                </h3>
-              </div>
+      {/* Illustrated Category Details Modal (Stage 08) */}
+      <CategoryDetailsModal
+        isOpen={Boolean(activeDetailsCategory)}
+        onClose={() => setActiveDetailsCategory(null)}
+        category={activeDetailsCategory}
+        isSelectedCategory={activeDetailsCategory === activeCategory}
+        isRecommendedCategory={activeDetailsCategory === derivedCategory}
+        onSelectAndContinue={(cat) => {
+          setManualCategoryOverride(cat);
+          setActiveDetailsCategory(null);
+          goToStepImmediate(9);
+        }}
+        language={language}
+      />
 
-              <button
-                type="button"
-                onClick={() => setShowLicenseModal(false)}
-                aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
-                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-white/5 hover:bg-white/10 text-[var(--hero-m)] hover:text-[var(--hero-t)] flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)]">
-              {/* Selected Plan Recap Banner */}
-              {(() => {
-                const modalTier =
-                  selectedPlanTier && selectedPlanTier !== 'free' ? selectedPlanTier : 'growth';
-                const modalPlan =
-                  SUBSCRIPTION_PLANS.find((p) => p.tier === modalTier) || SUBSCRIPTION_PLANS[2];
-                const modalCycle: OnboardingBillingCycle =
-                  selectedBillingCycle === 'lifetime' && modalPlan.lifetimeDzd === null
-                    ? 'yearly'
-                    : selectedBillingCycle;
-                return (
-                  <div
-                    data-sq="card"
-                    data-sq-border="solid"
-                    className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.06] [--sq-stroke:var(--hero-line)] flex items-center justify-between gap-[var(--s3,12px)]"
-                  >
-                    <div className="flex flex-col gap-[var(--s1,4px)]">
-                      <span className="t-small text-[var(--brand-on-dark)]">
-                        {isAr ? 'الخطة المطلوبة' : isFr ? 'Formule sélectionnée' : 'Selected tier'}
-                      </span>
-                      <div className="t-card font-medium text-[var(--hero-t)]">
-                        {modalPlan.name}
-                      </div>
-                    </div>
-                    <div className="text-end flex flex-col gap-[var(--s1,4px)]">
-                      <div className="t-unit text-[var(--brand-on-dark)] tabular-nums">
-                        {formatPlanCyclePrice(modalPlan, modalCycle)}
-                      </div>
-                      <div className="t-cap text-[var(--hero-m)]">
-                        {modalCycle === 'monthly'
-                          ? isAr
-                            ? 'اشتراك شهري'
-                            : isFr
-                            ? 'Abonnement mensuel'
-                            : 'Monthly billing'
-                          : modalCycle === 'yearly'
-                          ? isAr
-                            ? 'اشتراك سنوي (شهران مجاناً)'
-                            : isFr
-                            ? 'Annuel (2 mois offerts)'
-                            : 'Yearly (2 months free)'
-                          : isAr
-                          ? 'ترخيص دائم (محدود)'
-                          : isFr
-                          ? 'Licence à vie plafonnée'
-                          : 'Lifetime (capped)'}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Contact & Settlement Channels */}
-              <div className="flex flex-col gap-[var(--s3,12px)] t-body">
-                <div
-                  data-sq="card"
-                  data-sq-border="solid"
-                  className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.04] [--sq-stroke:var(--hero-line)] flex flex-col gap-[var(--s2,8px)]"
-                >
-                  <div className="t-small text-[var(--hero-m)] flex items-center gap-[var(--s2,8px)]">
-                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                    <span>{isAr ? 'قنوات الدفع المعتمدة بالدينار' : isFr ? 'Canaux de règlement en Algérie' : 'Algerian payment options'}</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s2,8px)] t-small text-[var(--hero-b)]">
-                    <div>• {isAr ? 'تحويل بريدي CCP / SFP 01' : isFr ? 'Virement Postal CCP / SFP 01' : 'Postal CCP / SFP 01 Transfer'}</div>
-                    <div>• {isAr ? 'تحويل بنكي (BNA, BEA, CPA)' : isFr ? 'Virement Bancaire (BNA, BEA, CPA)' : 'Bank Transfer (BNA, BEA, CPA)'}</div>
-                    <div>• {isAr ? 'تطبيق بريدي موب (BaridiMob)' : isFr ? 'Application BaridiMob' : 'BaridiMob App'}</div>
-                    <div>• {isAr ? 'الدفع نقداً في الوكالة' : isFr ? 'Règlement espèces en agence' : 'Cash Settlement in Office'}</div>
-                  </div>
-                </div>
-
-                {/* Commercial hotline & WhatsApp */}
-                <div className="flex flex-col sm:flex-row gap-[var(--s2,8px)]">
-                  <a
-                    href={`https://wa.me/213550123456?text=${encodeURIComponent(
-                      `Bonjour, je souhaite obtenir une clé de licence Atrium OS ${(selectedPlanTier && selectedPlanTier !== 'free' ? selectedPlanTier : 'growth').toUpperCase()} (${selectedBillingCycle.toUpperCase()}) pour "${workspaceName}".`
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-sq="ctl"
-                    data-sq-border="solid"
-                    className="flex-1 h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-emerald-600/20 hover:bg-emerald-600/30 [--sq-stroke:rgba(16,185,129,0.3)] text-emerald-300 t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer"
-                  >
-                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><MessageCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                    <span>{isAr ? 'مراسلة عبر واتساب' : isFr ? 'Commander via WhatsApp' : 'Order via WhatsApp'}</span>
-                    <ExternalLink size={20} strokeWidth={1.8} aria-hidden="true" className="opacity-60" />
-                  </a>
-
-                  <a
-                    href="tel:+213550123456"
-                    data-sq="ctl"
-                    data-sq-border="solid"
-                    className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white/5 hover:bg-white/10 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] t-btn flex items-center justify-center gap-[var(--btn-icon-gap,8px)] transition-all cursor-pointer tabular-nums"
-                  >
-                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-on-dark)]"><Phone size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                    <span>+213 (0) 550 12 34 56</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-        </div>
-      </KineticModalShell>
-
-      {/* Staggered Vertical Columns Curtain (Fires strictly on Login <-> Step 1 boundary) */}
+      {/* Staggered Vertical Columns Curtain Across Major Stage Boundaries */}
       {curtainState && (
         <StairsTransitionCurtain
           key={curtainState.id}

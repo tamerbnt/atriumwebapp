@@ -63,7 +63,7 @@ export const RadialGauge: React.FC<RadialGaugeProps> = React.memo(
     );
 
     const tickList = useMemo(() => {
-      const items = [];
+      const items: Array<{ x1: number; y1: number; x2: number; y2: number; color: string }> = [];
       const activeCount = Math.round((pct / 100) * TOTAL_TICKS);
       for (let i = 0; i < TOTAL_TICKS; i++) {
         const deg = START_ANGLE + (i / (TOTAL_TICKS - 1)) * SWEEP_DEG;

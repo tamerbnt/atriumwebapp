@@ -1025,7 +1025,7 @@ export const TradingCatalogView: React.FC = () => {
           }}
           getFanActions={(p) => {
             if (!perms.canManageCatalogue) return [];
-            const actions = [];
+            const actions: any[] = [];
             if (p.unit !== 'forfait') {
               actions.push({
                 id: 'replenish',

@@ -1339,7 +1339,7 @@ export const VenueInventoryView: React.FC = () => {
             };
           }}
           getFanActions={(u) => {
-            const actions = [];
+            const actions: any[] = [];
             if (!perms.isReadOnlyAuditor) {
               actions.push({
                 id: 'book',
@@ -1370,7 +1370,7 @@ export const VenueInventoryView: React.FC = () => {
             return actions;
           }}
           getDetailActions={(u) => {
-            const actions = [];
+            const actions: any[] = [];
             if (!perms.isReadOnlyAuditor) {
               actions.push({
                 id: 'book',

@@ -141,7 +141,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
       }
 
       try {
-        const allDevices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+        const allDevices = await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[]);
         const cams = allDevices.filter((d) => d.kind === 'videoinput');
         if (!cancelled) setDevices(cams);
 

@@ -157,11 +157,23 @@ import { MedicalCertificatesView } from '../../components/screens/medical/Medica
 import { MedicalBillingView } from '../../components/screens/medical/MedicalBillingView';
 import { SettingsFormulesTab } from '../../components/screens/settings/SettingsFormulesTab';
 import { PowerOnboardingScreen } from '../../components/auth/PowerOnboardingScreen';
+import {
+  buildCatalogSectors,
+  DISCOVERY_STEP_COUNT,
+  getOnboardingInitialDefaults,
+  getOnboardingStageGroup,
+  MAX_ONBOARDING_STEP,
+  shouldTriggerStageCurtain,
+} from '../../components/auth/onboardingConfig';
+import { CategoryDetailsModal } from '../../components/modals/CategoryDetailsModal';
+import { PaywallScreen } from '../../components/screens/PaywallScreen';
 import { isTradeComingSoon } from '../../utils/tradePresets';
+import { FULL_16_VERTICAL_CATALOG } from '../../utils/businessMapping';
 import { PrintSheetModal } from '../../components/modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../components/modals/ShareArtifactModal';
 import { t } from '../../utils/i18n';
 import * as clientModule from '../../lib/supabase/client';
+import * as tenantContextModule from '../../lib/supabase/tenantContext';
 import { StaffAttendanceSubView } from '../../components/common/staff/StaffAttendanceSubView';
 import { StaffPayrollSubView } from '../../components/common/staff/StaffPayrollSubView';
 import { PayslipPrintModal } from '../../components/common/staff/PayslipPrintModal';
@@ -7990,6 +8002,99 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
     );
     expect(html.length).toBeGreaterThan(200);
     expect(html).not.toContain('NaN');
+    expect(html).toContain('id="onb-step-0-continue"');
+  });
+
+  it('enforces 7-step discovery boundary, stage curtain transitions, 240-trade catalog count, and empty non-demo defaults', () => {
+    expect(DISCOVERY_STEP_COUNT).toBe(7);
+    expect(MAX_ONBOARDING_STEP).toBe(10);
+    expect(FULL_16_VERTICAL_CATALOG).toHaveLength(240);
+
+    const sectors = buildCatalogSectors();
+    expect(sectors[0].labelEn).toBe('All (240)');
+
+    expect(getOnboardingStageGroup(0)).toBe('auth');
+    expect(getOnboardingStageGroup(1)).toBe('discovery');
+    expect(getOnboardingStageGroup(7)).toBe('discovery');
+    expect(getOnboardingStageGroup(8)).toBe('category');
+    expect(getOnboardingStageGroup(9)).toBe('profile');
+    expect(getOnboardingStageGroup(10)).toBe('paywall');
+
+    expect(shouldTriggerStageCurtain(0, 1)).toBe(true);
+    expect(shouldTriggerStageCurtain(1, 2)).toBe(false);
+    expect(shouldTriggerStageCurtain(3, 8)).toBe(true);
+    expect(shouldTriggerStageCurtain(8, 9)).toBe(true);
+    expect(shouldTriggerStageCurtain(9, 10)).toBe(true);
+
+    const demoSpy = vi.spyOn(tenantContextModule, 'isDemoModeEnabled').mockReturnValue(false);
+    const cleanDefaults = getOnboardingInitialDefaults();
+    expect(cleanDefaults.fullName).toBe('');
+    expect(cleanDefaults.email).toBe('');
+    expect(cleanDefaults.password).toBe('');
+    expect(cleanDefaults.workspaceName).toBe('');
+    expect(cleanDefaults.phone).toBe('');
+    expect(cleanDefaults.branchAddress).toBe('');
+    demoSpy.mockRestore();
+  });
+
+  it('renders illustrated CategoryDetailsModal with halo artwork, category modules, and all 15 supported trades', () => {
+    const clinicTrades = FULL_16_VERTICAL_CATALOG.filter((t) => t.category === 'medical_clinic');
+    expect(clinicTrades).toHaveLength(15);
+
+    const html = renderToStaticMarkup(
+      <CategoryDetailsModal
+        isOpen
+        onClose={() => {}}
+        category="medical_clinic"
+        isSelectedCategory
+        isRecommendedCategory
+        onSelectAndContinue={() => {}}
+        language="en"
+      />
+    );
+
+    expect(html).toContain('data-testid="category-details-modal"');
+    expect(html).toContain('data-testid="category-modal-select-btn"');
+    expect(html).toContain('What this category includes');
+    expect(html).toContain('Businesses &amp; trades this supports');
+    expect(html).toContain('15');
+    expect(html).toContain('trades');
+    expect(html).toContain('<svg');
+    expect(html).not.toContain('NaN');
+  });
+
+  it('renders shared PaywallScreen cleanly in both onboarding and standalone modes', () => {
+    const onboardingHtml = renderToStaticMarkup(
+      <PaywallScreen
+        mode="onboarding"
+        initialTier="growth"
+        greetingEyebrow="Stage 10 Launch"
+        greetingTitle="Welcome aboard, Mehdi!"
+        greetingSubtext="Pick the plan that powers Atlas Studio."
+        onboardingContext={{
+          fullName: 'Mehdi Samih',
+          businessName: 'Atlas Studio',
+          category: 'project_milestone',
+          wilayaCode: '16',
+        }}
+        onBackToProfile={() => {}}
+        onLaunchOnboardingPlan={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    expect(onboardingHtml).toContain('data-paywall-mode="onboarding"');
+    expect(onboardingHtml).toContain('data-paywall-back="true"');
+    expect(onboardingHtml).toContain('data-paywall-free-cta="true"');
+    expect(onboardingHtml).toContain('data-paywall-tier-cta="growth"');
+    expect(onboardingHtml).toContain('Welcome aboard, Mehdi!');
+    expect(onboardingHtml).not.toContain('data-paywall-close="true"');
+
+    const standaloneHtml = renderToStaticMarkup(
+      <PaywallScreen mode="standalone" onClose={() => {}} />
+    );
+    expect(standaloneHtml).toContain('data-paywall-mode="standalone"');
+    expect(standaloneHtml).toContain('data-paywall-close="true"');
   });
 });
 });

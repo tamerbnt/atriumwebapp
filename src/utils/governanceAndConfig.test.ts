@@ -352,7 +352,7 @@ describe('Phase 2 Section 6.8 — Unified Screen Access, 2FA TOTP & PIN Lockout'
     assert.equal(policy.pinLockMaxAttempts, 5);
     assert.equal(policy.sessionTimeoutMinutes, 15);
 
-    let tracker = undefined;
+    let tracker: any = undefined;
     const t0 = 1_700_000_000_000;
     for (let i = 0; i < 4; i++) {
       tracker = recordFailedPinAttempt(tracker, 5, 300, t0 + i * 1000);

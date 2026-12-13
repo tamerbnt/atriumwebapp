@@ -381,7 +381,7 @@ function term(
 }
 
 /**
- * Exhaustive per-trade preset definitions covering ALL 160 trades in FULL_16_VERTICAL_CATALOG.
+ * Exhaustive per-trade preset definitions covering ALL 240 trades in FULL_16_VERTICAL_CATALOG.
  * Every trade maps cleanly to trade-specific starter catalog items, terminology, enabled/disabled
  * modules, field sets, document template defaults, fiscal tweaks, and checklist hints with zero
  * cross-trade vocabulary leakage.
@@ -485,6 +485,56 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     enabledModules: ['court_resource_booking', 'member_turnstile', 'session_packs', 'equipment_rental'],
     docPrefix: 'CLM-',
   },
+  trade_indoor_cycling: {
+    terminology: term({ facility: 'Spinning Studio', scheduler: 'Bike Reservations' }, { facility: 'Studio Spinning', scheduler: 'Réservation Vélos' }, { facility: 'استوديو الدراجات', scheduler: 'حجز الدراجات' }),
+    services: [
+      { code: 'CYC-10', en: '10-Ride Rhythm Cycling Pack', fr: 'Carnet 10 Séances Spinning RPM', ar: 'باقة 10 حصص دراجات داخلية', price: 8000, duration: 60, unit: 'days', kind: 'plan' },
+      { code: 'CYC-M', en: 'Unlimited Spin Monthly Pass', fr: 'Pass Mensuel Spinning Illimité', ar: 'اشتراك شهري مفتوح سبينينغ', price: 6500, duration: 30, unit: 'days', kind: 'plan' },
+      { code: 'CYC-SHOE', en: 'SPD Cycling Cleat Shoe Rental', fr: 'Location Chaussures SPD Séance', ar: 'كراء أحذية الدراجة للحصة', price: 400, duration: 1, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['court_resource_booking', 'coach_schedule', 'session_packs', 'member_turnstile'],
+    docPrefix: 'CYC-',
+  },
+  trade_personal_training: {
+    terminology: term({ facility: 'Private Coaching Studio', plan: '1-on-1 Packages' }, { facility: 'Studio Coaching Privé', plan: 'Forfaits Coaching' }, { facility: 'مركز التدريب الشخصي', plan: 'باقات التدريب' }),
+    services: [
+      { code: 'PT-12', en: '12 Personal Training 1-on-1 Sessions', fr: 'Pack 12 Séances Coaching Individuel', ar: 'باقة 12 حصة تدريب شخصي فردي', price: 32000, duration: 45, unit: 'days', kind: 'plan' },
+      { code: 'PT-ASSESS', en: 'InBody Scan & Mobility Assessment', fr: 'Bilan InBody & Plan Nutrition Sportive', ar: 'فحص InBody وخطة تغذية رياضية', price: 3500, duration: 1, unit: 'days', kind: 'formule' },
+      { code: 'PT-BAND', en: 'Fabric Resistance Booty Band Set', fr: 'Kit Élastiques Résistance Tissu', ar: 'طقم أحزمة مقاومة للتمارين', price: 2800, cost: 1400, kind: 'product' },
+    ],
+    enabledModules: ['coach_schedule', 'session_packs', 'member_turnstile', 'pro_shop'],
+    docPrefix: 'PT-',
+  },
+  trade_futsal_five: {
+    terminology: term({ facility: 'Futsal Complex', scheduler: 'Pitch Slots', plan: 'Match Credits' }, { facility: 'Complexe Foot 5', scheduler: 'Créneaux Terrains', plan: 'Crédits Matchs' }, { facility: 'مجمع كرة القدم', scheduler: 'مواعيد الملاعب', plan: 'حجوزات المباريات' }),
+    services: [
+      { code: 'FUT-60', en: '1-Hour 5v5 Turf Pitch Booking', fr: 'Réservation Terrain Synthétique (1h)', ar: 'حجز ملعب كرة خماسية (ساعة)', price: 5000, duration: 60, unit: 'minutes', kind: 'formule' },
+      { code: 'FUT-LEAG', en: 'Corporate Night League Season', fr: 'Inscription Tournoi Entreprises', ar: 'اشتراك دوري الشركات الليلي', price: 38000, duration: 60, unit: 'days', kind: 'plan' },
+      { code: 'FUT-BIB', en: 'Match Ball & Bibs Pack Add-on', fr: 'Pack Ballon Pro + Chasubles', ar: 'كرة مباراة وصدريات فريق', price: 800, cost: 350, kind: 'product' },
+    ],
+    enabledModules: ['court_resource_booking', 'pro_shop', 'session_packs', 'member_turnstile'],
+    docPrefix: 'FUT-',
+  },
+  trade_equestrian_club: {
+    terminology: term({ facility: 'Equestrian Center', scheduler: 'Arena Slots', plan: 'Riding Packs' }, { facility: 'Centre Équestre', scheduler: 'Séances Manège', plan: 'Forfaits Équitation' }, { facility: 'نادي الفروسية', scheduler: 'حصص الميدان', plan: 'باقات الركوب' }),
+    services: [
+      { code: 'EQU-10', en: '10 Riding & Dressage Lessons', fr: 'Carnet 10 Leçons Équitation', ar: 'باقة 10 حصص تعلم الفروسية', price: 24000, duration: 90, unit: 'days', kind: 'plan' },
+      { code: 'EQU-STAB', en: 'Monthly Horse Boarding & Care', fr: 'Pension Box Cheval Mensuelle', ar: 'إيواء ورعاية خيل شهرياً', price: 45000, duration: 30, unit: 'days', kind: 'plan' },
+      { code: 'EQU-HELM', en: 'Certified Riding Helmet Rental', fr: 'Location Bombe Équitation Sécurité', ar: 'كراء خوذة أمان للفروسية', price: 700, cost: 300, kind: 'product' },
+    ],
+    enabledModules: ['court_resource_booking', 'coach_schedule', 'session_packs', 'member_turnstile'],
+    docPrefix: 'EQU-',
+  },
+  trade_squash_badminton: {
+    terminology: term({ facility: 'Racquet Club', scheduler: 'Court Booking' }, { facility: 'Club Squash & Bad', scheduler: 'Réservation Courts' }, { facility: 'نادي السكواش', scheduler: 'حجز الملاعب' }),
+    services: [
+      { code: 'SQH-60', en: '60-Min Air-Conditioned Squash Court', fr: 'Court Squash Climatisé (60 min)', ar: 'حجز ملعب سكواش مكيف (ساعة)', price: 2800, duration: 60, unit: 'minutes', kind: 'formule' },
+      { code: 'SQH-M', en: 'Off-Peak Monthly Racquet Pass', fr: 'Abonnement Heures Creuses Mensuel', ar: 'اشتراك شهري في الساعات الهادئة', price: 9000, duration: 30, unit: 'days', kind: 'plan' },
+      { code: 'SQH-SHT', en: 'Feather Shuttlecock Tube (12x)', fr: 'Tube 12 Volants Plume Badminton', ar: 'علبة 12 ريشة بادمنتون', price: 2400, cost: 1300, kind: 'product' },
+    ],
+    enabledModules: ['court_resource_booking', 'member_turnstile', 'session_packs', 'pro_shop'],
+    docPrefix: 'SQH-',
+  },
 
   // === 2. APPOINTMENT_SERVICE (10 trades) ===
   trade_barber: {
@@ -584,6 +634,56 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     requiredFields: ['clientName', 'consentSigned', 'skinPhototype'],
     optionalFields: ['beforePhotoUrl', 'afterPhotoUrl', 'laserFluenceJ'],
     docPrefix: 'LAS-',
+  },
+  trade_bridal_makeup: {
+    terminology: term({ facility: 'Bridal Suite', scheduler: 'Bridal Bookings' }, { facility: 'Studio Mariée', scheduler: 'Agenda Mariées' }, { facility: 'جناح العرائس', scheduler: 'مواعيد العرائس' }),
+    services: [
+      { code: 'BRD-FULL', en: 'Bridal Full Glam + Trial Session', fr: 'Forfait Mariée Complet + Essai', ar: 'باقة مكياج وتسريحة العروس + بروفة', price: 35000, duration: 180, unit: 'minutes', rate: 35, kind: 'service' },
+      { code: 'BRD-VIP', en: 'Bridesmaid & Evening Glam', fr: 'Mise en Beauté Invitée / Soirée', ar: 'مكياج سهرة ومرافقات العروس', price: 8500, duration: 75, unit: 'minutes', rate: 35, kind: 'service' },
+      { code: 'BRD-GLOW', en: 'Bridal Prep Radiance Ampoule Kit', fr: 'Coffret Éclat Pré-Maquillage', ar: 'مجموعة نضارة وتحضير البشرة', price: 4200, cost: 2200, kind: 'product' },
+    ],
+    enabledModules: ['before_after_photos', 'stylist_calendar', 'service_catalog', 'commissions', 'client_packages'],
+    docPrefix: 'BRD-',
+  },
+  trade_hijama_wellness: {
+    terminology: term({ facility: 'Cupping & Wellness', scheduler: 'Sterile Rooms' }, { facility: 'Centre Hijama', scheduler: 'Cabines Stériles' }, { facility: 'مركز الحجامة', scheduler: 'الغرف المعقمة' }),
+    services: [
+      { code: 'HJM-SES', en: 'Full Sunnah Hijama Cupping Session', fr: 'Séance Hijama Complète Stérile', ar: 'جلسة حجامة طبية معقمة شاملة', price: 3500, duration: 45, unit: 'minutes', rate: 40, kind: 'service' },
+      { code: 'HJM-DRY', en: 'Sports Recovery Dry Cupping', fr: 'Ventouses Sèches Récupération Sport', ar: 'حجامة جافة لاستشفاء الرياضيين', price: 2800, duration: 40, unit: 'minutes', rate: 40, kind: 'service' },
+      { code: 'HJM-BALM', en: 'Black Seed & Olive Recovery Balm', fr: 'Baume Nigelle & Huile d’Olive', ar: 'مرهم حبة البركة وزيت الزيتون', price: 1400, cost: 700, kind: 'product' },
+    ],
+    enabledModules: ['consent_signatures', 'chair_board', 'stylist_calendar', 'service_catalog'],
+    docPrefix: 'HJM-',
+  },
+  trade_mens_grooming_spa: {
+    terminology: term({ facility: "Men's Lounge", scheduler: 'VIP Chairs' }, { facility: 'Barbier Lounge VIP', scheduler: 'Fauteuils VIP' }, { facility: 'نادي العناية الرجالي', scheduler: 'كراسي VIP' }),
+    services: [
+      { code: 'MGS-VIP', en: 'Executive Cut, Beard Sculpt & Facial', fr: 'Coupe, Barbe & Soin Visage Vapeur', ar: 'حلاقة فاخرة، لحية وتنظيف بشرة', price: 3800, duration: 60, unit: 'minutes', rate: 40, kind: 'service' },
+      { code: 'MGS-DETX', en: 'Charcoal Detox Mask & Scalp Ritual', fr: 'Masque Charbon & Massage Crânien', ar: 'قناع الفحم وتدليك فروة الرأس', price: 2200, duration: 35, unit: 'minutes', rate: 35, kind: 'service' },
+      { code: 'MGS-OIL', en: 'Cedarwood Beard Conditioning Oil', fr: 'Huile à Barbe Cèdre Atlas 50ml', ar: 'زيت لحية بخلاصة خشب الأرز', price: 1900, cost: 950, kind: 'product' },
+    ],
+    enabledModules: ['chair_board', 'stylist_calendar', 'service_catalog', 'commissions'],
+    docPrefix: 'MGS-',
+  },
+  trade_permanent_makeup: {
+    terminology: term({ facility: 'PMU Studio', scheduler: 'Treatment Beds' }, { facility: 'Atelier PMU', scheduler: 'Cabines PMU' }, { facility: 'مركز التجميل الدائم', scheduler: 'غرف الجلسات' }),
+    services: [
+      { code: 'PMU-BROW', en: 'Microshading Brow Session + Touch-up', fr: 'Microshading Sourcils + Retouche', ar: 'ميكروشادينغ الحواجب مع الرتوش', price: 14000, duration: 120, unit: 'minutes', rate: 35, kind: 'service' },
+      { code: 'PMU-LIP', en: 'Candy Lips Pigment Neutralization', fr: 'Lip Blush & Pigmentation Lèvres', ar: 'توريد وتجميل الشفاه الدائم', price: 16000, duration: 120, unit: 'minutes', rate: 35, kind: 'service' },
+      { code: 'PMU-CARE', en: 'Vitamin A&D Aftercare Gel', fr: 'Gel Cicatrisant Post-Pigmentation', ar: 'جل ترميم بعد الجلسة', price: 1500, cost: 750, kind: 'product' },
+    ],
+    enabledModules: ['consent_signatures', 'before_after_photos', 'chair_board', 'stylist_calendar'],
+    docPrefix: 'PMU-',
+  },
+  trade_mobile_home_beauty: {
+    terminology: term({ facility: 'Home Beauty Team', scheduler: 'Home Dispatch' }, { facility: 'Beauté à Domicile', scheduler: 'Tournées Domicile' }, { facility: 'التجميل المنزلي', scheduler: 'زيارات المنازل' }),
+    services: [
+      { code: 'MOB-BLOW', en: 'At-Home Hair Styling & Makeup', fr: 'Coiffure & Maquillage à Domicile', ar: 'تصفيف ومكياج منزلي متكامل', price: 7500, duration: 90, unit: 'minutes', rate: 45, kind: 'service' },
+      { code: 'MOB-MANI', en: 'Home Gel Manicure + Pedicure Duo', fr: 'Duo Manucure & Pédicure Domicile', ar: 'مانيكير وباديكير في المنزل', price: 5200, duration: 90, unit: 'minutes', rate: 45, kind: 'service' },
+      { code: 'MOB-KIT', en: 'Sterile Personal Nail File Kit', fr: 'Trousse Hygiène Limes Personnelle', ar: 'طقم عناية شخصي معقم', price: 900, cost: 400, kind: 'product' },
+    ],
+    enabledModules: ['stylist_calendar', 'service_catalog', 'commissions', 'client_packages'],
+    docPrefix: 'MBL-',
   },
 
   // === 3. POS_INVENTORY (10 trades) ===
@@ -697,6 +797,60 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     optionalFields: ['odCylinder', 'odAxis', 'ogCylinder', 'ogAxis', 'addPower'],
     docPrefix: 'OPT-',
   },
+  trade_butcher_charcuterie: {
+    terminology: term({ facility: 'Butcher Shop', plan: 'Meat Cuts & Poultry' }, { facility: 'Boucherie & Volaille', plan: 'Découpes & Viandes' }, { facility: 'الجزارة واللحوم', plan: 'قطعيات اللحوم' }),
+    services: [
+      { code: 'BCH-LAMB', en: 'Fresh Local Lamb Shoulder (kg)', fr: 'Épaule d’Agneau Local Frais (kg)', ar: 'كتف خروف محلي طازج (كلغ)', price: 2450, cost: 1950, kind: 'product', sku: 'BCH-01' },
+      { code: 'BCH-BEEF', en: 'Trimmed Beef Tenderloin (kg)', fr: 'Filet de Bœuf Paré Extra (kg)', ar: 'فيليه لحم بقري ممتاز (كلغ)', price: 2900, cost: 2300, kind: 'product', sku: 'BCH-02' },
+      { code: 'BCH-BBQ', en: 'Weekend Family Grill Pack (3kg)', fr: 'Colis Grillades Famille (3kg)', ar: 'عرض شواء عائلي 3 كلغ', price: 5900, rate: 8, kind: 'formule' },
+    ],
+    enabledModules: ['pos_register', 'scale_integration', 'expiry_tracking', 'carnet_dettes', 'z_reports'],
+    disabledModules: ['table_floor_plan', 'kitchen_display'],
+    docPrefix: 'BCH-',
+  },
+  trade_catering_traiteur: {
+    terminology: term({ facility: 'Deli Traiteur', plan: 'Buffets & Trays' }, { facility: 'Traiteur Comptoir', plan: 'Plateaux & Buffets' }, { facility: 'خدمات الضيافة', plan: 'الأطباق الجاهزة' }),
+    services: [
+      { code: 'TRT-SAL', en: 'Savory Canapé Platter (48 pcs)', fr: 'Plateau Salés & Verrines (48 Pcs)', ar: 'صينية مملحات ومقبلات (48 قطعة)', price: 4800, cost: 2400, kind: 'product', sku: 'TRT-01' },
+      { code: 'TRT-BOX', en: 'Corporate Lunch Meal Box', fr: 'Coffret Repas Entreprise Complet', ar: 'علبة وجبة غداء جاهزة للشركات', price: 1350, cost: 680, kind: 'product', sku: 'TRT-02' },
+      { code: 'TRT-EVT', en: '25-Guest Reception Buffet Pack', fr: 'Formule Réception Buffet 25 Pers.', ar: 'باقة ضيافة وبوفيه لـ 25 شخصاً', price: 32000, rate: 10, kind: 'formule' },
+    ],
+    enabledModules: ['pos_register', 'custom_cake_orders', 'delivery_orders', 'cash_sessions', 'z_reports'],
+    docPrefix: 'TRT-',
+  },
+  trade_florist_gifts: {
+    terminology: term({ facility: 'Florist & Gifts', plan: 'Bouquets & Boxes' }, { facility: 'Fleuriste & Cadeaux', plan: 'Bouquets & Coffrets' }, { facility: 'محل الزهور والهدايا', plan: 'الباقات والهدايا' }),
+    services: [
+      { code: 'FLR-ROSE', en: '12 Fresh Red Roses Bouquet', fr: 'Bouquet 12 Roses Rouges Fraîches', ar: 'باقة 12 وردة حمراء طبيعية', price: 4200, cost: 2100, kind: 'product', sku: 'FLR-01' },
+      { code: 'FLR-ORCH', en: 'Potted Phalaenopsis Orchid', fr: 'Orchidée Phalaenopsis en Pot', ar: 'زهرة الأوركيدا في أصيص فاخر', price: 5800, cost: 3100, kind: 'product', sku: 'FLR-02' },
+      { code: 'FLR-GIFT', en: 'Bouquet + Chocolates Delivery Pack', fr: 'Duo Bouquet + Chocolats & Livraison', ar: 'باقة ورد + شوكولاتة مع التوصيل', price: 7500, rate: 10, kind: 'formule' },
+    ],
+    enabledModules: ['pos_register', 'delivery_orders', 'carnet_dettes', 'z_reports'],
+    disabledModules: ['table_floor_plan', 'kitchen_display'],
+    docPrefix: 'FLR-',
+  },
+  trade_bookstore_stationery: {
+    terminology: term({ facility: 'Bookstore & Stationery', plan: 'Books & Office' }, { facility: 'Librairie & Papeterie', plan: 'Livres & Ramettes' }, { facility: 'المكتبة والوراقة', plan: 'الكتب والأدوات' }),
+    services: [
+      { code: 'LIB-A4', en: '80g A4 Copy Paper Ream (500 sheets)', fr: 'Ramette Papier A4 80g (500 Feuilles)', ar: 'رزمة ورق طباعة A4 (500 ورقة)', price: 950, cost: 720, kind: 'product', sku: 'LIB-01' },
+      { code: 'LIB-BAG', en: 'Ergonomic School Backpack Set', fr: 'Cartable Scolaire & Trousse Garnie', ar: 'محفظة مدرسية مع أدوات كاملة', price: 5400, cost: 3200, kind: 'product', sku: 'LIB-02' },
+      { code: 'LIB-PACK', en: 'Complete School Grade Book Bundle', fr: 'Pack Rentrée Manuels & Cahiers', ar: 'حزمة الدخول المدرسي الكاملة', price: 8900, rate: 10, kind: 'formule' },
+    ],
+    enabledModules: ['pos_register', 'barcode_labels', 'carnet_dettes', 'cash_sessions', 'z_reports'],
+    disabledModules: ['table_floor_plan', 'kitchen_display', 'recipe_depletion'],
+    docPrefix: 'LIB-',
+  },
+  trade_electronics_retail: {
+    terminology: term({ facility: 'Tech & Phone Shop', plan: 'Devices & Serial' }, { facility: 'Boutique High-Tech', plan: 'Mobiles & Garantie' }, { facility: 'متجر الهواتف والتقنية', plan: 'الأجهزة والضمان' }),
+    services: [
+      { code: 'TEC-CASE', en: 'MagSafe Protective Case + Glass', fr: 'Coque Protection + Verre Trempé', ar: 'حافظة هاتف مع زجاج حماية', price: 1800, cost: 750, kind: 'product', sku: 'TEC-01' },
+      { code: 'TEC-CHRG', en: '65W GaN Fast USB-C Charger', fr: 'Chargeur Rapide USB-C 65W GaN', ar: 'شاحن سريع USB-C بقدرة 65 واط', price: 4900, cost: 2700, kind: 'product', sku: 'TEC-02' },
+      { code: 'TEC-WAR', en: '12-Month Screen & Device Care Pack', fr: 'Pack Protection Écran & Garantie 12 Mois', ar: 'حزمة ضمان الشاشة والجهاز لسنة', price: 6500, rate: 10, kind: 'formule' },
+    ],
+    enabledModules: ['pos_register', 'barcode_labels', 'carnet_dettes', 'cash_sessions', 'z_reports'],
+    disabledModules: ['table_floor_plan', 'kitchen_display', 'recipe_depletion'],
+    docPrefix: 'TEC-',
+  },
 
   // === 4. PROJECT_MILESTONE (10 trades) ===
   trade_comm_agency: {
@@ -800,6 +954,59 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     fiscalPatch: { categorySettingsPatch: { requireBatBeforePrint: false } },
     docPrefix: 'BRN-',
   },
+  trade_architecture_firm: {
+    terminology: term({ facility: 'Architecture Firm', shop: 'APS / APD Phases' }, { facility: 'Cabinet Architecture', shop: 'Phases & Plans' }, { facility: 'مكتب الهندسة المعمارية', shop: 'المخططات والمراحل' }),
+    services: [
+      { code: 'ARC-APS', en: 'Preliminary Sketch & Zoning (APS)', fr: 'Avant-Projet Sommaire & Esquisses (APS)', ar: 'الدراسة التمهيدية والمخططات الأولية', price: 320000, rate: 30, duration: 21, unit: 'days', kind: 'formule' },
+      { code: 'ARC-PER', en: 'Building Permit Dossier (APD)', fr: 'Dossier Complet Permis de Construire', ar: 'ملف رخصة البناء والتعمير الكامل', price: 540000, rate: 32, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['projects_milestones', 'timesheets', 'gantt_timeline', 'client_invoicing', 'expense_claims'],
+    disabledModules: ['posm_print', 'bat_proofing'],
+    fiscalPatch: { categorySettingsPatch: { requireBatBeforePrint: false } },
+    docPrefix: 'ARC-',
+  },
+  trade_interior_design: {
+    terminology: term({ facility: 'Interior Design Studio', shop: '3D Boards & Fit-Out' }, { facility: 'Architecture Intérieur', shop: 'Rendus 3D & Suivi' }, { facility: 'التصميم الداخلي', shop: 'تصاميم 3D والتنفيذ' }),
+    services: [
+      { code: 'INT-3D', en: '3D Photorealistic Interior Concept', fr: 'Concept Déco & Rendus 3D Photoréalistes', ar: 'تصميم داخلي ثلاثي الأبعاد مع المخططات', price: 210000, rate: 32, duration: 14, unit: 'days', kind: 'formule' },
+      { code: 'INT-SUP', en: 'Site Fit-Out & Supplier Supervision', fr: 'Pilotage Travaux & Sélection Matériaux', ar: 'الإشراف على تنفيذ الديكور والورشات', price: 180000, rate: 28, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['projects_milestones', 'timesheets', 'gantt_timeline', 'client_invoicing'],
+    disabledModules: ['posm_print', 'bat_proofing'],
+    fiscalPatch: { categorySettingsPatch: { requireBatBeforePrint: false } },
+    docPrefix: 'INT-',
+  },
+  trade_engineering_bet: {
+    terminology: term({ facility: 'Engineering Bureau (BET)', shop: 'Tech Studies' }, { facility: 'Bureau d’Études BET', shop: 'Notes de Calcul' }, { facility: 'مكتب الدراسات التقنية', shop: 'حسابات الهياكل' }),
+    services: [
+      { code: 'BET-GEN', en: 'Structural Steel / Concrete Calc Note', fr: 'Étude Génie Civil & Ferraillage Exécution', ar: 'دراسة الهندسة المدنية وحساب التسليح', price: 480000, rate: 28, duration: 25, unit: 'days', kind: 'formule' },
+      { code: 'BET-FLUID', en: 'HVAC, Plumbing & Electrical Lots', fr: 'Lots Fluides, CVC & CFO/CFA Technique', ar: 'دراسة التكييف والكهرباء والشبكات', price: 310000, rate: 30, duration: 18, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['projects_milestones', 'timesheets', 'gantt_timeline', 'client_invoicing'],
+    disabledModules: ['posm_print', 'bat_proofing'],
+    fiscalPatch: { categorySettingsPatch: { requireBatBeforePrint: false } },
+    docPrefix: 'BET-',
+  },
+  trade_management_consulting: {
+    terminology: term({ facility: 'Consulting Practice', shop: 'Audit Missions' }, { facility: 'Cabinet Conseil', shop: 'Missions & Livrables' }, { facility: 'مكتب الاستشارات', shop: 'مهام التدقيق' }),
+    services: [
+      { code: 'CNS-ISO', en: 'ISO 9001 QMS Readiness Diagnostic', fr: 'Accompagnement Certification ISO 9001', ar: 'مرافقة التأهيل لشهادة الجودة ISO 9001', price: 420000, rate: 35, duration: 45, unit: 'days', kind: 'formule' },
+      { code: 'CNS-ORG', en: 'Process Mapping & KPI Governance', fr: 'Refonte Processus & Tableaux Direction', ar: 'إعادة هيكلة الإجراءات ومؤشرات الأداء', price: 240000, rate: 35, duration: 20, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['projects_milestones', 'timesheets', 'client_invoicing', 'expense_claims'],
+    disabledModules: ['posm_print', 'bat_proofing'],
+    fiscalPatch: { categorySettingsPatch: { requireBatBeforePrint: false } },
+    docPrefix: 'CNS-',
+  },
+  trade_scenic_staging: {
+    terminology: term({ facility: 'Stage & LED Scenography', shop: 'LED Walls & Rig' }, { facility: 'Régie Scénique & LED', shop: 'Écrans & Scène' }, { facility: 'تجهيز المنصات', shop: 'الشاشات والإضاءة' }),
+    services: [
+      { code: 'STG-LED', en: '18m² P3.9 Indoor LED Wall Setup', fr: 'Mur LED P3.9 18m² + Régie Vidéo', ar: 'تركيب شاشة LED 18 م² مع التحكم', price: 460000, rate: 26, duration: 3, unit: 'days', kind: 'formule' },
+      { code: 'STG-LGT', en: 'Concert Truss & DMX Lighting Show', fr: 'Pont Structure & Éclairage DMX Scène', ar: 'منصة وإضاءة احترافية للفعاليات', price: 320000, rate: 28, duration: 2, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['projects_milestones', 'posm_print', 'bat_proofing', 'expense_claims', 'client_invoicing'],
+    docPrefix: 'STG-',
+  },
 
   // === 5. RENTAL_BOOKING (10 trades) ===
   trade_wedding_hall: {
@@ -889,6 +1096,51 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     enabledModules: ['asset_serial_checkout', 'booking_calendar', 'security_deposits', 'contract_esign'],
     docPrefix: 'FUR-',
   },
+  trade_self_storage: {
+    terminology: term({ facility: 'Self-Storage Vaults', plan: 'Box Units' }, { facility: 'Garde-Meubles', plan: 'Boxes Stockage' }, { facility: 'مستودعات الحفظ', plan: 'صناديق التخزين' }),
+    services: [
+      { code: 'BOX-10', en: '10m³ Climate-Safe Storage Unit / Mo', fr: 'Box Sécurisé 10m³ (Abonnement Mensuel)', ar: 'مستودع حفظ آمن 10م³ (شهرياً)', price: 14500, rate: 0, duration: 30, unit: 'days', kind: 'plan' },
+      { code: 'BOX-25', en: '25m³ Archive & Pallet Vault / Mo', fr: 'Box Grand Volume 25m³ Archives / Mois', ar: 'مخزن حفظ كبير 25م³ للأرشيف والأثاث', price: 29000, rate: 0, duration: 30, unit: 'days', kind: 'plan' },
+    ],
+    enabledModules: ['booking_calendar', 'security_deposits', 'contract_esign', 'staged_payments'],
+    docPrefix: 'BOX-',
+  },
+  trade_dark_kitchen_rental: {
+    terminology: term({ facility: 'Shared Cloud Kitchen', plan: 'Prep Bays' }, { facility: 'Labo & Dark Kitchen', plan: 'Postes Cuisine' }, { facility: 'المطبخ السحابي المشترك', plan: 'محطات الطبخ' }),
+    services: [
+      { code: 'DKT-SHIFT', en: 'Equipped Pastry Lab 8-Hour Shift', fr: 'Créneau Labo Pâtisserie Équipé (8h)', ar: 'حجز مخبر حلويات مجهز (8 ساعات)', price: 9500, rate: 0, duration: 8, unit: 'hours', kind: 'formule' },
+      { code: 'DKT-MTH', en: 'Dedicated Dark Kitchen Bay Monthly', fr: 'Box Cuisine Livraison Dédié / Mois', ar: 'مطبخ سحابي مخصص للتوصيل شهرياً', price: 95000, rate: 25, duration: 30, unit: 'days', kind: 'plan' },
+    ],
+    enabledModules: ['coworking_desks', 'booking_calendar', 'security_deposits', 'contract_esign'],
+    docPrefix: 'DKT-',
+  },
+  trade_mobility_rental: {
+    terminology: term({ facility: 'Mobility Park', shop: 'Quads & Bikes' }, { facility: 'Parc Mobilité', shop: 'Vélos & Quads' }, { facility: 'تأجير الدراجات والكواد', shop: 'الأسطول' }),
+    services: [
+      { code: 'MOB-QUAD', en: 'All-Terrain Quad Guided 2-Hour Tour', fr: 'Location Quad Randonnée (2 Heures)', ar: 'جولة بالدراجة الرباعية كواد (ساعتان)', price: 6000, rate: 30, duration: 2, unit: 'hours', kind: 'formule' },
+      { code: 'MOB-EBIKE', en: 'E-Bike Full-Day Promenade Pass', fr: 'Vélo Électrique Journée Complète', ar: 'كراء دراجة كهربائية ليوم كامل', price: 3200, rate: 30, duration: 1, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['asset_serial_checkout', 'booking_calendar', 'security_deposits'],
+    docPrefix: 'MBL-R-',
+  },
+  trade_machinery_rental: {
+    terminology: term({ facility: 'Tool & Gen Rental', shop: 'Machinery Fleet' }, { facility: 'Parc Outillage Pro', shop: 'Groupes & Engins' }, { facility: 'كراء المعدات الصناعية', shop: 'المولدات والأدوات' }),
+    services: [
+      { code: 'MCH-GEN', en: '45 kVA Silent Diesel Generator / Day', fr: 'Groupe Électrogène Insonorisé 45kVA / Jour', ar: 'كراء مولد كهربائي كاتم للصوت (لليوم)', price: 18500, rate: 30, duration: 1, unit: 'days', kind: 'formule' },
+      { code: 'MCH-HILT', en: 'Heavy Demolition Hammer Kit / Day', fr: 'Marteau-Piqueur Pro + Burins / Jour', ar: 'آلة تكسير ثقيلة لليوم', price: 3800, rate: 30, duration: 1, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['asset_serial_checkout', 'booking_calendar', 'security_deposits', 'contract_esign'],
+    docPrefix: 'MCH-',
+  },
+  trade_podcast_media_room: {
+    terminology: term({ facility: 'Podcast & Creator Hub', shop: '4K Cam & Mics' }, { facility: 'Studio Podcast & Vidéo', shop: 'Plateaux & Micros' }, { facility: 'استوديو البودكاست', shop: 'الكاميرات والصوت' }),
+    services: [
+      { code: 'POD-2H', en: '3-Cam 4K Podcast Studio (2 Hours)', fr: 'Plateau Podcast 3 Caméras 4K (2h)', ar: 'استوديو بودكاست 3 كاميرات 4K (ساعتان)', price: 11000, rate: 20, duration: 2, unit: 'hours', kind: 'formule' },
+      { code: 'POD-EDIT', en: 'Multi-Cam Sync + 5 Social Clips', fr: 'Montage Multi-Cam + 5 Extraits Reels', ar: 'مونتاج الحلقة مع 5 مقاطع قصيرة', price: 15000, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+    ],
+    enabledModules: ['booking_calendar', 'asset_serial_checkout', 'security_deposits'],
+    docPrefix: 'POD-',
+  },
 
   // === 6. EDUCATION_COHORT (10 trades) ===
   trade_private_school: {
@@ -975,6 +1227,51 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     ],
     docPrefix: 'MGT-',
   },
+  trade_creche_kindergarten: {
+    terminology: term({ members: 'Toddlers', memberSingle: 'Child', facility: 'Preschool & Crèche' }, { members: 'Enfants', memberSingle: 'Enfant', facility: 'Crèche & Maternelle' }, { members: 'الأطفال', memberSingle: 'طفل', facility: 'الروضة والحضانة' }),
+    services: [
+      { code: 'CRC-MTH', en: 'Full-Day Preschool + Organic Lunch', fr: 'Accueil Journée Complète + Repas', ar: 'حضانة يوم كامل مع وجبة غذائية', price: 18000, duration: 1, unit: 'months', kind: 'formule' },
+      { code: 'CRC-PRE', en: 'Montessori Bilingual Pre-K Section', fr: 'Section Préscolaire Bilingue Éveil', ar: 'قسم التحضيري ثنائي اللغة', price: 21000, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    enabledModules: ['k12_canteen_transport', 'cohort_enrollments', 'attendance_rollcall', 'tuition_installments'],
+    docPrefix: 'CRC-',
+  },
+  trade_culinary_academy: {
+    terminology: term({ facility: 'Culinary Academy', plan: 'Chef Tracks' }, { facility: 'École de Cuisine', plan: 'Ateliers Chefs' }, { facility: 'أكاديمية الطبخ', plan: 'تخصصات الطبخ' }),
+    services: [
+      { code: 'CUL-CAP', en: '12-Week Pastry & Bakery Diploma', fr: 'Formation Certifiante Pâtisserie (12 Sem.)', ar: 'دبلوم تكويني في الحلويات والمخبوزات', price: 68000, duration: 3, unit: 'months', kind: 'formule' },
+      { code: 'CUL-WKND', en: 'Weekend Gourmet Masterclass', fr: 'Masterclass Cuisine Gastronomique', ar: 'ورشة تطبيقية في فنون الطبخ', price: 9500, duration: 2, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['cohort_enrollments', 'attendance_rollcall', 'certificates', 'tuition_installments'],
+    docPrefix: 'CUL-',
+  },
+  trade_moto_driving_school: {
+    terminology: term({ members: 'Candidates', facility: 'Heavy & Moto School' }, { members: 'Candidats', facility: 'Auto-École Pro A/C/D' }, { members: 'المترشحون', facility: 'مدرسة الوزن الثقيل والدراجات' }),
+    services: [
+      { code: 'MDRV-C1', en: 'Heavy Truck License (Category C)', fr: 'Formation Permis Poids Lourd (Cat. C)', ar: 'تكوين رخصة الوزن الثقيل صنف ج', price: 58000, duration: 3, unit: 'months', kind: 'formule' },
+      { code: 'MDRV-A', en: 'Motorcycle License Track (Cat. A)', fr: 'Forfait Permis Moto Grosse Cylindrée', ar: 'باقة رخصة قيادة الدراجات النارية', price: 24000, duration: 2, unit: 'months', kind: 'formule' },
+    ],
+    enabledModules: ['driving_hours_log', 'cohort_enrollments', 'tuition_installments'],
+    docPrefix: 'DRV-P-',
+  },
+  trade_beauty_academy: {
+    terminology: term({ facility: 'Beauty Academy', plan: 'Pro Beauty Diplomas' }, { facility: 'Académie Beauté', plan: 'Stages Esthétique' }, { facility: 'أكاديمية التجميل', plan: 'شهادات التجميل' }),
+    services: [
+      { code: 'BTY-HAIR', en: 'Pro Hairdressing & Colorimetry Course', fr: 'Cycle Pro Coiffure & Colorimétrie (3 Mois)', ar: 'دورة احترافية في الحلاقة والصبغات', price: 54000, duration: 3, unit: 'months', kind: 'formule' },
+      { code: 'BTY-MKP', en: 'Bridal Makeup Master Certification', fr: 'Certificat Maquillage Professionnel', ar: 'شهادة احتراف مكياج العرائس', price: 38000, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    enabledModules: ['cohort_enrollments', 'attendance_rollcall', 'certificates', 'tuition_installments'],
+    docPrefix: 'BTY-',
+  },
+  trade_exam_certification_prep: {
+    terminology: term({ facility: 'Exam Prep Hub', plan: 'Certification Cohorts' }, { facility: 'Centre Concours & Certifs', plan: 'Sessions Prépa' }, { facility: 'مركز المسابقات', plan: 'دورات التحضير' }),
+    services: [
+      { code: 'EXM-PMP', en: 'PMP / CAPM Executive Prep Bootcamp', fr: 'Préparation Certification PMP (40h)', ar: 'تحضير شهادة إدارة المشاريع PMP', price: 62000, duration: 2, unit: 'months', kind: 'formule' },
+      { code: 'EXM-RES', en: 'Medical Residency & Bar Exam Cohort', fr: 'Prépa Concours Résidanat / CAPA', ar: 'دورة تحضير مسابقة الإقامة أو القضاء', price: 24000, duration: 3, unit: 'months', kind: 'formule' },
+    ],
+    enabledModules: ['cohort_enrollments', 'attendance_rollcall', 'certificates', 'tuition_installments'],
+    docPrefix: 'EXM-',
+  },
 
   // === 7. FREELANCE_SOLO (10 trades) ===
   trade_solo_dev: {
@@ -1056,6 +1353,42 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     ],
     docPrefix: 'DAT-',
   },
+  trade_solo_architect: {
+    services: [
+      { code: 'SARC-3D', en: 'Interior 3D Modeling & Floor Plan', fr: 'Modélisation 3D & Plans d’Aménagement', ar: 'تصميم 3D ومخطط التهيئة الهندسية', price: 650, rate: 20, duration: 7, unit: 'days', kind: 'formule' },
+      { code: 'SARC-HR', en: 'CAD Drafting & Consulting Hour', fr: 'Heure Étude & Plans AutoCAD / Revit', ar: 'ساعة عمل ومخططات هندسية', price: 45, rate: 20, duration: 1, unit: 'hours', kind: 'formule' },
+    ],
+    docPrefix: 'SARC-',
+  },
+  trade_solo_tutor: {
+    services: [
+      { code: 'STUT-HR', en: '1-on-1 Online / Home Coaching Hour', fr: 'Heure Cours Particulier Individuel', ar: 'ساعة درس خصوصي فردي', price: 2500, rate: 0, duration: 1, unit: 'hours', kind: 'formule' },
+      { code: 'STUT-PK', en: '10-Hour Exam Prep Coaching Bundle', fr: 'Carnet 10 Heures Prépa Examen', ar: 'باقة 10 ساعات تحضير للامتحان', price: 22000, rate: 0, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    fiscalPatch: { currency: 'DZD', defaultTvaRate: 0, applyTimbreFiscal: false, categorySettingsPatch: { defaultHourlyRate: 2500 } },
+    docPrefix: 'STUT-',
+  },
+  trade_solo_finance_consultant: {
+    services: [
+      { code: 'SCFO-MOD', en: '3-Year Financial Forecast Model', fr: 'Modélisation Financière & Trésorerie', ar: 'نموذج مالي وتقديرات الخزينة لـ 3 سنوات', price: 950, rate: 20, duration: 7, unit: 'days', kind: 'formule' },
+      { code: 'SCFO-RET', en: 'Fractional CFO Monthly Retainer', fr: 'Forfait DAF Externalisé Mensuel', ar: 'مرافقة مالية وإدارية شهرية للمؤسسة', price: 1400, rate: 20, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'SCFO-',
+  },
+  trade_solo_devops: {
+    services: [
+      { code: 'SDVO-CICD', en: 'Docker / K8s Cloud Pipeline Setup', fr: 'Déploiement Infra Cloud & CI/CD', ar: 'إعداد السحابة الرقمية وخطوط النشر الآلي', price: 1200, rate: 20, duration: 5, unit: 'days', kind: 'formule' },
+      { code: 'SDVO-SEC', en: 'Server Hardening & Pentest Audit', fr: 'Audit Sécurité & Durcissement Serveurs', ar: 'تدقيق الأمن السيبراني وحماية الخوادم', price: 900, rate: 20, duration: 4, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'SDVO-',
+  },
+  trade_solo_voiceover_audio: {
+    services: [
+      { code: 'SVOX-SPOT', en: 'Commercial Voice-Over 30s (AR/FR/EN)', fr: 'Voix-Off Spot Pub 30s (Studio Pro)', ar: 'تسجيل تعليق صوتي إشهاري 30 ثانية', price: 280, rate: 20, duration: 2, unit: 'days', kind: 'formule' },
+      { code: 'SVOX-POD', en: 'Podcast Mastering & Noise Clean Pack', fr: 'Mixage & Édition Épisode Podcast', ar: 'معالجة وهندسة صوتية لحلقة بودكاست', price: 180, rate: 20, duration: 2, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'SVOX-',
+  },
 
   // === 8. TRADING_COMMERCIAL (10 trades) ===
   trade_wholesale_food: {
@@ -1133,6 +1466,45 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     ],
     enabledModules: ['commercial_docs', 'consignes_returnables', 'b2b_credit_control', 'multi_warehouse_wms', 'driver_rounds'],
     docPrefix: 'DEP-',
+  },
+  trade_car_parts: {
+    services: [
+      { code: 'CAP-BRK', en: 'Front Ceramic Brake Pad Carton (10x)', fr: 'Lot 10 Jeux Plaquettes Frein OEM', ar: 'حزمة 10 أطقم صفائح فرامل أصلية', price: 42000, cost: 34500, kind: 'product' },
+      { code: 'CAP-OIL', en: '5W30 Synthetic Engine Oil 208L Drum', fr: 'Fût 208L Huile Moteur 5W30 Synthèse', ar: 'برميل زيت محرك اصطناعي 208 لتر', price: 165000, cost: 138000, kind: 'product' },
+      { code: 'CAP-TIER', en: 'Auto Shop Partner Net-30 Tier', fr: 'Grille Revendeurs & Garages Net-30', ar: 'تسعيرة محلات قطع الغيار الآجلة', price: 250000, rate: 12, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['commercial_docs', 'b2b_credit_control', 'multi_warehouse_wms', 'cheques_traites', 'scf_posting'],
+    docPrefix: 'CAP-',
+  },
+  trade_parapharma_wholesale: {
+    services: [
+      { code: 'PPH-GLV', en: 'Nitrile Exam Gloves Master Box (1000x)', fr: 'Carton 1 000 Gants Examen Nitrile', ar: 'كرتون 1000 قفاز فحص طبي', price: 16800, cost: 13400, kind: 'product' },
+      { code: 'PPH-DERM', en: 'Pharmacy Dermocosmetic Pallet Tier', fr: 'Tarif Répartiteur Officines & Para', ar: 'سلم توزيع الصيدليات وشبه الصيدلي', price: 320000, rate: 10, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['commercial_docs', 'b2b_credit_control', 'lots_fefo_expiry', 'multi_warehouse_wms', 'cheques_traites'],
+    docPrefix: 'PPH-',
+  },
+  trade_hvac_plumbing_wholesale: {
+    services: [
+      { code: 'HVC-PPR', en: '25mm PN20 PPR Pipe Bundle (100m)', fr: 'Fardeau Tube PPR Ø25mm (100m)', ar: 'حزمة أنابيب PPR قطر 25 مم (100م)', price: 14500, cost: 11800, kind: 'product' },
+      { code: 'HVC-BOIL', en: '24kW Condensing Boiler Wholesale Lot', fr: 'Lot Chaudières Condensation 24kW Pro', ar: 'سخان مركزي اقتصادي بالجملة للمركبين', price: 540000, rate: 9, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'HVC-',
+  },
+  trade_solar_energy_wholesale: {
+    services: [
+      { code: 'SLR-PAN', en: '550W Monocrystalline Tier-1 Pallet (31x)', fr: 'Palette 31 Panneaux Solaires 550W', ar: 'منصة 31 لوح طاقة شمسية 550 واط', price: 890000, cost: 775000, kind: 'product' },
+      { code: 'SLR-INV', en: '5kVA Hybrid MPPT Inverter Unit', fr: 'Onduleur Hybride 5kVA MPPT B2B', ar: 'محول طاقة شمسية هجين 5 كيلو فولت', price: 96000, cost: 81000, kind: 'product' },
+    ],
+    docPrefix: 'SLR-',
+  },
+  trade_agri_inputs_wholesale: {
+    services: [
+      { code: 'AGI-NPK', en: 'NPK 15-15-15 Fertilizer 1-Ton Big Bag', fr: 'Big-Bag 1 Tonne Engrais NPK 15-15-15', ar: 'كيس كبير 1 طن سماد NPK متوازن', price: 112000, cost: 96000, kind: 'product' },
+      { code: 'AGI-FEED', en: 'Pelleted Cattle Feed Bulk Contract', fr: 'Contrat Distribution Aliment Bétail', ar: 'عقد توزيع أعلاف المواشي بالجملة', price: 380000, rate: 8, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['commercial_docs', 'b2b_credit_control', 'driver_rounds', 'cheques_traites'],
+    docPrefix: 'AGI-',
   },
 
   // === 9. MEDICAL_CLINIC (10 trades: 3 ready, 7 coming_soon) ===
@@ -1220,6 +1592,52 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     disabledModules: ['speech_assessment_scales', 'session_pack_tracking'],
     docPrefix: 'ORT-',
   },
+  trade_medical_analysis_lab: {
+    terminology: term({ facility: 'Medical Analysis Lab', registration: 'Lab Samples' }, { facility: 'Laboratoire d’Analyses', registration: 'Prélèvements & Bilans' }, { facility: 'مخبر التحاليل الطبية', registration: 'سحب العينات' }),
+    services: [
+      { code: 'LAB-CBC', en: 'Complete Blood Count + CRP Panel', fr: 'Bilan NFS + CRP + Glycémie à Jeun', ar: 'تحليل شامل للدم والالتهاب والسكر', price: 1800, rate: 80, duration: 15, unit: 'minutes', kind: 'formule' },
+      { code: 'LAB-HORM', en: 'Thyroid & Vitamin D3 Hormone Assay', fr: 'Bilan Thyroïdien TSH & Vitamine D3', ar: 'فحص هرمونات الغدة الدرقية وفيتامين D3', price: 4200, rate: 80, duration: 20, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['patient_records', 'waiting_queue', 'consultations_ordonnance', 'chifa_claims'],
+    docPrefix: 'LAB-',
+  },
+  trade_pharmacy_officine: {
+    terminology: term({ facility: 'Pharmacy Dispensary', registration: 'Chifa Prescriptions', shop: 'OTC & Parapharma' }, { facility: 'Pharmacie d’Officine', registration: 'Ordonnances Chifa', shop: 'Parapharmacie' }, { facility: 'الصيدلية', registration: 'وصفات الشفاء', shop: 'شبه الصيدلاني' }),
+    services: [
+      { code: 'PHM-CHIFA', en: 'Chifa Tiers-Payant Dispensing Act', fr: 'Délivrance Ordonnance Tiers-Payant Chifa', ar: 'صرف وصفة طبية ببطاقة الشفاء', price: 1500, rate: 80, duration: 10, unit: 'minutes', kind: 'formule' },
+      { code: 'PHM-TENS', en: 'Blood Pressure & Glucose Screening', fr: 'Prise Tension & Glycémie Capillaire', ar: 'قياس ضغط الدم ونسبة السكر السريع', price: 350, rate: 0, duration: 10, unit: 'minutes', kind: 'formule' },
+      { code: 'PHM-DERM', en: 'Therapeutic Sun Care Fluid SPF 50+', fr: 'Écran Solaire Dermatologique SPF 50+', ar: 'واقي شمس طبي عالي الحماية', price: 2900, cost: 2100, kind: 'product' },
+    ],
+    enabledModules: ['patient_records', 'chifa_claims', 'stock', 'wms_inventory', 'waiting_queue'],
+    docPrefix: 'PHM-',
+  },
+  trade_veterinary_clinic: {
+    terminology: term({ members: 'Animal Patients', memberSingle: 'Animal', facility: 'Veterinary Clinic' }, { members: 'Animaux & Maîtres', memberSingle: 'Animal', facility: 'Clinique Vétérinaire' }, { members: 'الحيوانات الأليفة', memberSingle: 'حيوان', facility: 'العيادة البيطرية' }),
+    services: [
+      { code: 'VET-VAX', en: 'Annual Rabies & Booster Vaccination', fr: 'Consultation + Vaccination & Passeport', ar: 'فحص بيطري وتلقيح سنوي مع الدفتر', price: 3200, rate: 0, duration: 25, unit: 'minutes', kind: 'formule' },
+      { code: 'VET-SURG', en: 'Sterilization / Minor Surgery Care', fr: 'Acte Chirurgical & Suivi Post-Op', ar: 'تدخل جراحي بيطري ورعاية ما بعد العملية', price: 12000, rate: 0, duration: 90, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['patient_records', 'waiting_queue', 'consultations_ordonnance'],
+    docPrefix: 'VET-',
+  },
+  trade_nutrition_dietetics: {
+    terminology: term({ facility: 'Nutrition Clinic' }, { facility: 'Cabinet Nutrition & Diététique' }, { facility: 'عيادة التغذية والحمية' }),
+    services: [
+      { code: 'NUT-INIT', en: 'Body Composition & Custom Meal Plan', fr: 'Bilan Impédancemétrie & Plan Alimentaire', ar: 'تقييم تكوين الجسم وبرنامج غذائي مخصص', price: 3500, rate: 0, duration: 45, unit: 'minutes', kind: 'formule' },
+      { code: 'NUT-FUP', en: 'Bi-Weekly Progress Checkup', fr: 'Consultation Suivi & Ajustement Macros', ar: 'جلسة متابعة وتعديل البرنامج الغذائي', price: 2000, rate: 0, duration: 25, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['patient_records', 'waiting_queue', 'consultations_ordonnance'],
+    docPrefix: 'NUT-',
+  },
+  trade_medical_polyclinic: {
+    terminology: term({ facility: 'Polyclinic', scheduler: 'Multi-Doctor Queue' }, { facility: 'Polyclinique Privée', scheduler: 'File Multi-Praticiens' }, { facility: 'العيادة الشاملة', scheduler: 'جدول الأطباء' }),
+    services: [
+      { code: 'PLY-SPEC', en: 'Specialist Outpatient Consultation', fr: 'Consultation Spécialiste & Dossier Unique', ar: 'فحص طبيب مختص مع الملف الموحد', price: 3500, rate: 80, duration: 25, unit: 'minutes', kind: 'formule' },
+      { code: 'PLY-DAY', en: 'Day-Hospitalization Care Bed', fr: 'Prise en Charge Hôpital de Jour', ar: 'رعاية واستشفاء نهاري بالعيادة', price: 14000, rate: 80, duration: 240, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['patient_records', 'waiting_queue', 'consultations_ordonnance', 'chifa_claims', 'practitioner_splits'],
+    docPrefix: 'PLY-',
+  },
 
   // === 10. AUTO_GARAGE (10 trades) ===
   trade_mechanical_garage: {
@@ -1305,6 +1723,45 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     hiddenFields: ['vin17Mandatory'],
     docPrefix: 'MOT-',
   },
+  trade_fleet_truck_garage: {
+    terminology: term({ facility: 'Heavy Truck Garage', members: 'Trucks & Fleets' }, { facility: 'Garage Poids Lourds', members: 'Camions & Flottes' }, { facility: 'ورشة الشاحنات', members: 'الوزن الثقيل' }),
+    services: [
+      { code: 'TRK-VID', en: 'Heavy Diesel 15W40 Fleet Service', fr: 'Entretien Poids Lourd 15W40 + Graissage', ar: 'تغيير زيت وتزليق شاحنة وزن ثقيل', price: 32000, duration: 150, unit: 'minutes', kind: 'formule' },
+      { code: 'TRK-BRK', en: 'Air Brake Valves & Drum Relining', fr: 'Réfection Freins Pneumatiques & Garnitures', ar: 'إصلاح نظام الفرامل الهوائية للشاحنات', price: 24000, duration: 180, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['work_orders', 'workshop_bays', 'parts_purchasing', 'fleet_billing'],
+    docPrefix: 'TRK-',
+  },
+  trade_car_glass_tint: {
+    services: [
+      { code: 'GLS-WND', en: 'Laminated Windshield Replacement + Calib', fr: 'Remplacement Pare-Brise & Calibrage ADAS', ar: 'تغيير الزجاج الأمامي ومعايرة الحساسات', price: 24000, duration: 120, unit: 'minutes', kind: 'formule' },
+      { code: 'GLS-RES', en: 'Stone-Chip Resin Crack Injection', fr: 'Réparation Impact Résine UV Express', ar: 'إصلاح شقوق الزجاج بالراتنج الشفاف', price: 3500, duration: 30, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['work_orders', 'insurance_claims', 'workshop_bays'],
+    docPrefix: 'GLS-',
+  },
+  trade_radiator_exhaust: {
+    services: [
+      { code: 'EXH-DPF', en: 'DPF / FAP Ultrasonic Deep Cleaning', fr: 'Nettoyage & Régénération FAP / Catalyseur', ar: 'تنظيف فلتر البيئة FAP وتفادي الانسداد', price: 14500, duration: 120, unit: 'minutes', kind: 'formule' },
+      { code: 'EXH-RAD', en: 'Cooling Circuit Flush & Radiator Seal', fr: 'Débouchage Radiateur & Purge Refroidissement', ar: 'تنظيف الرادياتور وتغيير سائل التبريد', price: 6500, duration: 60, unit: 'minutes', kind: 'formule' },
+    ],
+    docPrefix: 'EXH-',
+  },
+  trade_hybrid_ev_service: {
+    services: [
+      { code: 'EV-BATT', en: 'Hybrid NiMH / Li-Ion Cell Balancing', fr: 'Diagnostic & Équilibrage Batterie Hybride', ar: 'فحص وموازنة خلايا بطارية السيارة الهجينة', price: 28000, duration: 180, unit: 'minutes', kind: 'formule' },
+      { code: 'EV-COOL', en: 'HV Inverter Coolant Loop Service', fr: 'Entretien Circuit Refroidissement Onduleur', ar: 'صيانة دورة تبريد المحول الكهربائي', price: 9500, duration: 60, unit: 'minutes', kind: 'formule' },
+    ],
+    enabledModules: ['work_orders', 'workshop_bays', 'service_reminders'],
+    docPrefix: 'HYB-',
+  },
+  trade_gearbox_transmission: {
+    services: [
+      { code: 'BVA-OIL', en: 'Automatic Gearbox Dynamic Oil Flush', fr: 'Vidange Dynamique Boîte Auto DSG / BVA', ar: 'تغيير زيت علبة السرعة الأوتوماتيك بالجهاز', price: 26000, duration: 120, unit: 'minutes', kind: 'formule' },
+      { code: 'BVA-MEC', en: 'Mechatronic & Dual-Clutch Rebuild', fr: 'Réfection Mécatronique & Double Embrayage', ar: 'إصلاح وحدة الميكاترونيك والقابض المزدوج', price: 48000, duration: 300, unit: 'minutes', kind: 'formule' },
+    ],
+    docPrefix: 'BVA-',
+  },
 
   // === 11. REAL_ESTATE (10 trades) ===
   trade_real_estate_agency: {
@@ -1385,6 +1842,41 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     enabledModules: ['vacation_stay_calendar', 'cleaning_turnover', 'visits_gps_pv', 'leases_quittances'],
     docPrefix: 'VAC-',
   },
+  trade_coworking_property_ops: {
+    services: [
+      { code: 'BZC-DOM', en: 'Corporate Address Domiciliation (Annual)', fr: 'Contrat Domiciliation Commerciale (Annuel)', ar: 'عقد توطين تجاري للشركات (سنوي)', price: 72000, rate: 0, duration: 12, unit: 'months', kind: 'formule' },
+      { code: 'BZC-OFF', en: 'Private Furnished 4-Desk Suite / Mo', fr: 'Bureau Privatif Équipé 4 Postes / Mois', ar: 'مكتب خاص مجهز لـ 4 موظفين (شهرياً)', price: 65000, rate: 0, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    docPrefix: 'BZC-',
+  },
+  trade_industrial_park_realty: {
+    services: [
+      { code: 'IND-HNG', en: '1000m² Steel Warehouse Lease Mandate', fr: 'Mandat Location Hangar Logistique 1 000m²', ar: 'تفويض كراء مستودع صناعي 1000م²', price: 0, rate: 8, duration: 24, unit: 'months', kind: 'formule' },
+      { code: 'IND-LAND', en: 'Serviced Industrial Plot Sale', fr: 'Transaction Lot Zone Industrielle / Activité', ar: 'وساطة بيع قطعة أرض بالمنطقة الصناعية', price: 0, rate: 2, duration: 6, unit: 'months', kind: 'formule' },
+    ],
+    docPrefix: 'IND-I-',
+  },
+  trade_real_estate_concierge: {
+    services: [
+      { code: 'CNG-MGT', en: 'Full Short-Stay Concierge (% Fee)', fr: 'Gestion Complète Clés & Voyageurs (%)', ar: 'إدارة شاملة للشقق واستقبال الضيوف', price: 0, rate: 20, duration: 1, unit: 'months', kind: 'formule' },
+      { code: 'CNG-INSP', en: 'Key-Holding & Monthly Care Visit', fr: 'Garde Clés & Visite Technique Mensuelle', ar: 'حفظ المفاتيح ومعاينة العقار شهرياً', price: 8500, rate: 0, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    docPrefix: 'CNG-',
+  },
+  trade_retail_mall_leasing: {
+    services: [
+      { code: 'MAL-SHP', en: 'Mall Boutique 60m² Lease Agreement', fr: 'Bail Commercial Boutique Galerie 60m²', ar: 'عقد إيجار محل تجاري بالمول 60م²', price: 0, rate: 10, duration: 36, unit: 'months', kind: 'formule' },
+      { code: 'MAL-KSK', en: 'Central Atrium Pop-Up Kiosk Slot', fr: 'Emplacement Kiosque Allée Centrale / Mois', ar: 'كراء كشك تجاري بالممر الرئيسي', price: 95000, rate: 0, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    docPrefix: 'MAL-',
+  },
+  trade_luxury_villa_brokerage: {
+    services: [
+      { code: 'LUX-VIL', en: 'Prestige Villa Exclusive Sale Mandate', fr: 'Mandat Exclusif Villa Haut Standing', ar: 'تفويض بيع حصري لفيلا فاخرة', price: 0, rate: 2.5, duration: 6, unit: 'months', kind: 'formule' },
+      { code: 'LUX-EXP', en: 'Diplomatic / Expat Villa Lease', fr: 'Location Villa Corps Diplomatique / Expats', ar: 'كراء فيلات فاخرة للسلك الدبلوماسي', price: 0, rate: 8, duration: 12, unit: 'months', kind: 'formule' },
+    ],
+    docPrefix: 'LUX-',
+  },
 
   // === 12. MANUFACTURING_PRODUCTION (10 trades) ===
   trade_apparel_textile: {
@@ -1460,6 +1952,44 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
       { code: 'CNC-3AX', en: '3-Axis CNC Milling Precision Hour', fr: 'Usinage Fraisage CNC 3 Axes / Heure', ar: 'ساعة تفريز وخراطة CNC 3 محاور', price: 4800, rate: 14, duration: 1, unit: 'hours', kind: 'formule' },
     ],
     docPrefix: 'OF-CN-',
+  },
+  trade_food_agro_processing: {
+    services: [
+      { code: 'AGR-MFG', en: 'Processed Batch Production Run (1 Ton)', fr: 'Lot Production Agroalimentaire (1 Tonne)', ar: 'أمر تصنيع غذائي متكامل (1 طن)', price: 240000, rate: 12, duration: 8, unit: 'hours', kind: 'formule' },
+      { code: 'AGR-QC', en: 'Batch Traceability & Packaging QC', fr: 'Contrôle Qualité Lot & Étiquetage DLC', ar: 'مراقبة جودة الإنتاج وتاريخ الصلاحية', price: 18000, rate: 10, duration: 2, unit: 'hours', kind: 'formule' },
+    ],
+    enabledModules: ['bom_recipes', 'manufacturing_orders', 'qc_ncr_scrap', 'andon_alerts'],
+    docPrefix: 'OF-AG-',
+  },
+  trade_detergent_cosmetic_lab: {
+    services: [
+      { code: 'LAB-VATS', en: '500L Formulation Mixing & Bottling', fr: 'Cuve Mélange 500L & Conditionnement', ar: 'تصنيع وتعبئة خلطة منظفات 500 لتر', price: 145000, rate: 14, duration: 6, unit: 'hours', kind: 'formule' },
+      { code: 'LAB-PH', en: 'pH & Viscosity Batch Release Test', fr: 'Contrôle pH, Viscosité & Libération Lot', ar: 'فحص الحموضة واللزوجة قبل الطرح', price: 9500, rate: 10, duration: 1, unit: 'hours', kind: 'formule' },
+    ],
+    docPrefix: 'OF-CH-',
+  },
+  trade_bakery_central_lab: {
+    services: [
+      { code: 'BKL-DOU', en: 'Frozen Laminated Dough Batch (500 pcs)', fr: 'Lot Pâtons Feuilletés Surgelés (500 Pcs)', ar: 'أمر تصنيع عجينة مورقة مجمدة (500 قطعة)', price: 34000, rate: 12, duration: 6, unit: 'hours', kind: 'formule' },
+      { code: 'BKL-CRE', en: 'Central Pastry Tray Run for Branches', fr: 'Production Plateaux Pâtisserie Réseau', ar: 'إنتاج حلويات مركزي لتوزيع الفروع', price: 85000, rate: 12, duration: 8, unit: 'hours', kind: 'formule' },
+    ],
+    docPrefix: 'OF-BK-',
+  },
+  trade_electrical_panel_assembly: {
+    services: [
+      { code: 'TGB-ASM', en: 'Industrial TGBT Cabinet Wiring & Test', fr: 'Câblage Armoire TGBT & Essais Diélectriques', ar: 'تجميع وفحص لوحة كهرباء صناعية TGBT', price: 165000, rate: 15, duration: 16, unit: 'hours', kind: 'formule' },
+      { code: 'TGB-PLC', en: 'Automation Relay & PLC Rack Build', fr: 'Intégration Automate PLC & Coffret', ar: 'تركيب وبرمجة لوحة تحكم آلي PLC', price: 210000, rate: 15, duration: 20, unit: 'hours', kind: 'formule' },
+    ],
+    enabledModules: ['bom_recipes', 'manufacturing_orders', 'qc_ncr_scrap', 'andon_alerts'],
+    docPrefix: 'OF-TG-',
+  },
+  trade_shoe_leather_factory: {
+    services: [
+      { code: 'SHF-LOT', en: '50-Pair Leather Shoe Production Order', fr: 'Ordre Fabrication 50 Paires Cuir', ar: 'أمر تصنيع 50 زوج أحذية جلدية', price: 195000, rate: 12, duration: 16, unit: 'hours', kind: 'formule' },
+      { code: 'SHF-CUT', en: 'Hide Nesting & Sole Bonding Line', fr: 'Découpe Peaux & Chaîne Montage Semelles', ar: 'قص الجلود وخط تركيب النعال', price: 48000, rate: 12, duration: 6, unit: 'hours', kind: 'formule' },
+    ],
+    enabledModules: ['dimension_cutting_optimizer', 'bom_recipes', 'manufacturing_orders', 'piece_rate_payroll', 'qc_ncr_scrap'],
+    docPrefix: 'OF-CH-',
   },
 
   // === 13. LEGAL_ACCOUNTING (10 trades) ===
@@ -1547,6 +2077,43 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     fiscalPatch: { categorySettingsPatch: { legalPracticeMode: 'Comptable' } },
     docPrefix: 'FIN-',
   },
+  trade_ip_trademark_office: {
+    services: [
+      { code: 'INP-TMR', en: 'INAPI National Trademark Filing Dossier', fr: 'Dépôt & Enregistrement Marque INAPI', ar: 'ملف إيداع وحماية علامة تجارية INAPI', price: 45000, rate: 40, duration: 10, unit: 'days', kind: 'formule' },
+      { code: 'INP-RNW', en: '10-Year Patent / Trademark Renewal', fr: 'Renouvellement & Surveillance Contrefaçon', ar: 'تجديد الحماية ومراقبة التقليد', price: 32000, rate: 30, duration: 7, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'INP-',
+  },
+  trade_customs_trade_counsel: {
+    services: [
+      { code: 'DOU-LIT', en: 'Customs Tariff & FX Dispute Defense', fr: 'Contentieux Douanier & Réglementation Change', ar: 'دفاع في منازعات الجمارك والصرف', price: 95000, rate: 45, duration: 30, unit: 'days', kind: 'formule' },
+      { code: 'DOU-CON', en: 'International Incoterms & LC Advisory', fr: 'Conseil Contrats Import & Crédits Documentaires', ar: 'استشارة عقود الاستيراد والاعتماد المستندي', price: 48000, rate: 40, duration: 7, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'DOU-',
+  },
+  trade_real_estate_legal: {
+    services: [
+      { code: 'FON-LIT', en: 'Land Title & Boundary Dispute Matter', fr: 'Contentieux Foncier, Mitoyenneté & Titre', ar: 'قضية نزاع عقاري وملكية وتحديد حدود', price: 85000, rate: 45, duration: 45, unit: 'days', kind: 'formule' },
+      { code: 'FON-EVIC', en: 'Commercial Lease Eviction & Arrears', fr: 'Procédure Résiliation Bail & Expulsion', ar: 'إجراءات فسخ عقد الإيجار وتحصيل المتأخرات', price: 55000, rate: 40, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'FNC-',
+  },
+  trade_tax_audit_defense: {
+    services: [
+      { code: 'DGI-DEF', en: 'DGI Tax Reassessment Contestation', fr: 'Contestation Redressement Fiscal DGI', ar: 'الطعن ومرافقة ملفات المراجعة الجبائية', price: 110000, rate: 40, duration: 30, unit: 'days', kind: 'formule' },
+      { code: 'DGI-G50', en: 'Annual Multi-Entity G50 Health Check', fr: 'Audit Préventif Déclarations G50 & IBS', ar: 'تدقيق وقائي للتصريحات الشهرية G50', price: 42000, rate: 0, duration: 10, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['g50_liasse_prep', 'matters_dossiers', 'time_fee_invoicing', 'scf_ledger'],
+    fiscalPatch: { categorySettingsPatch: { legalPracticeMode: 'Comptable' } },
+    docPrefix: 'DGI-',
+  },
+  trade_family_inheritance_law: {
+    services: [
+      { code: 'FAM-SUC', en: 'Estate Inventory & Fredha Succession File', fr: 'Liquidation Succession & Partage Fredha', ar: 'تصفية التركات وقسمة الميراث (الفريضة)', price: 75000, rate: 40, duration: 45, unit: 'days', kind: 'formule' },
+      { code: 'FAM-DIV', en: 'Family Court Custody & Alimony Counsel', fr: 'Dossier Affaires Familiales & Garde', ar: 'ملف قضايا الأسرة والحضانة والنفقة', price: 45000, rate: 40, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    docPrefix: 'FAM-',
+  },
 
   // === 14. LOGISTICS_DELIVERY (10 trades) ===
   trade_express_courier: {
@@ -1629,6 +2196,46 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     enabledModules: ['towing_dispatch_board', 'vehicle_fuel_maintenance', 'driver_manifests'],
     docPrefix: 'REM-',
   },
+  trade_medical_courier: {
+    services: [
+      { code: 'MEDC-BIO', en: 'Temperature-Controlled Lab Tube Shuttle', fr: 'Navette Échantillons Biologiques +2/+8°C', ar: 'نقل مبرد لعينات التحاليل الطبية', price: 1200, rate: 0, duration: 1, unit: 'hours', kind: 'formule' },
+      { code: 'MEDC-BLD', en: 'Urgent Clinic Blood / Pharmacy Dispatch', fr: 'Course Urgence Clinique & Pharmacie', ar: 'توصيل طبي مستعجل للعيادات والصيدليات', price: 950, rate: 0, duration: 1, unit: 'hours', kind: 'formule' },
+    ],
+    enabledModules: ['cold_chain_temp_logs', 'parcel_tracking', 'driver_manifests'],
+    docPrefix: 'MEDC-',
+  },
+  trade_b2b_pallet_distribution: {
+    services: [
+      { code: 'PLT-HUB', en: 'Inter-Wilaya Euro Pallet Shuttle', fr: 'Navette Palette Europe Inter-Dépôts', ar: 'نقل وتوزيع منصة بضائع بين المخازن', price: 6500, rate: 0, duration: 1, unit: 'days', kind: 'formule' },
+      { code: 'PLT-TAIL', en: 'Tail-Lift Urban B2B Store Drop', fr: 'Livraison Hayon Points de Vente B2B', ar: 'توزيع للمحلات التجارية برافعة خلفية', price: 4200, rate: 0, duration: 1, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['parcel_tracking', 'driver_manifests', 'wilaya_tariffs'],
+    docPrefix: 'PLT-',
+  },
+  trade_lastmile_grocery_delivery: {
+    services: [
+      { code: 'QCK-30', en: '30-Min Urban Hot Food / Grocery Run', fr: 'Course Express Quartier (-30 min)', ar: 'توصيل سريع للطلبات والمقاضي (30 د)', price: 250, rate: 0, duration: 1, unit: 'hours', kind: 'formule' },
+      { code: 'QCK-BATCH', en: 'Multi-Drop Evening Kitchen Route', fr: 'Tournée Multi-Arrêts Restaurant', ar: 'جولة توصيل متعددة النقاط للمطاعم', price: 1800, rate: 0, duration: 3, unit: 'hours', kind: 'formule' },
+    ],
+    enabledModules: ['parcel_tracking', 'driver_manifests', 'cod_discharge', 'driver_payroll'],
+    docPrefix: 'QCK-',
+  },
+  trade_stopdesk_relay_hub: {
+    services: [
+      { code: 'STP-IN', en: 'Stop-Desk Counter Drop & COD Payout', fr: 'Réception Point Relais & Encaissement COD', ar: 'استلام وتسليم طرد في نقطة التوزيع', price: 350, rate: 1, duration: 2, unit: 'days', kind: 'formule' },
+      { code: 'STP-HOLD', en: 'Over-7-Day Unclaimed Locker Fee', fr: 'Frais Garde Colis Au-Delà de 7 Jours', ar: 'رسوم حفظ إضافية بعد 7 أيام', price: 150, rate: 0, duration: 1, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['parcel_tracking', 'wilaya_tariffs', 'cod_discharge', 'merchant_settlements'],
+    docPrefix: 'STP-',
+  },
+  trade_airport_port_shuttle: {
+    services: [
+      { code: 'PRT-20F', en: '20ft Port Container Drayage Transfer', fr: 'Transfert Conteneur 20 Pieds Port-Dépôt', ar: 'نقل حاوية 20 قدم من الميناء للمستودع', price: 42000, rate: 0, duration: 1, unit: 'days', kind: 'formule' },
+      { code: 'PRT-AIR', en: 'Air Freight Tarmac Pickup Batch', fr: 'Enlèvement Fret Aérien Aéroport', ar: 'استلام وشحن بضائع الشحن الجوي', price: 16500, rate: 0, duration: 1, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['parcel_tracking', 'driver_manifests', 'merchant_settlements'],
+    docPrefix: 'PRT-',
+  },
 
   // === 15. CONSTRUCTION_CONTRACTOR (10 trades) ===
   trade_general_building_contractor: {
@@ -1708,6 +2315,43 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
       { code: 'DEM-SKIP', en: '20T Rubble Hauling Truck Rotation', fr: 'Évacuation Gravats Camion 20T Décharge', ar: 'نقل ورفع الأتربة بشاحنة 20 طن', price: 14000, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
     ],
     docPrefix: 'DEM-',
+  },
+  trade_solar_pv_contractor: {
+    services: [
+      { code: 'PVB-10K', en: '10kWp Industrial Rooftop Solar Install', fr: 'Installation Centrale Solaire 10kWc Posée', ar: 'تركيب محطة طاقة شمسية 10 كيلوواط', price: 1450000, rate: 0, duration: 5, unit: 'days', kind: 'formule' },
+      { code: 'PVB-PUMP', en: 'Agricultural Solar Water Pumping Rig', fr: 'Système Pompage Solaire Forage Agricole', ar: 'منظومة ضخ مياه الآبار بالطاقة الشمسية', price: 780000, rate: 0, duration: 3, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['site_costing', 'situations_decomptes', 'safety_hse', 'material_requisitions'],
+    docPrefix: 'PVB-',
+  },
+  trade_fire_safety_hvac: {
+    services: [
+      { code: 'SSI-RIA', en: 'Fire Hose Reel (RIA) + Smoke Extraction', fr: 'Pose Colonnes RIA & Désenfumage', ar: 'تركيب شبكات الإطفاء وسحب الدخان', price: 360000, rate: 5, duration: 7, unit: 'days', kind: 'formule' },
+      { code: 'SSI-ALM', en: 'Addressable Fire Alarm Loop & Test', fr: 'Centrale Alarme Incendie SSI & Détecteurs', ar: 'تركيب نظام إنذار الحريق وكواشف الدخان', price: 240000, rate: 5, duration: 4, unit: 'days', kind: 'formule' },
+    ],
+    enabledModules: ['site_costing', 'safety_hse', 'daily_workers_cacobatph'],
+    docPrefix: 'SSI-',
+  },
+  trade_scaffolding_formwork: {
+    services: [
+      { code: 'COF-SLB', en: 'Reinforced Slab Formwork & Rebar (m²)', fr: 'Coffrage Dalle Pleine & Ferraillage (m²)', ar: 'أشغال صب السقف والقولبة والتسليح (م²)', price: 4200, rate: 5, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'COF-SCF', en: 'Facade Scaffolding Erection / Month (m²)', fr: 'Montage Échafaudage Façade / Mois (m²)', ar: 'تركيب سقالات الواجهة للشهر (م²)', price: 950, rate: 0, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    docPrefix: 'COF-',
+  },
+  trade_facade_glazing_btp: {
+    services: [
+      { code: 'FAC-ALU', en: 'Alucobond Composite Cladding (m²)', fr: 'Pose Bardage Alucobond Ossature (m²)', ar: 'تغليف الواجهات بألواح الألوكوبوند (م²)', price: 11500, rate: 5, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'FAC-CUR', en: 'Structural Curtain-Wall Glazing (m²)', fr: 'Mur-Rideau Vitré Double Vitrage (m²)', ar: 'تركيب واجهات زجاجية عازلة (م²)', price: 26000, rate: 5, duration: 1, unit: 'unit', kind: 'formule' },
+    ],
+    docPrefix: 'FAC-B-',
+  },
+  trade_water_drilling_btp: {
+    services: [
+      { code: 'FOR-ML', en: 'Rotary Borehole Drilling & Casing (ml)', fr: 'Forage Hydraulique & Tubage Acier (ml)', ar: 'حفر بئر مائي مع التغليف المعدني (م.ط)', price: 22000, rate: 5, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'FOR-AEP', en: 'PEHD Water Network Trench & Welding (ml)', fr: 'Pose Conduite AEP PEHD & Raccords (ml)', ar: 'مد وتلحيم أنابيب المياه PEHD (م.ط)', price: 3800, rate: 5, duration: 1, unit: 'unit', kind: 'formule' },
+    ],
+    docPrefix: 'FOR-',
   },
 
   // === 16. AGRICULTURE_FARMING (10 trades) ===
@@ -1801,6 +2445,49 @@ export const TRADE_PRESET_SPECS: Record<string, TradeOverrideSeed> = {
     enabledModules: ['packing_station_grading', 'cold_storage', 'harvest_weighbridge'],
     disabledModules: ['onil_dairy_milk_tank'],
     docPrefix: 'PCK-',
+  },
+  trade_date_palm_sahara: {
+    services: [
+      { code: 'DAT-DEG', en: 'Deglet Nour Branches Crate Harvest (kg)', fr: 'Récolte Dattes Deglet Nour Branchées (kg)', ar: 'جني تمور دقلة نور عراجين (كلغ)', price: 480, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'DAT-POL', en: 'Palm Pollination & Bagging Seasonal Act', fr: 'Pollinisation & Ensachage Régimes Palmier', ar: 'تلقيح وتغطية عراجين النخيل', price: 1200, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+    ],
+    enabledModules: ['parcels_cycles', 'irrigation_anrh', 'cold_storage', 'harvest_weighbridge'],
+    disabledModules: ['onil_dairy_milk_tank'],
+    docPrefix: 'PALM-',
+  },
+  trade_aquaculture_fish_farm: {
+    services: [
+      { code: 'AQU-TIL', en: 'Freshwater Tilapia Harvest Lot (kg)', fr: 'Récolte Tilapia Rouge Bassin (kg)', ar: 'إنتاج وتسويق سمك البلطي الأحمر (كلغ)', price: 750, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'AQU-FED', en: 'Floating High-Protein Fish Feed Ration', fr: 'Aliment Flottant Aquacole (Sac 25kg)', ar: 'أعلاف أسماك طافية (كيس 25 كلغ)', price: 4800, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+    ],
+    enabledModules: ['parcels_cycles', 'inputs_stock', 'cold_storage', 'harvest_weighbridge'],
+    disabledModules: ['onil_dairy_milk_tank'],
+    docPrefix: 'AQU-',
+  },
+  trade_mushroom_hydroponics: {
+    services: [
+      { code: 'HYD-OYS', en: 'Fresh Oyster / Button Mushroom Crate (5kg)', fr: 'Caisse Champignons Frais Récolte (5kg)', ar: 'صندوق فطر طازج من المزرعة (5 كلغ)', price: 3600, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'HYD-NFT', en: 'Hydroponic Leafy Greens Batch (100x)', fr: 'Lot Salades & Herbes Hydroponie NFT', ar: 'دفعة خضروات ورقية بالزراعة المائية', price: 8500, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+    ],
+    disabledModules: ['onil_dairy_milk_tank'],
+    docPrefix: 'HYD-',
+  },
+  trade_potato_onion_storage: {
+    services: [
+      { code: 'PTO-HAR', en: 'Irrigated Potato Harvest Tonnage (Ton)', fr: 'Récolte Pomme de Terre Plein Champ (Tonne)', ar: 'محصول البطاطا الحقلية (للطن)', price: 52000, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'PTO-SILO', en: 'Long-Term Cold Chamber Palox Storage', fr: 'Stockage Frigo Conservation Longue Durée', ar: 'تخزين وحفظ البطاطا في غرف التبريد', price: 5500, rate: 0, duration: 1, unit: 'months', kind: 'formule' },
+    ],
+    enabledModules: ['parcels_cycles', 'irrigation_anrh', 'cold_storage', 'harvest_weighbridge'],
+    disabledModules: ['onil_dairy_milk_tank'],
+    docPrefix: 'PTO-',
+  },
+  trade_camel_equine_breeding: {
+    services: [
+      { code: 'CAM-MILK', en: 'Pasteurized Camel Milk Liter Lot', fr: 'Collecte Lait de Chamelle Frais (Litre)', ar: 'إنتاج حليب الإبل الطازج (لتر)', price: 450, rate: 0, duration: 1, unit: 'unit', kind: 'formule' },
+      { code: 'CAM-BRD', en: 'Steppe Herd Veterinary & Feed Cycle', fr: 'Suivi Troupeau Camelin & Alimentation', ar: 'متابعة القطيع الصحراوي والتغذية', price: 24000, rate: 0, duration: 30, unit: 'days', kind: 'formule' },
+    ],
+    disabledModules: ['onil_dairy_milk_tank'],
+    docPrefix: 'CAM-',
   },
 };
 
