@@ -2780,7 +2780,7 @@ export default function App() {
 
       {/* Full-Screen Paywall (Reached via Staggered Column Transition, Exited via X / Esc) */}
       {paywallState.isOpen && (
-        <React.Suspense fallback={<div className="fixed inset-0 z-[9960] bg-[#100D0B]" />}>
+        <React.Suspense fallback={<div className="fixed inset-0 z-[9960] bg-[var(--app)]" />}>
           <PaywallScreen
             onClose={handleClosePaywall}
             initialTier={paywallState.targetTier}

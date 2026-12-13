@@ -708,7 +708,9 @@ export const V7PaywallHeroArtwork: React.FC<V7PaywallHeroArtworkProps> = React.m
 
     return (
       <div
-        className={`relative w-full overflow-hidden select-none rounded-[20px] border border-white/10 ${className}`}
+        data-sq="panel"
+        data-sq-border="solid"
+        className={`relative w-full overflow-hidden select-none rounded-[var(--r-table,20px)] [--sq-stroke:var(--sq-stroke-card)] ${className}`}
         style={{ backgroundColor: V7_DARK_GROUND }}
         aria-hidden="true"
       >
@@ -851,7 +853,9 @@ export const V7PlanTierEmblem: React.FC<V7PlanTierEmblemProps> = React.memo(
         viewBox="0 0 48 48"
         shapeRendering="geometricPrecision"
         aria-hidden="true"
-        className={`w-11 h-11 shrink-0 rounded-[12px] border border-white/10 ${className}`}
+        data-sq="tile"
+        data-sq-border="solid"
+        className={`w-11 h-11 shrink-0 rounded-[var(--r-tile,12px)] [--sq-stroke:var(--sq-stroke-ctl)] ${className}`}
         style={{ backgroundColor: V7_DARK_GROUND }}
       >
         <defs>

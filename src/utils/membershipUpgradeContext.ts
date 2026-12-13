@@ -54,6 +54,7 @@ export interface TierSpecDescriptor {
   maxUsers: number;
   websitePerBranch: boolean;
   customWebsite: boolean;
+  crossBranchReports: boolean;
   sampleVoucher: string;
   audienceTag: Record<SupportedLanguage, string>;
   tagLine: Record<SupportedLanguage, string>;
@@ -125,6 +126,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     maxUsers: 3,
     websitePerBranch: true,
     customWebsite: false,
+    crossBranchReports: false,
     sampleVoucher: 'ATR-ESSENTIAL-LIFE-A1B2-C3D4',
     audienceTag: {
       en: 'Single branch · Solo & starter teams',
@@ -171,6 +173,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     maxUsers: 8,
     websitePerBranch: true,
     customWebsite: false,
+    crossBranchReports: true,
     sampleVoucher: 'ATR-GROWTH-LIFE-E5F6-G7H8',
     audienceTag: {
       en: 'Most chosen · Expanding multi-branch',
@@ -216,6 +219,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     maxUsers: 20,
     websitePerBranch: true,
     customWebsite: false,
+    crossBranchReports: true,
     sampleVoucher: 'ATR-BUSINESS-LIFE-9988-7766',
     audienceTag: {
       en: 'Multi-company & regional operators',
@@ -261,6 +265,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     maxUsers: 50,
     websitePerBranch: true,
     customWebsite: true,
+    crossBranchReports: true,
     sampleVoucher: 'ATR-SCALE-YR-5544-3322',
     audienceTag: {
       en: 'Enterprise networks + Custom Website',
@@ -907,4 +912,336 @@ export function evaluateAppOpenUpgradeTrigger(
   }
   return { action: 'open', reason: 'app_open' };
 }
+
+export interface LicensingSupportContact {
+  whatsappDigits: string | null;
+  phoneHref: string | null;
+  phoneDisplay: string | null;
+  email: string | null;
+}
+
+export interface PaywallMatrixRow {
+  key: string;
+  label: Record<SupportedLanguage, string>;
+  values: Record<PaidTierKey, string>;
+  highlightScale?: boolean;
+}
+
+export interface PaywallFaqItem {
+  id: string;
+  question: Record<SupportedLanguage, string>;
+  answer: Record<SupportedLanguage, string>;
+}
+
+function readEnvValue(key: string): string {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+    if (env && typeof env[key] === 'string') return env[key]!.trim();
+  } catch {
+    // Ignore in non-Vite runtimes
+  }
+  if (typeof process !== 'undefined' && process.env && typeof process.env[key] === 'string') {
+    return process.env[key]!.trim();
+  }
+  return '';
+}
+
+function parsePositiveIntEnv(key: string, fallback: number): number {
+  const raw = readEnvValue(key);
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export const LICENSING_CONFIG = {
+  defaultCurrency: (readEnvValue('VITE_ATRIUM_BILLING_CURRENCY') || 'DZD').toUpperCase(),
+  monthsPerYear: 12,
+  refundGuaranteeDays: parsePositiveIntEnv('VITE_ATRIUM_REFUND_GUARANTEE_DAYS', 14),
+  voucherFormatPattern: 'ATR-[ESSENTIAL|GROWTH|BUSINESS|SCALE]-[MO|YR|LIFE]-XXXX-XXXX',
+  paymentRailsSummary: {
+    en: 'CCP · BaridiMob · Bank · Cash',
+    fr: 'CCP · BaridiMob · Virement · Espèces',
+    ar: 'CCP / بريدي موب / تحويل بنكي',
+  } satisfies Record<SupportedLanguage, string>,
+  acceptedRailsDetails: {
+    en: 'Accepted rails: CCP / SFP 01, BaridiMob, bank transfer (BNA/BEA/CPA), or cash.',
+    fr: 'Règlement accepté : CCP / SFP 01, BaridiMob, virement (BNA/BEA/CPA) ou espèces.',
+    ar: 'الدفع عبر CCP / SFP 01، بريدي موب، تحويل بنكي (BNA/BEA/CPA) أو نقداً.',
+  } satisfies Record<SupportedLanguage, string>,
+};
+
+export function getLicensingSupportContact(): LicensingSupportContact {
+  const rawWhatsapp = readEnvValue('VITE_ATRIUM_SUPPORT_WHATSAPP').replace(/\D/g, '');
+  const rawPhone = readEnvValue('VITE_ATRIUM_SUPPORT_PHONE');
+  const rawEmail = readEnvValue('VITE_ATRIUM_SUPPORT_EMAIL');
+  const normalizedPhoneDigits = rawPhone.replace(/[^\d+]/g, '');
+
+  return {
+    whatsappDigits: rawWhatsapp || null,
+    phoneHref: normalizedPhoneDigits ? `tel:${normalizedPhoneDigits}` : null,
+    phoneDisplay: rawPhone || null,
+    email: rawEmail || null,
+  };
+}
+
+export function formatLicensingAmount(
+  value: number,
+  language: SupportedLanguage,
+  currency: string = LICENSING_CONFIG.defaultCurrency
+): string {
+  const formatted = value.toLocaleString('en-US');
+  const upperCurrency = (currency || LICENSING_CONFIG.defaultCurrency).toUpperCase();
+  if (language === 'ar' && upperCurrency === 'DZD') {
+    return `${formatted} دج`;
+  }
+  return `${formatted} ${upperCurrency}`;
+}
+
+export interface TierCycleSavingsMetrics {
+  annualFullAnchor: number;
+  annualSavings: number;
+  annualFreeMonths: number;
+  annualPaidMonths: number;
+  annualDiscountPercent: number;
+  lifetimeMonthsMultiplier: number | null;
+}
+
+export function getTierCycleSavings(tierKey: PaidTierKey): TierCycleSavingsMetrics {
+  const spec = TIER_CATALOG_SPECS[tierKey];
+  const annualFullAnchor = spec.monthlyDzd * LICENSING_CONFIG.monthsPerYear;
+  const annualSavings = Math.max(0, annualFullAnchor - spec.yearlyDzd);
+  const annualFreeMonths =
+    spec.monthlyDzd > 0 ? Math.max(0, Math.round(annualSavings / spec.monthlyDzd)) : 0;
+  const annualPaidMonths = Math.max(1, LICENSING_CONFIG.monthsPerYear - annualFreeMonths);
+  const annualDiscountPercent =
+    annualFullAnchor > 0 ? Math.round((annualSavings / annualFullAnchor) * 100) : 0;
+  const lifetimeMonthsMultiplier =
+    spec.lifetimeDzd !== null && spec.monthlyDzd > 0
+      ? Math.round(spec.lifetimeDzd / spec.monthlyDzd)
+      : null;
+
+  return {
+    annualFullAnchor,
+    annualSavings,
+    annualFreeMonths,
+    annualPaidMonths,
+    annualDiscountPercent,
+    lifetimeMonthsMultiplier,
+  };
+}
+
+export function getCycleSampleVoucherCode(
+  tierKey: PaidTierKey,
+  cycle: BillingCycleKey
+): string {
+  const spec = TIER_CATALOG_SPECS[tierKey];
+  const effectiveCycle: BillingCycleKey =
+    spec.lifetimeDzd === null && cycle === 'lifetime' ? 'yearly' : cycle;
+  const cycleTag =
+    effectiveCycle === 'monthly' ? 'MO' : effectiveCycle === 'yearly' ? 'YR' : 'LIFE';
+  return spec.sampleVoucher.replace(/-(MO|YR|LIFE)-/, `-${cycleTag}-`);
+}
+
+function buildTierRecord<T>(mapper: (tierKey: PaidTierKey) => T): Record<PaidTierKey, T> {
+  return {
+    essential: mapper('essential'),
+    growth: mapper('growth'),
+    business: mapper('business'),
+    scale: mapper('scale'),
+  };
+}
+
+export function buildPaywallComparisonMatrix(
+  language: SupportedLanguage,
+  currency: string = LICENSING_CONFIG.defaultCurrency
+): PaywallMatrixRow[] {
+  const refSavings = getTierCycleSavings('growth');
+  const freeMonths = refSavings.annualFreeMonths;
+
+  return [
+    {
+      key: 'monthly',
+      label: { en: 'Monthly billing', fr: 'Tarif mensuel', ar: 'الاشتراك الشهري' },
+      values: buildTierRecord((tierKey) =>
+        formatLicensingAmount(TIER_CATALOG_SPECS[tierKey].monthlyDzd, language, currency)
+      ),
+    },
+    {
+      key: 'yearly',
+      label: {
+        en: `Yearly (${freeMonths} months free)`,
+        fr: `Tarif annuel (${freeMonths} mois offerts)`,
+        ar: freeMonths === 2 ? 'السنوي (شهران مجاناً)' : `السنوي (${freeMonths} أشهر مجاناً)`,
+      },
+      values: buildTierRecord((tierKey) =>
+        formatLicensingAmount(TIER_CATALOG_SPECS[tierKey].yearlyDzd, language, currency)
+      ),
+    },
+    {
+      key: 'lifetime',
+      label: {
+        en: 'Lifetime (capped)',
+        fr: 'Perpétuel (plafonné)',
+        ar: 'مدى الحياة (محدود السقف)',
+      },
+      values: buildTierRecord((tierKey) => {
+        const lifetimePrice = TIER_CATALOG_SPECS[tierKey].lifetimeDzd;
+        if (lifetimePrice === null) {
+          return language === 'ar'
+            ? 'غير متاح'
+            : language === 'fr'
+            ? 'Non proposé'
+            : 'Not offered';
+        }
+        return formatLicensingAmount(lifetimePrice, language, currency);
+      }),
+    },
+    {
+      key: 'businesses',
+      label: { en: 'Businesses', fr: 'Commerces', ar: 'المنشآت (الشركات)' },
+      values: buildTierRecord((tierKey) => String(TIER_CATALOG_SPECS[tierKey].maxBusinesses)),
+    },
+    {
+      key: 'branches',
+      label: { en: 'Branches (total)', fr: 'Succursales (total)', ar: 'الفروع (الإجمالي)' },
+      values: buildTierRecord((tierKey) => String(TIER_CATALOG_SPECS[tierKey].maxBranches)),
+    },
+    {
+      key: 'users',
+      label: { en: 'Users', fr: 'Utilisateurs', ar: 'المستخدمون' },
+      values: buildTierRecord((tierKey) => String(TIER_CATALOG_SPECS[tierKey].maxUsers)),
+    },
+    {
+      key: 'branch_websites',
+      label: {
+        en: 'Website for every branch',
+        fr: 'Site web pour chaque succursale',
+        ar: 'موقع ويب لكل فرع',
+      },
+      values: buildTierRecord((tierKey) => {
+        const spec = TIER_CATALOG_SPECS[tierKey];
+        if (!spec.websitePerBranch) return '—';
+        const count = spec.maxBranches;
+        if (count === 1) {
+          return language === 'ar' ? 'موقع 1' : language === 'fr' ? '1 site' : '1 site';
+        }
+        return language === 'ar'
+          ? `حتى ${count} مواقع`
+          : language === 'fr'
+          ? `Jusqu’à ${count} sites`
+          : `Up to ${count} sites`;
+      }),
+    },
+    {
+      key: 'custom_website',
+      label: {
+        en: 'Custom website',
+        fr: 'Site web sur mesure',
+        ar: 'موقع ويب مخصّص',
+      },
+      highlightScale: true,
+      values: buildTierRecord((tierKey) => {
+        const spec = TIER_CATALOG_SPECS[tierKey];
+        if (!spec.customWebsite) return '—';
+        return language === 'ar'
+          ? 'مشمول (Scale فقط)'
+          : language === 'fr'
+          ? 'Inclus (Scale uniquement)'
+          : 'Included (Scale only)';
+      }),
+    },
+    {
+      key: 'cross_branch_bi',
+      label: {
+        en: 'Consolidated multi-branch BI',
+        fr: 'Rapports BI multi-succursales',
+        ar: 'تقارير ذكاء الأعمال الموحدة',
+      },
+      values: buildTierRecord((tierKey) => {
+        if (!TIER_CATALOG_SPECS[tierKey].crossBranchReports) return '—';
+        return language === 'ar' ? 'مشمول' : language === 'fr' ? 'Inclus' : 'Included';
+      }),
+    },
+  ];
+}
+
+export function buildPaywallFaqs(
+  currency: string = LICENSING_CONFIG.defaultCurrency
+): PaywallFaqItem[] {
+  const refundDays = LICENSING_CONFIG.refundGuaranteeDays;
+  const lifetimeTierKey =
+    PAID_TIER_ORDER.find((key) => TIER_CATALOG_SPECS[key].lifetimeDzd !== null) ?? 'essential';
+  const lifetimeMult = getTierCycleSavings(lifetimeTierKey).lifetimeMonthsMultiplier ?? 0;
+  const scaleSpec = TIER_CATALOG_SPECS.scale;
+  const upperCurrency = (currency || LICENSING_CONFIG.defaultCurrency).toUpperCase();
+
+  return [
+    {
+      id: 'refund',
+      question: {
+        en: 'How do refunds work if Atrium does not fit my workflow?',
+        fr: 'Comment fonctionne le remboursement si Atrium ne convient pas à mon activité ?',
+        ar: 'كيف يعمل الاسترداد المالي إذا لم يناسب نظام أتريوم طريقة عملي؟',
+      },
+      answer: {
+        en: `Every Yearly and Lifetime license is backed by a ${refundDays}-day no-hassle ${upperCurrency} refund guarantee. Monthly plans can be stopped before the next renewal with zero penalty.`,
+        fr: `Chaque licence Annuelle et Perpétuelle bénéficie d’une garantie de remboursement intégral de ${refundDays} jours en ${upperCurrency}. Les formules Mensuelles s’arrêtent à tout moment sans pénalité.`,
+        ar: `كل رخصة سنوية أو مدى الحياة مشمولة بضمان استرداد كامل خلال ${refundDays} يوماً بعملة ${upperCurrency}، ويمكن إيقاف الاشتراك الشهري في أي وقت دون رسوم.`,
+      },
+    },
+    {
+      id: 'payment',
+      question: {
+        en: `Can I pay locally in ${upperCurrency} without an international bank card?`,
+        fr: `Puis-je régler en ${upperCurrency} sans carte bancaire internationale ?`,
+        ar: 'هل يمكنني الدفع محلياً بالدينار دون بطاقة دولية؟',
+      },
+      answer: {
+        en: 'Yes. We accept BaridiMob, CCP / SFP 01, Algerian bank transfers (BNA, BEA, CPA, BDL), and agency cash. Once confirmed, your 20-character key activates instantly.',
+        fr: 'Oui : BaridiMob, CCP / SFP 01, virement bancaire algérien (BNA, BEA, CPA, BDL) et espèces. Dès validation, votre clé de licence à 20 caractères est activée immédiatement.',
+        ar: 'نعم، نقبل بريدي موب، CCP / SFP 01، التحويل البنكي الوطني (BNA/BEA/CPA) والدفع نقداً؛ وبمجرد التأكيد يُفعّل مفتاح الترخيص فوراً.',
+      },
+    },
+    {
+      id: 'data',
+      question: {
+        en: 'What happens to my records and customer data if I cancel?',
+        fr: 'Que deviennent mes données et mes fichiers clients si j’arrête ?',
+        ar: 'ماذا يحدث لبياناتي وسجلات العملاء إذا أوقفت الاشتراك؟',
+      },
+      answer: {
+        en: 'Your records always belong to you. You can export full JSON & CSV backups anytime, and your local workspace stays readable—nothing is ever deleted or held hostage.',
+        fr: 'Vos données vous appartiennent toujours. Vous pouvez exporter une sauvegarde complète JSON/CSV à tout moment et votre historique reste consultable sans blocage.',
+        ar: 'بياناتك ملك لك دائماً؛ يمكنك تصدير نسخة احتياطية كاملة بصيغة JSON وCSV في أي لحظة وتبقى سجلاتك قابلة للقراءة دون احتجاز.',
+      },
+    },
+    {
+      id: 'upgrade',
+      question: {
+        en: `Can I upgrade from ${TIER_CATALOG_SPECS.essential.name} or ${TIER_CATALOG_SPECS.growth.name} later without losing money?`,
+        fr: `Puis-je évoluer d’${TIER_CATALOG_SPECS.essential.name} vers ${TIER_CATALOG_SPECS.growth.name} ou ${TIER_CATALOG_SPECS.business.name} sans perdre mon paiement ?`,
+        ar: `هل يمكنني الترقية من ${TIER_CATALOG_SPECS.essential.name} أو ${TIER_CATALOG_SPECS.growth.name} لاحقاً دون خسارة ما دفعته؟`,
+      },
+      answer: {
+        en: 'Yes. Upgrading is instant and preserves 100% of your branches, stock, and team history—your unused balance or Lifetime credit is deducted directly from the new tier.',
+        fr: 'Oui. L’évolution est instantanée tout en conservant 100 % de vos succursales et données, et la valeur restante de votre formule est déduite du nouveau palier.',
+        ar: 'نعم، الترقية فورية وتحفظ كامل فروعك وبياناتك، كما يُخصم الرصيد المتبقي أو قيمة الرخصة الدائمة مباشرة من الباقة الأعلى.',
+      },
+    },
+    {
+      id: 'scale_vs_lifetime',
+      question: {
+        en: `Why is Lifetime capped, and why is ${scaleSpec.name} Monthly / Yearly only?`,
+        fr: `Pourquoi l’offre Perpétuelle est-elle plafonnée et ${scaleSpec.name} uniquement Mensuelle / Annuelle ?`,
+        ar: `لماذا باقة مدى الحياة محدودة السقف ولماذا باقة ${scaleSpec.name} شهرية أو سنوية فقط؟`,
+      },
+      answer: {
+        en: `Lifetime (${lifetimeMult}× monthly) locks ${TIER_CATALOG_SPECS.essential.name}, ${TIER_CATALOG_SPECS.growth.name}, or ${TIER_CATALOG_SPECS.business.name} quotas with zero recurring cost. ${scaleSpec.name} includes a bespoke Custom Website, up to ${scaleSpec.maxBranches} branches, ${scaleSpec.maxUsers} users, and dedicated SLA hosting.`,
+        fr: `L’offre Perpétuelle (${lifetimeMult}× mensuel) fige vos quotas ${TIER_CATALOG_SPECS.essential.name}, ${TIER_CATALOG_SPECS.growth.name} ou ${TIER_CATALOG_SPECS.business.name} sans facture récurrente. ${scaleSpec.name} inclut un site web sur mesure, ${scaleSpec.maxBranches} succursales, ${scaleSpec.maxUsers} utilisateurs et un SLA dédié.`,
+        ar: `باقة مدى الحياة (${lifetimeMult} ضعف الشهري) تثبّت حصص ${TIER_CATALOG_SPECS.essential.name} و${TIER_CATALOG_SPECS.growth.name} و${TIER_CATALOG_SPECS.business.name} دون فواتير متكررة، بينما توفر ${scaleSpec.name} موقعاً مصمماً خصيصاً، ${scaleSpec.maxBranches} فرعاً، ${scaleSpec.maxUsers} مستخدماً ودعماً ذا أولوية.`,
+      },
+    },
+  ];
+}
+
 

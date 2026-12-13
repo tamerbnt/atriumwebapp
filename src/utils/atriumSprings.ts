@@ -567,10 +567,12 @@ export class SegmentedBlobController implements SpringBody {
 
   setIndex(idx: number, animate: boolean) {
     if (animate && idx === this.index) return;
-    const advancing = idx > this.index;
+    const prevX = this.geo[this.index]?.[0] ?? this.index;
+    const nextX = this.geo[idx]?.[0] ?? idx;
+    const movingRight = nextX > prevX;
     if (animate) {
-      this.R.k = advancing ? 420 : 200;
-      this.L.k = advancing ? 200 : 420;
+      this.R.k = movingRight ? 420 : 200;
+      this.L.k = movingRight ? 200 : 420;
     }
     this.index = idx;
     if (animate) {

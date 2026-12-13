@@ -260,7 +260,11 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        const dir = e.key === 'ArrowRight' ? 1 : -1;
+        const rtl =
+          rootRef.current && typeof getComputedStyle === 'function'
+            ? getComputedStyle(rootRef.current).direction === 'rtl'
+            : false;
+        const dir = e.key === 'ArrowRight' ? (rtl ? -1 : 1) : (rtl ? 1 : -1);
         const total = options.length;
         let next = selectedIndex + dir;
         while (next >= 0 && next < total && options[next].disabled) {
@@ -311,6 +315,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
               aria-checked={isChecked}
               aria-label={opt['aria-label'] || (typeof opt.label === 'string' ? opt.label : undefined)}
               title={tooltipText}
+              data-seg-value={val}
               disabled={opt.disabled}
               className={[
                 classes.option,
