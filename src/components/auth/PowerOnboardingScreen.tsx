@@ -45,7 +45,13 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { shallowEqualObjects, useAtriumActions, useAtriumSelector } from '../../services/store';
+import {
+  selectCurrentBusinessFromState,
+  shallowEqualObjects,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../services/store';
+import { preloadDashboardDestination } from '../screens/lazyScreens';
 import { BusinessCategory, BusinessSize, OnboardingParams } from '../../types/index';
 import { validateVoucherCode } from '../../utils/rules';
 import {
@@ -81,19 +87,31 @@ import { LiquidButton } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { isPhase2_5Enabled } from '../../config/featureFlags';
 
+export interface DashboardTransitionHint {
+  targetScreen?: string;
+  targetCategory?: BusinessCategory;
+}
+
 interface PowerOnboardingScreenProps {
   onComplete: () => void;
   onSkipToDashboard: () => void;
   onSwitchAccount?: () => void;
-  onRequestDashboardTransition?: (commitEnterDashboard: () => void) => void;
+  onRequestDashboardTransition?: (
+    commitEnterDashboard: () => void,
+    hint?: DashboardTransitionHint
+  ) => void;
 }
 
-export type SubscriptionPlanTier = 'free' | 'starter' | 'pro' | 'enterprise';
+export type SubscriptionPlanTier = 'free' | 'essential' | 'growth' | 'business' | 'scale';
+export type OnboardingBillingCycle = 'monthly' | 'yearly' | 'lifetime';
 
 export interface PlanMeta {
   tier: SubscriptionPlanTier;
-  tierRank: 0 | 1 | 2 | 3;
+  tierRank: 0 | 1 | 2 | 3 | 4;
   name: string;
+  monthlyDzd: number;
+  yearlyDzd: number;
+  lifetimeDzd: number | null;
   badgeFr: string;
   badgeAr: string;
   badgeEn: string;
@@ -114,70 +132,102 @@ export const SUBSCRIPTION_PLANS: PlanMeta[] = [
     tier: 'free',
     tierRank: 0,
     name: 'Free Web',
-    badgeFr: 'Gratuit à vie',
-    badgeAr: 'مجاني دائماً',
-    badgeEn: 'Free Forever',
+    monthlyDzd: 0,
+    yearlyDzd: 0,
+    lifetimeDzd: 0,
+    badgeFr: 'Gratuit · Web',
+    badgeAr: 'مجاني · الويب',
+    badgeEn: 'Free · Web',
     priceFr: '0 DZD',
     priceAr: '0 د.ج',
     priceEn: '0 DZD',
-    descFr: '1 Établissement • 1 Caisse • 5 Staff',
-    descAr: '1 مؤسسة • 1 نقطة بيع • 5 موظفين',
-    descEn: '1 Entity • 1 Terminal • 5 Staff',
-    featuresFr: ['1 Établissement & 1 Caisse', '5 Collaborateurs inclus', 'Moteur de vente & Encaissements', 'Bordereaux postaux CCP SFP 01'],
-    featuresAr: ['1 مؤسسة و1 نقطة بيع', '5 مستخدمين مشمولين', 'محطة مبيعات وتحصيل سريع', 'حوالات بريدية CCP SFP 01'],
-    featuresEn: ['1 Entity & 1 Terminal', '5 Team members included', 'Sales engine & settlements', 'CCP SFP 01 postal slips'],
+    descFr: '1 Entreprise · 1 Succursale · 3 Utilisateurs',
+    descAr: '1 منشأة · 1 فرع · 3 مستخدمين',
+    descEn: '1 Business · 1 Branch · 3 Users',
+    featuresFr: ['1 Entreprise & 1 Succursale', '3 Utilisateurs inclus', 'Moteur de vente & CCP SFP 01', 'Sans site web dédié'],
+    featuresAr: ['1 منشأة وفرع واحد', '3 مستخدمين مشمولين', 'محطة مبيعات وCCP SFP 01', 'بدون موقع إلكتروني'],
+    featuresEn: ['1 Business & 1 Branch', '3 Users included', 'Sales engine & CCP SFP 01 slips', 'No branch website'],
   },
   {
-    tier: 'starter',
+    tier: 'essential',
     tierRank: 1,
-    name: 'Starter',
-    badgeFr: 'Essai 14j • Starter',
-    badgeAr: 'تجربة 14 يوم • بداية',
-    badgeEn: '14d Trial • Starter',
-    priceFr: '19 000 DZD',
-    priceAr: '19,000 د.ج',
-    priceEn: '19,000 DZD',
-    descFr: '1 Entreprise • 2 Branches • 10 Staff',
-    descAr: '1 مؤسسة • 2 فروع • 10 موظفين',
-    descEn: '1 Business • 2 Branches • 10 Staff',
-    featuresFr: ['1 Entreprise • 2 Branches', '10 Collaborateurs inclus', 'Facturation B2B & Timbre Fiscal', 'Inventaire & alertes de seuil'],
-    featuresAr: ['1 شركة • 2 فروع تشغيلية', '10 موظفين مشمولين', 'الفواتير والدمغة الجبائية', 'تتبع المخزون وتنبيهات النفاذ'],
-    featuresEn: ['1 Business • 2 Branches', '10 Team members included', 'B2B invoicing & Stamp duty', 'Stock alerts & inventory log'],
+    name: 'Essential',
+    monthlyDzd: 4900,
+    yearlyDzd: 49000,
+    lifetimeDzd: 147000,
+    badgeFr: '1 Succursale · Essai 14j',
+    badgeAr: 'فرع واحد · تجربة 14 يوم',
+    badgeEn: '1 Branch · 14d Trial',
+    priceFr: '4 900 DZD',
+    priceAr: '4,900 د.ج',
+    priceEn: '4,900 DZD',
+    descFr: '1 Entreprise · 1 Succursale · 3 Utilisateurs',
+    descAr: '1 منشأة · 1 فرع · 3 مستخدمين',
+    descEn: '1 Business · 1 Branch · 3 Users',
+    featuresFr: ['1 Entreprise • 1 Succursale • 3 Users', 'Site web dédié pour votre succursale', 'Bureau hors-ligne & DGI Timbre', 'Inventaire & alertes de seuil'],
+    featuresAr: ['1 منشأة • 1 فرع • 3 مستخدمين', 'موقع إلكتروني لفرعك', 'نسخة سطح مكتب دون إنترنت ودمغة جبائية', 'مراقبة المخزون والتنبيهات'],
+    featuresEn: ['1 Business • 1 Branch • 3 Users', 'Dedicated branch website included', 'Offline Desktop & DGI Stamp duty', 'Stock alerts & inventory log'],
   },
   {
-    tier: 'pro',
+    tier: 'growth',
     tierRank: 2,
-    name: 'Pro',
+    name: 'Growth',
+    monthlyDzd: 9900,
+    yearlyDzd: 99000,
+    lifetimeDzd: 297000,
     isRecommended: true,
-    badgeFr: 'Recommandé • Essai 14j',
-    badgeAr: 'الأكثر طلباً • تجربة 14 يوم',
-    badgeEn: 'Popular • 14d Trial',
-    priceFr: '49 000 DZD',
-    priceAr: '49,000 د.ج',
-    priceEn: '49,000 DZD',
-    descFr: '3 Sociétés • 5 Branches • Staff illimité',
-    descAr: '3 مؤسسات • 5 فروع • موظفين غير محدود',
-    descEn: '3 Businesses • 5 Branches • Unlimited Staff',
-    featuresFr: ['3 Sociétés • 5 Branches', 'Collaborateurs illimités', 'Multi-dépôts & transferts inter-sites', 'Rapports en temps réel'],
-    featuresAr: ['3 مؤسسات • 5 فروع', 'موظفون غير محدودين', 'مستودعات وتحويلات بين الفروع', 'لوحة قيادة وتحليل فوري'],
-    featuresEn: ['3 Businesses • 5 Branches', 'Unlimited team members', 'Multi-depots & inter-branch sync', 'Real-time reports'],
+    badgeFr: 'Recommandé · Essai 14j',
+    badgeAr: 'الأكثر اختياراً · تجربة 14 يوم',
+    badgeEn: 'Recommended · 14d Trial',
+    priceFr: '9 900 DZD',
+    priceAr: '9,900 د.ج',
+    priceEn: '9,900 DZD',
+    descFr: '1 Entreprise · 3 Succursales · 8 Utilisateurs',
+    descAr: '1 منشأة · 3 فروع · 8 مستخدمين',
+    descEn: '1 Business · 3 Branches · 8 Users',
+    featuresFr: ['1 Entreprise • 3 Succursales • 8 Users', 'Site web pour chaque succursale (3)', 'Rapports BI consolidés multi-sites', 'Synchronisation stock & caisses'],
+    featuresAr: ['1 منشأة • 3 فروع • 8 مستخدمين', 'موقع إلكتروني لكل فرع (حتى 3)', 'تقارير BI موحدة بين الفروع', 'مزامنة المخزون ونقاط البيع'],
+    featuresEn: ['1 Business • 3 Branches • 8 Users', 'Website for every branch (up to 3)', 'Consolidated cross-branch BI reports', 'Multi-branch stock & register sync'],
   },
   {
-    tier: 'enterprise',
+    tier: 'business',
     tierRank: 3,
-    name: 'Enterprise',
-    badgeFr: 'Essai 14j • Grand Réseau',
-    badgeAr: 'تجربة 14 يوم • كبرى',
-    badgeEn: '14d Trial • Multi-Sites',
-    priceFr: '99 000 DZD',
-    priceAr: '99,000 د.ج',
-    priceEn: '99,000 DZD',
-    descFr: 'Sociétés illimitées • Multi-dépôts • VIP',
-    descAr: 'مؤسسات غير محدودة • مستودعات متعددة',
-    descEn: 'Unlimited Businesses • Multi-depots • VIP',
-    featuresFr: ['Sociétés & Branches illimitées', 'Journal d’audit complet', 'Export fiscal CNAS & TVA', 'Support prioritaire VIP & SLA'],
-    featuresAr: ['مؤسسات وفروع غير محدودة', 'سجل تدقيق ومطابقة شامل', 'تصدير جبائي وقانوني كامل', 'دعم فني VIP مخصص وسريع'],
-    featuresEn: ['Unlimited Businesses & Branches', 'Full audit log', 'Full CNAS & TVA fiscal exports', 'Dedicated VIP SLA support'],
+    name: 'Business',
+    monthlyDzd: 19900,
+    yearlyDzd: 199000,
+    lifetimeDzd: 597000,
+    badgeFr: 'Multi-enseignes · Essai 14j',
+    badgeAr: 'متعدد المنشآت · تجربة 14 يوم',
+    badgeEn: 'Multi-Entity · 14d Trial',
+    priceFr: '19 900 DZD',
+    priceAr: '19,900 د.ج',
+    priceEn: '19,900 DZD',
+    descFr: '3 Entreprises · 10 Succursales · 20 Utilisateurs',
+    descAr: '3 منشآت · 10 فروع · 20 مستخدماً',
+    descEn: '3 Businesses · 10 Branches · 20 Users',
+    featuresFr: ['3 Entreprises • 10 Succursales • 20 Users', 'Site web pour chaque succursale (10)', 'Base clients partagée inter-sites', 'Export fiscal CNAS & TVA complet'],
+    featuresAr: ['3 منشآت • 10 فروع • 20 مستخدماً', 'موقع إلكتروني لكل فرع (حتى 10)', 'قاعدة عملاء مشتركة عبر الفروع', 'تصدير جبائي CNAS وTVA كامل'],
+    featuresEn: ['3 Businesses • 10 Branches • 20 Users', 'Website for every branch (up to 10)', 'Shared multi-branch client network', 'Full CNAS & TVA fiscal exports'],
+  },
+  {
+    tier: 'scale',
+    tierRank: 4,
+    name: 'Scale',
+    monthlyDzd: 39900,
+    yearlyDzd: 399000,
+    lifetimeDzd: null,
+    badgeFr: 'Réseau + Site sur mesure',
+    badgeAr: 'شبكات + موقع مخصّص',
+    badgeEn: 'Network + Custom Site',
+    priceFr: '39 900 DZD',
+    priceAr: '39,900 د.ج',
+    priceEn: '39,900 DZD',
+    descFr: '10 Entreprises · 30 Succursales · 50 Utilisateurs',
+    descAr: '10 منشآت · 30 فرعاً · 50 مستخدماً',
+    descEn: '10 Businesses · 30 Branches · 50 Users',
+    featuresFr: ['10 Entreprises • 30 Succursales • 50 Users', 'Site web sur mesure + sites succursales', 'Mensuel ou Annuel uniquement', 'Support prioritaire VIP & piste d’audit'],
+    featuresAr: ['10 منشآت • 30 فرعاً • 50 مستخدماً', 'موقع إلكتروني مخصّص + مواقع الفروع', 'اشتراك شهري أو سنوي فقط', 'دعم VIP وسجل تدقيق شامل'],
+    featuresEn: ['10 Businesses • 30 Branches • 50 Users', 'Custom Website included + branch sites', 'Monthly or Yearly only (No Lifetime)', 'Dedicated VIP SLA & audit log'],
   },
 ];
 
@@ -222,11 +272,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   onRequestDashboardTransition,
 }) => {
   const { completeOnboarding, logout } = useAtriumActions();
-  const { language, isAuthenticated, currentUser } = useAtriumSelector(
+  const { language, isAuthenticated, currentUser, currentBusinessCategory, currentActiveScreen } = useAtriumSelector(
     (s) => ({
       language: s.language,
       isAuthenticated: s.isAuthenticated,
       currentUser: s.currentUser,
+      currentBusinessCategory: selectCurrentBusinessFromState(s)?.category || 'membership_session',
+      currentActiveScreen: s.activeScreen || 'home',
     }),
     shallowEqualObjects
   );
@@ -310,7 +362,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     isCurtainLockedRef.current = true;
 
     const direction: 'forward' | 'reverse' = targetStep >= 1 ? 'forward' : 'reverse';
-    const columnCount = window.innerWidth < 768 ? 5 : 7;
+    const columnCount = window.innerWidth < 768 ? 5 : 6;
     const id = ++curtainIdRef.current;
 
     setCurtainState({ id, direction, columnCount });
@@ -443,6 +495,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [branchAddress, setBranchAddress] = useState('14 Boulevard Didouche Mourad, Alger');
   const [wilayaCode, setWilayaCode] = useState('16');
   const [selectedPlanTier, setSelectedPlanTier] = useState<SubscriptionPlanTier | null>(null);
+  const [selectedBillingCycle, setSelectedBillingCycle] = useState<OnboardingBillingCycle>('yearly');
   const [voucherCode, setVoucherCode] = useState('');
   const [showLicenseModal, setShowLicenseModal] = useState(false);
   const [testVoucherCopied, setTestVoucherCopied] = useState(false);
@@ -612,6 +665,18 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const activeCategory = manualCategoryOverride || derivedCategory;
   const activeCategoryMeta = CATEGORY_METADATA[activeCategory];
 
+  useEffect(() => {
+    if (currentStep >= 8) {
+      void preloadDashboardDestination('home', activeCategory);
+    }
+  }, [currentStep, activeCategory]);
+
+  useEffect(() => {
+    if (isAuthenticated && currentUser) {
+      void preloadDashboardDestination(currentActiveScreen, currentBusinessCategory);
+    }
+  }, [isAuthenticated, currentUser, currentActiveScreen, currentBusinessCategory]);
+
   // Voucher validation
   const voucherValidation = useMemo(() => {
     if (!voucherCode.trim()) return null;
@@ -655,6 +720,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       wilayaCode,
       voucherCode: isVoucherValid ? voucherCode.trim() : undefined,
       planTier: effectivePlanTier,
+      billingCycle: selectedBillingCycle,
       isTrial,
       onboardingContext: {
         primaryFrustration: primaryFrustration ?? undefined,
@@ -681,7 +747,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
     if (onRequestDashboardTransition) {
       setIsLaunchingToDashboard(true);
-      onRequestDashboardTransition(commitEnterDashboard);
+      void preloadDashboardDestination('home', activeCategory);
+      onRequestDashboardTransition(commitEnterDashboard, {
+        targetScreen: 'home',
+        targetCategory: activeCategory,
+      });
     } else {
       commitEnterDashboard();
     }
@@ -783,137 +853,303 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     },
   ];
 
+  const formatPlanCyclePrice = (plan: PlanMeta, cycle: OnboardingBillingCycle): string => {
+    if (plan.tier === 'free') return isAr ? '0 د.ج' : '0 DZD';
+    if (cycle === 'lifetime' && plan.lifetimeDzd === null) {
+      return isAr ? 'غير متاح مدى الحياة' : isFr ? 'Non offert à vie' : 'Not offered';
+    }
+    const amt =
+      cycle === 'monthly'
+        ? plan.monthlyDzd
+        : cycle === 'yearly'
+        ? plan.yearlyDzd
+        : plan.lifetimeDzd ?? plan.yearlyDzd;
+    const formatted = amt.toLocaleString('en-US');
+    return isAr ? `${formatted} د.ج` : `${formatted} DZD`;
+  };
+
   // Helper Renderer: Standalone SaaS Plan Tier Cards (Viewport-Adaptive)
   const renderPlanCards = (isWide: boolean) => {
     const visibleFeatureCount = isTightHeight || (viewportHeight < 690 && !isWide) ? 2 : isWide ? 4 : 3;
+    const paidPlans = SUBSCRIPTION_PLANS.filter((p) => p.tier !== 'free');
+    const freePlan = SUBSCRIPTION_PLANS[0];
+    const isFreeSelected = selectedPlanTier === 'free';
+
     return (
-      <div
-        className={`grid ${
-          isWide
-            ? 'grid-cols-2 lg:grid-cols-4 gap-x-[var(--ob-grid-gap)] gap-y-[clamp(10px,1.5dvh,14px)]'
-            : 'grid-cols-2 gap-x-[var(--ob-grid-gap)] gap-y-[clamp(10px,1.5dvh,14px)]'
-        } w-full pt-[10px]`}
-      >
-        {SUBSCRIPTION_PLANS.map((plan) => {
-          const isSelected = selectedPlanTier === plan.tier;
-          const badge = isAr ? plan.badgeAr : isFr ? plan.badgeFr : plan.badgeEn;
-          const price = isAr ? plan.priceAr : isFr ? plan.priceFr : plan.priceEn;
-          const features = isAr ? plan.featuresAr : isFr ? plan.featuresFr : plan.featuresEn;
+      <div className="flex flex-col gap-[clamp(8px,1.2dvh,12px)] w-full">
+        {/* Billing Cycle Segmented Control */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label={isAr ? 'دورة الفوترة' : isFr ? 'Cycle de facturation' : 'Billing cycle'}
+            className="inline-flex items-center gap-1 p-1 rounded-[12px] bg-white/[0.04] border border-white/10"
+          >
+            {(
+              [
+                {
+                  id: 'monthly' as const,
+                  label: isAr ? 'شهري' : isFr ? 'Mensuel' : 'Monthly',
+                },
+                {
+                  id: 'yearly' as const,
+                  label: isAr ? 'سنوي (شهران مجاناً)' : isFr ? 'Annuel (2 mois offerts)' : 'Yearly (2 mo free)',
+                },
+                {
+                  id: 'lifetime' as const,
+                  label: isAr ? 'مدى الحياة (محدود)' : isFr ? 'À vie (Plafonné)' : 'Lifetime (Capped)',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = selectedBillingCycle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setSelectedBillingCycle(opt.id);
+                    if (opt.id === 'lifetime' && selectedPlanTier === 'scale') {
+                      setSelectedPlanTier('business');
+                    }
+                  }}
+                  className={`h-[30px] px-3 rounded-[9px] t-cap font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)] shadow-xs'
+                      : 'text-[var(--text-dark-2,#A99E92)] hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
 
-          return (
-            <div
-              key={plan.tier}
-              onClick={() => {
-                setSelectedPlanTier(plan.tier);
-                setPaidVoucherError(null);
-              }}
-              className="relative flex flex-col min-w-0 cursor-pointer group transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99]"
-            >
-              {/* Recommended Ribbon rendered outside data-sq="card" clip-path so it is never sliced */}
-              {plan.isRecommended && (
-                <div className="absolute -top-[10px] inset-x-0 z-20 flex justify-center pointer-events-none">
-                  <span className="inline-flex items-center h-[20px] px-[var(--pill-px,10px)] t-small font-semibold rounded-full bg-[var(--pri)] text-[var(--on-pri)] shadow-md">
-                    {badge}
-                  </span>
-                </div>
-              )}
+          <span className="t-cap text-[var(--text-dark-2,#A99E92)] hidden sm:inline">
+            {selectedBillingCycle === 'yearly'
+              ? isAr
+                ? 'وفر شهرين مقارنة بالدفع الشهري'
+                : isFr
+                ? 'Économisez 2 mois sur l’année complète'
+                : 'Save 2 full months vs monthly billing'
+              : selectedBillingCycle === 'lifetime'
+              ? isAr
+                ? 'ترخيص دائم بحدود الباقة (Scale شهري/سنوي فقط)'
+                : isFr
+                ? 'Licence perpétuelle plafonnée (Scale mensuel/annuel uniquement)'
+                : 'Capped perpetual license · Scale is Monthly/Yearly only'
+              : isAr
+              ? 'فوترة شهرية مرنة بالدينار الجزائري'
+              : isFr
+              ? 'Facturation mensuelle flexible en DZD'
+              : 'Flexible monthly billing in DZD'}
+          </span>
+        </div>
 
+        <div
+          className={`grid ${
+            isWide
+              ? 'grid-cols-2 lg:grid-cols-4 gap-x-[var(--ob-grid-gap)] gap-y-[clamp(10px,1.5dvh,14px)]'
+              : 'grid-cols-2 gap-x-[var(--ob-grid-gap)] gap-y-[clamp(10px,1.5dvh,14px)]'
+          } w-full pt-[6px]`}
+        >
+          {paidPlans.map((plan) => {
+            const isLifetimeUnavailable = selectedBillingCycle === 'lifetime' && plan.lifetimeDzd === null;
+            const isSelected = selectedPlanTier === plan.tier && !isLifetimeUnavailable;
+            const badge = isAr ? plan.badgeAr : isFr ? plan.badgeFr : plan.badgeEn;
+            const priceText = formatPlanCyclePrice(plan, selectedBillingCycle);
+            const features = isAr ? plan.featuresAr : isFr ? plan.featuresFr : plan.featuresEn;
+            const cycleSuffix =
+              selectedBillingCycle === 'monthly'
+                ? isAr
+                  ? '/ شهر'
+                  : isFr
+                  ? '/ mois'
+                  : '/ mo'
+                : selectedBillingCycle === 'yearly'
+                ? isAr
+                  ? '/ سنة'
+                  : isFr
+                  ? '/ an'
+                  : '/ yr'
+                : isAr
+                ? 'مدى الحياة'
+                : isFr
+                ? 'à vie'
+                : 'lifetime';
+
+            return (
               <div
-                data-sq="card"
-                data-sq-border="solid"
-                data-sq-stroke-w={isSelected ? '1.5' : '1'}
-                className={`flex-1 flex flex-col justify-between gap-[clamp(4px,0.8dvh,8px)] p-[var(--ob-card-pad)] ${
-                  plan.isRecommended ? 'pt-[calc(var(--ob-card-pad)+4px)]' : ''
-                } rounded-[var(--r-card,16px)] transition-colors duration-200 text-start ${
-                  isSelected
-                    ? 'bg-[var(--brand-on-dark)]/12 [--sq-stroke:var(--pri)]'
-                    : 'bg-white/[0.035] [--sq-stroke:rgba(255,255,255,0.1)] hover:[--sq-stroke:rgba(255,255,255,0.22)] hover:bg-white/[0.06]'
+                key={plan.tier}
+                onClick={() => {
+                  if (isLifetimeUnavailable) {
+                    setSelectedBillingCycle('yearly');
+                  }
+                  setSelectedPlanTier(plan.tier);
+                  setPaidVoucherError(null);
+                }}
+                className={`relative flex flex-col min-w-0 cursor-pointer group transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] ${
+                  isLifetimeUnavailable ? 'opacity-75' : ''
                 }`}
               >
-                <div className="flex flex-col gap-[clamp(4px,0.7dvh,8px)] min-w-0">
-                {/* Header row */}
-                <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-                  <span
-                    className={`t-small font-semibold truncate ${
-                      isSelected ? 'text-[var(--brand-on-dark)]' : 'text-[var(--text-dark-2)]'
-                    }`}
-                  >
-                    {plan.isRecommended ? (isAr ? 'الأكثر اختياراً' : isFr ? 'Plus populaire' : 'Most popular') : badge}
-                  </span>
-                  <div
-                    className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center transition-colors shrink-0 ${
-                      isSelected ? 'bg-[var(--brand-fill,#C9461F)]' : 'bg-white/15'
-                    }`}
-                  >
-                    {isSelected && <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]"><Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>}
+                {plan.isRecommended && (
+                  <div className="absolute -top-[10px] inset-x-0 z-20 flex justify-center pointer-events-none">
+                    <span className="inline-flex items-center h-[20px] px-[var(--pill-px,10px)] t-small font-semibold rounded-full bg-[var(--pri)] text-[var(--on-pri)] shadow-md">
+                      {badge}
+                    </span>
                   </div>
-                </div>
+                )}
 
-                {/* Plan Name & Pricing */}
-                <div className="flex flex-col gap-[2px] min-w-0">
-                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                    <h3 className="t-card font-medium text-white">{plan.name}</h3>
-                    <div className="flex items-baseline gap-[4px]">
-                      <span className="t-label sm:t-unit font-semibold text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
-                        {price}
+                <div
+                  data-sq="card"
+                  data-sq-border="solid"
+                  data-sq-stroke-w={isSelected ? '1.5' : '1'}
+                  className={`flex-1 flex flex-col justify-between gap-[clamp(4px,0.8dvh,8px)] p-[var(--ob-card-pad)] ${
+                    plan.isRecommended ? 'pt-[calc(var(--ob-card-pad)+4px)]' : ''
+                  } rounded-[var(--r-card,16px)] transition-colors duration-200 text-start ${
+                    isSelected
+                      ? 'bg-[var(--brand-on-dark)]/12 [--sq-stroke:var(--pri)]'
+                      : 'bg-white/[0.035] [--sq-stroke:rgba(255,255,255,0.1)] hover:[--sq-stroke:rgba(255,255,255,0.22)] hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <div className="flex flex-col gap-[clamp(4px,0.7dvh,8px)] min-w-0">
+                    <div className="flex items-center justify-between gap-[var(--s2,8px)]">
+                      <span
+                        className={`t-small font-semibold truncate ${
+                          isSelected ? 'text-[var(--brand-on-dark)]' : 'text-[var(--text-dark-2)]'
+                        }`}
+                      >
+                        {plan.isRecommended
+                          ? isAr
+                            ? 'الأكثر اختياراً'
+                            : isFr
+                            ? 'Recommandé'
+                            : 'Recommended'
+                          : badge}
                       </span>
+                      <div
+                        className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                          isSelected ? 'bg-[var(--brand-fill,#C9461F)]' : 'bg-white/15'
+                        }`}
+                      >
+                        {isSelected && (
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]">
+                            <Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-[2px] min-w-0">
+                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                        <h3 className="t-card font-medium text-white">{plan.name}</h3>
+                        <div className="flex items-baseline gap-[4px]">
+                          <span className="t-label sm:t-unit font-semibold text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                            {priceText}
+                          </span>
+                          {!isTightHeight && !isLifetimeUnavailable && (
+                            <span className="t-cap text-[var(--text-dark-2,#A99E92)] hidden sm:inline">
+                              {cycleSuffix}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                       {!isTightHeight && (
-                        <span className="t-cap text-[var(--text-dark-2,#A99E92)] hidden sm:inline">
-                          {isAr ? '• مدى الحياة' : isFr ? '• à vie' : '• lifetime'}
-                        </span>
+                        <p className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-1 tabular-nums">
+                          {isAr ? plan.descAr : isFr ? plan.descFr : plan.descEn}
+                        </p>
                       )}
                     </div>
+
+                    <div className="flex flex-col gap-[clamp(2px,0.45dvh,4px)] pt-[clamp(4px,0.7dvh,8px)] border-t border-white/10">
+                      {features.slice(0, visibleFeatureCount).map((feat, fIdx) => (
+                        <div key={fIdx} className="flex items-center gap-[var(--s2,8px)] t-cap text-white/80 min-w-0">
+                          <span
+                            className={`inline-flex items-center justify-center shrink-0 ${
+                              isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[var(--ok-fg)]'
+                            }`}
+                          >
+                            <CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />
+                          </span>
+                          <span className="truncate">{feat}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
+
                   {!isTightHeight && (
-                    <p className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-1">
-                      {isAr ? plan.descAr : isFr ? plan.descFr : plan.descEn}
-                    </p>
+                    <div className="pt-[2px]">
+                      <span
+                        data-sq="ctl-sm"
+                        data-sq-border="none"
+                        className={`w-full h-[clamp(26px,3.6dvh,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] t-btn flex items-center justify-center transition-colors ${
+                          isSelected
+                            ? 'bg-[var(--brand-fill,#C9461F)] text-white font-semibold'
+                            : 'bg-white/5 group-hover:bg-white/10 text-[#F0DACF]'
+                        }`}
+                      >
+                        {isLifetimeUnavailable
+                          ? isAr
+                            ? 'التبديل للسنوي'
+                            : isFr
+                            ? 'Passer en Annuel'
+                            : 'Switch to Yearly'
+                          : isSelected
+                          ? isAr
+                            ? 'الخطة المحددة'
+                            : isFr
+                            ? 'Formule sélectionnée'
+                            : 'Selected Plan'
+                          : isAr
+                          ? 'اختيار'
+                          : isFr
+                          ? 'Choisir ce plan'
+                          : 'Select tier'}
+                      </span>
+                    </div>
                   )}
                 </div>
-
-                {/* Feature Checklist */}
-                <div className="flex flex-col gap-[clamp(2px,0.45dvh,4px)] pt-[clamp(4px,0.7dvh,8px)] border-t border-white/10">
-                  {features.slice(0, visibleFeatureCount).map((feat, fIdx) => (
-                    <div key={fIdx} className="flex items-center gap-[var(--s2,8px)] t-cap text-white/80 min-w-0">
-                      <span className={`inline-flex items-center justify-center shrink-0 ${isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[var(--ok-fg)]'}`}>
-                        <CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />
-                      </span>
-                      <span className="truncate">{feat}</span>
-                    </div>
-                  ))}
-                </div>
               </div>
+            );
+          })}
+        </div>
 
-              {/* Plan Activation Status (hidden on very tight heights so cards stay crisp) */}
-              {!isTightHeight && (
-                <div className="pt-[2px]">
-                  <span
-                    data-sq="ctl-sm"
-                    data-sq-border="none"
-                    className={`w-full h-[clamp(26px,3.6dvh,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] t-btn flex items-center justify-center transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--brand-fill,#C9461F)] text-white font-semibold'
-                        : 'bg-white/5 group-hover:bg-white/10 text-[#F0DACF]'
-                    }`}
-                  >
-                    {isSelected
-                      ? isAr
-                        ? 'الخطة المحددة'
-                        : isFr
-                        ? 'Formule sélectionnée'
-                        : 'Selected Plan'
-                      : isAr
-                      ? 'اختيار'
-                      : isFr
-                      ? 'Choisir ce plan'
-                      : 'Select tier'}
-                  </span>
-                </div>
-              )}
-              </div>
-            </div>
-          );
-        })}
+        {/* Free Web starter bar */}
+        <button
+          type="button"
+          data-sq="ctl"
+          data-sq-border="solid"
+          onClick={() => {
+            setSelectedPlanTier('free');
+            setPaidVoucherError(null);
+          }}
+          className={`w-full px-[var(--s3,12px)] py-[clamp(6px,0.8dvh,9px)] rounded-[var(--r-ctl,12px)] flex flex-wrap items-center justify-between gap-2 text-start transition-colors cursor-pointer ${
+            isFreeSelected
+              ? 'bg-emerald-500/15 [--sq-stroke:rgba(16,185,129,0.55)] text-white'
+              : 'bg-white/[0.025] [--sq-stroke:rgba(255,255,255,0.09)] hover:bg-white/[0.05] text-[var(--text-dark-2,#A99E92)]'
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-white">{freePlan.name}</span>
+            <span className="t-cap truncate">
+              · {isAr ? freePlan.descAr : isFr ? freePlan.descFr : freePlan.descEn}
+            </span>
+          </span>
+          <span className="t-cap font-semibold text-emerald-300 tabular-nums shrink-0">
+            0 DZD ·{' '}
+            {isFreeSelected
+              ? isAr
+                ? 'محددة'
+                : isFr
+                ? 'Sélectionnée'
+                : 'Selected'
+              : isAr
+              ? 'البدء مجاناً'
+              : isFr
+              ? 'Démarrer gratuitement'
+              : 'Start free'}
+          </span>
+        </button>
       </div>
     );
   };
@@ -1120,7 +1356,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             };
             if (onRequestDashboardTransition) {
               setIsLaunchingToDashboard(true);
-              onRequestDashboardTransition(skipAction);
+              void preloadDashboardDestination(currentActiveScreen, currentBusinessCategory);
+              onRequestDashboardTransition(skipAction, {
+                targetScreen: currentActiveScreen,
+                targetCategory: currentBusinessCategory,
+              });
             } else {
               skipAction();
             }
@@ -1206,6 +1446,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       ribPitch={14}
       blur={3}
       dir={isAr ? 'rtl' : 'ltr'}
+      isLaunching={isLaunchingToDashboard}
       className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
       {/* Main Responsive Workstation Canvas */}
@@ -1221,19 +1462,23 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 curtainState
                   ? isReducedMotion
                     ? { opacity: 0 }
-                    : { opacity: 0.72, y: -24 }
+                    : { opacity: 0.72, y: -24, scale: 0.99 }
                   : false
               }
               animate={
-                isLaunchingToDashboard || curtainState?.direction === 'forward'
-                  ? { opacity: 0.45, y: -24 }
-                  : { opacity: 1, y: 0 }
+                isLaunchingToDashboard
+                  ? isReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0.08, y: -38, scale: 0.975 }
+                  : curtainState?.direction === 'forward'
+                  ? { opacity: 0.28, y: -28, scale: 0.985 }
+                  : { opacity: 1, y: 0, scale: 1 }
               }
               transition={
                 isReducedMotion
                   ? { duration: 0.12 }
                   : isLaunchingToDashboard || curtainState?.direction === 'forward'
-                  ? { duration: 0.34, ease: [0.32, 0, 0.2, 1] }
+                  ? { duration: 0.48, ease: [0.76, 0, 0.24, 1] }
                   : { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
               }
               style={{ willChange: 'transform, opacity' }}
@@ -1385,20 +1630,22 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               initial={
                 isReducedMotion
                   ? { opacity: 0 }
-                  : { opacity: 0.72, y: stageDirection >= 0 ? 24 : -24 }
+                  : { opacity: 0.72, y: stageDirection >= 0 ? 24 : -24, scale: 0.99 }
               }
               animate={
                 isLaunchingToDashboard
-                  ? { opacity: 0.45, y: -24 }
+                  ? isReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0.08, y: -38, scale: 0.975 }
                   : curtainState?.direction === 'reverse'
-                  ? { opacity: 0.45, y: 24 }
-                  : { opacity: 1, y: 0 }
+                  ? { opacity: 0.28, y: 28, scale: 0.985 }
+                  : { opacity: 1, y: 0, scale: 1 }
               }
               transition={
                 isReducedMotion
                   ? { duration: 0.12 }
                   : isLaunchingToDashboard || curtainState?.direction === 'reverse'
-                  ? { duration: 0.34, ease: [0.32, 0, 0.2, 1] }
+                  ? { duration: 0.48, ease: [0.76, 0, 0.24, 1] }
                   : { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
               }
               style={{ willChange: 'transform, opacity' }}
@@ -2491,28 +2738,56 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
             <div className="min-h-0 flex-1 overflow-y-auto p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)]">
               {/* Selected Plan Recap Banner */}
-              <div
-                data-sq="card"
-                data-sq-border="solid"
-                className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.06] [--sq-stroke:var(--hero-line)] flex items-center justify-between gap-[var(--s3,12px)]"
-              >
-                <div className="flex flex-col gap-[var(--s1,4px)]">
-                  <span className="t-small text-[var(--brand-on-dark)]">
-                    {isAr ? 'الخطة المطلوبة' : isFr ? 'Formule sélectionnée' : 'Selected tier'}
-                  </span>
-                  <div className="t-card font-medium text-[var(--hero-t)]">
-                    {SUBSCRIPTION_PLANS.find((p) => p.tier === (selectedPlanTier ?? 'starter'))?.name}
+              {(() => {
+                const modalTier =
+                  selectedPlanTier && selectedPlanTier !== 'free' ? selectedPlanTier : 'growth';
+                const modalPlan =
+                  SUBSCRIPTION_PLANS.find((p) => p.tier === modalTier) || SUBSCRIPTION_PLANS[2];
+                const modalCycle: OnboardingBillingCycle =
+                  selectedBillingCycle === 'lifetime' && modalPlan.lifetimeDzd === null
+                    ? 'yearly'
+                    : selectedBillingCycle;
+                return (
+                  <div
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-white/[0.06] [--sq-stroke:var(--hero-line)] flex items-center justify-between gap-[var(--s3,12px)]"
+                  >
+                    <div className="flex flex-col gap-[var(--s1,4px)]">
+                      <span className="t-small text-[var(--brand-on-dark)]">
+                        {isAr ? 'الخطة المطلوبة' : isFr ? 'Formule sélectionnée' : 'Selected tier'}
+                      </span>
+                      <div className="t-card font-medium text-[var(--hero-t)]">
+                        {modalPlan.name}
+                      </div>
+                    </div>
+                    <div className="text-end flex flex-col gap-[var(--s1,4px)]">
+                      <div className="t-unit text-[var(--brand-on-dark)] tabular-nums">
+                        {formatPlanCyclePrice(modalPlan, modalCycle)}
+                      </div>
+                      <div className="t-cap text-[var(--hero-m)]">
+                        {modalCycle === 'monthly'
+                          ? isAr
+                            ? 'اشتراك شهري'
+                            : isFr
+                            ? 'Abonnement mensuel'
+                            : 'Monthly billing'
+                          : modalCycle === 'yearly'
+                          ? isAr
+                            ? 'اشتراك سنوي (شهران مجاناً)'
+                            : isFr
+                            ? 'Annuel (2 mois offerts)'
+                            : 'Yearly (2 months free)'
+                          : isAr
+                          ? 'ترخيص دائم (محدود)'
+                          : isFr
+                          ? 'Licence à vie plafonnée'
+                          : 'Lifetime (capped)'}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="text-end flex flex-col gap-[var(--s1,4px)]">
-                  <div className="t-unit text-[var(--brand-on-dark)] tabular-nums">
-                    {SUBSCRIPTION_PLANS.find((p) => p.tier === (selectedPlanTier ?? 'starter'))?.[isAr ? 'priceAr' : isFr ? 'priceFr' : 'priceEn']}
-                  </div>
-                  <div className="t-cap text-[var(--hero-m)]">
-                    {isAr ? 'دفعة واحدة لمدى الحياة' : isFr ? 'Paiement unique à vie' : 'One-time payment'}
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Contact & Settlement Channels */}
               <div className="flex flex-col gap-[var(--s3,12px)] t-body">
@@ -2537,7 +2812,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 <div className="flex flex-col sm:flex-row gap-[var(--s2,8px)]">
                   <a
                     href={`https://wa.me/213550123456?text=${encodeURIComponent(
-                      `Bonjour, je souhaite acquérir la licence Atrium OS ${(selectedPlanTier ?? 'starter').toUpperCase()} pour mon établissement "${workspaceName}".`
+                      `Bonjour, je souhaite obtenir une clé de licence Atrium OS ${(selectedPlanTier && selectedPlanTier !== 'free' ? selectedPlanTier : 'growth').toUpperCase()} (${selectedBillingCycle.toUpperCase()}) pour "${workspaceName}".`
                     )}`}
                     target="_blank"
                     rel="noreferrer"

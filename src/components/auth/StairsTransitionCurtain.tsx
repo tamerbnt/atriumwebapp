@@ -1,90 +1,77 @@
 import React from 'react';
-import { motion } from 'motion/react';
+
+export type StairsTransitionPhase = 'single' | 'enter' | 'exit';
 
 export interface StairsTransitionCurtainProps {
   direction: 'forward' | 'reverse';
   columnCount: number;
   isAr: boolean;
+  phase?: StairsTransitionPhase;
 }
 
-const COLUMN_DURATION_SEC = 0.78;
-const STAGGER_SPREAD_SEC = 0.14;
+const COLUMN_DURATION_SEC = 1.18;
+const EXIT_COLUMN_DURATION_SEC = 0.58;
+const STAGGER_SPREAD_SEC = 0.2;
 
 /**
  * Exact midpoint (ms) when all columns simultaneously occupy the opaque
- * [+2%, -2%] sweet spot of the 112dvh columns while still in continuous motion.
+ * covered state while entering, ready for the behind-the-scenes screen swap.
  */
-export const STAIRS_SWAP_DELAY_MS = 435;
+export const STAIRS_SWAP_DELAY_MS = 670;
 
 /**
- * Total lifecycle (ms) until the final column rockets clear past -106%.
+ * Total lifecycle (ms) for single-pass mode until the final column clears offscreen.
  */
 export const STAIRS_TOTAL_DURATION_MS = Math.round(
   (COLUMN_DURATION_SEC + STAGGER_SPREAD_SEC) * 1000 + 30
+);
+
+/**
+ * Total lifecycle (ms) for the exit phase of two-phase mount-aware mode.
+ */
+export const STAIRS_EXIT_DURATION_MS = Math.round(
+  (EXIT_COLUMN_DURATION_SEC + STAGGER_SPREAD_SEC) * 1000 + 30
 );
 
 function getWaveDelaySec(index: number, count: number, isAr: boolean): number {
   if (count <= 1) return 0;
   const orderedIdx = isAr ? count - 1 - index : index;
   const normalized = orderedIdx / (count - 1);
-  return Number((STAGGER_SPREAD_SEC * Math.pow(normalized, 0.88)).toFixed(4));
+  return Number((STAGGER_SPREAD_SEC * normalized).toFixed(4));
 }
-
-const KEYFRAME_TIMES = [0, 0.36, 0.56, 1] as const;
-const SEGMENT_EASES = [
-  [0.65, 0, 0.72, 0.92] as const, // Smooth entry gliding gently into center drift
-  'linear' as const,              // Zero-freeze continuous drift across opaque zone
-  [0.32, 0.08, 0.75, 0.55] as const, // Accelerating momentum off top edge (zero bunching)
-];
 
 export const StairsTransitionCurtain: React.FC<StairsTransitionCurtainProps> = ({
   direction,
   columnCount,
   isAr,
+  phase = 'single',
 }) => {
-  const isForward = direction === 'forward';
-  const keyframesY = isForward
-    ? ['106%', '2.5%', '-2.5%', '-106%']
-    : ['-106%', '-2.5%', '2.5%', '106%'];
-
   return (
     <div
       className="stairs-curtain-root"
       aria-hidden="true"
       data-direction={direction}
+      data-phase={phase}
     >
       {/* Synchronized warm obsidian-mahogany scrim behind columns */}
-      <motion.div
-        className="stairs-curtain-scrim"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 1, 1, 0] }}
-        transition={{
-          duration: COLUMN_DURATION_SEC + STAGGER_SPREAD_SEC,
-          times: [0, 0.28, 0.58, 0.96],
-          ease: 'easeInOut',
-        }}
-      />
+      <div className="stairs-curtain-scrim" />
 
-      {/* Continuous single-pass vertical monoliths (7 desktop / 5 mobile) */}
+      {/* GPU-composited vertical monoliths (6 desktop / 5 mobile) with seam-sealed fill & mist crests */}
       <div className="stairs-curtain-grid">
         {Array.from({ length: columnCount }, (_, idx) => {
-          const delay = getWaveDelaySec(idx, columnCount, isAr);
+          const delaySec = getWaveDelaySec(idx, columnCount, isAr);
 
           return (
-            <motion.div
+            <div
               key={idx}
               className="stairs-curtain-col"
               data-direction={direction}
-              initial={{ y: keyframesY[0] }}
-              animate={{ y: keyframesY }}
-              transition={{
-                duration: COLUMN_DURATION_SEC,
-                delay,
-                times: [...KEYFRAME_TIMES],
-                ease: SEGMENT_EASES,
-              }}
-              style={{ willChange: 'transform' }}
-            />
+              style={{ '--stairs-delay': `${delaySec}s` } as React.CSSProperties}
+            >
+              <div className="stairs-curtain-col-fill" />
+              <div className="stairs-curtain-crest stairs-curtain-crest--top" />
+              <div className="stairs-curtain-crest stairs-curtain-crest--bottom" />
+            </div>
           );
         })}
       </div>

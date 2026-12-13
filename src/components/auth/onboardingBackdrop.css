@@ -306,6 +306,56 @@
   background-size: 6px 6px;
 }
 
+/* Layer 5: Launch Tint Veil (Zero idle GPU cost; compositor-only fade during curtain entry) */
+.onboarding-layer-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background-color: var(--ob-base);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.48s cubic-bezier(0.76, 0, 0.24, 1);
+  will-change: opacity;
+}
+
+.onboarding-layer-mesh,
+.onboarding-layer-ribs {
+  transition: transform 0.52s cubic-bezier(0.76, 0, 0.24, 1);
+  transform-origin: center;
+}
+
+.onboarding-backdrop[data-launching="true"] .onboarding-layer-mesh,
+.onboarding-backdrop[data-launching="true"] .onboarding-layer-ribs {
+  transform: scale(1.045);
+}
+
+.onboarding-backdrop[data-launching="true"] .onboarding-layer-veil {
+  opacity: 0.56;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-layer-mesh,
+  .onboarding-layer-ribs,
+  .onboarding-layer-veil {
+    transition: none;
+  }
+  .onboarding-backdrop[data-launching="true"] .onboarding-layer-mesh,
+  .onboarding-backdrop[data-launching="true"] .onboarding-layer-ribs {
+    transform: none;
+  }
+}
+
+html[data-atr-motion="off"] .onboarding-layer-mesh,
+html[data-atr-motion="off"] .onboarding-layer-ribs,
+html[data-atr-motion="off"] .onboarding-layer-veil {
+  transition: none;
+}
+
+html[data-atr-motion="off"] .onboarding-backdrop[data-launching="true"] .onboarding-layer-mesh,
+html[data-atr-motion="off"] .onboarding-backdrop[data-launching="true"] .onboarding-layer-ribs {
+  transform: none;
+}
+
 /* Foreground Content Canvas */
 .onboarding-backdrop-content {
   position: relative;

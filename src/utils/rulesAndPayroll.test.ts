@@ -45,6 +45,31 @@ test('voucher validator rejects invalid or corrupted voucher codes', () => {
 
   const invalid3 = validateVoucherCode('');
   assert.equal(invalid3.isValid, false);
+
+  const invalidScaleLife = validateVoucherCode('ATR-SCALE-LIFE-5544-3322');
+  assert.equal(invalidScaleLife.isValid, false);
+});
+
+test('voucher validator approves canonical Essential, Growth, Business, and Scale codes with billing cycles', () => {
+  const essMo = validateVoucherCode('ATR-ESSENTIAL-MO-A1B2-C3D4');
+  assert.equal(essMo.isValid, true);
+  assert.equal(essMo.tierRank, 1);
+  assert.equal(essMo.billingCycle, 'monthly');
+
+  const growthYr = validateVoucherCode('ATR-GROWTH-YR-E5F6-G7H8');
+  assert.equal(growthYr.isValid, true);
+  assert.equal(growthYr.tierRank, 2);
+  assert.equal(growthYr.billingCycle, 'yearly');
+
+  const bizLife = validateVoucherCode('ATR-BUSINESS-LIFE-9988-7766');
+  assert.equal(bizLife.isValid, true);
+  assert.equal(bizLife.tierRank, 3);
+  assert.equal(bizLife.billingCycle, 'lifetime');
+
+  const scaleYr = validateVoucherCode('ATR-SCALE-YR-5544-3322');
+  assert.equal(scaleYr.isValid, true);
+  assert.equal(scaleYr.tierRank, 4);
+  assert.equal(scaleYr.billingCycle, 'yearly');
 });
 
 test('checkQuota correctly evaluates capacity and percentage', () => {

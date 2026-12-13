@@ -44,6 +44,7 @@ export class Loop {
   private last = 0;
   private seen = 0;
   private slow = 0;
+  private governorPaused = false;
   /** frames rendered since creation, for diagnostics and tests */
   frames = 0;
 
@@ -86,8 +87,21 @@ export class Loop {
     b.onSleep?.();
   }
 
+  setGovernorPaused(paused: boolean): void {
+    if (paused) {
+      this.governorPaused = true;
+      this.seen = 0;
+      this.slow = 0;
+      return;
+    }
+    this.governorPaused = false;
+    this.last = 0;
+    this.seen = 0;
+    this.slow = 0;
+  }
+
   private govern(dt: number): void {
-    if (dt > GAP) return;
+    if (this.governorPaused || dt > GAP) return;
     this.seen++;
     if (dt > SLOW_FRAME) this.slow++;
     if (this.seen >= WINDOW) {
@@ -146,7 +160,7 @@ export function getLoop(): Loop {
       request: (cb) =>
         typeof requestAnimationFrame === 'function'
           ? requestAnimationFrame(cb)
-          : (setTimeout(() => cb(typeof performance !== 'undefined' ? performance.now() : Date.now()), 16) as unknown as number),
+          : Number(setTimeout(() => cb(typeof performance !== 'undefined' ? performance.now() : Date.now()), 16)),
       cancel: (h) => {
         if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(h);
         else clearTimeout(h);
@@ -160,3 +174,21 @@ export const wake = (b: Body): void => getLoop().wake(b);
 export const unschedule = (b: Body): void => {
   if (singleton) singleton.remove(b);
 };
+
+let governorPauseDepth = 0;
+
+export function setMotionGovernorPaused(paused: boolean): void {
+  if (paused) {
+    governorPauseDepth++;
+    if (governorPauseDepth === 1) {
+      getLoop().setGovernorPaused(true);
+    }
+    return;
+  }
+  if (governorPauseDepth > 0) {
+    governorPauseDepth--;
+  }
+  if (governorPauseDepth === 0 && singleton) {
+    singleton.setGovernorPaused(false);
+  }
+}

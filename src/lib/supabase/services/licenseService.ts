@@ -227,14 +227,12 @@ export const licenseService = {
     const client = getSupabaseClient();
     if (!client) return null;
 
-    const rpcCaller = client as unknown as {
-      rpc: (
-        fn: string,
-        args: Record<string, unknown>
-      ) => Promise<{ data: unknown; error: { message: string } | null }>;
-    };
+    const rpcFn = client.rpc.bind(client) as (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-    const { data, error } = await rpcCaller.rpc('check_account_license_entitlement', {
+    const { data, error } = await rpcFn('check_account_license_entitlement', {
       p_account_id: accountId,
       p_resource: resource,
       p_current_count: Math.max(0, Math.floor(currentCount)),

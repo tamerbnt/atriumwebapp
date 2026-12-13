@@ -31,16 +31,20 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
 
   const sampleVouchers = [
     {
-      label: language === 'ar' ? 'باقة المبتدئ مدى الحياة' : language === 'fr' ? 'Starter Perpétuel' : 'Starter Lifetime',
-      code: 'ATR-STARTER-LIFE-A1B2-C3D4',
+      label: language === 'ar' ? 'باقة Essential مدى الحياة' : language === 'fr' ? 'Essential Perpétuel' : 'Essential Lifetime',
+      code: 'ATR-ESSENTIAL-LIFE-A1B2-C3D4',
     },
     {
-      label: language === 'ar' ? 'باقة المحترف مدى الحياة (موصى به)' : language === 'fr' ? 'Pro Perpétuel (Recommandé)' : 'Pro Lifetime (Recommended)',
-      code: 'ATR-PRO-LIFE-E5F6-G7H8',
+      label: language === 'ar' ? 'باقة Growth مدى الحياة (موصى به)' : language === 'fr' ? 'Growth Perpétuel (Recommandé)' : 'Growth Lifetime (Recommended)',
+      code: 'ATR-GROWTH-LIFE-E5F6-G7H8',
     },
     {
-      label: language === 'ar' ? 'باقة المؤسسات غير المحدودة' : language === 'fr' ? 'Enterprise Illimité' : 'Enterprise Perpetual',
-      code: 'ATR-ENTERPRISE-LIFE-9988-7766',
+      label: language === 'ar' ? 'باقة Business مدى الحياة' : language === 'fr' ? 'Business Perpétuel' : 'Business Lifetime',
+      code: 'ATR-BUSINESS-LIFE-9988-7766',
+    },
+    {
+      label: language === 'ar' ? 'باقة Scale السنوية (+ موقع مخصّص)' : language === 'fr' ? 'Scale Annuel (+ Site sur mesure)' : 'Scale Yearly (+ Custom Website)',
+      code: 'ATR-SCALE-YR-5544-3322',
     },
   ];
 
@@ -87,9 +91,27 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
                 {subscription.plan.name} {language === 'ar' ? `الرتبة #${subscription.plan.tierRank}` : language === 'fr' ? `Niveau #${subscription.plan.tierRank}` : `Tier Rank #${subscription.plan.tierRank}`}
               </div>
               <span className="t-cap font-semibold text-[var(--brand-text)]">
-                {subscription.isLifetime
+                {subscription.plan.tierRank === 0 || subscription.plan.isFreeTier
+                  ? language === 'ar'
+                    ? 'نسخة الويب المجانية'
+                    : language === 'fr'
+                    ? 'WEB GRATUIT'
+                    : 'FREE WEB'
+                  : subscription.status === 'trial'
+                  ? t('settings_trial_badge', language)
+                  : subscription.isLifetime || subscription.billingCycle === 'lifetime'
                   ? t('settings_lifetime_badge', language)
-                  : t('settings_trial_badge', language)}
+                  : subscription.billingCycle === 'yearly'
+                  ? language === 'ar'
+                    ? 'سنوي'
+                    : language === 'fr'
+                    ? 'ANNUEL'
+                    : 'YEARLY'
+                  : language === 'ar'
+                  ? 'شهري'
+                  : language === 'fr'
+                  ? 'MENSUEL'
+                  : 'MONTHLY'}
               </span>
             </div>
             <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
@@ -112,7 +134,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               required
             />
             <span className="t-cap text-[var(--text-2)] px-[var(--s1)]">
-              Format: ATR-[STARTER|PRO|ENTERPRISE]-LIFE-XXXX-XXXX
+              Format: ATR-[ESSENTIAL|GROWTH|BUSINESS|SCALE]-[MO|YR|LIFE]-XXXX-XXXX
             </span>
           </div>
 

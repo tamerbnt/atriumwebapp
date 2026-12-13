@@ -5391,7 +5391,7 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
 .stairs-curtain-root {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 9998;
   pointer-events: none;
   overflow: hidden;
   contain: strict;
@@ -5406,6 +5406,15 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
     rgba(12, 10, 9, 0.74) 75%
   );
   will-change: opacity;
+  animation: stairs-scrim-pass 1.36s ease-in-out both;
+}
+
+.stairs-curtain-root[data-phase="enter"] .stairs-curtain-scrim {
+  animation: stairs-scrim-enter 0.44s ease-out both;
+}
+
+.stairs-curtain-root[data-phase="exit"] .stairs-curtain-scrim {
+  animation: stairs-scrim-exit 0.62s ease-in-out both;
 }
 
 .stairs-curtain-grid {
@@ -5423,13 +5432,221 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
   flex: 1 0 0%;
   position: relative;
   height: 100%;
-  margin-inline: -0.75px;
   border: 0;
   box-shadow: none;
-  background-color: #0C0A09;
-  transform: translate3d(0, 0, 0);
+  background: transparent;
+  transform: translate3d(0, 118%, 0);
+  will-change: transform;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+}
+
+.stairs-curtain-col-fill {
+  position: absolute;
+  inset: 0;
+  background-color: #0C0A09;
+  transform: scaleX(1.02);
+  transform-origin: center;
+}
+
+.stairs-curtain-crest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9rem;
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(1.02);
+  transform-origin: center;
+  will-change: opacity;
+}
+
+.stairs-curtain-crest--top {
+  top: -9rem;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(244, 81, 30, 0.24) 38%,
+    rgba(12, 10, 9, 0.78) 76%,
+    #0C0A09 100%
+  );
+}
+
+.stairs-curtain-crest--bottom {
+  bottom: -9rem;
+  background: linear-gradient(
+    to top,
+    transparent 0%,
+    rgba(244, 81, 30, 0.24) 38%,
+    rgba(12, 10, 9, 0.78) 76%,
+    #0C0A09 100%
+  );
+}
+
+.stairs-curtain-root[data-phase="single"][data-direction="forward"] .stairs-curtain-col {
+  animation: stairs-col-pass-fwd 1.18s var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="single"][data-direction="reverse"] .stairs-curtain-col {
+  transform: translate3d(0, -118%, 0);
+  animation: stairs-col-pass-rev 1.18s var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="enter"][data-direction="forward"] .stairs-curtain-col {
+  animation: stairs-col-enter-fwd 0.46s cubic-bezier(0.76, 0, 0.24, 1) var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="enter"][data-direction="reverse"] .stairs-curtain-col {
+  transform: translate3d(0, -118%, 0);
+  animation: stairs-col-enter-rev 0.46s cubic-bezier(0.76, 0, 0.24, 1) var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="exit"][data-direction="forward"] .stairs-curtain-col {
+  transform: translate3d(0, 0%, 0);
+  animation: stairs-col-exit-fwd 0.58s cubic-bezier(0.76, 0, 0.24, 1) var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="exit"][data-direction="reverse"] .stairs-curtain-col {
+  transform: translate3d(0, 0%, 0);
+  animation: stairs-col-exit-rev 0.58s cubic-bezier(0.76, 0, 0.24, 1) var(--stairs-delay, 0s) both;
+}
+
+/* Mist crest opacity envelopes */
+.stairs-curtain-root[data-phase="enter"][data-direction="forward"] .stairs-curtain-crest--top,
+.stairs-curtain-root[data-phase="enter"][data-direction="reverse"] .stairs-curtain-crest--bottom {
+  animation: stairs-crest-enter 0.46s linear var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="exit"][data-direction="forward"] .stairs-curtain-crest--bottom,
+.stairs-curtain-root[data-phase="exit"][data-direction="reverse"] .stairs-curtain-crest--top {
+  animation: stairs-crest-exit 0.58s linear var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="single"][data-direction="forward"] .stairs-curtain-crest--top,
+.stairs-curtain-root[data-phase="single"][data-direction="reverse"] .stairs-curtain-crest--bottom {
+  animation: stairs-crest-pass-lead 1.18s linear var(--stairs-delay, 0s) both;
+}
+
+.stairs-curtain-root[data-phase="single"][data-direction="forward"] .stairs-curtain-crest--bottom,
+.stairs-curtain-root[data-phase="single"][data-direction="reverse"] .stairs-curtain-crest--top {
+  animation: stairs-crest-pass-trail 1.18s linear var(--stairs-delay, 0s) both;
+}
+
+@keyframes stairs-scrim-pass {
+  0% { opacity: 0; }
+  28% { opacity: 1; }
+  62% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+
+@keyframes stairs-scrim-enter {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes stairs-scrim-exit {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes stairs-crest-enter {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  74% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes stairs-crest-exit {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes stairs-crest-pass-lead {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  24% { opacity: 1; }
+  34%, 100% { opacity: 0; }
+}
+
+@keyframes stairs-crest-pass-trail {
+  0%, 58% { opacity: 0; }
+  68% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes stairs-col-pass-fwd {
+  0% {
+    transform: translate3d(0, 118%, 0);
+    animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  30% {
+    transform: translate3d(0, 2.5%, 0);
+    animation-timing-function: linear;
+  }
+  64% {
+    transform: translate3d(0, -2.5%, 0);
+    animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  100% {
+    transform: translate3d(0, -118%, 0);
+  }
+}
+
+@keyframes stairs-col-pass-rev {
+  0% {
+    transform: translate3d(0, -118%, 0);
+    animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  30% {
+    transform: translate3d(0, -2.5%, 0);
+    animation-timing-function: linear;
+  }
+  64% {
+    transform: translate3d(0, 2.5%, 0);
+    animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  100% {
+    transform: translate3d(0, 118%, 0);
+  }
+}
+
+@keyframes stairs-col-enter-fwd {
+  0% { transform: translate3d(0, 118%, 0); }
+  100% { transform: translate3d(0, 0%, 0); }
+}
+
+@keyframes stairs-col-enter-rev {
+  0% { transform: translate3d(0, -118%, 0); }
+  100% { transform: translate3d(0, 0%, 0); }
+}
+
+@keyframes stairs-col-exit-fwd {
+  0% { transform: translate3d(0, 0%, 0); }
+  100% { transform: translate3d(0, -118%, 0); }
+}
+
+@keyframes stairs-col-exit-rev {
+  0% { transform: translate3d(0, 0%, 0); }
+  100% { transform: translate3d(0, 118%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stairs-curtain-scrim,
+  .stairs-curtain-col,
+  .stairs-curtain-crest {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+html[data-atr-motion="off"] .stairs-curtain-scrim,
+html[data-atr-motion="off"] .stairs-curtain-col,
+html[data-atr-motion="off"] .stairs-curtain-crest {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
 }
 
 @media print {

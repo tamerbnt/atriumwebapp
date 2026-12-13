@@ -1960,7 +1960,37 @@ let globalState: AppState = backfillTraceability((() => {
           branches,
           currentBusinessId,
           currentBranchId,
-          subscription: parsed.subscription?.plan ? parsed.subscription : DEFAULT_STATE.subscription,
+          subscription: (() => {
+            const rawSub = parsed.subscription?.plan ? parsed.subscription : DEFAULT_STATE.subscription;
+            const rawPlanId = rawSub.planId || rawSub.plan?.id;
+            const rankByPlanId: Record<string, number> = {
+              plan_free_web: 0,
+              plan_starter: 1,
+              plan_essential: 1,
+              plan_pro: 2,
+              plan_growth: 2,
+              plan_enterprise: 3,
+              plan_business: 3,
+              plan_scale: 4,
+            };
+            const resolvedRank =
+              rawPlanId && rawPlanId in rankByPlanId
+                ? rankByPlanId[rawPlanId]
+                : typeof rawSub.plan?.tierRank === 'number'
+                ? rawSub.plan.tierRank
+                : undefined;
+            if (resolvedRank !== undefined) {
+              const mapped = INITIAL_PLANS.find((p) => p.tierRank === resolvedRank);
+              if (mapped) {
+                return {
+                  ...rawSub,
+                  planId: mapped.id,
+                  plan: mapped,
+                };
+              }
+            }
+            return rawSub;
+          })(),
           members: mergedMembers,
           leads: Array.isArray(parsed.leads) ? parsed.leads : INITIAL_LEADS,
           products: mergedProducts,
@@ -2226,10 +2256,10 @@ let globalState: AppState = backfillTraceability((() => {
             : 'owner',
           activeManufacturingRole: (parsed.activeManufacturingRole
             ? migrateStoredOperationalRole(parsed.activeManufacturingRole, 'manufacturing_production')
-            : 'gerant') as any,
+            : 'gerant') as ManufacturingRole,
           activeContractorRole: (parsed.activeContractorRole
             ? migrateStoredOperationalRole(parsed.activeContractorRole, 'construction_contractor')
-            : 'gerant') as any,
+            : 'gerant') as ContractorRole,
           memberCheckIns: Array.isArray(parsed.memberCheckIns) ? parsed.memberCheckIns : [],
           walkInTickets: Array.isArray(parsed.walkInTickets) ? parsed.walkInTickets : [],
           salonChairStations: Array.isArray(parsed.salonChairStations) ? parsed.salonChairStations : [],
@@ -2366,6 +2396,63 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let persistIdleId: number | null = null;
 let lastPersistedSnapshot: AppState = globalState;
 let hasPendingPersist = false;
+let persistDeferDepth = 0;
+const deferredPostCurtainTasks: Array<() => void> = [];
+
+function flushDeferredPostCurtainTasks(): void {
+  while (deferredPostCurtainTasks.length > 0) {
+    const task = deferredPostCurtainTasks.shift();
+    try {
+      task?.();
+    } catch (err) {
+      console.warn('[store] Deferred post-transition task failed:', err);
+    }
+  }
+}
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+};
+
+export function setAtriumPersistDeferred(deferred: boolean): void {
+  if (deferred) {
+    persistDeferDepth++;
+    if (persistDeferDepth === 1) {
+      if (persistTimer !== null) {
+        clearTimeout(persistTimer);
+        persistTimer = null;
+      }
+      if (persistIdleId !== null && typeof window !== 'undefined') {
+        (window as IdleWindow).cancelIdleCallback?.(persistIdleId);
+        persistIdleId = null;
+      }
+    }
+    return;
+  }
+  if (persistDeferDepth > 0) {
+    persistDeferDepth--;
+  }
+  if (persistDeferDepth === 0) {
+    flushDeferredPostCurtainTasks();
+    if (hasPendingPersist) {
+      const idleWin = typeof window !== 'undefined' ? (window as IdleWindow) : undefined;
+      if (idleWin?.requestIdleCallback) {
+        if (persistIdleId === null) {
+          persistIdleId = idleWin.requestIdleCallback(
+            () => {
+              persistIdleId = null;
+              flushAtriumPersist();
+            },
+            { timeout: 1200 }
+          );
+        }
+      } else {
+        flushAtriumPersist();
+      }
+    }
+  }
+}
 
 const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'toasts',
@@ -2410,8 +2497,8 @@ export function flushAtriumPersist(): void {
     clearTimeout(persistTimer);
     persistTimer = null;
   }
-  if (persistIdleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
-    (window as any).cancelIdleCallback(persistIdleId);
+  if (persistIdleId !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(persistIdleId);
     persistIdleId = null;
   }
   const timerDrifted = timerState !== globalState.activeTimer;
@@ -2448,6 +2535,7 @@ function isOnlyToastsChanged(prev: AppState, next: AppState): boolean {
 }
 
 export function flushAllPendingLocalStorageAndVault(): void {
+  flushDeferredPostCurtainTasks();
   flushAtriumPersist();
   flushAllIdlePersists();
   void flushPendingVaultWrites();
@@ -2529,11 +2617,16 @@ function notify(immediatePersist = false, uiOnly = false) {
     hasPendingPersist = true;
     if (immediatePersist) {
       flushAtriumPersist();
-    } else if (persistTimer === null && persistIdleId === null && typeof window !== 'undefined') {
+    } else if (
+      persistDeferDepth === 0 &&
+      persistTimer === null &&
+      persistIdleId === null &&
+      typeof window !== 'undefined'
+    ) {
       persistTimer = setTimeout(() => {
         persistTimer = null;
-        if ('requestIdleCallback' in window) {
-          persistIdleId = (window as any).requestIdleCallback(
+        if (typeof window.requestIdleCallback === 'function') {
+          persistIdleId = window.requestIdleCallback(
             () => {
               persistIdleId = null;
               flushAtriumPersist();
@@ -19831,11 +19924,23 @@ function createAtriumActions() {
       return { success: false, message: 'Tier not configured in catalog.' };
     }
 
+    const billingCycle = res.billingCycle || 'lifetime';
+    const isLifetime = billingCycle === 'lifetime';
+    let currentPeriodEnd: string | undefined = undefined;
+    if (!isLifetime) {
+      const nextEnd = new Date();
+      nextEnd.setDate(nextEnd.getDate() + (billingCycle === 'yearly' ? 365 : 30));
+      currentPeriodEnd = nextEnd.toISOString();
+    }
+
     const updatedSubscription: AccountSubscription = {
       ...globalState.subscription,
       planId: matchingPlan.id,
       status: 'active',
-      isLifetime: true,
+      isLifetime,
+      billingCycle,
+      trialEndsAt: undefined,
+      currentPeriodEnd,
       activatedByVoucher: code.toUpperCase().trim(),
       plan: matchingPlan,
     };
@@ -19846,10 +19951,17 @@ function createAtriumActions() {
     };
     notify();
 
+    const cycleText =
+      billingCycle === 'monthly'
+        ? 'Monthly'
+        : billingCycle === 'yearly'
+        ? 'Yearly'
+        : 'Perpetual Lifetime';
+
     showToast({
       type: 'success',
-      title: 'Perpetual License Active',
-      message: `Lifetime ${matchingPlan.name} entitlement unlocked successfully.`,
+      title: `${cycleText} License Active`,
+      message: `${matchingPlan.name} (${cycleText}) unlocked successfully.`,
       action: {
         label: 'Entitlements',
         onClick: () => {
@@ -19867,8 +19979,9 @@ function createAtriumActions() {
 
     return {
       success: true,
-      message: `Congratulations! Activated Atrium ${matchingPlan.name} Perpetual Lifetime License.`,
+      message: `Activated Atrium ${matchingPlan.name} (${cycleText}) License.`,
       plan: matchingPlan,
+      billingCycle,
     };
   };
 
@@ -20472,8 +20585,10 @@ function createAtriumActions() {
 
     let chosenPlan = INITIAL_PLANS[0]; // Free Web default
     let isLifetime = true;
+    let billingCycle: AccountSubscription['billingCycle'] = 'lifetime';
     let activatedVoucher: string | undefined = 'WEB-FREE-EDITION';
     let expiresAt: string | undefined = undefined;
+    let periodEnd: string | undefined = undefined;
 
     if (params.voucherCode) {
       const vRes = validateVoucherCode(params.voucherCode);
@@ -20481,18 +20596,33 @@ function createAtriumActions() {
         const matching = INITIAL_PLANS.find((p) => p.tierRank === vRes.tierRank);
         if (matching) {
           chosenPlan = matching;
-          isLifetime = true;
+          billingCycle = vRes.billingCycle || 'lifetime';
+          isLifetime = billingCycle === 'lifetime';
           activatedVoucher = params.voucherCode.trim().toUpperCase();
+          if (!isLifetime) {
+            const nextEnd = new Date();
+            nextEnd.setDate(nextEnd.getDate() + (billingCycle === 'yearly' ? 365 : 30));
+            periodEnd = nextEnd.toISOString();
+          }
         }
       }
     } else if (params.planTier && params.planTier !== 'free') {
-      const tierMap: Record<string, number> = { starter: 1, pro: 2, enterprise: 3 };
+      const tierMap: Record<string, number> = {
+        essential: 1,
+        growth: 2,
+        business: 3,
+        scale: 4,
+        starter: 1,
+        pro: 2,
+        enterprise: 3,
+      };
       const rank = tierMap[params.planTier] || 1;
       const matching = INITIAL_PLANS.find((p) => p.tierRank === rank);
       if (matching) {
         chosenPlan = matching;
         isLifetime = false;
-        activatedVoucher = `TRIAL-${params.planTier.toUpperCase()}-14D`;
+        billingCycle = 'trial';
+        activatedVoucher = `TRIAL-${matching.name.toUpperCase()}-14D`;
         const trialExpiry = new Date();
         trialExpiry.setDate(trialExpiry.getDate() + 14);
         expiresAt = trialExpiry.toISOString();
@@ -20505,9 +20635,11 @@ function createAtriumActions() {
       planId: chosenPlan.id,
       status: params.isTrial ? 'trial' : 'active',
       isLifetime,
+      billingCycle,
       activatedByVoucher: activatedVoucher,
       plan: chosenPlan,
       trialEndsAt: expiresAt,
+      currentPeriodEnd: periodEnd,
     };
 
     const newOwnerStaff: StaffMember = {
@@ -20604,32 +20736,40 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      tenantService
-        .onboardOwnerAccount({
-          ownerId: accountId,
-          fullName: params.fullName,
-          email: params.email,
-          businessName: params.businessName,
-          branchName: params.branchName,
-          category: params.category,
-          voucherCode: params.voucherCode,
-        })
-        .then(() => {
-          configService.upsertBusinessConfig(newBusinessConfig).catch(() => {});
-          starterFormules.forEach((frm) => {
-            configService
-              .upsertCategoryFormule(frm, {
-                accountId,
-                businessId: newBusiness.id,
-                branchId: newBranch.id,
-                staffId: newOwnerStaff.id,
-              })
-              .catch(() => {});
+      const syncOnboardingRemote = () => {
+        tenantService
+          .onboardOwnerAccount({
+            ownerId: accountId,
+            fullName: params.fullName,
+            email: params.email,
+            businessName: params.businessName,
+            branchName: params.branchName,
+            category: params.category,
+            voucherCode: params.voucherCode,
+          })
+          .then(() => {
+            configService.upsertBusinessConfig(newBusinessConfig).catch(() => {});
+            starterFormules.forEach((frm) => {
+              configService
+                .upsertCategoryFormule(frm, {
+                  accountId,
+                  businessId: newBusiness.id,
+                  branchId: newBranch.id,
+                  staffId: newOwnerStaff.id,
+                })
+                .catch(() => {});
+            });
+          })
+          .catch((err) => {
+            console.warn('[store] Supabase onboard_owner_account RPC notice:', err);
           });
-        })
-        .catch((err) => {
-          console.warn('[store] Supabase onboard_owner_account RPC notice:', err);
-        });
+      };
+
+      if (persistDeferDepth > 0) {
+        deferredPostCurtainTasks.push(syncOnboardingRemote);
+      } else {
+        syncOnboardingRemote();
+      }
     }
 
     return { success: true, account: newAccount, business: newBusiness, branch: newBranch };

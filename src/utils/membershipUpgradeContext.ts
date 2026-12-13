@@ -19,8 +19,11 @@ export type DesktopUpgradeReason =
   | 'device_limit'
   | 'general';
 
-export type MembershipTierKey = 'free' | 'trial' | 'starter' | 'pro' | 'enterprise';
-export type PaidTierKey = 'starter' | 'pro' | 'enterprise';
+export type PaidTierKey = 'essential' | 'growth' | 'business' | 'scale';
+export type MembershipTierKey = 'free' | 'trial' | PaidTierKey;
+export type BillingCycleKey = 'monthly' | 'yearly' | 'lifetime';
+
+export const PAID_TIER_ORDER: PaidTierKey[] = ['essential', 'growth', 'business', 'scale'];
 
 export interface QuotaMetric {
   key: 'businesses' | 'branches' | 'devices' | 'staff';
@@ -36,16 +39,23 @@ export interface QuotaMetric {
 
 export interface TierSpecDescriptor {
   key: PaidTierKey;
-  rank: 1 | 2 | 3;
-  name: 'Starter' | 'Pro' | 'Enterprise';
-  accentWord: 'STARTER' | 'PRO' | 'ENTERPRISE';
+  rank: 1 | 2 | 3 | 4;
+  name: 'Essential' | 'Growth' | 'Business' | 'Scale';
+  accentWord: 'ESSENTIAL' | 'GROWTH' | 'BUSINESS' | 'SCALE';
   hex: string;
   haloPalette: [string, string, string, string, string];
+  monthlyDzd: number;
+  yearlyDzd: number;
+  lifetimeDzd: number | null; // null = not offered (Scale)
+  isRecommended?: boolean;
   maxBusinesses: number;
   maxBranches: number;
   maxDevices: number;
-  maxStaff: number;
+  maxUsers: number;
+  websitePerBranch: boolean;
+  customWebsite: boolean;
   sampleVoucher: string;
+  audienceTag: Record<SupportedLanguage, string>;
   tagLine: Record<SupportedLanguage, string>;
   unlockBullets: Record<SupportedLanguage, string[]>;
 }
@@ -83,90 +93,216 @@ export interface MembershipUpgradeContext {
 
 export const MEMBERSHIP_TIER_HEX: Record<PaidTierKey | 'alert' | 'free', string> = {
   free: '#F2B632',
-  starter: '#49C79B',
-  pro: '#F2B632',
-  enterprise: '#C76CE0',
+  essential: '#49C79B',
+  growth: '#F2B632',
+  business: '#4A9AE0',
+  scale: '#C76CE0',
   alert: '#E8473F',
 };
 
 export const TIER_HALO_PALETTES: Record<PaidTierKey | 'alert', [string, string, string, string, string]> = {
-  starter: ['#49C79B', '#3AB6D1', '#F2B632', '#6CD184', '#7DE0B8'],
-  pro: ['#F2B632', '#F26B43', '#49C79B', '#5A9BE8', '#C76CE0'],
-  enterprise: ['#C76CE0', '#5A9BE8', '#F2B632', '#49C79B', '#FF8F63'],
+  essential: ['#49C79B', '#3AB6D1', '#F2B632', '#6CD184', '#7DE0B8'],
+  growth: ['#F2B632', '#F26B43', '#49C79B', '#5A9BE8', '#C76CE0'],
+  business: ['#4A9AE0', '#49C79B', '#F2B632', '#7DE0B8', '#8DBCF5'],
+  scale: ['#C76CE0', '#5A9BE8', '#F2B632', '#49C79B', '#FF8F63'],
   alert: ['#E8473F', '#F29332', '#F2B632', '#EB6A5B', '#C76CE0'],
 };
 
 export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
-  starter: {
-    key: 'starter',
+  essential: {
+    key: 'essential',
     rank: 1,
-    name: 'Starter',
-    accentWord: 'STARTER',
-    hex: MEMBERSHIP_TIER_HEX.starter,
-    haloPalette: TIER_HALO_PALETTES.starter,
+    name: 'Essential',
+    accentWord: 'ESSENTIAL',
+    hex: MEMBERSHIP_TIER_HEX.essential,
+    haloPalette: TIER_HALO_PALETTES.essential,
+    monthlyDzd: 4900,
+    yearlyDzd: 49000,
+    lifetimeDzd: 147000,
     maxBusinesses: 1,
-    maxBranches: 2,
+    maxBranches: 1,
     maxDevices: 2,
-    maxStaff: 10,
-    sampleVoucher: 'ATR-STARTER-LIFE-A1B2-C3D4',
+    maxUsers: 3,
+    websitePerBranch: true,
+    customWebsite: false,
+    sampleVoucher: 'ATR-ESSENTIAL-LIFE-A1B2-C3D4',
+    audienceTag: {
+      en: 'Single branch · Solo & starter teams',
+      fr: '1 succursale · Équipe autonome',
+      ar: 'فرع واحد · انطلاقة مركّزة',
+    },
     tagLine: {
-      en: '2 branches · 2 terminals · 10 staff · Offline Desktop',
-      fr: '2 succursales · 2 postes · 10 employés · Bureau hors-ligne',
-      ar: 'فرعان · جهازان · 10 موظفين · نسخة سطح المكتب',
+      en: '1 business · 1 branch · 3 users · Branch website',
+      fr: '1 commerce · 1 succursale · 3 utilisateurs · Site web inclus',
+      ar: 'نشاط 1 · فرع 1 · 3 مستخدمين · موقع للفرع',
     },
     unlockBullets: {
-      en: ['1 Business & up to 2 Branches', '2 Offline Desktop Terminals', 'Up to 10 Team Members & Thermal Printing'],
-      fr: ['1 Entreprise & jusqu’à 2 Succursales', '2 Postes Bureau hors-ligne SQLite', 'Jusqu’à 10 collaborateurs & imprimante thermique'],
-      ar: ['نشاط واحد وفرعان كحد أقصى', 'جهازا سطح مكتب يعملان دون إنترنت', 'حتى 10 موظفين مع طباعة حرارية'],
+      en: [
+        '1 Business · 1 Branch · 3 Users',
+        'Dedicated website for your branch',
+        'Offline Desktop terminal & fiscal receipts',
+      ],
+      fr: [
+        '1 Commerce · 1 Succursale · 3 Utilisateurs',
+        'Site web professionnel pour votre succursale',
+        'Poste Bureau hors-ligne & facturation DGI',
+      ],
+      ar: [
+        'نشاط تجاري واحد · فرع واحد · 3 مستخدمين',
+        'موقع إلكتروني مخصص لفرعك',
+        'نسخة سطح مكتب دون إنترنت وفواتير نظامية',
+      ],
     },
   },
-  pro: {
-    key: 'pro',
+  growth: {
+    key: 'growth',
     rank: 2,
-    name: 'Pro',
-    accentWord: 'PRO',
-    hex: MEMBERSHIP_TIER_HEX.pro,
-    haloPalette: TIER_HALO_PALETTES.pro,
-    maxBusinesses: 3,
-    maxBranches: 5,
+    name: 'Growth',
+    accentWord: 'GROWTH',
+    hex: MEMBERSHIP_TIER_HEX.growth,
+    haloPalette: TIER_HALO_PALETTES.growth,
+    monthlyDzd: 9900,
+    yearlyDzd: 99000,
+    lifetimeDzd: 297000,
+    isRecommended: true,
+    maxBusinesses: 1,
+    maxBranches: 3,
     maxDevices: 5,
-    maxStaff: 999,
-    sampleVoucher: 'ATR-PRO-LIFE-E5F6-G7H8',
+    maxUsers: 8,
+    websitePerBranch: true,
+    customWebsite: false,
+    sampleVoucher: 'ATR-GROWTH-LIFE-E5F6-G7H8',
+    audienceTag: {
+      en: 'Most chosen · Expanding multi-branch',
+      fr: 'Le plus choisi · Expansion multi-sites',
+      ar: 'الأكثر اختياراً · توسّع متعدد الفروع',
+    },
     tagLine: {
-      en: '3 businesses · 5 branches · Unlimited staff · Cross-branch BI',
-      fr: '3 commerces · 5 succursales · Équipe illimitée · BI consolidée',
-      ar: '3 منشآت · 5 فروع · فريق غير محدود · تقارير موحدة',
+      en: '1 business · 3 branches · 8 users · Website per branch',
+      fr: '1 commerce · 3 succursales · 8 utilisateurs · 1 site par succursale',
+      ar: 'نشاط 1 · 3 فروع · 8 مستخدمين · موقع لكل فرع',
     },
     unlockBullets: {
-      en: ['Up to 3 Businesses & 5 Branches', 'Unlimited Staff & 5 Desktop Devices', 'Cross-Branch Consolidated BI Reports'],
-      fr: ['Jusqu’à 3 Commerces & 5 Succursales', 'Équipe illimitée & 5 Terminaux Bureau', 'Rapports BI consolidés multi-agences'],
-      ar: ['حتى 3 منشآت و5 فروع نشطة', 'عدد غير محدود من الموظفين و5 أجهزة', 'تقارير ذكاء الأعمال الموحدة بين الفروع'],
+      en: [
+        '1 Business · 3 Branches · 8 Users',
+        'Website included for every branch (up to 3)',
+        'Consolidated cross-branch BI & offline sync',
+      ],
+      fr: [
+        '1 Commerce · 3 Succursales · 8 Utilisateurs',
+        'Un site web dédié pour chaque succursale (3)',
+        'Rapports BI consolidés & synchronisation hors-ligne',
+      ],
+      ar: [
+        'نشاط واحد · 3 فروع · 8 مستخدمين',
+        'موقع إلكتروني مستقل لكل فرع (حتى 3 فروع)',
+        'تقارير ذكاء الأعمال الموحدة ومزامنة الفروع',
+      ],
     },
   },
-  enterprise: {
-    key: 'enterprise',
+  business: {
+    key: 'business',
     rank: 3,
-    name: 'Enterprise',
-    accentWord: 'ENTERPRISE',
-    hex: MEMBERSHIP_TIER_HEX.enterprise,
-    haloPalette: TIER_HALO_PALETTES.enterprise,
-    maxBusinesses: 999,
-    maxBranches: 999,
-    maxDevices: 999,
-    maxStaff: 999,
-    sampleVoucher: 'ATR-ENTERPRISE-LIFE-9988-7766',
+    name: 'Business',
+    accentWord: 'BUSINESS',
+    hex: MEMBERSHIP_TIER_HEX.business,
+    haloPalette: TIER_HALO_PALETTES.business,
+    monthlyDzd: 19900,
+    yearlyDzd: 199000,
+    lifetimeDzd: 597000,
+    maxBusinesses: 3,
+    maxBranches: 10,
+    maxDevices: 12,
+    maxUsers: 20,
+    websitePerBranch: true,
+    customWebsite: false,
+    sampleVoucher: 'ATR-BUSINESS-LIFE-9988-7766',
+    audienceTag: {
+      en: 'Multi-company & regional operators',
+      fr: 'Groupes multi-enseignes & réseaux',
+      ar: 'مجموعات الأعمال وشبكات الفروع',
+    },
     tagLine: {
-      en: 'Unlimited businesses, branches, devices & shared network',
-      fr: 'Commerces, succursales & postes illimités · Réseau partagé',
-      ar: 'منشآت وفروع وأجهزة غير محدودة مع شبكة موحدة',
+      en: '3 businesses · 10 branches · 20 users · Website per branch',
+      fr: '3 commerces · 10 succursales · 20 utilisateurs · Sites multi-agences',
+      ar: '3 منشآت · 10 فروع · 20 مستخدماً · موقع لكل فرع',
     },
     unlockBullets: {
-      en: ['Unlimited Businesses & Branches', 'Unlimited Desktop Devices & Staff', 'Shared Multi-Branch Member Network'],
-      fr: ['Commerces & Succursales illimités', 'Postes Bureau & Équipe sans plafond', 'Base clients partagée inter-agences'],
-      ar: ['منشآت وفروع بلا حدود', 'أجهزة سطح مكتب وموظفون بلا سقف', 'قاعدة عملاء مشتركة عبر جميع الفروع'],
+      en: [
+        '3 Businesses · 10 Branches · 20 Users',
+        'Website for every branch (up to 10 sites)',
+        'Shared cross-branch client network & ledger sync',
+      ],
+      fr: [
+        '3 Commerces · 10 Succursales · 20 Utilisateurs',
+        'Un site web par succursale (jusqu’à 10 sites)',
+        'Base clients partagée & consolidation inter-sites',
+      ],
+      ar: [
+        '3 منشآت · 10 فروع · 20 مستخدماً',
+        'موقع إلكتروني لكل فرع (حتى 10 مواقع)',
+        'قاعدة عملاء مشتركة وتوحيد مالي بين الشركات',
+      ],
+    },
+  },
+  scale: {
+    key: 'scale',
+    rank: 4,
+    name: 'Scale',
+    accentWord: 'SCALE',
+    hex: MEMBERSHIP_TIER_HEX.scale,
+    haloPalette: TIER_HALO_PALETTES.scale,
+    monthlyDzd: 39900,
+    yearlyDzd: 399000,
+    lifetimeDzd: null,
+    maxBusinesses: 10,
+    maxBranches: 30,
+    maxDevices: 35,
+    maxUsers: 50,
+    websitePerBranch: true,
+    customWebsite: true,
+    sampleVoucher: 'ATR-SCALE-YR-5544-3322',
+    audienceTag: {
+      en: 'Enterprise networks + Custom Website',
+      fr: 'Réseaux nationaux + Site web sur mesure',
+      ar: 'الشبكات الكبرى + موقع ويب مخصّص',
+    },
+    tagLine: {
+      en: '10 businesses · 30 branches · 50 users · Custom website',
+      fr: '10 commerces · 30 succursales · 50 utilisateurs · Site sur mesure',
+      ar: '10 منشآت · 30 فرعاً · 50 مستخدماً · موقع مخصّص',
+    },
+    unlockBullets: {
+      en: [
+        '10 Businesses · 30 Branches · 50 Users',
+        'Custom Website tailored for your brand + branch sites',
+        'Dedicated onboarding, priority SLA & full audit trail',
+      ],
+      fr: [
+        '10 Commerces · 30 Succursales · 50 Utilisateurs',
+        'Site web sur mesure + un site dédié par succursale',
+        'Accompagnement dédié, SLA prioritaire & piste d’audit',
+      ],
+      ar: [
+        '10 منشآت · 30 فرعاً · 50 مستخدماً',
+        'تصميم موقع إلكتروني مخصّص + مواقع لجميع الفروع',
+        'مرافقة مخصصة، دعم ذو أولوية وسجل تدقيق شامل',
+      ],
     },
   },
 };
+
+export function normalizeLegacyPlanName(
+  planName?: string | null,
+  tierRank?: number
+): 'Free Web' | 'Essential' | 'Growth' | 'Business' | 'Scale' {
+  const lower = (planName || '').trim().toLowerCase();
+  if (lower === 'scale' || tierRank === 4) return 'Scale';
+  if (lower === 'business' || lower === 'enterprise' || tierRank === 3) return 'Business';
+  if (lower === 'growth' || lower === 'pro' || tierRank === 2) return 'Growth';
+  if (lower === 'essential' || lower === 'starter' || tierRank === 1) return 'Essential';
+  return 'Free Web';
+}
 
 function getQuotaLabel(
   key: QuotaMetric['key'],
@@ -180,7 +316,7 @@ function getQuotaLabel(
     case 'devices':
       return lang === 'ar' ? 'الأجهزة' : lang === 'fr' ? 'Postes' : 'Devices';
     case 'staff':
-      return lang === 'ar' ? 'الفريق' : lang === 'fr' ? 'Équipe' : 'Staff';
+      return lang === 'ar' ? 'المستخدمون' : lang === 'fr' ? 'Utilisateurs' : 'Users';
   }
 }
 
@@ -196,13 +332,17 @@ function buildQuotaMetrics(
   const maxBusinesses = plan?.maxBusinesses ?? 1;
   const maxBranches = plan?.maxBranches ?? 1;
   const maxDevices = plan?.maxDevices ?? 1;
-  const maxStaff = plan?.maxStaff ?? 5;
+  const maxStaff = plan?.maxStaff ?? 3;
 
   const entries: Array<{ key: QuotaMetric['key']; used: number; max: number }> = [
     { key: 'businesses', used: businesses.length, max: maxBusinesses },
     { key: 'branches', used: branches.length, max: maxBranches },
     { key: 'devices', used: devices.length, max: maxDevices },
-    { key: 'staff', used: staff.filter((s) => !s.deletedAt && s.isActive !== false).length, max: maxStaff },
+    {
+      key: 'staff',
+      used: staff.filter((s) => !s.deletedAt && s.isActive !== false).length,
+      max: maxStaff,
+    },
   ];
 
   return entries.map(({ key, used, max }) => {
@@ -254,14 +394,17 @@ function resolveCurrentTierKey(subscription: AccountSubscription | undefined): {
       trialDaysRemaining: trialDays,
     };
   }
-  if (tierRank >= 3) {
-    return { currentTier: 'enterprise', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
+  if (tierRank >= 4) {
+    return { currentTier: 'scale', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
+  }
+  if (tierRank === 3) {
+    return { currentTier: 'business', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
   }
   if (tierRank === 2) {
-    return { currentTier: 'pro', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
+    return { currentTier: 'growth', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
   }
   if (tierRank === 1) {
-    return { currentTier: 'starter', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
+    return { currentTier: 'essential', tierRank, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
   }
   return { currentTier: 'free', tierRank: 0, isLifetime, isExpiredOrGrace, trialDaysRemaining: null };
 }
@@ -273,31 +416,33 @@ function resolveRecommendedTier(
   reason: DesktopUpgradeReason
 ): PaidTierKey | null {
   if (isExpiredOrGrace) {
-    if (currentTierRank >= 3) return 'enterprise';
-    if (currentTierRank === 2) return 'pro';
-    return 'pro';
+    if (currentTierRank >= 4) return 'scale';
+    if (currentTierRank === 3) return 'business';
+    if (currentTierRank === 1) return 'essential';
+    return 'growth';
   }
+  // Essential & Growth both cap Businesses at 1 -> business_limit immediately recommends Business (3 businesses) or Scale (10)
   if (reason === 'business_limit') {
-    return currentTierRank >= 2 ? 'enterprise' : 'pro';
+    if (currentTierRank >= 4) return null;
+    return currentTierRank >= 3 ? 'scale' : 'business';
   }
-  if (reason === 'staff_limit') {
-    return currentTierRank >= 2 ? 'enterprise' : 'pro';
-  }
-  if (reason === 'branch_limit' || reason === 'device_limit') {
-    if (currentTierRank === 0) return 'pro';
-    if (currentTierRank === 1) return 'pro';
-    if (currentTierRank === 2) return 'enterprise';
-    return null;
+  if (reason === 'staff_limit' || reason === 'branch_limit' || reason === 'device_limit') {
+    if (currentTierRank >= 4) return null;
+    if (currentTierRank === 3) return 'scale';
+    if (currentTierRank === 2) return 'business';
+    return 'growth';
   }
   switch (currentTier) {
     case 'free':
     case 'trial':
-      return 'pro';
-    case 'starter':
-      return 'pro';
-    case 'pro':
-      return 'enterprise';
-    case 'enterprise':
+      return 'growth';
+    case 'essential':
+      return 'growth';
+    case 'growth':
+      return 'business';
+    case 'business':
+      return 'scale';
+    case 'scale':
     default:
       return null;
   }
@@ -328,114 +473,125 @@ function buildOneSentenceCopy(params: {
   const bizQuota = quotas.find((q) => q.key === 'businesses');
   const staffQuota = quotas.find((q) => q.key === 'staff');
   const devQuota = quotas.find((q) => q.key === 'devices');
+  const targetName = recommendedTier ? TIER_CATALOG_SPECS[recommendedTier].name : 'Scale';
 
   if (isExpiredOrGrace) {
     if (lang === 'ar') {
-      return 'انتهت صلاحية فترتك المؤقتة؛ أدخل رمز الترخيص الدائم لاستعادة جميع قدرات منشأتك فوراً.';
+      return `انتهت فترة اشتراك ${facilityLabel}؛ اختر خطتك أو فعّل رمز الترخيص لاستعادة جميع الصلاحيات ومواقع الفروع فوراً.`;
     }
     if (lang === 'fr') {
-      return `Votre période d’essai est arrivée à terme : activez votre clé perpétuelle pour débloquer durablement votre ${facilityLabel.toLowerCase()}.`;
+      return `Votre période active est arrivée à terme : choisissez votre formule pour garder votre ${facilityLabel.toLowerCase()} et ses sites web actifs.`;
     }
-    return `Your temporary window has ended—activate a lifetime key to keep your ${facilityLabel.toLowerCase()} running without limits.`;
+    return `Your active window has ended—pick a plan or enter your license key to keep your ${facilityLabel.toLowerCase()} and branch websites live.`;
   }
 
   if (reason === 'branch_limit') {
     const used = branchQuota?.used ?? 1;
     const max = branchQuota?.max ?? 1;
     if (lang === 'ar') {
-      return `وصلت إلى حد الفروع (${used}/${max})؛ افتح إدارة عدة فروع وتطبيق سطح المكتب مع باقة ${recommendedTier === 'enterprise' ? 'Enterprise' : 'Pro'}.`;
+      return `بلغت حد الفروع (${used}/${max})؛ انتقل إلى ${targetName} لإضافة فروع جديدة مع موقع إلكتروني مخصّص لكل فرع.`;
     }
     if (lang === 'fr') {
-      return `Vous avez atteint le plafond de ${used}/${max} succursale : passez à ${recommendedTier === 'enterprise' ? 'Enterprise' : 'Pro'} pour piloter plusieurs sites hors-ligne.`;
+      return `Limite de ${used}/${max} succursales atteinte : passez à ${targetName} pour ouvrir plus de sites avec leur propre site web.`;
     }
-    return `You’ve reached your ${used}/${max} branch allowance—upgrade to ${recommendedTier === 'enterprise' ? 'Enterprise' : 'Pro'} to run multi-location offline workstations.`;
+    return `You’ve hit ${used}/${max} branches—step up to ${targetName} to add branches and launch a live website for every location.`;
   }
 
   if (reason === 'business_limit') {
     const used = bizQuota?.used ?? 1;
     const max = bizQuota?.max ?? 1;
     if (lang === 'ar') {
-      return `بلغت الحد الأقصى للمنشآت (${used}/${max})؛ افتح إدارة عدة أنشطة تجارية في مساحة عمل موحدة.`;
+      return `بلغت حد المنشآت (${used}/${max})؛ افتح إدارة عدة شركات مستقلة وفروعها مع باقة ${targetName}.`;
     }
     if (lang === 'fr') {
-      return `Plafond de ${used}/${max} commerce atteint : débloquez la gestion multi-activités et la consolidation comptable.`;
+      return `Plafond de ${used}/${max} commerces atteint : passez à ${targetName} pour piloter plusieurs enseignes sous un seul espace.`;
     }
-    return `You’ve reached your ${used}/${max} business limit—unlock multi-entity operations under one unified workspace.`;
+    return `You’ve reached ${used}/${max} businesses—step up to ${targetName} to unify multiple companies and branches in one system.`;
   }
 
   if (reason === 'staff_limit') {
-    const used = staffQuota?.used ?? 5;
-    const max = staffQuota?.max ?? 5;
+    const used = staffQuota?.used ?? 3;
+    const max = staffQuota?.max ?? 3;
     if (lang === 'ar') {
-      return `بلغ فريقك الحد الأقصى (${used}/${max})؛ أضف موظفين بلا قيود مع صلاحيات دقيقة لكل دور.`;
+      return `بلغت حد المستخدمين (${used}/${max})؛ أضف فريقك بصلاحيات دقيقة ومراقبة فورية مع باقة ${targetName}.`;
     }
     if (lang === 'fr') {
-      return `Votre équipe atteint ${used}/${max} membres : débloquez un effectif illimité et le contrôle d’accès avancé.`;
+      return `Limite de ${used}/${max} utilisateurs atteinte : passez à ${targetName} pour intégrer toute votre équipe avec contrôle d’accès.`;
     }
-    return `Your team has reached ${used}/${max} staff seats—unlock unlimited team members and full role permissions.`;
+    return `Your workspace is at ${used}/${max} users—upgrade to ${targetName} to invite your team with role-based permissions.`;
   }
 
   if (reason === 'device_limit') {
     const used = devQuota?.used ?? 1;
     const max = devQuota?.max ?? 1;
     if (lang === 'ar') {
-      return `وصلت إلى حد الأجهزة المتصلة (${used}/${max})؛ اربط عدة حواسيب مكتبية وطابعات حرارية لفرعك.`;
+      return `بلغت حد الأجهزة (${used}/${max})؛ اربط نقاط بيع وحواسيب مكتبية إضافية عبر باقة ${targetName}.`;
     }
     if (lang === 'fr') {
-      return `Plafond de ${used}/${max} poste atteint : connectez plusieurs caisses et terminaux Atrium Bureau hors-ligne.`;
+      return `Plafond de ${used}/${max} postes atteint : connectez plus de caisses et postes Bureau hors-ligne avec ${targetName}.`;
     }
-    return `You’ve reached ${used}/${max} connected terminals—pair multiple offline Desktop workstations across your counter.`;
+    return `You’ve reached ${used}/${max} terminals—upgrade to ${targetName} to pair additional offline counters and thermal printers.`;
   }
 
   if (currentTier === 'trial') {
     const days = trialDaysRemaining ?? 14;
     if (lang === 'ar') {
-      return `يتبقى ${days} يوماً في فترتك التجريبية؛ ثبّت ترخيص ${facilityLabel} مدى الحياة قبل انتهاء المدة.`;
+      return `يتبقى ${days} يوماً في تجربتك؛ ثبّت باقة ${targetName} لضمان استمرار ${facilityLabel} وموقعك دون انقطاع.`;
     }
     if (lang === 'fr') {
-      return `Il vous reste ${days} jours d’essai : verrouillez votre licence perpétuelle pour votre ${facilityLabel.toLowerCase()} dès aujourd’hui.`;
+      return `Il reste ${days} jours d’essai : sécurisez ${targetName} pour pérenniser votre ${facilityLabel.toLowerCase()} et vos sites succursales.`;
     }
-    return `${days} days remain in your trial—lock in a lifetime desktop license for your ${facilityLabel.toLowerCase()} today.`;
+    return `${days} days left in your trial—lock in ${targetName} so your ${facilityLabel.toLowerCase()} and branch websites never pause.`;
   }
 
-  if (currentTier === 'starter') {
+  if (currentTier === 'essential') {
     if (lang === 'ar') {
-      return `باقة Starter نشطة؛ انتقل إلى Pro لإدارة حتى 3 منشآت و5 فروع مع فريق غير محدود.`;
+      return `باقة Essential نشطة؛ وسّع نشاطك إلى 3 فروع و8 مستخدمين مع موقع لكل فرع عبر باقة Growth.`;
     }
     if (lang === 'fr') {
-      return `Votre licence Starter est active : passez à Pro pour piloter jusqu’à 3 commerces, 5 succursales et une équipe illimitée.`;
+      return `Formule Essential active : passez à Growth pour piloter 3 succursales, 8 utilisateurs et un site web par succursale.`;
     }
-    return `Your Starter license is active—step up to Pro for 3 businesses, 5 branches, and unlimited staff.`;
+    return `Essential is active—step up to Growth for 3 branches, 8 users, and an automated website for every branch.`;
   }
 
-  if (currentTier === 'pro') {
+  if (currentTier === 'growth') {
     if (lang === 'ar') {
-      return `باقة Pro نشطة؛ ارتقِ إلى Enterprise لفتح منشآت وفروع وأجهزة غير محدودة عبر كامل شبكتك.`;
+      return `باقة Growth نشطة؛ انتقل إلى Business لإدارة 3 منشآت و10 فروع و20 مستخدماً عبر كامل شبكتك.`;
     }
     if (lang === 'fr') {
-      return `Votre licence Pro est active : passez à Enterprise pour débloquer commerces, succursales et terminaux illimités.`;
+      return `Formule Growth active : passez à Business pour gérer jusqu’à 3 commerces, 10 succursales et 20 utilisateurs.`;
     }
-    return `Your Pro license is active—step up to Enterprise for unlimited businesses, branches, and shared client networks.`;
+    return `Growth is active—unlock Business for 3 companies, 10 branches, 20 users, and shared multi-site client records.`;
   }
 
-  if (currentTier === 'enterprise') {
+  if (currentTier === 'business') {
     if (lang === 'ar') {
-      return 'ترخيص Enterprise الدائم نشط مع كامل الصلاحيات غير المحدودة ومزامنة تطبيق سطح المكتب.';
+      return `باقة Business نشطة؛ ارتقِ إلى Scale لفتح 10 منشآت، 30 فرعاً، 50 مستخدماً وموقع ويب مخصّص.`;
     }
     if (lang === 'fr') {
-      return 'Votre licence perpétuelle Enterprise est active avec capacités illimitées et synchronisation Bureau complète.';
+      return `Formule Business active : passez à Scale pour 10 commerces, 30 succursales, 50 utilisateurs et un site web sur mesure.`;
     }
-    return 'Your perpetual Enterprise license is active with unlimited capacity and full offline desktop sync.';
+    return `Business is active—step up to Scale for 10 companies, 30 branches, 50 users, and a bespoke custom website.`;
   }
 
-  // Free Web default (app_open or general)
+  if (currentTier === 'scale') {
+    if (lang === 'ar') {
+      return `باقة Scale نشطة بكامل طاقتها: 10 منشآت، 30 فرعاً، 50 مستخدماً وموقع إلكتروني مخصّص.`;
+    }
+    if (lang === 'fr') {
+      return `Votre réseau Scale est actif : 10 commerces, 30 succursales, 50 utilisateurs et site web sur mesure inclus.`;
+    }
+    return `Your Scale network is active—10 businesses, 30 branches, 50 users, and your custom website are ready.`;
+  }
+
+  // Free Web default
   if (lang === 'ar') {
-    return `أطلق العنان لتطبيق سطح المكتب دون إنترنت، فروع متعددة وفريق غير محدود لـ ${facilityLabel}.`;
+    return `حوّل ${facilityLabel} إلى نظام متكامل بلا أعطال إنترنت، مع موقع لكل فرع وتحكم كامل في الصلاحيات والمبيعات.`;
   }
   if (lang === 'fr') {
-    return `Passez à l’édition Bureau hors-ligne pour piloter plusieurs succursales et équiper durablement votre ${facilityLabel.toLowerCase()}.`;
+    return `Éliminez les angles morts de votre ${facilityLabel.toLowerCase()} : caisse hors-ligne, multi-succursales et site web dédié par agence.`;
   }
-  return `Unlock offline Desktop workstations, multi-branch scale, and lifetime sovereignty for your ${facilityLabel.toLowerCase()}.`;
+  return `Run every ${facilityLabel.toLowerCase()} branch with zero blindspots—offline counters, unified finance, and a live website per branch.`;
 }
 
 export interface ResolveMembershipUpgradeInput {
@@ -486,7 +642,7 @@ export function resolveMembershipUpgradeContext(
   const activeDisplayTier: PaidTierKey =
     input.targetTierOverride ||
     recommendedTier ||
-    (currentTier === 'enterprise' ? 'enterprise' : 'pro');
+    (currentTier === 'scale' ? 'scale' : 'growth');
 
   const isLimitReason =
     reason === 'branch_limit' ||
@@ -495,10 +651,14 @@ export function resolveMembershipUpgradeContext(
     reason === 'device_limit';
   const isAlertState = isLimitReason || isExpiredOrGrace;
 
-  const isPerpetualTopTier = currentTier === 'enterprise' && !isExpiredOrGrace && isLifetime;
+  const isPerpetualTopTier = currentTier === 'scale' && !isExpiredOrGrace;
   const shouldAutoOpenOnLaunch = !isPerpetualTopTier;
   const isAlreadyUpgraded =
-    !isExpiredOrGrace && (currentTier === 'starter' || currentTier === 'pro' || currentTier === 'enterprise');
+    !isExpiredOrGrace &&
+    (currentTier === 'essential' ||
+      currentTier === 'growth' ||
+      currentTier === 'business' ||
+      currentTier === 'scale');
 
   const tierSpec = TIER_CATALOG_SPECS[activeDisplayTier];
   const tierHex = tierSpec.hex;
@@ -531,48 +691,35 @@ export function resolveMembershipUpgradeContext(
   const headlineAccentWord = tierSpec.accentWord;
 
   let primaryCtaLabel: string;
-  if (currentTier === 'enterprise' && !isExpiredOrGrace && !input.targetTierOverride) {
+  if (currentTier === 'scale' && !isExpiredOrGrace && !input.targetTierOverride) {
     primaryCtaLabel =
       lang === 'ar'
-        ? 'إدارة الأجهزة والنسخ'
+        ? 'عرض الخطط وإدارة الترخيص'
         : lang === 'fr'
-        ? 'Gérer postes & sauvegarde'
-        : 'Manage Devices & Sync';
+        ? 'Voir les formules & licence'
+        : 'View Plans & License';
   } else if (isExpiredOrGrace) {
     primaryCtaLabel =
       lang === 'ar'
-        ? 'تفعيل رمز الترخيص'
+        ? 'استكشاف الخطط وتفعيل الترخيص'
         : lang === 'fr'
-        ? 'Activer une licence'
-        : 'Activate License Key';
-  } else if (currentTier === 'starter' || currentTier === 'pro') {
-    primaryCtaLabel =
-      lang === 'ar'
-        ? `الترقية إلى ${tierSpec.name}`
-        : lang === 'fr'
-        ? `Passer à ${tierSpec.name}`
-        : `Upgrade to ${tierSpec.name}`;
+        ? 'Choisir un plan & activer ma clé'
+        : 'Unlock Plans & Activate Key';
   } else {
     primaryCtaLabel =
       lang === 'ar'
-        ? `الانتقال إلى ${tierSpec.name}`
+        ? `الانتقال إلى باقة ${tierSpec.name} — مقارنة الخطط`
         : lang === 'fr'
-        ? `Passer à ${tierSpec.name}`
-        : `Upgrade to ${tierSpec.name}`;
+        ? `Découvrir ${tierSpec.name} et comparer les offres`
+        : `Unlock ${tierSpec.name} & Compare Plans`;
   }
 
   const secondaryLinkLabel =
-    currentTier === 'enterprise' && !isExpiredOrGrace
-      ? lang === 'ar'
-        ? 'تبديل المفتاح أو تحميل التطبيق'
-        : lang === 'fr'
-        ? 'Changer de clé ou télécharger Bureau'
-        : 'Switch key or download Desktop'
-      : lang === 'ar'
-      ? 'عرض الخطط وتفعيل قسيمة'
+    lang === 'ar'
+      ? 'تفعيل مفتاح ترخيص مباشرة'
       : lang === 'fr'
-      ? 'Voir les plans et activer une clé'
-      : 'View plans & redeem voucher';
+      ? 'J’ai déjà une clé de licence'
+      : 'Already have a license key?';
 
   const branchMetric = quotas.find((q) => q.key === 'branches');
   const branchText = branchMetric
@@ -583,7 +730,15 @@ export function resolveMembershipUpgradeContext(
         ? 'Succursales illimitées'
         : 'Unlimited branches'
       : `${branchMetric.used}/${branchMetric.max} ${
-          lang === 'ar' ? 'فرع' : lang === 'fr' ? (branchMetric.used > 1 ? 'agences' : 'agence') : branchMetric.used === 1 ? 'branch' : 'branches'
+          lang === 'ar'
+            ? 'فرع'
+            : lang === 'fr'
+            ? branchMetric.used > 1
+              ? 'agences'
+              : 'agence'
+            : branchMetric.used === 1
+            ? 'branch'
+            : 'branches'
         }`
     : '';
 
@@ -604,7 +759,12 @@ export function resolveMembershipUpgradeContext(
         : `TRIAL · ${trialDaysRemaining ?? 14}D LEFT`;
     sidebarTitle = `ATRIUM ${tierSpec.accentWord}`;
     sidebarSubtitle = branchText;
-  } else if (currentTier === 'starter' || currentTier === 'pro' || currentTier === 'enterprise') {
+  } else if (
+    currentTier === 'essential' ||
+    currentTier === 'growth' ||
+    currentTier === 'business' ||
+    currentTier === 'scale'
+  ) {
     sidebarKicker = isLifetime
       ? lang === 'ar'
         ? 'ترخيص دائم'
@@ -616,16 +776,14 @@ export function resolveMembershipUpgradeContext(
       : lang === 'fr'
       ? 'ACTIF'
       : 'ACTIVE';
-    sidebarTitle = `ATRIUM ${
-      currentTier === 'enterprise' ? 'ENTERPRISE' : currentTier === 'pro' ? 'PRO' : 'STARTER'
-    }`;
+    sidebarTitle = `ATRIUM ${TIER_CATALOG_SPECS[currentTier].accentWord}`;
     sidebarSubtitle =
-      currentTier === 'enterprise'
+      currentTier === 'scale'
         ? lang === 'ar'
-          ? 'نشاط وفروع غير محدودة'
+          ? '10 منشآت · 30 فرعاً · موقع مخصّص'
           : lang === 'fr'
-          ? 'Capacité illimitée'
-          : 'Unlimited scale'
+          ? '30 agences · Site sur mesure'
+          : '30 branches · Custom website'
         : `${branchText} · ${
             lang === 'ar' ? 'ترقية' : lang === 'fr' ? 'Évoluer' : 'Step up'
           }`;
@@ -633,17 +791,17 @@ export function resolveMembershipUpgradeContext(
     sidebarKicker = lang === 'ar' ? 'النسخة المجانية' : lang === 'fr' ? 'WEB GRATUIT' : 'FREE WEB';
     sidebarTitle =
       lang === 'ar'
-        ? 'افتح نسخة PRO'
+        ? 'الترقية إلى GROWTH'
         : lang === 'fr'
-        ? 'Passer à Pro'
-        : 'Upgrade to Pro';
+        ? 'Passer à Growth'
+        : 'Upgrade to Growth';
     sidebarSubtitle = branchText;
   }
 
   return {
     currentTier,
     currentTierRank: tierRank,
-    currentPlanName: input.subscription?.plan?.name || 'Free Web',
+    currentPlanName: normalizeLegacyPlanName(input.subscription?.plan?.name, tierRank),
     isLifetime,
     isExpiredOrGrace,
     trialDaysRemaining,
@@ -701,6 +859,7 @@ export interface AppOpenUpgradeEvaluatorInput {
   isIntroActive: boolean;
   showPowerOnboarding: boolean;
   isOnboardingOpen: boolean;
+  isTransitionCurtainActive?: boolean;
   hasVerifyParamToken: boolean;
   hasConcurrencyConflicts: boolean;
   hasOtherOpenModal: boolean;
@@ -727,6 +886,7 @@ export function evaluateAppOpenUpgradeTrigger(
     input.isIntroActive ||
     input.showPowerOnboarding ||
     input.isOnboardingOpen ||
+    input.isTransitionCurtainActive ||
     input.hasVerifyParamToken ||
     input.hasConcurrencyConflicts ||
     input.hasOtherOpenModal
@@ -747,3 +907,4 @@ export function evaluateAppOpenUpgradeTrigger(
   }
   return { action: 'open', reason: 'app_open' };
 }
+

@@ -1,13 +1,23 @@
 import type { BusinessCategory, MemberStatus, SupportedLanguage } from '../types/index.ts';
 
 /**
- * Validates lifetime voucher format: ATR-{TIER}-LIFE-{XXXX}-{XXXX}
- * Valid TIERs: STARTER, PRO, ENTERPRISE
+ * Validates license voucher format:
+ *   - Canonical: ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE)-(MO|YR|LIFE)-XXXX-XXXX
+ *   - Legacy:    ATR-(STARTER|PRO|ENTERPRISE)-LIFE-XXXX-XXXX
+ * Note: Scale does not offer a Lifetime option.
  */
 export function validateVoucherCode(code: string): {
   isValid: boolean;
-  tierRank?: 1 | 2 | 3;
-  tierName?: 'Starter' | 'Pro' | 'Enterprise';
+  tierRank?: 1 | 2 | 3 | 4;
+  tierName?:
+    | 'Essential'
+    | 'Growth'
+    | 'Business'
+    | 'Scale'
+    | 'Starter'
+    | 'Pro'
+    | 'Enterprise';
+  billingCycle?: 'monthly' | 'yearly' | 'lifetime';
   error?: string;
 } {
   if (!code || typeof code !== 'string') {
@@ -15,24 +25,45 @@ export function validateVoucherCode(code: string): {
   }
 
   const cleanCode = code.trim().toUpperCase();
-  const pattern = /^ATR-(STARTER|PRO|ENTERPRISE)-LIFE-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+  const pattern =
+    /^ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
   const match = cleanCode.match(pattern);
 
   if (!match) {
     return {
       isValid: false,
-      error: 'Invalid voucher format. Expected: ATR-{TIER}-LIFE-XXXX-XXXX (e.g. ATR-PRO-LIFE-A4B2-C9D1)',
+      error:
+        'Invalid license format. Expected: ATR-{TIER}-{MO|YR|LIFE}-XXXX-XXXX (e.g. ATR-GROWTH-LIFE-E5F6-G7H8)',
     };
   }
 
   const tier = match[1];
+  const cycleToken = match[2];
+  const billingCycle: 'monthly' | 'yearly' | 'lifetime' =
+    cycleToken === 'MO' ? 'monthly' : cycleToken === 'YR' ? 'yearly' : 'lifetime';
+
+  if (tier === 'SCALE' && billingCycle === 'lifetime') {
+    return {
+      isValid: false,
+      error: 'Scale does not offer a Lifetime license (Monthly or Yearly only).',
+    };
+  }
+
   switch (tier) {
+    case 'ESSENTIAL':
+      return { isValid: true, tierRank: 1, tierName: 'Essential', billingCycle };
+    case 'GROWTH':
+      return { isValid: true, tierRank: 2, tierName: 'Growth', billingCycle };
+    case 'BUSINESS':
+      return { isValid: true, tierRank: 3, tierName: 'Business', billingCycle };
+    case 'SCALE':
+      return { isValid: true, tierRank: 4, tierName: 'Scale', billingCycle };
     case 'STARTER':
-      return { isValid: true, tierRank: 1, tierName: 'Starter' };
+      return { isValid: true, tierRank: 1, tierName: 'Starter', billingCycle: 'lifetime' };
     case 'PRO':
-      return { isValid: true, tierRank: 2, tierName: 'Pro' };
+      return { isValid: true, tierRank: 2, tierName: 'Pro', billingCycle: 'lifetime' };
     case 'ENTERPRISE':
-      return { isValid: true, tierRank: 3, tierName: 'Enterprise' };
+      return { isValid: true, tierRank: 3, tierName: 'Enterprise', billingCycle: 'lifetime' };
     default:
       return { isValid: false, error: 'Unknown tier in voucher' };
   }

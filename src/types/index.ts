@@ -117,16 +117,29 @@ export interface Device {
   version?: number;
 }
 
+export type SubscriptionBillingCycle = 'monthly' | 'yearly' | 'lifetime' | 'trial';
+
 export interface SubscriptionPlan {
   id: string;
-  name: 'Free Web' | 'Free Trial' | 'Starter' | 'Pro' | 'Enterprise';
-  tierRank: 0 | 1 | 2 | 3;
+  name:
+    | 'Free Web'
+    | 'Free Trial'
+    | 'Essential'
+    | 'Growth'
+    | 'Business'
+    | 'Scale'
+    | 'Starter'
+    | 'Pro'
+    | 'Enterprise';
+  tierRank: 0 | 1 | 2 | 3 | 4;
   maxBusinesses: number;
   maxBranches: number;
   maxDevices: number;
   maxStaff: number;
   crossBranchReports: boolean;
   sharedMembers: boolean;
+  branchWebsiteIncluded?: boolean;
+  customWebsiteIncluded?: boolean;
   isFreeTier: boolean;
   trialDays: number;
   priceLabel: string;
@@ -138,6 +151,7 @@ export interface AccountSubscription {
   planId: string;
   status: 'active' | 'trial' | 'expired' | 'grace';
   isLifetime: boolean;
+  billingCycle?: SubscriptionBillingCycle;
   trialEndsAt?: string;
   currentPeriodEnd?: string;
   graceEndsAt?: string;
@@ -147,9 +161,17 @@ export interface AccountSubscription {
 
 export interface LicenseVoucher {
   id: string;
-  code: string; // ATR-{TIER}-LIFE-{XXXX}-{XXXX}
-  planTier: 1 | 2 | 3;
-  planName: 'Starter' | 'Pro' | 'Enterprise';
+  code: string; // ATR-{TIER}-{MO|YR|LIFE}-{XXXX}-{XXXX}
+  planTier: 1 | 2 | 3 | 4;
+  planName:
+    | 'Essential'
+    | 'Growth'
+    | 'Business'
+    | 'Scale'
+    | 'Starter'
+    | 'Pro'
+    | 'Enterprise';
+  billingCycle?: 'monthly' | 'yearly' | 'lifetime';
   durationMonths: number; // 0 = perpetual lifetime
   isRedeemed: boolean;
   redeemedByAccountId?: string;
@@ -654,7 +676,16 @@ export interface OnboardingParams {
   branchPhone?: string;
   wilayaCode?: string;
   voucherCode?: string;
-  planTier?: 'free' | 'starter' | 'pro' | 'enterprise';
+  planTier?:
+    | 'free'
+    | 'essential'
+    | 'growth'
+    | 'business'
+    | 'scale'
+    | 'starter'
+    | 'pro'
+    | 'enterprise';
+  billingCycle?: 'monthly' | 'yearly' | 'lifetime';
   isTrial?: boolean;
   onboardingContext?: OnboardingContext;
 }

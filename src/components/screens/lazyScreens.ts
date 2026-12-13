@@ -34,6 +34,7 @@ function lazyNamed<P = any>(
 }
 
 export const SettingsScreen = lazyNamed<any>(() => import('./SettingsScreen'), 'SettingsScreen');
+export const PaywallScreen = lazyNamed<any>(() => import('./PaywallScreen'), 'PaywallScreen');
 export const CategoryHomeView = lazyNamed<any>(() => import('./home/CategoryHomeRouter'), 'CategoryHomeView');
 export const DashboardCatalogScreen = lazyNamed<any>(() => import('../dev/DashboardCatalogScreen'), 'DashboardCatalogScreen');
 export const FreelanceDashboardView = lazyNamed<any>(() => import('./freelance/FreelanceDashboardView'), 'FreelanceDashboardView');
@@ -175,13 +176,31 @@ export const ManufacturingClientsView = lazyNamed<any>(() => import('./manufactu
 export const ContractorClientsView = lazyNamed<any>(() => import('./contractor/ContractorClientsView'), 'ContractorClientsView');
 export const AgricultureClientsView = lazyNamed<any>(() => import('./agriculture/AgricultureClientsView'), 'AgricultureClientsView');
 
+function preloadCategoryHomeBundle(category = 'membership_session'): Promise<void> {
+  return CategoryHomeView.preload()
+    .then((mod: unknown) => {
+      if (
+        mod &&
+        typeof mod === 'object' &&
+        'preloadCategoryHomeView' in mod &&
+        typeof (mod as { preloadCategoryHomeView?: unknown }).preloadCategoryHomeView === 'function'
+      ) {
+        return (mod as { preloadCategoryHomeView: (cat: string) => Promise<void> }).preloadCategoryHomeView(
+          category
+        );
+      }
+      return undefined;
+    })
+    .catch(() => undefined);
+}
+
 /**
  * Intelligent background preloader for all screens of the active business category.
  * Invoked during idle time so screen chunks resolve from browser cache in 0ms on click.
  */
 export function preloadCategoryScreens(category: string): void {
   try {
-    CategoryHomeView.preload();
+    void preloadCategoryHomeBundle(category);
     SettingsScreen.preload();
     BiAnalyticsWorkspace.preload();
     TasksWorkspace.preload();
@@ -351,14 +370,45 @@ export function preloadCategoryScreens(category: string): void {
   }
 }
 
+/**
+ * Awaits preloading of the target dashboard screen chunk(s) so transitions
+ * can swap directly into a warm module without hitting a Suspense skeleton.
+ */
+export function preloadDashboardDestination(
+  screenId = 'home',
+  category = 'membership_session'
+): Promise<void> {
+  try {
+    if (screenId === 'home') {
+      return preloadCategoryHomeBundle(category);
+    }
+    if (screenId === 'settings' || screenId === 'preferences') {
+      return SettingsScreen.preload().then(() => undefined).catch(() => undefined);
+    }
+    if (screenId === 'tasks') {
+      return TasksWorkspace.preload().then(() => undefined).catch(() => undefined);
+    }
+    if (screenId === 'website') {
+      return WebsiteStudioWorkspace.preload().then(() => undefined).catch(() => undefined);
+    }
+    if (screenId === 'bi_reports') {
+      return BiAnalyticsWorkspace.preload().then(() => undefined).catch(() => undefined);
+    }
+    preloadScreen(screenId, category);
+    return preloadCategoryHomeBundle(category);
+  } catch {
+    return Promise.resolve();
+  }
+}
+
 /** Preloads a specific screen by screen id and business category on hover or focus */
 export function preloadScreen(screenId: string, category = 'membership_session'): void {
   try {
     if (screenId === 'home') {
-      CategoryHomeView.preload();
+      void preloadCategoryHomeBundle(category);
       return;
     }
-    if (screenId === 'settings') {
+    if (screenId === 'settings' || screenId === 'preferences') {
       SettingsScreen.preload();
       return;
     }

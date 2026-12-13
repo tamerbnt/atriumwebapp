@@ -22,6 +22,7 @@ import {
   atriumActions,
   shallowEqualObjects,
   getGlobalState,
+  setAtriumPersistDeferred,
 } from './services/store';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
@@ -34,6 +35,7 @@ const LoginScreen = React.lazy(() =>
 );
 import { ScreenSuspenseFallback } from './components/ui/skeleton/ScreenSuspenseFallback';
 import { motion } from '@/atrium/motion/env';
+import { setMotionGovernorPaused } from '@/atrium/motion/loop';
 import { ScreenFocusProvider } from './components/ui/kinetic/ScreenFocusContext';
 import { AccessRestrictedView } from './components/common/AccessRestrictedView';
 import {
@@ -59,6 +61,8 @@ import { SHARED_TOUR_STEPS } from './guide/tour/sharedTour';
 import {
   evaluateAppOpenUpgradeTrigger,
   resolveMembershipUpgradeContext,
+  type DesktopUpgradeReason,
+  type PaidTierKey,
 } from './utils/membershipUpgradeContext';
 
 // Lazy-loaded Onboarding & Global Modals (loaded on-demand only when open)
@@ -68,7 +72,8 @@ const PowerOnboardingScreen = React.lazy(() =>
 import {
   StairsTransitionCurtain,
   STAIRS_SWAP_DELAY_MS,
-  STAIRS_TOTAL_DURATION_MS,
+  STAIRS_EXIT_DURATION_MS,
+  type StairsTransitionPhase,
 } from './components/auth/StairsTransitionCurtain';
 const FastSwitchModal = React.lazy(() =>
   import('./components/auth/FastSwitchModal').then((m) => ({ default: m.FastSwitchModal }))
@@ -251,6 +256,8 @@ import {
   AgricultureClientsView,
   TasksWorkspace,
   WebsiteStudioWorkspace,
+  PaywallScreen,
+  preloadDashboardDestination,
 } from './components/screens/lazyScreens';
 import { QuickTaskModal } from './components/screens/tasks/QuickTaskModal';
 import { ToastStack } from './components/ui/ToastStack';
@@ -271,6 +278,13 @@ import {
   isWebsitesModuleEnabled,
 } from './config/featureFlags';
 import { installSoundDelegation } from './utils/soundEngine';
+
+const DashboardSuspenseMountSignal: React.FC<{ onReady: () => void }> = ({ onReady }) => {
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+};
 
 export default function App() {
   useAtriumStoreLifecycle();
@@ -465,15 +479,48 @@ export default function App() {
   const [dashboardCurtain, setDashboardCurtain] = useState<{
     id: number;
     columnCount: number;
+    phase: StairsTransitionPhase;
+    direction: 'forward' | 'reverse';
   } | null>(null);
+  const [paywallState, setPaywallState] = useState<{
+    isOpen: boolean;
+    targetTier: PaidTierKey | null;
+    reason: DesktopUpgradeReason;
+    autoOpenKeyDropdown: boolean;
+  }>({
+    isOpen: false,
+    targetTier: null,
+    reason: 'general',
+    autoOpenKeyDropdown: false,
+  });
+  const [isPostCurtainSettling, setIsPostCurtainSettling] = useState(false);
   const dashboardCurtainTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const dashboardCurtainRafsRef = useRef<number[]>([]);
   const dashboardCurtainIdRef = useRef(0);
   const isDashboardCurtainLockedRef = useRef(false);
+  const isTransitionActiveRef = useRef(false);
+  const skipNextRouteSettleDelayRef = useRef(false);
+  const pendingTransitionReadyRef = useRef<{
+    id: number;
+    committed: boolean;
+    exitStarted: boolean;
+    triggerExit: () => void;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
       dashboardCurtainTimersRef.current.forEach(clearTimeout);
       dashboardCurtainTimersRef.current = [];
+      dashboardCurtainRafsRef.current.forEach((rafId) => {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      });
+      dashboardCurtainRafsRef.current = [];
+      pendingTransitionReadyRef.current = null;
+      if (isTransitionActiveRef.current) {
+        isTransitionActiveRef.current = false;
+        setMotionGovernorPaused(false);
+        setAtriumPersistDeferred(false);
+      }
     };
   }, []);
 
@@ -617,6 +664,7 @@ export default function App() {
           isFastSwitchOpen ||
           isOnboardingOpen ||
           isDesktopUpgradeModalOpen ||
+          paywallState.isOpen ||
           isTenantLifecycleModalOpen ||
           hasPendingFacilitySwitch ||
           isMobileSidebarOpen ||
@@ -652,6 +700,7 @@ export default function App() {
     isFastSwitchOpen,
     isOnboardingOpen,
     isDesktopUpgradeModalOpen,
+    paywallState.isOpen,
     isTenantLifecycleModalOpen,
     isMobileSidebarOpen,
     toggleTopBarCollapsed,
@@ -945,6 +994,7 @@ export default function App() {
       isIntroActive,
       showPowerOnboarding,
       isOnboardingOpen,
+      isTransitionCurtainActive: Boolean(dashboardCurtain) || isPostCurtainSettling,
       hasVerifyParamToken: Boolean(verifyParamToken),
       hasConcurrencyConflicts,
       hasOtherOpenModal:
@@ -953,6 +1003,7 @@ export default function App() {
         isMemberModalOpen ||
         isLeadModalOpen ||
         isFastSwitchOpen ||
+        paywallState.isOpen ||
         isTenantLifecycleModalOpen ||
         Boolean(sessionLockState?.isLocked),
       alreadyAutoOpenedThisLaunch: hasAutoOpenedUpgradeRef.current,
@@ -980,6 +1031,8 @@ export default function App() {
     isIntroActive,
     showPowerOnboarding,
     isOnboardingOpen,
+    dashboardCurtain,
+    isPostCurtainSettling,
     verifyParamToken,
     hasConcurrencyConflicts,
     isCommandPaletteOpen,
@@ -988,6 +1041,7 @@ export default function App() {
     isLeadModalOpen,
     isFastSwitchOpen,
     isDesktopUpgradeModalOpen,
+    paywallState.isOpen,
     isTenantLifecycleModalOpen,
     sessionLockState?.isLocked,
     accountId,
@@ -998,6 +1052,12 @@ export default function App() {
     guideSnap.hasCompletedTour,
     shouldAutoOpenUpgradeForPlan,
   ]);
+
+  useEffect(() => {
+    if (isDesktopUpgradeModalOpen) {
+      void PaywallScreen.preload().catch(() => undefined);
+    }
+  }, [isDesktopUpgradeModalOpen]);
 
   useEffect(() => {
     if (!isAuthenticated || isRouteAllowed) return;
@@ -1322,6 +1382,12 @@ export default function App() {
     />
   );
 
+  const notifyDashboardContentReady = useCallback(() => {
+    const pending = pendingTransitionReadyRef.current;
+    if (!pending || !pending.committed || pending.exitStarted) return;
+    pending.triggerExit();
+  }, []);
+
   const renderActiveScreen = () => {
     if (import.meta.env.DEV && resolvedScreen === 'chart_catalog') {
       return <DashboardCatalogScreen />;
@@ -1388,6 +1454,7 @@ export default function App() {
           onAddMember={handleOpenAddMember}
           onOpenVoucherModal={handleOpenVoucherModal}
           onAddLead={handleOpenLeadModal}
+          onHomeReady={notifyDashboardContentReady}
         />
       );
     }
@@ -2164,7 +2231,10 @@ export default function App() {
       routeSettleTimerRef.current = null;
     }
 
-    if (currentRouteKey === settledRouteKey) return;
+    if (currentRouteKey === settledRouteKey) {
+      skipNextRouteSettleDelayRef.current = false;
+      return;
+    }
 
     if (typeof document !== 'undefined') {
       const scroller = document.getElementById('main-content-scroll');
@@ -2174,7 +2244,8 @@ export default function App() {
     }
 
     const isGuideActive = guideSnap.mode === 'tour' || guideSnap.mode === 'micro';
-    if (motion.reduced || motion.instant || isGuideActive) {
+    if (skipNextRouteSettleDelayRef.current || motion.reduced || motion.instant || isGuideActive) {
+      skipNextRouteSettleDelayRef.current = false;
       React.startTransition(() => {
         setSettledRouteKey(currentRouteKey);
       });
@@ -2232,6 +2303,7 @@ export default function App() {
     handleOpenEditMember,
     handleOpenVoucherModal,
     handleOpenLeadModal,
+    notifyDashboardContentReady,
   ]);
 
   const handleCompleteOrSkipOnboarding = () => {
@@ -2245,35 +2317,186 @@ export default function App() {
     closeOnboarding();
   };
 
-  const handleRequestDashboardTransition = useCallback((commitEnterDashboard: () => void) => {
-    if (isDashboardCurtainLockedRef.current) return;
+  const runCurtainTransition = useCallback(
+    (
+      commitSwap: () => void,
+      options?: {
+        direction?: 'forward' | 'reverse';
+        preloadPromise?: Promise<unknown>;
+        exitImmediatelyAfterCommit?: boolean;
+      }
+    ) => {
+      if (isDashboardCurtainLockedRef.current) return;
 
-    if (typeof window === 'undefined' || motion.reduced || motion.instant) {
-      commitEnterDashboard();
-      return;
-    }
+      if (typeof window === 'undefined' || motion.reduced || motion.instant) {
+        commitSwap();
+        return;
+      }
 
-    isDashboardCurtainLockedRef.current = true;
-    dashboardCurtainTimersRef.current.forEach(clearTimeout);
-    dashboardCurtainTimersRef.current = [];
+      const direction = options?.direction || 'forward';
+      const preloadPromise = options?.preloadPromise ?? Promise.resolve();
 
-    const columnCount = window.innerWidth < 768 ? 5 : 7;
-    const id = ++dashboardCurtainIdRef.current;
-    setDashboardCurtain({ id, columnCount });
+      isDashboardCurtainLockedRef.current = true;
+      dashboardCurtainTimersRef.current.forEach(clearTimeout);
+      dashboardCurtainTimersRef.current = [];
+      dashboardCurtainRafsRef.current.forEach((rafId) => {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      });
+      dashboardCurtainRafsRef.current = [];
 
-    const swapTimer = setTimeout(() => {
-      dashboardCurtainTimersRef.current = dashboardCurtainTimersRef.current.filter((t) => t !== swapTimer);
-      commitEnterDashboard();
-    }, STAIRS_SWAP_DELAY_MS);
+      isTransitionActiveRef.current = true;
+      setMotionGovernorPaused(true);
+      setAtriumPersistDeferred(true);
+      setIsPostCurtainSettling(true);
 
-    const endTimer = setTimeout(() => {
-      dashboardCurtainTimersRef.current = dashboardCurtainTimersRef.current.filter((t) => t !== endTimer);
-      isDashboardCurtainLockedRef.current = false;
-      setDashboardCurtain((prev) => (prev && prev.id === id ? null : prev));
-    }, STAIRS_TOTAL_DURATION_MS);
+      const columnCount = window.innerWidth < 768 ? 5 : 6;
+      const id = ++dashboardCurtainIdRef.current;
+      setDashboardCurtain({ id, columnCount, phase: 'enter', direction });
 
-    dashboardCurtainTimersRef.current.push(swapTimer, endTimer);
-  }, []);
+      const scheduleTimer = (fn: () => void, ms: number) => {
+        const timer = setTimeout(() => {
+          dashboardCurtainTimersRef.current = dashboardCurtainTimersRef.current.filter((t) => t !== timer);
+          fn();
+        }, ms);
+        dashboardCurtainTimersRef.current.push(timer);
+        return timer;
+      };
+
+      const startExitPhase = () => {
+        const currentPending = pendingTransitionReadyRef.current;
+        if (!currentPending || currentPending.id !== id || currentPending.exitStarted) return;
+        currentPending.exitStarted = true;
+
+        const beginExit = () => {
+          if (pendingTransitionReadyRef.current?.id !== id) return;
+          setDashboardCurtain((prev) =>
+            prev && prev.id === id ? { ...prev, phase: 'exit' } : prev
+          );
+
+          scheduleTimer(() => {
+            pendingTransitionReadyRef.current = null;
+            isDashboardCurtainLockedRef.current = false;
+            setDashboardCurtain((prev) => (prev && prev.id === id ? null : prev));
+
+            if (isTransitionActiveRef.current) {
+              isTransitionActiveRef.current = false;
+              setMotionGovernorPaused(false);
+              setAtriumPersistDeferred(false);
+            }
+
+            scheduleTimer(() => {
+              setIsPostCurtainSettling(false);
+            }, 180);
+          }, STAIRS_EXIT_DURATION_MS);
+        };
+
+        if (typeof requestAnimationFrame === 'function') {
+          const raf1 = requestAnimationFrame(() => {
+            const raf2 = requestAnimationFrame(() => {
+              beginExit();
+            });
+            dashboardCurtainRafsRef.current.push(raf2);
+          });
+          dashboardCurtainRafsRef.current.push(raf1);
+        } else {
+          beginExit();
+        }
+      };
+
+      pendingTransitionReadyRef.current = {
+        id,
+        committed: false,
+        exitStarted: false,
+        triggerExit: startExitPhase,
+      };
+
+      const enterCoverReady = new Promise<void>((resolve) => {
+        scheduleTimer(resolve, STAIRS_SWAP_DELAY_MS);
+      });
+      const preloadBounded = Promise.race([
+        preloadPromise.catch(() => undefined),
+        new Promise<void>((resolve) => {
+          scheduleTimer(resolve, STAIRS_SWAP_DELAY_MS + 700);
+        }),
+      ]);
+
+      void Promise.all([enterCoverReady, preloadBounded]).then(() => {
+        const currentPending = pendingTransitionReadyRef.current;
+        if (!currentPending || currentPending.id !== id) return;
+        currentPending.committed = true;
+        skipNextRouteSettleDelayRef.current = true;
+        commitSwap();
+
+        if (options?.exitImmediatelyAfterCommit) {
+          startExitPhase();
+        } else {
+          // Safety net in case mount readiness does not fire
+          scheduleTimer(() => {
+            startExitPhase();
+          }, 750);
+        }
+      });
+    },
+    []
+  );
+
+  const handleRequestDashboardTransition = useCallback(
+    (
+      commitEnterDashboard: () => void,
+      hint?: { targetScreen?: string; targetCategory?: string }
+    ) => {
+      const preloadPromise = preloadDashboardDestination(
+        hint?.targetScreen || 'home',
+        hint?.targetCategory || 'membership_session'
+      );
+      runCurtainTransition(commitEnterDashboard, {
+        direction: 'forward',
+        preloadPromise,
+      });
+    },
+    [runCurtainTransition]
+  );
+
+  const handleLaunchPaywallFromModal = useCallback(
+    (
+      targetTier: PaidTierKey,
+      reason: DesktopUpgradeReason,
+      autoOpenKeyDropdown = false
+    ) => {
+      runCurtainTransition(
+        () => {
+          closeDesktopUpgradeModal();
+          setPaywallState({
+            isOpen: true,
+            targetTier,
+            reason,
+            autoOpenKeyDropdown,
+          });
+        },
+        {
+          direction: 'forward',
+          preloadPromise: PaywallScreen.preload(),
+        }
+      );
+    },
+    [runCurtainTransition, closeDesktopUpgradeModal]
+  );
+
+  const handleClosePaywall = useCallback(() => {
+    runCurtainTransition(
+      () => {
+        setPaywallState((prev) => ({
+          ...prev,
+          isOpen: false,
+          autoOpenKeyDropdown: false,
+        }));
+      },
+      {
+        direction: 'reverse',
+        exitImmediatelyAfterCommit: true,
+      }
+    );
+  }, [runCurtainTransition]);
 
   const handleSwitchAccountFromOnboarding = () => {
     logoutAction();
@@ -2470,7 +2693,12 @@ export default function App() {
                       screen={resolvedScreen}
                     />
                   ) : (
-                    renderedActiveScreen
+                    <>
+                      {renderedActiveScreen}
+                      {resolvedScreen !== 'home' ? (
+                        <DashboardSuspenseMountSignal onReady={notifyDashboardContentReady} />
+                      ) : null}
+                    </>
                   )}
                 </React.Suspense>
               </ScreenFocusProvider>
@@ -2537,14 +2765,28 @@ export default function App() {
         </React.Suspense>
       )}
 
-      {/* Free Web to Desktop Lifetime Upgrade Modal */}
+      {/* Free Web to Desktop Lifetime Upgrade Gate Modal */}
       {(activatedModals.desktopUpgrade || isDesktopUpgradeModalOpen) && (
         <React.Suspense fallback={null}>
           <DesktopUpgradeModal
             isOpen={isDesktopUpgradeModalOpen}
             onClose={closeDesktopUpgradeModal}
             onOpenVoucherModal={handleOpenVoucherModal}
+            onLaunchPaywall={handleLaunchPaywallFromModal}
             reason={desktopUpgradeReason}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Full-Screen Paywall (Reached via Staggered Column Transition, Exited via X / Esc) */}
+      {paywallState.isOpen && (
+        <React.Suspense fallback={<div className="fixed inset-0 z-[9960] bg-[#100D0B]" />}>
+          <PaywallScreen
+            onClose={handleClosePaywall}
+            initialTier={paywallState.targetTier}
+            reason={paywallState.reason}
+            autoOpenKeyDropdown={paywallState.autoOpenKeyDropdown}
+            onReady={notifyDashboardContentReady}
           />
         </React.Suspense>
       )}
@@ -2580,6 +2822,7 @@ export default function App() {
           showPowerOnboarding ||
           isOnboardingOpen ||
           Boolean(dashboardCurtain) ||
+          isPostCurtainSettling ||
           !isAuthenticated ||
           Boolean(verifyParamToken) ||
           isCommandPaletteOpen ||
@@ -2588,19 +2831,21 @@ export default function App() {
           isLeadModalOpen ||
           isFastSwitchOpen ||
           isDesktopUpgradeModalOpen ||
+          paywallState.isOpen ||
           isTenantLifecycleModalOpen ||
           hasPendingFacilitySwitch ||
           hasConcurrencyConflicts
         }
       />
 
-      {/* Staggered Vertical Columns Curtain (Onboarding -> Dashboard Entry) */}
+      {/* Staggered Vertical Columns Curtain (Onboarding <-> Dashboard <-> Paywall) */}
       {dashboardCurtain && (
         <StairsTransitionCurtain
           key={dashboardCurtain.id}
-          direction="forward"
+          direction={dashboardCurtain.direction}
           columnCount={dashboardCurtain.columnCount}
           isAr={language === 'ar'}
+          phase={dashboardCurtain.phase}
         />
       )}
 

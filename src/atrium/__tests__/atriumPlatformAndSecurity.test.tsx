@@ -21,9 +21,11 @@ import fr from '../../utils/locales/fr.json';
 import ar from '../../utils/locales/ar.json';
 import { INITIAL_PLANS } from '../../services/seedData';
 import { GuideController, getGuidePersistedCompletion } from '../../guide/guideStore';
-import { evaluateAppOpenUpgradeTrigger, isGuideTourBlockingUpgrade, MEMBERSHIP_TIER_HEX, resolveMembershipUpgradeContext } from '../../utils/membershipUpgradeContext';
+import { evaluateAppOpenUpgradeTrigger, isGuideTourBlockingUpgrade, MEMBERSHIP_TIER_HEX, resolveMembershipUpgradeContext, TIER_CATALOG_SPECS } from '../../utils/membershipUpgradeContext';
 import { SidebarMembershipCard } from '../../components/layout/SidebarMembershipCard';
 import { DesktopUpgradeModal } from '../../components/modals/DesktopUpgradeModal';
+import { PaywallScreen } from '../../components/screens/PaywallScreen';
+import { validateVoucherCode } from '../../utils/rules';
 import { Sidebar } from '../../components/layout/Sidebar';
 import { REWARD_RECIPE_TEMPLATES, buildRewardScfPostingDraft, canExpireLedgerLot, computeTicketTotalsWithRewards, evaluateRewardRulesForEvent, getDefaultRewardsPolicy, isRegulatedRewardCategory, isRewardsActiveForBusiness, renderRulePlainSentence } from '../../utils/rewardsEngine';
 import { createPublicSiteSubmission, syncPublicSiteSnapshotToServer, syncPublicVouchersForBusiness, validatePublicSiteVoucher } from '../../server/publicSiteEngine';
@@ -304,12 +306,24 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     let actions!: ReturnType<typeof useAtriumActions>;
     renderToStaticMarkup(<HookBridge onActions={(a) => (actions = a)} />);
 
+    actions.completeOnboarding({
+      fullName: 'Test Owner',
+      email: 'owner@atrium.dz',
+      phone: '0550112233',
+      businessName: 'Main Studio',
+      category: 'membership_session',
+      branchName: 'Main Algiers',
+      branchAddress: 'Algiers',
+      planTier: 'essential',
+      billingCycle: 'monthly',
+    });
+
     const initialState = getGlobalState();
     const origBizId = initialState.currentBusinessId;
     const origBranchId = initialState.currentBranchId;
 
-    // Grant multi-business / multi-branch quota via perpetual Enterprise voucher
-    const voucherRes = actions.redeemVoucher('ATR-ENTERPRISE-LIFE-9988-7766');
+    // Grant multi-business / multi-branch quota via Business Lifetime voucher (3 businesses, 10 branches)
+    const voucherRes = actions.redeemVoucher('ATR-BUSINESS-LIFE-9988-7766');
     expect(voucherRes.success).toBe(true);
 
     // 1. Create a second business WITHOUT switching
@@ -799,10 +813,10 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     (globalThis as { localStorage?: Storage }).localStorage = prevLocalStorage;
   });
 
-  it('resolves all 5 membership states and expired/grace with accurate targets, colors, and auto-open flags', () => {
+  it('resolves all 6 membership states (Free, Trial, Essential, Growth, Business, Scale) and expired/grace accurately', () => {
     const state = getGlobalState();
 
-    // 1. Free Web -> recommends Pro, auto-opens
+    // 1. Free Web -> recommends Growth, auto-opens
     const freeCtx = resolveMembershipUpgradeContext({
       subscription: {
         id: 'sub_free',
@@ -821,18 +835,18 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
       language: 'en',
     });
     expect(freeCtx.currentTier).toBe('free');
-    expect(freeCtx.recommendedTier).toBe('pro');
+    expect(freeCtx.recommendedTier).toBe('growth');
     expect(freeCtx.shouldAutoOpenOnLaunch).toBe(true);
-    expect(freeCtx.accentHex).toBe(MEMBERSHIP_TIER_HEX.pro);
+    expect(freeCtx.accentHex).toBe(MEMBERSHIP_TIER_HEX.growth);
     expect(freeCtx.sentence.toLowerCase()).toContain('garage');
 
-    // 2. Trial -> recommends Pro, shows days remaining, auto-opens
+    // 2. Trial -> recommends Growth, shows days remaining, auto-opens
     const futureTrial = new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString();
     const trialCtx = resolveMembershipUpgradeContext({
       subscription: {
         id: 'sub_trial',
         accountId: state.account.id,
-        planId: 'plan_pro',
+        planId: 'plan_growth',
         status: 'trial',
         isLifetime: false,
         trialEndsAt: futureTrial,
@@ -848,44 +862,63 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     });
     expect(trialCtx.currentTier).toBe('trial');
     expect(trialCtx.trialDaysRemaining).toBeGreaterThanOrEqual(8);
-    expect(trialCtx.recommendedTier).toBe('pro');
+    expect(trialCtx.recommendedTier).toBe('growth');
     expect(trialCtx.shouldAutoOpenOnLaunch).toBe(true);
     expect(trialCtx.sentence).toContain('clinique');
 
-    // 3. Starter -> steps up to Pro, auto-opens
-    const starterCtx = resolveMembershipUpgradeContext({
+    // 3. Essential -> steps up to Growth, and recommends Business on business_limit
+    const essentialCtx = resolveMembershipUpgradeContext({
       subscription: {
-        id: 'sub_starter',
+        id: 'sub_essential',
         accountId: state.account.id,
-        planId: 'plan_starter',
+        planId: 'plan_essential',
         status: 'active',
         isLifetime: true,
         plan: INITIAL_PLANS[1],
       },
       businesses: state.businesses.slice(0, 1),
-      branches: state.branches.slice(0, 2),
+      branches: state.branches.slice(0, 1),
       devices: state.devices,
       staff: state.staff,
       category: 'pos_inventory',
       reason: 'app_open',
       language: 'en',
     });
-    expect(starterCtx.currentTier).toBe('starter');
-    expect(starterCtx.recommendedTier).toBe('pro');
-    expect(starterCtx.shouldAutoOpenOnLaunch).toBe(true);
-    expect(starterCtx.headlineAccentWord).toBe('PRO');
+    expect(essentialCtx.currentTier).toBe('essential');
+    expect(essentialCtx.recommendedTier).toBe('growth');
+    expect(essentialCtx.shouldAutoOpenOnLaunch).toBe(true);
+    expect(essentialCtx.headlineAccentWord).toBe('GROWTH');
 
-    // 4. Pro -> steps up to Enterprise, auto-opens
-    const proCtx = resolveMembershipUpgradeContext({
+    const essentialBizLimitCtx = resolveMembershipUpgradeContext({
       subscription: {
-        id: 'sub_pro',
+        id: 'sub_essential_biz',
         accountId: state.account.id,
-        planId: 'plan_pro',
+        planId: 'plan_essential',
+        status: 'active',
+        isLifetime: true,
+        plan: INITIAL_PLANS[1],
+      },
+      businesses: state.businesses.slice(0, 1),
+      branches: state.branches.slice(0, 1),
+      devices: state.devices,
+      staff: state.staff,
+      category: 'pos_inventory',
+      reason: 'business_limit',
+      language: 'en',
+    });
+    expect(essentialBizLimitCtx.recommendedTier).toBe('business');
+
+    // 4. Growth -> steps up to Business, auto-opens
+    const growthCtx = resolveMembershipUpgradeContext({
+      subscription: {
+        id: 'sub_growth',
+        accountId: state.account.id,
+        planId: 'plan_growth',
         status: 'active',
         isLifetime: true,
         plan: INITIAL_PLANS[2],
       },
-      businesses: state.businesses.slice(0, 2),
+      businesses: state.businesses.slice(0, 1),
       branches: state.branches.slice(0, 3),
       devices: state.devices,
       staff: state.staff,
@@ -893,21 +926,45 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
       reason: 'app_open',
       language: 'en',
     });
-    expect(proCtx.currentTier).toBe('pro');
-    expect(proCtx.recommendedTier).toBe('enterprise');
-    expect(proCtx.shouldAutoOpenOnLaunch).toBe(true);
-    expect(proCtx.headlineAccentWord).toBe('ENTERPRISE');
-    expect(proCtx.accentHex).toBe(MEMBERSHIP_TIER_HEX.enterprise);
+    expect(growthCtx.currentTier).toBe('growth');
+    expect(growthCtx.recommendedTier).toBe('business');
+    expect(growthCtx.shouldAutoOpenOnLaunch).toBe(true);
+    expect(growthCtx.headlineAccentWord).toBe('BUSINESS');
+    expect(growthCtx.accentHex).toBe(MEMBERSHIP_TIER_HEX.business);
 
-    // 5. Active Perpetual Enterprise -> suppresses auto-open, openable manually
-    const entCtx = resolveMembershipUpgradeContext({
+    // 5. Business -> steps up to Scale, auto-opens
+    const bizCtx = resolveMembershipUpgradeContext({
       subscription: {
-        id: 'sub_ent',
+        id: 'sub_business',
         accountId: state.account.id,
-        planId: 'plan_enterprise',
+        planId: 'plan_business',
         status: 'active',
         isLifetime: true,
         plan: INITIAL_PLANS[3],
+      },
+      businesses: state.businesses.slice(0, 3),
+      branches: state.branches.slice(0, 6),
+      devices: state.devices,
+      staff: state.staff,
+      category: 'membership_session',
+      reason: 'app_open',
+      language: 'en',
+    });
+    expect(bizCtx.currentTier).toBe('business');
+    expect(bizCtx.recommendedTier).toBe('scale');
+    expect(bizCtx.shouldAutoOpenOnLaunch).toBe(true);
+    expect(bizCtx.headlineAccentWord).toBe('SCALE');
+    expect(bizCtx.accentHex).toBe(MEMBERSHIP_TIER_HEX.scale);
+
+    // 6. Active Scale -> suppresses auto-open, openable manually
+    const scaleCtx = resolveMembershipUpgradeContext({
+      subscription: {
+        id: 'sub_scale',
+        accountId: state.account.id,
+        planId: 'plan_scale',
+        status: 'active',
+        isLifetime: false,
+        plan: INITIAL_PLANS[4],
       },
       businesses: state.businesses,
       branches: state.branches,
@@ -917,16 +974,16 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
       reason: 'app_open',
       language: 'ar',
     });
-    expect(entCtx.currentTier).toBe('enterprise');
-    expect(entCtx.recommendedTier).toBeNull();
-    expect(entCtx.shouldAutoOpenOnLaunch).toBe(false);
-    expect(entCtx.isPerpetualTopTier).toBe(true);
+    expect(scaleCtx.currentTier).toBe('scale');
+    expect(scaleCtx.recommendedTier).toBeNull();
+    expect(scaleCtx.shouldAutoOpenOnLaunch).toBe(false);
+    expect(scaleCtx.isPerpetualTopTier).toBe(true);
 
-    // 6. Expired / Grace -> coral alert accent, auto-opens
+    // 7. Expired / Grace -> coral alert accent, auto-opens
     const expiredSub: AccountSubscription = {
       id: 'sub_exp',
       accountId: state.account.id,
-      planId: 'plan_pro',
+      planId: 'plan_growth',
       status: 'expired',
       isLifetime: false,
       plan: INITIAL_PLANS[2],
@@ -944,6 +1001,60 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     expect(expiredCtx.isExpiredOrGrace).toBe(true);
     expect(expiredCtx.shouldAutoOpenOnLaunch).toBe(true);
     expect(expiredCtx.accentHex).toBe(MEMBERSHIP_TIER_HEX.alert);
+  });
+
+  it('enforces exact 4-tier pricing, quotas, website entitlements, and Scale Lifetime restriction', () => {
+    expect(TIER_CATALOG_SPECS.essential).toMatchObject({
+      monthlyDzd: 4900,
+      yearlyDzd: 49000,
+      lifetimeDzd: 147000,
+      maxBusinesses: 1,
+      maxBranches: 1,
+      maxUsers: 3,
+      websitePerBranch: true,
+      customWebsite: false,
+    });
+    expect(TIER_CATALOG_SPECS.growth).toMatchObject({
+      monthlyDzd: 9900,
+      yearlyDzd: 99000,
+      lifetimeDzd: 297000,
+      maxBusinesses: 1,
+      maxBranches: 3,
+      maxUsers: 8,
+      websitePerBranch: true,
+      customWebsite: false,
+    });
+    expect(TIER_CATALOG_SPECS.business).toMatchObject({
+      monthlyDzd: 19900,
+      yearlyDzd: 199000,
+      lifetimeDzd: 597000,
+      maxBusinesses: 3,
+      maxBranches: 10,
+      maxUsers: 20,
+      websitePerBranch: true,
+      customWebsite: false,
+    });
+    expect(TIER_CATALOG_SPECS.scale).toMatchObject({
+      monthlyDzd: 39900,
+      yearlyDzd: 399000,
+      lifetimeDzd: null,
+      maxBusinesses: 10,
+      maxBranches: 30,
+      maxUsers: 50,
+      websitePerBranch: true,
+      customWebsite: true,
+    });
+
+    expect(INITIAL_PLANS[1]).toMatchObject({ id: 'plan_essential', maxBusinesses: 1, maxBranches: 1, maxStaff: 3, branchWebsiteIncluded: true, customWebsiteIncluded: false });
+    expect(INITIAL_PLANS[2]).toMatchObject({ id: 'plan_growth', maxBusinesses: 1, maxBranches: 3, maxStaff: 8, branchWebsiteIncluded: true, customWebsiteIncluded: false });
+    expect(INITIAL_PLANS[3]).toMatchObject({ id: 'plan_business', maxBusinesses: 3, maxBranches: 10, maxStaff: 20, branchWebsiteIncluded: true, customWebsiteIncluded: false });
+    expect(INITIAL_PLANS[4]).toMatchObject({ id: 'plan_scale', maxBusinesses: 10, maxBranches: 30, maxStaff: 50, branchWebsiteIncluded: true, customWebsiteIncluded: true });
+
+    expect(validateVoucherCode('ATR-ESSENTIAL-MO-A1B2-C3D4')).toMatchObject({ isValid: true, tierRank: 1, billingCycle: 'monthly' });
+    expect(validateVoucherCode('ATR-GROWTH-YR-E5F6-G7H8')).toMatchObject({ isValid: true, tierRank: 2, billingCycle: 'yearly' });
+    expect(validateVoucherCode('ATR-BUSINESS-LIFE-9988-7766')).toMatchObject({ isValid: true, tierRank: 3, billingCycle: 'lifetime' });
+    expect(validateVoucherCode('ATR-SCALE-YR-5544-3322')).toMatchObject({ isValid: true, tierRank: 4, billingCycle: 'yearly' });
+    expect(validateVoucherCode('ATR-SCALE-LIFE-5544-3322').isValid).toBe(false);
   });
 
   it('defers app-open upgrade modal during first-run guide and fires right after tour finish or skip', () => {
@@ -1036,8 +1147,8 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     });
     expect(repeatDecision).toEqual({ action: 'skip', reason: 'already_opened_this_launch' });
 
-    // Returning visit on active perpetual Enterprise stays skipped
-    const enterpriseReturningDecision = evaluateAppOpenUpgradeTrigger({
+    // Returning visit on active Scale stays skipped
+    const scaleReturningDecision = evaluateAppOpenUpgradeTrigger({
       isAuthenticated: true,
       isIntroActive: false,
       showPowerOnboarding: false,
@@ -1051,7 +1162,7 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
       isFirstRunDoneOrSkippedInStorage: true,
       shouldAutoOpenForPlan: false,
     });
-    expect(enterpriseReturningDecision).toEqual({ action: 'skip', reason: 'top_tier_enterprise' });
+    expect(scaleReturningDecision).toEqual({ action: 'skip', reason: 'top_tier_enterprise' });
   });
 
   it('transforms SidebarMembershipCard from Free Web promo to Active Tier Status Card upon voucher redemption', () => {
@@ -1063,67 +1174,96 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     expect(freeCardHtml).toContain('data-membership-card="true"');
     expect(freeCardHtml).toContain('data-membership-tier="free"');
     expect(freeCardHtml).toContain('FREE WEB');
-    expect(freeCardHtml).toContain('ATRIUM');
-    expect(freeCardHtml).toContain('PRO');
+    expect(freeCardHtml).toContain('Upgrade to Growth');
     expect(freeCardHtml).toContain('h-[128px]');
     expect(freeCardHtml).not.toContain('!rounded-full');
 
-    // Redeem Pro perpetual voucher
-    const res = actions.redeemVoucher('ATR-PRO-LIFE-E5F6-G7H8');
+    // Redeem Growth perpetual voucher
+    const res = actions.redeemVoucher('ATR-GROWTH-LIFE-E5F6-G7H8');
     expect(res.success).toBe(true);
 
-    const proCardHtml = renderToStaticMarkup(<SidebarMembershipCard />);
-    expect(proCardHtml).toContain('data-membership-tier="pro"');
-    expect(proCardHtml).toContain('ENTERPRISE');
-    expect(proCardHtml).toContain('LIFETIME');
+    const growthCardHtml = renderToStaticMarkup(<SidebarMembershipCard />);
+    expect(growthCardHtml).toContain('data-membership-tier="growth"');
+    expect(growthCardHtml).toContain('ATRIUM GROWTH');
+    expect(growthCardHtml).toContain('LIFETIME');
 
-    // Redeem Enterprise perpetual voucher
-    const entRes = actions.redeemVoucher('ATR-ENTERPRISE-LIFE-9988-7766');
-    expect(entRes.success).toBe(true);
+    // Redeem Scale yearly voucher
+    const scaleRes = actions.redeemVoucher('ATR-SCALE-YR-5544-3322');
+    expect(scaleRes.success).toBe(true);
 
-    const entCardHtml = renderToStaticMarkup(<SidebarMembershipCard />);
-    expect(entCardHtml).toContain('data-membership-tier="enterprise"');
-    expect(entCardHtml).toContain('ENTERPRISE');
-    expect(entCardHtml).toContain('Unlimited scale');
+    const scaleCardHtml = renderToStaticMarkup(<SidebarMembershipCard />);
+    expect(scaleCardHtml).toContain('data-membership-tier="scale"');
+    expect(scaleCardHtml).toContain('ATRIUM SCALE');
+    expect(scaleCardHtml).toContain('30 branches');
   });
 
-  it('renders DesktopUpgradeModal with Variation 3 dark obsidian halo, RTL Arabic copy, and quota alerts', () => {
+  it('renders DesktopUpgradeModal gate and Full-Screen PaywallScreen with outcome messaging, pricing, matrix, dropdown, X exit, and RTL Arabic parity', () => {
     const actions = getStoreActions();
     const gymBiz = getGlobalState().businesses.find((b) => b.category === 'membership_session');
     if (gymBiz) switchBusinessAction(gymBiz.id);
 
-    // Branch limit alert in French
+    // Gate Modal: Branch limit alert in French
     setLanguageAction('fr');
     const frBranchHtml = renderToStaticMarkup(
-      <DesktopUpgradeModal isOpen onClose={() => {}} reason="branch_limit" />
+      <DesktopUpgradeModal isOpen onClose={() => {}} onLaunchPaywall={() => {}} reason="branch_limit" />
     );
     expect(frBranchHtml).toContain('role="dialog"');
     expect(frBranchHtml).toContain('aria-modal="true"');
     expect(frBranchHtml).toContain('data-upgrade-modal="true"');
+    expect(frBranchHtml).toContain('data-upgrade-launch-paywall="true"');
     expect(frBranchHtml).not.toContain('atr-obsidian-dot-matrix');
     expect(frBranchHtml).toContain('background-color:#100D0B');
     expect(frBranchHtml).toContain('ATRIUM');
-    expect(frBranchHtml).toContain('PRO');
+    expect(frBranchHtml).toContain('GROWTH');
     expect(frBranchHtml).toContain(MEMBERSHIP_TIER_HEX.alert);
-    expect(frBranchHtml).toContain('Voir les plans et activer une clé');
+    expect(frBranchHtml).toContain('Découvrir Growth et comparer les offres');
 
-    // Arabic RTL rendering after upgrading to Pro
-    actions.redeemVoucher('ATR-PRO-LIFE-E5F6-G7H8');
+    // Full-Screen PaywallScreen in English with autoOpenKeyDropdown
+    setLanguageAction('en');
+    const enPaywallHtml = renderToStaticMarkup(
+      <PaywallScreen onClose={() => {}} initialTier="growth" reason="general" autoOpenKeyDropdown />
+    );
+    expect(enPaywallHtml).toContain('data-paywall-screen="true"');
+    expect(enPaywallHtml).toContain('data-paywall-close="true"');
+    expect(enPaywallHtml).toContain('data-paywall-tier-cta="essential"');
+    expect(enPaywallHtml).toContain('data-paywall-tier-cta="growth"');
+    expect(enPaywallHtml).toContain('data-paywall-tier-cta="business"');
+    expect(enPaywallHtml).toContain('data-paywall-tier-cta="scale"');
+    expect(enPaywallHtml).toContain('data-paywall-dropdown="growth"');
+    expect(enPaywallHtml).toContain('data-paywall-ask-key="growth"');
+    expect(enPaywallHtml).toContain('49,000 DZD');
+    expect(enPaywallHtml).toContain('99,000 DZD');
+    expect(enPaywallHtml).toContain('199,000 DZD');
+    expect(enPaywallHtml).toContain('399,000 DZD');
+    expect(enPaywallHtml).toContain('Website for every branch');
+    expect(enPaywallHtml).toContain('Custom website');
+    expect(enPaywallHtml).toContain('Included (Scale only)');
+    expect(enPaywallHtml).toContain('14-day DZD refund guarantee');
+
+    // Arabic RTL rendering after upgrading to Growth
+    actions.redeemVoucher('ATR-GROWTH-LIFE-E5F6-G7H8');
     setLanguageAction('ar');
-    const arProHtml = renderToStaticMarkup(
+    const arGrowthHtml = renderToStaticMarkup(
       <DesktopUpgradeModal isOpen onClose={() => {}} reason="app_open" />
     );
-    expect(arProHtml).toContain('dir="rtl"');
-    expect(arProHtml).toContain('أتريوم');
-    expect(arProHtml).toContain('ENTERPRISE');
-    expect(arProHtml).toContain('data-current-tier="pro"');
-    expect(arProHtml).toContain('data-target-tier="enterprise"');
+    expect(arGrowthHtml).toContain('dir="rtl"');
+    expect(arGrowthHtml).toContain('أتريوم');
+    expect(arGrowthHtml).toContain('BUSINESS');
+    expect(arGrowthHtml).toContain('data-current-tier="growth"');
+    expect(arGrowthHtml).toContain('data-target-tier="business"');
+
+    const arPaywallHtml = renderToStaticMarkup(
+      <PaywallScreen onClose={() => {}} initialTier="business" />
+    );
+    expect(arPaywallHtml).toContain('dir="rtl"');
+    expect(arPaywallHtml).toContain('موقع ويب لكل فرع');
+    expect(arPaywallHtml).toContain('موقع ويب مخصّص');
 
     // Full Sidebar integration keeps Sidebar 1B intact with membership card present
     setLanguageAction('fr');
     const sidebarHtml = renderToStaticMarkup(<Sidebar open onOpenChange={() => {}} />);
     expect(sidebarHtml).toContain('data-membership-card="true"');
-    expect(sidebarHtml).toContain('ATRIUM PRO');
+    expect(sidebarHtml).toContain('ATRIUM GROWTH');
     expect(sidebarHtml).toContain('Changer de commerce ou succursale');
   });
 });

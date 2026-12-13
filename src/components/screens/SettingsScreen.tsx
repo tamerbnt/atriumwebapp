@@ -245,6 +245,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     businesses,
     branches,
     devices,
+    activeStaffCount,
     quotas,
     currentBusiness,
     theme,
@@ -289,6 +290,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       businesses: s.businesses,
       branches: s.branches,
       devices: selectCurrentDevicesFromState(s),
+      activeStaffCount: (s.staff || []).filter((st) => !st.deletedAt && st.isActive !== false).length,
       quotas: selectQuotasFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessId: s.currentBusinessId,
@@ -2296,28 +2298,99 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
               </div>
               <div className="flex flex-col gap-[2px]">
-                <div className="flex items-center gap-[var(--s2,8px)]">
-                  <span className="t-dialog text-[var(--ink)] tabular-nums">{subscription.plan.name}</span>
-                  <span
-                    className={`px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center rounded-full t-small font-semibold ${
-                      subscription.isLifetime
-                        ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                        : 'bg-[var(--tile)] text-[var(--ink)]'
-                    }`}
-                  >
-                    {subscription.isLifetime ? t('settings_lifetime_badge', language) : t('settings_trial_badge', language)}
-                  </span>
-                </div>
-                <span className="t-cap text-[var(--muted)]">
-                  {t('settings_license_entitlement', language)} ·{' '}
-                  {subscription.isLifetime
-                    ? subscription.activatedByVoucher || 'LIFETIME'
+                {(() => {
+                  const isFreeWebPlan =
+                    subscription.plan.tierRank === 0 || Boolean(subscription.plan.isFreeTier);
+                  const isTrialPlan =
+                    !isFreeWebPlan &&
+                    (subscription.status === 'trial' ||
+                      (!subscription.isLifetime &&
+                        Boolean(subscription.trialEndsAt) &&
+                        subscription.billingCycle !== 'monthly' &&
+                        subscription.billingCycle !== 'yearly'));
+                  const isLifetimePlan =
+                    !isFreeWebPlan &&
+                    !isTrialPlan &&
+                    (Boolean(subscription.isLifetime) || subscription.billingCycle === 'lifetime');
+                  const isYearlyPlan =
+                    !isFreeWebPlan &&
+                    !isTrialPlan &&
+                    !isLifetimePlan &&
+                    subscription.billingCycle === 'yearly';
+                  const isPaidActive = !isFreeWebPlan && !isTrialPlan;
+
+                  const badgeLabel = isFreeWebPlan
+                    ? language === 'ar'
+                      ? 'النسخة المجانية'
+                      : language === 'fr'
+                      ? 'WEB GRATUIT'
+                      : 'FREE WEB'
+                    : isTrialPlan
+                    ? t('settings_trial_badge', language)
+                    : isLifetimePlan
+                    ? t('settings_lifetime_badge', language)
+                    : isYearlyPlan
+                    ? language === 'ar'
+                      ? 'سنوي'
+                      : language === 'fr'
+                      ? 'ANNUEL'
+                      : 'YEARLY'
                     : language === 'ar'
-                    ? 'خطة تقييم مجانية'
+                    ? 'شهري'
                     : language === 'fr'
-                    ? "Version d'évaluation"
-                    : 'Free evaluation tier'}
-                </span>
+                    ? 'MENSUEL'
+                    : 'MONTHLY';
+
+                  const periodEndLabel = subscription.currentPeriodEnd
+                    ? new Date(subscription.currentPeriodEnd).toLocaleDateString(
+                        language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US'
+                      )
+                    : null;
+
+                  const entitlementDetail = isFreeWebPlan
+                    ? language === 'ar'
+                      ? 'نشاط واحد · فرع واحد · 3 مستخدمين'
+                      : language === 'fr'
+                      ? '1 Commerce · 1 Agence · 3 Utilisateurs'
+                      : '1 Business · 1 Branch · 3 Users'
+                    : isTrialPlan
+                    ? language === 'ar'
+                      ? 'فترة تجريبية 14 يوماً'
+                      : language === 'fr'
+                      ? 'Essai gratuit 14 jours'
+                      : '14-day evaluation'
+                    : isLifetimePlan
+                    ? subscription.activatedByVoucher || 'LIFETIME'
+                    : periodEndLabel
+                    ? `${subscription.activatedByVoucher || badgeLabel} · ${
+                        language === 'ar'
+                          ? `يتجدد في ${periodEndLabel}`
+                          : language === 'fr'
+                          ? `Renouvellement ${periodEndLabel}`
+                          : `Renews ${periodEndLabel}`
+                      }`
+                    : subscription.activatedByVoucher || badgeLabel;
+
+                  return (
+                    <>
+                      <div className="flex items-center gap-[var(--s2,8px)]">
+                        <span className="t-dialog text-[var(--ink)] tabular-nums">{subscription.plan.name}</span>
+                        <span
+                          className={`px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center rounded-full t-small font-semibold ${
+                            isPaidActive
+                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                              : 'bg-[var(--tile)] text-[var(--ink)]'
+                          }`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <span className="t-cap text-[var(--muted)] tabular-nums">
+                        {t('settings_license_entitlement', language)} · {entitlementDetail}
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
             </div>
             <AtriumButton
@@ -2342,9 +2415,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 : 'Plan Quotas & Entitlements'
             }
             summary={`${businesses.length}/${subscription.plan.maxBusinesses} ${
-              language === 'ar' ? 'منشآت' : language === 'fr' ? 'entités' : 'businesses'
+              language === 'ar' ? 'منشآت' : language === 'fr' ? 'commerces' : 'businesses'
             } · ${branches.length}/${subscription.plan.maxBranches} ${
               language === 'ar' ? 'فروع' : language === 'fr' ? 'agences' : 'branches'
+            } · ${activeStaffCount}/${subscription.plan.maxStaff} ${
+              language === 'ar' ? 'مستخدمين' : language === 'fr' ? 'utilisateurs' : 'users'
             } · ${devices.length}/${subscription.plan.maxDevices} ${
               language === 'ar' ? 'أجهزة' : language === 'fr' ? 'terminaux' : 'terminals'
             }`}
@@ -2352,10 +2427,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             isHighlighted={highlightedCoreRow === 'license_status'}
             onToggle={toggleCoreRow}
           >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--card-gap,12px)]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
               <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
                 <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'المنشآت' : language === 'fr' ? 'Établissements' : 'Businesses'}
+                  {language === 'ar' ? 'المنشآت' : language === 'fr' ? 'Commerces' : 'Businesses'}
                 </span>
                 <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
                   {businesses.length} / {subscription.plan.maxBusinesses}
@@ -2371,10 +2446,42 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
               <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
                 <span className="t-small text-[var(--muted)]">
+                  {language === 'ar' ? 'المستخدمون' : language === 'fr' ? 'Utilisateurs' : 'Users'}
+                </span>
+                <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
+                  {activeStaffCount} / {subscription.plan.maxStaff}
+                </span>
+              </div>
+              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
+                <span className="t-small text-[var(--muted)]">
                   {language === 'ar' ? 'نقاط البيع' : language === 'fr' ? 'Caisses' : 'Terminals'}
                 </span>
                 <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
                   {devices.length} / {subscription.plan.maxDevices}
+                </span>
+              </div>
+              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
+                <span className="t-small text-[var(--muted)]">
+                  {language === 'ar' ? 'المواقع الإلكترونية' : language === 'fr' ? 'Sites Web' : 'Websites'}
+                </span>
+                <span className="t-card text-[var(--ink)]">
+                  {subscription.plan.customWebsiteIncluded
+                    ? language === 'ar'
+                      ? 'موقع مخصّص + الفروع'
+                      : language === 'fr'
+                      ? 'Site sur mesure + Agences'
+                      : 'Custom + Branch Sites'
+                    : subscription.plan.branchWebsiteIncluded || subscription.plan.tierRank >= 1
+                    ? language === 'ar'
+                      ? 'موقع لكل فرع'
+                      : language === 'fr'
+                      ? 'Site par agence'
+                      : 'Website / Branch'
+                    : language === 'ar'
+                    ? 'Essential فأعلى'
+                    : language === 'fr'
+                    ? 'Offre Essential+'
+                    : 'Essential+ Only'}
                 </span>
               </div>
               <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
@@ -2389,16 +2496,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       ? 'Activé'
                       : 'Enabled'
                     : language === 'ar'
-                    ? 'برو فقط'
+                    ? 'Growth فأعلى'
                     : language === 'fr'
-                    ? 'Offre Pro'
-                    : 'Pro Only'}
+                    ? 'Offre Growth+'
+                    : 'Growth+ Only'}
                 </span>
               </div>
             </div>
           </SettingsAccordionRow>
 
-          {/* 2. Desktop Edition */}
+          {/* 2. Plan & Upgrade Comparison */}
           <SettingsAccordionRow
             id="license_desktop"
             icon={<Laptop size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -2413,8 +2520,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 variant="primary"
                 size="xs"
                 onClick={() => openDesktopUpgradeModal('general')}
+                className="whitespace-nowrap shrink-0"
               >
-                {language === 'ar' ? 'الترقية' : language === 'fr' ? 'Version Desktop' : 'Get Desktop'}
+                {language === 'ar' ? 'مقارنة الباقات' : language === 'fr' ? 'Voir les offres' : 'Compare Plans'}
               </AtriumButton>
             }
           >
@@ -2426,7 +2534,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 size="xs"
                 icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => openDesktopUpgradeModal('general')}
-                className="shrink-0"
+                className="shrink-0 whitespace-nowrap"
               >
                 {t('settings_get_desktop', language)}
               </AtriumButton>
@@ -2757,12 +2865,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                     <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-                    <span className="t-small font-semibold text-[var(--ink)]">
+                    <span className="t-small font-semibold text-[var(--ink)] tabular-nums">
                       {language === 'ar'
-                        ? 'إدارة الفروع المتعددة متاحة في Atrium Desktop'
+                        ? `تم بلوغ حد الفروع (${branches.length}/${subscription.plan.maxBranches}) في باقة ${subscription.plan.name}`
                         : language === 'fr'
-                        ? 'La gestion multi-sites est disponible dans Atrium Desktop'
-                        : 'Multi-branch capacity requires Atrium Desktop'}
+                        ? `Limite de ${branches.length}/${subscription.plan.maxBranches} agences atteinte sur l'offre ${subscription.plan.name}`
+                        : `Branch limit reached (${branches.length}/${subscription.plan.maxBranches}) on ${subscription.plan.name}`}
                     </span>
                   </div>
                   <AtriumButton
@@ -2770,9 +2878,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     variant="primary"
                     size="xs"
                     onClick={() => openDesktopUpgradeModal('branch_limit')}
-                    className="shrink-0 self-start sm:self-auto"
+                    className="shrink-0 self-start sm:self-auto whitespace-nowrap"
                   >
-                    {language === 'ar' ? 'تحميل Desktop' : language === 'fr' ? 'Atrium Desktop' : 'Get Desktop'}
+                    {language === 'ar' ? 'ترقية الباقة' : language === 'fr' ? 'Voir les offres' : 'Upgrade Plan'}
                   </AtriumButton>
                 </div>
               )}

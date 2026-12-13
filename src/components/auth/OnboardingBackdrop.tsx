@@ -14,6 +14,7 @@ export interface OnboardingBackdropProps {
   blur?: number; // 2px to 4px (default: 3)
   className?: string;
   dir?: 'ltr' | 'rtl';
+  isLaunching?: boolean;
   customTokens?: {
     base?: string;
     ember?: string;
@@ -45,6 +46,7 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   blur = 3,
   className = '',
   dir,
+  isLaunching = false,
   customTokens,
 }) => {
   const safeRib = Math.min(Math.max(ribPitch, 12), 20);
@@ -66,6 +68,7 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
     <div
       className={`onboarding-backdrop onboarding-backdrop--${variant} ${className}`}
       data-stage={stageMode}
+      data-launching={isLaunching ? 'true' : undefined}
       style={styleOverrides}
       dir={dir}
     >
@@ -80,6 +83,9 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
 
       {/* LAYER 4 - LIGHTWEIGHT STATIC MICRO-DITHER */}
       <div className="onboarding-layer-grain pointer-events-none" aria-hidden="true" />
+
+      {/* LAYER 5 - LAUNCH TINT VEIL (Compositor opacity fade during curtain entry) */}
+      <div className="onboarding-layer-veil pointer-events-none" aria-hidden="true" />
 
       {/* FOREGROUND CONTENT WORKSPACE */}
       <div className="onboarding-backdrop-content">

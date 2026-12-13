@@ -1,61 +1,128 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { selectCurrentBusinessFromState, useAtriumSelector } from '../../../services/store';
+import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { SkeletonHomeView } from '../../ui/skeleton/StructuralSkeletons';
 import type { HomeViewProps } from './CoreServiceHomeViews';
 
+type HomeModuleLoader<T> = () => Promise<T>;
+
+function createCachedLoader<T>(loader: HomeModuleLoader<T>): HomeModuleLoader<T> {
+  let promise: Promise<T> | null = null;
+  return () => {
+    if (!promise) {
+      promise = loader().catch((err) => {
+        promise = null;
+        throw err;
+      });
+    }
+    return promise;
+  };
+}
+
+const loadCoreServiceHomeViews = createCachedLoader(() => import('./CoreServiceHomeViews'));
+const loadCoreBusinessHomeViews = createCachedLoader(() => import('./CoreBusinessHomeViews'));
+const loadClinicalWorkshopHomeViews = createCachedLoader(() => import('./ClinicalWorkshopHomeViews'));
+const loadFieldAdvisoryHomeViews = createCachedLoader(() => import('./FieldAdvisoryHomeViews'));
+
+export function preloadCategoryHomeView(category = 'membership_session'): Promise<void> {
+  const canonical = normalizeBusinessCategory(category);
+  let loader: HomeModuleLoader<unknown>;
+  switch (canonical) {
+    case 'project_milestone':
+    case 'rental_booking':
+    case 'freelance_solo':
+    case 'trading_commercial':
+      loader = loadCoreBusinessHomeViews;
+      break;
+    case 'medical_clinic':
+    case 'auto_garage':
+    case 'real_estate':
+    case 'manufacturing_production':
+      loader = loadClinicalWorkshopHomeViews;
+      break;
+    case 'legal_accounting':
+    case 'logistics_delivery':
+    case 'construction_contractor':
+    case 'agriculture_farming':
+      loader = loadFieldAdvisoryHomeViews;
+      break;
+    case 'membership_session':
+    case 'appointment_service':
+    case 'pos_inventory':
+    case 'education_cohort':
+    default:
+      loader = loadCoreServiceHomeViews;
+      break;
+  }
+  return loader()
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
 const MembershipHomeView = React.lazy(() =>
-  import('./CoreServiceHomeViews').then((m) => ({ default: m.MembershipHomeView }))
+  loadCoreServiceHomeViews().then((m) => ({ default: m.MembershipHomeView }))
 );
 const AppointmentHomeView = React.lazy(() =>
-  import('./CoreServiceHomeViews').then((m) => ({ default: m.AppointmentHomeView }))
+  loadCoreServiceHomeViews().then((m) => ({ default: m.AppointmentHomeView }))
 );
 const PosHomeView = React.lazy(() =>
-  import('./CoreServiceHomeViews').then((m) => ({ default: m.PosHomeView }))
+  loadCoreServiceHomeViews().then((m) => ({ default: m.PosHomeView }))
 );
 const EducationHomeView = React.lazy(() =>
-  import('./CoreServiceHomeViews').then((m) => ({ default: m.EducationHomeView }))
+  loadCoreServiceHomeViews().then((m) => ({ default: m.EducationHomeView }))
 );
 
 const ProjectHomeView = React.lazy(() =>
-  import('./CoreBusinessHomeViews').then((m) => ({ default: m.ProjectHomeView }))
+  loadCoreBusinessHomeViews().then((m) => ({ default: m.ProjectHomeView }))
 );
 const VenueHomeView = React.lazy(() =>
-  import('./CoreBusinessHomeViews').then((m) => ({ default: m.VenueHomeView }))
+  loadCoreBusinessHomeViews().then((m) => ({ default: m.VenueHomeView }))
 );
 const FreelanceHomeView = React.lazy(() =>
-  import('./CoreBusinessHomeViews').then((m) => ({ default: m.FreelanceHomeView }))
+  loadCoreBusinessHomeViews().then((m) => ({ default: m.FreelanceHomeView }))
 );
 const TradingHomeView = React.lazy(() =>
-  import('./CoreBusinessHomeViews').then((m) => ({ default: m.TradingHomeView }))
+  loadCoreBusinessHomeViews().then((m) => ({ default: m.TradingHomeView }))
 );
 
 const MedicalHomeView = React.lazy(() =>
-  import('./ClinicalWorkshopHomeViews').then((m) => ({ default: m.MedicalHomeView }))
+  loadClinicalWorkshopHomeViews().then((m) => ({ default: m.MedicalHomeView }))
 );
 const AutoGarageHomeView = React.lazy(() =>
-  import('./ClinicalWorkshopHomeViews').then((m) => ({ default: m.AutoGarageHomeView }))
+  loadClinicalWorkshopHomeViews().then((m) => ({ default: m.AutoGarageHomeView }))
 );
 const RealEstateHomeView = React.lazy(() =>
-  import('./ClinicalWorkshopHomeViews').then((m) => ({ default: m.RealEstateHomeView }))
+  loadClinicalWorkshopHomeViews().then((m) => ({ default: m.RealEstateHomeView }))
 );
 const ManufacturingHomeView = React.lazy(() =>
-  import('./ClinicalWorkshopHomeViews').then((m) => ({ default: m.ManufacturingHomeView }))
+  loadClinicalWorkshopHomeViews().then((m) => ({ default: m.ManufacturingHomeView }))
 );
 
 const LegalHomeView = React.lazy(() =>
-  import('./FieldAdvisoryHomeViews').then((m) => ({ default: m.LegalHomeView }))
+  loadFieldAdvisoryHomeViews().then((m) => ({ default: m.LegalHomeView }))
 );
 const LogisticsHomeView = React.lazy(() =>
-  import('./FieldAdvisoryHomeViews').then((m) => ({ default: m.LogisticsHomeView }))
+  loadFieldAdvisoryHomeViews().then((m) => ({ default: m.LogisticsHomeView }))
 );
 const ContractorHomeView = React.lazy(() =>
-  import('./FieldAdvisoryHomeViews').then((m) => ({ default: m.ContractorHomeView }))
+  loadFieldAdvisoryHomeViews().then((m) => ({ default: m.ContractorHomeView }))
 );
 const AgricultureHomeView = React.lazy(() =>
-  import('./FieldAdvisoryHomeViews').then((m) => ({ default: m.AgricultureHomeView }))
+  loadFieldAdvisoryHomeViews().then((m) => ({ default: m.AgricultureHomeView }))
 );
 
-export const CategoryHomeView: React.FC<HomeViewProps> = (props) => {
+const HomeSuspenseMountSignal: React.FC<{ onReady?: () => void }> = ({ onReady }) => {
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
+  return null;
+};
+
+export interface CategoryHomeViewProps extends HomeViewProps {
+  onHomeReady?: () => void;
+}
+
+export const CategoryHomeView: React.FC<CategoryHomeViewProps> = ({ onHomeReady, ...props }) => {
   const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
   const category = currentBusiness?.category || 'membership_session';
 
@@ -101,6 +168,7 @@ export const CategoryHomeView: React.FC<HomeViewProps> = (props) => {
   return (
     <React.Suspense fallback={<SkeletonHomeView category={category} />}>
       {renderHomeForCategory()}
+      {onHomeReady ? <HomeSuspenseMountSignal onReady={onHomeReady} /> : null}
     </React.Suspense>
   );
 };

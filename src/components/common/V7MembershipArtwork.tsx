@@ -275,7 +275,7 @@ export const V7SidebarBackdropArtwork: React.FC<V7SidebarBackdropArtworkProps> =
 
     const fx = 108;
     const fy = 42;
-    const ringCount = tier === 'enterprise' ? 5 : tier === 'pro' ? 4 : 3;
+    const ringCount = tier === 'scale' ? 5 : tier === 'business' || tier === 'growth' ? 4 : 3;
 
     return (
       <svg
@@ -326,8 +326,8 @@ export const V7SidebarBackdropArtwork: React.FC<V7SidebarBackdropArtworkProps> =
           />
         ))}
 
-        {/* Enterprise sovereign diamond frame */}
-        {tier === 'enterprise' && (
+        {/* Scale sovereign diamond frame */}
+        {tier === 'scale' && (
           <polygon
             points={`${fx},${fy - 40} ${fx + 40},${fy} ${fx},${fy + 40} ${fx - 40},${fy}`}
             fill="none"
@@ -647,3 +647,265 @@ export const V7HeroSetupArtwork: React.FC<V7HeroSetupArtworkProps> = React.memo(
   }
 );
 V7HeroSetupArtwork.displayName = 'V7HeroSetupArtwork';
+
+export interface V7PaywallHeroArtworkProps {
+  category: BusinessCategory;
+  activeTier: PaidTierKey;
+  accentHex: string;
+  haloPalette: [string, string, string, string, string];
+  isRtl?: boolean;
+  className?: string;
+}
+
+/**
+ * Full-Screen Paywall Hero Illustration built on the V7 geometric constellation engine.
+ * Responds dynamically to the hovered/selected tier (Essential -> Growth -> Business -> Scale)
+ * and renders the business category's native motif at the orbital core.
+ */
+export const V7PaywallHeroArtwork: React.FC<V7PaywallHeroArtworkProps> = React.memo(
+  ({
+    category,
+    activeTier,
+    accentHex,
+    haloPalette,
+    isRtl = false,
+    className = '',
+  }) => {
+    const uid = useId().replace(/:/g, '');
+    const coreGlowId = `v7-pw-core-${uid}`;
+    const edgeFadeId = `v7-pw-fade-${uid}`;
+
+    const spec = useMemo(() => {
+      const base = resolveEmblemSpec(`cat_${category}`, category);
+      return { ...base, accentHex, palette: haloPalette };
+    }, [category, accentHex, haloPalette]);
+
+    const generatorNodes = useMemo(() => buildGeneratorBackdrop(spec, false), [spec]);
+    const heroNodes = useMemo(() => buildHeroMotif(spec, false), [spec]);
+    const richSpectrum = useMemo(
+      () => buildRichSpectrumRamp(accentHex, haloPalette),
+      [accentHex, haloPalette]
+    );
+
+    const tierRingCount =
+      activeTier === 'scale'
+        ? 7
+        : activeTier === 'business'
+        ? 6
+        : activeTier === 'growth'
+        ? 5
+        : 4;
+    const haloRadii = [58, 82, 108, 136, 168, 204, 242].slice(0, tierRingCount);
+
+    const branchSatellites =
+      activeTier === 'scale'
+        ? 8
+        : activeTier === 'business'
+        ? 6
+        : activeTier === 'growth'
+        ? 3
+        : 1;
+
+    return (
+      <div
+        className={`relative w-full overflow-hidden select-none rounded-[20px] border border-white/10 ${className}`}
+        style={{ backgroundColor: V7_DARK_GROUND }}
+        aria-hidden="true"
+      >
+        <svg
+          viewBox={`0 0 ${HERO_VB_W} ${HERO_VB_H}`}
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="geometricPrecision"
+          className="w-full h-full block"
+          style={{ backgroundColor: V7_DARK_GROUND }}
+        >
+          <defs>
+            <radialGradient id={coreGlowId} cx="50%" cy="50%" r="54%">
+              <stop offset="0%" stopColor={accentHex} stopOpacity="0.34" />
+              <stop offset="38%" stopColor={haloPalette[1]} stopOpacity="0.16" />
+              <stop offset="76%" stopColor={richSpectrum[3]} stopOpacity="0.06" />
+              <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={edgeFadeId} cx="50%" cy="50%" r="60%">
+              <stop offset="52%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+              <stop offset="86%" stopColor={V7_DARK_GROUND} stopOpacity="0.72" />
+              <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="1" />
+            </radialGradient>
+          </defs>
+
+          <rect x="0" y="0" width={HERO_VB_W} height={HERO_VB_H} fill={V7_DARK_GROUND} />
+          <rect x="0" y="0" width={HERO_VB_W} height={HERO_VB_H} fill={`url(#${coreGlowId})`} />
+
+          {/* Category-native V7 generator backdrop */}
+          <g
+            opacity={0.56}
+            transform={`translate(${HERO_CX - 210 * 0.96} ${HERO_CY - 210 * 0.96}) scale(0.96)`}
+          >
+            {generatorNodes}
+          </g>
+
+          {/* Scale sovereign diamond geometry */}
+          {(activeTier === 'scale' || activeTier === 'business') && (
+            <polygon
+              points={`${HERO_CX},${HERO_CY - 126} ${HERO_CX + 126},${HERO_CY} ${HERO_CX},${HERO_CY + 126} ${HERO_CX - 126},${HERO_CY}`}
+              fill="none"
+              stroke={activeTier === 'scale' ? accentHex : V7_WARM_IVORY}
+              strokeWidth={activeTier === 'scale' ? 1.2 : 0.85}
+              strokeOpacity={activeTier === 'scale' ? 0.42 : 0.2}
+              strokeDasharray={activeTier === 'business' ? '4 6' : undefined}
+            />
+          )}
+
+          {/* Tier-progressive orbital rings */}
+          <g>
+            {haloRadii.map((r, idx) => (
+              <circle
+                key={`pwr-${idx}`}
+                cx={HERO_CX}
+                cy={HERO_CY}
+                r={r}
+                fill="none"
+                stroke={richSpectrum[idx % richSpectrum.length]}
+                strokeWidth={idx === 1 ? 1.55 : 1.05}
+                strokeOpacity={Math.max(0.14, 0.46 - idx * 0.04)}
+                strokeDasharray={idx === 2 ? '3 7' : idx === 5 ? '1 8' : undefined}
+              />
+            ))}
+          </g>
+
+          {/* Multi-branch network constellation nodes */}
+          <g>
+            {Array.from({ length: branchSatellites }).map((_, idx) => {
+              const angle = (idx / Math.max(1, branchSatellites)) * Math.PI * 2 - Math.PI / 2;
+              const radius = idx % 2 === 0 ? 108 : 136;
+              const nx = Number((HERO_CX + Math.cos(angle) * radius).toFixed(2));
+              const ny = Number((HERO_CY + Math.sin(angle) * radius).toFixed(2));
+              return (
+                <g key={`pwn-${idx}`}>
+                  <line
+                    x1={HERO_CX}
+                    y1={HERO_CY}
+                    x2={nx}
+                    y2={ny}
+                    stroke={accentHex}
+                    strokeWidth={0.8}
+                    strokeOpacity={0.22}
+                    strokeDasharray="2 5"
+                  />
+                  <circle
+                    cx={nx}
+                    cy={ny}
+                    r={6.5}
+                    fill={V7_DARK_GROUND}
+                    stroke={richSpectrum[idx % richSpectrum.length]}
+                    strokeWidth={1.35}
+                  />
+                  <circle
+                    cx={nx}
+                    cy={ny}
+                    r={2.2}
+                    fill={V7_CORE_CREAM}
+                  />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Category core hero vector */}
+          <g transform={`translate(${HERO_CX - 210 * 0.84} ${HERO_CY - 210 * 0.84}) scale(0.84)`}>
+            {heroNodes}
+          </g>
+
+          <StarSpark cx={isRtl ? 132 : 388} cy={52} size={13} />
+          <StarSpark cx={isRtl ? 388 : 132} cy={224} size={8} />
+
+          <rect x="0" y="0" width={HERO_VB_W} height={HERO_VB_H} fill={`url(#${edgeFadeId})`} />
+        </svg>
+      </div>
+    );
+  }
+);
+V7PaywallHeroArtwork.displayName = 'V7PaywallHeroArtwork';
+
+export interface V7PlanTierEmblemProps {
+  tier: PaidTierKey;
+  accentHex: string;
+  isSelected?: boolean;
+  className?: string;
+}
+
+/**
+ * Compact V7 Tier Crest Emblem for Paywall Cards:
+ * Renders progressive orbital geometry from Essential (1 ring) -> Growth (2 rings)
+ * -> Business (3 rings + satellites) -> Scale (diamond lattice + 4 rings).
+ */
+export const V7PlanTierEmblem: React.FC<V7PlanTierEmblemProps> = React.memo(
+  ({ tier, accentHex, isSelected = false, className = '' }) => {
+    const uid = useId().replace(/:/g, '');
+    const glowId = `v7-pe-${uid}`;
+    const cx = 24;
+    const cy = 24;
+
+    return (
+      <svg
+        viewBox="0 0 48 48"
+        shapeRendering="geometricPrecision"
+        aria-hidden="true"
+        className={`w-11 h-11 shrink-0 rounded-[12px] border border-white/10 ${className}`}
+        style={{ backgroundColor: V7_DARK_GROUND }}
+      >
+        <defs>
+          <radialGradient id={glowId} cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor={accentHex} stopOpacity={isSelected ? '0.45' : '0.28'} />
+            <stop offset="100%" stopColor={V7_DARK_GROUND} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect x="0" y="0" width="48" height="48" fill={V7_DARK_GROUND} />
+        <rect x="0" y="0" width="48" height="48" fill={`url(#${glowId})`} />
+
+        {/* Base orbit */}
+        <circle cx={cx} cy={cy} r={10} fill="none" stroke={accentHex} strokeWidth={1.4} strokeOpacity={0.85} />
+
+        {/* Growth+ 2nd orbit */}
+        {(tier === 'growth' || tier === 'business' || tier === 'scale') && (
+          <circle
+            cx={cx}
+            cy={cy}
+            r={15}
+            fill="none"
+            stroke={V7_CORE_CREAM}
+            strokeWidth={1.05}
+            strokeOpacity={0.55}
+            strokeDasharray="2 3"
+          />
+        )}
+
+        {/* Business+ 3rd orbit & nodes */}
+        {(tier === 'business' || tier === 'scale') && (
+          <>
+            <circle cx={cx} cy={cy} r={19.5} fill="none" stroke={accentHex} strokeWidth={0.9} strokeOpacity={0.35} />
+            <circle cx={cx} cy={cy - 15} r={2} fill={accentHex} />
+            <circle cx={cx + 13} cy={cy + 7.5} r={2} fill={V7_CORE_CREAM} />
+            <circle cx={cx - 13} cy={cy + 7.5} r={2} fill={V7_WARM_IVORY} />
+          </>
+        )}
+
+        {/* Scale sovereign diamond frame */}
+        {tier === 'scale' && (
+          <polygon
+            points={`${cx},${cy - 20} ${cx + 20},${cy} ${cx},${cy + 20} ${cx - 20},${cy}`}
+            fill="none"
+            stroke={V7_WARM_IVORY}
+            strokeWidth={1}
+            strokeOpacity={0.42}
+          />
+        )}
+
+        {/* Center core spark */}
+        <circle cx={cx} cy={cy} r={3.5} fill={accentHex} />
+        <circle cx={cx} cy={cy} r={1.4} fill={V7_DARK_GROUND} />
+      </svg>
+    );
+  }
+);
+V7PlanTierEmblem.displayName = 'V7PlanTierEmblem';
