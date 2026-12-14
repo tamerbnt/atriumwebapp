@@ -160,7 +160,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
     [storeSlice, currentBusinessConfig]
   );
 
-  const isOwnerViewer = canViewSensitivePayroll(effectiveRole);
+  const isOwnerViewer = canViewSensitivePayroll(effectiveRole, currentCategory);
   const canEdit = getScreenAccessMode(currentCategory, permissionState, 'staff') === 'full';
   const metricLabel = useMemo(() => getCategoryPerformanceMetricLabel(currentCategory), [currentCategory]);
 

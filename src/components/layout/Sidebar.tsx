@@ -797,6 +797,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
           if (id === 'dashboard') {
             return { id, icon, title: dashboardLabel, label: dashboardLabel };
           }
+          if (id === 'kiosk') {
+            const l = pick('Check-In', 'Borne Accueil', 'كشك الدخول');
+            return { id, icon, title: pick('Check-In Kiosk', 'Borne d’accueil', 'كشك الدخول'), label: l };
+          }
           if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
           if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
           if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };

@@ -41,6 +41,7 @@ import {
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatMoney } from '../../../utils/rules';
+import { useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   HomeShell,
   HomeHeroRow,
@@ -79,6 +80,14 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
   onAddLead,
 }) => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessKiosk = useCanAccessScreen('kiosk');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessWebsite = useCanAccessScreen('website');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessHistory = useCanAccessScreen('history');
+  const canAccessDashboard = useCanAccessScreen('dashboard');
   const {
     role,
     currency,
@@ -105,6 +114,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     }),
     shallowEqualObjects
   );
+  const canMutateClub = !isReadOnlyAuditor && role !== 'coach' && role !== 'hq_auditor';
 
   const isMemberExpiringSoon = (m: (typeof members)[number]) => {
     if (m.status !== 'Active' || !m.expirationDate) return false;
@@ -264,52 +274,86 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
   );
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'add-member',
-      label: l3(language, 'Nouvel adhérent', 'New member', 'عضو جديد'),
-      icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'members',
-      onClick: () => (onAddMember ? onAddMember() : setScreenAction('members')),
-    },
-    {
-      id: 'add-lead',
-      label: l3(language, "Demande d'inscription", 'New inquiry', 'طلب تسجيل'),
-      icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'website',
-      onClick: () => (onAddLead ? onAddLead() : openWebsiteInboxAction('inquiries')),
-    },
-    {
-      id: 'open-scheduler',
-      label: l3(language, 'Planning des séances', 'Class schedule', 'جدول الحصص'),
-      icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'scheduler',
-      onClick: () => setScreenAction('scheduler'),
-    },
+    ...(canMutateClub && canAccessMembers
+      ? [
+          {
+            id: 'add-member',
+            label: l3(language, 'Nouvel adhérent', 'New member', 'عضو جديد'),
+            icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'members' as const,
+            onClick: () => (onAddMember ? onAddMember() : setScreenAction('members')),
+          },
+        ]
+      : []),
+    ...(canMutateClub && canAccessWebsite
+      ? [
+          {
+            id: 'add-lead',
+            label: l3(language, "Demande d'inscription", 'New inquiry', 'طلب تسجيل'),
+            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'website' as const,
+            onClick: () => (onAddLead ? onAddLead() : openWebsiteInboxAction('inquiries')),
+          },
+        ]
+      : []),
+    ...(canAccessScheduler
+      ? [
+          {
+            id: 'open-scheduler',
+            label: l3(language, 'Planning des séances', 'Class schedule', 'جدول الحصص'),
+            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'scheduler' as const,
+            onClick: () => setScreenAction('scheduler'),
+          },
+        ]
+      : []),
   ];
 
   // STAFF / FRONT DESK / COACH ROLE HOME
   if (role === 'staff' || role === 'front_desk' || role === 'coach') {
     const isCoachRole = role === 'coach';
+    const staffPrimaryTarget = isCoachRole
+      ? 'scheduler'
+      : canAccessKiosk
+      ? 'kiosk'
+      : canAccessMembers
+      ? 'members'
+      : 'scheduler';
     return (
       <HomeShell
         roleKey={role}
-        quickActions={quickActions.slice(0, 2)}
-        dashboardTarget={isCoachRole ? 'scheduler' : 'dashboard'}
+        quickActions={isCoachRole ? quickActions.filter((q) => q.id === 'open-scheduler') : quickActions}
+        dashboardTarget={staffPrimaryTarget}
         dashboardLabel={
           isCoachRole
             ? l3(language, 'Planning Séances', 'Class Schedule', 'جدول الحصص')
-            : l3(language, 'Poste Accueil', 'Front Desk Kiosk', 'مكتب الاستقبال')
+            : l3(language, 'Borne Accueil', 'Check-In Kiosk', 'كشك الدخول')
         }
         testId="home-membership-staff"
       >
         <HomeHeroRow
           ratio={CATEGORY_HOME_RATIO.membership_session}
-          priorityTitle={l3(language, 'Inscriptions & Accueil', 'Today Desk Priorities', 'أولويات الاستقبال')}
+          priorityTitle={
+            isCoachRole
+              ? l3(language, 'Séances du Jour', 'Today Class Roster', 'حصص اليوم')
+              : l3(language, 'Inscriptions & Accueil', 'Today Desk Priorities', 'أولويات الاستقبال')
+          }
           heroChildren={
             <HomeAnchorCard
-              eyebrow={l3(language, 'CLUB · ACCUEIL', 'CLUB · FRONT DESK', 'النادي · الاستقبال')}
+              eyebrow={
+                isCoachRole
+                  ? l3(language, 'CLUB · COACHING', 'CLUB · COACHING', 'النادي · التدريب')
+                  : l3(language, 'CLUB · ACCUEIL', 'CLUB · FRONT DESK', 'النادي · الاستقبال')
+              }
               headline={
-                expiringCount > 0 || pendingLeadsCount > 0
+                isCoachRole
+                  ? l3(
+                      language,
+                      `${schedule.length} SÉANCE${schedule.length > 1 ? 'S' : ''} PLANNING`,
+                      `${schedule.length} SCHEDULED CLASS${schedule.length > 1 ? 'ES' : ''}`,
+                      `${schedule.length} حصص مبرمجة`
+                    )
+                  : expiringCount > 0 || pendingLeadsCount > 0
                   ? l3(
                       language,
                       `${expiringCount + pendingLeadsCount} À SUIVRE`,
@@ -333,7 +377,14 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                   : l3(language, 'ACCUEIL PRÊT', 'DESK READY', 'الاستقبال جاهز')
               }
               summary={
-                pendingLeadsCount > 0
+                isCoachRole
+                  ? l3(
+                      language,
+                      `${schedule.length} séance(s) au planning et ${activeCount} adhérent(s) actif(s) en consultation seule.`,
+                      `${schedule.length} scheduled class(es) and ${activeCount} active member(s) in read-only view.`,
+                      `${schedule.length} حصة مبرمجة و${activeCount} عضو نشط للعرض فقط.`
+                    )
+                  : pendingLeadsCount > 0
                   ? l3(
                       language,
                       `${pendingLeadsCount} demande(s) en attente à l’accueil et ${checkIns.length} passage(s) enregistrés.`,
@@ -356,77 +407,99 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
               }
               stats={[
                 { value: checkIns.length, label: l3(language, 'Passages', 'Check-ins', 'الدخول') },
-                { value: pendingLeadsCount, label: l3(language, 'Demandes', 'Inquiries', 'الطلبات') },
+                { value: isCoachRole ? schedule.length : pendingLeadsCount, label: isCoachRole ? l3(language, 'Séances', 'Classes', 'الحصص') : l3(language, 'Demandes', 'Inquiries', 'الطلبات') },
                 { value: activeCount, label: l3(language, 'Actifs', 'Active', 'النشطون') },
               ]}
-              targetScreen="dashboard"
+              targetScreen={staffPrimaryTarget}
             />
           }
           priorityChildren={
-            <HomePreviewCard
-              config={{
-                id: 'gym-leads',
-                tone: 'lavender',
-                title: l3(language, 'Inscriptions & Essais', 'Registrations & Trials', 'التسجيلات والتجارب'),
-                icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: leads.length,
-                countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
-                items: leadRows,
-                targetScreen: 'website',
-                onNavigate: () => openWebsiteInboxAction('inquiries'),
-                emptyTitle: l3(language, "Aucune demande d'inscription.", 'No pending inquiries.', 'لا توجد طلبات تسجيل.'),
-                emptyCtaLabel: l3(language, 'Créer une demande', 'Add inquiry', 'إضافة طلب'),
-                onEmptyAction: onAddLead,
-              }}
-            />
+            isCoachRole || !canAccessWebsite ? (
+              <HomePreviewCard
+                config={{
+                  id: 'gym-schedule-priority',
+                  tone: 'brown',
+                  title: l3(language, 'Planning & Séances', 'Classes & Schedule', 'جدول الحصص'),
+                  icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  count: schedule.length,
+                  countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
+                  items: scheduleRows,
+                  targetScreen: canAccessScheduler ? 'scheduler' : 'home',
+                  emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
+                }}
+              />
+            ) : (
+              <HomePreviewCard
+                config={{
+                  id: 'gym-leads',
+                  tone: 'lavender',
+                  title: l3(language, 'Inscriptions & Essais', 'Registrations & Trials', 'التسجيلات والتجارب'),
+                  icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  count: leads.length,
+                  countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
+                  items: leadRows,
+                  targetScreen: 'website',
+                  onNavigate: () => openWebsiteInboxAction('inquiries'),
+                  emptyTitle: l3(language, "Aucune demande d'inscription.", 'No pending inquiries.', 'لا توجد طلبات تسجيل.'),
+                  emptyCtaLabel: canMutateClub ? l3(language, 'Créer une demande', 'Add inquiry', 'إضافة طلب') : undefined,
+                  onEmptyAction: canMutateClub ? onAddLead : undefined,
+                }}
+              />
+            )
           }
         />
 
         <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
 
         <HomeOperationalRow title={l3(language, 'Espaces Autorisés', 'Staff Workspaces', 'المساحات المتاحة')}>
-          <HomeKioskCard
-            config={{
-              id: 'gym-front-desk',
-              eyebrow: l3(language, 'Poste Actif', 'Live Gate', 'البوابة المباشرة'),
-              title: l3(language, 'Contrôle Accès & Pointage', 'Check-in & Walk-ins', 'تسجيل الدخول والزوار'),
-              ctaLabel: l3(language, 'Ouvrir le Poste', 'Open Front Desk', 'فتح مكتب الاستقبال'),
-              icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-              metricValue: checkIns.length,
-              metricLabel: l3(language, 'Passages', 'Check-ins', 'عمليات الدخول'),
-              items: checkInRows,
-              targetScreen: 'dashboard',
-            }}
-          />
-          <HomePreviewCard
-            config={{
-              id: 'gym-members',
-              tone: 'terracotta',
-              title: l3(language, 'Adhérents', 'Members', 'الأعضاء'),
-              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: members.length,
-              countLabel: `${activeCount} ${l3(language, 'actifs', 'active', 'نشط')}`,
-              items: memberRows,
-              targetScreen: 'members',
-              emptyTitle: l3(language, 'Aucun adhérent enregistré.', 'No members registered yet.', 'لا يوجد أعضاء مسجلون بعد.'),
-              emptyCtaLabel: l3(language, 'Ajouter un adhérent', 'Add member', 'إضافة عضو'),
-              onEmptyAction: onAddMember,
-            }}
-          />
-          <HomePreviewCard
-            config={{
-              id: 'gym-schedule-staff',
-              tone: 'brown',
-              title: l3(language, 'Planning & Séances', 'Classes & Schedule', 'جدول الحصص'),
-              icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: schedule.length,
-              countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
-              items: scheduleRows,
-              targetScreen: 'dashboard',
-              emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
-              emptyCtaLabel: l3(language, 'Planifier', 'Schedule', 'برمجة حصة'),
-            }}
-          />
+          {canAccessKiosk && (
+            <HomeKioskCard
+              config={{
+                id: 'gym-front-desk',
+                eyebrow: l3(language, 'Poste Actif', 'Live Gate', 'البوابة المباشرة'),
+                title: l3(language, 'Contrôle Accès & Pointage', 'Check-in & Walk-ins', 'تسجيل الدخول والزوار'),
+                ctaLabel: l3(language, 'Ouvrir la Borne', 'Open Kiosk', 'فتح الكشك'),
+                icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+                metricValue: checkIns.length,
+                metricLabel: l3(language, 'Passages', 'Check-ins', 'عمليات الدخول'),
+                items: checkInRows,
+                targetScreen: 'kiosk',
+              }}
+            />
+          )}
+          {canAccessMembers && (
+            <HomePreviewCard
+              config={{
+                id: 'gym-members',
+                tone: 'terracotta',
+                title: l3(language, 'Adhérents', 'Members', 'الأعضاء'),
+                icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+                count: members.length,
+                countLabel: `${activeCount} ${l3(language, 'actifs', 'active', 'نشط')}`,
+                items: memberRows,
+                targetScreen: 'members',
+                emptyTitle: l3(language, 'Aucun adhérent enregistré.', 'No members registered yet.', 'لا يوجد أعضاء مسجلون بعد.'),
+                emptyCtaLabel: canMutateClub ? l3(language, 'Ajouter un adhérent', 'Add member', 'إضافة عضو') : undefined,
+                onEmptyAction: canMutateClub ? onAddMember : undefined,
+              }}
+            />
+          )}
+          {canAccessScheduler && (
+            <HomePreviewCard
+              config={{
+                id: 'gym-schedule-staff',
+                tone: 'brown',
+                title: l3(language, 'Planning & Séances', 'Classes & Schedule', 'جدول الحصص'),
+                icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+                count: schedule.length,
+                countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
+                items: scheduleRows,
+                targetScreen: 'scheduler',
+                emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
+                emptyCtaLabel: canMutateClub ? l3(language, 'Planifier', 'Schedule', 'برمجة حصة') : undefined,
+              }}
+            />
+          )}
         </HomeOperationalRow>
       </HomeShell>
     );
@@ -443,9 +516,9 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
         count: schedule.length,
         countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
         items: scheduleRows,
-        targetScreen: 'scheduler',
+        targetScreen: canAccessScheduler ? 'scheduler' : 'home',
         emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
-        emptyCtaLabel: l3(language, 'Planifier', 'Schedule', 'برمجة حصة'),
+        emptyCtaLabel: canMutateClub && canAccessScheduler ? l3(language, 'Planifier', 'Schedule', 'برمجة حصة') : undefined,
       }}
     />
   );
@@ -548,68 +621,76 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
         title={l3(language, 'Espaces du Club', 'Club Workspaces', 'أقسام النادي')}
         displacedPriorityCard={ownerPriorityCard}
       >
-        <HomePreviewCard
-          config={{
-            id: 'gym-members-main',
-            tone: 'terracotta',
-            title: l3(language, 'Adhérents & Abonnements', 'Members & Passes', 'الأعضاء والاشتراكات'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: members.length,
-            countLabel: `${activeCount} ${l3(language, 'actifs', 'active', 'نشط')}`,
-            items: memberRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun adhérent enregistré.', 'No members registered.', 'لا يوجد أعضاء بعد.'),
-            emptyCtaLabel: l3(language, 'Ajouter un adhérent', 'Add member', 'إضافة عضو'),
-            onEmptyAction: onAddMember,
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'gym-members-main',
+              tone: 'terracotta',
+              title: l3(language, 'Adhérents & Abonnements', 'Members & Passes', 'الأعضاء والاشتراكات'),
+              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: members.length,
+              countLabel: `${activeCount} ${l3(language, 'actifs', 'active', 'نشط')}`,
+              items: memberRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun adhérent enregistré.', 'No members registered.', 'لا يوجد أعضاء بعد.'),
+              emptyCtaLabel: canMutateClub ? l3(language, 'Ajouter un adhérent', 'Add member', 'إضافة عضو') : undefined,
+              onEmptyAction: canMutateClub ? onAddMember : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'gym-leads-main',
-            tone: 'lavender',
-            title: l3(language, 'Inscriptions & Prospects', 'Registrations & Leads', 'طلبات التسجيل'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: leads.length,
-            countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'منتظر')}`,
-            items: leadRows,
-            targetScreen: 'website',
-            onNavigate: () => openWebsiteInboxAction('inquiries'),
-            emptyTitle: l3(language, 'Aucune demande en attente.', 'No inquiries pending.', 'لا توجد طلبات حالية.'),
-            emptyCtaLabel: l3(language, 'Nouvelle demande', 'Add inquiry', 'إضافة طلب'),
-            onEmptyAction: onAddLead,
-          }}
-        />
+        {canAccessWebsite && (
+          <HomePreviewCard
+            config={{
+              id: 'gym-leads-main',
+              tone: 'lavender',
+              title: l3(language, 'Inscriptions & Prospects', 'Registrations & Leads', 'طلبات التسجيل'),
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: leads.length,
+              countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'منتظر')}`,
+              items: leadRows,
+              targetScreen: 'website',
+              onNavigate: () => openWebsiteInboxAction('inquiries'),
+              emptyTitle: l3(language, 'Aucune demande en attente.', 'No inquiries pending.', 'لا توجد طلبات حالية.'),
+              emptyCtaLabel: canMutateClub ? l3(language, 'Nouvelle demande', 'Add inquiry', 'إضافة طلب') : undefined,
+              onEmptyAction: canMutateClub ? onAddLead : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'gym-shop-main',
-            tone: 'brown',
-            title: l3(language, 'Boutique & Produits', 'Club Shop & Merch', 'المتجر والمكملات'),
-            icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: products.length,
-            countLabel: `${products.filter((p) => p.stockQuantity <= p.reorderLevel).length} ${l3(language, 'alerte stock', 'low stock', 'نقص مخزون')}`,
-            items: shopRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Boutique vide.', 'No products listed.', 'المتجر فارغ.'),
-            emptyCtaLabel: l3(language, 'Ouvrir boutique', 'Open shop', 'فتح المتجر'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'gym-shop-main',
+              tone: 'brown',
+              title: l3(language, 'Boutique & Produits', 'Club Shop & Merch', 'المتجر والمكملات'),
+              icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: products.length,
+              countLabel: `${products.filter((p) => p.stockQuantity <= p.reorderLevel).length} ${l3(language, 'alerte stock', 'low stock', 'نقص مخزون')}`,
+              items: shopRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Boutique vide.', 'No products listed.', 'المتجر فارغ.'),
+              emptyCtaLabel: l3(language, 'Ouvrir boutique', 'Open shop', 'فتح المتجر'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'gym-history-main',
-            tone: 'lavender',
-            title: l3(language, 'Historique & Passages', 'Check-ins & History', 'سجل الحضور والدخول'),
-            icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: checkIns.length,
-            countLabel: `${checkIns.length} ${l3(language, 'entrées', 'entries', 'عملية دخول')}`,
-            items: checkInRows,
-            targetScreen: 'history',
-            emptyTitle: l3(language, 'Aucun passage récent.', 'No recent check-ins.', 'لا يوجد سجل دخول حديث.'),
-            emptyCtaLabel: l3(language, 'Voir historique', 'View history', 'عرض السجل'),
-          }}
-        />
+        {canAccessHistory && (
+          <HomePreviewCard
+            config={{
+              id: 'gym-history-main',
+              tone: 'lavender',
+              title: l3(language, 'Historique & Passages', 'Check-ins & History', 'سجل الحضور والدخول'),
+              icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: checkIns.length,
+              countLabel: `${checkIns.length} ${l3(language, 'entrées', 'entries', 'عملية دخول')}`,
+              items: checkInRows,
+              targetScreen: 'history',
+              emptyTitle: l3(language, 'Aucun passage récent.', 'No recent check-ins.', 'لا يوجد سجل دخول حديث.'),
+              emptyCtaLabel: l3(language, 'Voir historique', 'View history', 'عرض السجل'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );

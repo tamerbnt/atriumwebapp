@@ -223,7 +223,7 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
 
   const staffScreenMode = getScreenAccessMode(category, permissionState, 'staff');
   const hasAccess = staffScreenMode !== 'none';
-  const isOwnerViewer = canViewSensitivePayroll(effectiveRole);
+  const isOwnerViewer = canViewSensitivePayroll(effectiveRole, category);
   const canCreate = staffScreenMode === 'full';
   const metricLabel = useMemo(() => getCategoryPerformanceMetricLabel(category), [category]);
 

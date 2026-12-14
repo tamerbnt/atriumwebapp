@@ -322,7 +322,7 @@ export function getSemanticTabHint(
     };
     if (pmTabs[rawScreen]) return pmTabs[rawScreen];
   }
-  if (rawScreen === 'members' && cat === 'membership_session' && canonicalRole === 'front_desk') {
+  if (rawScreen === 'kiosk' && cat === 'membership_session') {
     return 'kiosk';
   }
   if (rawScreen === 'scheduler' && cat === 'appointment_service' && canonicalRole === 'stylist') {
@@ -1179,6 +1179,7 @@ export function getAllowedRoutesForCategoryRole(
       : [
           'home',
           'dashboard',
+          ...(canonicalCategory === 'membership_session' ? ['kiosk'] : []),
           'members',
           'clients',
           'registrations',

@@ -6246,6 +6246,12 @@ export interface WalkInTicket {
   paymentMethod: 'cash' | 'baridimob' | 'cib';
   timbreFiscalDzd: number;
   issuedAt: string;
+  status?: 'issued' | 'voided' | 'refunded';
+  voidedAt?: string;
+  refundedAt?: string;
+  refundReason?: string;
+  paymentId?: string;
+  checkInId?: string;
   version?: number;
 }
 
@@ -8615,7 +8621,7 @@ export interface GymTrainerCommission {
   grossAmountCentimes: number;
   commissionRateBps: number;
   commissionCentimes: number;
-  status: 'pending' | 'posted_to_payroll' | 'cancelled';
+  status: 'pending' | 'posted_to_payroll' | 'paid' | 'cancelled';
   payrollRunId?: string;
   earnedDate: string;
   version?: number;
@@ -9510,6 +9516,7 @@ export type WorkspaceStrategySubView = 'goals' | 'alerts' | 'control';
 export type ActiveScreen =
   | 'home'
   | 'dashboard'
+  | 'kiosk'
   | 'analytics'
   | 'members'
   | 'clients'

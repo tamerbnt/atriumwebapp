@@ -73,19 +73,21 @@ export const mapClassEnrollmentFromDb = (row: any): GymClassEnrollment => ({
   version: row.version != null ? Number(row.version) : undefined,
 });
 
+const MEMBER_BASE_SELECT =
+  'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, nfc_uid, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at';
+let gymMembersSupportsBalance: boolean | null = null;
+
 export const memberService = {
   async fetchMembers(branchId: string, updatedAfter?: string | null): Promise<Member[]> {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const rows = await fetchAllPages<any>(
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
         (from, to) => {
           let query = (client as any)
             .from('gym_members')
-            .select(
-              'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, nfc_uid, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at'
-            )
+            .select(selectCols)
             .eq('branch_id', toValidUuid(branchId))
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
@@ -100,6 +102,25 @@ export const memberService = {
         },
         { throwOnError: true }
       );
+
+    try {
+      let rows: any[];
+      if (gymMembersSupportsBalance !== false) {
+        try {
+          rows = await runQuery(`${MEMBER_BASE_SELECT}, balance`);
+          gymMembersSupportsBalance = true;
+        } catch (colErr: any) {
+          const msg = String(colErr?.message || colErr || '');
+          if (msg.includes('balance') || colErr?.code === '42703' || colErr?.code === 'PGRST204') {
+            gymMembersSupportsBalance = false;
+            rows = await runQuery(MEMBER_BASE_SELECT);
+          } else {
+            throw colErr;
+          }
+        }
+      } else {
+        rows = await runQuery(MEMBER_BASE_SELECT);
+      }
       return rows.map(mapMemberFromDb);
     } catch (error: any) {
       console.warn('[memberService] fetchMembers failed:', error?.message || error);
@@ -116,7 +137,7 @@ export const memberService = {
       staffId: member.staffId,
     });
 
-    const payload = {
+    const payload: Record<string, any> = {
       id,
       ...trace,
       plan_id: member.membershipPlanId ? toValidUuid(member.membershipPlanId) : null,
@@ -144,6 +165,7 @@ export const memberService = {
       freeze_fee_centimes: member.freezeFeeCentimes ?? 0,
       freeze_reason: member.freezeReason || null,
       qr_token: member.qrToken || null,
+      ...(gymMembersSupportsBalance === true ? { balance: Number(member.balance || 0) } : {}),
     };
 
     const result = await syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
@@ -172,7 +194,7 @@ export const memberService = {
       staffId: member.staffId,
     });
 
-    const payload = {
+    const payload: Record<string, any> = {
       id: toValidUuid(member.id),
       ...trace,
       plan_id: member.membershipPlanId ? toValidUuid(member.membershipPlanId) : null,
@@ -200,6 +222,7 @@ export const memberService = {
       freeze_fee_centimes: member.freezeFeeCentimes ?? 0,
       freeze_reason: member.freezeReason || null,
       qr_token: member.qrToken || null,
+      ...(gymMembersSupportsBalance === true ? { balance: Number(member.balance || 0) } : {}),
     };
 
     return syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
@@ -613,6 +636,35 @@ export const memberService = {
     return res.success;
   },
 
+  async updateRegistrationLead(
+    leadId: string,
+    updates: Partial<RegistrationLead>,
+    expectedVersion?: number
+  ): Promise<boolean> {
+    const patch: Record<string, any> = {};
+    if (updates.fullName !== undefined) patch.full_name = updates.fullName;
+    if (updates.email !== undefined) patch.email = updates.email || null;
+    if (updates.phoneNumber !== undefined) patch.phone_number = updates.phoneNumber || null;
+    if (updates.source !== undefined) patch.source = updates.source || 'Web Form';
+    if (updates.preferredPlanName !== undefined) patch.preferred_plan_name = updates.preferredPlanName || null;
+    if (updates.notes !== undefined) patch.notes = updates.notes || null;
+    if (updates.status !== undefined) patch.status = updates.status;
+    if (Object.keys(patch).length === 0) return true;
+
+    const res = await syncCoordinator.mutateOrQueueUpdate(
+      'gym_registration_leads',
+      leadId,
+      patch,
+      {
+        expectedVersion,
+        entityType: 'RegistrationLead',
+        entityLabel: updates.fullName,
+        localData: patch,
+      }
+    );
+    return res.success;
+  },
+
   async deleteLead(leadId: string, deletedByStaffId?: string): Promise<boolean> {
     const res = await syncCoordinator.softDeleteRow(
       'gym_registration_leads',
@@ -761,6 +813,15 @@ export const memberService = {
       entityLabel: comm.sourceLabel,
       localData: payload,
     });
+    return res.success;
+  },
+
+  async deleteTrainerCommission(commissionId: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow(
+      'gym_trainer_commissions',
+      commissionId,
+      deletedByStaffId
+    );
     return res.success;
   },
 };

@@ -87,7 +87,13 @@ export const MembershipStaffView: React.FC<any> = () => {
         categoryLabel: member.contractType || member.recruitmentType || 'CDI',
         statusLabel,
         statusVariant,
-        metricPrimary: member.salary ? `${member.salary.toLocaleString()} DZD` : '—',
+        metricPrimary: foundation.isOwnerViewer
+          ? member.salary
+            ? `${member.salary.toLocaleString()} DZD`
+            : '—'
+          : isPresent
+          ? isAr ? 'حاضر اليوم' : isEn ? 'In Gym' : 'Présent'
+          : statusLabel,
         metricSecondary: member.badgeToken || member.cardId || branch.name,
         isPinned: foundation.pinnedStaffIds.has(member.id),
         detailCol1: {
@@ -103,13 +109,19 @@ export const MembershipStaffView: React.FC<any> = () => {
           tertiaryText: member.chairOrStudio || undefined,
         },
         detailCol3: {
-          heading: isAr ? 'الراتب والحضور' : isEn ? 'Payroll & Shift' : 'Paie & Présence',
-          primaryText: member.salary ? `${member.salary.toLocaleString()} DZD` : 'Non défini',
+          heading: foundation.isOwnerViewer
+            ? isAr ? 'الراتب والحضور' : isEn ? 'Payroll & Shift' : 'Paie & Présence'
+            : isAr ? 'العقد والحضور' : isEn ? 'Contract & Shift' : 'Contrat & Présence',
+          primaryText: foundation.isOwnerViewer
+            ? member.salary
+              ? `${member.salary.toLocaleString()} DZD`
+              : 'Non défini'
+            : member.contractType || member.recruitmentType || 'CDI',
           secondaryText: `${member.contractType || 'CDI'} · ${isPresent ? (isAr ? 'حاضر اليوم' : 'Pointé auj.') : (isAr ? 'غير موقع' : 'Non pointé')}`,
         },
       };
     },
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, branchesById, currentBranch, language, foundation.isOwnerViewer, foundation.pinnedStaffIds]
   );
 
   const getFanActions = useCallback(
@@ -332,16 +344,20 @@ export const MembershipStaffView: React.FC<any> = () => {
         );
       },
     },
-    {
-      id: 'salary',
-      header: isAr ? 'الراتب القاعدي' : isEn ? 'Base Salary' : 'Salaire de Base',
-      accessorKey: 'salary',
-      cell: (member) => (
-        <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
-          {member.salary ? `${member.salary.toLocaleString()} DZD` : '—'}
-        </span>
-      ),
-    },
+    ...(foundation.isOwnerViewer
+      ? [
+          {
+            id: 'salary',
+            header: isAr ? 'الراتب القاعدي' : isEn ? 'Base Salary' : 'Salaire de Base',
+            accessorKey: 'salary',
+            cell: (member: StaffMember) => (
+              <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
+                {member.salary ? `${member.salary.toLocaleString()} DZD` : '—'}
+              </span>
+            ),
+          } as ColumnDefinition<StaffMember>,
+        ]
+      : []),
   ];
 
   const categoryTitle = isAr

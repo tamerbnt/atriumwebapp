@@ -407,9 +407,18 @@ export function getEffectiveUserRole(
  * Checks if the current viewer is authorized to view confidential compensation and bank data (Salary, CCP).
  * Redacted for team managers/leads — visible only to Primary Facility Owners & Executives.
  */
-export function canViewSensitivePayroll(userRole: string | undefined): boolean {
+export function canViewSensitivePayroll(
+  userRole: string | undefined,
+  category?: BusinessCategory | string
+): boolean {
   if (!userRole) return false;
-  return isExecutiveRole(userRole);
+  if (isExecutiveRole(userRole, undefined, category)) return true;
+  if (category) {
+    const canonicalCategory = normalizeBusinessCategory(category);
+    const roleDef = getRoleDefinition(canonicalCategory, userRole);
+    if (roleDef?.canViewPayroll) return true;
+  }
+  return false;
 }
 
 /**

@@ -2022,9 +2022,6 @@ export default function App() {
     if (isMembership) {
       switch (resolvedScreen) {
         case 'dashboard':
-          if (activeMembershipRole === 'front_desk') {
-            return <GymFrontDeskKiosk />;
-          }
           return (
             <MembershipDashboardView
               onAddMember={handleOpenAddMember}
@@ -2032,10 +2029,9 @@ export default function App() {
               initialTab={semanticTabHint === 'expenses' ? 'expenses' : undefined}
             />
           );
+        case 'kiosk':
+          return <GymFrontDeskKiosk />;
         case 'members':
-          if (semanticTabHint === 'kiosk') {
-            return <GymFrontDeskKiosk />;
-          }
           return (
             <MembershipMembersView
               onAddMember={handleOpenAddMember}

@@ -129,11 +129,18 @@ export function getCategoryScreenDefs(
       return [
         DASHBOARD_SCREEN,
         {
+          id: 'kiosk',
+          group: 'operations',
+          iconKey: 'staff',
+          label: L('Check-In Kiosk', 'Borne d’accueil', 'كشك الدخول'),
+          description: L('Turnstile check-in, QR/NFC scanner and walk-in day passes.', 'Passage tourniquet, scan QR/NFC et passes journée.', 'تسجيل الدخول بالماسح وتذاكر الزوار.'),
+        },
+        {
           id: 'members',
           group: 'operations',
           iconKey: 'users',
-          label: L('Members & Check-In', 'Adhérents & Accès', 'الأعضاء والدخول'),
-          description: L('Member profiles, passes, subscriptions and front-desk check-in.', 'Fiches adhérents, abonnements et borne d’accueil.', 'ملفات الأعضاء والاشتراكات وتسجيل الدخول.'),
+          label: L('Members & Passes', 'Adhérents & Abonnements', 'الأعضاء والاشتراكات'),
+          description: L('Member profiles, passes, subscriptions and lifecycle actions.', 'Fiches adhérents, abonnements, gels et renouvellements.', 'ملفات الأعضاء والاشتراكات.'),
         },
         {
           id: 'scheduler',

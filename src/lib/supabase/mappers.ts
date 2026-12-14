@@ -310,6 +310,12 @@ export const mapMemberFromDb = (row: any): Member => ({
   freezeFeeCentimes: row.freeze_fee_centimes != null ? Number(row.freeze_fee_centimes) : undefined,
   freezeReason: row.freeze_reason || undefined,
   qrToken: row.qr_token || undefined,
+  balance:
+    row.balance != null
+      ? Number(row.balance)
+      : row.balance_centimes != null
+      ? Number(row.balance_centimes) / 100
+      : undefined,
   clientType: row.client_type || undefined,
   version: row.version != null ? Number(row.version) : undefined,
   deletedAt: row.deleted_at || undefined,

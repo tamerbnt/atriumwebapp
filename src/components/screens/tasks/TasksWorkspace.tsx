@@ -81,6 +81,7 @@ import {
   toAlgiersDateString,
 } from '../../../utils/categoryContextRegistry';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../../utils/staffRules';
+import { getRoleDefinition } from '../../../utils/roleCatalog';
 import type { RolePermissionState } from '../../../utils/routePermissions';
 
 const loadTaskSlideOverInspector = () => import('./TaskSlideOverInspector');
@@ -227,9 +228,11 @@ export const TasksWorkspace: React.FC = () => {
   const actorStaffId =
     actingStaffSession?.staffId || currentUser?.id || staffList[0]?.id || 'staff_owner';
   const effectiveRole = getEffectiveUserRole(category, permState);
+  const roleDef = getRoleDefinition(category, effectiveRole);
   const canManageAutomations =
+    Boolean(roleDef?.tasksManageAutomations) ||
     currentUser.roleRank >= 6 ||
-    ['owner', 'manager', 'gerant', 'direction'].includes(effectiveRole);
+    ['owner', 'manager', 'gerant', 'direction', 'club_manager', 'branch_manager'].includes(effectiveRole);
 
   // Core data state
   const [activeTab, setActiveTab] = useState<TasksTabId>('my_day');

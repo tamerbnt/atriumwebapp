@@ -745,7 +745,10 @@ export function buildPostingForStockVoucher(voucher: StockMovementVoucher): ScfP
   };
 }
 
-export function buildPostingForPosSale(sale: Sale): ScfPostingDraft {
+export function buildPostingForPosSale(
+  sale: Sale,
+  options?: { sourceVertical?: string }
+): ScfPostingDraft {
   const totalCentimes = dzdToCentimes(Math.max(0, sale.totalAmount || 0));
   const tvaCentimes = dzdToCentimes(Math.max(0, sale.taxAmount || 0));
   const htCentimes = Math.max(0, totalCentimes - tvaCentimes);
@@ -792,7 +795,7 @@ export function buildPostingForPosSale(sale: Sale): ScfPostingDraft {
     entryDate: (sale.createdAt || new Date().toISOString()).slice(0, 10),
     pieceRef: `POS-${sale.id.slice(-6).toUpperCase()}`,
     libelle: `Vente POS · ${sale.memberName || 'Comptoir'}`,
-    sourceVertical: 'pos_inventory',
+    sourceVertical: options?.sourceVertical || 'pos_inventory',
     sourceEventType: 'pos_sale',
     sourceDocId: sale.id,
     idempotencyKey: `pos_sale:${sale.id}`,

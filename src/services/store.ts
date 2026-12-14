@@ -34061,7 +34061,7 @@ function createAtriumActions() {
   const canViewSensitivePayrollFn = (role?: string) => {
     const resolvedCategory = selectCurrentBusinessFromState(globalState).category;
     const effectiveRole = role ?? getEffectiveUserRole(resolvedCategory, globalState);
-    return canViewSensitivePayroll(effectiveRole);
+    return canViewSensitivePayroll(effectiveRole, resolvedCategory);
   };
 
   const hasSettingsEditAccess = (state: AppState): boolean => {
