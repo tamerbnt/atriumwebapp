@@ -5,6 +5,7 @@ import type { ButtonHTMLAttributes, MouseEvent, PointerEvent } from 'react';
 import { cx, sizeProps, useIsoLayoutEffect, useMergedRef } from '../../hooks';
 import type { Size } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
+import { getValidationErrorEpoch, subscribeModalActionFeedback } from '../../motion/modalMorphContext';
 import { squirclePath } from '../../motion/shapes';
 import { LiquidButtonBody, H, R0 } from './liquidButtonBody';
 import type { LiquidKind, LiquidStatus, LbEls } from './liquidButtonBody';
@@ -40,10 +41,11 @@ export interface LiquidButtonProps
   /** 0..1 real progress for import / export. Without it the button paces itself. */
   progress?: number;
   /**
-   * Called on press (when idle). Return a promise and the button stays busy until it settles
-   * (resolve → done, reject → error). Return nothing and it plays its own short run.
+   * Called on press (when idle). Return `false` (or call `notifyModalValidationError()`) to abort
+   * and trigger the validation error shake. Return a promise and the button stays busy until it
+   * settles (resolve → done, reject / resolve `false` → error). Return nothing and it plays its own short run.
    */
-  onPress?: (e: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
+  onPress?: (e: MouseEvent<HTMLButtonElement>) => void | boolean | Promise<unknown>;
   /** Called when the button is pressed while busy. Provide it to make a busy press cancel the run. */
   onCancel?: () => void;
   /** Texts per state. Percent is appended to import / export while busy unless showPercent is false. */
@@ -173,8 +175,14 @@ export const LiquidButton = forwardRef<HTMLButtonElement, LiquidButtonProps>(fun
     const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts;
     fonts?.ready?.then(() => mounted.current && body.refit());
     mounted.current = true;
+    const unsubFeedback = subscribeModalActionFeedback(() => {
+      if (status === undefined && body.state === 'busy') {
+        body.fail();
+      }
+    });
     return () => {
       mounted.current = false;
+      unsubFeedback();
       ro?.disconnect();
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       io?.disconnect();
@@ -228,12 +236,30 @@ export const LiquidButton = forwardRef<HTMLButtonElement, LiquidButtonProps>(fun
       return;
     }
     if (st === 'done') return;
-    const result = onPress?.(e);
+    const epochBefore = getValidationErrorEpoch();
+    let result: unknown;
+    try {
+      result = onPress?.(e);
+    } catch (err) {
+      if (status === undefined) b.fail();
+      throw err;
+    }
     if (status !== undefined) return; // controlled: the app will move the status
+    if (result === false || getValidationErrorEpoch() !== epochBefore) {
+      b.fail();
+      return;
+    }
     if (isPromise(result)) {
       b.begin(false);
       result.then(
-        () => mounted.current && b.apply('done'),
+        (resolved) => {
+          if (!mounted.current) return;
+          if (resolved === false || getValidationErrorEpoch() !== epochBefore) {
+            b.apply('error');
+            return;
+          }
+          b.apply('done');
+        },
         () => mounted.current && b.apply('error'),
       );
     } else b.begin(true);

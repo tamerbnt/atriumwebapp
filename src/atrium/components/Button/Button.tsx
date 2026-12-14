@@ -4,7 +4,11 @@ import { forwardRef, useCallback, useEffect, useRef } from 'react';
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { installLiquid } from '../../motion/liquid';
 import { getMorphBody, MorphBody } from '../../motion/morph';
-import { useModalMorph } from '../../motion/modalMorphContext';
+import {
+  getValidationErrorEpoch,
+  subscribeModalActionFeedback,
+  useModalMorph,
+} from '../../motion/modalMorphContext';
 import { cx, sizeProps } from '../../hooks';
 import type { Size } from '../../hooks';
 import s from './Button.module.css';
@@ -125,6 +129,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     modalMorph?.syncExternalLoading(body, morphLoading, { stayOpen });
   }, [morphEnabled, morphLoading, modalMorph, stayOpen]);
 
+  // Subscribe standalone morph buttons (outside ModalMorphProvider) to global validation error notifications
+  useEffect(() => {
+    if (!morphEnabled || modalMorph) return;
+    return subscribeModalActionFeedback(() => {
+      const b = morphBodyRef.current;
+      if (b && b.phase === 'busy') {
+        b.triggerError();
+      }
+    });
+  }, [morphEnabled, modalMorph]);
+
   // Clean up any scheduled loop animation if button unmounts mid-morph
   useEffect(() => {
     return () => {
@@ -173,6 +188,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         body.startBusy({ externalHold: willHoldExternal });
       }
 
+      const epochBefore = getValidationErrorEpoch();
       let ret: unknown;
       try {
         ret = onClick?.(e);
@@ -186,6 +202,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         return;
       }
 
+      if (!modalMorph && (ret === false || getValidationErrorEpoch() !== epochBefore)) {
+        body.triggerError();
+        return;
+      }
+
       if (isPromiseLike(ret)) {
         promiseInFlightRef.current = true;
         body.setExternalHold(true);
@@ -193,7 +214,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           (resolved) => {
             promiseInFlightRef.current = false;
             if (!el.isConnected) return;
-            if (isResultFailure(resolved)) {
+            if (isResultFailure(resolved) || (!modalMorph && (resolved === false || getValidationErrorEpoch() !== epochBefore))) {
               if (modalMorph) modalMorph.finishMorphError(body);
               else body.triggerError();
               return;
@@ -211,6 +232,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       } else if (!modalMorph && !willHoldExternal) {
         // Standalone explicit `morph` prop without ModalMorphContext
         Promise.resolve().then(() => {
+          if (getValidationErrorEpoch() !== epochBefore) {
+            body.triggerError();
+            return;
+          }
           if (!promiseInFlightRef.current && body.phase === 'busy') {
             body.markSuccess({ closingModal: false });
           }

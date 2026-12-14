@@ -133,6 +133,10 @@ export class LiquidButtonBody implements Body {
   private sx = new Spring(1, 360);
   private sy = new Spring(1, 360);
   private rad = new Spring(R0, 170);
+  private shake = new Spring(0, 1450, 0.2);
+  private shakeScale = new Spring(1, 520, 0.56);
+  private shakeDir = 1;
+  private lastBtnTf = '';
   private bxo = 0;
   private sxo = 1;
   private syo = 1;
@@ -191,7 +195,7 @@ export class LiquidButtonBody implements Body {
       this.cy.push(new Spring(0, 520, 0.5));
     }
     this.all = [
-      this.bx, this.by, this.sx, this.sy, this.rad, this.level, this.cs, this.ring, this.chk, this.nz,
+      this.bx, this.by, this.sx, this.sy, this.rad, this.shake, this.shakeScale, this.level, this.cs, this.ring, this.chk, this.nz,
       this.bar, this.barA, this.arw, this.arw2, this.gap, this.flood,
       ...this.lab, ...this.cx, ...this.cy,
     ];
@@ -263,7 +267,7 @@ export class LiquidButtonBody implements Body {
         this.advanceStill();
       } else if (this.state !== 'done') this.finish();
     } else if (s === 'error') {
-      if (this.state !== 'error') this.fail();
+      this.fail();
     } else if (this.state !== 'idle') this.cancel();
     wake(this);
   }
@@ -299,8 +303,12 @@ export class LiquidButtonBody implements Body {
     this.bxo = 0;
     this.sxo = 1;
     this.syo = 1;
-    // a flinch: the whole button is shoved and rings back
-    this.kick(this.bx, -520);
+    // Exaggerated alternating horizontal spring shake matching modal MorphBody
+    this.shakeDir = this.shakeDir * -1;
+    if (!motion.reduced && !motion.instant) {
+      this.shake.v = this.shakeDir * 470;
+      this.shakeScale.kick(3.4);
+    }
     this.kick(this.ring, -2.4);
     this.kick(this.gap, 60);
     wake(this);
@@ -325,6 +333,10 @@ export class LiquidButtonBody implements Body {
     clearTimeout(this.timer);
     clearTimeout(this.noiseTimer);
     clearTimeout(this.dwellTimer);
+    if (this.lastBtnTf !== '') {
+      this.els.button.style.transform = '';
+      this.lastBtnTf = '';
+    }
     unschedule(this);
   }
 
@@ -598,6 +610,8 @@ export class LiquidButtonBody implements Body {
     this.sx.t = (prs ? 1.03 : 1) * this.sxo;
     this.sy.t = (prs ? 0.945 : 1) * this.syo;
     this.rad.t = (busy && this.kind !== 'continue' ? 26 : R0) + (hov && this.state === 'idle' ? 3 : 0);
+    this.shake.t = 0;
+    this.shakeScale.t = 1;
     this.cs.t = prs ? 0.86 : 1;
     if (this.kind === 'create') {
       const idleG = prs ? 0 : hov ? 5 : 3.5;
@@ -875,6 +889,20 @@ export class LiquidButtonBody implements Body {
     const E = this.els;
     const W = this.W;
     const DX = W / (WAVE_N - 1);
+    const tx = this.shake.x;
+    const rot = tx * 0.16;
+    const sc = clamp(this.shakeScale.x, 0.85, 1.18);
+    if (!motion.instant && (Math.abs(tx) > 0.02 || Math.abs(rot) > 0.02 || Math.abs(sc - 1) > 0.002)) {
+      const btnTf = `translate3d(${f(tx)}px,0,0) rotate(${f(rot)}deg) scale3d(${f(sc)},${f(sc)},1)`;
+      if (btnTf !== this.lastBtnTf) {
+        E.button.style.transform = btnTf;
+        this.lastBtnTf = btnTf;
+      }
+    } else if (this.lastBtnTf !== '') {
+      E.button.style.transform = '';
+      this.lastBtnTf = '';
+    }
+
     E.root.setAttribute(
       'transform',
       `translate(${f(this.bx.x)} ${f(this.by.x)}) translate(${f(W / 2)} ${H / 2}) scale(${f(this.sx.x)} ${f(this.sy.x)}) translate(${f(-W / 2)} ${-H / 2})`,

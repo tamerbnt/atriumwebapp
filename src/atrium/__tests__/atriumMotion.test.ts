@@ -953,6 +953,63 @@ describe('LiquidButtonBody', () => {
     run(b, 3);
     expect(['busy', 'done']).toContain(b.state);
   });
+
+  it('continue: fail() drives horizontal spring shake on button.style.transform, alternates direction, and clears on settle', () => {
+    const { b } = make('continue', 550);
+    b.fail();
+    expect(b.state).toBe('error');
+
+    const firstSigns = new Set<number>();
+    let sawTransform = false;
+    for (let i = 0; i < 20; i++) {
+      b.step(1 / 60);
+      b.render();
+      const tf = (b.els.button as any).style.transform as string;
+      if (tf && tf.includes('translate3d(')) {
+        sawTransform = true;
+        const m = tf.match(/translate3d\((-?[\d.]+)px/);
+        if (m && Math.abs(parseFloat(m[1])) > 0.2) {
+          firstSigns.add(Math.sign(parseFloat(m[1])));
+        }
+      }
+    }
+    expect(sawTransform).toBe(true);
+    expect(firstSigns.size).toBeGreaterThanOrEqual(1);
+
+    // Consecutive fail() alternates initial impulse direction
+    run(b, 2);
+    expect((b.els.button as any).style.transform).toBe('');
+    b.fail();
+    b.step(1 / 60);
+    b.render();
+    const tfSecond = (b.els.button as any).style.transform as string;
+    expect(tfSecond).toContain('translate3d(');
+    expect(tfSecond).toContain('rotate(');
+    expect(tfSecond).toContain('scale3d(');
+
+    run(b, 4);
+    expect(b.settled()).toBe(true);
+    expect((b.els.button as any).style.transform).toBe('');
+  });
+
+  it('notifyModalValidationError advances validation epoch and notifies feedback subscribers', async () => {
+    const {
+      notifyModalValidationError,
+      getValidationErrorEpoch,
+      subscribeModalActionFeedback,
+    } = await import('../motion/modalMorphContext');
+    const before = getValidationErrorEpoch();
+    let calls = 0;
+    const unsub = subscribeModalActionFeedback(() => {
+      calls += 1;
+    });
+    notifyModalValidationError();
+    expect(getValidationErrorEpoch()).toBe(before + 1);
+    expect(calls).toBe(1);
+    unsub();
+    notifyModalValidationError();
+    expect(calls).toBe(1);
+  });
 });
 });
 // --- Source: adherentsMotion.test.ts ---

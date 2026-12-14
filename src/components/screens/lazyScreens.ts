@@ -370,6 +370,251 @@ export function preloadCategoryScreens(category: string): void {
   }
 }
 
+export function getCategoryScreenPreloaders(category: string): Array<() => Promise<unknown>> {
+  const shared: Array<() => Promise<unknown>> = [
+    () => preloadCategoryHomeBundle(category),
+    () => SettingsScreen.preload(),
+    () => BiAnalyticsWorkspace.preload(),
+    () => TasksWorkspace.preload(),
+    () => WebsiteStudioWorkspace.preload(),
+  ];
+
+  switch (category) {
+    case 'membership_fitness':
+    case 'membership_session':
+      return [
+        ...shared,
+        () => MembershipDashboardView.preload(),
+        () => MembershipMembersView.preload(),
+        () => MembershipShopView.preload(),
+        () => MembershipSchedulerView.preload(),
+        () => MembershipFinanceView.preload(),
+        () => MembershipHistoryView.preload(),
+        () => GymFrontDeskKiosk.preload(),
+      ];
+    case 'appointment_service':
+      return [
+        ...shared,
+        () => AppointmentDashboardView.preload(),
+        () => AppointmentClientsView.preload(),
+        () => AppointmentScheduleView.preload(),
+        () => AppointmentServicesView.preload(),
+        () => AppointmentFinanceView.preload(),
+        () => AppointmentHistoryView.preload(),
+        () => SalonQuickChairKiosk.preload(),
+      ];
+    case 'pos_inventory':
+      return [
+        ...shared,
+        () => PosDashboardView.preload(),
+        () => PosRegisterView.preload(),
+        () => PosInventoryView.preload(),
+        () => PosOrdersView.preload(),
+        () => PosClientsView.preload(),
+        () => PosFinanceView.preload(),
+        () => PosHistoryView.preload(),
+      ];
+    case 'education_cohort':
+      return [
+        ...shared,
+        () => EducationDashboardView.preload(),
+        () => EducationStudentsView.preload(),
+        () => EducationTimetableView.preload(),
+        () => EducationCohortsView.preload(),
+        () => EducationAttendanceView.preload(),
+        () => EducationFinanceView.preload(),
+        () => EducationHistoryView.preload(),
+        () => AcademyRollCallKiosk.preload(),
+      ];
+    case 'freelance_solo':
+      return [
+        ...shared,
+        () => FreelanceDashboardView.preload(),
+        () => FreelanceClientsView.preload(),
+        () => FreelanceDeliverablesView.preload(),
+        () => FreelanceTimeTrackerView.preload(),
+        () => FreelanceInvoicesView.preload(),
+        () => FreelanceProposalsView.preload(),
+        () => FreelanceFinanceView.preload(),
+        () => FreelanceHistoryView.preload(),
+      ];
+    case 'rental_booking':
+      return [
+        ...shared,
+        () => VenueDashboardView.preload(),
+        () => VenueBookingsView.preload(),
+        () => VenueTimelineView.preload(),
+        () => VenueInventoryView.preload(),
+        () => VenueRentersView.preload(),
+        () => VenueFinanceView.preload(),
+        () => VenueHistoryView.preload(),
+      ];
+    case 'project_milestone':
+      return [
+        ...shared,
+        () => ProjectDirectionView.preload(),
+        () => ProjectChefProjetView.preload(),
+        () => ProjectCreaView.preload(),
+        () => ProjectSuperviseurView.preload(),
+        () => ProjectRhView.preload(),
+        () => ProjectComptaView.preload(),
+        () => ProjectClientsView.preload(),
+        () => ProjectHistoryView.preload(),
+      ];
+    case 'trading_commercial':
+      return [
+        ...shared,
+        () => TradingDashboardView.preload(),
+        () => TradingSalesView.preload(),
+        () => TradingPurchasesView.preload(),
+        () => TradingInventoryView.preload(),
+        () => TradingDirectoryView.preload(),
+        () => TradingCatalogView.preload(),
+        () => TradingFinanceView.preload(),
+        () => TradingHistoryView.preload(),
+      ];
+    case 'medical_clinic':
+      return [
+        ...shared,
+        () => MedicalDashboardView.preload(),
+        () => MedicalQueueView.preload(),
+        () => MedicalAgendaView.preload(),
+        () => MedicalPatientsView.preload(),
+        () => MedicalPrescriptionsView.preload(),
+        () => MedicalBillingView.preload(),
+        () => MedicalCertificatesView.preload(),
+        () => MedicalHistoryView.preload(),
+      ];
+    case 'auto_garage':
+      return [
+        ...shared,
+        () => AutoGarageDashboardView.preload(),
+        () => AutoGarageOrdersView.preload(),
+        () => AutoGarageVehiclesView.preload(),
+        () => AutoGarageClientsView.preload(),
+        () => AutoGaragePartsView.preload(),
+        () => AutoGarageBillingView.preload(),
+        () => AutoGarageHistoryView.preload(),
+      ];
+    case 'real_estate':
+      return [
+        ...shared,
+        () => RealEstateDashboardView.preload(),
+        () => RealEstateMandatesView.preload(),
+        () => RealEstatePropertiesView.preload(),
+        () => RealEstateClientsView.preload(),
+        () => RealEstateLeasesView.preload(),
+        () => RealEstateInspectionsView.preload(),
+        () => RealEstateFinanceView.preload(),
+        () => RealEstateHistoryView.preload(),
+      ];
+    case 'manufacturing_production':
+      return [
+        ...shared,
+        () => ManufacturingDashboardView.preload(),
+        () => ManufacturingOrdersView.preload(),
+        () => ManufacturingBomView.preload(),
+        () => ManufacturingMaterialsView.preload(),
+        () => ManufacturingClientsView.preload(),
+        () => ManufacturingQcView.preload(),
+        () => ManufacturingWorkstationView.preload(),
+        () => ManufacturingHistoryView.preload(),
+      ];
+    case 'legal_accounting':
+      return [
+        ...shared,
+        () => LegalDashboardView.preload(),
+        () => LegalMattersView.preload(),
+        () => LegalClientsView.preload(),
+        () => LegalHearingsView.preload(),
+        () => LegalVaultView.preload(),
+        () => LegalTrustView.preload(),
+        () => LegalHistoryView.preload(),
+      ];
+    case 'logistics_delivery':
+      return [
+        ...shared,
+        () => LogisticsDashboardView.preload(),
+        () => LogisticsShipmentsView.preload(),
+        () => LogisticsClientsView.preload(),
+        () => LogisticsManifestsView.preload(),
+        () => LogisticsScannerView.preload(),
+        () => LogisticsCodView.preload(),
+        () => LogisticsHistoryView.preload(),
+      ];
+    case 'construction_contractor':
+      return [
+        ...shared,
+        () => ContractorDashboardView.preload(),
+        () => ContractorSitesView.preload(),
+        () => ContractorClientsView.preload(),
+        () => ContractorBoqView.preload(),
+        () => ContractorDailyLogsView.preload(),
+        () => ContractorBillingView.preload(),
+        () => ContractorHistoryView.preload(),
+      ];
+    case 'agriculture_farming':
+      return [
+        ...shared,
+        () => AgricultureDashboardView.preload(),
+        () => AgricultureParcelsView.preload(),
+        () => AgricultureClientsView.preload(),
+        () => AgricultureCyclesView.preload(),
+        () => AgricultureHarvestView.preload(),
+        () => AgricultureLivestockView.preload(),
+        () => AgricultureWholesaleView.preload(),
+        () => AgricultureHistoryView.preload(),
+      ];
+    default:
+      return [
+        ...shared,
+        () => MembershipDashboardView.preload(),
+        () => MembershipMembersView.preload(),
+      ];
+  }
+}
+
+function yieldToIdleOrFrame(delayMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve();
+      return;
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(() => resolve(), { timeout: Math.max(40, delayMs * 2) });
+      return;
+    }
+    window.setTimeout(resolve, delayMs);
+  });
+}
+
+/**
+ * Staggers screen module preloading across idle/animation-frame yields so 60–120fps
+ * launch animations stay fluid on the GPU compositor without JS burst spikes.
+ */
+export async function preloadCategoryScreensStaggered(
+  category: string,
+  options?: { batchSize?: number; delayMs?: number }
+): Promise<void> {
+  const batchSize = Math.max(1, options?.batchSize ?? 2);
+  const delayMs = Math.max(16, options?.delayMs ?? 45);
+  try {
+    const loaders = getCategoryScreenPreloaders(category);
+    for (let i = 0; i < loaders.length; i += batchSize) {
+      const batch = loaders.slice(i, i + batchSize);
+      await Promise.allSettled(batch.map((load) => load()));
+      if (i + batchSize < loaders.length) {
+        await yieldToIdleOrFrame(delayMs);
+      }
+    }
+  } catch {
+    // Ignore preloading errors in non-standard runtimes
+  }
+}
+
 /**
  * Awaits preloading of the target dashboard screen chunk(s) so transitions
  * can swap directly into a warm module without hitting a Suspense skeleton.

@@ -14,7 +14,7 @@ import {
 import { useTranslation } from '../../utils/useTranslation';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../utils/staffRules';
 import { canAccessRoute, type RolePermissionState } from '../../utils/routePermissions';
-import { loadCategoryGuidePack } from '../categories';
+import { getCachedCategoryGuidePack, loadCategoryGuidePack } from '../categories';
 import { SHARED_TOUR_STEPS, getGuideUiStrings } from '../tour/sharedTour';
 import {
   assignSpotlightEdgesWithAsymmetry,
@@ -167,7 +167,9 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
   );
 
   const effectiveRole = getEffectiveUserRole(canonicalCategory, permState);
-  const [categoryPack, setCategoryPack] = useState<CategoryGuidePack | null>(null);
+  const [categoryPack, setCategoryPack] = useState<CategoryGuidePack | null>(() =>
+    getCachedCategoryGuidePack(canonicalCategory)
+  );
   const canonicalCategoryRef = useRef(canonicalCategory);
   canonicalCategoryRef.current = canonicalCategory;
   const permStateRef = useRef(permState);
@@ -203,6 +205,11 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
   // Load lazy category guide pack whenever category changes
   useEffect(() => {
+    const cached = getCachedCategoryGuidePack(canonicalCategory);
+    if (cached) {
+      setCategoryPack(cached);
+      return;
+    }
     let alive = true;
     loadCategoryGuidePack(canonicalCategory).then((pack) => {
       if (!alive) return;

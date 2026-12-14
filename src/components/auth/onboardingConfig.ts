@@ -1,7 +1,13 @@
 import type { BusinessCategory, SupportedLanguage } from '../../types/index';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
-import { FULL_16_VERTICAL_CATALOG } from '../../utils/businessMapping';
+import {
+  CATEGORY_METADATA,
+  findCategoryByBusinessSearch,
+  FULL_16_VERTICAL_CATALOG,
+  searchBusinessCatalog,
+  type OnboardingTeamScale,
+} from '../../utils/businessMapping';
 
 export const DISCOVERY_STEP_COUNT = 7;
 export const OBLIGATORY_STAGE_STEPS = [8, 9, 10, 11] as const;
@@ -244,3 +250,306 @@ export function getStage11Greeting(params: {
     subtext: 'Your vertical modules, team roles, and workspace are calibrated. Proceed to your app whenever you are ready.',
   };
 }
+
+export interface OnboardingInferenceInputs {
+  selectedTradeCategory?: BusinessCategory | null;
+  dailyWorkflow?: string | null;
+  primaryFrustration?: string | null;
+  selectedGoalId?: string | null;
+  teamScale?: OnboardingTeamScale | null;
+  settlementStyle?: string | null;
+  catalogSearchQuery?: string;
+}
+
+export interface OnboardingVerticalInferenceResult {
+  recommendedCategory: BusinessCategory;
+  hasSignal: boolean;
+  confidencePercent: number;
+  scores: Record<BusinessCategory, number>;
+}
+
+export const ALL_16_ONBOARDING_CATEGORIES = Object.keys(CATEGORY_METADATA) as BusinessCategory[];
+
+export function scoreOnboardingVerticalRecommendation(
+  inputs: OnboardingInferenceInputs
+): OnboardingVerticalInferenceResult {
+  const scores = ALL_16_ONBOARDING_CATEGORIES.reduce((acc, cat) => {
+    acc[cat] = 0;
+    return acc;
+  }, {} as Record<BusinessCategory, number>);
+
+  const addScore = (cat: BusinessCategory, points: number) => {
+    if (scores[cat] !== undefined) {
+      scores[cat] += points;
+    }
+  };
+
+  let signalCount = 0;
+
+  // 1. Direct exact trade chosen in Step 6 (highest authority)
+  if (inputs.selectedTradeCategory && scores[inputs.selectedTradeCategory] !== undefined) {
+    addScore(inputs.selectedTradeCategory, 100);
+    signalCount++;
+  }
+
+  // 2. Catalog search query intent (Step 6 search box)
+  const query = (inputs.catalogSearchQuery || '').trim();
+  if (query.length >= 2) {
+    signalCount++;
+    const matchedTrades = searchBusinessCatalog(query);
+    const seenSearchCats = new Set<BusinessCategory>();
+    for (const trade of matchedTrades) {
+      if (!seenSearchCats.has(trade.category)) {
+        seenSearchCats.add(trade.category);
+        addScore(trade.category, seenSearchCats.size === 1 ? 34 : 18);
+        if (seenSearchCats.size >= 3) break;
+      }
+    }
+
+    // Token-level catalog scan ensures multi-word queries accurately resolve all 16 verticals
+    const normalizedTokens = query
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .split(/[\s,.;:/-]+/)
+      .filter((tok) => tok.length >= 4);
+
+    if (normalizedTokens.length > 0) {
+      const tokenHitsByCat = new Map<BusinessCategory, number>();
+      for (const tok of normalizedTokens) {
+        for (const trade of FULL_16_VERTICAL_CATALOG) {
+          const hay = `${trade.name.fr} ${trade.name.en} ${trade.name.ar} ${trade.keywords.join(' ')}`
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+          if (hay.includes(tok)) {
+            tokenHitsByCat.set(trade.category, (tokenHitsByCat.get(trade.category) ?? 0) + 1);
+          }
+        }
+      }
+      const topTokenCats = Array.from(tokenHitsByCat.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3);
+      topTokenCats.forEach(([cat, hits], idx) => {
+        const bonus = idx === 0 ? Math.min(48, 18 + hits * 4) : Math.min(26, 8 + hits * 2);
+        addScore(cat, bonus);
+      });
+    }
+
+    const directMatch = findCategoryByBusinessSearch(query);
+    if (directMatch && scores[directMatch.category] !== undefined) {
+      addScore(directMatch.category, 20);
+    }
+  }
+
+  // 3. Daily customer & operational workflow (Step 3)
+  if (inputs.dailyWorkflow) {
+    signalCount++;
+    switch (inputs.dailyWorkflow) {
+      case 'walkin_pos':
+        addScore('pos_inventory', 32);
+        addScore('auto_garage', 12);
+        addScore('agriculture_farming', 8);
+        break;
+      case 'appointment_schedule':
+        addScore('appointment_service', 30);
+        addScore('rental_booking', 22);
+        addScore('real_estate', 18);
+        addScore('auto_garage', 16);
+        addScore('legal_accounting', 16);
+        break;
+      case 'membership_turnstile':
+        addScore('membership_session', 32);
+        addScore('education_cohort', 24);
+        addScore('rental_booking', 10);
+        break;
+      case 'project_deliverables':
+        addScore('project_milestone', 30);
+        addScore('freelance_solo', 28);
+        addScore('construction_contractor', 24);
+        addScore('legal_accounting', 20);
+        addScore('manufacturing_production', 18);
+        break;
+      case 'patient_queue':
+        addScore('medical_clinic', 36);
+        addScore('appointment_service', 12);
+        break;
+      case 'wholesale_dispatch':
+        addScore('trading_commercial', 32);
+        addScore('logistics_delivery', 28);
+        addScore('manufacturing_production', 20);
+        addScore('agriculture_farming', 18);
+        break;
+    }
+  }
+
+  // 4. Primary operational frustration (Step 1)
+  if (inputs.primaryFrustration) {
+    signalCount++;
+    switch (inputs.primaryFrustration) {
+      case 'scheduling':
+        addScore('appointment_service', 20);
+        addScore('rental_booking', 18);
+        addScore('education_cohort', 14);
+        addScore('real_estate', 12);
+        break;
+      case 'inventory':
+        addScore('pos_inventory', 20);
+        addScore('manufacturing_production', 20);
+        addScore('trading_commercial', 18);
+        addScore('auto_garage', 16);
+        addScore('agriculture_farming', 14);
+        break;
+      case 'billing_creep':
+        addScore('project_milestone', 22);
+        addScore('freelance_solo', 20);
+        addScore('construction_contractor', 18);
+        addScore('legal_accounting', 16);
+        break;
+      case 'postal_payments':
+        addScore('education_cohort', 18);
+        addScore('real_estate', 18);
+        addScore('logistics_delivery', 16);
+        addScore('membership_session', 14);
+        break;
+      case 'paper_records':
+        addScore('medical_clinic', 24);
+        addScore('legal_accounting', 20);
+        addScore('auto_garage', 14);
+        addScore('education_cohort', 12);
+        break;
+      case 'commercial_invoicing':
+        addScore('trading_commercial', 22);
+        addScore('construction_contractor', 20);
+        addScore('manufacturing_production', 18);
+        addScore('logistics_delivery', 16);
+        addScore('real_estate', 14);
+        break;
+    }
+  }
+
+  // 5. Primary settlement & billing style (Step 5)
+  if (inputs.settlementStyle) {
+    signalCount++;
+    switch (inputs.settlementStyle) {
+      case 'pos_cash':
+        addScore('pos_inventory', 18);
+        addScore('appointment_service', 14);
+        addScore('auto_garage', 12);
+        addScore('agriculture_farming', 10);
+        break;
+      case 'b2b_tva':
+        addScore('trading_commercial', 18);
+        addScore('construction_contractor', 18);
+        addScore('manufacturing_production', 16);
+        addScore('legal_accounting', 16);
+        addScore('logistics_delivery', 14);
+        addScore('project_milestone', 12);
+        break;
+      case 'ccp_postal':
+        addScore('education_cohort', 18);
+        addScore('logistics_delivery', 16);
+        addScore('real_estate', 14);
+        addScore('membership_session', 12);
+        break;
+      case 'recurring_retainer':
+        addScore('membership_session', 18);
+        addScore('rental_booking', 18);
+        addScore('real_estate', 16);
+        addScore('freelance_solo', 14);
+        addScore('education_cohort', 12);
+        break;
+    }
+  }
+
+  // 6. Business size & team scale (Step 4)
+  if (inputs.teamScale) {
+    signalCount++;
+    switch (inputs.teamScale) {
+      case 'solo':
+        addScore('freelance_solo', 24);
+        addScore('legal_accounting', 10);
+        addScore('appointment_service', 8);
+        addScore('real_estate', 8);
+        break;
+      case 'small':
+        addScore('medical_clinic', 10);
+        addScore('auto_garage', 10);
+        addScore('appointment_service', 8);
+        addScore('pos_inventory', 8);
+        addScore('rental_booking', 8);
+        break;
+      case 'mid':
+        addScore('education_cohort', 10);
+        addScore('membership_session', 10);
+        addScore('project_milestone', 10);
+        addScore('trading_commercial', 10);
+        addScore('logistics_delivery', 10);
+        break;
+      case 'large':
+        addScore('construction_contractor', 16);
+        addScore('manufacturing_production', 16);
+        addScore('trading_commercial', 14);
+        addScore('logistics_delivery', 14);
+        addScore('agriculture_farming', 12);
+        break;
+    }
+  }
+
+  // 7. Strategic goal tie-breaker (Step 2)
+  if (inputs.selectedGoalId) {
+    signalCount++;
+    switch (inputs.selectedGoalId) {
+      case 'goal_structure_processes':
+        addScore('manufacturing_production', 10);
+        addScore('construction_contractor', 10);
+        addScore('legal_accounting', 10);
+        addScore('medical_clinic', 8);
+        addScore('project_milestone', 8);
+        break;
+      case 'goal_connect_team':
+        addScore('project_milestone', 10);
+        addScore('logistics_delivery', 10);
+        addScore('construction_contractor', 8);
+        addScore('auto_garage', 8);
+        addScore('real_estate', 8);
+        break;
+      case 'goal_secure_cashflow':
+        addScore('pos_inventory', 10);
+        addScore('trading_commercial', 10);
+        addScore('education_cohort', 8);
+        addScore('rental_booking', 8);
+        addScore('agriculture_farming', 8);
+        break;
+      case 'goal_client_retention':
+        addScore('membership_session', 10);
+        addScore('appointment_service', 10);
+        addScore('freelance_solo', 8);
+        addScore('real_estate', 8);
+        break;
+    }
+  }
+
+  const ranked = ALL_16_ONBOARDING_CATEGORIES.map((category) => ({
+    category,
+    score: scores[category],
+  })).sort((a, b) => b.score - a.score);
+
+  const best = ranked[0];
+  const second = ranked[1];
+  const hasSignal = signalCount > 0 && best.score > 0;
+  const recommendedCategory: BusinessCategory = hasSignal ? best.category : 'project_milestone';
+
+  const margin = Math.max(0, best.score - (second?.score ?? 0));
+  const confidencePercent = !hasSignal
+    ? 0
+    : Math.min(99, Math.max(62, Math.round(64 + Math.min(margin, 50) * 0.65)));
+
+  return {
+    recommendedCategory,
+    hasSignal,
+    confidencePercent,
+    scores,
+  };
+}
+

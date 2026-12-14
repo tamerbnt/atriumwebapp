@@ -30,6 +30,13 @@ export function notifyModalActionFeedback(type: ValidationFeedbackType = 'error'
 
 export const notifyModalValidationError = () => notifyModalActionFeedback('error');
 
+export function subscribeModalActionFeedback(listener: FeedbackListener): () => void {
+  feedbackListeners.add(listener);
+  return () => {
+    feedbackListeners.delete(listener);
+  };
+}
+
 /* ------------------------------------------------------------------ DOM error signal inspection */
 
 export const SEMANTIC_ERROR_SELECTOR = [
