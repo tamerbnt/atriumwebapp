@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, Plus, Send, X } from 'lucide-react';
+import { Award, Ban, CheckCircle2, Edit2, Plus, Send, Trash2, X } from 'lucide-react';
 import { Button, notifyModalValidationError } from '@/atrium/core';
 import {
   useAtriumActions,
@@ -8,9 +8,11 @@ import {
   shallowEqualObjects,
   showToast,
 } from '../../../services/store';
-import type { StaffMember, StaffPayrollRunRecord } from '../../../types/index';
+import type { GymTrainerCommission, StaffMember, StaffPayrollRunRecord } from '../../../types/index';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import { formatMoney } from '../../../utils/rules';
 import { calculateTrainerCommissionCentimes } from '../../../utils/membershipDepth';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -31,15 +33,25 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
+  const currency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+
   const { trainerCommissions } = useAtriumSelector(
     (s) => ({
       trainerCommissions: selectCurrentTrainerCommissionsFromState(s),
     }),
     shallowEqualObjects
   );
-  const { recordTrainerCommission, postTrainerCommissionsToPayroll } = useAtriumActions();
+  const {
+    recordTrainerCommission,
+    updateTrainerCommission,
+    cancelTrainerCommission,
+    deleteTrainerCommission,
+    postTrainerCommissionsToPayroll,
+  } = useAtriumActions();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCommission, setEditingCommission] = useState<GymTrainerCommission | null>(null);
   const [staffId, setStaffId] = useState(() => staffList[0]?.id || '');
   const [sourceLabel, setSourceLabel] = useState('');
   const [grossDzd, setGrossDzd] = useState('5000');
@@ -48,12 +60,6 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
   const pendingCommissions = useMemo(
     () => trainerCommissions.filter((c) => c.status === 'pending'),
     [trainerCommissions]
-  );
-
-  const pendingTotalDzd = useMemo(
-    () =>
-      centimesToDzd(pendingCommissions.reduce((acc, c) => acc + c.commissionCentimes, 0)),
-    [pendingCommissions]
   );
 
   const previewCommissionDzd = useMemo(() => {
@@ -67,8 +73,27 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
     [payrollRuns]
   );
 
+  const openCreateModal = () => {
+    setEditingCommission(null);
+    if (!staffId && staffList[0]) setStaffId(staffList[0].id);
+    setSourceLabel('');
+    setGrossDzd('5000');
+    setRatePct('15');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (comm: GymTrainerCommission) => {
+    setEditingCommission(comm);
+    setStaffId(comm.staffId);
+    setSourceLabel(comm.sourceLabel);
+    setGrossDzd(String(centimesToDzd(comm.grossAmountCentimes)));
+    setRatePct(String(Number((comm.commissionRateBps / 100).toFixed(2))));
+    setIsModalOpen(true);
+  };
+
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const coach = staffList.find((s) => s.id === staffId) || staffList[0];
     if (!coach || !sourceLabel.trim()) {
       notifyModalValidationError();
@@ -76,24 +101,40 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
     }
     const grossCentimes = dzdToCentimes(Math.max(0, parseFloat(grossDzd) || 0));
     const bps = Math.round(Math.max(0, parseFloat(ratePct) || 0) * 100);
-    recordTrainerCommission({
-      staffId: coach.id,
-      staffName: coach.fullName,
-      sourceLabel: sourceLabel.trim(),
-      grossAmountCentimes: grossCentimes,
-      commissionRateBps: bps,
-    });
-    showToast({
-      type: 'success',
-      title: L('Commission recorded', 'Commission enregistrée', 'تم تسجيل العمولة'),
-      message: `${coach.fullName} · ${previewCommissionDzd.toLocaleString()} DZD`,
-    });
+    if (editingCommission) {
+      updateTrainerCommission(editingCommission.id, {
+        staffId: coach.id,
+        staffName: coach.fullName,
+        sourceLabel: sourceLabel.trim(),
+        grossAmountCentimes: grossCentimes,
+        commissionRateBps: bps,
+      });
+      showToast({
+        type: 'success',
+        title: L('Commission updated', 'Commission mise à jour', 'تم تحديث العمولة'),
+        message: `${coach.fullName} · ${formatMoney(previewCommissionDzd, currency)}`,
+      });
+    } else {
+      recordTrainerCommission({
+        staffId: coach.id,
+        staffName: coach.fullName,
+        sourceLabel: sourceLabel.trim(),
+        grossAmountCentimes: grossCentimes,
+        commissionRateBps: bps,
+      });
+      showToast({
+        type: 'success',
+        title: L('Commission recorded', 'Commission enregistrée', 'تم تسجيل العمولة'),
+        message: `${coach.fullName} · ${formatMoney(previewCommissionDzd, currency)}`,
+      });
+    }
+    setEditingCommission(null);
     setSourceLabel('');
     setIsModalOpen(false);
   };
 
   const handlePostAllPending = () => {
-    if (pendingCommissions.length === 0) return;
+    if (isReadOnlyAuditor || pendingCommissions.length === 0) return;
     const posted = postTrainerCommissionsToPayroll(
       pendingCommissions.map((c) => c.id),
       activeDraftRun?.id
@@ -124,33 +165,32 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
             {L('Trainer Coaching & Class Commissions', 'Commissions Coachs & Séances', 'عمولات المدربين والحصص')}
           </h4>
         </div>
-        <div className="flex items-center gap-2">
-          {pendingCommissions.length > 0 && (
+        {!isReadOnlyAuditor && (
+          <div className="flex items-center gap-2">
+            {pendingCommissions.length > 0 && (
+              <Button
+                type="button"
+                tone="soft"
+                size={32}
+                onClick={handlePostAllPending}
+                data-testid="post-trainer-commissions-btn"
+              >
+                <Send size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+                {L('Post to Payroll', 'Intégrer à la paie', 'ترحيل للرواتب')}
+              </Button>
+            )}
             <Button
               type="button"
-              tone="soft"
+              tone="accent"
               size={32}
-              onClick={handlePostAllPending}
-              data-testid="post-trainer-commissions-btn"
+              onClick={openCreateModal}
+              data-testid="add-trainer-commission-btn"
             >
-              <Send size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
-              {L('Post to Payroll', 'Intégrer à la paie', 'ترحيل للرواتب')}
+              <Plus size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
+              {L('Record Commission', 'Nouvelle commission', 'تسجيل عمولة')}
             </Button>
-          )}
-          <Button
-            type="button"
-            tone="accent"
-            size={32}
-            onClick={() => {
-              if (!staffId && staffList[0]) setStaffId(staffList[0].id);
-              setIsModalOpen(true);
-            }}
-            data-testid="add-trainer-commission-btn"
-          >
-            <Plus size={16} strokeWidth={2} aria-hidden="true" className="mr-1" />
-            {L('Record Commission', 'Nouvelle commission', 'تسجيل عمولة')}
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
 
       {trainerCommissions.length === 0 ? (
@@ -163,49 +203,97 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-3">
-          {trainerCommissions.slice(0, 9).map((comm) => {
+          {trainerCommissions.slice(0, 12).map((comm) => {
             const coachName =
               comm.staffName ||
               staffList.find((s) => s.id === comm.staffId)?.fullName ||
               comm.staffId;
+            const isPaid = comm.status === 'paid';
+            const isPosted = comm.status === 'posted_to_payroll';
+            const isCancelled = comm.status === 'cancelled';
+            const isPending = comm.status === 'pending';
             return (
               <div
                 key={comm.id}
                 data-sq="card"
-                className="p-4 bg-[var(--panel)] flex items-center justify-between gap-3"
+                className="p-4 bg-[var(--panel)] flex flex-col justify-between gap-2.5"
               >
-                <div className="min-w-0">
-                  <div className="t-label font-semibold text-[var(--ink)] truncate">
-                    {coachName}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="t-label font-semibold text-[var(--ink)] truncate">
+                      {coachName}
+                    </div>
+                    <div className="t-cap text-[var(--muted)] truncate">
+                      {comm.sourceLabel} · {(comm.commissionRateBps / 100).toFixed(1)}%
+                    </div>
+                    <div className="t-cap text-[var(--muted)] tabular-nums">
+                      {comm.earnedDate}
+                    </div>
                   </div>
-                  <div className="t-cap text-[var(--muted)] truncate">
-                    {comm.sourceLabel} · {(comm.commissionRateBps / 100).toFixed(1)}%
-                  </div>
-                  <div className="t-cap text-[var(--muted)] tabular-nums">
-                    {comm.earnedDate}
+                  <div className="text-end shrink-0 space-y-1">
+                    <div className={`t-label font-semibold tabular-nums ${isCancelled ? 'line-through text-[var(--muted)]' : 'text-[var(--brand-text)]'}`}>
+                      +{formatMoney(centimesToDzd(comm.commissionCentimes), currency)}
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
+                        isPaid
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          : isPosted
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : isCancelled
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                      }`}
+                    >
+                      {(isPaid || isPosted) && <CheckCircle2 size={15} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
+                      {isPaid
+                        ? L('Paid', 'Payée', 'مدفوعة')
+                        : isPosted
+                        ? L('Posted', 'En paie', 'مرحلة')
+                        : isCancelled
+                        ? L('Cancelled', 'Annulée', 'ملغاة')
+                        : L('Pending', 'En attente', 'معلقة')}
+                    </span>
                   </div>
                 </div>
-                <div className="text-end shrink-0 space-y-1">
-                  <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
-                    +{centimesToDzd(comm.commissionCentimes).toLocaleString()} DZD
+
+                {!isReadOnlyAuditor && !isPaid && (
+                  <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                    {isPending && (
+                      <button
+                        type="button"
+                        data-testid={`edit-commission-${comm.id}`}
+                        onClick={() => openEditModal(comm)}
+                        className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+                        aria-label={L('Edit commission', 'Modifier commission', 'تعديل العمولة')}
+                      >
+                        <Edit2 size={14} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
+                    {(isPending || isPosted) && (
+                      <button
+                        type="button"
+                        data-testid={`cancel-commission-${comm.id}`}
+                        onClick={() => cancelTrainerCommission(comm.id)}
+                        className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/30 cursor-pointer"
+                        aria-label={L('Cancel commission', 'Annuler commission', 'إلغاء العمولة')}
+                      >
+                        <Ban size={14} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
+                    {(isPending || isCancelled) && (
+                      <button
+                        type="button"
+                        data-testid={`delete-commission-${comm.id}`}
+                        onClick={() => deleteTrainerCommission(comm.id)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 cursor-pointer"
+                        aria-label={L('Delete commission', 'Supprimer commission', 'حذف العمولة')}
+                      >
+                        <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
-                      comm.status === 'posted_to_payroll'
-                        ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                        : comm.status === 'cancelled'
-                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                    }`}
-                  >
-                    {comm.status === 'posted_to_payroll' && <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
-                    {comm.status === 'posted_to_payroll'
-                      ? L('Posted', 'En paie', 'مرحلة')
-                      : comm.status === 'cancelled'
-                      ? L('Cancelled', 'Annulée', 'ملغاة')
-                      : L('Pending', 'En attente', 'معلقة')}
-                  </span>
-                </div>
+                )}
               </div>
             );
           })}
@@ -214,7 +302,10 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
 
       <KineticModalShell
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setEditingCommission(null);
+          setIsModalOpen(false);
+        }}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
         scrimClassName="bg-black/45"
@@ -227,11 +318,16 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="t-card font-semibold text-[var(--ink)]">
-              {L('Record Trainer Commission', 'Commission Coach / PT', 'تسجيل عمولة مدرب')}
+              {editingCommission
+                ? L('Edit Trainer Commission', 'Modifier Commission Coach', 'تعديل عمولة المدرب')
+                : L('Record Trainer Commission', 'Commission Coach / PT', 'تسجيل عمولة مدرب')}
             </h3>
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={() => {
+                setEditingCommission(null);
+                setIsModalOpen(false);
+              }}
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -260,7 +356,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
             <div className="grid grid-cols-2 gap-3">
               <LabelInput
                 field="commissionGross"
-                label={L('Gross Revenue (DZD)', 'Montant encaissé (DZD)', 'المبلغ الإجمالي (دج)')}
+                label={`${L('Gross Revenue', 'Montant encaissé', 'المبلغ الإجمالي')} (${currency})`}
                 type="number"
                 value={grossDzd}
                 onChange={setGrossDzd}
@@ -284,16 +380,26 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
                 {L('Calculated Commission', 'Commission calculée', 'العمولة المحسوبة')}
               </span>
               <b className="tabular-nums text-[var(--brand-text)]">
-                {previewCommissionDzd.toLocaleString()} DZD
+                {formatMoney(previewCommissionDzd, currency)}
               </b>
             </div>
           </form>
           <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
-            <Button type="button" tone="soft" size={40} onClick={() => setIsModalOpen(false)}>
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => {
+                setEditingCommission(null);
+                setIsModalOpen(false);
+              }}
+            >
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
             <Button type="submit" form="gym-trainer-commission-form" tone="accent" size={40} disabled={!staffId && staffList.length === 0}>
-              {L('Save Commission', 'Enregistrer', 'حفظ العمولة')}
+              {editingCommission
+                ? L('Update Commission', 'Mettre à jour', 'تحديث العمولة')
+                : L('Save Commission', 'Enregistrer', 'حفظ العمولة')}
             </Button>
           </div>
         </div>
@@ -301,3 +407,4 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
     </ScreenPod>
   );
 };
+

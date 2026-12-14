@@ -220,11 +220,15 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
                 tone="neutral"
                 icon={config.icon}
                 title={config.emptyTitle}
-                secondaryAction={{
-                  label: config.emptyCtaLabel,
-                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />,
-                  onClick: config.onEmptyAction || navigate,
-                }}
+                secondaryAction={
+                  config.emptyCtaLabel
+                    ? {
+                        label: config.emptyCtaLabel,
+                        icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" className="rtl:-scale-x-100" />,
+                        onClick: config.onEmptyAction || navigate,
+                      }
+                    : undefined
+                }
               />
             </KineticEmptyStateMotion>
           </div>

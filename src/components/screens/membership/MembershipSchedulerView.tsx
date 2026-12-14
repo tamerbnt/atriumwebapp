@@ -12,7 +12,11 @@ import {
   Copy,
   CheckCircle2,
   X,
+  Edit2,
+  Award,
 } from 'lucide-react';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -103,6 +107,9 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     currentBusinessConfig?.categorySettings?.studioCapacity ?? 45
   );
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const currency = useBusinessCurrency();
+
   const {
     retryCloudSync,
     upsertScheduleEvent,
@@ -111,6 +118,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     cancelClassEnrollment,
     confirmScheduleCoach,
     duplicateScheduleWeek,
+    recordTrainerCommission,
   } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -138,9 +146,15 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<ScheduleEvent | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<ScheduleEvent | null>(null);
   const [enrollModalEvent, setEnrollModalEvent] = useState<ScheduleEvent | null>(null);
   const [enrollMemberId, setEnrollMemberId] = useState<string>('');
+  const [enrollDeductSession, setEnrollDeductSession] = useState(false);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [commissionPromptEvent, setCommissionPromptEvent] = useState<ScheduleEvent | null>(null);
+  const [commissionGrossDzd, setCommissionGrossDzd] = useState('3000');
+  const [commissionRatePct, setCommissionRatePct] = useState('20');
   const [isDuplicateWeekOpen, setIsDuplicateWeekOpen] = useState(false);
   const [duplicateTargetIds, setDuplicateTargetIds] = useState<string[]>([]);
   const [duplicateDayOffset, setDuplicateDayOffset] = useState<number>(1);
@@ -153,7 +167,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
 
   const openEnrollModal = useCallback(
     (ev: ScheduleEvent) => {
+      if (isReadOnlyAuditor) return;
       setEnrollModalEvent(ev);
+      setEnrollError(null);
+      setEnrollDeductSession(false);
       const enrolledMemberIds = new Set(
         classEnrollments
           .filter((ce) => ce.eventId === ev.id && ce.status !== 'cancelled')
@@ -162,7 +179,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       const firstCandidate = members.find((m) => !enrolledMemberIds.has(m.id)) || members[0];
       setEnrollMemberId(firstCandidate?.id || '');
     },
-    [classEnrollments, members]
+    [isReadOnlyAuditor, classEnrollments, members]
   );
 
   const [selectedEventIds, setSelectedEventIds] = useState<Set<string>>(() => new Set());
@@ -174,9 +191,36 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   const [newCategory, setNewCategory] = useState('Fitness');
   const [newTrainer, setNewTrainer] = useState(staff[0]?.fullName || 'Coach Karim');
   const [newRoom, setNewRoom] = useState('Studio A');
+  const [newDayOfWeek, setNewDayOfWeek] = useState<number>(1);
   const [newStartTime, setNewStartTime] = useState('09:00');
   const [newEndTime, setNewEndTime] = useState('10:00');
   const [newCapacity, setNewCapacity] = useState(() => studioCapacity);
+
+  const openAddClassModal = useCallback(() => {
+    setEditingEvent(null);
+    setNewTitle('Morning Workout');
+    setNewCategory('Fitness');
+    setNewTrainer(staff[0]?.fullName || 'Coach Karim');
+    setNewRoom('Studio A');
+    setNewDayOfWeek(selectedDay);
+    setNewStartTime('09:00');
+    setNewEndTime('10:00');
+    setNewCapacity(studioCapacity);
+    setIsAddModalOpen(true);
+  }, [staff, selectedDay, studioCapacity]);
+
+  const openEditClassModal = useCallback((ev: ScheduleEvent) => {
+    setEditingEvent(ev);
+    setNewTitle(ev.title);
+    setNewCategory(ev.category);
+    setNewTrainer(ev.trainerOrStaff);
+    setNewRoom(ev.roomOrArea);
+    setNewDayOfWeek(ev.dayOfWeek);
+    setNewStartTime(ev.startTime);
+    setNewEndTime(ev.endTime);
+    setNewCapacity(ev.capacity);
+    setIsAddModalOpen(true);
+  }, []);
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -334,6 +378,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   }, []);
 
   const handleSaveNewSession = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {
@@ -345,23 +390,36 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       return;
     }
     const clampedCapacity = Math.min(studioCapacity, Math.max(1, newCapacity || studioCapacity));
-    const created: ScheduleEvent = {
-      id: `sch_${Date.now()}`,
-      tenantId: activeAccountId,
-      facilityId: activeBranchId,
-      title: newTitle.trim() || 'Session Fitness',
-      category: newCategory.trim() || 'Fitness',
-      dayOfWeek: selectedDay,
-      startTime: newStartTime,
-      endTime: newEndTime,
-      trainerOrStaff: newTrainer.trim() || 'Coach Atrium',
-      roomOrArea: newRoom.trim() || 'Studio A',
-      capacity: clampedCapacity,
-      enrolledCount: 0,
-    };
-    upsertScheduleEvent(created);
+    const saved: ScheduleEvent = editingEvent
+      ? {
+          ...editingEvent,
+          title: newTitle.trim() || editingEvent.title,
+          category: newCategory.trim() || editingEvent.category,
+          dayOfWeek: newDayOfWeek,
+          startTime: newStartTime,
+          endTime: newEndTime,
+          trainerOrStaff: newTrainer.trim() || editingEvent.trainerOrStaff,
+          roomOrArea: newRoom.trim() || editingEvent.roomOrArea,
+          capacity: clampedCapacity,
+        }
+      : {
+          id: `sch_${Date.now()}`,
+          tenantId: activeAccountId,
+          facilityId: activeBranchId,
+          title: newTitle.trim() || 'Session Fitness',
+          category: newCategory.trim() || 'Fitness',
+          dayOfWeek: newDayOfWeek,
+          startTime: newStartTime,
+          endTime: newEndTime,
+          trainerOrStaff: newTrainer.trim() || 'Coach Atrium',
+          roomOrArea: newRoom.trim() || 'Studio A',
+          capacity: clampedCapacity,
+          enrolledCount: 0,
+        };
+    upsertScheduleEvent(saved);
+    setEditingEvent(null);
     setIsAddModalOpen(false);
-  }, [account?.id, currentBranch, language, newTitle, newCategory, selectedDay, newStartTime, newEndTime, newTrainer, newRoom, newCapacity, studioCapacity, upsertScheduleEvent]);
+  }, [isReadOnlyAuditor, account?.id, currentBranch, language, editingEvent, newTitle, newCategory, newDayOfWeek, newStartTime, newEndTime, newTrainer, newRoom, newCapacity, studioCapacity, upsertScheduleEvent]);
 
   const eventColumns: ColumnDefinition<ScheduleEvent>[] = useMemo(
     () => [
@@ -561,14 +619,8 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   );
 
   const getFanActions = useCallback(
-    (ev: ScheduleEvent): KineticRowFanAction[] => [
-      {
-        id: 'enroll',
-        label: isAr ? 'تسجيل حضور' : isEn ? 'Enroll +1' : 'Inscrire +1',
-        icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openEnrollModal(ev),
-      },
-      {
+    (ev: ScheduleEvent): KineticRowFanAction[] => {
+      const viewAction: KineticRowFanAction = {
         id: 'view',
         label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Fiche',
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
@@ -576,34 +628,60 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           setDrawerOpenerEl(e.currentTarget);
           setSelectedEvent(ev);
         },
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => handleDeleteEvent(ev),
-      },
-    ],
-    [isAr, isEn, handleDeleteEvent, openEnrollModal]
+      };
+      if (isReadOnlyAuditor) return [viewAction];
+      return [
+        {
+          id: 'enroll',
+          label: isAr ? 'تسجيل حضور' : isEn ? 'Enroll +1' : 'Inscrire +1',
+          icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => openEnrollModal(ev),
+        },
+        {
+          id: 'edit',
+          label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+          icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => openEditClassModal(ev),
+        },
+        viewAction,
+        {
+          id: 'del',
+          label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          isDanger: true,
+          onClick: () => handleDeleteEvent(ev),
+        },
+      ];
+    },
+    [isReadOnlyAuditor, isAr, isEn, handleDeleteEvent, openEnrollModal, openEditClassModal]
   );
 
   const getDetailActions = useCallback(
-    (ev: ScheduleEvent): KineticDetailAction[] => [
-      {
+    (ev: ScheduleEvent): KineticDetailAction[] => {
+      const viewAction: KineticDetailAction = {
         id: 'view',
         label: isAr ? 'فتح البطاقة' : isEn ? 'Inspect Session' : 'Fiche complète',
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedEvent(ev),
-      },
-      {
-        id: 'enroll',
-        label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll Member' : 'Inscrire adhérent',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><UserPlus size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => openEnrollModal(ev),
-      },
-    ],
-    [isAr, isEn, openEnrollModal]
+      };
+      if (isReadOnlyAuditor) return [viewAction];
+      return [
+        viewAction,
+        {
+          id: 'edit',
+          label: isAr ? 'تعديل الحصة' : isEn ? 'Edit Class' : 'Modifier',
+          icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => openEditClassModal(ev),
+        },
+        {
+          id: 'enroll',
+          label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll Member' : 'Inscrire adhérent',
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><UserPlus size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          onClick: () => openEnrollModal(ev),
+        },
+      ];
+    },
+    [isReadOnlyAuditor, isAr, isEn, openEnrollModal, openEditClassModal]
   );
 
   if (showSkeleton && (allScheduleEvents.length === 0 || networkMode === 'force_skeleton')) {
@@ -747,15 +825,16 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={terminology.scheduler}
-        primaryAction={{
-          label: t('schedule_new_session', language),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => {
-            setNewCapacity(studioCapacity);
-            setIsAddModalOpen(true);
-          },
-          dataAction: 'add-session',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: t('schedule_new_session', language),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: openAddClassModal,
+                dataAction: 'add-session',
+              }
+        }
       />
 
       <BeadTabs
@@ -921,19 +1000,27 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             setDrawerOpenerEl(opener || null);
             setSelectedEvent(ev);
           }}
-          onDelete={handleDeleteEvent}
-          bulkSecondaryAction={{
-            label: isAr ? 'نسخ للأسبوع المقبل' : 'Dupliquer semaine',
-            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: (ids) => {
-              setDuplicateTargetIds(Array.from(ids));
-              setIsDuplicateWeekOpen(true);
-            },
-            variant: 'primary',
-          }}
-          onBulkDelete={(ids) => {
-            batchDeleteScheduleEvents(Array.from(ids));
-          }}
+          onDelete={isReadOnlyAuditor ? undefined : handleDeleteEvent}
+          bulkSecondaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: isAr ? 'نسخ للأسبوع المقبل' : 'Dupliquer semaine',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids) => {
+                    setDuplicateTargetIds(Array.from(ids));
+                    setIsDuplicateWeekOpen(true);
+                  },
+                  variant: 'primary',
+                }
+          }
+          onBulkDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (ids) => {
+                  batchDeleteScheduleEvents(Array.from(ids));
+                }
+          }
           emptyTitle={isAr ? 'لا توجد حصص' : 'No timetable sessions found'}
           emptyDescription={isAr ? 'جرب تغيير الفلاتر' : 'Try adjusting search, branch, or discipline filters.'}
           onResetFilters={handleResetFilters}
@@ -994,10 +1081,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           { id: 'attendance', label: isAr ? 'المسجلون' : isEn ? 'Roster' : 'Inscrits & Capacité' },
           { id: 'room', label: isAr ? 'القاعة والمدرب' : isEn ? 'Coach & Room' : 'Salle & Coach' },
         ]}
-        holdToDelete
+        holdToDelete={!isReadOnlyAuditor}
         onClose={() => setSelectedEvent(null)}
         onSelectItem={(ev) => setSelectedEvent(ev)}
-        onDelete={handleDeleteEvent}
+        onDelete={isReadOnlyAuditor ? undefined : handleDeleteEvent}
         renderBody={(ev, activeTab) => {
           const isFull = ev.enrolledCount >= ev.capacity;
           const pct = ev.capacity > 0 ? Math.round((ev.enrolledCount / ev.capacity) * 100) : 0;
@@ -1053,38 +1140,42 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                                   : isAr ? 'مؤكد' : isEn ? 'Enrolled' : 'Inscrit'}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const res = cancelClassEnrollment(ce.id);
-                                if (res.success && res.promotedMemberId) {
-                                  const promoted = members.find((m) => m.id === res.promotedMemberId);
-                                  showToast({
-                                    type: 'info',
-                                    title: isAr ? 'ترقية من قائمة الانتظار' : isEn ? 'Waitlist Promoted' : 'Promotion liste d’attente',
-                                    message: promoted?.fullName || res.promotedMemberId,
-                                  });
-                                }
-                              }}
-                              className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold hover:bg-rose-100 cursor-pointer shrink-0 inline-flex items-center gap-1"
-                            >
-                              <X size={16} strokeWidth={2} aria-hidden="true" />
-                              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-                            </button>
+                            {!isReadOnlyAuditor && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const res = cancelClassEnrollment(ce.id);
+                                  if (res.success && res.promotedMemberId) {
+                                    const promoted = members.find((m) => m.id === res.promotedMemberId);
+                                    showToast({
+                                      type: 'info',
+                                      title: isAr ? 'ترقية من قائمة الانتظار' : isEn ? 'Waitlist Promoted' : 'Promotion liste d’attente',
+                                      message: promoted?.fullName || res.promotedMemberId,
+                                    });
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold hover:bg-rose-100 cursor-pointer shrink-0 inline-flex items-center gap-1"
+                              >
+                                <X size={16} strokeWidth={2} aria-hidden="true" />
+                                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+                              </button>
+                            )}
                           </div>
                         );
                       })}
                   </InspectorCard>
                 </InspectorSection>
 
-                <InspectorSection index={2}>
-                  <InspectorWideButton
-                    label={isAr ? 'تسجيل مشترك في الحصة' : isEn ? 'Enroll Member in Session' : 'Inscrire un adhérent'}
-                    icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="accent"
-                    onClick={() => openEnrollModal(ev)}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={2}>
+                    <InspectorWideButton
+                      label={isAr ? 'تسجيل مشترك في الحصة' : isEn ? 'Enroll Member in Session' : 'Inscrire un adhérent'}
+                      icon={<UserPlus size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="accent"
+                      onClick={() => openEnrollModal(ev)}
+                    />
+                  </InspectorSection>
+                )}
               </>
             );
           }
@@ -1117,50 +1208,74 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             <>
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
-                  actions={[
-                    {
-                      id: 'enroll',
-                      label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll +1' : 'Inscrire adhérent',
-                      icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => openEnrollModal(ev),
-                    },
-                    {
-                      id: 'duplicate',
-                      label: isAr ? 'نسخ الحصة' : isEn ? 'Duplicate' : 'Dupliquer',
-                      icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        const clone: ScheduleEvent = {
-                          ...ev,
-                          id: `sch_copy_${Date.now()}`,
-                          version: undefined,
-                          enrolledCount: 0,
-                        };
-                        upsertScheduleEvent(clone);
-                      },
-                    },
-                    {
-                      id: 'copy-slot',
-                      label: isAr ? 'نسخ التوقيت' : isEn ? 'Copy Slot' : 'Copier créneau',
-                      icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        const txt = `${ev.title} · ${getDayName(ev.dayOfWeek)} ${ev.startTime}-${ev.endTime}`;
-                        navigator.clipboard?.writeText(txt);
-                        showToast?.({ type: 'success', title: 'Copié', message: txt });
-                      },
-                    },
-                    {
-                      id: 'confirm',
-                      label: ev.coachConfirmed
-                        ? t('step5_coach_confirmed_badge', language)
-                        : t('step5_confirm_coach_action', language),
-                      icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
-                      disabled: Boolean(ev.coachConfirmed),
-                      onClick: () => {
-                        confirmScheduleCoach(ev.id);
-                      },
-                    },
-                  ]}
+                  actions={
+                    isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'copy-slot',
+                            label: isAr ? 'نسخ التوقيت' : isEn ? 'Copy Slot' : 'Copier créneau',
+                            icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              const txt = `${ev.title} · ${getDayName(ev.dayOfWeek)} ${ev.startTime}-${ev.endTime}`;
+                              navigator.clipboard?.writeText(txt);
+                              showToast?.({ type: 'success', title: 'Copié', message: txt });
+                            },
+                          },
+                        ]
+                      : [
+                          {
+                            id: 'enroll',
+                            label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll +1' : 'Inscrire adhérent',
+                            icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => openEnrollModal(ev),
+                          },
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit Class' : 'Modifier',
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openEditClassModal(ev),
+                          },
+                          {
+                            id: 'duplicate',
+                            label: isAr ? 'نسخ الحصة' : isEn ? 'Duplicate' : 'Dupliquer',
+                            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              const clone: ScheduleEvent = {
+                                ...ev,
+                                id: `sch_copy_${Date.now()}`,
+                                version: undefined,
+                                enrolledCount: 0,
+                              };
+                              upsertScheduleEvent(clone);
+                            },
+                          },
+                          {
+                            id: 'copy-slot',
+                            label: isAr ? 'نسخ التوقيت' : isEn ? 'Copy Slot' : 'Copier créneau',
+                            icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              const txt = `${ev.title} · ${getDayName(ev.dayOfWeek)} ${ev.startTime}-${ev.endTime}`;
+                              navigator.clipboard?.writeText(txt);
+                              showToast?.({ type: 'success', title: 'Copié', message: txt });
+                            },
+                          },
+                          {
+                            id: 'confirm',
+                            label: ev.coachConfirmed
+                              ? t('step5_coach_confirmed_badge', language)
+                              : t('step5_confirm_coach_action', language),
+                            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /></span>,
+                            disabled: Boolean(ev.coachConfirmed),
+                            onClick: () => {
+                              confirmScheduleCoach(ev.id);
+                              setCommissionGrossDzd('3000');
+                              setCommissionRatePct('20');
+                              setCommissionPromptEvent(ev);
+                            },
+                          },
+                        ]
+                  }
                 />
               </InspectorSection>
 
@@ -1197,10 +1312,33 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
 
       <Modal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        title={t('schedule_modal_title', language)}
+        onClose={() => {
+          setEditingEvent(null);
+          setIsAddModalOpen(false);
+        }}
+        title={
+          editingEvent
+            ? isAr ? 'تعديل الحصة' : isEn ? 'Edit Class Session' : 'Modifier le créneau'
+            : t('schedule_modal_title', language)
+        }
       >
         <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[var(--muted)]">
+              {isAr ? 'اليوم' : isEn ? 'Day of Week' : 'Jour de la semaine'}
+            </label>
+            <select
+              value={newDayOfWeek}
+              onChange={(e) => setNewDayOfWeek(Number(e.target.value))}
+              className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-sm text-[var(--ink)]"
+            >
+              {days.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <LabelInput
             field="Title"
             label={t('schedule_field_title', language)}
@@ -1311,7 +1449,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
               </label>
               <select
                 value={enrollMemberId}
-                onChange={(e) => setEnrollMemberId(e.target.value)}
+                onChange={(e) => {
+                  setEnrollMemberId(e.target.value);
+                  setEnrollError(null);
+                }}
                 className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-sm text-[var(--ink)]"
               >
                 {members.length === 0 ? (
@@ -1319,12 +1460,38 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                 ) : (
                   members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.fullName} ({m.phoneNumber})
+                      {m.fullName} ({m.status}{m.remainingSessions != null && m.remainingSessions < 999 ? ` · ${m.remainingSessions} sess.` : ''})
                     </option>
                   ))
                 )}
               </select>
             </div>
+
+            <label className="flex items-center justify-between gap-3 rounded-xl bg-[var(--panel)] px-3 py-2.5 cursor-pointer">
+              <span className="text-xs font-semibold text-[var(--ink)]">
+                {isAr
+                  ? 'خصم حصة من رصيد العضو (للباقات المحدودة)'
+                  : isEn
+                  ? 'Deduct 1 session from limited package'
+                  : 'Déduire 1 séance du forfait limité'}
+              </span>
+              <input
+                type="checkbox"
+                checked={enrollDeductSession}
+                onChange={(e) => setEnrollDeductSession(e.target.checked)}
+                className="w-4 h-4 accent-[var(--pri)]"
+              />
+            </label>
+
+            {enrollError && (
+              <div
+                role="alert"
+                data-testid="class-enroll-error"
+                className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 text-xs font-medium text-rose-700 dark:text-rose-300"
+              >
+                {enrollError}
+              </div>
+            )}
 
             {classEnrollments.filter((ce) => ce.eventId === enrollModalEvent.id && ce.status !== 'cancelled').length > 0 && (
               <div className="pt-4 border-t border-[var(--atr-divider)] space-y-1.5">
@@ -1347,23 +1514,25 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                                 ? isAr ? 'قائمة انتظار' : isEn ? 'Waitlist' : 'Liste d’attente'
                                 : isAr ? 'مؤكد' : isEn ? 'Enrolled' : 'Inscrit'}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const res = cancelClassEnrollment(ce.id);
-                                if (res.success && res.promotedMemberId) {
-                                  const promoted = members.find((m) => m.id === res.promotedMemberId);
-                                  showToast({
-                                    type: 'info',
-                                    title: isAr ? 'ترقية من قائمة الانتظار' : isEn ? 'Waitlist Promoted' : 'Promotion liste d’attente',
-                                    message: promoted?.fullName || res.promotedMemberId,
-                                  });
-                                }
-                              }}
-                              className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold cursor-pointer"
-                            >
-                              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-                            </button>
+                            {!isReadOnlyAuditor && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const res = cancelClassEnrollment(ce.id);
+                                  if (res.success && res.promotedMemberId) {
+                                    const promoted = members.find((m) => m.id === res.promotedMemberId);
+                                    showToast({
+                                      type: 'info',
+                                      title: isAr ? 'ترقية من قائمة الانتظار' : isEn ? 'Waitlist Promoted' : 'Promotion liste d’attente',
+                                      message: promoted?.fullName || res.promotedMemberId,
+                                    });
+                                  }
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold cursor-pointer"
+                              >
+                                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -1381,11 +1550,101 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                 variant="primary"
                 disabled={!enrollMemberId}
                 onClick={() => {
-                  const res = enrollMemberInClass(enrollModalEvent.id, enrollMemberId);
-                  if (res.success) setEnrollModalEvent(null);
+                  const res = enrollMemberInClass(enrollModalEvent.id, enrollMemberId, {
+                    deductSession: enrollDeductSession,
+                  });
+                  if (res.success) {
+                    setEnrollError(null);
+                    setEnrollModalEvent(null);
+                    return;
+                  }
+                  const errMsg =
+                    res.error === 'MEMBER_FROZEN'
+                      ? isAr ? 'اشتراك العضو مجمد حالياً.' : isEn ? 'Member subscription is currently frozen.' : 'L’abonnement de cet adhérent est gelé.'
+                      : res.error === 'MEMBER_EXPIRED'
+                      ? isAr ? 'اشتراك العضو منتهي الصلاحية.' : isEn ? 'Member subscription has expired.' : 'L’abonnement de cet adhérent est expiré.'
+                      : res.error === 'NO_REMAINING_SESSIONS'
+                      ? isAr ? 'نفدت حصص العضو المتاحة.' : isEn ? 'Member has 0 remaining sessions.' : 'Séances épuisées pour cet adhérent.'
+                      : res.error === 'MEMBER_INACTIVE'
+                      ? isAr ? 'حساب العضو غير نشط.' : isEn ? 'Member is not active.' : 'Adhérent inactif ou suspendu.'
+                      : isAr ? 'العضو مسجل بالفعل في هذه الحصة.' : isEn ? 'Member is already enrolled in this class.' : 'Adhérent déjà inscrit à cette séance.';
+                  setEnrollError(errMsg);
+                  showToast({
+                    type: 'warning',
+                    title: isAr ? 'تعذر التسجيل' : isEn ? 'Enrollment Blocked' : 'Inscription refusée',
+                    message: errMsg,
+                  });
                 }}
               >
                 {isAr ? 'تأكيد التسجيل' : isEn ? 'Confirm Enrollment' : 'Valider inscription'}
+              </AtriumButton>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Coach Commission Prompt after Session Confirmation */}
+      <Modal
+        isOpen={commissionPromptEvent !== null}
+        onClose={() => setCommissionPromptEvent(null)}
+        title={isAr ? 'تسجيل عمولة المدرب؟' : isEn ? 'Record Coach Commission?' : 'Enregistrer la commission coach ?'}
+      >
+        {commissionPromptEvent && (
+          <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
+            <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-3.5 text-xs space-y-1">
+              <div className="font-semibold text-[var(--ink)]">{commissionPromptEvent.title}</div>
+              <div className="text-[var(--muted)]">{commissionPromptEvent.trainerOrStaff}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <LabelInput
+                field="coachCommGross"
+                label={`${isAr ? 'الإيراد المرجعي' : isEn ? 'Session Value' : 'Base séance'} (${currency})`}
+                type="number"
+                value={commissionGrossDzd}
+                onChange={setCommissionGrossDzd}
+              />
+              <LabelInput
+                field="coachCommRate"
+                label={isAr ? 'النسبة (%)' : isEn ? 'Rate (%)' : 'Taux (%)'}
+                type="number"
+                value={commissionRatePct}
+                onChange={setCommissionRatePct}
+              />
+            </div>
+            <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-3.5 -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-2.5">
+              <AtriumButton type="button" variant="ghost" onClick={() => setCommissionPromptEvent(null)}>
+                {isAr ? 'تخطي' : isEn ? 'Skip' : 'Ignorer'}
+              </AtriumButton>
+              <AtriumButton
+                type="button"
+                variant="primary"
+                icon={<Award size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => {
+                  const matchedStaff =
+                    staff.find(
+                      (st) => st.fullName.toLowerCase() === commissionPromptEvent.trainerOrStaff.toLowerCase()
+                    ) || staff[0];
+                  if (matchedStaff) {
+                    const gross = Math.max(0, parseFloat(commissionGrossDzd) || 0);
+                    const rate = Math.max(0, parseFloat(commissionRatePct) || 0);
+                    recordTrainerCommission({
+                      staffId: matchedStaff.id,
+                      staffName: commissionPromptEvent.trainerOrStaff || matchedStaff.fullName,
+                      scheduleEventId: commissionPromptEvent.id,
+                      sourceLabel: `${commissionPromptEvent.title} · ${getDayName(commissionPromptEvent.dayOfWeek)}`,
+                      grossAmountCentimes: Math.round(gross * 100),
+                      commissionRateBps: Math.round(rate * 100),
+                    });
+                    showToast({
+                      type: 'success',
+                      title: isAr ? 'تمت إضافة العمولة' : isEn ? 'Commission Recorded' : 'Commission ajoutée',
+                      message: commissionPromptEvent.trainerOrStaff,
+                    });
+                  }
+                  setCommissionPromptEvent(null);
+                }}
+              >
+                {isAr ? 'حفظ العمولة' : isEn ? 'Record Commission' : 'Ajouter à la paie'}
               </AtriumButton>
             </div>
           </div>

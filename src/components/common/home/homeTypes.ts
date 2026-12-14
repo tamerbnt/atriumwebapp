@@ -37,7 +37,7 @@ export interface HomePreviewCardConfig {
   targetPmSubScreen?: string;
   viewAllLabel?: string;
   emptyTitle: string;
-  emptyCtaLabel: string;
+  emptyCtaLabel?: string;
   onEmptyAction?: () => void;
   onNavigate?: () => void;
   accent?: 'default' | 'featured';

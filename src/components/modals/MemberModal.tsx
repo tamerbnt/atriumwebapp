@@ -24,6 +24,7 @@ import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { t } from '../../utils/i18n';
 import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../utils/modalDisclosure';
+import { useIsReadOnlyAuditor } from '../../hooks/useIsReadOnlyAuditor';
 
 export interface MemberModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const addMember = addMemberAction;
   const updateMember = updateMemberAction;
   const language = useAtriumSelector((s) => s.language);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const getDefaultCardId = () => `NFC-${Math.floor(100000 + Math.random() * 900000)}`;
   const getTodayIso = () => new Date().toISOString().split('T')[0];
@@ -89,6 +91,11 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const [notes, setNotes] = useState('');
   const [consentContact, setConsentContact] = useState(true);
   const [showSecondaryDetails, setShowSecondaryDetails] = useState(false);
+  const [billingMode, setBillingMode] = useState<'paid' | 'unpaid'>('paid');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'cib' | 'baridimob' | 'bank_transfer'>('cash');
+  const [editExpirationDate, setEditExpirationDate] = useState('');
+  const [editRemainingSessions, setEditRemainingSessions] = useState('');
+  const [manualScheduleOverride, setManualScheduleOverride] = useState(false);
 
   // Validation errors
   const [errors, setErrors] = useState<{ fullName?: string; email?: string }>({});
@@ -131,6 +138,13 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
             target.notes,
           ])
         );
+        setEditExpirationDate((target.expirationDate || '').slice(0, 10));
+        setEditRemainingSessions(
+          target.remainingSessions != null ? String(target.remainingSessions) : ''
+        );
+        setManualScheduleOverride(false);
+        setBillingMode('paid');
+        setPaymentMethod('cash');
       } else {
         setFullName(initialFullName || '');
         setEmail('');
@@ -146,6 +160,11 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         setNotes('');
         setConsentContact(true);
         setShowSecondaryDetails(false);
+        setEditExpirationDate('');
+        setEditRemainingSessions('');
+        setManualScheduleOverride(false);
+        setBillingMode('paid');
+        setPaymentMethod('cash');
       }
       formDirtyRef.current = false;
       setErrors({});
@@ -201,10 +220,44 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
     onClose();
   }, [onClose]);
 
+  const selectedPlan = useMemo(
+    () => plans.find((p) => p.id === planId) || plans[0],
+    [plans, planId]
+  );
+  const selectedPlanPriceDzd = useMemo(() => {
+    if (!selectedPlan) return 0;
+    const raw = (selectedPlan as any).price;
+    return Math.max(0, Number(typeof raw === 'number' ? raw : raw?.amount ?? 0));
+  }, [selectedPlan]);
+  const selectedPlanSessionsQuota = useMemo(
+    () =>
+      selectedPlan?.totalSessions != null && selectedPlan.totalSessions > 0
+        ? selectedPlan.totalSessions
+        : 999,
+    [selectedPlan]
+  );
+  const computedExpirationDate = useMemo(() => {
+    const durationDays = selectedPlan?.durationDays ?? 30;
+    const startMs = Date.parse(`${(startDate || getTodayIso()).slice(0, 10)}T00:00:00.000Z`);
+    const effectiveMs = Number.isFinite(startMs) ? startMs : Date.now();
+    const expMs =
+      durationDays != null && durationDays > 0
+        ? effectiveMs + durationDays * 24 * 60 * 60 * 1000
+        : effectiveMs;
+    return new Date(expMs).toISOString().split('T')[0];
+  }, [selectedPlan, startDate]);
+
+  const targetEditForChange = effectiveMember || displayedEdit;
+  const editPlanOrStartChanged = Boolean(
+    targetEditForChange &&
+      ((selectedPlan?.id && selectedPlan.id !== targetEditForChange.membershipPlanId) ||
+        (startDate && startDate !== (targetEditForChange.startDate || '').slice(0, 10)))
+  );
+
   // Form submit handler with validation
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isReadOnlyAuditor) return;
 
     const newErrors: { fullName?: string; email?: string } = {};
 
@@ -242,17 +295,23 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
     formDirtyRef.current = true;
     setIsSubmitting(true);
 
-    const selectedPlan = plans.find((p) => p.id === planId) || plans[0];
-    const durationDays = selectedPlan?.durationDays ?? null;
-    const start = new Date(startDate || Date.now());
-    const expDate =
-      durationDays != null && durationDays > 0
-        ? new Date(start.getTime() + durationDays * 24 * 60 * 60 * 1000)
-        : start;
-    const expirationDate = expDate.toISOString().split('T')[0];
-
+    const expirationDate = computedExpirationDate;
     const targetEdit = effectiveMember || displayedEdit;
     if (targetEdit) {
+      const planChanged = Boolean(selectedPlan?.id && selectedPlan.id !== targetEdit.membershipPlanId);
+      const startChanged = Boolean(startDate && startDate !== (targetEdit.startDate || '').slice(0, 10));
+      const resolvedExp = manualScheduleOverride
+        ? editExpirationDate || targetEdit.expirationDate
+        : planChanged || startChanged
+        ? expirationDate
+        : targetEdit.expirationDate;
+      const parsedSessions = parseInt(editRemainingSessions, 10);
+      const resolvedSessions = manualScheduleOverride && Number.isFinite(parsedSessions)
+        ? Math.max(0, parsedSessions)
+        : planChanged
+        ? selectedPlanSessionsQuota
+        : targetEdit.remainingSessions;
+
       const updatedFields: Partial<Member> = {
         fullName: fullName.trim(),
         email: email.trim(),
@@ -261,6 +320,8 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         gender,
         dateOfBirth,
         startDate,
+        expirationDate: resolvedExp,
+        remainingSessions: resolvedSessions,
         membershipPlanId: selectedPlan?.id,
         membershipPlanName: selectedPlan?.name,
         emergencyContactName: emergencyName.trim(),
@@ -290,24 +351,31 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
       });
       requestClose();
     } else {
-      const newMember = addMember({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phoneNumber: phoneNumber.trim(),
-        cardId: cardId.trim(),
-        status: 'Active',
-        startDate,
-        expirationDate,
-        membershipPlanId: selectedPlan?.id,
-        membershipPlanName: selectedPlan?.name,
-        remainingSessions: selectedPlan?.totalSessions ?? 0,
-        gender,
-        dateOfBirth,
-        source,
-        emergencyContactName: emergencyName.trim(),
-        emergencyContactPhone: emergencyPhone.trim(),
-        notes: notes.trim(),
-      });
+      const newMember = addMember(
+        {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phoneNumber: phoneNumber.trim(),
+          cardId: cardId.trim(),
+          status: 'Active',
+          startDate,
+          expirationDate,
+          membershipPlanId: selectedPlan?.id,
+          membershipPlanName: selectedPlan?.name,
+          remainingSessions: selectedPlanSessionsQuota,
+          gender,
+          dateOfBirth,
+          source,
+          emergencyContactName: emergencyName.trim(),
+          emergencyContactPhone: emergencyPhone.trim(),
+          notes: notes.trim(),
+        },
+        {
+          billingMode,
+          paymentMethod,
+          amountDzd: selectedPlanPriceDzd,
+        }
+      );
 
       const { party } = ensurePartyForEntity({
         businessId: currentBranch?.businessId,
@@ -513,6 +581,20 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   onChange={(val) => {
                     formDirtyRef.current = true;
                     setPlanId(val);
+                    const nextPlan = plans.find((p) => p.id === val);
+                    if (targetEditForChange && nextPlan && !manualScheduleOverride) {
+                      const nextQuota =
+                        nextPlan.totalSessions != null && nextPlan.totalSessions > 0
+                          ? nextPlan.totalSessions
+                          : 999;
+                      setEditRemainingSessions(String(nextQuota));
+                      const dDays = nextPlan.durationDays ?? 30;
+                      const sMs = Date.parse(`${(startDate || getTodayIso()).slice(0, 10)}T00:00:00.000Z`);
+                      const eDate = new Date((Number.isFinite(sMs) ? sMs : Date.now()) + Math.max(1, dDays) * 86_400_000)
+                        .toISOString()
+                        .split('T')[0];
+                      setEditExpirationDate(eDate);
+                    }
                   }}
                   options={planOptions}
                   width="100%"
@@ -528,12 +610,163 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   onChange={(val) => {
                     formDirtyRef.current = true;
                     setStartDate(val);
+                    if (targetEditForChange && !manualScheduleOverride) {
+                      const dDays = selectedPlan?.durationDays ?? 30;
+                      const sMs = Date.parse(`${(val || getTodayIso()).slice(0, 10)}T00:00:00.000Z`);
+                      const eDate = new Date((Number.isFinite(sMs) ? sMs : Date.now()) + Math.max(1, dDays) * 86_400_000)
+                        .toISOString()
+                        .split('T')[0];
+                      setEditExpirationDate(eDate);
+                    }
                   }}
                   width="100%"
                   height={40}
                   corner={12}
                 />
               </div>
+
+              {selectedPlan && (
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="bg-[var(--panel)] p-3.5 flex flex-wrap items-center justify-between gap-2 t-cap"
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-[var(--muted)] tabular-nums">
+                    <span className="font-semibold text-[var(--ink)]">{selectedPlan.name}</span>
+                    <span>·</span>
+                    <span>
+                      {selectedPlan.durationDays != null
+                        ? `${selectedPlan.durationDays} ${language === 'ar' ? 'يوم' : language === 'en' ? 'd' : 'j'}`
+                        : '30 j'}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {selectedPlan.totalSessions != null && selectedPlan.totalSessions > 0
+                        ? `${selectedPlan.totalSessions} ${language === 'ar' ? 'حصص' : language === 'en' ? 'sessions' : 'séances'}`
+                        : language === 'ar'
+                        ? 'غير محدود'
+                        : language === 'en'
+                        ? 'Unlimited'
+                        : 'Illimité'}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {language === 'ar' ? 'ينتهي' : language === 'en' ? 'Expires' : 'Échéance'}{' '}
+                      {displayedEdit && manualScheduleOverride
+                        ? editExpirationDate || computedExpirationDate
+                        : displayedEdit && !editPlanOrStartChanged
+                        ? displayedEdit.expirationDate
+                        : computedExpirationDate}
+                    </span>
+                  </div>
+                  <span className="font-semibold tabular-nums text-[var(--brand-text)]">
+                    {selectedPlanPriceDzd.toLocaleString('en-US')} DZD
+                  </span>
+                </div>
+              )}
+
+              {displayedEdit ? (
+                <div className="flex flex-col gap-[var(--s2)]">
+                  <label className="flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualScheduleOverride}
+                      onChange={(e) => setManualScheduleOverride(e.target.checked)}
+                      className="w-3.5 h-3.5 accent-[var(--pri)]"
+                    />
+                    <span>
+                      {language === 'ar'
+                        ? 'تعديل تاريخ الانتهاء والحصص يدوياً'
+                        : language === 'en'
+                        ? 'Manually override expiration date & session credits'
+                        : 'Forcer manuellement l’échéance et les séances restantes'}
+                    </span>
+                  </label>
+                  {manualScheduleOverride && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
+                      <LabelInput
+                        field="ExpirationDate"
+                        label={language === 'ar' ? 'تاريخ الانتهاء' : language === 'en' ? 'Expiration Date' : 'Date d’échéance'}
+                        type="date"
+                        value={editExpirationDate}
+                        onChange={(val) => {
+                          formDirtyRef.current = true;
+                          setEditExpirationDate(val);
+                        }}
+                        width="100%"
+                        height={40}
+                        corner={12}
+                      />
+                      <LabelInput
+                        field="RemainingSessions"
+                        label={language === 'ar' ? 'الحصص المتبقية' : language === 'en' ? 'Remaining Sessions' : 'Séances restantes'}
+                        type="number"
+                        value={editRemainingSessions}
+                        onChange={(val) => {
+                          formDirtyRef.current = true;
+                          setEditRemainingSessions(val);
+                        }}
+                        width="100%"
+                        height={40}
+                        corner={12}
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                selectedPlanPriceDzd > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)] items-end">
+                    <div className="flex flex-col gap-[var(--s1)]">
+                      <label className="t-small font-medium text-[var(--text-2)]">
+                        {language === 'ar' ? 'حالة الدفع' : language === 'en' ? 'Registration Billing' : 'Règlement inscription'}
+                      </label>
+                      <LiveSegmentedControl
+                        fullWidth
+                        size="md"
+                        value={billingMode}
+                        onValueChange={(val) => setBillingMode(val as 'paid' | 'unpaid')}
+                        options={[
+                          {
+                            value: 'paid',
+                            label: language === 'ar' ? 'مدفوع الآن' : language === 'en' ? 'Paid Now' : 'Payé maintenant',
+                          },
+                          {
+                            value: 'unpaid',
+                            label: language === 'ar' ? 'غير مدفوع (رصيد)' : language === 'en' ? 'Unpaid / Balance' : 'À encaisser',
+                          },
+                        ]}
+                        aria-label={language === 'en' ? 'Registration Billing' : 'Règlement inscription'}
+                      />
+                    </div>
+                    {billingMode === 'paid' ? (
+                      <LabelSelect
+                        field="RegistrationPaymentMethod"
+                        label={language === 'ar' ? 'طريقة الدفع' : language === 'en' ? 'Payment Method' : 'Mode de paiement'}
+                        value={paymentMethod}
+                        onChange={(val) => setPaymentMethod(val as any)}
+                        options={[
+                          { value: 'cash', label: language === 'ar' ? 'نقداً' : language === 'en' ? 'Cash' : 'Espèces' },
+                          { value: 'cib', label: 'CIB / Edahabia' },
+                          { value: 'baridimob', label: 'BaridiMob' },
+                          { value: 'bank_transfer', label: language === 'ar' ? 'تحويل بنكي' : language === 'en' ? 'Bank Transfer' : 'Virement' },
+                        ]}
+                        width="100%"
+                        height={40}
+                        corner={12}
+                      />
+                    ) : (
+                      <div
+                        data-sq="card"
+                        data-sq-border="none"
+                        className="h-[40px] px-3 bg-[var(--warn-bg)] text-[var(--warn-fg)] t-cap font-medium flex items-center justify-between tabular-nums"
+                      >
+                        <span>{language === 'ar' ? 'رصيد مستحق' : language === 'en' ? 'Member balance' : 'Solde dû'}</span>
+                        <span>+{selectedPlanPriceDzd.toLocaleString('en-US')} DZD</span>
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
             </div>
 
             {/* Section 3: Collapsible Demographics, NFC Badge, Emergency & Notes */}
@@ -711,21 +944,23 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
               {t('action_cancel', language)}
             </Button>
 
-            <Button
-              type="submit"
-              tone="accent"
-              size={40}
-              disabled={isSubmitting}
-              morphLoading={isSubmitting}
-            >
-              {displayedEdit
-                ? t('action_save', language)
-                : language === 'ar'
-                ? `تسجيل ${terminology.memberSingle}`
-                : language === 'en'
-                ? `Enroll ${terminology.memberSingle}`
-                : `Inscrire ${terminology.memberSingle.toLowerCase()}`}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button
+                type="submit"
+                tone="accent"
+                size={40}
+                disabled={isSubmitting}
+                morphLoading={isSubmitting}
+              >
+                {displayedEdit
+                  ? t('action_save', language)
+                  : language === 'ar'
+                  ? `تسجيل ${terminology.memberSingle}`
+                  : language === 'en'
+                  ? `Enroll ${terminology.memberSingle}`
+                  : `Inscrire ${terminology.memberSingle.toLowerCase()}`}
+              </Button>
+            )}
           </div>
         </form>
       </div>

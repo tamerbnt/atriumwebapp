@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, afterEach, vi } from 'vitest';
 import { clearOfflineQueue, clearQuarantinedMutations, enqueueMutation, flushOfflineQueue, getOfflineQueueCount, sortQueueForReplay } from '../../lib/supabase/offlineQueue';
-import { atriumActions, getGlobalState, loginWithPinAction, selectCurrentB2bClientsFromState, selectCurrentCommercialDocsFromState, selectCurrentJournalEntriesFromState, selectCurrentProductsFromState, selectCurrentStaffFromState, selectCurrentTradingDeliveryRoundsFromState, selectCurrentTradingPriceListsFromState, selectCurrentTradingRepCommissionsFromState, selectCurrentWarehousesFromState, setLanguageAction, switchBusinessAction, useAtriumActions, selectCurrentBranchFromState, selectCurrentGarageTechCommissionsFromState, selectCurrentUnifiedDocumentsFromState, selectCurrentUnifiedPaymentsFromState, selectCurrentRealEstateAgentCommissionsFromState, selectCurrentMfgPieceRateEntriesFromState, useAtriumStore, selectCurrentClassEnrollmentsFromState, selectCurrentMemberFreezeLogsFromState, selectCurrentMembersFromState, selectCurrentPlansFromState, selectCurrentScheduleFromState, selectCurrentTrainerCommissionsFromState, selectCurrentAppointmentsFromState, selectCurrentSalonConsentFormsFromState, selectCurrentSalonGiftCardsFromState, selectCurrentSalonHammamSessionsFromState, selectCurrentSalonLoyaltyLedgerFromState, selectCurrentSalonPrepaidPackagesFromState, selectCurrentServicesFromState, selectCurrentStylistSchedulesFromState, selectCurrentPosCreditEntriesFromState, selectCurrentPosFloorTablesFromState, selectCurrentPosKitchenOrdersFromState, selectCurrentPosOpticalPrescriptionsFromState, selectCurrentSalesFromState, approvePmExpenseAction, selectCurrentPmBatDeliverablesFromState, selectCurrentPmClientPortalReviewsFromState, selectCurrentPmExpensesFromState, selectCurrentPmMilestonesFromState, selectCurrentPmPayrollBatchesFromState, selectCurrentPmPrintOrdersFromState, selectCurrentPmProjectsFromState, selectCurrentPmTimesheetsFromState, setActivePmRoleAction, selectCurrentRentableUnitsFromState, selectCurrentRentalAssetLogsFromState, selectCurrentRentalBookingsFromState, selectCurrentRentalContractTemplatesFromState, selectCurrentRentalCoworkingSubscriptionsFromState, selectCurrentRentalPricingRulesFromState, selectCurrentRentalRentersFromState, selectCurrentSecurityDepositsFromState, selectCurrentEduAdmissionsFromState, selectCurrentEduAttendanceFromState, selectCurrentEduCertificatesFromState, selectCurrentEduCohortsFromState, selectCurrentEduDrivingLogsFromState, selectCurrentEduEnrollmentsFromState, selectCurrentEduGradesFromState, selectCurrentEduK12ServicesFromState, selectCurrentEduParentCommsFromState, selectCurrentEduStudentsFromState, selectCurrentEduVacataireLogsFromState, selectCurrentFreelanceAeConfigsFromState, selectCurrentFreelanceClientContractsFromState, selectCurrentFreelanceClientsFromState, selectCurrentFreelanceInvoicesFromState, selectCurrentFreelancePhotoShootsFromState, selectCurrentFreelanceProjectsFromState, selectCurrentFreelanceTranslationEntriesFromState, selectCurrentTimeLogsFromState, selectCurrentCrmPartiesFromState, selectCurrentBusinessConfigFromState, selectCurrentFormulesFromState, selectTerminologyFromState, useAtriumSelector } from '../../services/store';
+import { atriumActions, getGlobalState, loginWithPinAction, selectCurrentB2bClientsFromState, selectCurrentCommercialDocsFromState, selectCurrentJournalEntriesFromState, selectCurrentProductsFromState, selectCurrentStaffFromState, selectCurrentTradingDeliveryRoundsFromState, selectCurrentTradingPriceListsFromState, selectCurrentTradingRepCommissionsFromState, selectCurrentWarehousesFromState, setLanguageAction, switchBusinessAction, useAtriumActions, selectCurrentBranchFromState, selectCurrentGarageTechCommissionsFromState, selectCurrentUnifiedDocumentsFromState, selectCurrentUnifiedPaymentsFromState, selectCurrentRealEstateAgentCommissionsFromState, selectCurrentMfgPieceRateEntriesFromState, useAtriumStore, selectCurrentClassEnrollmentsFromState, selectCurrentMemberFreezeLogsFromState, selectCurrentMembersFromState, selectCurrentPlansFromState, selectCurrentScheduleFromState, selectCurrentTrainerCommissionsFromState, selectCurrentAppointmentsFromState, selectCurrentSalonConsentFormsFromState, selectCurrentSalonGiftCardsFromState, selectCurrentSalonHammamSessionsFromState, selectCurrentSalonLoyaltyLedgerFromState, selectCurrentSalonPrepaidPackagesFromState, selectCurrentServicesFromState, selectCurrentStylistSchedulesFromState, selectCurrentPosCreditEntriesFromState, selectCurrentPosFloorTablesFromState, selectCurrentPosKitchenOrdersFromState, selectCurrentPosOpticalPrescriptionsFromState, selectCurrentSalesFromState, approvePmExpenseAction, selectCurrentPmBatDeliverablesFromState, selectCurrentPmClientPortalReviewsFromState, selectCurrentPmExpensesFromState, selectCurrentPmMilestonesFromState, selectCurrentPmPayrollBatchesFromState, selectCurrentPmPrintOrdersFromState, selectCurrentPmProjectsFromState, selectCurrentPmTimesheetsFromState, setActivePmRoleAction, selectCurrentRentableUnitsFromState, selectCurrentRentalAssetLogsFromState, selectCurrentRentalBookingsFromState, selectCurrentRentalContractTemplatesFromState, selectCurrentRentalCoworkingSubscriptionsFromState, selectCurrentRentalPricingRulesFromState, selectCurrentRentalRentersFromState, selectCurrentSecurityDepositsFromState, selectCurrentEduAdmissionsFromState, selectCurrentEduAttendanceFromState, selectCurrentEduCertificatesFromState, selectCurrentEduCohortsFromState, selectCurrentEduDrivingLogsFromState, selectCurrentEduEnrollmentsFromState, selectCurrentEduGradesFromState, selectCurrentEduK12ServicesFromState, selectCurrentEduParentCommsFromState, selectCurrentEduStudentsFromState, selectCurrentEduVacataireLogsFromState, selectCurrentFreelanceAeConfigsFromState, selectCurrentFreelanceClientContractsFromState, selectCurrentFreelanceClientsFromState, selectCurrentFreelanceInvoicesFromState, selectCurrentFreelancePhotoShootsFromState, selectCurrentFreelanceProjectsFromState, selectCurrentFreelanceTranslationEntriesFromState, selectCurrentTimeLogsFromState, selectCurrentCrmPartiesFromState, selectCurrentBusinessConfigFromState, selectCurrentFormulesFromState, selectTerminologyFromState, useAtriumSelector, selectCurrentWalkInTicketsFromState, selectCurrentLeadsFromState } from '../../services/store';
 import { getProductStockInDepot, resolveClientTierPrice } from '../../utils/tradingDepth';
 import type { CommercialDocument, CPCADeadline, EscrowAccount, LegalArbitrationTimeline, LegalBailiffAct, LegalClientEntity, LegalClientLedgerBook, LegalDocTemplate, LegalFeeInvoice, LegalHolidayEntry, LegalMatter, LegalTimeEntry, LogisticsShipment, LogisticsManifest, CourierCashDischarge, MerchantRemittanceBatch, AgriCropCycle, AgriDairyCow, AgriHerdHealthEvent, AgriParcel, AgriStockItem, AgriStockMovement, AgriTradeBatch, AgriTreatmentLog, AgriWeighbridgeTicket, ChifaClaimRecord, ClinicConsumableItem, MedicalAppointmentSlot, MedicalChifaBordereau, MedicalConsultation, MedicalDoctorPayout, MedicalPatient, MedicalPractitioner } from '../../types';
 import { TradingDashboardView } from '../../components/screens/trading/TradingDashboardView';
@@ -23,7 +23,8 @@ import { AutoGarageOrdersView } from '../../components/screens/garage/AutoGarage
 import { AutoGaragePartsView } from '../../components/screens/garage/AutoGaragePartsView';
 import { AutoGarageBillingView } from '../../components/screens/garage/AutoGarageBillingView';
 import { AutoGarageStaffView } from '../../components/screens/garage/AutoGarageStaffView';
-import { getAllowedRoutesForCategoryRole, canAccessRoute } from '../../utils/routePermissions';
+import { getAllowedRoutesForCategoryRole, canAccessRoute, isRoleReadOnlyAuditor } from '../../utils/routePermissions';
+import { canViewSensitivePayroll } from '../../utils/staffRules';
 import { aggregateRealEstatePayrollCommissions, allocatePartialRentPayment, allocateSyndicFundCallByTantiemes, applyLeaseIndexation, buildBuyerMatchAlerts, buildRealEstateScfJournalDraft, checkExclusiveMandateOverlap, checkVacationStayOverlap, computeAgentCommissionSplit, createMaintenanceOwnerDebitEntry, evaluateMandateExpiryStatus, evaluatePortalReadiness, evaluateSyndicAssemblyQuorum, formatRealEstateSequentialCode, formatVisitGpsLabel, normalizeVisitGpsState, renewLeaseContract, transitionSaleDealStage, validateVefaMilestones } from '../../utils/realEstateDepth';
 import type { BuyerDemandProfile, RealEstateAgentCommission, RealEstateLease, RealEstateMaintenanceTicket, RealEstateMandate, RealEstateProperty, RealEstateSaleDeal, VacationRentalStay, ManufacturingOrder, MfgFinishedGoodsLot, MfgMachineAsset, MfgMachineMaintenanceLog, MfgPieceRateEntry, RawMaterialStockItem, StaffMember, StaffPayrollRunRecord, StaffPayrollSlipRecord, StaffSalaryAdvance } from '../../types/index';
 import { BonDeVisiteModal } from '../../components/screens/realestate/BonDeVisiteModal';
@@ -91,6 +92,8 @@ import { MemberQrPassModal } from '../../components/screens/membership/MemberLif
 import { MembershipCourtsPanel } from '../../components/screens/membership/MembershipCourtsPanel';
 import { TrainerCommissionsPanel } from '../../components/screens/membership/TrainerCommissionsPanel';
 import { MembershipDashboardView } from '../../components/screens/membership/MembershipDashboardView';
+import { MembershipFinanceView } from '../../components/screens/membership/MembershipFinanceView';
+import { MembershipHistoryView } from '../../components/screens/membership/MembershipHistoryView';
 import { detectClientAllergyConflicts, evaluateStylistAvailability } from '../../utils/appointmentDepth';
 import { AppointmentModal } from '../../components/modals/AppointmentModal';
 import { AppointmentClientsView } from '../../components/screens/appointment/AppointmentClientsView';
@@ -8944,5 +8947,434 @@ describe('Promotions & Discounts Formule + Settings & Eligibility Workflows', ()
     expect(unused).toBeTruthy();
     const cleanDelete = atriumActions.deleteCategoryPromotion(unused!.id);
     expect(cleanDelete.success).toBe(true);
+  });
+});
+
+describe('Membership Production-Readiness Closed Loop', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+    clearOfflineQueue();
+    clearQuarantinedMutations();
+    if (typeof localStorage !== 'undefined') {
+      localStorage.clear();
+    }
+    atriumActions.resetAllData();
+    setLanguageAction('en');
+    const pinResult = loginWithPinAction('1234');
+    expect(pinResult.success).toBe(true);
+    const gymBiz = getGlobalState().businesses.find((b) => b.category === 'membership_session');
+    expect(gymBiz).toBeTruthy();
+    if (gymBiz) {
+      switchBusinessAction(gymBiz.id);
+    }
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('handles paid and unpaid member enrollment & lead conversion with CRM party balance settlement and void/refund reversal', () => {
+    const plan = atriumActions.addMembershipPlan({
+      name: 'Pack 16 Sessions Gold',
+      description: 'Coaching & Gym Access',
+      price: { amount: 8000, currency: 'DZD' },
+      durationDays: 30,
+      totalSessions: 16,
+      isActive: true,
+      sessionsPerWeek: 4,
+      isWalkIn: false,
+      isPersonalTraining: false,
+      genderRule: 0,
+    });
+
+    expect(plan).toBeTruthy();
+
+    // 1. Paid enrollment creates immediate UnifiedPayment + zero balance
+    atriumActions.addMember(
+      {
+        fullName: 'Yacine Paid Member',
+        phoneNumber: '0550111222',
+        email: 'yacine@club.dz',
+        cardId: 'NFC-101010',
+        status: 'Active',
+        startDate: '2026-11-20',
+        expirationDate: '2026-12-20',
+        membershipPlanId: plan!.id,
+        membershipPlanName: plan!.name,
+        remainingSessions: 16,
+        gender: 'Male',
+      },
+      { billingMode: 'paid', paymentMethod: 'cib', amountDzd: 8000 }
+    );
+    const paidMember = selectCurrentMembersFromState(getGlobalState()).find(
+      (m) => m.fullName === 'Yacine Paid Member'
+    )!;
+    expect(paidMember).toBeTruthy();
+    expect(paidMember.balance).toBe(0);
+    const enrollPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+      (p) => p.idempotencyKey === `mem_enroll_${paidMember.id}`
+    );
+    expect(enrollPay).toBeTruthy();
+    expect(centimesToDzd(enrollPay!.amountCentimes)).toBe(8000);
+    expect(enrollPay!.method).toBe('cib');
+
+    // 2. Unpaid lead conversion inherits plan's totalSessions, adds balance, and issues member_receivable UnifiedDocument
+    atriumActions.addLead({
+      fullName: 'Lina Lead Unpaid',
+      phoneNumber: '0550333444',
+      email: 'lina@club.dz',
+      preferredPlanId: plan!.id,
+      preferredPlanName: plan!.name,
+      source: 'Website',
+      status: 'Pending',
+      notes: 'Evening inquiry',
+    });
+    const lead = selectCurrentLeadsFromState(getGlobalState()).find(
+      (l) => l.fullName === 'Lina Lead Unpaid'
+    )!;
+    expect(lead).toBeTruthy();
+
+    atriumActions.convertLeadToMember(lead.id, plan!.id, plan!.name, 30, {
+      billingMode: 'unpaid',
+      paymentMethod: 'cash',
+      amountDzd: 8000,
+    });
+    const convertedMember = selectCurrentMembersFromState(getGlobalState()).find(
+      (m) => m.fullName === 'Lina Lead Unpaid'
+    )!;
+    expect(convertedMember).toBeTruthy();
+    expect(convertedMember.remainingSessions).toBe(16);
+    expect(convertedMember.balance).toBe(8000);
+
+    const receivableDoc = selectCurrentUnifiedDocumentsFromState(getGlobalState()).find(
+      (d) => d.sourceEntityType === 'member_receivable' && d.sourceEntityId === convertedMember.id
+    );
+    expect(receivableDoc).toBeTruthy();
+    expect(centimesToDzd(receivableDoc!.balanceDueCentimes)).toBe(8000);
+
+    // 3. Paying via CRM partyId settles member balance and closes UnifiedDocument
+    const settlementPay = atriumActions.recordUnifiedPayment({
+      sourceVertical: 'membership_session',
+      partyId: receivableDoc!.partyId,
+      partyName: convertedMember.fullName,
+      method: 'cash',
+      direction: 'inflow',
+      amountDzd: 8000,
+      allocations: [{ documentId: receivableDoc!.id, requestedDzd: 8000 }],
+      notes: 'Balance settlement',
+    });
+    expect(settlementPay).toBeTruthy();
+    const afterSettleMember = selectCurrentMembersFromState(getGlobalState()).find(
+      (m) => m.id === convertedMember.id
+    )!;
+    expect(afterSettleMember.balance).toBe(0);
+
+    // 4. Voiding that settlement restores member balance and reverses payment
+    const voided = atriumActions.voidOrRefundUnifiedPayment(settlementPay!.id, {
+      mode: 'void',
+      reason: 'Cashier mistyped tender',
+    });
+    expect(voided).toBe(true);
+    const afterVoidMember = selectCurrentMembersFromState(getGlobalState()).find(
+      (m) => m.id === convertedMember.id
+    )!;
+    expect(afterVoidMember.balance).toBe(8000);
+    const reversedPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+      (p) => p.id === settlementPay!.id
+    );
+    expect(reversedPay?.status).toBe('reversed');
+
+    // 5. Refunding paid enrollment records an outflow refund payment without altering member balance
+    const refunded = atriumActions.voidOrRefundUnifiedPayment(enrollPay!.id, {
+      mode: 'refund',
+      reason: 'Member relocation',
+    });
+    expect(refunded).toBe(true);
+    const outflowPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+      (p) => p.idempotencyKey === `refund_${enrollPay!.id}`
+    );
+    expect(outflowPay).toBeTruthy();
+    expect(outflowPay?.direction).toBe('outflow');
+    expect(centimesToDzd(outflowPay!.amountCentimes)).toBe(8000);
+  });
+
+  it('records proportional SCF reversals on Pro-Shop POS partial/full refunds and reverses Walk-In Day Passes', () => {
+    const product = atriumActions.addProduct({
+      name: 'Whey Isolate 2kg',
+      description: 'Protein supplement',
+      sku: 'WHEY-2KG',
+      category: 'Supplements',
+      price: { amount: 4500, currency: 'DZD' },
+      cost: { amount: 3000, currency: 'DZD' },
+      taxRate: 0,
+      stockQuantity: 20,
+      reorderLevel: 3,
+      unit: 'u',
+      isActive: true,
+      isPinned: false,
+    });
+
+    const sale = atriumActions.processSale(
+      [{ product, quantity: 2 }],
+      'Cash',
+      undefined,
+      'Pro-shop checkout'
+    );
+    expect(sale).toBeTruthy();
+    expect(sale.totalAmount).toBe(9000);
+
+    // Partial refund of 1 unit (4,500 DZD)
+    const partialRefundSale = atriumActions.refundSale(sale.id, 'Returned 1 tub', [
+      { productId: product.id, productName: product.name, quantity: 1 },
+    ]);
+    expect(partialRefundSale).toBeTruthy();
+    const posRefundPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+      (p) => p.idempotencyKey?.startsWith(`pos_refund:${sale.id}`)
+    );
+    expect(posRefundPay).toBeTruthy();
+    expect(posRefundPay?.direction).toBe('outflow');
+    expect(centimesToDzd(posRefundPay!.amountCentimes)).toBe(4500);
+
+    // Walk-In Day Pass with timbre fiscal creates UnifiedPayment and reverses cleanly
+    const curState = getGlobalState();
+    const ticket = atriumActions.addWalkInTicket({
+      id: '11111111-1111-4111-8111-111111111111',
+      accountId: curState.account.id,
+      businessId: curState.currentBusinessId,
+      branchId: curState.currentBranchId,
+      staffId: 'kiosk',
+      ticketNumber: 'PASS-2026-01',
+      clientName: 'Salim Visiteur',
+      phone: '0550777888',
+      amountDzd: 1000,
+      timbreFiscalDzd: 100,
+      paymentMethod: 'cash',
+      issuedAt: '2026-11-20T09:30:00.000Z',
+    });
+    expect(ticket.paymentId).toBeTruthy();
+    const walkInPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+      (p) => p.id === ticket.paymentId
+    );
+    expect(centimesToDzd(walkInPay!.amountCentimes)).toBe(1100);
+
+    const reversedTicket = atriumActions.voidOrRefundWalkInTicket(ticket.id, {
+      mode: 'void',
+      reason: 'Duplicate entry',
+    });
+    expect(reversedTicket).toBe(true);
+    const updatedTicket = selectCurrentWalkInTicketsFromState(getGlobalState()).find(
+      (t) => t.id === ticket.id
+    );
+    expect(updatedTicket?.status).toBe('voided');
+    const reversedWalkInPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+      (p) => p.id === ticket.paymentId
+    );
+    expect(reversedWalkInPay?.status).toBe('reversed');
+  });
+
+  it('guards class enrollment against Frozen/Expired/0-session members, handles session deduction + restore, and completes court pay_now / bill_member', () => {
+    const events = selectCurrentScheduleFromState(getGlobalState());
+    let event = events[0];
+    if (!event) {
+      atriumActions.upsertScheduleEvent({
+        id: 'sch_guard_1',
+        tenantId: getGlobalState().account.id,
+        facilityId: getGlobalState().currentBranchId,
+        title: 'CrossFit Morning',
+        category: 'CrossFit',
+        dayOfWeek: 2,
+        startTime: '08:00',
+        endTime: '09:00',
+        trainerOrStaff: 'Coach Amine',
+        roomOrArea: 'Box 1',
+        capacity: 10,
+        enrolledCount: 0,
+      });
+      event = selectCurrentScheduleFromState(getGlobalState())[0];
+    }
+
+    const members = selectCurrentMembersFromState(getGlobalState());
+    const frozenM = members[0];
+    const zeroSessionM = members[1];
+    const validM = members[2] || members[0];
+    expect(Boolean(event && frozenM && zeroSessionM && validM)).toBe(true);
+
+    atriumActions.updateMember(frozenM.id, { status: 'Frozen' });
+    expect(atriumActions.enrollMemberInClass(event.id, frozenM.id).error).toBe('MEMBER_FROZEN');
+
+    atriumActions.updateMember(zeroSessionM.id, {
+      status: 'Active',
+      expirationDate: '2026-12-31',
+      remainingSessions: 0,
+    });
+    expect(atriumActions.enrollMemberInClass(event.id, zeroSessionM.id).error).toBe('NO_REMAINING_SESSIONS');
+
+    atriumActions.updateMember(validM.id, {
+      status: 'Active',
+      expirationDate: '2026-12-31',
+      remainingSessions: 5,
+    });
+    const enrRes = atriumActions.enrollMemberInClass(event.id, validM.id, { deductSession: true });
+    expect(enrRes.success).toBe(true);
+    expect(
+      selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === validM.id)?.remainingSessions
+    ).toBe(4);
+
+    const enrRecord = selectCurrentClassEnrollmentsFromState(getGlobalState()).find(
+      (ce) => ce.eventId === event.id && ce.memberId === validM.id && ce.status !== 'cancelled'
+    )!;
+    atriumActions.cancelClassEnrollment(enrRecord.id);
+    expect(
+      selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === validM.id)?.remainingSessions
+    ).toBe(5);
+
+    // Court bookings: pay_now & bill_member
+    const unit = selectCurrentRentableUnitsFromState(getGlobalState())[0];
+    if (unit) {
+      const bookingPay = atriumActions.createRentalBooking({
+        unitId: unit.id,
+        unitName: unit.name,
+        unitType: unit.type,
+        purpose: 'Padel session',
+        renterName: validM.fullName,
+        renterPhone: validM.phoneNumber,
+        renterId: validM.id,
+        startDateTime: '2026-11-20T14:00:00.000Z',
+        endDateTime: '2026-11-20T15:00:00.000Z',
+        durationHours: 1,
+        attendeeCount: 2,
+        baseAmount: 2500,
+        addonsAmount: 0,
+        totalAmount: 2500,
+        currency: 'DZD',
+        depositAmount: 0,
+        depositStatus: 'Pending',
+        paidAmount: 0,
+        balanceDue: 2500,
+        addons: [],
+        contractSigned: true,
+        status: 'Confirmed',
+      });
+      expect(bookingPay).toBeTruthy();
+      const okPayNow = atriumActions.completeCourtBookingWithPayment(bookingPay!.id, {
+        mode: 'pay_now',
+        paymentMethod: 'cash',
+      });
+      expect(okPayNow).toBe(true);
+      const courtPay = selectCurrentUnifiedPaymentsFromState(getGlobalState()).find(
+        (p) => p.idempotencyKey === `court_pay_${bookingPay!.id}`
+      );
+      expect(courtPay).toBeTruthy();
+      expect(centimesToDzd(courtPay!.amountCentimes)).toBe(2500);
+
+      const balBeforeCourt = Number(
+        selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === validM.id)?.balance ?? 0
+      );
+      const bookingBill = atriumActions.createRentalBooking({
+        unitId: unit.id,
+        unitName: unit.name,
+        unitType: unit.type,
+        purpose: 'Tennis session',
+        renterName: validM.fullName,
+        renterPhone: validM.phoneNumber,
+        renterId: validM.id,
+        startDateTime: '2026-11-20T16:00:00.000Z',
+        endDateTime: '2026-11-20T17:00:00.000Z',
+        durationHours: 1,
+        attendeeCount: 2,
+        baseAmount: 3000,
+        addonsAmount: 0,
+        totalAmount: 3000,
+        currency: 'DZD',
+        depositAmount: 0,
+        depositStatus: 'Pending',
+        paidAmount: 0,
+        balanceDue: 3000,
+        addons: [],
+        contractSigned: true,
+        status: 'Confirmed',
+      });
+      expect(bookingBill).toBeTruthy();
+      const okBill = atriumActions.completeCourtBookingWithPayment(bookingBill!.id, {
+        mode: 'bill_member',
+        memberId: validM.id,
+      });
+      expect(okBill).toBe(true);
+      const balAfterCourt = Number(
+        selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === validM.id)?.balance ?? 0
+      );
+      expect(balAfterCourt).toBe(balBeforeCourt + 3000);
+    }
+  });
+
+  it('supports Trainer Commission CRUD, payroll payment lifecycle transition to paid, RBAC boundaries, and SSR views', () => {
+    const staff = selectCurrentStaffFromState(getGlobalState());
+    const coach = staff[0];
+    expect(coach).toBeTruthy();
+
+    // Commission CRUD + transition to 'paid' on payroll payout
+    const comm = atriumActions.recordTrainerCommission({
+      staffId: coach.id,
+      staffName: coach.fullName,
+      sourceLabel: 'Coaching Individuel',
+      grossAmountCentimes: dzdToCentimes(10000),
+      commissionRateBps: 2000, // 20% = 2,000 DZD
+    });
+    const edited = atriumActions.updateTrainerCommission(comm.id, {
+      grossAmountCentimes: dzdToCentimes(15000),
+      commissionRateBps: 2000, // 3,000 DZD
+    });
+    expect(centimesToDzd(edited!.commissionCentimes)).toBe(3000);
+
+    const commToCancel = atriumActions.recordTrainerCommission({
+      staffId: coach.id,
+      staffName: coach.fullName,
+      sourceLabel: 'Cancelled Session',
+      grossAmountCentimes: dzdToCentimes(5000),
+      commissionRateBps: 1000,
+    });
+    expect(atriumActions.cancelTrainerCommission(commToCancel.id)).toBe(true);
+    expect(
+      selectCurrentTrainerCommissionsFromState(getGlobalState()).find((c) => c.id === commToCancel.id)?.status
+    ).toBe('cancelled');
+    expect(atriumActions.deleteTrainerCommission(commToCancel.id)).toBe(true);
+    expect(
+      selectCurrentTrainerCommissionsFromState(getGlobalState()).some((c) => c.id === commToCancel.id)
+    ).toBe(false);
+
+    atriumActions.postTrainerCommissionsToPayroll([comm.id]);
+    const run = atriumActions.generateStaffPayrollRun(12, 2026, 'membership_session');
+    expect(run).toBeTruthy();
+    const approved = atriumActions.approveStaffPayrollRun(run!.id, { markPaid: true });
+    expect(approved).toBe(true);
+    const paidComm = selectCurrentTrainerCommissionsFromState(getGlobalState()).find((c) => c.id === comm.id);
+    expect(paidComm?.status).toBe('paid');
+
+    // RBAC checks: front_desk (kiosk + members, NO finance), coach (read-only), club_manager & branch_manager (payroll)
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'front_desk' }, 'kiosk')).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'front_desk' }, 'members')).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'front_desk' }, 'finance')).toBe(false);
+
+    expect(isRoleReadOnlyAuditor('membership_session', { activeMembershipRole: 'coach' })).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'coach' }, 'scheduler')).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'coach' }, 'finance')).toBe(false);
+
+    expect(canViewSensitivePayroll('club_manager', 'membership_session')).toBe(true);
+    expect(canViewSensitivePayroll('branch_manager', 'membership_session')).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'club_manager' }, 'staff')).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'branch_manager' }, 'staff')).toBe(true);
+
+    // SSR smoke check on Finance, History, Dashboard
+    const financeHtml = renderToStaticMarkup(<MembershipFinanceView />);
+    const historyHtml = renderToStaticMarkup(<MembershipHistoryView />);
+    const dashHtml = renderToStaticMarkup(<MembershipDashboardView />);
+    for (const html of [financeHtml, historyHtml, dashHtml]) {
+      expect(html).not.toContain('NaN');
+      expect(html).not.toContain('undefined');
+    }
+    expect(financeHtml).toContain('Open Receivables');
+    expect(historyHtml).toContain('Day Passes &amp; Courts');
+    expect(dashHtml).toContain('data-testid="membership-retention-pod"');
   });
 });

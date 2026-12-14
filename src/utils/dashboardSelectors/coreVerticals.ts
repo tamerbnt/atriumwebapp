@@ -33,8 +33,12 @@ import type {
   StaffMember,
   SupportedLanguage,
   TimeLogEntry,
+  UnifiedPayment,
+  WalkInTicket,
   WarehouseDepot,
 } from '../../types/index';
+import { centimesToDzd } from '../money';
+import { isGymCourtOrResourceUnit } from '../membershipDepth';
 import {
   evaluateAutoEntrepreneurTurnover,
   type AutoEntrepreneurTurnoverSummary,
@@ -99,6 +103,10 @@ export interface MembershipDashboardInput {
   checkIns: MemberCheckInLog[];
   sales: Sale[];
   leads: RegistrationLead[];
+  unifiedPayments?: UnifiedPayment[];
+  walkInTickets?: WalkInTicket[];
+  rentalBookings?: RentalBooking[];
+  rentableUnits?: RentableUnit[];
   period: DashboardPeriodKey;
   language: SupportedLanguage;
   anchorDate?: Date;
@@ -107,8 +115,45 @@ export interface MembershipDashboardInput {
   studioCapacity?: number;
 }
 
+function computeNetSaleAmount(sale: Sale): number {
+  if (sale.status === 'Voided' || sale.status === 'Refunded') return 0;
+  const total = Math.max(0, Number(sale.totalAmount || 0));
+  const refundedItems = Array.isArray(sale.refundedItems) ? sale.refundedItems : [];
+  if (refundedItems.length === 0 || !sale.items || sale.items.length === 0) return total;
+  const grossItems = sale.items.reduce(
+    (s, it) => s + Math.max(0, Number(it.totalPrice ?? (it.unitPrice || 0) * (it.quantity || 0))),
+    0
+  );
+  if (grossItems <= 0) return total;
+  let refundedGross = 0;
+  for (const r of refundedItems) {
+    const item = sale.items.find((it) =>
+      r.productId ? it.productId === r.productId : it.productName === r.productName
+    );
+    if (!item) continue;
+    const soldQty = Math.max(1, Number(item.quantity || 1));
+    const lineTotal = Number(item.totalPrice ?? (item.unitPrice || 0) * soldQty);
+    refundedGross += (lineTotal / soldQty) * Math.min(soldQty, Math.max(0, r.quantity || 0));
+  }
+  const ratio = Math.min(1, Math.max(0, refundedGross / grossItems));
+  return Math.max(0, Math.round(total * (1 - ratio) * 100) / 100);
+}
+
 export function selectMembershipDashboard(input: MembershipDashboardInput) {
-  const { members, checkIns, sales, leads, period, language, anchorDate = new Date(), cardFilters = {} } = input;
+  const {
+    members,
+    checkIns,
+    sales,
+    leads,
+    unifiedPayments = [],
+    walkInTickets = [],
+    rentalBookings = [],
+    rentableUnits = [],
+    period,
+    language,
+    anchorDate = new Date(),
+    cardFilters = {},
+  } = input;
   const nowMs = anchorDate.getTime();
   const activeMembers = members.filter((m) => m.status === 'Active');
 
@@ -159,11 +204,160 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
     totalCapacity = activeMembers.length > 0 ? Math.max(baseStudioCapacity, recentCheckIns) : 0;
   }
 
+  interface MembershipRevenueEntry {
+    date: string;
+    plans: number;
+    coaching: number;
+    shopPasses: number;
+    total: number;
+  }
+
+  const revenueEntries: MembershipRevenueEntry[] = [];
   const validSales = sales.filter((s) => s.status !== 'Voided' && s.status !== 'Refunded');
+  for (const sale of validSales) {
+    const netTotal = computeNetSaleAmount(sale);
+    if (netTotal <= 0) continue;
+    const items = sale.items || [];
+    if (items.length === 0) {
+      revenueEntries.push({
+        date: sale.createdAt,
+        plans: 0,
+        coaching: 0,
+        shopPasses: netTotal,
+        total: netTotal,
+      });
+    } else {
+      let saleCoaching = 0;
+      let saleRetail = 0;
+      for (const item of items) {
+        const lineAmt = item.totalPrice ?? (item.unitPrice || 0) * (item.quantity || 1);
+        if (/coach|pt|perso/i.test(item.productName || '')) {
+          saleCoaching += lineAmt;
+        } else {
+          saleRetail += lineAmt;
+        }
+      }
+      const lineSum = saleCoaching + saleRetail;
+      if (lineSum > 0 && netTotal !== lineSum) {
+        const ratio = netTotal / lineSum;
+        saleCoaching *= ratio;
+        saleRetail *= ratio;
+      }
+      revenueEntries.push({
+        date: sale.createdAt,
+        plans: 0,
+        coaching: saleCoaching,
+        shopPasses: saleRetail,
+        total: netTotal,
+      });
+    }
+  }
+
+  const coveredWalkInTicketIds = new Set<string>();
+  const coveredWalkInPaymentIds = new Set<string>();
+  const coveredCourtBookingIds = new Set<string>();
+  const reversedPaymentIds = new Set(
+    unifiedPayments.filter((p) => p.status === 'reversed').map((p) => p.id)
+  );
+
+  for (const pay of unifiedPayments) {
+    const idem = pay.idempotencyKey || '';
+    if (pay.status === 'reversed' || pay.status === 'bounced' || pay.status === 'pending_clearance') {
+      if (idem.startsWith('walkin_')) coveredWalkInTicketIds.add(idem.slice(7));
+      coveredWalkInPaymentIds.add(pay.id);
+      if (idem.startsWith('court_pay_')) coveredCourtBookingIds.add(idem.slice(10));
+      continue;
+    }
+    if (pay.sourceVertical && pay.sourceVertical !== 'membership_session') continue;
+    // Retail POS sales and POS refunds are accounted for via computeNetSaleAmount(sale)
+    if (idem.startsWith('pos_sale:') || idem.startsWith('pos_refund:')) continue;
+    // Outflow refunds issued for an already-reversed original payment must not double-subtract
+    if (idem.startsWith('refund_') && reversedPaymentIds.has(idem.slice(7))) continue;
+
+    const amtDzd = centimesToDzd(pay.amountCentimes);
+    if (amtDzd <= 0) continue;
+    const signedDzd = pay.direction === 'outflow' ? -amtDzd : amtDzd;
+    const payDate = pay.paymentDate || pay.createdAt;
+
+    if (idem.startsWith('walkin_')) {
+      coveredWalkInTicketIds.add(idem.slice(7));
+      coveredWalkInPaymentIds.add(pay.id);
+      revenueEntries.push({
+        date: payDate,
+        plans: 0,
+        coaching: 0,
+        shopPasses: signedDzd,
+        total: signedDzd,
+      });
+      continue;
+    }
+    if (idem.startsWith('court_pay_')) {
+      coveredCourtBookingIds.add(idem.slice(10));
+      revenueEntries.push({
+        date: payDate,
+        plans: 0,
+        coaching: 0,
+        shopPasses: signedDzd,
+        total: signedDzd,
+      });
+      continue;
+    }
+    if (/coach|pt|perso/i.test(pay.notes || '')) {
+      revenueEntries.push({
+        date: payDate,
+        plans: 0,
+        coaching: signedDzd,
+        shopPasses: 0,
+        total: signedDzd,
+      });
+    } else {
+      revenueEntries.push({
+        date: payDate,
+        plans: signedDzd,
+        coaching: 0,
+        shopPasses: 0,
+        total: signedDzd,
+      });
+    }
+  }
+
+  for (const ticket of walkInTickets) {
+    if (ticket.status === 'voided' || ticket.status === 'refunded') continue;
+    if (coveredWalkInTicketIds.has(ticket.id)) continue;
+    if (ticket.paymentId && coveredWalkInPaymentIds.has(ticket.paymentId)) continue;
+    const ticketTotal = Math.max(0, Number(ticket.amountDzd || 0) + Number(ticket.timbreFiscalDzd || 0));
+    if (ticketTotal <= 0) continue;
+    revenueEntries.push({
+      date: ticket.issuedAt,
+      plans: 0,
+      coaching: 0,
+      shopPasses: ticketTotal,
+      total: ticketTotal,
+    });
+  }
+
+  const courtUnitIds = new Set(
+    rentableUnits.filter((u) => isGymCourtOrResourceUnit(u)).map((u) => u.id)
+  );
+  for (const booking of rentalBookings) {
+    if (booking.status === 'Cancelled') continue;
+    if (courtUnitIds.size > 0 && !courtUnitIds.has(booking.unitId)) continue;
+    if (coveredCourtBookingIds.has(booking.id)) continue;
+    const paid = Math.max(0, Number(booking.paidAmount || 0));
+    if (paid <= 0) continue;
+    revenueEntries.push({
+      date: booking.updatedAt || booking.startDateTime || booking.createdAt,
+      plans: 0,
+      coaching: 0,
+      shopPasses: paid,
+      total: paid,
+    });
+  }
+
   const revenueStats = buildDailySparkSeries(
-    validSales,
-    (s) => s.createdAt,
-    (s) => s.totalAmount || 0,
+    revenueEntries,
+    (e) => e.date,
+    (e) => e.total,
     revPeriod,
     language,
     anchorDate
@@ -227,51 +421,33 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
   const mixStats =
     mixPeriod === revPeriod
       ? revenueStats
-      : buildDailySparkSeries(validSales, (s) => s.createdAt, (s) => s.totalAmount || 0, mixPeriod, language, anchorDate);
+      : buildDailySparkSeries(revenueEntries, (e) => e.date, (e) => e.total, mixPeriod, language, anchorDate);
   const { range: bucketRange, bucketCount, effectiveStart, bucketMs } = getPeriodBuckets(mixPeriod, anchorDate);
   const plansBuckets = new Array<number>(bucketCount).fill(0);
   const coachingBuckets = new Array<number>(bucketCount).fill(0);
-  for (const sale of validSales) {
-    const ms = parseIsoDayMs(sale.createdAt);
+  const shopPassesBuckets = new Array<number>(bucketCount).fill(0);
+  for (const rev of revenueEntries) {
+    const ms = parseIsoDayMs(rev.date);
     if (ms === null || ms < effectiveStart || ms > bucketRange.endMs) continue;
     const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((ms - effectiveStart) / bucketMs)));
-    const items = sale.items || [];
-    if (items.length === 0) {
-      plansBuckets[idx] += sale.totalAmount || 0;
-    } else {
-      let saleCoaching = 0;
-      let salePlans = 0;
-      for (const item of items) {
-        const lineAmt = item.totalPrice ?? (item.unitPrice || 0) * (item.quantity || 1);
-        if (/coach|pt|perso/i.test(item.productName || '')) {
-          saleCoaching += lineAmt;
-        } else {
-          salePlans += lineAmt;
-        }
-      }
-      const lineSum = saleCoaching + salePlans;
-      if (lineSum > 0 && Number.isFinite(sale.totalAmount) && sale.totalAmount !== lineSum) {
-        const ratio = sale.totalAmount / lineSum;
-        saleCoaching *= ratio;
-        salePlans *= ratio;
-      }
-      plansBuckets[idx] += salePlans;
-      coachingBuckets[idx] += saleCoaching;
-    }
+    plansBuckets[idx] += rev.plans;
+    coachingBuckets[idx] += rev.coaching;
+    shopPassesBuckets[idx] += rev.shopPasses;
   }
 
   const stackedBuckets: StackedBucket[] = mixStats.series.map((pt, idx) => ({
     label: pt.label,
     values: {
-      plans: Math.round(plansBuckets[idx] || 0),
-      coaching: Math.round(coachingBuckets[idx] || 0),
+      plans: Math.max(0, Math.round(plansBuckets[idx] || 0)),
+      coaching: Math.max(0, Math.round(coachingBuckets[idx] || 0)),
+      shop_passes: Math.max(0, Math.round(shopPassesBuckets[idx] || 0)),
     },
   }));
 
   return {
     activeCount: activeMembers.length,
     totalMembers: members.length,
-    revenueTotal: revenueStats.currentTotal,
+    revenueTotal: Math.max(0, revenueStats.currentTotal),
     revenueDelta: revenueStats.deltaPercent,
     revenueSpark: revenueStats.series,
     churnRiskCount,
@@ -282,7 +458,7 @@ export function selectMembershipDashboard(input: MembershipDashboardInput) {
     funnelStages,
     cohorts,
     stackedBuckets,
-    hasSales: sales.length > 0,
+    hasSales: revenueEntries.length > 0,
     hasMembers: members.length > 0,
     hasCheckIns: heatmap.hasAny,
   };

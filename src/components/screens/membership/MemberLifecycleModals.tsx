@@ -15,6 +15,8 @@ import { Button } from '@/atrium/core';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import type {
   GymMemberFreezeLog,
   Member,
@@ -58,6 +60,8 @@ export interface MemberFreezeModalProps {
     memberId: string;
     daysRequested: number;
     feeCentimes?: number;
+    billingMode?: 'paid' | 'unpaid' | 'none';
+    paymentMethod?: string;
     allowDuringActiveCheckIn?: boolean;
     overrideReason?: string;
   }) => { allowed: boolean; error?: string };
@@ -91,6 +95,8 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
   );
   const [allowActiveOverride, setAllowActiveOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
+  const [freezeBillingMode, setFreezeBillingMode] = useState<'paid' | 'unpaid'>('paid');
+  const [freezePaymentMethod, setFreezePaymentMethod] = useState('cash');
 
   useEffect(() => {
     if (isOpen) {
@@ -98,6 +104,8 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
       setFeeDzd(String(centimesToDzd(DEFAULT_FREEZE_POLICY.defaultFreezeFeeCentimes)));
       setAllowActiveOverride(false);
       setOverrideReason('');
+      setFreezeBillingMode('paid');
+      setFreezePaymentMethod('cash');
     }
   }, [isOpen, member.id]);
 
@@ -169,10 +177,13 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
       return;
     }
 
+    const feeCentimesVal = dzdToCentimes(Math.max(0, parseFloat(feeDzd) || 0));
     const res = onFreeze({
       memberId: member.id,
       daysRequested: Math.max(1, parseInt(daysRequested, 10) || 1),
-      feeCentimes: dzdToCentimes(Math.max(0, parseFloat(feeDzd) || 0)),
+      feeCentimes: feeCentimesVal,
+      billingMode: feeCentimesVal > 0 ? freezeBillingMode : 'none',
+      paymentMethod: freezePaymentMethod,
       allowDuringActiveCheckIn: allowActiveOverride,
       overrideReason: overrideReason.trim() || undefined,
     });
@@ -286,6 +297,42 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                   onChange={setFeeDzd}
                 />
               </div>
+
+              {(parseFloat(feeDzd) || 0) > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  <div className="flex flex-col gap-1">
+                    <label className="t-small font-medium text-[var(--text-2)]">
+                      {pickL(locale, 'Fee Settlement', 'Règlement frais', 'تحصيل الرسوم')}
+                    </label>
+                    <LiveSegmentedControl
+                      fullWidth
+                      size="sm"
+                      value={freezeBillingMode}
+                      onValueChange={(val) => setFreezeBillingMode(val as 'paid' | 'unpaid')}
+                      options={[
+                        { value: 'paid', label: pickL(locale, 'Paid Now', 'Payé', 'مدفوع') },
+                        { value: 'unpaid', label: pickL(locale, 'Bill Later', 'Solde dû', 'آجل') },
+                      ]}
+                      aria-label="Freeze fee billing mode"
+                    />
+                  </div>
+                  {freezeBillingMode === 'paid' && (
+                    <LabelSelect
+                      field="freezePaymentMethod"
+                      label={pickL(locale, 'Payment Method', 'Mode', 'الوسيلة')}
+                      value={freezePaymentMethod}
+                      onChange={setFreezePaymentMethod}
+                      options={[
+                        { value: 'cash', label: pickL(locale, 'Cash', 'Espèces', 'نقداً') },
+                        { value: 'cib', label: 'CIB / Edahabia' },
+                        { value: 'baridimob', label: 'BaridiMob' },
+                        { value: 'bank_transfer', label: pickL(locale, 'Bank Transfer', 'Virement', 'تحويل') },
+                      ]}
+                      height={36}
+                    />
+                  )}
+                </div>
+              )}
 
               <div
                 data-sq="card"
@@ -444,7 +491,15 @@ export interface MemberPlanSwitchModalProps {
   member: Member;
   plans: MembershipPlan[];
   locale: Locale;
-  onSwitchPlan: (memberId: string, targetPlanId: string) => ReturnType<typeof calculateMidCyclePlanSwitch> | null;
+  onSwitchPlan: (
+    memberId: string,
+    targetPlanId: string,
+    options?: {
+      billingMode?: 'paid' | 'unpaid';
+      paymentMethod?: string;
+      negativeDeltaMode?: 'refund' | 'avoir';
+    }
+  ) => ReturnType<typeof calculateMidCyclePlanSwitch> | null;
   showToast: (msg: string) => void;
 }
 
@@ -457,13 +512,20 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
   onSwitchPlan,
   showToast,
 }) => {
+  const currency = useBusinessCurrency();
   const activePlans = useMemo(() => plans.filter((p) => p.isActive), [plans]);
   const [targetPlanId, setTargetPlanId] = useState<string>('');
+  const [switchBillingMode, setSwitchBillingMode] = useState<'paid' | 'unpaid'>('paid');
+  const [switchNegativeMode, setSwitchNegativeMode] = useState<'avoir' | 'refund'>('avoir');
+  const [switchPaymentMethod, setSwitchPaymentMethod] = useState<string>('cash');
 
   useEffect(() => {
     if (isOpen) {
       const other = activePlans.find((p) => p.id !== member.membershipPlanId) || activePlans[0];
       setTargetPlanId(other?.id || '');
+      setSwitchBillingMode('paid');
+      setSwitchNegativeMode('avoir');
+      setSwitchPaymentMethod('cash');
     }
   }, [isOpen, activePlans, member.membershipPlanId]);
 
@@ -488,13 +550,17 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetPlanId) return;
-    const result = onSwitchPlan(member.id, targetPlanId);
+    const result = onSwitchPlan(member.id, targetPlanId, {
+      billingMode: switchBillingMode,
+      paymentMethod: switchPaymentMethod,
+      negativeDeltaMode: switchNegativeMode,
+    });
     if (result) {
       showToast(
         pickL(
           locale,
-          `Plan switched to ${targetPlan?.name} (net delta ${formatMoney(centimesToDzd(result.netDeltaCentimes), 'DZD')})`,
-          `Formule changée vers ${targetPlan?.name} (solde ${formatMoney(centimesToDzd(result.netDeltaCentimes), 'DZD')})`,
+          `Plan switched to ${targetPlan?.name} (net delta ${formatMoney(centimesToDzd(result.netDeltaCentimes), currency)})`,
+          `Formule changée vers ${targetPlan?.name} (solde ${formatMoney(centimesToDzd(result.netDeltaCentimes), currency)})`,
           `تم تغيير الباقة إلى ${targetPlan?.name}`
         )
       );
@@ -603,6 +669,78 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
             </div>
           )}
 
+          {preview && preview.netDeltaCentimes > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="flex flex-col gap-1">
+                <label className="t-small font-medium text-[var(--text-2)]">
+                  {pickL(locale, 'Settlement', 'Règlement', 'التحصيل')}
+                </label>
+                <LiveSegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={switchBillingMode}
+                  onValueChange={(val) => setSwitchBillingMode(val as 'paid' | 'unpaid')}
+                  options={[
+                    { value: 'paid', label: pickL(locale, 'Paid Now', 'Payé', 'مدفوع') },
+                    { value: 'unpaid', label: pickL(locale, 'Bill Later', 'Solde dû', 'آجل') },
+                  ]}
+                  aria-label="Plan switch billing mode"
+                />
+              </div>
+              {switchBillingMode === 'paid' && (
+                <LabelSelect
+                  field="switchPaymentMethod"
+                  label={pickL(locale, 'Payment Method', 'Mode', 'الوسيلة')}
+                  value={switchPaymentMethod}
+                  onChange={setSwitchPaymentMethod}
+                  options={[
+                    { value: 'cash', label: pickL(locale, 'Cash', 'Espèces', 'نقداً') },
+                    { value: 'cib', label: 'CIB / Edahabia' },
+                    { value: 'baridimob', label: 'BaridiMob' },
+                    { value: 'bank_transfer', label: pickL(locale, 'Bank Transfer', 'Virement', 'تحويل') },
+                  ]}
+                  height={36}
+                />
+              )}
+            </div>
+          )}
+
+          {preview && preview.netDeltaCentimes < 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="flex flex-col gap-1">
+                <label className="t-small font-medium text-[var(--text-2)]">
+                  {pickL(locale, 'Credit Handling', 'Traitement avoir', 'معالجة الفائض')}
+                </label>
+                <LiveSegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={switchNegativeMode}
+                  onValueChange={(val) => setSwitchNegativeMode(val as 'avoir' | 'refund')}
+                  options={[
+                    { value: 'avoir', label: pickL(locale, 'Store Avoir', 'Avoir client', 'رصيد ائتماني') },
+                    { value: 'refund', label: pickL(locale, 'Cash Refund', 'Rembourser', 'استرداد') },
+                  ]}
+                  aria-label="Plan switch credit mode"
+                />
+              </div>
+              {switchNegativeMode === 'refund' && (
+                <LabelSelect
+                  field="switchRefundMethod"
+                  label={pickL(locale, 'Refund Channel', 'Mode', 'الوسيلة')}
+                  value={switchPaymentMethod}
+                  onChange={setSwitchPaymentMethod}
+                  options={[
+                    { value: 'cash', label: pickL(locale, 'Cash', 'Espèces', 'نقداً') },
+                    { value: 'cib', label: 'CIB / Edahabia' },
+                    { value: 'baridimob', label: 'BaridiMob' },
+                    { value: 'bank_transfer', label: pickL(locale, 'Bank Transfer', 'Virement', 'تحويل') },
+                  ]}
+                  height={36}
+                />
+              )}
+            </div>
+          )}
+
         </form>
         <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
           <Button type="button" tone="soft" size={40} onClick={onClose}>
@@ -629,7 +767,11 @@ export interface MemberSessionRefundModalProps {
   onRefundSessions: (
     memberId: string,
     sessionsToRefund: number,
-    adminFeeCentimes?: number
+    adminFeeCentimes?: number,
+    options?: {
+      refundMode?: 'outflow' | 'avoir';
+      paymentMethod?: string;
+    }
   ) => ReturnType<typeof evaluateUnusedSessionRefund> | { allowed: false; error: string };
   showToast: (msg: string) => void;
 }
@@ -643,13 +785,18 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
   onRefundSessions,
   showToast,
 }) => {
+  const currency = useBusinessCurrency();
   const [sessionsCount, setSessionsCount] = useState('1');
   const [adminFeeDzd, setAdminFeeDzd] = useState('0');
+  const [refundMode, setRefundMode] = useState<'outflow' | 'avoir'>('outflow');
+  const [refundPaymentMethod, setRefundPaymentMethod] = useState('cash');
 
   useEffect(() => {
     if (isOpen) {
       setSessionsCount(String(Math.min(Math.max(1, member.remainingSessions || 1), 1)));
       setAdminFeeDzd('0');
+      setRefundMode('outflow');
+      setRefundPaymentMethod('cash');
     }
   }, [isOpen, member.id, member.remainingSessions]);
 
@@ -677,14 +824,15 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
     const res = onRefundSessions(
       member.id,
       parseInt(sessionsCount, 10) || 0,
-      dzdToCentimes(Math.max(0, parseFloat(adminFeeDzd) || 0))
+      dzdToCentimes(Math.max(0, parseFloat(adminFeeDzd) || 0)),
+      { refundMode, paymentMethod: refundPaymentMethod }
     );
     if (res.allowed) {
       showToast(
         pickL(
           locale,
-          `Refunded ${res.refundableSessions} session(s) · Net ${formatMoney(centimesToDzd(res.netRefundCentimes), 'DZD')}`,
-          `Remboursement de ${res.refundableSessions} séance(s) · Net ${formatMoney(centimesToDzd(res.netRefundCentimes), 'DZD')}`,
+          `Refunded ${res.refundableSessions} session(s) · Net ${formatMoney(centimesToDzd(res.netRefundCentimes), currency)}`,
+          `Remboursement de ${res.refundableSessions} séance(s) · Net ${formatMoney(centimesToDzd(res.netRefundCentimes), currency)}`,
           `تم استرداد ${res.refundableSessions} حصص`
         )
       );
@@ -807,6 +955,42 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
               </p>
             )}
           </div>
+
+          {preview.allowed && preview.netRefundCentimes > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="flex flex-col gap-1">
+                <label className="t-small font-medium text-[var(--text-2)]">
+                  {pickL(locale, 'Refund Method', 'Mode restitution', 'طريقة الاسترداد')}
+                </label>
+                <LiveSegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={refundMode}
+                  onValueChange={(val) => setRefundMode(val as 'outflow' | 'avoir')}
+                  options={[
+                    { value: 'outflow', label: pickL(locale, 'Payout', 'Décaisser', 'صرف نقدي') },
+                    { value: 'avoir', label: pickL(locale, 'Store Avoir', 'Avoir client', 'رصيد ائتماني') },
+                  ]}
+                  aria-label="Session refund mode"
+                />
+              </div>
+              {refundMode === 'outflow' && (
+                <LabelSelect
+                  field="refundPaymentMethod"
+                  label={pickL(locale, 'Channel', 'Canal', 'الوسيلة')}
+                  value={refundPaymentMethod}
+                  onChange={setRefundPaymentMethod}
+                  options={[
+                    { value: 'cash', label: pickL(locale, 'Cash', 'Espèces', 'نقداً') },
+                    { value: 'cib', label: 'CIB / Edahabia' },
+                    { value: 'baridimob', label: 'BaridiMob' },
+                    { value: 'bank_transfer', label: pickL(locale, 'Bank Transfer', 'Virement', 'تحويل') },
+                  ]}
+                  height={36}
+                />
+              )}
+            </div>
+          )}
 
         </form>
         <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">

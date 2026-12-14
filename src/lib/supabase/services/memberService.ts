@@ -76,6 +76,7 @@ export const mapClassEnrollmentFromDb = (row: any): GymClassEnrollment => ({
 const MEMBER_BASE_SELECT =
   'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, nfc_uid, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at';
 let gymMembersSupportsBalance: boolean | null = null;
+let walkInTicketsSupportsExtendedCols: boolean | null = null;
 
 export const memberService = {
   async fetchMembers(branchId: string, updatedAfter?: string | null): Promise<Member[]> {
@@ -328,22 +329,52 @@ export const memberService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('gym_walk_in_tickets')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, visitor_name, phone_number, ticket_code, amount_dzd, payment_method, valid_date, created_at, version'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
+    const WALKIN_BASE_SELECT =
+      'id, account_id, business_id, branch_id, staff_id, visitor_name, phone_number, ticket_code, amount_dzd, payment_method, valid_date, created_at, version';
+    const WALKIN_EXT_SELECT = `${WALKIN_BASE_SELECT}, timbre_fiscal_dzd, status, voided_at, refunded_at, refund_reason, payment_id, check_in_id`;
 
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('gym_walk_in_tickets')
+            .select(selectCols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
+
+    try {
+      let rows: any[];
+      if (walkInTicketsSupportsExtendedCols !== false) {
+        try {
+          rows = await runQuery(WALKIN_EXT_SELECT);
+          walkInTicketsSupportsExtendedCols = true;
+        } catch (colErr: any) {
+          const msg = String(colErr?.message || colErr || '');
+          if (
+            msg.includes('timbre_fiscal_dzd') ||
+            msg.includes('voided_at') ||
+            msg.includes('payment_id') ||
+            colErr?.code === '42703' ||
+            colErr?.code === 'PGRST204'
+          ) {
+            walkInTicketsSupportsExtendedCols = false;
+            rows = await runQuery(WALKIN_BASE_SELECT);
+          } else {
+            throw colErr;
+          }
+        }
+      } else {
+        rows = await runQuery(WALKIN_BASE_SELECT);
+      }
       return rows.map((row: any): WalkInTicket => ({
         id: row.id,
         accountId: row.account_id || '',
@@ -355,8 +386,14 @@ export const memberService = {
         phone: row.phone_number || undefined,
         amountDzd: Number(row.amount_dzd || 0),
         paymentMethod: (row.payment_method || 'cash').toLowerCase() as WalkInTicket['paymentMethod'],
-        timbreFiscalDzd: 0,
+        timbreFiscalDzd: Number(row.timbre_fiscal_dzd || 0),
         issuedAt: row.created_at || `${row.valid_date}T00:00:00.000Z`,
+        status: (row.status || 'issued') as WalkInTicket['status'],
+        voidedAt: row.voided_at || undefined,
+        refundedAt: row.refunded_at || undefined,
+        refundReason: row.refund_reason || undefined,
+        paymentId: row.payment_id || undefined,
+        checkInId: row.check_in_id || undefined,
         version: row.version != null ? Number(row.version) : undefined,
       }));
     } catch {
@@ -370,7 +407,7 @@ export const memberService = {
       businessId: ctx.businessId,
       branchId: ctx.branchId,
     });
-    const payload = {
+    const payload: Record<string, any> = {
       id: toValidUuid(ticket.id),
       ...trace,
       visitor_name: ticket.clientName,
@@ -379,7 +416,18 @@ export const memberService = {
       amount_dzd: ticket.amountDzd,
       payment_method: ticket.paymentMethod || 'cash',
       valid_date: (ticket.issuedAt || new Date().toISOString()).slice(0, 10),
-      is_used: false,
+      is_used: ticket.status === 'voided' || ticket.status === 'refunded',
+      ...(walkInTicketsSupportsExtendedCols === true
+        ? {
+            timbre_fiscal_dzd: Number(ticket.timbreFiscalDzd || 0),
+            status: ticket.status || 'issued',
+            voided_at: ticket.voidedAt || null,
+            refunded_at: ticket.refundedAt || null,
+            refund_reason: ticket.refundReason || null,
+            payment_id: ticket.paymentId ? toValidUuid(ticket.paymentId) : null,
+            check_in_id: ticket.checkInId ? toValidUuid(ticket.checkInId) : null,
+          }
+        : {}),
     };
     return syncCoordinator.mutateOrQueueUpsert('gym_walk_in_tickets', payload, {
       expectedVersion: ticket.version,

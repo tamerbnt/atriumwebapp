@@ -7758,10 +7758,35 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         tasks.push(async () => {
           const members = await memberService.fetchMembers(branchId, updatedAfter);
           if (members.length > 0) {
+            const openDocsByMemberId = new Map<string, number>();
+            for (const doc of globalState.unifiedDocuments || []) {
+              if (
+                doc.sourceEntityType === 'member_receivable' &&
+                doc.sourceEntityId &&
+                doc.status !== 'Voided' &&
+                doc.status !== 'Canceled' &&
+                doc.balanceDueCentimes > 0
+              ) {
+                openDocsByMemberId.set(
+                  doc.sourceEntityId,
+                  (openDocsByMemberId.get(doc.sourceEntityId) || 0) +
+                    centimesToDzd(doc.balanceDueCentimes)
+                );
+              }
+            }
+            const existingById = new Map(globalState.members.map((m) => [m.id, m]));
+            const hydratedMembers = members.map((m) => {
+              if (m.balance !== undefined) return m;
+              const fallbackDocBal = openDocsByMemberId.get(m.id);
+              const existingBal = existingById.get(m.id)?.balance;
+              const resolvedBalance =
+                fallbackDocBal !== undefined ? fallbackDocBal : existingBal ?? 0;
+              return { ...m, balance: resolvedBalance };
+            });
             const otherMembers = globalState.members.filter((m) => m.facilityId !== branchId);
             const currentBranchMembers = globalState.members.filter((m) => m.facilityId === branchId);
             updates.members = [
-              ...(updatedAfter ? mergeById(currentBranchMembers, members) : members),
+              ...(updatedAfter ? mergeById(currentBranchMembers, hydratedMembers) : hydratedMembers),
               ...otherMembers,
             ];
           }
@@ -8841,9 +8866,14 @@ export function closeDetailAction() {
 }
 
 export function addMemberAction(
-  newMember: Omit<Member, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'updatedAt'>
+  newMember: Omit<Member, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'updatedAt'>,
+  options?: {
+    billingMode?: 'paid' | 'unpaid';
+    paymentMethod?: UnifiedPaymentMethod | string;
+    amountDzd?: number;
+  }
 ) {
-  return atriumActions.addMember(newMember);
+  return atriumActions.addMember(newMember, options);
 }
 
 export function updateMemberAction(id: string, updates: Partial<Member>) {
@@ -12255,14 +12285,38 @@ function createAtriumActions() {
     notify();
   };
 
-  const addMember = (newMember: Omit<Member, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'updatedAt'>) => {
+  const addMember = (
+    newMember: Omit<Member, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'updatedAt'>,
+    options?: {
+      billingMode?: 'paid' | 'unpaid';
+      paymentMethod?: UnifiedPaymentMethod | string;
+      amountDzd?: number;
+    }
+  ) => {
     const before = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
     const trace = getTraceContext();
     const currentBiz = globalState.businesses.find((b) => b.id === globalState.currentBusinessId);
     const cat = currentBiz?.category || 'membership_session';
+    const plansForBranch = selectCurrentPlansFromState(globalState);
+    const matchedPlan = plansForBranch.find(
+      (p) =>
+        (newMember.membershipPlanId && p.id === newMember.membershipPlanId) ||
+        (newMember.membershipPlanName &&
+          p.name.toLowerCase() === newMember.membershipPlanName.toLowerCase())
+    );
+    const resolvedFeeDzd =
+      options?.amountDzd != null
+        ? Math.max(0, Number(options.amountDzd))
+        : Math.max(0, Number(matchedPlan?.price?.amount ?? 0));
+    const initialBalanceDzd =
+      cat === 'membership_session' && options?.billingMode === 'unpaid' && resolvedFeeDzd > 0
+        ? Math.max(0, Number(newMember.balance ?? 0)) + resolvedFeeDzd
+        : Math.max(0, Number(newMember.balance ?? 0));
+
     const rawMember: Member = {
       ...trace,
       ...newMember,
+      balance: initialBalanceDzd,
       id: `mem_${Date.now()}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -12280,6 +12334,59 @@ function createAtriumActions() {
       isDetailOpen: true,
     };
     notify();
+
+    if (cat === 'membership_session' && options?.billingMode && resolvedFeeDzd > 0) {
+      try {
+        const ensured = ensurePartyForEntity({
+          sourceVertical: 'membership_session',
+          entityType: 'member',
+          entityId: member.id,
+          displayName: member.fullName,
+          phone: member.phoneNumber,
+          email: member.email,
+        });
+        const planLabel = matchedPlan?.name || member.membershipPlanName || 'Abonnement';
+        if (options.billingMode === 'paid') {
+          recordUnifiedPayment({
+            sourceVertical: 'membership_session',
+            partyId: ensured.party.id,
+            partyName: member.fullName,
+            method: options.paymentMethod || 'cash',
+            direction: 'inflow',
+            amountDzd: resolvedFeeDzd,
+            notes: `Inscription · ${planLabel}`,
+            idempotencyKey: `mem_enroll_${member.id}`,
+          });
+        } else if (options.billingMode === 'unpaid') {
+          createUnifiedDocument({
+            docType: 'facture',
+            sourceVertical: 'membership_session',
+            partyId: ensured.party.id,
+            partyName: member.fullName,
+            partyPhone: member.phoneNumber,
+            paymentMethod: options.paymentMethod || 'cash',
+            paymentTerms: 'À encaisser',
+            sourceEntityType: 'member_receivable',
+            sourceEntityId: member.id,
+            timbreBasis: 'exempt',
+            isCashFiscalStampEnabled: false,
+            issueImmediately: true,
+            items: [
+              {
+                description: `Inscription · ${planLabel}`,
+                isService: true,
+                quantity: 1,
+                unitPriceHt: resolvedFeeDzd,
+                tvaPercent: 0,
+              },
+            ],
+          });
+        }
+      } catch (err) {
+        console.warn('[store] Member enrollment billing failed cleanly:', err);
+      }
+    }
+
     const lang = globalState.language || 'fr';
     const terms = getCategoryTerminology(cat, lang);
     const opId = generateIdempotencyKey('mem_add');
@@ -12986,6 +13093,52 @@ function createAtriumActions() {
     });
   };
 
+  const updateLead = (leadId: string, updates: Partial<RegistrationLead>): boolean => {
+    const existing = globalState.leads.find((l) => l.id === leadId);
+    if (!existing) return false;
+    const before = captureStoreSlices(['leads']);
+    const nowIso = new Date().toISOString();
+    globalState = {
+      ...globalState,
+      leads: globalState.leads.map((l) =>
+        l.id === leadId ? { ...l, ...updates, updatedAt: nowIso } : l
+      ),
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      memberService
+        .updateRegistrationLead(leadId, updates, existing.version)
+        .catch(() => {});
+    }
+
+    const after = captureStoreSlices(['leads']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'edit',
+      summary: ul(
+        `Updated lead ${updates.fullName || existing.fullName}`,
+        `Prospect mis à jour : ${updates.fullName || existing.fullName}`,
+        `تحديث الطلب: ${updates.fullName || existing.fullName}`
+      ),
+      entityLabel: updates.fullName || existing.fullName,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          memberService.updateRegistrationLead(leadId, existing).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          memberService.updateRegistrationLead(leadId, updates).catch(() => {});
+        }
+      },
+    });
+    return true;
+  };
+
   const deleteLead = (leadId: string) => {
     const existingLead = globalState.leads.find((l) => l.id === leadId);
     if (!existingLead) return;
@@ -13030,34 +13183,66 @@ function createAtriumActions() {
     leadId: string,
     planId: string,
     planName: string,
-    durationDays: number
+    durationDays: number,
+    options?: {
+      billingMode?: 'paid' | 'unpaid';
+      paymentMethod?: UnifiedPaymentMethod | string;
+      amountDzd?: number;
+      startDate?: string;
+    }
   ) => {
     const lead = globalState.leads.find((l) => l.id === leadId);
     if (!lead) return;
     const before = captureStoreSlices(['leads', 'members', 'selectedMemberId', 'isDetailOpen', 'activeScreen']);
 
-    const startDate = new Date().toISOString().split('T')[0];
-    const expDateObj = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+    const plans = selectCurrentPlansFromState(globalState);
+    const matchedPlan = plans.find(
+      (p) =>
+        (planId && p.id === planId) ||
+        (planName && p.name.toLowerCase() === planName.toLowerCase())
+    );
+    const effectiveDuration = Math.max(1, Number(durationDays || matchedPlan?.durationDays || 30));
+    const startDate = options?.startDate || new Date().toISOString().split('T')[0];
+    const startMs = Date.parse(`${startDate}T00:00:00.000Z`);
+    const expDateObj = new Date((Number.isFinite(startMs) ? startMs : Date.now()) + effectiveDuration * 86_400_000);
     const expirationDate = expDateObj.toISOString().split('T')[0];
+    const remainingSessions =
+      matchedPlan?.totalSessions != null && matchedPlan.totalSessions > 0
+        ? matchedPlan.totalSessions
+        : 999;
+
+    const feeDzd =
+      options?.amountDzd != null
+        ? Math.max(0, Number(options.amountDzd))
+        : Math.max(0, Number(matchedPlan?.price?.amount ?? 0));
+    const isUnpaid = options?.billingMode === 'unpaid' && feeDzd > 0;
 
     const trace = getTraceContext();
+    const memberId = `mem_${Date.now()}`;
+    const cardId = `NFC-${Math.floor(100000 + Math.random() * 900000)}`;
     const newMember: Member = {
       ...trace,
-      id: `mem_${Date.now()}`,
+      id: memberId,
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       fullName: lead.fullName,
       email: lead.email,
       phoneNumber: lead.phoneNumber,
-      cardId: `NFC-${Math.floor(100000 + Math.random() * 900000)}`,
+      cardId,
+      qrToken: buildMemberQrPayload({
+        id: memberId,
+        businessId: globalState.currentBusinessId,
+        cardId,
+      }),
       status: 'Active',
       startDate,
       expirationDate,
-      membershipPlanId: planId,
-      membershipPlanName: planName,
-      remainingSessions: durationDays >= 90 ? 999 : 30,
+      membershipPlanId: matchedPlan?.id || planId,
+      membershipPlanName: matchedPlan?.name || planName,
+      remainingSessions,
       gender: 'Other',
       source: lead.source,
+      balance: isUnpaid ? feeDzd : 0,
       notes: `Converted from registration lead (${lead.source}). Original notes: ${lead.notes || 'None'}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -13072,6 +13257,57 @@ function createAtriumActions() {
       activeScreen: 'members',
     };
     notify();
+
+    if (options?.billingMode && feeDzd > 0) {
+      try {
+        const ensured = ensurePartyForEntity({
+          sourceVertical: 'membership_session',
+          entityType: 'member',
+          entityId: newMember.id,
+          displayName: newMember.fullName,
+          phone: newMember.phoneNumber,
+          email: newMember.email,
+        });
+        if (options.billingMode === 'paid') {
+          recordUnifiedPayment({
+            sourceVertical: 'membership_session',
+            partyId: ensured.party.id,
+            partyName: newMember.fullName,
+            method: options.paymentMethod || 'cash',
+            direction: 'inflow',
+            amountDzd: feeDzd,
+            notes: `Conversion prospect · ${newMember.membershipPlanName || 'Abonnement'}`,
+            idempotencyKey: `lead_conv_${newMember.id}`,
+          });
+        } else if (isUnpaid) {
+          createUnifiedDocument({
+            docType: 'facture',
+            sourceVertical: 'membership_session',
+            partyId: ensured.party.id,
+            partyName: newMember.fullName,
+            partyPhone: newMember.phoneNumber,
+            paymentMethod: options.paymentMethod || 'cash',
+            paymentTerms: 'À encaisser',
+            sourceEntityType: 'member_receivable',
+            sourceEntityId: newMember.id,
+            timbreBasis: 'exempt',
+            isCashFiscalStampEnabled: false,
+            issueImmediately: true,
+            items: [
+              {
+                description: `Conversion prospect · ${newMember.membershipPlanName || 'Abonnement'}`,
+                isService: true,
+                quantity: 1,
+                unitPriceHt: feeDzd,
+                tvaPercent: 0,
+              },
+            ],
+          });
+        }
+      } catch (err) {
+        console.warn('[store] Lead conversion billing failed cleanly:', err);
+      }
+    }
 
     if (isSupabaseConfigured()) {
       memberService.updateLeadStatus(leadId, 'Approved', lead.version).catch(() => {});
@@ -13403,8 +13639,9 @@ function createAtriumActions() {
       });
     }
 
+    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
     try {
-      const posScfDraft = buildPostingForPosSale(sale);
+      const posScfDraft = buildPostingForPosSale(sale, { sourceVertical: activeCat });
       postScfDraftOrQueueFailure(posScfDraft, {
         accountId: sale.accountId || globalState.account.id,
         businessId: sale.businessId || globalState.currentBusinessId,
@@ -13416,7 +13653,6 @@ function createAtriumActions() {
     }
 
     const after = captureStoreSlices(['products', 'sales', 'stockMovements']);
-    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
     const touchedIds = new Set(items.map((i) => i.product.id));
     registerUndoEntry({
       vertical: activeCat,
@@ -13583,6 +13819,141 @@ function createAtriumActions() {
       stockMovements: [...returnMovements, ...(globalState.stockMovements || [])],
     };
     notify();
+
+    // Compute exact net refunded DZD (handling full and partial returns with proportional discount/tax)
+    const rawGrossItemsTotal = (sale.items || []).reduce(
+      (sum, it) => sum + Math.max(0, Number(it.totalPrice ?? (it.unitPrice || 0) * (it.quantity || 0))),
+      0
+    );
+    const refundLineGross = clamped.validItems.reduce((sum, line) => {
+      const item = (sale.items || []).find((it) =>
+        line.productId ? it.productId === line.productId : it.productName === line.productName
+      );
+      if (!item) return sum;
+      const soldQty = Math.max(1, Number(item.quantity || 1));
+      const lineTotal = Number(item.totalPrice ?? (item.unitPrice || 0) * soldQty);
+      return sum + (lineTotal / soldQty) * line.quantity;
+    }, 0);
+    const refundRatio =
+      rawGrossItemsTotal > 0 ? Math.min(1, Math.max(0, refundLineGross / rawGrossItemsTotal)) : 1;
+    const refundedAmountDzd =
+      clamped.isFullRefund && prevRefundedItems.length === 0
+        ? Math.max(0, Number(sale.totalAmount || 0))
+        : Math.max(0, Math.round(Number(sale.totalAmount || 0) * refundRatio * 100) / 100);
+    const refundedTvaDzd =
+      clamped.isFullRefund && prevRefundedItems.length === 0
+        ? Math.max(0, Number(sale.taxAmount || 0))
+        : Math.max(0, Math.round(Number(sale.taxAmount || 0) * refundRatio * 100) / 100);
+
+    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const refundVertical = sale.businessId
+      ? globalState.businesses.find((b) => b.id === sale.businessId)?.category || activeCat
+      : activeCat;
+
+    try {
+      const originalScf = (globalState.journalEntries || []).find(
+        (e) =>
+          e.sourceEventType === 'pos_sale' &&
+          e.sourceDocId === sale.id &&
+          e.status !== 'reversed'
+      );
+      if (clamped.isFullRefund && prevRefundedItems.length === 0 && originalScf) {
+        reverseJournalEntry(originalScf.id, nowIso.slice(0, 10), normalizedReason);
+      } else if (refundedAmountDzd > 0) {
+        const totalCent = dzdToCentimes(refundedAmountDzd);
+        const tvaCent = Math.min(totalCent, dzdToCentimes(refundedTvaDzd));
+        const htCent = Math.max(0, totalCent - tvaCent);
+        const methodNorm =
+          sale.paymentMethod === 'Cash'
+            ? 'cash'
+            : sale.paymentMethod === 'BankTransfer'
+              ? 'bank_transfer'
+              : sale.paymentMethod === 'Credit'
+                ? 'credit'
+                : 'cib';
+        const treasuryAcct =
+          methodNorm === 'credit'
+            ? { code: '411000', label: 'Clients' }
+            : methodNorm === 'cash'
+              ? { code: '530000', label: 'Caisse centrale' }
+              : { code: '512000', label: 'Banques comptes courants' };
+        const creditLines: ScfLineDraftInput[] = [
+          {
+            accountCode: '700000',
+            accountLabel: 'Ventes de marchandises (Avoir)',
+            debitCentimes: htCent,
+            creditCentimes: 0,
+          },
+          ...(tvaCent > 0
+            ? [
+                {
+                  accountCode: '445700',
+                  accountLabel: 'TVA collectée (Régularisation)',
+                  debitCentimes: tvaCent,
+                  creditCentimes: 0,
+                },
+              ]
+            : []),
+          {
+            accountCode: treasuryAcct.code,
+            accountLabel: treasuryAcct.label,
+            partyId: sale.memberId,
+            partyName: sale.memberName || 'Client Comptoir',
+            debitCentimes: 0,
+            creditCentimes: totalCent,
+          },
+        ];
+        postScfDraftOrQueueFailure(
+          {
+            journalCode: methodNorm === 'cash' ? 'CA' : 'VE',
+            entryDate: nowIso.slice(0, 10),
+            pieceRef: `AV-POS-${shortId}`,
+            libelle: `Avoir / Remboursement POS #${shortId} · ${normalizedReason}`,
+            sourceVertical: refundVertical,
+            sourceEventType: 'reversal',
+            sourceDocId: sale.id,
+            idempotencyKey: `pos_refund_scf:${sale.id}:${movementIds[0]}`,
+            currency: 'DZD',
+            fxRate: 1,
+            lines: creditLines,
+          },
+          {
+            accountId: sale.accountId || globalState.account.id,
+            businessId: sale.businessId || globalState.currentBusinessId,
+            branchId: sale.branchId || globalState.currentBranchId,
+            silentSuccessToast: true,
+          }
+        );
+      }
+    } catch {
+      // SCF reversal stays resilient
+    }
+
+    if (
+      refundVertical === 'membership_session' &&
+      sale.paymentMethod !== 'Credit' &&
+      refundedAmountDzd > 0
+    ) {
+      const payMethod: UnifiedPaymentMethod =
+        sale.paymentMethod === 'Cash'
+          ? 'cash'
+          : sale.paymentMethod === 'BankTransfer'
+            ? 'bank_transfer'
+            : 'cib';
+      recordUnifiedPayment({
+        sourceVertical: 'membership_session',
+        partyId: sale.memberId,
+        partyName: sale.memberName || 'Client Pro-Shop',
+        method: payMethod,
+        direction: 'outflow',
+        amountDzd: refundedAmountDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: `Remboursement POS #${shortId} · ${normalizedReason}`,
+        idempotencyKey: `pos_refund:${sale.id}:${movementIds[0]}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
 
     if (isSupabaseConfigured()) {
       posService
@@ -14148,16 +14519,47 @@ function createAtriumActions() {
   const enrollMemberInClass = (
     eventId: string,
     memberId: string,
-    notes?: string
+    notesOrOptions?: string | { notes?: string; deductSession?: boolean }
   ): {
     success: boolean;
     status?: 'enrolled' | 'waitlisted';
-    error?: 'EVENT_NOT_FOUND' | 'MEMBER_NOT_FOUND' | 'DUPLICATE_ENROLLMENT';
+    error?:
+      | 'EVENT_NOT_FOUND'
+      | 'MEMBER_NOT_FOUND'
+      | 'DUPLICATE_ENROLLMENT'
+      | 'MEMBER_FROZEN'
+      | 'MEMBER_EXPIRED'
+      | 'MEMBER_INACTIVE'
+      | 'NO_REMAINING_SESSIONS';
   } => {
     const targetEvent = (globalState.schedule || []).find((sc) => sc.id === eventId);
     if (!targetEvent) return { success: false, error: 'EVENT_NOT_FOUND' };
     const targetMember = (globalState.members || []).find((m) => m.id === memberId);
     if (!targetMember) return { success: false, error: 'MEMBER_NOT_FOUND' };
+
+    const opts = typeof notesOrOptions === 'string' ? { notes: notesOrOptions } : notesOrOptions || {};
+    const notes = opts.notes;
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    if (targetMember.status === 'Frozen') {
+      return { success: false, error: 'MEMBER_FROZEN' };
+    }
+    if (
+      targetMember.status === 'Expired' ||
+      (targetMember.expirationDate && targetMember.expirationDate.slice(0, 10) < todayIso)
+    ) {
+      return { success: false, error: 'MEMBER_EXPIRED' };
+    }
+    if (targetMember.status !== 'Active') {
+      return { success: false, error: 'MEMBER_INACTIVE' };
+    }
+    if (
+      targetMember.remainingSessions !== undefined &&
+      targetMember.remainingSessions !== null &&
+      targetMember.remainingSessions <= 0
+    ) {
+      return { success: false, error: 'NO_REMAINING_SESSIONS' };
+    }
 
     const check = evaluateClassEnrollment({
       eventId,
@@ -14171,8 +14573,15 @@ function createAtriumActions() {
       return { success: false, error: 'DUPLICATE_ENROLLMENT' };
     }
 
-    const before = captureStoreSlices(['schedule', 'classEnrollments']);
+    const before = captureStoreSlices(['schedule', 'classEnrollments', 'members']);
     const trace = getTraceContext();
+    const didDeductSession =
+      Boolean(opts.deductSession) &&
+      check.assignedStatus === 'enrolled' &&
+      targetMember.remainingSessions != null &&
+      targetMember.remainingSessions > 0 &&
+      targetMember.remainingSessions < 999;
+
     const enrollment: GymClassEnrollment = {
       id: `enr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       ...trace,
@@ -14182,7 +14591,9 @@ function createAtriumActions() {
       memberName: targetMember.fullName,
       status: check.assignedStatus,
       enrolledAt: new Date().toISOString(),
-      notes,
+      notes: didDeductSession
+        ? `${notes ? `${notes} · ` : ''}[session_deducted]`
+        : notes,
     };
 
     const updatedEvent: ScheduleEvent = {
@@ -14190,14 +14601,32 @@ function createAtriumActions() {
       enrolledCount: check.nextEnrolledCount,
     };
 
+    const nextMembers = didDeductSession
+      ? (globalState.members || []).map((m) =>
+          m.id === memberId
+            ? {
+                ...m,
+                remainingSessions: Math.max(0, Number(m.remainingSessions || 0) - 1),
+                updatedAt: new Date().toISOString(),
+              }
+            : m
+        )
+      : globalState.members;
+
     globalState = {
       ...globalState,
       classEnrollments: [enrollment, ...(globalState.classEnrollments || [])],
       schedule: (globalState.schedule || []).map((sc) =>
         sc.id === eventId ? updatedEvent : sc
       ),
+      members: nextMembers,
     };
     notify();
+
+    if (didDeductSession && isSupabaseConfigured()) {
+      const updatedMember = nextMembers.find((m) => m.id === memberId);
+      if (updatedMember) memberService.updateMember(updatedMember).catch(() => {});
+    }
 
     if (isSupabaseConfigured()) {
       memberService
@@ -14400,6 +14829,24 @@ function createAtriumActions() {
     });
     if (!result.cancelledEnrollment) return { success: false as const };
 
+    const shouldRestoreSession = Boolean(existing.notes?.includes('[session_deducted]'));
+    const restoredMembers: Member[] = [];
+    const nextMembers = shouldRestoreSession
+      ? (globalState.members || []).map((m) => {
+          if (m.id !== existing.memberId) return m;
+          const updated: Member = {
+            ...m,
+            remainingSessions:
+              m.remainingSessions != null && m.remainingSessions < 999
+                ? m.remainingSessions + 1
+                : m.remainingSessions,
+            updatedAt: new Date().toISOString(),
+          };
+          restoredMembers.push(updated);
+          return updated;
+        })
+      : globalState.members;
+
     globalState = {
       ...globalState,
       classEnrollments: result.updatedEnrollments,
@@ -14408,11 +14855,15 @@ function createAtriumActions() {
             sc.id === targetEvent.id ? { ...sc, enrolledCount: result.nextEnrolledCount } : sc
           )
         : globalState.schedule,
+      members: nextMembers,
     };
     notify();
 
     if (isSupabaseConfigured()) {
       memberService.cancelAndPromoteClassEnrollment(enrollmentId).catch(() => {});
+      for (const m of restoredMembers) {
+        memberService.updateMember(m).catch(() => {});
+      }
     }
     return {
       success: true as const,
@@ -14449,6 +14900,8 @@ function createAtriumActions() {
     memberId: string;
     daysRequested: number;
     feeCentimes?: number;
+    billingMode?: 'paid' | 'unpaid' | 'none';
+    paymentMethod?: UnifiedPaymentMethod | string;
     allowDuringActiveCheckIn?: boolean;
     overrideReason?: string;
   }) => {
@@ -14491,6 +14944,8 @@ function createAtriumActions() {
       recordedAt: nowIso,
     };
 
+    const feeDzd = centimesToDzd(evalRes.feeCentimes);
+    const effectiveBilling = params.billingMode ?? (feeDzd > 0 ? 'paid' : 'none');
     const updatedMember: Member = {
       ...member,
       status: 'Frozen',
@@ -14499,6 +14954,10 @@ function createAtriumActions() {
       freezeDaysUsed: (member.freezeDaysUsed || 0) + evalRes.requestedDays,
       freezeFeeCentimes: evalRes.feeCentimes,
       freezeReason: params.overrideReason,
+      balance:
+        effectiveBilling === 'unpaid' && feeDzd > 0
+          ? Math.max(0, Number(member.balance ?? 0)) + feeDzd
+          : member.balance,
       updatedAt: nowIso,
     };
 
@@ -14508,6 +14967,58 @@ function createAtriumActions() {
       memberFreezeLogs: [freezeLog, ...(globalState.memberFreezeLogs || [])],
     };
     notify();
+
+    if (feeDzd > 0 && effectiveBilling !== 'none') {
+      try {
+        const ensured = ensurePartyForEntity({
+          sourceVertical: 'membership_session',
+          entityType: 'member',
+          entityId: member.id,
+          displayName: member.fullName,
+          phone: member.phoneNumber,
+          email: member.email,
+        });
+        if (effectiveBilling === 'paid') {
+          recordUnifiedPayment({
+            sourceVertical: 'membership_session',
+            partyId: ensured.party.id,
+            partyName: member.fullName,
+            method: params.paymentMethod || 'cash',
+            direction: 'inflow',
+            amountDzd: feeDzd,
+            notes: `Frais de gel abonnement (${evalRes.requestedDays}j) · ${member.fullName}`,
+            idempotencyKey: `frz_${freezeLog.id}`,
+            skipRewardEvent: true,
+          });
+        } else if (effectiveBilling === 'unpaid') {
+          createUnifiedDocument({
+            docType: 'facture',
+            sourceVertical: 'membership_session',
+            partyId: ensured.party.id,
+            partyName: member.fullName,
+            partyPhone: member.phoneNumber,
+            paymentMethod: params.paymentMethod || 'cash',
+            paymentTerms: 'À encaisser',
+            sourceEntityType: 'member_receivable',
+            sourceEntityId: member.id,
+            timbreBasis: 'exempt',
+            isCashFiscalStampEnabled: false,
+            issueImmediately: true,
+            items: [
+              {
+                description: `Frais de gel abonnement (${evalRes.requestedDays}j)`,
+                isService: true,
+                quantity: 1,
+                unitPriceHt: centimesToDzd(evalRes.feeCentimes),
+                tvaPercent: 0,
+              },
+            ],
+          });
+        }
+      } catch (err) {
+        console.warn('[store] Freeze fee settlement warning:', err);
+      }
+    }
 
     if (isSupabaseConfigured()) {
       memberService.updateMember(updatedMember).catch(() => {});
@@ -14565,7 +15076,15 @@ function createAtriumActions() {
     return evalRes;
   };
 
-  const switchMemberPlanMidCycle = (memberId: string, targetPlanId: string) => {
+  const switchMemberPlanMidCycle = (
+    memberId: string,
+    targetPlanId: string,
+    options?: {
+      billingMode?: 'paid' | 'unpaid';
+      paymentMethod?: UnifiedPaymentMethod | string;
+      negativeDeltaMode?: 'refund' | 'avoir';
+    }
+  ) => {
     const member = (globalState.members || []).find((m) => m.id === memberId);
     const plans = selectCurrentPlansFromState(globalState);
     const targetPlan = plans.find((p) => p.id === targetPlanId);
@@ -14574,11 +15093,90 @@ function createAtriumActions() {
       (p) => p.id === member.membershipPlanId || p.name === member.membershipPlanName
     );
     const calc = calculateMidCyclePlanSwitch({ member, currentPlan, targetPlan });
+
+    const ensured = ensurePartyForEntity({
+      sourceVertical: 'membership_session',
+      entityType: 'member',
+      entityId: member.id,
+      displayName: member.fullName,
+      phone: member.phoneNumber,
+      email: member.email,
+    });
+
+    let nextBalance = Math.max(0, Number(member.balance ?? 0));
+    const deltaDzd = centimesToDzd(Math.abs(calc.netDeltaCentimes));
+    if (calc.netDeltaCentimes > 0 && deltaDzd > 0) {
+      if (options?.billingMode === 'unpaid') {
+        nextBalance += deltaDzd;
+        createUnifiedDocument({
+          docType: 'facture',
+          sourceVertical: 'membership_session',
+          partyId: ensured.party.id,
+          partyName: member.fullName,
+          partyPhone: member.phoneNumber,
+          paymentMethod: options.paymentMethod || 'cash',
+          paymentTerms: 'À encaisser',
+          sourceEntityType: 'member_receivable',
+          sourceEntityId: member.id,
+          timbreBasis: 'exempt',
+          isCashFiscalStampEnabled: false,
+          issueImmediately: true,
+          items: [
+            {
+              description: `Changement de forfait · ${targetPlan.name}`,
+              isService: true,
+              quantity: 1,
+              unitPriceHt: centimesToDzd(calc.netDeltaCentimes),
+              tvaPercent: 0,
+            },
+          ],
+        });
+      } else {
+        recordUnifiedPayment({
+          sourceVertical: 'membership_session',
+          partyId: ensured.party.id,
+          partyName: member.fullName,
+          method: options?.paymentMethod || 'cash',
+          direction: 'inflow',
+          amountDzd: deltaDzd,
+          notes: `Changement forfait → ${targetPlan.name}`,
+          idempotencyKey: `sw_up_${member.id}_${targetPlan.id}_${Date.now()}`,
+          skipRewardEvent: true,
+        });
+      }
+    } else if (calc.netDeltaCentimes < 0 && deltaDzd > 0) {
+      if (options?.negativeDeltaMode === 'refund') {
+        recordUnifiedPayment({
+          sourceVertical: 'membership_session',
+          partyId: ensured.party.id,
+          partyName: member.fullName,
+          method: options?.paymentMethod || 'cash',
+          direction: 'outflow',
+          amountDzd: deltaDzd,
+          notes: `Remboursement changement forfait → ${targetPlan.name}`,
+          idempotencyKey: `sw_ref_${member.id}_${targetPlan.id}_${Date.now()}`,
+          skipRewardEvent: true,
+        });
+      } else {
+        recordCrmWalletEntry({
+          partyId: ensured.party.id,
+          entryType: 'refund_avoir',
+          amountDzd: deltaDzd,
+          note: `Avoir changement forfait → ${targetPlan.name}`,
+          pinVerified: true,
+        });
+      }
+    }
+
     updateMember(memberId, {
       membershipPlanId: targetPlan.id,
       membershipPlanName: targetPlan.name,
       expirationDate: calc.nextExpirationDate,
-      remainingSessions: calc.nextRemainingSessions,
+      remainingSessions:
+        targetPlan.totalSessions != null && targetPlan.totalSessions > 0
+          ? calc.nextRemainingSessions
+          : 999,
+      balance: nextBalance,
       qrToken: member.qrToken || buildMemberQrPayload(member),
     });
     return calc;
@@ -14587,7 +15185,11 @@ function createAtriumActions() {
   const refundMemberUnusedSessions = (
     memberId: string,
     sessionsToRefund: number,
-    adminFeeCentimes = 0
+    adminFeeCentimes = 0,
+    options?: {
+      refundMode?: 'outflow' | 'avoir';
+      paymentMethod?: UnifiedPaymentMethod | string;
+    }
   ) => {
     const member = (globalState.members || []).find((m) => m.id === memberId);
     if (!member) return { allowed: false as const, error: 'MEMBER_NOT_FOUND' as const };
@@ -14601,6 +15203,39 @@ function createAtriumActions() {
       adminFeeCentimes,
     });
     if (!evalRes.allowed) return evalRes;
+
+    const netRefundDzd = centimesToDzd(evalRes.netRefundCentimes);
+    if (netRefundDzd > 0) {
+      const ensured = ensurePartyForEntity({
+        sourceVertical: 'membership_session',
+        entityType: 'member',
+        entityId: member.id,
+        displayName: member.fullName,
+        phone: member.phoneNumber,
+        email: member.email,
+      });
+      if (options?.refundMode === 'avoir') {
+        recordCrmWalletEntry({
+          partyId: ensured.party.id,
+          entryType: 'refund_avoir',
+          amountDzd: netRefundDzd,
+          note: `Avoir remboursement ${sessionsToRefund} séance(s)`,
+          pinVerified: true,
+        });
+      } else {
+        recordUnifiedPayment({
+          sourceVertical: 'membership_session',
+          partyId: ensured.party.id,
+          partyName: member.fullName,
+          method: options?.paymentMethod || 'cash',
+          direction: 'outflow',
+          amountDzd: netRefundDzd,
+          notes: `Remboursement ${sessionsToRefund} séance(s) · ${member.fullName}`,
+          idempotencyKey: `ses_ref_${member.id}_${Date.now()}`,
+          skipRewardEvent: true,
+        });
+      }
+    }
 
     updateMember(memberId, {
       remainingSessions: evalRes.remainingAfterRefund,
@@ -14854,6 +15489,76 @@ function createAtriumActions() {
       }
     }
     return updatedList;
+  };
+
+  const updateTrainerCommission = (
+    commissionId: string,
+    updates: {
+      staffId?: string;
+      staffName?: string;
+      sourceLabel?: string;
+      grossAmountCentimes?: number;
+      commissionRateBps?: number;
+      earnedDate?: string;
+    }
+  ): GymTrainerCommission | null => {
+    const existing = (globalState.trainerCommissions || []).find((c) => c.id === commissionId);
+    if (!existing || existing.status === 'paid') return null;
+    const nextGross = updates.grossAmountCentimes ?? existing.grossAmountCentimes;
+    const nextRate = updates.commissionRateBps ?? existing.commissionRateBps;
+    const nextCommCentimes = calculateTrainerCommissionCentimes(nextGross, nextRate);
+    const updated: GymTrainerCommission = {
+      ...existing,
+      staffId: updates.staffId ?? existing.staffId,
+      staffName: updates.staffName ?? existing.staffName,
+      sourceLabel: updates.sourceLabel ?? existing.sourceLabel,
+      grossAmountCentimes: nextGross,
+      commissionRateBps: nextRate,
+      commissionCentimes: nextCommCentimes,
+      earnedDate: updates.earnedDate ?? existing.earnedDate,
+    };
+    globalState = {
+      ...globalState,
+      trainerCommissions: (globalState.trainerCommissions || []).map((c) =>
+        c.id === commissionId ? updated : c
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      memberService.upsertTrainerCommission(updated).catch(() => {});
+    }
+    return updated;
+  };
+
+  const cancelTrainerCommission = (commissionId: string): boolean => {
+    const existing = (globalState.trainerCommissions || []).find((c) => c.id === commissionId);
+    if (!existing || existing.status === 'paid' || existing.status === 'cancelled') return false;
+    const updated: GymTrainerCommission = { ...existing, status: 'cancelled' };
+    globalState = {
+      ...globalState,
+      trainerCommissions: (globalState.trainerCommissions || []).map((c) =>
+        c.id === commissionId ? updated : c
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      memberService.upsertTrainerCommission(updated).catch(() => {});
+    }
+    return true;
+  };
+
+  const deleteTrainerCommission = (commissionId: string): boolean => {
+    const existing = (globalState.trainerCommissions || []).find((c) => c.id === commissionId);
+    if (!existing) return false;
+    globalState = {
+      ...globalState,
+      trainerCommissions: (globalState.trainerCommissions || []).filter((c) => c.id !== commissionId),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      memberService.deleteTrainerCommission(commissionId, globalState.currentUser?.id).catch(() => {});
+    }
+    return true;
   };
 
   const createStaffMember = (staffData: Omit<StaffMember, 'id' | 'tenantId' | 'facilityId'>) => {
@@ -15925,11 +16630,30 @@ function createAtriumActions() {
         )
       : globalState.staffPayrollSlips || [];
 
+    const paidStaffIds = new Set(
+      updatedSlips.filter((s) => s.payrollRunId === runId && s.isPaid).map((s) => s.staffId)
+    );
+    const paidCommissions: GymTrainerCommission[] = [];
+    const updatedCommissions = markPaid
+      ? (globalState.trainerCommissions || []).map((c) => {
+          if (
+            c.status === 'posted_to_payroll' &&
+            (c.payrollRunId === runId || (!c.payrollRunId && paidStaffIds.has(c.staffId)))
+          ) {
+            const next: GymTrainerCommission = { ...c, status: 'paid', payrollRunId: c.payrollRunId || runId };
+            paidCommissions.push(next);
+            return next;
+          }
+          return c;
+        })
+      : globalState.trainerCommissions || [];
+
     globalState = {
       ...globalState,
       staffPayrollRuns: updatedRuns,
       staffPayrollSlips: updatedSlips,
       staffSalaryAdvances: updatedAdvances,
+      trainerCommissions: updatedCommissions,
     };
     notify();
 
@@ -15942,6 +16666,9 @@ function createAtriumActions() {
           title: run.title,
         })
         .catch(() => {});
+      for (const comm of paidCommissions) {
+        memberService.upsertTrainerCommission(comm).catch(() => {});
+      }
     }
 
     if (run.status === 'draft') {
@@ -15996,14 +16723,35 @@ function createAtriumActions() {
     const updatedSlips = (globalState.staffPayrollSlips || []).map((s) =>
       s.id === slipId ? { ...s, isPaid: true, paidDate } : s
     );
+    const paidSlipComms: GymTrainerCommission[] = [];
+    const updatedCommissions = (globalState.trainerCommissions || []).map((c) => {
+      if (
+        c.status === 'posted_to_payroll' &&
+        c.staffId === prevTarget.staffId &&
+        (!c.payrollRunId || !prevTarget.payrollRunId || c.payrollRunId === prevTarget.payrollRunId)
+      ) {
+        const next: GymTrainerCommission = {
+          ...c,
+          status: 'paid',
+          payrollRunId: c.payrollRunId || prevTarget.payrollRunId,
+        };
+        paidSlipComms.push(next);
+        return next;
+      }
+      return c;
+    });
     globalState = {
       ...globalState,
       staffPayrollSlips: updatedSlips,
+      trainerCommissions: updatedCommissions,
     };
     notify();
 
     if (isSupabaseConfigured()) {
       staffService.markPayrollSlipPaid(prevTarget, paidDate).catch(() => {});
+      for (const comm of paidSlipComms) {
+        memberService.upsertTrainerCommission(comm).catch(() => {});
+      }
     }
 
     showToast({
@@ -23998,6 +24746,102 @@ function createAtriumActions() {
         }
       },
     });
+  };
+
+  const completeCourtBookingWithPayment = (
+    bookingId: string,
+    options: {
+      mode: 'pay_now' | 'bill_member';
+      paymentMethod?: UnifiedPaymentMethod | string;
+      amountDzd?: number;
+      memberId?: string;
+    }
+  ): boolean => {
+    const booking = (globalState.rentalBookings || []).find((b) => b.id === bookingId);
+    if (!booking) return false;
+    if (booking.status !== 'Completed') {
+      checkOutBooking(bookingId);
+    }
+    const freshBooking = (globalState.rentalBookings || []).find((b) => b.id === bookingId) || booking;
+    const dueDzd = Math.max(
+      0,
+      options.amountDzd ??
+        (freshBooking.balanceDue > 0
+          ? freshBooking.balanceDue
+          : Math.max(0, Number(freshBooking.totalAmount || 0) - Number(freshBooking.paidAmount || 0)))
+    );
+    if (dueDzd <= 0) return true;
+
+    const matchedMember = (globalState.members || []).find(
+      (m) =>
+        (options.memberId && m.id === options.memberId) ||
+        (freshBooking.renterId && m.id === freshBooking.renterId) ||
+        (freshBooking.renterPhone && m.phoneNumber && m.phoneNumber === freshBooking.renterPhone) ||
+        m.fullName.toLowerCase() === freshBooking.renterName.toLowerCase()
+    );
+
+    const ensured = ensurePartyForEntity({
+      sourceVertical: 'membership_session',
+      entityType: matchedMember ? 'member' : 'renter',
+      entityId: matchedMember ? matchedMember.id : freshBooking.renterId || freshBooking.id,
+      displayName: matchedMember ? matchedMember.fullName : freshBooking.renterName,
+      phone: matchedMember?.phoneNumber || freshBooking.renterPhone,
+      email: matchedMember?.email || freshBooking.renterEmail,
+    });
+
+    if (options.mode === 'pay_now') {
+      updateRentalBooking(bookingId, {
+        paidAmount: Number(freshBooking.paidAmount || 0) + dueDzd,
+        balanceDue: Math.max(0, Number(freshBooking.balanceDue || 0) - dueDzd),
+        status: 'Completed',
+      });
+      recordUnifiedPayment({
+        sourceVertical: 'membership_session',
+        partyId: ensured.party.id,
+        partyName: freshBooking.renterName,
+        method: options.paymentMethod || 'cash',
+        direction: 'inflow',
+        amountDzd: dueDzd,
+        notes: `Terrain / Court · ${freshBooking.unitName} · ${freshBooking.renterName}`,
+        idempotencyKey: `court_pay_${freshBooking.id}`,
+      });
+      return true;
+    }
+
+    if (options.mode === 'bill_member') {
+      if (matchedMember) {
+        updateMember(matchedMember.id, {
+          balance: Math.max(0, Number(matchedMember.balance ?? 0)) + dueDzd,
+        });
+      }
+      createUnifiedDocument({
+        docType: 'facture',
+        sourceVertical: 'membership_session',
+        partyId: ensured.party.id,
+        partyName: freshBooking.renterName,
+        partyPhone: freshBooking.renterPhone,
+        paymentMethod: options.paymentMethod || 'cash',
+        paymentTerms: 'À encaisser',
+        sourceEntityType: matchedMember ? 'member_receivable' : 'rental_booking',
+        sourceEntityId: matchedMember ? matchedMember.id : freshBooking.id,
+        timbreBasis: 'exempt',
+        isCashFiscalStampEnabled: false,
+        issueImmediately: true,
+        items: [
+          {
+            description: `Location Terrain · ${freshBooking.unitName}`,
+            isService: true,
+            quantity: 1,
+            unitPriceHt: dueDzd,
+            tvaPercent: 0,
+          },
+        ],
+      });
+      updateRentalBooking(bookingId, { status: 'Completed' });
+      return true;
+    }
+
+    return false;
   };
 
   const createRentableUnit = (
@@ -33295,16 +34139,64 @@ function createAtriumActions() {
     });
   };
   const addWalkInTicket = (ticket: WalkInTicket) => {
-    const before = captureStoreSlices(['walkInTickets']);
+    const before = captureStoreSlices(['walkInTickets', 'memberCheckIns']);
+    const ticketId =
+      ticket.id && /^[0-9a-f]{8}-/i.test(ticket.id) ? ticket.id : generateClientUuid();
+    const totalWithTimbreDzd =
+      Math.max(0, Number(ticket.amountDzd || 0)) +
+      Math.max(0, Number(ticket.timbreFiscalDzd || 0));
+    const checkInId = ticket.checkInId || generateClientUuid();
+
+    let paymentId = ticket.paymentId;
+    if (totalWithTimbreDzd > 0 && !paymentId) {
+      const pay = recordUnifiedPayment({
+        sourceVertical: 'membership_session',
+        partyName: ticket.clientName || 'Visiteur Pass Jour',
+        method: ticket.paymentMethod || 'cash',
+        direction: 'inflow',
+        amountDzd: totalWithTimbreDzd,
+        paymentDate: (ticket.issuedAt || new Date().toISOString()).slice(0, 10),
+        notes: `Pass Journée ${ticket.ticketNumber || ''} · ${ticket.clientName}`.trim(),
+        idempotencyKey: `walkin_${ticketId}`,
+        skipRewardEvent: true,
+      });
+      if (pay) paymentId = pay.id;
+    }
+
+    const guestCheckIn: MemberCheckInLog = {
+      id: checkInId,
+      accountId: ticket.accountId || globalState.account.id,
+      businessId: ticket.businessId || globalState.currentBusinessId,
+      branchId: ticket.branchId || globalState.currentBranchId,
+      staffId: ticket.staffId || globalState.currentUser?.id || 'kiosk',
+      memberId: `walkin_${ticketId}`,
+      memberName: `${ticket.clientName || 'Visiteur'} (Pass Jour)`,
+      planId: 'walkin_day_pass',
+      planName: 'Pass Journée',
+      timestamp: ticket.issuedAt || new Date().toISOString(),
+      accessStatus: 'Granted',
+      checkInMethod: 'manual_click',
+    };
+
     const normalizedTicket: WalkInTicket = {
       ...ticket,
-      id: ticket.id && /^[0-9a-f]{8}-/i.test(ticket.id) ? ticket.id : generateClientUuid(),
+      id: ticketId,
+      accountId: ticket.accountId || globalState.account.id,
+      businessId: ticket.businessId || globalState.currentBusinessId,
+      branchId: ticket.branchId || globalState.currentBranchId,
+      staffId: ticket.staffId || globalState.currentUser?.id || 'kiosk',
+      status: ticket.status || 'issued',
+      paymentId,
+      checkInId,
     };
+
     globalState = {
       ...globalState,
       walkInTickets: [normalizedTicket, ...(globalState.walkInTickets || [])],
+      memberCheckIns: [guestCheckIn, ...(globalState.memberCheckIns || [])],
     };
     notify();
+
     if (isSupabaseConfigured()) {
       memberService
         .upsertWalkInTicket(normalizedTicket, {
@@ -33314,7 +34206,8 @@ function createAtriumActions() {
         })
         .catch(() => {});
     }
-    const after = captureStoreSlices(['walkInTickets']);
+
+    const after = captureStoreSlices(['walkInTickets', 'memberCheckIns']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'create',
@@ -33328,9 +34221,11 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('gym_walk_in_tickets', normalizedTicket.id, globalState.currentUser?.id).catch((err) => {
-            console.warn('[store] Failed to soft-delete walk-in ticket on undo:', err);
-          });
+          syncCoordinator
+            .softDeleteRow('gym_walk_in_tickets', normalizedTicket.id, globalState.currentUser?.id)
+            .catch((err) => {
+              console.warn('[store] Failed to soft-delete walk-in ticket on undo:', err);
+            });
         }
       },
       redo: () => {
@@ -33351,6 +34246,61 @@ function createAtriumActions() {
         }
       },
     });
+    return normalizedTicket;
+  };
+
+  const voidOrRefundWalkInTicket = (
+    ticketId: string,
+    options: { mode: 'void' | 'refund'; reason?: string }
+  ): boolean => {
+    const ticket = (globalState.walkInTickets || []).find((t) => t.id === ticketId);
+    if (!ticket || ticket.status === 'voided' || ticket.status === 'refunded') return false;
+    const nowIso = new Date().toISOString();
+    const updatedTicket: WalkInTicket = {
+      ...ticket,
+      status: options.mode === 'refund' ? 'refunded' : 'voided',
+      voidedAt: options.mode === 'void' ? nowIso : ticket.voidedAt,
+      refundedAt: options.mode === 'refund' ? nowIso : ticket.refundedAt,
+      refundReason: options.reason?.trim() || (options.mode === 'refund' ? 'Remboursement caisse' : 'Annulation ticket'),
+    };
+
+    if (ticket.paymentId) {
+      voidOrRefundUnifiedPayment(ticket.paymentId, {
+        mode: options.mode,
+        reason: updatedTicket.refundReason,
+      });
+    }
+
+    globalState = {
+      ...globalState,
+      walkInTickets: (globalState.walkInTickets || []).map((t) =>
+        t.id === ticketId ? updatedTicket : t
+      ),
+      memberCheckIns: ticket.checkInId
+        ? (globalState.memberCheckIns || []).filter((c) => c.id !== ticket.checkInId)
+        : globalState.memberCheckIns,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      memberService
+        .upsertWalkInTicket(updatedTicket, {
+          accountId: updatedTicket.accountId || globalState.account.id,
+          businessId: updatedTicket.businessId || globalState.currentBusinessId,
+          branchId: updatedTicket.branchId || globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+
+    showToast({
+      type: 'warning',
+      title:
+        options.mode === 'refund'
+          ? ul('Day pass refunded', 'Pass journée remboursé', 'تم استرجاع تذكرة اليوم')
+          : ul('Day pass voided', 'Pass journée annulé', 'تم إلغاء تذكرة اليوم'),
+      message: updatedTicket.ticketNumber || updatedTicket.clientName,
+    });
+    return true;
   };
   const updateSalonChairStation = (station: SalonChairStation) => {
     const before = captureStoreSlices(['salonChairStations']);
@@ -35639,6 +36589,23 @@ function createAtriumActions() {
     }
   };
 
+  const resolveMemberIdsForPartyId = (partyId?: string): Set<string> => {
+    const ids = new Set<string>();
+    if (!partyId) return ids;
+    ids.add(partyId);
+    for (const link of globalState.crmPartyLinks || []) {
+      if (link.partyId === partyId && link.entityType === 'member' && !link.deletedAt) {
+        ids.add(link.entityId);
+      }
+    }
+    for (const m of globalState.members || []) {
+      if (m.crmPartyId === partyId) {
+        ids.add(m.id);
+      }
+    }
+    return ids;
+  };
+
   const recordUnifiedPayment = (input: {
     sourceVertical?: string;
     partyId?: string;
@@ -35657,6 +36624,7 @@ function createAtriumActions() {
     notes?: string;
     idempotencyKey?: string;
     skipRewardEvent?: boolean;
+    skipScfPosting?: boolean;
   }): UnifiedPayment | null => {
     const amountCentimes = dzdToCentimes(Math.max(0, Number(input.amountDzd || 0)));
     if (amountCentimes <= 0) return null;
@@ -35770,27 +36738,36 @@ function createAtriumActions() {
     });
 
     const settledAmountDzd = centimesToDzd(amountCentimes);
-    const updatedMembers = input.partyId
-      ? (globalState.members || []).map((m) =>
-          m.id === input.partyId
-            ? {
-                ...m,
-                balance: Math.max(0, Number(m.balance ?? 0) - settledAmountDzd),
-              }
-            : m
-        )
-      : globalState.members;
+    const isInflow = (input.direction || 'inflow') === 'inflow';
+    const matchedMemberIds = isInflow ? resolveMemberIdsForPartyId(input.partyId) : new Set<string>();
+    const changedMembers: Member[] = [];
+    const updatedMembers =
+      isInflow && matchedMemberIds.size > 0
+        ? (globalState.members || []).map((m) => {
+            if (!matchedMemberIds.has(m.id)) return m;
+            const prevBal = Number(m.balance ?? 0);
+            if (prevBal <= 0) return m;
+            const nextMember: Member = {
+              ...m,
+              balance: Math.max(0, prevBal - settledAmountDzd),
+              updatedAt: nowIso,
+            };
+            changedMembers.push(nextMember);
+            return nextMember;
+          })
+        : globalState.members;
 
-    const updatedB2bClients = input.partyId
-      ? (globalState.b2bClients || []).map((c) =>
-          c.id === input.partyId
-            ? {
-                ...c,
-                outstandingBalance: Math.max(0, Number(c.outstandingBalance || 0) - settledAmountDzd),
-              }
-            : c
-        )
-      : globalState.b2bClients;
+    const updatedB2bClients =
+      isInflow && input.partyId
+        ? (globalState.b2bClients || []).map((c) =>
+            c.id === input.partyId
+              ? {
+                  ...c,
+                  outstandingBalance: Math.max(0, Number(c.outstandingBalance || 0) - settledAmountDzd),
+                }
+              : c
+          )
+        : globalState.b2bClients;
 
     globalState = {
       ...globalState,
@@ -35802,6 +36779,9 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
+      for (const cm of changedMembers) {
+        memberService.updateMember(cm).catch(() => {});
+      }
       invoicingService
         .recordPaymentWithAllocations(paymentRecord)
         .then((res) => {
@@ -35818,16 +36798,18 @@ function createAtriumActions() {
         .catch(() => {});
     }
 
-    try {
-      const payScfDraft = buildPostingForUnifiedPayment(paymentRecord);
-      postScfDraftOrQueueFailure(payScfDraft, {
-        accountId: paymentRecord.accountId,
-        businessId: paymentRecord.businessId,
-        branchId: paymentRecord.branchId,
-        silentSuccessToast: true,
-      });
-    } catch {
-      // Operational payment recording remains resilient
+    if (!input.skipScfPosting) {
+      try {
+        const payScfDraft = buildPostingForUnifiedPayment(paymentRecord);
+        postScfDraftOrQueueFailure(payScfDraft, {
+          accountId: paymentRecord.accountId,
+          businessId: paymentRecord.businessId,
+          branchId: paymentRecord.branchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Operational payment recording remains resilient
+      }
     }
 
     if (
@@ -35866,6 +36848,133 @@ function createAtriumActions() {
     return paymentRecord;
   };
 
+  const voidOrRefundUnifiedPayment = (
+    paymentId: string,
+    options: {
+      mode: 'void' | 'refund';
+      reason?: string;
+      restoreMemberBalance?: boolean;
+    }
+  ): boolean => {
+    const pay = (globalState.unifiedPayments || []).find((p) => p.id === paymentId);
+    if (!pay || pay.status === 'reversed') return false;
+    const nowIso = new Date().toISOString();
+    const normalizedReason =
+      options.reason?.trim() ||
+      (options.mode === 'refund' ? 'Remboursement client' : 'Annulation écriture');
+
+    const allocByDoc = new Map((pay.allocations || []).map((a) => [a.documentId, a.allocatedCentimes]));
+    const updatedDocs = (globalState.unifiedDocuments || []).map((doc) => {
+      const alloc = allocByDoc.get(doc.id);
+      if (!alloc) return doc;
+      const nextPaid = Math.max(0, doc.paidCentimes - alloc);
+      const nextBal = Math.min(doc.netToPayCentimes, doc.balanceDueCentimes + alloc);
+      const nextStatus: UnifiedDocStatus =
+        nextPaid === 0 ? 'Issued' : nextBal > 0 ? 'PartiallyPaid' : doc.status;
+      return {
+        ...doc,
+        paidCentimes: nextPaid,
+        balanceDueCentimes: nextBal,
+        status: nextStatus,
+        updatedAt: nowIso,
+      };
+    });
+
+    const restoreDzd = centimesToDzd(pay.amountCentimes);
+    const shouldRestoreBalance =
+      options.mode === 'void' &&
+      options.restoreMemberBalance !== false &&
+      pay.direction === 'inflow';
+    const matchedMemberIds = shouldRestoreBalance
+      ? resolveMemberIdsForPartyId(pay.partyId)
+      : new Set<string>();
+    const restoredMembers: Member[] = [];
+    const nextMembers =
+      matchedMemberIds.size > 0
+        ? (globalState.members || []).map((m) => {
+            if (!matchedMemberIds.has(m.id)) return m;
+            const nextM: Member = {
+              ...m,
+              balance: Math.max(0, Number(m.balance ?? 0)) + restoreDzd,
+              updatedAt: nowIso,
+            };
+            restoredMembers.push(nextM);
+            return nextM;
+          })
+        : globalState.members;
+
+    const reversedPayment: UnifiedPayment = {
+      ...pay,
+      status: 'reversed',
+      reversalReason: normalizedReason,
+      updatedAt: nowIso,
+    };
+
+    globalState = {
+      ...globalState,
+      unifiedPayments: (globalState.unifiedPayments || []).map((p) =>
+        p.id === paymentId ? reversedPayment : p
+      ),
+      unifiedDocuments: updatedDocs,
+      members: nextMembers,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      for (const m of restoredMembers) {
+        memberService.updateMember(m).catch(() => {});
+      }
+      syncCoordinator
+        .mutateOrQueueUpdate(
+          'unified_payments',
+          paymentId,
+          { status: 'reversed', reversal_reason: normalizedReason },
+          {
+            expectedVersion: pay.version,
+            entityType: 'UnifiedPayment',
+            entityLabel: pay.paymentNumber,
+          }
+        )
+        .catch(() => {});
+    }
+
+    const linkedScf = (globalState.journalEntries || []).find(
+      (e) =>
+        e.sourceEventType === 'payment' &&
+        e.sourceDocId === pay.id &&
+        e.status !== 'reversed'
+    );
+    if (linkedScf) {
+      reverseJournalEntry(linkedScf.id, nowIso.slice(0, 10), normalizedReason);
+    }
+
+    if (options.mode === 'refund') {
+      recordUnifiedPayment({
+        sourceVertical: pay.sourceVertical,
+        partyId: pay.partyId,
+        partyName: pay.partyName,
+        method: pay.method,
+        direction: pay.direction === 'outflow' ? 'inflow' : 'outflow',
+        amountDzd: restoreDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: `Remboursement ${pay.paymentNumber} · ${normalizedReason}`,
+        idempotencyKey: `refund_${pay.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: Boolean(linkedScf),
+      });
+    }
+
+    showToast({
+      type: 'warning',
+      title:
+        options.mode === 'refund'
+          ? ul('Payment refunded', 'Règlement remboursé', 'تم استرجاع الدفع')
+          : ul('Payment voided', 'Règlement annulé', 'تم إلغاء الدفع'),
+      message: `${pay.paymentNumber} · ${pay.partyName}`,
+    });
+    return true;
+  };
+
   const transitionChequeStatus = (
     paymentId: string,
     nextStatus: ChequeInstrumentStatus,
@@ -35885,13 +36994,14 @@ function createAtriumActions() {
       let nextMembers = globalState.members;
       if (nextStatus === 'bounced' && pay.partyId) {
         const restoreDzd = centimesToDzd(pay.amountCentimes);
+        const matchedMemberIds = resolveMemberIdsForPartyId(pay.partyId);
         nextB2bClients = (globalState.b2bClients || []).map((c) =>
           c.id === pay.partyId
             ? { ...c, outstandingBalance: Number(c.outstandingBalance || 0) + restoreDzd }
             : c
         );
         nextMembers = (globalState.members || []).map((m) =>
-          m.id === pay.partyId
+          matchedMemberIds.has(m.id)
             ? {
                 ...m,
                 balance: Number(m.balance ?? 0) + restoreDzd,
@@ -41727,6 +42837,7 @@ function createAtriumActions() {
     deleteMember,
     checkInMember: withGuideEmit(checkInMember, 'member_checkin'),
     addLead: withGuideEmit(addLead, 'add_crm_client'),
+    updateLead,
     updateLeadStatus,
     deleteLead,
     convertLeadToMember,
@@ -41756,6 +42867,9 @@ function createAtriumActions() {
     runAutoRenewalsForEligibleMembers,
     recordTrainerCommission,
     postTrainerCommissionsToPayroll,
+    updateTrainerCommission,
+    cancelTrainerCommission,
+    deleteTrainerCommission,
     createStaffMember: withGuideEmit(createStaffMember, 'add_staff'),
     updateStaffMember,
     freezeStaffMember,
@@ -41879,6 +42993,7 @@ function createAtriumActions() {
     deleteRentalBooking,
     checkInBooking,
     checkOutBooking,
+    completeCourtBookingWithPayment,
     createRentableUnit: withGuideEmit(createRentableUnit, 'add_rental_unit'),
     updateRentableUnit,
     deleteRentableUnit,
@@ -42050,6 +43165,7 @@ function createAtriumActions() {
     upsertOpticalPrescription,
     addMemberCheckIn: withGuideEmit(addMemberCheckIn, 'member_checkin'),
     addWalkInTicket: withGuideEmit(addWalkInTicket, 'walkin_ticket'),
+    voidOrRefundWalkInTicket,
     updateSalonChairStation,
     recordQuickAttendance: withGuideEmit(recordQuickAttendance, 'record_edu_attendance'),
     unlockEduSessionAttendance,
@@ -42122,6 +43238,7 @@ function createAtriumActions() {
     voidUnifiedDocument,
     incrementUnifiedPrintCount,
     recordUnifiedPayment: withGuideEmit(recordUnifiedPayment, 'add_finance_entry'),
+    voidOrRefundUnifiedPayment,
     transitionChequeStatus,
     postManualJournalEntry: withGuideEmit(postManualJournalEntry, 'add_finance_entry'),
     postLegalScfEntryToLedger,

@@ -26,6 +26,8 @@ import {
   selectCurrentTrainerCommissionsFromState,
   selectCurrentRentableUnitsFromState,
   selectCurrentRentalBookingsFromState,
+  selectCurrentUnifiedPaymentsFromState,
+  selectCurrentWalkInTicketsFromState,
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { computeMembershipRetentionSummary, isGymCourtOrResourceUnit } from '../../../utils/membershipDepth';
@@ -93,6 +95,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
     trainerCommissions,
     rentableUnits,
     rentalBookings,
+    unifiedPayments,
+    walkInTickets,
     currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
@@ -104,6 +108,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
       trainerCommissions: selectCurrentTrainerCommissionsFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
+      unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
+      walkInTickets: selectCurrentWalkInTicketsFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
@@ -173,13 +179,18 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
     () => [
       {
         id: 'plans',
-        label: localizeText(language, 'Abonnements & Boutique', 'Plans & Shop', 'الاشتراكات والمتجر'),
+        label: localizeText(language, 'Abonnements & Frais', 'Plans & Renewals', 'الاشتراكات والرسوم'),
         color: 'var(--pri)',
       },
       {
         id: 'coaching',
         label: localizeText(language, 'Coaching privé', 'Personal Coaching', 'التدريب الخاص'),
         color: '#3b82f6',
+      },
+      {
+        id: 'shop_passes',
+        label: localizeText(language, 'Boutique, Pass & Terrains', 'Shop, Passes & Courts', 'المتجر، التذاكر والملاعب'),
+        color: '#10b981',
       },
     ],
     [language]
@@ -192,13 +203,30 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
         checkIns: memberCheckIns,
         sales,
         leads,
+        unifiedPayments,
+        walkInTickets,
+        rentalBookings,
+        rentableUnits,
         period: '30d',
         cardFilters: filters,
         language,
         passExpiryWarningDays,
         studioCapacity,
       }),
-    [members, memberCheckIns, sales, leads, filters, language, passExpiryWarningDays, studioCapacity]
+    [
+      members,
+      memberCheckIns,
+      sales,
+      leads,
+      unifiedPayments,
+      walkInTickets,
+      rentalBookings,
+      rentableUnits,
+      filters,
+      language,
+      passExpiryWarningDays,
+      studioCapacity,
+    ]
   );
 
   const retentionSummary = useMemo(() => {

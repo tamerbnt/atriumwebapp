@@ -105,18 +105,42 @@ describe('Section 5 AccessRestrictedView, MembershipFinanceView, Scoped Vault & 
     expect(arHtml).toContain('الوصول مقيّد');
   });
 
-  it('renders MembershipFinanceView with explicit Estimated ledger pending banner and indicator (5.1)', () => {
-    initBusinessAndActions('membership_session');
+  it('renders MembershipFinanceView backed by real UnifiedPayments ledger and Open Receivables without synthetic estimates', () => {
+    const storeActions = initBusinessAndActions('membership_session');
     setLanguageAction('en');
     const html = renderToStaticMarkup(<MembershipFinanceView />);
-    expect(html).toContain('data-testid="membership-finance-estimated-banner"');
-    expect(html).toContain('Estimated, ledger pending');
+    expect(html).not.toContain('data-testid="membership-finance-estimated-banner"');
+    expect(html).not.toContain('Estimated, ledger pending');
+    expect(html).toContain('Unified Payments');
+    expect(html).toContain('Open Receivables');
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('NaN');
 
+    storeActions.addMember(
+      {
+        fullName: 'Amine Test Unpaid',
+        phoneNumber: '0550998811',
+        email: 'amine.unpaid@atrium.dz',
+        cardId: 'NFC-998811',
+        status: 'Active',
+        startDate: '2026-11-20',
+        expirationDate: '2026-12-20',
+        membershipPlanId: 'plan_test_unpaid',
+        membershipPlanName: 'Mensuel Standard',
+        remainingSessions: 12,
+        gender: 'Male',
+      },
+      { billingMode: 'unpaid', amountDzd: 6500 }
+    );
+
+    const withUnpaidHtml = renderToStaticMarkup(<MembershipFinanceView />);
+    expect(withUnpaidHtml).toContain('6,500');
+
     setLanguageAction('fr');
     const frHtml = renderToStaticMarkup(<MembershipFinanceView />);
-    expect(frHtml).toContain('Estimé, grand livre en attente');
+    expect(frHtml).toContain('Journal des règlements');
+    expect(frHtml).toContain('Soldes à recouvrer');
+    expect(frHtml).not.toContain('Estimé, grand livre en attente');
   });
 
   it('enforces filing-only scope on LegalVaultView for secretaire_caisse and hides avocat confidential items (5.3)', () => {

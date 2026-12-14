@@ -9,6 +9,9 @@ import {
   Clock,
   Printer,
   Send,
+  RotateCcw,
+  AlertCircle,
+  Wallet,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -24,17 +27,19 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
-import type { UnifiedDocument } from '../../../types/index';
-import { t } from '../../../utils/i18n';
+import type { Member, UnifiedDocument } from '../../../types/index';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
+import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
   ScreenHeaderBar,
@@ -44,6 +49,7 @@ import {
   ActiveFilterChip,
   KineticFilterModal,
   KineticFilterSection,
+  KineticModalShell,
   KineticSlideOverInspector,
   InspectorSection,
   InspectorQuickActions,
@@ -67,15 +73,33 @@ import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsR
 
 interface MembershipTransaction {
   id: string;
+  paymentId: string;
   memberId: string;
   memberName: string;
   plan: string;
   amount: number;
-  paymentMethod: 'Cash' | 'Card' | 'BaridiMob';
+  direction: 'inflow' | 'outflow';
+  paymentMethod: 'Cash' | 'Card' | 'BaridiMob' | 'Transfer';
   date: string;
-  status: 'Settled' | 'Pending';
+  status: 'Settled' | 'Pending' | 'Reversed';
+  reversalReason?: string;
+  idempotencyKey?: string;
   branchId?: string;
   branchName?: string;
+}
+
+interface MemberReceivableRow {
+  id: string;
+  member: Member;
+  memberName: string;
+  plan: string;
+  balanceDzd: number;
+  openDocsCount: number;
+  primaryDocId?: string;
+  partyIdForPayment: string;
+  branchId?: string;
+  branchName: string;
+  status: Member['status'];
 }
 
 export interface MembershipFinanceViewProps {
@@ -112,10 +136,16 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     shallowEqualObjects
   );
 
-  const { retryCloudSync, updateMember, runReminderEngineScan } = useAtriumActions();
+  const {
+    retryCloudSync,
+    recordUnifiedPayment,
+    voidOrRefundUnifiedPayment,
+    runReminderEngineScan,
+  } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const [financeMode, setFinanceMode] = useState<'transactions' | 'scf'>('transactions');
+  const [financeSubView, setFinanceSubView] = useState<'ledger' | 'receivables'>('ledger');
   const financeModeTransition = useTabTransition(financeMode, { kind: 'bead' });
   const displayFinanceMode = financeModeTransition.settledTab;
   const pendingScfFailuresCount = useMemo(
@@ -125,19 +155,17 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
   const { t } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const estimatedBadgeLabel = t('membership_finance_estimated_badge');
-  const estimatedBannerText = t('membership_finance_estimated_banner');
-  const estimatedCsvNote = t('membership_finance_estimated_csv_note');
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [methodFilter, setMethodFilter] = useState<'All' | 'Cash' | 'Card' | 'BaridiMob'>('All');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Settled' | 'Pending'>('All');
+  const [methodFilter, setMethodFilter] = useState<'All' | 'Cash' | 'Card' | 'BaridiMob' | 'Transfer'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Settled' | 'Pending' | 'Reversed'>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(() => new Set());
+  const [selectedReceivableIds, setSelectedReceivableIds] = useState<Set<string>>(() => new Set());
   const [pinnedTxIds, setPinnedTxIds] = useState<Set<string>>(() => new Set());
   const [selectedTx, setSelectedTx] = useState<MembershipTransaction | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -149,95 +177,147 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     partyId?: string;
     partyName: string;
     amountDzd: number;
+    initialSelectedDocId?: string;
   } | null>(null);
   const [invoiceComposerOpen, setInvoiceComposerOpen] = useState(false);
   const [printUnifiedDoc, setPrintUnifiedDoc] = useState<UnifiedDocument | null>(null);
+  const [printReceiptTx, setPrintReceiptTx] = useState<MembershipTransaction | null>(null);
+  const [voidRefundTarget, setVoidRefundTarget] = useState<MembershipTransaction | null>(null);
+  const [voidRefundMode, setVoidRefundMode] = useState<'refund' | 'void'>('refund');
+  const [voidRefundReason, setVoidRefundReason] = useState('');
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  const memberPartyLookup = useMemo(() => {
+    const ids = new Set<string>();
+    members.forEach((m) => {
+      ids.add(m.id);
+      if (m.crmPartyId) ids.add(m.crmPartyId);
+    });
+    return ids;
+  }, [members]);
 
   const membershipUnifiedPayments = useMemo(
     () =>
       unifiedPayments.filter(
         (p) =>
           p.sourceVertical === 'membership_session' ||
-          members.some((m) => m.id === p.partyId)
+          (p.partyId ? memberPartyLookup.has(p.partyId) : false)
       ),
-    [unifiedPayments, members]
+    [unifiedPayments, memberPartyLookup]
   );
 
-  const hasPersistedLedger = membershipUnifiedPayments.length > 0;
+  const openReceivables = useMemo<MemberReceivableRow[]>(() => {
+    return members
+      .filter((m) => Number(m.balance ?? 0) > 0)
+      .map((m) => {
+        const bInfo = resolveRecordBranch(m, branchesById, currentBranch, language);
+        const memberPartyIds = new Set<string>([m.id]);
+        if (m.crmPartyId) memberPartyIds.add(m.crmPartyId);
+        const openDocs = unifiedDocuments.filter(
+          (d) =>
+            d.balanceDueCentimes > 0 &&
+            d.status !== 'Voided' &&
+            d.status !== 'Canceled' &&
+            (d.partyId ? memberPartyIds.has(d.partyId) : d.partyName?.toLowerCase() === m.fullName?.toLowerCase())
+        );
+        return {
+          id: m.id,
+          member: m,
+          memberName: m.fullName || (isAr ? 'مشترك' : isEn ? 'Member' : 'Adhérent'),
+          plan:
+            m.membershipPlanName ||
+            (isAr ? 'اشتراك' : isEn ? 'Membership' : 'Cotisation'),
+          balanceDzd: Number(m.balance ?? 0),
+          openDocsCount: openDocs.length,
+          primaryDocId: openDocs[0]?.id,
+          partyIdForPayment: m.crmPartyId || m.id,
+          branchId: bInfo.id,
+          branchName: bInfo.name,
+          status: m.status,
+        };
+      })
+      .sort((a, b) => b.balanceDzd - a.balanceDzd);
+  }, [members, branchesById, currentBranch, language, unifiedDocuments, isAr, isEn]);
 
   const transactions: MembershipTransaction[] = useMemo(() => {
-    if (hasPersistedLedger) {
-      return membershipUnifiedPayments.map((pay) => {
-        const bInfo = branchesById.get(pay.branchId) || currentBranch;
-        const mappedMethod: 'Cash' | 'Card' | 'BaridiMob' =
-          pay.method === 'baridimob'
-            ? 'BaridiMob'
-            : pay.method === 'cib'
-            ? 'Card'
-            : 'Cash';
-        return {
-          id: pay.paymentNumber || pay.id,
-          memberId: pay.partyId || '',
-          memberName: pay.partyName,
-          plan: pay.notes || (isAr ? 'اشتراك' : isEn ? 'Membership' : 'Cotisation'),
-          amount: centimesToDzd(pay.amountCentimes),
-          paymentMethod: mappedMethod,
-          date: pay.paymentDate,
-          status: pay.status === 'bounced' || pay.status === 'pending_clearance' ? 'Pending' : 'Settled',
-          branchId: pay.branchId,
-          branchName: bInfo?.name || currentBranch?.name || 'Main Branch',
-        };
-      });
-    }
-    return members.map((m: any, idx) => {
-      const bInfo = resolveRecordBranch(m, branchesById, currentBranch, language);
-      const pendingDue = Number(m.balanceDue ?? m.balance ?? 0);
+    return membershipUnifiedPayments.map((pay) => {
+      const bInfo = branchesById.get(pay.branchId) || currentBranch;
+      const mappedMethod: MembershipTransaction['paymentMethod'] =
+        pay.method === 'baridimob'
+          ? 'BaridiMob'
+          : pay.method === 'cib'
+          ? 'Card'
+          : pay.method === 'bank_transfer' || pay.method === 'cheque' || pay.method === 'traite'
+          ? 'Transfer'
+          : 'Cash';
+      const status: MembershipTransaction['status'] =
+        pay.status === 'reversed'
+          ? 'Reversed'
+          : pay.status === 'bounced' || pay.status === 'pending_clearance'
+          ? 'Pending'
+          : 'Settled';
       return {
-        id: `TX-GYM-${String(m.id).slice(-5)}-${idx + 1}`,
-        memberId: m.id,
-        memberName: m.fullName || 'Adhérent',
-        plan:
-          m.membershipType ||
-          m.membershipPlanName ||
-          (isAr ? 'اشتراك لياقة شهري' : isEn ? 'Monthly Fitness Pass' : 'Pass Fitness Mensuel'),
-        amount: Number(m.membershipFee ?? 0),
-        paymentMethod: idx % 3 === 0 ? 'BaridiMob' : idx % 2 === 0 ? 'Card' : 'Cash',
-        date: new Date(Date.now() - idx * 86400000 * 2).toISOString().slice(0, 10),
-        status: pendingDue > 0 ? 'Pending' : 'Settled',
-        branchId: bInfo.id,
-        branchName: bInfo.name,
+        id: pay.paymentNumber || pay.id,
+        paymentId: pay.id,
+        memberId: pay.partyId || '',
+        memberName: pay.partyName,
+        plan: pay.notes || (isAr ? 'اشتراك' : isEn ? 'Membership Payment' : 'Règlement adhésion'),
+        amount: centimesToDzd(pay.amountCentimes),
+        direction: pay.direction || 'inflow',
+        paymentMethod: mappedMethod,
+        date: pay.paymentDate,
+        status,
+        reversalReason: pay.reversalReason,
+        idempotencyKey: pay.idempotencyKey,
+        branchId: pay.branchId,
+        branchName: bInfo?.name || currentBranch?.name || 'Main Branch',
       };
     });
-  }, [hasPersistedLedger, membershipUnifiedPayments, members, branchesById, currentBranch, language, isAr, isEn]);
+  }, [membershipUnifiedPayments, branchesById, currentBranch, isAr, isEn]);
 
   const financialMetrics = useMemo(() => {
     let totalCollected = 0;
     let settledCount = 0;
     let pendingCount = 0;
-    let pendingAmount = 0;
+    let reversedCount = 0;
+    const reversedPaymentIds = new Set(
+      transactions.filter((t) => t.status === 'Reversed').map((t) => t.paymentId)
+    );
     const branchCounts = new Map<string, number>();
 
     for (let i = 0; i < transactions.length; i++) {
       const tx = transactions[i];
-      totalCollected += tx.amount;
-      if (tx.status === 'Settled') settledCount++;
-      else {
+      if (tx.status === 'Reversed') {
+        reversedCount++;
+      } else if (tx.status === 'Pending') {
         pendingCount++;
-        pendingAmount += tx.amount;
+      } else {
+        if (tx.direction === 'inflow') {
+          settledCount++;
+          totalCollected += tx.amount;
+        } else if (
+          !(tx.idempotencyKey?.startsWith('refund_') && reversedPaymentIds.has(tx.idempotencyKey.slice(7)))
+        ) {
+          totalCollected -= tx.amount;
+        }
       }
       const bName = tx.branchName || currentBranch?.name || 'Main Branch';
       branchCounts.set(bName, (branchCounts.get(bName) || 0) + 1);
     }
 
     const activeSubscriptions = members.filter((m) => m.status === 'Active').length;
+    const openReceivablesCount = openReceivables.length;
+    const openReceivablesTotal = openReceivables.reduce((sum, r) => sum + r.balanceDzd, 0);
+
     return {
-      totalCollected,
+      totalCollected: Math.max(0, totalCollected),
       settledCount,
       pendingCount,
-      pendingAmount,
+      reversedCount,
+      openReceivablesCount,
+      openReceivablesTotal,
       activeSubscriptions,
       branchOptionsWithCounts: Array.from(branchCounts.entries()).map(([name, count]) => ({
         value: name,
@@ -245,7 +325,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         count,
       })),
     };
-  }, [transactions, members, currentBranch]);
+  }, [transactions, members, currentBranch, openReceivables]);
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -264,6 +344,21 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       return true;
     });
   }, [transactions, statusFilter, methodFilter, branchFilter, searchQuery]);
+
+  const filteredReceivables = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return openReceivables.filter((r) => {
+      if (branchFilter !== 'All' && r.branchName !== branchFilter) return false;
+      if (q) {
+        return (
+          r.memberName.toLowerCase().includes(q) ||
+          r.plan.toLowerCase().includes(q) ||
+          r.branchName.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [openReceivables, branchFilter, searchQuery]);
 
   const sortedTransactions = useMemo(() => {
     const sign = sortDir === 'asc' ? 1 : -1;
@@ -288,22 +383,50 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     setIsFilterModalOpen(false);
   }, []);
 
+  const getMethodLabel = useCallback(
+    (method: MembershipTransaction['paymentMethod']) =>
+      method === 'BaridiMob'
+        ? 'BaridiMob'
+        : method === 'Card'
+        ? 'CIB / Dahabia'
+        : method === 'Transfer'
+        ? isAr ? 'تحويل بنكي' : isEn ? 'Bank Transfer' : 'Virement'
+        : isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces',
+    [isAr, isEn]
+  );
+
+  const getStatusLabel = useCallback(
+    (status: MembershipTransaction['status']) =>
+      status === 'Settled'
+        ? isAr ? 'مسدد' : isEn ? 'Settled' : 'Encaissé'
+        : status === 'Reversed'
+        ? isAr ? 'ملغى / مسترجع' : isEn ? 'Voided / Refunded' : 'Annulé / Remboursé'
+        : isAr ? 'معلق' : isEn ? 'Pending' : 'En attente',
+    [isAr, isEn]
+  );
+
+  const openTxReceipt = useCallback(
+    (tx: MembershipTransaction) => {
+      const linkedPay = membershipUnifiedPayments.find((p) => p.id === tx.paymentId);
+      const linkedDocId = linkedPay?.allocations?.[0]?.documentId;
+      const linkedDoc = linkedDocId ? unifiedDocuments.find((d) => d.id === linkedDocId) : null;
+      if (linkedDoc) {
+        setPrintUnifiedDoc(linkedDoc);
+        return;
+      }
+      setPrintReceiptTx(tx);
+    },
+    [membershipUnifiedPayments, unifiedDocuments]
+  );
+
   const getRowMeta = useCallback(
     (tx: MembershipTransaction): Partial<KineticRowData> => ({
-      subline: `${tx.id} · ${tx.date} · ${estimatedBadgeLabel}`,
+      subline: `${tx.id} · ${tx.date} · ${getMethodLabel(tx.paymentMethod)}`,
       categoryLabel: tx.plan,
-      statusLabel:
-        tx.status === 'Settled'
-          ? isAr ? 'مسدد' : isEn ? 'Settled' : 'Encaissé'
-          : isAr ? 'متبقي' : isEn ? 'Pending' : 'En attente',
-      statusVariant: tx.status === 'Settled' ? 'active' : 'warning',
-      metricPrimary: formatMoney(tx.amount),
-      metricSecondary:
-        tx.paymentMethod === 'BaridiMob'
-          ? 'BaridiMob'
-          : tx.paymentMethod === 'Card'
-          ? 'CIB / Dahabia'
-          : isAr ? 'نقداً' : 'Espèces',
+      statusLabel: getStatusLabel(tx.status),
+      statusVariant: tx.status === 'Settled' ? 'active' : tx.status === 'Reversed' ? 'blocked' : 'warning',
+      metricPrimary: `${tx.direction === 'outflow' ? '-' : ''}${formatMoney(tx.amount, businessCurrency)}`,
+      metricSecondary: getMethodLabel(tx.paymentMethod),
       detailCol1: {
         heading: isAr ? 'المشترك والإيصال' : isEn ? 'Member & Receipt' : 'Adhérent & Reçu',
         primaryText: tx.id,
@@ -312,31 +435,28 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       },
       detailCol2: {
         heading: isAr ? 'الاشتراك والمبلغ' : isEn ? 'Plan & Settlement' : 'Formule & Règlement',
-        primaryText: formatMoney(tx.amount),
+        primaryText: `${tx.direction === 'outflow' ? '-' : ''}${formatMoney(tx.amount, businessCurrency)}`,
         secondaryText: tx.plan,
         tertiaryText:
-          tx.status === 'Settled'
-            ? isAr ? 'تم التحصيل بالكامل' : isEn ? 'Fully settled' : 'Encaissé intégralement'
-            : isAr ? 'في انتظار التحصيل' : isEn ? 'Balance due' : 'Solde en attente',
+          tx.status === 'Reversed'
+            ? tx.reversalReason || getStatusLabel('Reversed')
+            : tx.status === 'Settled'
+            ? isAr ? 'تم التحصيل بالكامل' : isEn ? 'Posted to ledger' : 'Comptabilisé'
+            : isAr ? 'في انتظار التحصيل' : isEn ? 'Pending clearance' : 'En attente',
       },
       detailCol3: {
         heading: isAr ? 'قناة الدفع والتاريخ' : isEn ? 'Channel & Audit' : 'Canal & Traçabilité',
-        primaryText:
-          tx.paymentMethod === 'BaridiMob'
-            ? 'BaridiMob E-Pay'
-            : tx.paymentMethod === 'Card'
-            ? 'CIB / Edahabia'
-            : isAr ? 'دفع نقدي' : isEn ? 'Cash Desk' : 'Caisse Espèces',
+        primaryText: getMethodLabel(tx.paymentMethod),
         secondaryText: `${isAr ? 'تاريخ العملية' : isEn ? 'Recorded' : 'Enregistré le'} ${tx.date}`,
       },
     }),
-    [isAr, isEn, currentBranch]
+    [isAr, isEn, currentBranch, businessCurrency, getMethodLabel, getStatusLabel]
   );
 
   const handleSettleTx = useCallback(
     (tx: MembershipTransaction) => {
       setPaymentTarget({
-        partyId: tx.memberId,
+        partyId: tx.memberId || undefined,
         partyName: tx.memberName,
         amountDzd: tx.amount,
       });
@@ -344,6 +464,12 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     },
     []
   );
+
+  const handleOpenVoidRefund = useCallback((tx: MembershipTransaction, mode: 'refund' | 'void') => {
+    setVoidRefundTarget(tx);
+    setVoidRefundMode(mode);
+    setVoidRefundReason('');
+  }, []);
 
   const getFanActions = useCallback(
     (tx: MembershipTransaction): KineticRowFanAction[] => [
@@ -357,11 +483,22 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
             },
           ]
         : []),
+      ...(!isReadOnlyAuditor && tx.status === 'Settled' && tx.direction === 'inflow'
+        ? [
+            {
+              id: 'refund',
+              label: isAr ? 'استرجاع / إلغاء' : isEn ? 'Refund / Void' : 'Rembourser / Annuler',
+              icon: <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => handleOpenVoidRefund(tx, 'refund'),
+            },
+          ]
+        : []),
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => window.print(),
+        onClick: () => openTxReceipt(tx),
       },
       {
         id: 'open',
@@ -373,7 +510,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         },
       },
     ],
-    [handleSettleTx, isAr, isEn, isReadOnlyAuditor]
+    [handleSettleTx, handleOpenVoidRefund, openTxReceipt, isAr, isEn, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -394,44 +531,65 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
             },
           ]
         : []),
+      ...(!isReadOnlyAuditor && tx.status === 'Settled' && tx.direction === 'inflow'
+        ? [
+            {
+              id: 'refund',
+              label: isAr ? 'استرجاع' : isEn ? 'Refund' : 'Rembourser',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => handleOpenVoidRefund(tx, 'refund'),
+            },
+          ]
+        : []),
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => window.print(),
+        onClick: () => openTxReceipt(tx),
       },
     ],
-    [handleSettleTx, isAr, isEn, isReadOnlyAuditor]
+    [handleSettleTx, handleOpenVoidRefund, openTxReceipt, isAr, isEn, isReadOnlyAuditor]
   );
 
-  const handleBulkSettle = useCallback(
+  const handleBulkSettleReceivables = useCallback(
     (ids: Set<string>) => {
-      const pendingTargets = transactions.filter((tx) => ids.has(tx.id) && tx.status === 'Pending');
-      if (pendingTargets.length === 0) {
-        setSelectedTxIds(new Set());
+      if (isReadOnlyAuditor) return;
+      const targets = openReceivables.filter((r) => ids.has(r.id) && r.balanceDzd > 0);
+      if (targets.length === 0) {
+        setSelectedReceivableIds(new Set());
         return;
       }
       runUndoBatch(
         {
           vertical: 'membership_session',
           operationType: 'bulk',
-          affectedCount: pendingTargets.length,
+          affectedCount: targets.length,
           toastType: 'success',
           summary: pickLocalizedText(language, {
-            en: `Settled ${pendingTargets.length} member balance(s)`,
-            fr: `Encaissement groupé (${pendingTargets.length} règlements)`,
-            ar: `تسوية جماعية (${pendingTargets.length} معاملات)`,
+            en: `Settled ${targets.length} member balance(s)`,
+            fr: `Encaissement groupé (${targets.length} soldes adhérents)`,
+            ar: `تسوية جماعية (${targets.length} أرصدة أعضاء)`,
           }),
         },
         () => {
-          pendingTargets.forEach((tx) => {
-            updateMember?.(tx.memberId, { balance: 0 } as any);
+          targets.forEach((r) => {
+            recordUnifiedPayment?.({
+              sourceVertical: 'membership_session',
+              partyId: r.partyIdForPayment,
+              partyName: r.memberName,
+              method: 'cash',
+              direction: 'inflow',
+              amountDzd: r.balanceDzd,
+              allocations: r.primaryDocId ? [{ documentId: r.primaryDocId, requestedDzd: r.balanceDzd }] : undefined,
+              notes: `Règlement solde · ${r.plan}`,
+              idempotencyKey: `bulk_settle_${r.id}_${Date.now()}`,
+            });
           });
         }
       );
-      setSelectedTxIds(new Set());
+      setSelectedReceivableIds(new Set());
     },
-    [transactions, updateMember, language]
+    [isReadOnlyAuditor, openReceivables, recordUnifiedPayment, language]
   );
 
   const hasActiveAdvancedFilters = methodFilter !== 'All' || branchFilter !== 'All';
@@ -447,7 +605,6 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       isAr ? 'التاريخ' : isEn ? 'Date' : 'Date',
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
       isAr ? 'المبلغ' : isEn ? 'Amount' : 'Montant',
-      isAr ? 'مصدر الدفتر' : isEn ? 'Ledger Source' : 'Source Comptable',
     ];
     const rows = sortedTransactions.map((tx) => [
       tx.id,
@@ -457,8 +614,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       tx.status,
       tx.date,
       tx.branchName || currentBranch?.name || 'Main',
-      tx.amount,
-      estimatedCsvNote,
+      tx.direction === 'outflow' ? -tx.amount : tx.amount,
     ]);
     downloadCsvSafe(
       `atrium-membership-finance-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -470,7 +626,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       title: isAr ? 'تصدير السجل' : isEn ? 'Ledger Exported' : 'Journal exporté',
       message: `${rows.length} ${isAr ? 'عملية' : isEn ? 'transactions' : 'écritures'}`,
     });
-  }, [sortedTransactions, isAr, isEn, currentBranch, showToast, estimatedCsvNote]);
+  }, [sortedTransactions, isAr, isEn, currentBranch]);
 
   const statusOptions = useMemo(
     () => [
@@ -482,11 +638,16 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       },
       {
         value: 'Pending',
-        label: isAr ? 'متبقي' : isEn ? 'Pending' : 'En attente',
+        label: isAr ? 'معلق' : isEn ? 'Pending' : 'En attente',
         count: financialMetrics.pendingCount,
       },
+      {
+        value: 'Reversed',
+        label: isAr ? 'مسترجع' : isEn ? 'Reversed' : 'Annulé',
+        count: financialMetrics.reversedCount,
+      },
     ],
-    [isAr, isEn, transactions.length, financialMetrics.settledCount, financialMetrics.pendingCount]
+    [isAr, isEn, transactions.length, financialMetrics.settledCount, financialMetrics.pendingCount, financialMetrics.reversedCount]
   );
 
   const filterSections = useMemo<KineticFilterSection[]>(
@@ -518,6 +679,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           { value: 'Cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces' },
           { value: 'Card', label: 'CIB' },
           { value: 'BaridiMob', label: 'BaridiMob' },
+          { value: 'Transfer', label: isAr ? 'تحويل' : isEn ? 'Transfer' : 'Virement' },
         ],
       },
       {
@@ -549,12 +711,12 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     if (methodFilter !== 'All') {
       chips.push({
         key: 'method',
-        label: methodFilter === 'Cash' ? (isAr ? 'نقداً' : 'Espèces') : methodFilter,
+        label: getMethodLabel(methodFilter),
         onRemove: () => setMethodFilter('All'),
       });
     }
     return chips;
-  }, [branchFilter, methodFilter, isAr]);
+  }, [branchFilter, methodFilter, getMethodLabel]);
 
   const columns: ColumnDefinition<MembershipTransaction>[] = useMemo(
     () => [
@@ -575,16 +737,13 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
               <span className="tabular-nums t-small text-[var(--brand-text)] font-semibold block">
                 {tx.id} · {tx.date}
               </span>
-              <span className="t-cap text-amber-700 dark:text-amber-300 font-medium block">
-                {estimatedBadgeLabel}
-              </span>
             </div>
           </div>
         ),
       },
       {
         id: 'plan',
-        header: isAr ? 'الاشتراك والدفع' : isEn ? 'Plan & Method' : 'Formule & Règlement',
+        header: isAr ? 'الاشتراك والدفع' : isEn ? 'Description & Method' : 'Libellé & Règlement',
         accessorKey: 'plan',
         sortable: true,
         renderCell: (tx) => (
@@ -593,13 +752,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
               {tx.plan}
             </span>
             <span className="t-cap text-[var(--muted)]">
-              {tx.paymentMethod === 'BaridiMob'
-                ? 'BaridiMob'
-                : tx.paymentMethod === 'Card'
-                ? 'CIB / Dahabia'
-                : isAr
-                ? 'نقداً'
-                : 'Espèces'}
+              {getMethodLabel(tx.paymentMethod)}
             </span>
           </div>
         ),
@@ -614,29 +767,42 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
             className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
               tx.status === 'Settled'
                 ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                : tx.status === 'Reversed'
+                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
                 : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
             }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                tx.status === 'Settled' ? 'bg-emerald-500' : 'bg-amber-500'
+                tx.status === 'Settled'
+                  ? 'bg-emerald-500'
+                  : tx.status === 'Reversed'
+                  ? 'bg-rose-500'
+                  : 'bg-amber-500'
               }`}
             />
-            {tx.status === 'Settled'
-              ? isAr ? 'مسدد' : isEn ? 'Settled' : 'Encaissé'
-              : isAr ? 'متبقي' : isEn ? 'Pending' : 'En attente'}
+            {getStatusLabel(tx.status)}
           </span>
         ),
       },
       {
         id: 'amount',
-        header: isAr ? 'المبلغ المحصل' : isEn ? 'Amount' : 'Montant Encaissé',
+        header: isAr ? 'المبلغ المحصل' : isEn ? 'Amount' : 'Montant',
         accessorKey: 'amount',
         sortable: true,
         renderCell: (tx) => (
           <div className="tabular-nums">
-            <span className="tabular-nums t-label font-semibold text-[var(--ink)] block">
-              {formatMoney(tx.amount)}
+            <span
+              className={`tabular-nums t-label font-semibold block ${
+                tx.status === 'Reversed'
+                  ? 'line-through text-[var(--muted)]'
+                  : tx.direction === 'outflow'
+                  ? 'text-[var(--danger-fg)]'
+                  : 'text-[var(--ink)]'
+              }`}
+            >
+              {tx.direction === 'outflow' ? '-' : ''}
+              {formatMoney(tx.amount, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block">{tx.date}</span>
           </div>
@@ -654,8 +820,110 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         ),
       },
     ],
-    [isAr, isEn, currentBranch]
+    [isAr, isEn, currentBranch, businessCurrency, getMethodLabel, getStatusLabel]
   );
+
+  const receivableColumns: ColumnDefinition<MemberReceivableRow>[] = useMemo(
+    () => [
+      {
+        id: 'memberName',
+        header: isAr ? 'المشترك' : isEn ? 'Member' : 'Adhérent',
+        accessorKey: 'memberName',
+        renderCell: (r) => (
+          <div className="min-w-0">
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">{r.memberName}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">
+              {r.plan} · {r.branchName}
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: 'openDocs',
+        header: isAr ? 'الفواتير المفتوحة' : isEn ? 'Receivables' : 'Créances',
+        accessorKey: 'openDocsCount',
+        renderCell: (r) => (
+          <span className="t-small text-[var(--muted)] tabular-nums">
+            {r.openDocsCount > 0
+              ? `${r.openDocsCount} ${isAr ? 'فاتورة' : isEn ? 'invoice(s)' : 'facture(s)'}`
+              : isAr ? 'رصيد مباشر' : isEn ? 'Account Balance' : 'Solde compte'}
+          </span>
+        ),
+      },
+      {
+        id: 'balance',
+        header: isAr ? 'المبلغ المستحق' : isEn ? 'Balance Due' : 'Reste à Recouvrer',
+        accessorKey: 'balanceDzd',
+        renderCell: (r) => (
+          <span className="t-label font-semibold text-[var(--warn-fg)] tabular-nums">
+            {formatMoney(r.balanceDzd, businessCurrency)}
+          </span>
+        ),
+      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'actions',
+              header: isAr ? 'تحصيل' : isEn ? 'Action' : 'Encaissement',
+              accessorKey: 'id',
+              renderCell: (r: MemberReceivableRow) => (
+                <AtriumButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPaymentTarget({
+                      partyId: r.partyIdForPayment,
+                      partyName: r.memberName,
+                      amountDzd: r.balanceDzd,
+                      initialSelectedDocId: r.primaryDocId,
+                    });
+                    setPaymentModalOpen(true);
+                  }}
+                >
+                  <span className="whitespace-nowrap">{isAr ? 'تحصيل' : isEn ? 'Collect' : 'Encaisser'}</span>
+                </AtriumButton>
+              ),
+            } as ColumnDefinition<MemberReceivableRow>,
+          ]
+        : []),
+    ],
+    [isAr, isEn, businessCurrency, isReadOnlyAuditor]
+  );
+
+  const printReceiptPages = useMemo<PrintSheetPage[]>(() => {
+    if (!printReceiptTx) return [];
+    const methodLabel = getMethodLabel(printReceiptTx.paymentMethod);
+    const statusLabel = getStatusLabel(printReceiptTx.status);
+    return [
+      {
+        id: printReceiptTx.id,
+        title: isAr ? 'إيصال دفع' : isEn ? 'Payment Receipt' : 'Reçu de Règlement',
+        subtitle: `${currentBranch?.name || 'Club Principal'} · ${printReceiptTx.date}`,
+        badgeText: printReceiptTx.id,
+        watermarkText: printReceiptTx.status === 'Reversed' ? statusLabel.toUpperCase() : undefined,
+        sections: [
+          {
+            rows: [
+              { label: isAr ? 'المشترك' : isEn ? 'Member' : 'Adhérent', value: printReceiptTx.memberName },
+              { label: isAr ? 'التفصيل' : isEn ? 'Description' : 'Libellé', value: printReceiptTx.plan },
+              { label: isAr ? 'طريقة الدفع' : isEn ? 'Method' : 'Mode de règlement', value: methodLabel },
+              { label: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut', value: statusLabel },
+              {
+                label: isAr ? 'المبلغ' : isEn ? 'Amount' : 'Montant',
+                value: `${printReceiptTx.direction === 'outflow' ? '-' : ''}${formatMoney(printReceiptTx.amount, businessCurrency)}`,
+              },
+            ],
+          },
+        ],
+        qrValue: `ATRIUM-PAY:${printReceiptTx.id}`,
+        footerNote: printReceiptTx.reversalReason
+          ? `${isAr ? 'سبب الإلغاء' : isEn ? 'Reversal reason' : 'Motif'}: ${printReceiptTx.reversalReason}`
+          : undefined,
+      },
+    ];
+  }, [printReceiptTx, getMethodLabel, getStatusLabel, isAr, isEn, currentBranch, businessCurrency]);
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -825,45 +1093,30 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       ) : (
         <>
 
-      {!hasPersistedLedger && (
-        <div
-          data-testid="membership-finance-estimated-banner"
-          className="rounded-2xl border border-amber-500/30 bg-amber-50/90 dark:bg-amber-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)] dark:text-[var(--warn-fg)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
-            <p className="t-small text-amber-950 dark:text-amber-100">
-              <span className="font-semibold me-2">{estimatedBadgeLabel}:</span>
-              <span>{estimatedBannerText}</span>
-            </p>
-          </div>
-          <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-200 t-cap font-semibold shrink-0">
-            {estimatedBadgeLabel}
-          </span>
-        </div>
-      )}
-
       <ScreenKpiBanner
         heading={isAr ? 'ملخص الخزينة والتدفقات' : isEn ? 'Treasury Overview' : 'Trésorerie & Encaissements'}
         language={language}
         primaryCard={{
-          label: isAr ? 'الاشتراكات المسددة' : isEn ? 'Settled Subscriptions' : 'Cotisations Encaissées',
+          label: isAr ? 'الاشتراكات المسددة' : isEn ? 'Settled Payments' : 'Règlements Encaissés',
           badgeText: `↗ ${financialMetrics.activeSubscriptions} ${isAr ? 'نشط' : isEn ? 'active' : 'actifs'}`,
           count: financialMetrics.settledCount,
           tone: 'emerald',
-          isActive: statusFilter === 'Settled',
-          onToggle: () => setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled')),
+          isActive: financeSubView === 'ledger' && statusFilter === 'Settled',
+          onToggle: () => {
+            setFinanceSubView('ledger');
+            setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled'));
+          },
         }}
         secondaryCard={{
-          label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Pending Balances' : 'Restes à Recouvrer',
-          badgeText: isAr ? 'قيد الانتظار' : isEn ? 'pending' : 'en attente',
-          count: financialMetrics.pendingCount,
+          label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Open Receivables' : 'Restes à Recouvrer',
+          badgeText: formatMoney(financialMetrics.openReceivablesTotal, businessCurrency),
+          count: financialMetrics.openReceivablesCount,
           tone: 'terracotta',
-          isActive: statusFilter === 'Pending',
-          onToggle: () => setStatusFilter((p) => (p === 'Pending' ? 'All' : 'Pending')),
+          isActive: financeSubView === 'receivables',
+          onToggle: () => setFinanceSubView((v) => (v === 'receivables' ? 'ledger' : 'receivables')),
         }}
         darkCard={{
-          label: isAr ? 'إجمالي التحصيلات' : isEn ? 'Total Gym Revenue' : 'Chiffre d’Affaires Salle',
+          label: isAr ? 'إجمالي التحصيلات' : isEn ? 'Net Ledger Revenue' : 'Chiffre d’Affaires Net',
           badgePrefix: '',
           badgeCount: financialMetrics.activeSubscriptions,
           badgeSuffix: isAr ? 'اشتراك' : isEn ? 'active' : 'abonnés',
@@ -871,11 +1124,81 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           valueCount: financialMetrics.totalCollected,
           formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Club Principal'} · ${
-            isAr ? 'صندوق مفتوح' : isEn ? 'Register Open' : 'Caisse Ouverte'
+            isAr ? 'دفتر موحد' : isEn ? 'Unified Ledger' : 'Journal unifié'
           }`,
         }}
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BeadTabs
+          value={financeSubView}
+          onValueChange={(v) => setFinanceSubView(v as 'ledger' | 'receivables')}
+          aria-label={isAr ? 'عرض الدفتر أو المستحقات' : isEn ? 'Ledger or Receivables' : 'Journal ou Créances'}
+          options={[
+            {
+              value: 'ledger',
+              label: isAr ? 'سجل المدفوعات' : isEn ? 'Unified Payments' : 'Journal des règlements',
+              count: transactions.length,
+              icon: <Receipt size={15} strokeWidth={2} aria-hidden="true" />,
+            },
+            {
+              value: 'receivables',
+              label: isAr ? 'المستحقات المفتوحة' : isEn ? 'Open Receivables' : 'Soldes à recouvrer',
+              count: openReceivables.length,
+              icon: <Wallet size={15} strokeWidth={2} aria-hidden="true" />,
+            },
+          ]}
+        />
+      </div>
+
+      {financeSubView === 'receivables' ? (
+        <ScreenPod>
+          <ScreenCollectionToolbar
+            title={isAr ? 'أرصدة الأعضاء المستحقة' : isEn ? 'Open Member Balances' : 'Soldes & Créances Adhérents'}
+            liveRegionText={`${filteredReceivables.length} ${isAr ? 'حساب' : isEn ? 'accounts' : 'comptes'}`}
+            language={language}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={
+              isAr
+                ? 'بحث بالاسم أو الباقة...'
+                : isEn
+                ? 'Search member or plan...'
+                : 'Rechercher adhérent ou formule...'
+            }
+            viewMode="list"
+            onViewModeChange={() => {}}
+            showViewToggle={false}
+          />
+          <UniversalDataCollection<MemberReceivableRow>
+            data={filteredReceivables}
+            columns={receivableColumns}
+            keyExtractor={(r) => r.id}
+            viewMode="list"
+            hideToolbar
+            selectedIds={selectedReceivableIds}
+            onSelectionChange={setSelectedReceivableIds}
+            bulkSecondaryAction={
+              !isReadOnlyAuditor
+                ? {
+                    label: isAr ? 'تحصيل المحدد' : isEn ? 'Settle Selected' : 'Encaisser sélection',
+                    icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: handleBulkSettleReceivables,
+                    variant: 'primary',
+                  }
+                : undefined
+            }
+            emptyTitle={isAr ? 'لا توجد مستحقات معلقة' : isEn ? 'No open member balances' : 'Aucune créance en cours'}
+            emptyDescription={
+              isAr
+                ? 'جميع أرصدة المشتركين مسددة بالكامل.'
+                : isEn
+                ? 'All member balances are currently settled.'
+                : 'Tous les soldes adhérents sont à jour.'
+            }
+          />
+        </ScreenPod>
+      ) : (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={isAr ? 'سجل المدفوعات' : isEn ? 'Transactions Ledger' : 'Journal des règlements'}
@@ -918,10 +1241,10 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         <UniversalDataCollection<MembershipTransaction>
           data={sortedTransactions}
           columns={columns}
-          keyExtractor={(tx) => tx.id}
+          keyExtractor={(tx) => tx.paymentId}
           viewMode={displayViewMode}
           hideToolbar
-          openItemId={selectedTx?.id ?? null}
+          openItemId={selectedTx?.paymentId ?? null}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
           isOffline={networkMode === 'offline'}
           isTimedOut={isSyncTimeout}
@@ -931,7 +1254,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           onSelectionChange={setSelectedTxIds}
           pinnedIds={pinnedTxIds}
           onPinToggle={(id: any) => {
-            const key = typeof id === 'string' ? id : id?.id;
+            const key = typeof id === 'string' ? id : id?.paymentId || id?.id;
             setPinnedTxIds((prev) => {
               const next = new Set(prev);
               if (next.has(key)) next.delete(key);
@@ -956,29 +1279,38 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          bulkSecondaryAction={
-            !isReadOnlyAuditor
-              ? {
-                  label: isAr ? 'تحصيل المحدد' : isEn ? 'Settle Selected' : 'Encaisser sélection',
-                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: handleBulkSettle,
-                  variant: 'primary',
-                }
-              : undefined
-          }
-          emptyTitle={isAr ? 'لا توجد معاملات' : isEn ? 'No transactions found' : 'Aucun règlement trouvé'}
+          emptyTitle={isAr ? 'لا توجد معاملات مسجلة' : isEn ? 'No transactions recorded yet' : 'Aucun règlement enregistré'}
           emptyDescription={
             isAr
-              ? 'جرب تغيير مرشحات البحث أو الفرع'
+              ? 'ستظهر هنا الاشتراكات المحصلة والدفعات وتذاكر اليوم.'
               : isEn
-              ? 'Try adjusting search or branch filters.'
-              : 'Ajustez vos critères de recherche ou filtres.'
+              ? 'Collected subscriptions, day passes, and balance settlements appear here.'
+              : 'Les cotisations encaissées, entrées jour et règlements apparaissent ici.'
+          }
+          primaryActionLabel={
+            !isReadOnlyAuditor && isPhase2_5Enabled()
+              ? isAr ? 'تحصيل دفعة' : isEn ? 'Collect Payment' : 'Encaisser'
+              : undefined
+          }
+          onAddFirstItem={
+            !isReadOnlyAuditor && isPhase2_5Enabled()
+              ? () => {
+                  const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
+                  setPaymentTarget({
+                    partyId: pending?.crmPartyId || pending?.id,
+                    partyName: pending?.fullName || '',
+                    amountDzd: Number(pending?.balance ?? 0),
+                  });
+                  setPaymentModalOpen(true);
+                }
+              : undefined
           }
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
         />
         </TabTransitionPanel>
       </ScreenPod>
+      )}
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
@@ -996,21 +1328,19 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         isOpen={selectedTx !== null}
         item={selectedTx}
         allItems={sortedTransactions}
-        keyExtractor={(tx) => tx.id}
+        keyExtractor={(tx) => tx.paymentId}
         openerElement={drawerOpenerEl}
         language={language}
         title={selectedTx?.memberName || ''}
         subtitle={selectedTx ? `${selectedTx.id} · ${selectedTx.date}` : undefined}
         avatarText={selectedTx ? selectedTx.memberName.slice(0, 2).toUpperCase() : undefined}
         branchName={selectedTx?.branchName}
-        statusLabel={
-          selectedTx?.status === 'Settled'
-            ? isAr ? 'مسدد' : isEn ? 'Settled' : 'Encaissé'
-            : isAr ? 'متبقي' : isEn ? 'Pending' : 'En attente'
-        }
+        statusLabel={selectedTx ? getStatusLabel(selectedTx.status) : undefined}
         statusClassName={
           selectedTx?.status === 'Settled'
             ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : selectedTx?.status === 'Reversed'
+            ? 'bg-rose-100/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
             : 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
         }
         tabs={[
@@ -1022,12 +1352,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         onSelectItem={(tx) => setSelectedTx(tx)}
         holdToDelete={false}
         renderBody={(tx, activeTab) => {
-          const methodLabel =
-            tx.paymentMethod === 'BaridiMob'
-              ? 'BaridiMob'
-              : tx.paymentMethod === 'Card'
-              ? 'CIB / Edahabia'
-              : isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces';
+          const methodLabel = getMethodLabel(tx.paymentMethod);
 
           if (activeTab === 'receipt') {
             return (
@@ -1041,7 +1366,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                       onCopied={(v) => showToast?.({ type: 'success', title: isAr ? 'تم النسخ' : 'Copié', message: v })}
                     />
                     <InspectorKeyValue
-                      label={isAr ? 'الاشتراك' : isEn ? 'Plan' : 'Formule'}
+                      label={isAr ? 'التفصيل' : isEn ? 'Description' : 'Libellé'}
                       value={tx.plan}
                       mono={false}
                     />
@@ -1059,8 +1384,8 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'ملخص الدفع' : isEn ? 'Settlement Summary' : 'Montant réglé'}>
                   <InspectorBigStat
-                    value={formatMoney(tx.amount, businessCurrency)}
-                    tone={tx.status === 'Settled' ? 'ok' : 'accent'}
+                    value={`${tx.direction === 'outflow' ? '-' : ''}${formatMoney(tx.amount, businessCurrency)}`}
+                    tone={tx.status === 'Settled' ? 'ok' : tx.status === 'Reversed' ? 'danger' : 'accent'}
                     caption={`${tx.branchName || ''} · ${methodLabel}`}
                   />
                 </InspectorSection>
@@ -1073,18 +1398,29 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
               <InspectorSection index={0} title={isAr ? 'حركات الحساب' : isEn ? 'Ledger Trail' : 'Journal des écritures'}>
                 <InspectorCard>
                   <InspectorListItem
-                    title={tx.status === 'Settled' ? (isAr ? 'تأكيد التحصيل' : 'Encaissement validé') : (isAr ? 'إصدار المستحق' : 'Échéance émise')}
+                    title={
+                      tx.status === 'Reversed'
+                        ? (isAr ? 'عملية ملغاة / مسترجعة' : isEn ? 'Voided / Refunded' : 'Écriture annulée / remboursée')
+                        : tx.status === 'Settled'
+                        ? (isAr ? 'تأكيد التحصيل' : isEn ? 'Posted to ledger' : 'Encaissement validé')
+                        : (isAr ? 'قيد الانتظار' : isEn ? 'Pending clearance' : 'En attente de compensation')
+                    }
                     subtitle={`${tx.date} · ${methodLabel}`}
                     metaRight={formatMoney(tx.amount, businessCurrency)}
                     badge={{
-                      label: tx.status === 'Settled' ? (isAr ? 'مسدد' : 'Encaissé') : (isAr ? 'معلق' : 'En attente'),
-                      tone: tx.status === 'Settled' ? 'ok' : 'warn',
+                      label: getStatusLabel(tx.status),
+                      tone: tx.status === 'Settled' ? 'ok' : tx.status === 'Reversed' ? 'danger' : 'warn',
                     }}
                   />
                   <InspectorListItem
                     title={tx.plan}
-                    subtitle={tx.branchName || currentBranch?.name || 'Club Principal'}
-                    badge={{ label: estimatedBadgeLabel, tone: 'warn' }}
+                    subtitle={tx.reversalReason || tx.branchName || currentBranch?.name || 'Club Principal'}
+                    badge={{
+                      label: tx.direction === 'outflow'
+                        ? (isAr ? 'صرف' : isEn ? 'Outflow' : 'Sortie')
+                        : (isAr ? 'قبض' : isEn ? 'Inflow' : 'Entrée'),
+                      tone: tx.direction === 'outflow' ? 'warn' : 'ok',
+                    }}
                     isLast
                   />
                 </InspectorCard>
@@ -1116,15 +1452,19 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                             label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer reçu',
                             icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
-                            onClick: () => window.print(),
+                            onClick: () => openTxReceipt(tx),
                           },
                         ]),
-                    {
-                      id: 'print',
-                      label: isAr ? 'نسخة PDF' : isEn ? 'Print Copy' : 'Reçu thermique',
-                      icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => window.print(),
-                    },
+                    ...(!isReadOnlyAuditor && tx.status === 'Settled' && tx.direction === 'inflow'
+                      ? [
+                          {
+                            id: 'refund',
+                            label: isAr ? 'استرجاع / إلغاء' : isEn ? 'Refund / Void' : 'Rembourser',
+                            icon: <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenVoidRefund(tx, 'refund'),
+                          },
+                        ]
+                      : []),
                     ...(!isReadOnlyAuditor
                       ? [
                           {
@@ -1146,8 +1486,8 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
 
               <InspectorSection index={1}>
                 <InspectorBigStat
-                  value={formatMoney(tx.amount, businessCurrency)}
-                  tone={tx.status === 'Settled' ? 'ok' : 'accent'}
+                  value={`${tx.direction === 'outflow' ? '-' : ''}${formatMoney(tx.amount, businessCurrency)}`}
+                  tone={tx.status === 'Settled' ? 'ok' : tx.status === 'Reversed' ? 'danger' : 'accent'}
                   caption={`${methodLabel} · ${tx.date}`}
                   action={
                     !isReadOnlyAuditor && tx.status === 'Pending'
@@ -1166,7 +1506,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
               <InspectorSection index={2} title={isAr ? 'بيانات الاشتراك' : isEn ? 'Subscription Info' : 'Détails & Branche'}>
                 <InspectorCard>
                   <InspectorKeyValue
-                    label={isAr ? 'الاشتراك' : isEn ? 'Plan' : 'Formule'}
+                    label={isAr ? 'التفصيل' : isEn ? 'Description' : 'Libellé'}
                     value={tx.plan}
                     mono={false}
                   />
@@ -1183,10 +1523,10 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                     mono={false}
                   />
                   <InspectorKeyValue
-                    label={isAr ? 'حالة الدفتر' : isEn ? 'Ledger Status' : 'État comptable'}
+                    label={isAr ? 'الحالة' : isEn ? 'Status' : 'Statut'}
                     icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
-                    value={estimatedBadgeLabel}
-                    tone="warn"
+                    value={getStatusLabel(tx.status)}
+                    tone={tx.status === 'Settled' ? 'ok' : tx.status === 'Reversed' ? 'danger' : 'warn'}
                     mono={false}
                     isLast
                   />
@@ -1196,7 +1536,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           );
         }}
       />
-      {isPhase2_5Enabled() && hasPersistedLedger && (
+      {isPhase2_5Enabled() && membershipUnifiedPayments.length > 0 && (
         <UnifiedPaymentsLedgerPanel payments={membershipUnifiedPayments} />
       )}
         </>
@@ -1214,6 +1554,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                 partyId={paymentTarget?.partyId}
                 partyName={paymentTarget?.partyName || 'Adhérent'}
                 defaultAmountDzd={paymentTarget?.amountDzd || 0}
+                initialSelectedDocId={paymentTarget?.initialSelectedDocId}
                 onRecorded={(payment) => {
                   showToast?.({
                     type: 'success',
@@ -1244,6 +1585,120 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           />
         </>
       )}
+
+      <PrintSheetModal
+        isOpen={Boolean(printReceiptTx)}
+        onClose={() => setPrintReceiptTx(null)}
+        language={language}
+        format="80mm"
+        docTypeKey="payment_receipt"
+        title={isAr ? 'إيصال دفع' : isEn ? 'Payment Receipt' : 'Reçu de Règlement'}
+        subtitle={printReceiptTx ? `${printReceiptTx.id} · ${printReceiptTx.memberName}` : undefined}
+        pages={printReceiptPages}
+      />
+
+      <KineticModalShell
+        isOpen={!isReadOnlyAuditor && Boolean(voidRefundTarget)}
+        onClose={() => setVoidRefundTarget(null)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-[70]"
+        role="alertdialog"
+        scrimClassName="bg-black/50"
+      >
+        {voidRefundTarget && (
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            data-sq="panel"
+            data-sq-border="solid"
+            className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] flex flex-col overflow-hidden"
+          >
+            <div className="shrink-0 flex items-center gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
+              <div
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
+              >
+                <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="t-card font-semibold text-[var(--ink)]">
+                  {isAr ? 'استرجاع أو إلغاء الدفعة' : isEn ? 'Refund or Void Payment' : 'Rembourser ou Annuler'}
+                </h3>
+                <p className="t-cap text-[var(--muted)] truncate">
+                  {voidRefundTarget.id} · {voidRefundTarget.memberName} · {formatMoney(voidRefundTarget.amount, businessCurrency)}
+                </p>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-3.5 bg-amber-50 dark:bg-amber-950/40 [--sq-stroke:#FDE68A] dark:[--sq-stroke:#92400E] t-cap text-amber-800 dark:text-amber-200 flex items-start gap-2"
+              >
+                <AlertCircle size={18} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
+                <span>
+                  {voidRefundMode === 'refund'
+                    ? (isAr
+                        ? 'سيتم عكس القيد المحاسبي وإصدار حركة استرجاع صادرة.'
+                        : isEn
+                        ? 'This reverses the accounting entry and records an outflow refund payment.'
+                        : "Ceci contre-passe l'écriture SCF et génère un décaissement de remboursement.")
+                    : (isAr
+                        ? 'سيتم إلغاء الدفعة وإعادة المبلغ إلى رصيد العضو.'
+                        : isEn
+                        ? 'Voiding cancels the payment, reverses SCF posting, and restores member balance due.'
+                        : "L'annulation contre-passe l'écriture et rétablit le solde dû de l'adhérent.")}
+                </span>
+              </div>
+              <LabelSelect
+                field="VoidRefundMode"
+                label={isAr ? 'الإجراء' : isEn ? 'Action' : 'Type d’opération'}
+                value={voidRefundMode}
+                onChange={(val) => setVoidRefundMode(val === 'void' ? 'void' : 'refund')}
+                options={[
+                  { value: 'refund', label: isAr ? 'استرجاع مالي (Remboursement)' : isEn ? 'Refund (Cash/Card Outflow)' : 'Remboursement client' },
+                  { value: 'void', label: isAr ? 'إلغاء خطأ الإدخال (Annulation)' : isEn ? 'Void (Restore Balance Due)' : 'Annulation (Rétablir solde)' },
+                ]}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field="VoidRefundReason"
+                label={isAr ? 'السبب *' : isEn ? 'Reason *' : 'Motif *'}
+                value={voidRefundReason}
+                onChange={(val) => setVoidRefundReason(val)}
+                placeholder={isAr ? 'سبب الاسترجاع أو الإلغاء...' : isEn ? 'Enter reason...' : 'Motif de régularisation...'}
+                width="100%"
+              />
+            </div>
+            <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <AtriumButton type="button" variant="ghost" onClick={() => setVoidRefundTarget(null)}>
+                <span>{t('action_cancel', language)}</span>
+              </AtriumButton>
+              <AtriumButton
+                type="button"
+                variant="danger"
+                onClick={() => {
+                  if (!voidRefundTarget) return;
+                  voidOrRefundUnifiedPayment?.(voidRefundTarget.paymentId, {
+                    mode: voidRefundMode,
+                    reason: voidRefundReason.trim() || undefined,
+                  });
+                  setVoidRefundTarget(null);
+                  setSelectedTx(null);
+                }}
+              >
+                <span>
+                  {voidRefundMode === 'refund'
+                    ? (isAr ? 'تأكيد الاسترجاع' : isEn ? 'Confirm Refund' : 'Confirmer remboursement')
+                    : (isAr ? 'تأكيد الإلغاء' : isEn ? 'Confirm Void' : 'Confirmer annulation')}
+                </span>
+              </AtriumButton>
+            </div>
+          </div>
+        )}
+      </KineticModalShell>
     </div>
   );
 });

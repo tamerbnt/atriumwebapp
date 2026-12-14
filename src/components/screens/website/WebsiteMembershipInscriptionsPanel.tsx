@@ -10,6 +10,7 @@ import {
   Mail,
   Eye,
   Pin,
+  Edit,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -27,7 +28,9 @@ import { Avatar } from '../../ui/Avatar';
 import { Modal } from '../../ui/Modal';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LeadModal } from '../../modals/LeadModal';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
   ScreenPod,
@@ -100,6 +103,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
     convertLeadToMember,
     retryCloudSync,
   } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -110,11 +114,14 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isLocalLeadModalOpen, setIsLocalLeadModalOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState<RegistrationLead | null>(null);
 
   const [selectedLead, setSelectedLead] = useState<RegistrationLead | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [conversionLead, setConversionLead] = useState<RegistrationLead | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [convBillingMode, setConvBillingMode] = useState<'paid' | 'unpaid'>('paid');
+  const [convPaymentMethod, setConvPaymentMethod] = useState<'cash' | 'cib' | 'baridimob' | 'bank_transfer'>('cash');
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(() => new Set());
   const [pinnedLeadIds, setPinnedLeadIds] = useState<Set<string>>(() => new Set());
   const [leadSortBy, setLeadSortBy] = useState('date');
@@ -124,12 +131,20 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
   const handleTriggerAddLead = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     if (onAddLead) {
       onAddLead();
     } else {
+      setEditingLead(null);
       setIsLocalLeadModalOpen(true);
     }
-  }, [onAddLead]);
+  }, [onAddLead, isReadOnlyAuditor]);
+
+  const handleOpenEditLead = useCallback((lead: RegistrationLead) => {
+    if (isReadOnlyAuditor) return;
+    setEditingLead(lead);
+    setIsLocalLeadModalOpen(true);
+  }, [isReadOnlyAuditor]);
 
   const branchOptionsWithCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -211,22 +226,49 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   }, []);
 
   const handleStartConversion = useCallback((lead: RegistrationLead) => {
+    if (isReadOnlyAuditor) return;
     setConversionLead(lead);
     setSelectedPlanId(lead.preferredPlanId || plans[0]?.id || 'plan_a1');
-  }, [plans]);
+    setConvBillingMode('paid');
+    setConvPaymentMethod('cash');
+  }, [plans, isReadOnlyAuditor]);
+
+  const selectedConversionPlan = useMemo(
+    () => plans.find((p) => p.id === selectedPlanId) || plans[0],
+    [plans, selectedPlanId]
+  );
+  const selectedConversionPriceDzd = useMemo(() => {
+    if (!selectedConversionPlan) return 0;
+    const raw = (selectedConversionPlan as any).price;
+    return Math.max(0, Number(typeof raw === 'number' ? raw : raw?.amount ?? 0));
+  }, [selectedConversionPlan]);
 
   const handleConfirmConversion = useCallback(() => {
-    if (!conversionLead) return;
-    const plan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+    if (!conversionLead || isReadOnlyAuditor) return;
+    const plan = selectedConversionPlan;
     convertLeadToMember(
       conversionLead.id,
       plan ? plan.id : 'standard_pkg',
       plan ? plan.name : 'Standard Package',
-      plan?.durationDays ?? 0
+      plan?.durationDays ?? 30,
+      {
+        billingMode: convBillingMode,
+        paymentMethod: convPaymentMethod,
+        amountDzd: selectedConversionPriceDzd,
+      }
     );
     setConversionLead(null);
     if (selectedLead?.id === conversionLead.id) setSelectedLead(null);
-  }, [conversionLead, plans, selectedPlanId, convertLeadToMember, selectedLead]);
+  }, [
+    conversionLead,
+    isReadOnlyAuditor,
+    selectedConversionPlan,
+    convertLeadToMember,
+    convBillingMode,
+    convPaymentMethod,
+    selectedConversionPriceDzd,
+    selectedLead,
+  ]);
 
   const handleBatchApprove = useCallback(() => {
     const targetIds = Array.from(selectedLeadIds);
@@ -542,39 +584,60 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   );
 
   const getFanActions = useCallback(
-    (lead: RegistrationLead): KineticRowFanAction[] => [
-      ...(lead.status === 'Pending'
-        ? [
-            {
-              id: 'convert',
-              label: language === 'ar' ? 'اعتماد' : language === 'fr' ? 'Valider & Inscrire' : 'Convert',
-              icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-              onClick: () => handleStartConversion(lead),
+    (lead: RegistrationLead): KineticRowFanAction[] => {
+      if (isReadOnlyAuditor) {
+        return [
+          {
+            id: 'view',
+            label: language === 'ar' ? 'عرض' : language === 'fr' ? 'Fiche' : 'View',
+            icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+            onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+              setDrawerOpenerEl(e.currentTarget);
+              setSelectedLead(lead);
             },
-          ]
-        : [
-            {
-              id: 'view',
-              label: language === 'ar' ? 'عرض' : language === 'fr' ? 'Fiche' : 'View',
-              icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
-              onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
-                setDrawerOpenerEl(e.currentTarget);
-                setSelectedLead(lead);
+          },
+        ];
+      }
+      return [
+        ...(lead.status === 'Pending'
+          ? [
+              {
+                id: 'convert',
+                label: language === 'ar' ? 'اعتماد' : language === 'fr' ? 'Valider & Inscrire' : 'Convert',
+                icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => handleStartConversion(lead),
               },
-            },
-          ]),
-      {
-        id: 'del',
-        label: language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete',
-        icon: <X size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => {
-          if (deleteLead) deleteLead(lead.id);
-          else updateLeadStatus(lead.id, 'Declined');
+            ]
+          : [
+              {
+                id: 'view',
+                label: language === 'ar' ? 'عرض' : language === 'fr' ? 'Fiche' : 'View',
+                icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+                  setDrawerOpenerEl(e.currentTarget);
+                  setSelectedLead(lead);
+                },
+              },
+            ]),
+        {
+          id: 'edit',
+          label: language === 'ar' ? 'تعديل' : language === 'fr' ? 'Modifier' : 'Edit',
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => handleOpenEditLead(lead),
         },
-      },
-    ],
-    [language, handleStartConversion, deleteLead, updateLeadStatus]
+        {
+          id: 'del',
+          label: language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete',
+          icon: <X size={20} strokeWidth={1.8} aria-hidden="true" />,
+          isDanger: true,
+          onClick: () => {
+            if (deleteLead) deleteLead(lead.id);
+            else updateLeadStatus(lead.id, 'Declined');
+          },
+        },
+      ];
+    },
+    [isReadOnlyAuditor, language, handleStartConversion, handleOpenEditLead, deleteLead, updateLeadStatus]
   );
 
   const getDetailActions = useCallback(
@@ -585,7 +648,17 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedLead(lead),
       },
-      ...(lead.status === 'Pending'
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: language === 'ar' ? 'تعديل' : language === 'fr' ? 'Modifier' : 'Edit',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditLead(lead),
+            },
+          ]
+        : []),
+      ...(!isReadOnlyAuditor && lead.status === 'Pending'
         ? [
             {
               id: 'convert',
@@ -602,7 +675,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           ]
         : []),
     ],
-    [language, handleStartConversion, updateLeadStatus]
+    [isReadOnlyAuditor, language, handleOpenEditLead, handleStartConversion, updateLeadStatus]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -644,15 +717,17 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AtriumButton
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={handleTriggerAddLead}
-            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            <span>{t('reg_add_lead', language)}</span>
-          </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleTriggerAddLead}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              <span>{t('reg_add_lead', language)}</span>
+            </AtriumButton>
+          )}
         </div>
       </div>
 
@@ -722,17 +797,25 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             setDrawerOpenerEl(opener || null);
             setSelectedLead(lead);
           }}
-          onDelete={(lead) => {
-            if (deleteLead) deleteLead(lead.id);
-            else updateLeadStatus(lead.id, 'Declined');
-          }}
-          bulkSecondaryAction={{
-            label: language === 'ar' ? 'اعتماد وتحويل' : language === 'fr' ? 'Valider sélection' : 'Approve Selected',
-            icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: handleBatchApprove,
-            variant: 'primary',
-          }}
-          onBulkDelete={handleBatchDelete}
+          onDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (lead) => {
+                  if (deleteLead) deleteLead(lead.id);
+                  else updateLeadStatus(lead.id, 'Declined');
+                }
+          }
+          bulkSecondaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: language === 'ar' ? 'اعتماد وتحويل' : language === 'fr' ? 'Valider sélection' : 'Approve Selected',
+                  icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: handleBatchApprove,
+                  variant: 'primary',
+                }
+          }
+          onBulkDelete={isReadOnlyAuditor ? undefined : handleBatchDelete}
           sortBy={leadSortBy}
           sortDirection={leadSortDir}
           onSortChange={(colKey, dir) => {
@@ -740,7 +823,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             setLeadSortDir(dir);
           }}
           customActions={(lead) =>
-            lead.status === 'Pending'
+            !isReadOnlyAuditor && lead.status === 'Pending'
               ? [
                   {
                     label: language === 'ar' ? 'اعتماد وتحويل' : language === 'fr' ? 'Valider' : 'Convert',
@@ -816,11 +899,11 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           { id: 'plan', label: language === 'ar' ? 'الباقة المفضلة' : language === 'fr' ? 'Formule & Canal' : 'Preferred Plan' },
           { id: 'tracking', label: language === 'ar' ? 'المتابعة' : language === 'fr' ? 'Historique' : 'Tracking' },
         ]}
-        holdToDelete={Boolean(deleteLead)}
+        holdToDelete={!isReadOnlyAuditor}
         onClose={() => setSelectedLead(null)}
         onSelectItem={(lead) => setSelectedLead(lead)}
         onDelete={
-          deleteLead
+          !isReadOnlyAuditor
             ? (lead) => {
                 deleteLead(lead.id);
                 setSelectedLead(null);
@@ -843,7 +926,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                     />
                   </InspectorCard>
                 </InspectorSection>
-                {lead.status === 'Pending' && (
+                {!isReadOnlyAuditor && lead.status === 'Pending' && (
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={language === 'ar' ? 'تحويل إلى مشترك الآن' : language === 'fr' ? "Valider l'adhésion & Créer" : 'Convert to Active Member'}
@@ -880,7 +963,17 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
               <InspectorSection index={0} title={language === 'ar' ? 'إجراءات سريعة' : language === 'fr' ? 'Actions rapides' : 'Quick Actions'}>
                 <InspectorQuickActions
                   actions={[
-                    ...(lead.status === 'Pending'
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: language === 'ar' ? 'تعديل' : language === 'fr' ? 'Modifier' : 'Edit',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenEditLead(lead),
+                          },
+                        ]
+                      : []),
+                    ...(!isReadOnlyAuditor && lead.status === 'Pending'
                       ? [
                           {
                             id: 'convert',
@@ -1000,19 +1093,105 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                 label={`${t('member_field_plan_package', language)} *`}
                 value={selectedPlanId}
                 onChange={(val) => setSelectedPlanId(val)}
-                options={plans.map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                  sublabel: `${p.durationDays != null ? `${p.durationDays} ${t('member_days_unit', language)}` : '—'} · ${p.price.amount.toLocaleString()} ${
-                    language === 'ar' ? 'د.ج' : 'DA'
-                  }`,
-                }))}
+                options={plans.map((p) => {
+                  const rawPrice = (p as any).price;
+                  const priceNum = Number(typeof rawPrice === 'number' ? rawPrice : rawPrice?.amount ?? 0);
+                  return {
+                    value: p.id,
+                    label: p.name,
+                    sublabel: `${p.durationDays != null ? `${p.durationDays} ${t('member_days_unit', language)}` : '—'} · ${priceNum.toLocaleString()} ${
+                      language === 'ar' ? 'د.ج' : 'DA'
+                    }`,
+                  };
+                })}
                 searchable
                 width="100%"
                 height={40}
                 corner={12}
               />
             </div>
+            {selectedConversionPlan && (
+              <div
+                data-sq="card"
+                data-sq-border="none"
+                className="bg-[var(--panel)] p-3.5 flex flex-wrap items-center justify-between gap-2 t-cap"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-[var(--muted)] tabular-nums">
+                  <span className="font-semibold text-[var(--ink)]">{selectedConversionPlan.name}</span>
+                  <span>·</span>
+                  <span>
+                    {selectedConversionPlan.durationDays != null
+                      ? `${selectedConversionPlan.durationDays} ${t('member_days_unit', language)}`
+                      : '30 j'}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {selectedConversionPlan.totalSessions != null && selectedConversionPlan.totalSessions > 0
+                      ? `${selectedConversionPlan.totalSessions} ${language === 'ar' ? 'حصص' : language === 'en' ? 'sessions' : 'séances'}`
+                      : language === 'ar'
+                      ? 'غير محدود'
+                      : language === 'en'
+                      ? 'Unlimited'
+                      : 'Illimité'}
+                  </span>
+                </div>
+                <span className="font-semibold tabular-nums text-[var(--brand-text)]">
+                  {selectedConversionPriceDzd.toLocaleString('en-US')} DZD
+                </span>
+              </div>
+            )}
+            {selectedConversionPriceDzd > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div className="flex flex-col gap-1">
+                  <label className="t-small font-medium text-[var(--text-2)]">
+                    {language === 'ar' ? 'حالة الدفع' : language === 'en' ? 'Conversion Billing' : 'Règlement conversion'}
+                  </label>
+                  <LiveSegmentedControl
+                    fullWidth
+                    size="md"
+                    value={convBillingMode}
+                    onValueChange={(val) => setConvBillingMode(val as 'paid' | 'unpaid')}
+                    options={[
+                      {
+                        value: 'paid',
+                        label: language === 'ar' ? 'مدفوع الآن' : language === 'en' ? 'Paid Now' : 'Payé maintenant',
+                      },
+                      {
+                        value: 'unpaid',
+                        label: language === 'ar' ? 'غير مدفوع' : language === 'en' ? 'Unpaid / Balance' : 'À encaisser',
+                      },
+                    ]}
+                    aria-label="Conversion billing mode"
+                  />
+                </div>
+                {convBillingMode === 'paid' ? (
+                  <LabelSelect
+                    field="ConversionPaymentMethod"
+                    label={language === 'ar' ? 'طريقة الدفع' : language === 'en' ? 'Payment Method' : 'Mode de paiement'}
+                    value={convPaymentMethod}
+                    onChange={(val) => setConvPaymentMethod(val as any)}
+                    options={[
+                      { value: 'cash', label: language === 'ar' ? 'نقداً' : language === 'en' ? 'Cash' : 'Espèces' },
+                      { value: 'cib', label: 'CIB / Edahabia' },
+                      { value: 'baridimob', label: 'BaridiMob' },
+                      { value: 'bank_transfer', label: language === 'ar' ? 'تحويل بنكي' : language === 'en' ? 'Bank Transfer' : 'Virement' },
+                    ]}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                ) : (
+                  <div
+                    data-sq="card"
+                    data-sq-border="none"
+                    className="h-[40px] px-3 bg-[var(--warn-bg)] text-[var(--warn-fg)] t-cap font-medium flex items-center justify-between tabular-nums"
+                  >
+                    <span>{language === 'ar' ? 'رصيد مستحق' : language === 'en' ? 'Member balance' : 'Solde dû'}</span>
+                    <span>+{selectedConversionPriceDzd.toLocaleString('en-US')} DZD</span>
+                  </div>
+                )}
+              </div>
+            )}
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -1050,7 +1229,11 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       {isLocalLeadModalOpen && (
         <LeadModal
           isOpen={isLocalLeadModalOpen}
-          onClose={() => setIsLocalLeadModalOpen(false)}
+          onClose={() => {
+            setIsLocalLeadModalOpen(false);
+            setEditingLead(null);
+          }}
+          leadToEdit={editingLead}
         />
       )}
     </div>

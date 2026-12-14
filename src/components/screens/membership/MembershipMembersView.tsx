@@ -26,6 +26,8 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
   selectCurrentCrmCredentialsFromState,
+  selectCurrentMemberCheckInsFromState,
+  selectCurrentMemberFreezeLogsFromState,
   selectTerminologyFromState,
   selectSelectedMemberFromState,
   shallowEqualObjects,
@@ -46,7 +48,9 @@ import { calculateDaysRemaining, formatMoney, localizeStatus } from '../../../ut
 import { centimesToDzd } from '../../../utils/money';
 import { collectAutoRenewalCandidates } from '../../../utils/membershipDepth';
 import { selectCurrentBusinessConfigFromState } from '../../../services/store';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { MemberSlideOverInspector } from './MemberSlideOverInspector';
+import { MemberFreezeModal } from './MemberLifecycleModals';
 import {
   ClientSmartPassModal,
   type ClientSmartPassSubject,
@@ -147,7 +151,7 @@ interface PreparedMemberEntry {
 }
 
 export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, onEditMember }) => {
-  const { members, plans, branches, currentBranch, currentBusiness, currentBusinessConfig, crmCredentials, terminology } = useAtriumSelector(
+  const { members, plans, branches, currentBranch, currentBusiness, currentBusinessConfig, crmCredentials, memberCheckIns, memberFreezeLogs, terminology } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
       plans: selectCurrentPlansFromState(s),
@@ -156,10 +160,13 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      memberCheckIns: selectCurrentMemberCheckInsFromState(s),
+      memberFreezeLogs: selectCurrentMemberFreezeLogsFromState(s),
       terminology: selectTerminologyFromState(s),
     }),
     shallowEqualObjects
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const expiryWarningDays = Math.max(
     1,
     currentBusinessConfig?.categorySettings?.passExpiryWarningDays ?? 14
@@ -195,6 +202,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     renewMemberSubscription,
     runAutoRenewalsForEligibleMembers,
     runReminderEngineScan,
+    freezeMemberSubscription,
+    resumeMemberSubscription,
     upsertCrmCredential,
     revokeCrmCredential,
     recordPromotionRedemptions,
@@ -240,6 +249,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [renewPromoCode, setRenewPromoCode] = useState<string>('');
   const [smartPassMember, setSmartPassMember] = useState<Member | null>(null);
   const [batchBadgeMembers, setBatchBadgeMembers] = useState<Member[] | null>(null);
+  const [freezeTargetMember, setFreezeTargetMember] = useState<Member | null>(null);
   const [panelInitialTab, setPanelInitialTab] = useState<'overview' | 'access' | 'billing'>('overview');
   const [isFilterPopoverOpen, setIsFilterPopoverOpen] = useState(false);
   const crmPartyLinks = useAtriumSelector(selectCurrentCrmPartyLinksFromState);
@@ -469,7 +479,13 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               : language === 'fr'
               ? 'Soldé'
               : 'Settled',
-          secondaryText: `${member.remainingSessions ?? 24} ${
+          secondaryText: `${
+            member.remainingSessions != null
+              ? member.remainingSessions >= 999
+                ? '∞'
+                : member.remainingSessions
+              : 0
+          } ${
             language === 'ar' ? 'حصص متبقية' : language === 'fr' ? 'séances restantes' : 'sessions left'
           }`,
           tertiaryText: member.membershipPlanName || 'Standard',
@@ -884,13 +900,18 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
 
   const handleToggleStatusRow = useCallback(
     (id: string) => {
+      if (isReadOnlyAuditor) return;
       const m = membersByIdRef.current.get(String(id));
       if (!m) return;
       const isBlocked =
         m.status === 'Suspended' || m.status === 'Banned' || Boolean((m as any).isBlocked);
-      updateMember(m.id, { status: isBlocked ? 'Active' : 'Suspended' });
+      if (isBlocked) {
+        updateMember(m.id, { status: 'Active', isBlocked: false } as any);
+      } else {
+        setFreezeTargetMember(m);
+      }
     },
-    [updateMember]
+    [isReadOnlyAuditor, updateMember]
   );
 
   const handleTogglePinRow = useCallback(
@@ -971,21 +992,14 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   );
   const handleInspectorRenew = useCallback(
     (m: Member) => {
-      const daysToAdd =
-        m.membershipPlanName?.toLowerCase().includes('trimest') ||
-        m.membershipPlanName?.toLowerCase().includes('quarter')
-          ? 90
-          : 30;
-      const currentExp = new Date(m.expirationDate || new Date().toISOString());
-      const newExp = new Date(currentExp.getTime() + daysToAdd * 864e5)
-        .toISOString()
-        .split('T')[0];
-      updateMember(m.id, { expirationDate: newExp, status: 'Active' });
+      if (isReadOnlyAuditor) return;
+      handleRenewRow(m.id);
     },
-    [updateMember]
+    [isReadOnlyAuditor, handleRenewRow]
   );
   const handleInspectorToggleBlock = useCallback(
     (m: Member) => {
+      if (isReadOnlyAuditor) return;
       const isCurrentlyBlocked =
         m.status === 'Suspended' || m.status === 'Banned' || Boolean((m as any).isBlocked);
       updateMember(m.id, {
@@ -993,11 +1007,14 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         isBlocked: !isCurrentlyBlocked,
       } as any);
     },
-    [updateMember]
+    [isReadOnlyAuditor, updateMember]
   );
   const handleInspectorUpdateNotes = useCallback(
-    (id: string, notes: string) => updateMember(id, { notes }),
-    [updateMember]
+    (id: string, notes: string) => {
+      if (isReadOnlyAuditor) return;
+      updateMember(id, { notes });
+    },
+    [isReadOnlyAuditor, updateMember]
   );
   const handleInspectorToast = useCallback(
     (msg: string) => showToast({ type: 'info', title: 'Notification', message: msg }),
@@ -1006,6 +1023,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
 
   const handleBulkClear = useCallback(() => setSelectedMemberIds(new Set()), []);
   const handleBulkRenew = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     const ids = selectedMemberIdsRef.current;
     if (ids.size === 0) return;
     runUndoBatch(
@@ -1015,24 +1033,20 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         affectedCount: ids.size,
         toastType: 'success',
         summary: pickLocalizedText(language, {
-          en: `Renewed ${ids.size} membership(s) (+30d)`,
-          fr: `${ids.size} adhésion(s) renouvelée(s) (+30j)`,
-          ar: `تم تجديد ${ids.size} اشتراكات (+30 يوماً)`,
+          en: `Renewed ${ids.size} membership(s)`,
+          fr: `${ids.size} adhésion(s) renouvelée(s)`,
+          ar: `تم تجديد ${ids.size} اشتراكات`,
         }),
       },
       () => {
         ids.forEach((id) => {
-          const m = membersByIdRef.current.get(id);
-          if (m) {
-            const currentExp = new Date(m.expirationDate || new Date().toISOString());
-            const newExp = new Date(currentExp.getTime() + 2592e6).toISOString().split('T')[0];
-            updateMember(m.id, { expirationDate: newExp, status: 'Active' });
-          }
+          renewMemberSubscription(id, { paymentMethod: 'cash' });
         });
       }
     );
-  }, [updateMember, language]);
+  }, [isReadOnlyAuditor, renewMemberSubscription, language]);
   const handleBulkArchive = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     const ids = selectedMemberIdsRef.current;
     if (ids.size === 0) return;
     runUndoBatch(
@@ -1052,8 +1066,9 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       }
     );
     setSelectedMemberIds(new Set());
-  }, [updateMember, language]);
+  }, [isReadOnlyAuditor, updateMember, language]);
   const handleBulkDelete = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     const ids = selectedMemberIdsRef.current;
     if (ids.size === 0) return;
     runUndoBatch(
@@ -1073,7 +1088,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       }
     );
     setSelectedMemberIds(new Set());
-  }, [deleteMember, language]);
+  }, [isReadOnlyAuditor, deleteMember, language]);
 
   const handleExportCSV = useCallback(() => {
     const list = displayMembersRef.current;
@@ -1149,40 +1164,69 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   );
 
   const getFanActions = useCallback(
-    (m: Member): KineticRowFanAction[] => [
-      {
-        id: 'smart_pass',
-        label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
-        icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => setSmartPassMember(m),
-      },
-      {
-        id: 'edit',
-        label: `Modifier ${m.fullName}`,
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: (e) => handleEditRow(m.id, e.currentTarget),
-      },
-      {
-        id: 'msg',
-        label: `Contacter ${m.fullName}`,
-        icon: <Mail size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleMessageRow(m.id),
-      },
-      {
-        id: 'del',
-        label: `Supprimer ${m.fullName}`,
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => handleDeleteRow(m.id),
-      },
-    ],
-    [handleEditRow, handleMessageRow, handleDeleteRow, language]
+    (m: Member): KineticRowFanAction[] => {
+      if (isReadOnlyAuditor) {
+        return [
+          {
+            id: 'smart_pass',
+            label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
+            icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
+            onClick: () => setSmartPassMember(m),
+          },
+        ];
+      }
+      return [
+        {
+          id: 'smart_pass',
+          label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
+          icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => setSmartPassMember(m),
+        },
+        {
+          id: 'edit',
+          label: `Modifier ${m.fullName}`,
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: (e) => handleEditRow(m.id, e.currentTarget),
+        },
+        {
+          id: 'msg',
+          label: `Contacter ${m.fullName}`,
+          icon: <Mail size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => handleMessageRow(m.id),
+        },
+        {
+          id: 'del',
+          label: `Supprimer ${m.fullName}`,
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          isDanger: true,
+          onClick: () => handleDeleteRow(m.id),
+        },
+      ];
+    },
+    [isReadOnlyAuditor, handleEditRow, handleMessageRow, handleDeleteRow, language]
   );
 
   const getDetailActions = useCallback(
     (m: Member): KineticDetailAction[] => {
+      if (isReadOnlyAuditor) {
+        return [
+          {
+            id: 'details',
+            label: language === 'ar' ? 'فتح الملف' : language === 'en' ? 'Open Profile' : 'Ouvrir fiche',
+            icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+            onClick: () => handleOpenRowDetails(m.id),
+          },
+          {
+            id: 'smart_pass',
+            label: 'Smart Pass QR/NFC',
+            icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
+            onClick: () => setSmartPassMember(m),
+          },
+        ];
+      }
       const isBlocked =
         m.status === 'Suspended' || m.status === 'Banned' || Boolean((m as any).isBlocked);
+      const isFrozen = m.status === 'Frozen';
       return [
         {
           id: 'details',
@@ -1219,8 +1263,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         },
         {
           id: 'status',
-          label: isBlocked ? 'Débloquer' : 'Geler',
-          icon: isBlocked ? (
+          label: isBlocked ? 'Débloquer' : isFrozen ? 'Reprendre' : 'Geler',
+          icon: isBlocked || isFrozen ? (
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Unlock size={16} strokeWidth={2} aria-hidden="true" /></span>
           ) : (
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Lock size={16} strokeWidth={2} aria-hidden="true" /></span>
@@ -1236,6 +1280,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       ];
     },
     [
+      isReadOnlyAuditor,
+      language,
       handleOpenRowDetails,
       handleEditRow,
       selectMember,
@@ -1506,7 +1552,10 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
             expirationDate: expIso,
             membershipPlanId: matchedPlan?.id,
             membershipPlanName: matchedPlan?.name || planName,
-            remainingSessions: matchedPlan?.totalSessions ?? 0,
+            remainingSessions:
+              matchedPlan?.totalSessions != null && matchedPlan.totalSessions > 0
+                ? matchedPlan.totalSessions
+                : 999,
             gender: 'Male',
           });
           imported++;
@@ -1564,8 +1613,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           void retryCloudSync();
         },
         clearSearch: () => setSearchQuery(''),
-        addMember: (prefill) => onAddMember(undefined, prefill),
-        importFile: () => csvInputRef.current?.click(),
+        addMember: isReadOnlyAuditor ? undefined : (prefill) => onAddMember(undefined, prefill),
+        importFile: isReadOnlyAuditor ? undefined : () => csvInputRef.current?.click(),
         resetFilters: handleResetFilters,
         showAll: () => setStatusFilter('All'),
         requestAccess: () =>
@@ -1655,12 +1704,16 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={terminology.members}
-        primaryAction={{
-          label: `${t('action_add', language)} ${terminology.memberSingle}`,
-          onClick: onAddMember,
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'add-member',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: `${t('action_add', language)} ${terminology.memberSingle}`,
+                onClick: onAddMember,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'add-member',
+              }
+        }
       />
 
       <ScreenKpiBanner
@@ -1852,9 +1905,9 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
             onSelectRow={handleSelectRow}
             onToggleExpand={toggleExpandMember}
             onOpenDetails={handleOpenRowDetails}
-            onEdit={handleEditRow}
+            onEdit={isReadOnlyAuditor ? undefined : handleEditRow}
             onSecondaryAction={handleMessageRow}
-            onDelete={handleDeleteRow}
+            onDelete={isReadOnlyAuditor ? undefined : handleDeleteRow}
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
           />
@@ -1908,9 +1961,9 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       <KineticFloatingBulkBar
         selectedCount={selectedMemberIds.size}
         language={language}
-        actions={bulkActions}
+        actions={isReadOnlyAuditor ? bulkActions.filter((a) => a.id === 'badges') : bulkActions}
         onExport={handleExportCSV}
-        onDelete={handleBulkDelete}
+        onDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
         onClear={handleBulkClear}
       />
 
@@ -1992,72 +2045,74 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
             )}
           </div>
 
-          <div className="shrink-0 flex flex-wrap justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
-            <Button
-              type="button"
-              tone="soft"
-              size={40}
-              data-testid="members-send-expiry-reminders-btn"
-              onClick={() => {
-                const res = runReminderEngineScan({ showSummaryToast: false });
-                showToast({
-                  type: 'success',
-                  title:
-                    language === 'ar'
-                      ? 'تم فحص التذكيرات'
-                      : language === 'fr'
-                      ? 'Rappels expirations envoyés'
-                      : 'Expiry Reminders Processed',
-                  message:
-                    language === 'ar'
-                      ? `تم إرسال ${res.sentCount}، مؤجل ${res.deferredCount}`
-                      : language === 'fr'
-                      ? `${res.sentCount} envoyé(s), ${res.deferredCount} différé(s) (heures calmes)`
-                      : `${res.sentCount} sent, ${res.deferredCount} deferred (quiet hours)`,
-                });
-              }}
-            >
-              <BellRing size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
-              {language === 'ar'
-                ? 'إرسال تذكيرات الانتهاء'
-                : language === 'fr'
-                ? 'Envoyer rappels échéance'
-                : 'Send Expiry Reminders'}
-            </Button>
-            <Button
-              type="button"
-              tone="accent"
-              size={40}
-              disabled={autoRenewalCandidates.length === 0}
-              data-testid="members-run-autorenew-btn"
-              onClick={() => {
-                const renewed = runAutoRenewalsForEligibleMembers(7);
-                showToast({
-                  type: 'success',
-                  title:
-                    language === 'ar'
-                      ? 'تم التجديد التلقائي'
-                      : language === 'fr'
-                      ? 'Renouvellements exécutés'
-                      : 'Auto-Renewals Executed',
-                  message:
-                    language === 'ar'
-                      ? `تم تجديد ${renewed.length} اشتراكات`
-                      : language === 'fr'
-                      ? `${renewed.length} abonnement(s) renouvelé(s)`
-                      : `${renewed.length} membership(s) renewed`,
-                });
-                setIsAutoRenewModalOpen(false);
-              }}
-            >
-              <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
-              {language === 'ar'
-                ? 'تنفيذ التجديد التلقائي'
-                : language === 'fr'
-                ? 'Renouveler les éligibles'
-                : 'Run Auto-Renewals'}
-            </Button>
-          </div>
+          {!isReadOnlyAuditor && (
+            <div className="shrink-0 flex flex-wrap justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                data-testid="members-send-expiry-reminders-btn"
+                onClick={() => {
+                  const res = runReminderEngineScan({ showSummaryToast: false });
+                  showToast({
+                    type: 'success',
+                    title:
+                      language === 'ar'
+                        ? 'تم فحص التذكيرات'
+                        : language === 'fr'
+                        ? 'Rappels expirations envoyés'
+                        : 'Expiry Reminders Processed',
+                    message:
+                      language === 'ar'
+                        ? `تم إرسال ${res.sentCount}، مؤجل ${res.deferredCount}`
+                        : language === 'fr'
+                        ? `${res.sentCount} envoyé(s), ${res.deferredCount} différé(s) (heures calmes)`
+                        : `${res.sentCount} sent, ${res.deferredCount} deferred (quiet hours)`,
+                  });
+                }}
+              >
+                <BellRing size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
+                {language === 'ar'
+                  ? 'إرسال تذكيرات الانتهاء'
+                  : language === 'fr'
+                  ? 'Envoyer rappels échéance'
+                  : 'Send Expiry Reminders'}
+              </Button>
+              <Button
+                type="button"
+                tone="accent"
+                size={40}
+                disabled={autoRenewalCandidates.length === 0}
+                data-testid="members-run-autorenew-btn"
+                onClick={() => {
+                  const renewed = runAutoRenewalsForEligibleMembers(7);
+                  showToast({
+                    type: 'success',
+                    title:
+                      language === 'ar'
+                        ? 'تم التجديد التلقائي'
+                        : language === 'fr'
+                        ? 'Renouvellements exécutés'
+                        : 'Auto-Renewals Executed',
+                    message:
+                      language === 'ar'
+                        ? `تم تجديد ${renewed.length} اشتراكات`
+                        : language === 'fr'
+                        ? `${renewed.length} abonnement(s) renouvelé(s)`
+                        : `${renewed.length} membership(s) renewed`,
+                  });
+                  setIsAutoRenewModalOpen(false);
+                }}
+              >
+                <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
+                {language === 'ar'
+                  ? 'تنفيذ التجديد التلقائي'
+                  : language === 'fr'
+                  ? 'Renouveler les éligibles'
+                  : 'Run Auto-Renewals'}
+              </Button>
+            </div>
+          )}
         </div>
       </KineticModalShell>
 
@@ -2257,6 +2312,26 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           />
         );
       })()}
+
+      {freezeTargetMember && (
+        <MemberFreezeModal
+          isOpen={Boolean(freezeTargetMember)}
+          onClose={() => setFreezeTargetMember(null)}
+          member={freezeTargetMember}
+          checkInLogs={memberCheckIns}
+          freezeLogs={memberFreezeLogs}
+          locale={language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr'}
+          onFreeze={freezeMemberSubscription}
+          onResume={resumeMemberSubscription}
+          showToast={(msg) =>
+            showToast({
+              type: 'info',
+              title: language === 'ar' ? 'تجميد الاشتراك' : language === 'en' ? 'Freeze' : 'Gel',
+              message: msg,
+            })
+          }
+        />
+      )}
     </div>
   );
 });

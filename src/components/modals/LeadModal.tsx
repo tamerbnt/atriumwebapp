@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
@@ -8,6 +8,7 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../services/store';
+import type { RegistrationLead } from '../../types/index';
 import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
@@ -19,10 +20,11 @@ import { formatDisclosureSummary } from '../../utils/modalDisclosure';
 interface LeadModalProps {
   isOpen: boolean;
   onClose: () => void;
+  leadToEdit?: RegistrationLead | null;
 }
 
-export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
-  const { addLead } = useAtriumActions();
+export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose, leadToEdit }) => {
+  const { addLead, updateLead } = useAtriumActions();
   const { plans, terminology, language, networkMode } = useAtriumSelector(
     (s) => ({
       plans: selectCurrentPlansFromState(s),
@@ -42,6 +44,27 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
   const [notes, setNotes] = useState('');
   const [showNotes, setShowNotes] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (leadToEdit) {
+      setFullName(leadToEdit.fullName || '');
+      setEmail(leadToEdit.email || '');
+      setPhoneNumber(leadToEdit.phoneNumber || '');
+      setSource(leadToEdit.source || 'Walk-in');
+      setPreferredPlanId(leadToEdit.preferredPlanId || '');
+      setNotes(leadToEdit.notes || '');
+      setShowNotes(Boolean(leadToEdit.notes));
+    } else {
+      setFullName('');
+      setEmail('');
+      setPhoneNumber('');
+      setSource('Walk-in');
+      setPreferredPlanId('');
+      setNotes('');
+      setShowNotes(false);
+    }
+  }, [isOpen, leadToEdit]);
+
   const notesSummary = formatDisclosureSummary(
     [notes.trim() ? (language === 'ar' ? 'ملاحظات' : language === 'fr' ? 'Notes' : 'Notes') : ''],
     language === 'ar' ? 'اختياري' : language === 'fr' ? 'Optionnel' : 'Optional'
@@ -49,19 +72,32 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const plan = plans.find((p) => p.id === preferredPlanId) || plans[0];
+    const plan = plans.find((p) => p.id === preferredPlanId);
 
-    addLead({
-      fullName,
-      email,
-      phoneNumber,
-      source,
-      status: 'Pending',
-      preferredPlanId: plan?.id,
-      preferredPlanName: plan?.name,
-      preferredStartDate: new Date().toISOString().split('T')[0],
-      notes,
-    });
+    if (leadToEdit) {
+      updateLead(leadToEdit.id, {
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phoneNumber: phoneNumber.trim(),
+        source,
+        preferredPlanId: plan?.id || undefined,
+        preferredPlanName: plan?.name || undefined,
+        notes: notes.trim(),
+      });
+    } else {
+      const fallbackPlan = plan || plans[0];
+      addLead({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phoneNumber: phoneNumber.trim(),
+        source,
+        status: 'Pending',
+        preferredPlanId: fallbackPlan?.id,
+        preferredPlanName: fallbackPlan?.name,
+        preferredStartDate: new Date().toISOString().split('T')[0],
+        notes: notes.trim(),
+      });
+    }
 
     onClose();
     setFullName('');
@@ -76,7 +112,15 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
       isOpen={isOpen}
       onClose={onClose}
       isLoading={networkMode === 'force_skeleton'}
-      title={t('reg_add_lead', language)}
+      title={
+        leadToEdit
+          ? language === 'ar'
+            ? 'تعديل طلب التسجيل'
+            : language === 'fr'
+            ? 'Modifier le prospect'
+            : 'Edit Registration Lead'
+          : t('reg_add_lead', language)
+      }
       maxWidth="md"
     >
       <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4)]">
@@ -126,11 +170,15 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose }) => {
             onChange={setPreferredPlanId}
             options={[
               { value: '', label: language === 'ar' ? 'غير محدد / استفسار عام' : language === 'fr' ? 'Indécis / Renseignement' : 'Undecided / Inquiry' },
-              ...plans.map((p) => ({
-                value: p.id,
-                label: p.name,
-                sublabel: `${p.durationDays != null ? `${p.durationDays} ${language === 'ar' ? 'يوم' : language === 'fr' ? 'jours' : 'days'}` : '—'} · ${p.price.toLocaleString()} DA`,
-              })),
+              ...plans.map((p) => {
+                const rawPrice = (p as any).price;
+                const priceNum = Number(typeof rawPrice === 'number' ? rawPrice : rawPrice?.amount ?? 0);
+                return {
+                  value: p.id,
+                  label: p.name,
+                  sublabel: `${p.durationDays != null ? `${p.durationDays} ${language === 'ar' ? 'يوم' : language === 'fr' ? 'jours' : 'days'}` : '—'} · ${priceNum.toLocaleString()} DA`,
+                };
+              }),
             ]}
             width="100%"
             height={40}

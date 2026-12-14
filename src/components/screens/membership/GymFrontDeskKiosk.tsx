@@ -12,10 +12,15 @@ import {
   Banknote,
   Building2,
   QrCode,
+  Search,
+  RotateCcw,
+  Ban,
 } from 'lucide-react';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { StaffCardScannerPanel } from '../../common/cards/StaffCardScannerPanel';
+import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -128,7 +133,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       .map((amt) => String(amt));
   }, [defaultDayPassDzd]);
 
-  const [kioskTab, setKioskTab] = useState<'checkins' | 'boutique'>('checkins');
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const [kioskTab, setKioskTab] = useState<'checkins' | 'day_passes' | 'boutique'>('checkins');
   const kioskTabTransition = useTabTransition(kioskTab, { kind: 'bead' });
   const deskPerms = useMemo(
     () =>
@@ -174,8 +180,14 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         label: isRtl ? 'البوابة والتذاكر' : language === 'en' ? 'Turnstile & Passes' : 'Passages & Tourniquet',
         icon: <Scan size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
+      {
+        id: 'day_passes',
+        label: isRtl ? 'سجل التذاكر' : language === 'en' ? 'Day Passes Log' : 'Pass Journée',
+        count: walkInTickets.length,
+        icon: <Ticket size={20} strokeWidth={1.8} aria-hidden="true" />,
+      },
     ];
-    if (deskPerms.canUseCaisse) {
+    if (deskPerms.canUseCaisse && !isReadOnlyAuditor) {
       opts.push({
         id: 'boutique',
         label: isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Pro-Shop Caisse' : 'Boutique & Caisse',
@@ -183,11 +195,12 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       });
     }
     return opts;
-  }, [deskPerms.canUseCaisse, isRtl, language]);
+  }, [deskPerms.canUseCaisse, isReadOnlyAuditor, isRtl, language, walkInTickets.length]);
 
   const {
     checkInMember,
     addWalkInTicket,
+    voidOrRefundWalkInTicket,
     retryCloudSync,
   } = useAtriumActions();
 
@@ -216,6 +229,12 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const [overrideReason, setOverrideReason] = useState('');
   const [isCreatingWalkIn, setIsCreatingWalkIn] = useState(false);
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
+  const [dayPassSearch, setDayPassSearch] = useState('');
+  const [dayPassActionModal, setDayPassActionModal] = useState<{
+    ticket: any;
+    mode: 'void' | 'refund';
+  } | null>(null);
+  const [dayPassActionReason, setDayPassActionReason] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -291,8 +310,10 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         overrideByStaffId?: string;
         overrideReason?: string;
         allowExpiredOrQuotaOverride?: boolean;
-      }
+      },
+      method: 'nfc' | 'qr' | 'manual' = 'qr'
     ) => {
+      if (isReadOnlyAuditor) return;
       const activeAccountId = (account?.id || currentBranch?.accountId || '').trim();
       const resolvedBranchId = (currentBranchId || currentBranch?.id || member.branchId || '').trim();
       if (!activeAccountId || !resolvedBranchId) {
@@ -305,7 +326,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       }
 
       const evaluation = checkInMember(member.id, {
-        method: 'qr',
+        method,
         logDenied: true,
         overrideByStaffId: override?.overrideByStaffId,
         overrideReason: override?.overrideReason,
@@ -354,7 +375,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       });
       setScanInput('');
     },
-    [account, currentBranchId, currentBranch, checkInMember, isRtl, language, playChime]
+    [isReadOnlyAuditor, account, currentBranchId, currentBranch, checkInMember, isRtl, language, playChime]
   );
 
   const handleConfirmDuplicateOverride = useCallback(
@@ -485,7 +506,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const handleCreateWalkIn = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (isCreatingWalkIn) return;
+      if (isReadOnlyAuditor || isCreatingWalkIn) return;
       setWalkInFormError(null);
       const parsedAmount = parseFloat(walkInAmount);
       if (!walkInName.trim() || !walkInAmount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
@@ -635,6 +656,18 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     [inspectedLog, members]
   );
 
+  const filteredWalkInTickets = useMemo(() => {
+    const q = dayPassSearch.trim().toLowerCase();
+    return walkInTickets.filter((tk) => {
+      if (!q) return true;
+      return (
+        (tk.ticketNumber || '').toLowerCase().includes(q) ||
+        (tk.clientName || '').toLowerCase().includes(q) ||
+        (tk.phone || '').toLowerCase().includes(q)
+      );
+    });
+  }, [walkInTickets, dayPassSearch]);
+
   const retainedLastPrintedTicket = useRetainedModalValue(lastPrintedTicket);
 
   if (showSkeleton && (members.length === 0 || networkMode === 'force_skeleton')) {
@@ -662,17 +695,15 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         onRetry={retryCloudSync}
       />
 
-      {deskPerms.canUseCaisse && (
-        <BeadTabs
-          options={kioskTabOptions}
-          value={kioskTab}
-          onValueChange={(v) => setKioskTab(v as 'checkins' | 'boutique')}
-          onTransitionSettle={kioskTabTransition.notifySettled}
-          aria-label="Gym Front Desk Views"
-        />
-      )}
+      <BeadTabs
+        options={kioskTabOptions}
+        value={kioskTab}
+        onValueChange={(v) => setKioskTab(v as 'checkins' | 'day_passes' | 'boutique')}
+        onTransitionSettle={kioskTabTransition.notifySettled}
+        aria-label="Gym Front Desk Views"
+      />
 
-      {kioskTabTransition.settledTab === 'boutique' && deskPerms.canUseCaisse ? (
+      {kioskTabTransition.settledTab === 'boutique' && deskPerms.canUseCaisse && !isReadOnlyAuditor ? (
         <BoutiqueWorkspace
           category="membership_session"
           headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -682,6 +713,139 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           headerSubtitle={boutiqueStrings.boutiqueTitle}
           catalogItems={boutiqueCatalogItems}
         />
+      ) : kioskTabTransition.settledTab === 'day_passes' ? (
+        <TabTransitionPanel
+          isSwitching={kioskTabTransition.isSwitching}
+          revealKey={kioskTabTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="collection_table" />}
+        >
+          <ScreenHeaderBar
+            icon={<Ticket size={20} strokeWidth={1.8} aria-hidden="true" />}
+            title={isRtl ? 'سجل تذاكر اليوم' : language === 'en' ? 'Day Passes Log' : 'Journal des Pass Journée'}
+            primaryAction={
+              isReadOnlyAuditor
+                ? undefined
+                : {
+                    label: isRtl ? 'بيع تذكرة حصة (Pass)' : language === 'en' ? 'Sell Day Pass' : 'Vendre Pass Séance',
+                    icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => setIsWalkInModalOpen(true),
+                    dataAction: 'primary',
+                  }
+            }
+          />
+          <ScreenPod data-testid="gym-day-passes-log">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--atr-divider)]">
+              <div className="relative flex-1 min-w-[220px] max-w-md">
+                <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={dayPassSearch}
+                  onChange={(e) => setDayPassSearch(e.target.value)}
+                  placeholder={isRtl ? 'بحث بالاسم أو رقم التذكرة...' : language === 'en' ? 'Search ticket #, visitor, or phone...' : 'Rechercher n° ticket, visiteur ou téléphone...'}
+                  className="w-full h-10 ps-9 pe-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
+                />
+              </div>
+              <span className="t-cap text-[var(--muted)] tabular-nums">
+                {filteredWalkInTickets.length} {isRtl ? 'تذكرة' : language === 'en' ? 'passes' : 'tickets'}
+              </span>
+            </div>
+
+            {filteredWalkInTickets.length === 0 ? (
+              <div className="py-10">
+                <EmptyState
+                  variant="compact"
+                  icon={<Ticket size={20} strokeWidth={1.8} aria-hidden="true" />}
+                  title={isRtl ? 'لا توجد تذاكر مسجلة' : language === 'en' ? 'No day passes issued' : 'Aucun pass séance émis'}
+                  description={isRtl ? 'أصدر تذكرة جديدة للزوار من زر البيع.' : language === 'en' ? 'Issue a walk-in pass from the header button.' : 'Émettez un pass visiteur depuis le bouton ci-dessus.'}
+                />
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--atr-divider)]">
+                {filteredWalkInTickets.map((tk) => {
+                  const totalDzd = Number(tk.amountDzd || 0) + Number(tk.timbreFiscalDzd || 0);
+                  const isVoided = tk.status === 'voided';
+                  const isRefunded = tk.status === 'refunded';
+                  const isInactive = isVoided || isRefunded;
+                  return (
+                    <div key={tk.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="t-small font-semibold text-[var(--ink)]">{tk.clientName}</span>
+                          <span className="t-cap font-mono text-[var(--muted)] tabular-nums">{tk.ticketNumber}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              isVoided
+                                ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                : isRefunded
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                            }`}
+                          >
+                            {isVoided
+                              ? isRtl ? 'ملغاة' : language === 'en' ? 'Voided' : 'Annulé'
+                              : isRefunded
+                              ? isRtl ? 'مسترجعة' : language === 'en' ? 'Refunded' : 'Remboursé'
+                              : isRtl ? 'نشطة' : language === 'en' ? 'Active' : 'Actif'}
+                          </span>
+                        </div>
+                        <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
+                          {new Date(tk.issuedAt).toLocaleString()} · {tk.paymentMethod?.toUpperCase() || 'CASH'}
+                          {tk.phone ? ` · ${tk.phone}` : ''}
+                          {tk.timbreFiscalDzd > 0 ? ` · +${formatMoney(tk.timbreFiscalDzd, currency)} timbre` : ''}
+                          {tk.refundReason ? ` · ${tk.refundReason}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`t-label font-semibold tabular-nums ${isInactive ? 'line-through text-[var(--muted)]' : 'text-[var(--brand-text)]'}`}>
+                          {formatMoney(totalDzd, currency)}
+                        </span>
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size={32}
+                          onClick={() => setLastPrintedTicket(tk)}
+                          aria-label={isRtl ? 'معاينة وطباعة' : 'Preview & Print'}
+                        >
+                          <Printer size={14} strokeWidth={2} aria-hidden="true" />
+                        </Button>
+                        {!isInactive && !isReadOnlyAuditor && (
+                          <>
+                            <Button
+                              type="button"
+                              tone="soft"
+                              size={32}
+                              data-testid={`void-walkin-${tk.id}`}
+                              onClick={() => {
+                                setDayPassActionReason('');
+                                setDayPassActionModal({ ticket: tk, mode: 'void' });
+                              }}
+                            >
+                              <Ban size={14} strokeWidth={2} aria-hidden="true" className="me-1" />
+                              {isRtl ? 'إلغاء' : language === 'en' ? 'Void' : 'Annuler'}
+                            </Button>
+                            <Button
+                              type="button"
+                              tone="soft"
+                              size={32}
+                              data-testid={`refund-walkin-${tk.id}`}
+                              onClick={() => {
+                                setDayPassActionReason('');
+                                setDayPassActionModal({ ticket: tk, mode: 'refund' });
+                              }}
+                            >
+                              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" className="me-1" />
+                              {isRtl ? 'استرجاع' : language === 'en' ? 'Refund' : 'Rembourser'}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </ScreenPod>
+        </TabTransitionPanel>
       ) : (
         <TabTransitionPanel
           isSwitching={kioskTabTransition.isSwitching}
@@ -691,12 +855,16 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<Scan size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isRtl ? 'الاستقبال' : language === 'en' ? 'Front Desk' : 'Accueil'}
-        primaryAction={{
-          label: isRtl ? 'بيع تذكرة حصة (Pass)' : 'Vendre Pass Séance',
-          icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsWalkInModalOpen(true),
-          dataAction: 'primary',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: isRtl ? 'بيع تذكرة حصة (Pass)' : 'Vendre Pass Séance',
+                icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsWalkInModalOpen(true),
+                dataAction: 'primary',
+              }
+        }
       />
 
       <ScreenKpiBanner
@@ -761,27 +929,31 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   className="flex-1 min-w-0 h-full bg-transparent border-0 t-card font-medium text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
                   dir="ltr"
                 />
-                <button
-                  type="button"
-                  onClick={() => setIsScannerModalOpen(true)}
-                  data-no-liquid="true"
-                  data-sq="ctl"
-                  data-sq-border="solid"
-                  className="shrink-0 h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center gap-1.5"
-                  title={isRtl ? 'مسح بالكاميرا / NFC' : 'Scanner Caméra / NFC'}
-                  aria-label="Open front desk camera and NFC scanner"
-                >
-                  <QrCode size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-                <button
-                  type="submit"
-                  data-no-liquid="true"
-                  data-sq="ctl"
-                  data-sq-border="none"
-                  className="shrink-0 h-10 px-4 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold transition-colors cursor-pointer"
-                >
-                  {isRtl ? 'تحقق' : 'Valider'}
-                </button>
+                {!isReadOnlyAuditor && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsScannerModalOpen(true)}
+                      data-no-liquid="true"
+                      data-sq="ctl"
+                      data-sq-border="solid"
+                      className="shrink-0 h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center gap-1.5"
+                      title={isRtl ? 'مسح بالكاميرا / NFC' : 'Scanner Caméra / NFC'}
+                      aria-label="Open front desk camera and NFC scanner"
+                    >
+                      <QrCode size={16} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="submit"
+                      data-no-liquid="true"
+                      data-sq="ctl"
+                      data-sq-border="none"
+                      className="shrink-0 h-10 px-4 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold transition-colors cursor-pointer"
+                    >
+                      {isRtl ? 'تحقق' : 'Valider'}
+                    </button>
+                  </>
+                )}
               </div>
               {searchResults.length > 0 && (
                 <div className="sq-elev-pop absolute z-20 left-0 right-0 mt-2">
@@ -794,8 +966,11 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => handleValidateCheckIn(m)}
-                        className="w-full text-left rtl:text-right p-3 hover:bg-[var(--hover)] flex items-center justify-between cursor-pointer transition-colors"
+                        disabled={isReadOnlyAuditor}
+                        onClick={() => {
+                          if (!isReadOnlyAuditor) handleValidateCheckIn(m);
+                        }}
+                        className="w-full text-left rtl:text-right p-3 hover:bg-[var(--hover)] disabled:opacity-60 flex items-center justify-between cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-small text-[var(--brand-text)]">
@@ -882,7 +1057,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                       <p className="t-small font-medium text-[var(--ink)]">
                         {lastCheckInResult.message}
                       </p>
-                      {lastCheckInResult.status === 'Denied_Expired' && (
+                      {lastCheckInResult.status === 'Denied_Expired' && !isReadOnlyAuditor && (
                         <button
                           type="button"
                           data-testid="kiosk-expired-override-btn"
@@ -926,7 +1101,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                           {isRtl ? 'الحصص المتبقية' : 'Séances restantes'}
                         </span>
                         <span className="font-semibold text-[var(--ink)] tabular-nums">
-                          {lastCheckInResult.member.remainingSessions !== undefined
+                          {lastCheckInResult.member.remainingSessions !== undefined && lastCheckInResult.member.remainingSessions < 999
                             ? `${lastCheckInResult.member.remainingSessions} séances`
                             : 'Illimité'}
                         </span>
@@ -938,22 +1113,22 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
             )}
           </ScreenPod>
 
-          <StaffCardScannerPanel
-            compact
-            onCheckInRecorded={(payload) => {
-              const clientId = payload.member?.clientId || payload.card?.clientId;
-              const matchedMember = clientId ? members.find((m) => m.id === clientId) : undefined;
-              if (matchedMember) {
-                playChime('success');
-                setLastCheckInResult({
-                  status: payload.valid ? 'Granted' : 'Denied',
-                  reasonCode: payload.status,
-                  message: isRtl ? 'تم التحقق عبر البطاقة بنجاح' : language === 'en' ? 'Verified card check-in recorded' : 'Passage vérifié par carte enregistré',
-                  member: matchedMember,
-                });
-              }
-            }}
-          />
+          {!isReadOnlyAuditor && (
+            <StaffCardScannerPanel
+              compact
+              onCheckInRecorded={(payload) => {
+                const clientId = payload.member?.clientId || payload.card?.clientId;
+                const matchedMember = clientId ? members.find((m) => m.id === clientId) : undefined;
+                if (matchedMember) {
+                  handleValidateCheckIn(
+                    matchedMember,
+                    undefined,
+                    payload.card?.nfcUid ? 'nfc' : 'qr'
+                  );
+                }
+              }}
+            />
+          )}
         </div>
 
         <ScreenPod className="flex flex-col h-[520px]">
@@ -1143,30 +1318,32 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
 
           return (
             <>
-              <InspectorSection index={0} title={isRtl ? 'إجراءات البوابة' : 'Actions rapides'}>
-                <InspectorQuickActions
-                  actions={[
-                    {
-                      id: 're-checkin',
-                      label: isRtl ? 'تسجيل دخول' : 'Re-pointer',
-                      icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => {
-                        if (inspectedMember) handleValidateCheckIn(inspectedMember);
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={0} title={isRtl ? 'إجراءات البوابة' : 'Actions rapides'}>
+                  <InspectorQuickActions
+                    actions={[
+                      {
+                        id: 're-checkin',
+                        label: isRtl ? 'تسجيل دخول' : 'Re-pointer',
+                        icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                        primary: true,
+                        onClick: () => {
+                          if (inspectedMember) handleValidateCheckIn(inspectedMember);
+                        },
                       },
-                    },
-                    {
-                      id: 'walkin',
-                      label: isRtl ? 'تذكرة' : 'Pass séance',
-                      icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        setInspectedLogId(null);
-                        setIsWalkInModalOpen(true);
+                      {
+                        id: 'walkin',
+                        label: isRtl ? 'تذكرة' : 'Pass séance',
+                        icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          setInspectedLogId(null);
+                          setIsWalkInModalOpen(true);
+                        },
                       },
-                    },
-                  ]}
-                />
-              </InspectorSection>
+                    ]}
+                  />
+                </InspectorSection>
+              )}
 
               <InspectorSection index={1} title={isRtl ? 'تفاصيل المسح' : 'Contrôle d’accès'}>
                 <InspectorCard>
@@ -1343,86 +1520,112 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         </div>
       </KineticModalShell>
 
-      <KineticModalShell
+      <PrintSheetModal
         isOpen={Boolean(lastPrintedTicket)}
         onClose={() => setLastPrintedTicket(null)}
-        isPrintModal={true}
-        maxWidthClass="max-w-sm print:max-w-none"
+        language={language as 'fr' | 'en' | 'ar'}
+        format="80mm"
+        docTypeKey="pos_receipt"
+        title={isRtl ? 'تذكرة الحصة جاهزة' : language === 'en' ? 'Day Pass Receipt' : 'Pass Séance Validé'}
+        subtitle={retainedLastPrintedTicket?.ticketNumber || ''}
+        pages={
+          retainedLastPrintedTicket
+            ? [
+                {
+                  id: retainedLastPrintedTicket.id || retainedLastPrintedTicket.ticketNumber,
+                  title: currentBranch?.name || 'Atrium Club',
+                  subtitle: retainedLastPrintedTicket.ticketNumber,
+                  badgeText:
+                    retainedLastPrintedTicket.status === 'voided'
+                      ? isRtl ? 'ملغاة' : 'VOID'
+                      : retainedLastPrintedTicket.status === 'refunded'
+                      ? isRtl ? 'مسترجعة' : 'REFUNDED'
+                      : isRtl ? 'مقبوض' : 'PAYÉ',
+                  watermarkText:
+                    retainedLastPrintedTicket.status === 'voided'
+                      ? 'VOID'
+                      : retainedLastPrintedTicket.status === 'refunded'
+                      ? 'REFUNDED'
+                      : undefined,
+                  sections: [
+                    {
+                      rows: [
+                        { label: isRtl ? 'الزبون' : 'Client', value: retainedLastPrintedTicket.clientName },
+                        { label: isRtl ? 'الطريقة' : 'Paiement', value: String(retainedLastPrintedTicket.paymentMethod || 'cash').toUpperCase() },
+                        { label: isRtl ? 'المبلغ' : 'Montant', value: formatMoney(retainedLastPrintedTicket.amountDzd, currency) },
+                        ...(retainedLastPrintedTicket.timbreFiscalDzd > 0
+                          ? [{ label: isRtl ? 'طابع المادة 317' : 'Timbre Art. 317', value: `+${formatMoney(retainedLastPrintedTicket.timbreFiscalDzd, currency)}` }]
+                          : []),
+                        {
+                          label: isRtl ? 'الإجمالي المقبوض' : 'Total Reçu',
+                          value: formatMoney(
+                            Number(retainedLastPrintedTicket.amountDzd || 0) + Number(retainedLastPrintedTicket.timbreFiscalDzd || 0),
+                            currency
+                          ),
+                        },
+                      ],
+                    },
+                  ],
+                  barcodeValue: retainedLastPrintedTicket.ticketNumber,
+                  qrValue: retainedLastPrintedTicket.ticketNumber,
+                },
+              ]
+            : []
+        }
+      />
+
+      <KineticModalShell
+        isOpen={Boolean(dayPassActionModal)}
+        onClose={() => setDayPassActionModal(null)}
+        maxWidthClass="max-w-sm"
         zIndexClass="z-50"
-        scrimClassName="bg-black/45 print:bg-white print:p-0 print:static print:z-auto"
+        scrimClassName="bg-black/45"
       >
-        {retainedLastPrintedTicket && (
+        {dayPassActionModal && (
           <div
             dir={isRtl ? 'rtl' : 'ltr'}
             data-sq="panel"
             data-sq-border="solid"
-            className="printable-document print-format-80mm bg-[var(--atr-pop)] print:bg-white print:text-black [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92dvh] flex flex-col overflow-hidden print:max-h-none print:overflow-visible print:shadow-none"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
           >
-            <div className="min-h-0 flex-1 overflow-y-auto p-6 text-center print:overflow-visible print:p-0">
-              <div
-                data-sq="tile-lg"
-                data-sq-border="none"
-                className="w-12 h-12 bg-[var(--ok-bg)] text-[var(--ok-fg)] mx-auto flex items-center justify-center mb-3 print:hidden"
-              >
-                <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <h3 className="t-card font-semibold text-[var(--ink)] print:text-black mb-1">
-                {isRtl ? 'تذكرة الحصة جاهزة' : 'Pass Séance Validé'}
+            <div className="shrink-0 px-6 py-4 border-b border-[var(--atr-divider)]">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
+                {dayPassActionModal.mode === 'refund'
+                  ? isRtl ? 'استرجاع تذكرة الحصة' : language === 'en' ? 'Refund Day Pass' : 'Rembourser le Pass'
+                  : isRtl ? 'إلغاء تذكرة الحصة' : language === 'en' ? 'Void Day Pass' : 'Annuler le Pass'}
               </h3>
-              <p className="t-small mb-4 tabular-nums font-semibold text-[var(--brand-text)] print:text-black">
-                {retainedLastPrintedTicket.ticketNumber}
-              </p>
-              <div
-                data-sq="card"
-                data-sq-border="none"
-                className="bg-[var(--panel)] print:bg-white p-4 t-cap space-y-2 text-start"
-              >
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--muted)] print:text-black">{isRtl ? 'الزبون' : 'Client'}</span>
-                  <span className="font-semibold text-[var(--ink)] print:text-black text-end">
-                    {retainedLastPrintedTicket.clientName}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[var(--muted)] print:text-black">{isRtl ? 'المبلغ' : 'Montant'}</span>
-                  <span className="font-semibold tabular-nums text-[var(--ink)] print:text-black">
-                    {formatMoney(retainedLastPrintedTicket.amountDzd, currency)}
-                  </span>
-                </div>
-                {retainedLastPrintedTicket.timbreFiscalDzd > 0 && (
-                  <div className="flex justify-between t-small text-amber-600 dark:text-amber-400 print:text-black font-medium tabular-nums">
-                    <span>{isRtl ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                    <span>+{formatMoney(retainedLastPrintedTicket.timbreFiscalDzd, currency)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold">
-                  <span>{isRtl ? 'الإجمالي المقبوض' : 'Total Reçu'}</span>
-                  <span className="text-[var(--brand-text)] print:text-black tabular-nums">
-                    {formatMoney(retainedLastPrintedTicket.amountDzd + retainedLastPrintedTicket.timbreFiscalDzd, currency)}
-                  </span>
-                </div>
-              </div>
             </div>
-            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] print:hidden">
-              <Button
-                type="button"
-                tone="soft"
-                size={40}
-                onClick={() => setLastPrintedTicket(null)}
-              >
-                {isRtl ? 'إغلاق' : 'Fermer'}
+            <form
+              id="gym-daypass-action-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                voidOrRefundWalkInTicket(dayPassActionModal.ticket.id, {
+                  mode: dayPassActionModal.mode,
+                  reason: dayPassActionReason.trim() || undefined,
+                });
+                setDayPassActionModal(null);
+              }}
+              className="p-6 space-y-4"
+            >
+              <p className="t-small text-[var(--muted)]">
+                {dayPassActionModal.ticket.ticketNumber} · {dayPassActionModal.ticket.clientName}
+              </p>
+              <LabelInput
+                label={isRtl ? 'السبب' : language === 'en' ? 'Reason' : 'Motif'}
+                value={dayPassActionReason}
+                onChange={setDayPassActionReason}
+                placeholder={dayPassActionModal.mode === 'refund' ? 'Remboursement client' : 'Erreur de saisie'}
+                required
+              />
+            </form>
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <Button type="button" tone="soft" size={40} onClick={() => setDayPassActionModal(null)}>
+                {isRtl ? 'إغلاق' : language === 'en' ? 'Cancel' : 'Fermer'}
               </Button>
-              <Button
-                type="button"
-                tone="accent"
-                size={40}
-                leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  window.print();
-                  setLastPrintedTicket(null);
-                }}
-              >
-                {isRtl ? 'طباعة' : 'Imprimer'}
+              <Button type="submit" form="gym-daypass-action-form" tone="accent" size={40}>
+                {dayPassActionModal.mode === 'refund'
+                  ? isRtl ? 'تأكيد الاسترجاع' : language === 'en' ? 'Confirm Refund' : 'Confirmer remboursement'
+                  : isRtl ? 'تأكيد الإلغاء' : language === 'en' ? 'Confirm Void' : 'Confirmer annulation'}
               </Button>
             </div>
           </div>

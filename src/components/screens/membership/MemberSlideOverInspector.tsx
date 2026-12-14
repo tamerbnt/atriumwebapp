@@ -41,6 +41,7 @@ import {
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { t } from '../../../utils/i18n';
 import {
@@ -143,6 +144,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     shallowEqualObjects
   );
   const taxContext = useTaxRegimeContext();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const esLocale =
     branchState.language === 'ar' ? 'ar' : branchState.language === 'en' ? 'en' : 'fr';
   const L = useCallback(
@@ -370,7 +372,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       }
     }
 
-    if (isHoldingRef.current && hp >= 0.96 && activeMember) {
+    if (isHoldingRef.current && hp >= 0.96 && activeMember && !isReadOnlyAuditor) {
       isHoldingRef.current = false;
       hold.t = 0;
       hold.x = 0;
@@ -378,7 +380,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       onDelete(activeMember);
       onClose();
     }
-  }, [activeMember, onClose, onDelete, L]);
+  }, [activeMember, isReadOnlyAuditor, onClose, onDelete, L]);
 
   useLayoutEffect(() => {
     const unsub = subscribeFrame(drawPanel);
@@ -733,6 +735,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     : []),
                 ]}
                 floatingAction={
+                  isReadOnlyAuditor ? undefined : (
                   <button
                     type="button"
                     data-no-liquid="true"
@@ -784,6 +787,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       </span>
                     </span>
                   </button>
+                  )
                 }
               >
                 {/* SCROLLABLE BODY (.pb) WITH ACCOUNT STAGGER + BINDER TAB SLIDE */}
@@ -809,120 +813,126 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Quick actions', 'Actions rapides', 'إجراءات سريعة')}</h3>
+                    {!isReadOnlyAuditor && (
+                      <div className="qa grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="card"
+                          data-sq-border="none"
+                          onClick={() => onCheckIn(activeMember)}
+                          className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] t-small font-medium leading-tight text-center cursor-pointer"
+                        >
+                          <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
+                            <UserCheck size={16} strokeWidth={2} aria-hidden="true" />
+                          </span>
+                          <span>{L('Check in', 'Enregistrer présence', 'تسجيل الحضور')}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="card"
+                          data-sq-border="none"
+                          onClick={(e) => onEdit(activeMember, e.currentTarget)}
+                          className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        >
+                          <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
+                            <Pencil size={16} strokeWidth={2} aria-hidden="true" />
+                          </span>
+                          <span>{L('Edit', 'Modifier', 'تعديل')}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="card"
+                          data-sq-border="none"
+                          onClick={() => onToggleBlock(activeMember)}
+                          className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        >
+                          <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
+                            {isBlocked ? (
+                              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Unlock size={16} strokeWidth={2} aria-hidden="true" /></span>
+                            ) : (
+                              <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><Lock size={16} strokeWidth={2} aria-hidden="true" /></span>
+                            )}
+                          </span>
+                          <span>{isBlocked ? L('Unblock card', 'Débloquer badge', 'إلغاء الحظر') : L('Block card', 'Bloquer badge', 'حظر البطاقة')}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="card"
+                          data-sq-border="none"
+                          onClick={() => onRenew(activeMember)}
+                          className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        >
+                          <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
+                            <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+                          </span>
+                          <span>{L('Renew plan', 'Renouveler', 'تجديد الاشتراك')}</span>
+                        </button>
+                      </div>
+                    )}
                     <div className="qa grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        onClick={() => onCheckIn(activeMember)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] t-small font-medium leading-tight text-center cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          <UserCheck size={16} strokeWidth={2} aria-hidden="true" />
-                        </span>
-                        <span>{L('Check in', 'Enregistrer présence', 'تسجيل الحضور')}</span>
-                      </button>
+                      {!isReadOnlyAuditor && (
+                        <>
+                          <button
+                            type="button"
+                            data-no-liquid="true"
+                            data-sq="card"
+                            data-sq-border="none"
+                            data-testid="member-freeze-trigger"
+                            onClick={() => setFreezeModalOpen(true)}
+                            className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                          >
+                            <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
+                              {isFrozenStatus ? (
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><PlayCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
+                              ) : (
+                                <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><PauseCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
+                              )}
+                            </span>
+                            <span>
+                              {isFrozenStatus
+                                ? L('Resume', 'Reprendre', 'استئناف')
+                                : L('Freeze', 'Geler', 'تجميد')}
+                            </span>
+                          </button>
 
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        onClick={(e) => onEdit(activeMember, e.currentTarget)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          <Pencil size={16} strokeWidth={2} aria-hidden="true" />
-                        </span>
-                        <span>{L('Edit', 'Modifier', 'تعديل')}</span>
-                      </button>
+                          <button
+                            type="button"
+                            data-no-liquid="true"
+                            data-sq="card"
+                            data-sq-border="none"
+                            data-testid="member-switch-plan-trigger"
+                            onClick={() => setSwitchPlanModalOpen(true)}
+                            className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                          >
+                            <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
+                              <ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />
+                            </span>
+                            <span>{L('Switch plan', 'Changer pack', 'تبديل الباقة')}</span>
+                          </button>
 
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        onClick={() => onToggleBlock(activeMember)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          {isBlocked ? (
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Unlock size={16} strokeWidth={2} aria-hidden="true" /></span>
-                          ) : (
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><Lock size={16} strokeWidth={2} aria-hidden="true" /></span>
-                          )}
-                        </span>
-                        <span>{isBlocked ? L('Unblock card', 'Débloquer badge', 'إلغاء الحظر') : L('Block card', 'Bloquer badge', 'حظر البطاقة')}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        onClick={() => onRenew(activeMember)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
-                          <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-                        </span>
-                        <span>{L('Renew plan', 'Renouveler', 'تجديد الاشتراك')}</span>
-                      </button>
-                    </div>
-                    <div className="qa grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        data-testid="member-freeze-trigger"
-                        onClick={() => setFreezeModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          {isFrozenStatus ? (
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><PlayCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
-                          ) : (
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><PauseCircle size={16} strokeWidth={2} aria-hidden="true" /></span>
-                          )}
-                        </span>
-                        <span>
-                          {isFrozenStatus
-                            ? L('Resume', 'Reprendre', 'استئناف')
-                            : L('Freeze', 'Geler', 'تجميد')}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        data-testid="member-switch-plan-trigger"
-                        onClick={() => setSwitchPlanModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />
-                        </span>
-                        <span>{L('Switch plan', 'Changer pack', 'تبديل الباقة')}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        data-testid="member-refund-sessions-trigger"
-                        onClick={() => setRefundModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><RotateCcw size={16} strokeWidth={2} aria-hidden="true" /></span>
-                        </span>
-                        <span>{L('Refund', 'Rembourser', 'استرداد حصص')}</span>
-                      </button>
+                          <button
+                            type="button"
+                            data-no-liquid="true"
+                            data-sq="card"
+                            data-sq-border="none"
+                            data-testid="member-refund-sessions-trigger"
+                            onClick={() => setRefundModalOpen(true)}
+                            className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                          >
+                            <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
+                              <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-warn)]"><RotateCcw size={16} strokeWidth={2} aria-hidden="true" /></span>
+                            </span>
+                            <span>{L('Refund', 'Rembourser', 'استرداد حصص')}</span>
+                          </button>
+                        </>
+                      )}
 
                       <button
                         type="button"
@@ -1054,9 +1064,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         <Toggle
                           size="sm"
                           checked={Boolean(activeMember.autoRenew)}
+                          disabled={isReadOnlyAuditor}
                           aria-label={L('Auto-renew subscription', 'Renouvellement auto', 'تجديد تلقائي')}
                           data-testid="member-autorenew-toggle"
                           onCheckedChange={() => {
+                            if (isReadOnlyAuditor) return;
                             const nextVal = toggleMemberAutoRenew(activeMember.id);
                             showToast(
                               nextVal
@@ -1078,7 +1090,10 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               field="familyGroupCode"
                               label={L('Family ID', 'Code famille', 'رمز العائلة')}
                               value={familyGroupInput}
-                              onChange={setFamilyGroupInput}
+                              onChange={(val) => {
+                                if (!isReadOnlyAuditor) setFamilyGroupInput(val);
+                              }}
+                              disabled={isReadOnlyAuditor}
                               placeholder="FAM-2026-01"
                               height={36}
                             />
@@ -1086,31 +1101,34 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           <select
                             aria-label={L('Family role', 'Rôle famille', 'الدور')}
                             value={familyRoleInput}
+                            disabled={isReadOnlyAuditor}
                             onChange={(e) => setFamilyRoleInput(e.target.value as 'primary' | 'dependent')}
-                            className="h-9 px-2.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs text-[var(--ink)]"
+                            className="h-9 px-2.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs text-[var(--ink)] disabled:opacity-60"
                           >
                             <option value="primary">{L('Primary', 'Titulaire', 'رئيسي')}</option>
                             <option value="dependent">{L('Dependent', 'Rattaché', 'تابع')}</option>
                           </select>
-                          <Button
-                            type="button"
-                            tone="soft"
-                            size={36}
-                            onClick={() => {
-                              updateMemberFamilyGroup(
-                                activeMember.id,
-                                familyGroupInput.trim() || undefined,
-                                familyRoleInput
-                              );
-                              showToast(
-                                familyGroupInput.trim()
-                                  ? L('Family group linked', 'Groupe famille associé', 'تم ربط باقة العائلة')
-                                  : L('Family group cleared', 'Groupe famille dissocié', 'تم إلغاء ربط العائلة')
-                              );
-                            }}
-                          >
-                            {L('Save', 'OK', 'حفظ')}
-                          </Button>
+                          {!isReadOnlyAuditor && (
+                            <Button
+                              type="button"
+                              tone="soft"
+                              size={36}
+                              onClick={() => {
+                                updateMemberFamilyGroup(
+                                  activeMember.id,
+                                  familyGroupInput.trim() || undefined,
+                                  familyRoleInput
+                                );
+                                showToast(
+                                  familyGroupInput.trim()
+                                    ? L('Family group linked', 'Groupe famille associé', 'تم ربط باقة العائلة')
+                                    : L('Family group cleared', 'Groupe famille dissocié', 'تم إلغاء ربط العائلة')
+                                );
+                              }}
+                            >
+                              {L('Save', 'OK', 'حفظ')}
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1121,9 +1139,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       field="memberStaffNotes"
                       label={L('Staff Notes', 'Notes du personnel', 'ملاحظات الموظفين')}
                       value={notesText}
-                      onChange={setNotesText}
+                      onChange={(val) => {
+                        if (!isReadOnlyAuditor) setNotesText(val);
+                      }}
+                      disabled={isReadOnlyAuditor}
                       onBlur={() => {
-                        if (activeMember && notesText.trim() !== (activeMember.notes || '').trim()) {
+                        if (!isReadOnlyAuditor && activeMember && notesText.trim() !== (activeMember.notes || '').trim()) {
                           onUpdateNotes(activeMember.id, notesText.trim());
                         }
                       }}
@@ -1167,15 +1188,17 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         <QrCode size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
                         {L('Show QR Pass', 'Badge QR', 'بطاقة QR')}
                       </Button>
-                      <Button
-                        type="button"
-                        tone="soft"
-                        size={40}
-                        className="w-full"
-                        onClick={() => onToggleBlock(activeMember)}
-                      >
-                        {isBlocked ? L('Unblock card', 'Débloquer le badge', 'إلغاء حظر البطاقة') : L('Block card', 'Bloquer le badge', 'حظر البطاقة')}
-                      </Button>
+                      {!isReadOnlyAuditor && (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size={40}
+                          className="w-full"
+                          onClick={() => onToggleBlock(activeMember)}
+                        >
+                          {isBlocked ? L('Unblock card', 'Débloquer le badge', 'إلغاء حظر البطاقة') : L('Block card', 'Bloquer le badge', 'حظر البطاقة')}
+                        </Button>
+                      )}
                     </div>
                   </section>
 
@@ -1232,7 +1255,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         <EmptyState
                           {...resolveCompactCheckinsEmptyState({
                             name: memberName,
-                            onAction: () => onCheckIn(activeMember),
+                            onAction: isReadOnlyAuditor ? undefined : () => onCheckIn(activeMember),
                             locale: esLocale,
                           })}
                         />
@@ -1240,7 +1263,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     )}
                   </section>
 
-                  {memberCheckInHistory.length > 0 && (
+                  {!isReadOnlyAuditor && memberCheckInHistory.length > 0 && (
                     <section style={{ '--k': 2 } as React.CSSProperties}>
                       <Button
                         type="button"
@@ -1269,7 +1292,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       >
                         {balanceAmount > 0 ? `${balanceAmount.toLocaleString('en-US')} DZD` : L('Settled', 'Soldé', 'مسدد')}
                       </div>
-                      {balanceAmount > 0 && (
+                      {balanceAmount > 0 && !isReadOnlyAuditor && (
                         <Button
                           type="button"
                           data-testid="member-3-1-collect-btn"
@@ -1294,23 +1317,25 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   <section style={{ '--k': 1 } as React.CSSProperties}>
                     <div className="flex justify-between items-center mb-2">
                       <h3 className="!m-0">{L('Invoices', 'Factures', 'الفواتير')}</h3>
-                      <Button
-                        type="button"
-                        data-testid="member-3-2-new-invoice-btn"
-                        tone="accent"
-                        size={32}
-                        leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                        disabled={!isPhase2_5Enabled()}
-                        title={!isPhase2_5Enabled() ? t('feature_not_available_phase2', esLocale) : undefined}
-                        onClick={() => {
-                          if (!isPhase2_5Enabled()) return;
-                          setComposerModalOpen(true);
-                        }}
-                      >
-                        {isPhase2_5Enabled()
-                          ? L('New', 'Nouvelle', 'جديدة')
-                          : t('feature_not_available_yet', esLocale)}
-                      </Button>
+                      {!isReadOnlyAuditor && (
+                        <Button
+                          type="button"
+                          data-testid="member-3-2-new-invoice-btn"
+                          tone="accent"
+                          size={32}
+                          leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                          disabled={!isPhase2_5Enabled()}
+                          title={!isPhase2_5Enabled() ? t('feature_not_available_phase2', esLocale) : undefined}
+                          onClick={() => {
+                            if (!isPhase2_5Enabled()) return;
+                            setComposerModalOpen(true);
+                          }}
+                        >
+                          {isPhase2_5Enabled()
+                            ? L('New', 'Nouvelle', 'جديدة')
+                            : t('feature_not_available_yet', esLocale)}
+                        </Button>
+                      )}
                     </div>
                     {memberUnifiedDocs.length > 0 && (
                       <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0 mb-2">
@@ -1399,11 +1424,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       <KineticEmptyStateMotion motionKey={`member-billing-empty-${activeMember.id}-${esLocale}`}>
                         <EmptyState
                           {...resolveCompactInvoicesEmptyState({
-                            onAction: isPhase2_5Enabled()
-                              ? () => {
-                                  setComposerModalOpen(true);
-                                }
-                              : undefined,
+                            onAction:
+                              isPhase2_5Enabled() && !isReadOnlyAuditor
+                                ? () => {
+                                    setComposerModalOpen(true);
+                                  }
+                                : undefined,
                             locale: esLocale,
                           })}
                         />

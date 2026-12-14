@@ -433,4 +433,118 @@ test('DASHBOARD_POD_TITLES covers all 16 business categories with 2-3 concise tr
   assert.equal(getDashboardPodTitle('membership', 'nonexistent_pod' as any, 'fr'), '');
 });
 
+test('selectMembershipDashboard aggregates unified revenue without double-counting and excludes voided/refunded records', () => {
+  const res = selectMembershipDashboard({
+    members: [
+      { id: 'm1', status: 'Active', startDate: '2026-11-01', expirationDate: '2026-12-20' },
+    ] as any,
+    checkIns: [],
+    sales: [
+      // Valid partial-refunded POS sale: 2000 gross, 1 of 2 returned -> 1000 net
+      {
+        id: 'sale_1',
+        totalAmount: 2000,
+        createdAt: '2026-11-14T09:00:00Z',
+        status: 'Completed',
+        items: [{ productId: 'p1', productName: 'Protein Shake', quantity: 2, unitPrice: 1000, totalPrice: 2000 }],
+        refundedItems: [{ productId: 'p1', productName: 'Protein Shake', quantity: 1 }],
+      },
+      // Fully refunded POS sale -> 0
+      {
+        id: 'sale_void',
+        totalAmount: 5000,
+        createdAt: '2026-11-14T09:30:00Z',
+        status: 'Refunded',
+        items: [],
+      },
+    ] as any,
+    unifiedPayments: [
+      // Subscription payment (counted: 8000)
+      {
+        id: 'pay_sub_1',
+        sourceVertical: 'membership_session',
+        paymentDate: '2026-11-14',
+        amountCentimes: 800000,
+        direction: 'inflow',
+        status: 'posted',
+        notes: 'Cotisation Mensuelle',
+        idempotencyKey: 'mem_enroll_m1',
+      },
+      // Duplicate POS payment mirror (excluded)
+      {
+        id: 'pay_pos_dup',
+        sourceVertical: 'membership_session',
+        paymentDate: '2026-11-14',
+        amountCentimes: 200000,
+        direction: 'inflow',
+        status: 'posted',
+        idempotencyKey: 'pos_sale:sale_1',
+      },
+      // Reversed payment + its refund outflow pair (both excluded so revenue doesn't drop double)
+      {
+        id: 'pay_rev_1',
+        sourceVertical: 'membership_session',
+        paymentDate: '2026-11-14',
+        amountCentimes: 400000,
+        direction: 'inflow',
+        status: 'reversed',
+        idempotencyKey: 'mem_rev_1',
+      },
+      {
+        id: 'pay_rev_out',
+        sourceVertical: 'membership_session',
+        paymentDate: '2026-11-14',
+        amountCentimes: 400000,
+        direction: 'outflow',
+        status: 'posted',
+        idempotencyKey: 'refund_pay_rev_1',
+      },
+      // Walk-in payment covered via walkInTickets (excluded here to avoid double counting)
+      {
+        id: 'pay_walkin_1',
+        sourceVertical: 'membership_session',
+        paymentDate: '2026-11-14',
+        amountCentimes: 110000,
+        direction: 'inflow',
+        status: 'posted',
+        idempotencyKey: 'walkin_t1',
+      },
+      // Court payment mirror covered via court_pay_ booking
+      {
+        id: 'pay_court_1',
+        sourceVertical: 'membership_session',
+        paymentDate: '2026-11-14',
+        amountCentimes: 250000,
+        direction: 'inflow',
+        status: 'posted',
+        idempotencyKey: 'court_pay_cb1',
+      },
+    ] as any,
+    walkInTickets: [
+      // Issued pass (counted: 1000 + 100 timbre = 1100)
+      { id: 't1', amountDzd: 1000, timbreFiscalDzd: 100, status: 'issued', issuedAt: '2026-11-14T10:00:00Z' },
+      // Voided pass (excluded)
+      { id: 't2', amountDzd: 1000, timbreFiscalDzd: 0, status: 'voided', issuedAt: '2026-11-14T11:00:00Z' },
+    ] as any,
+    rentableUnits: [
+      { id: 'court_1', name: 'Padel Court A', category: 'court' },
+    ] as any,
+    rentalBookings: [
+      // Completed paid court booking (counted: 2500)
+      { id: 'cb1', unitId: 'court_1', status: 'Completed', paidAmount: 2500, totalAmount: 2500, startDate: '2026-11-14' },
+      // Cancelled booking (excluded)
+      { id: 'cb2', unitId: 'court_1', status: 'Cancelled', paidAmount: 2500, totalAmount: 2500, startDate: '2026-11-14' },
+    ] as any,
+    leads: [],
+    period: '30d',
+    language: 'en',
+    anchorDate: ANCHOR,
+  });
+
+  // 1000 (POS net) + 8000 (Subscription) + 1100 (Walk-in) + 2500 (Court) = 12,600
+  assert.equal(res.revenueTotal, 12600);
+  assert.equal(res.hasSales, true);
+});
+
+
 
