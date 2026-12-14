@@ -1480,6 +1480,7 @@
   "pm_screen_compta_payroll": "Payroll",
   "pm_screen_compta_ccp": "CCP Slips (SFP 01)",
   "pm_screen_compta_expenses": "Receipts & Tax Audit",
+  "pm_screen_compta_receivables": "Receivables & Billing",
   "pm_screen_compta_stock": "Equipment & QR",
   "pm_month_jan": "Jan",
   "pm_month_feb": "Feb",

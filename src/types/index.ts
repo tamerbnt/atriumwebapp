@@ -9556,6 +9556,7 @@ export type ActiveScreen =
   | 'pm_compta_payroll'
   | 'pm_compta_ccp'
   | 'pm_compta_expenses'
+  | 'pm_compta_receivables'
   | 'pm_compta_stock'
   // B2B Trading & Commercial Management (Category 8: trading_commercial)
   | 'trading_dashboard'

@@ -67,6 +67,7 @@ export function useRetainedModalValue<T>(value: T | null | undefined): T | null 
 export interface KineticModalShellProps {
   isOpen: boolean;
   onClose: () => void;
+  onExited?: () => void;
   children: React.ReactNode;
   triggerRef?: React.RefObject<HTMLElement | null>;
   originElement?: HTMLElement | null;
@@ -91,6 +92,7 @@ export interface KineticModalShellProps {
 export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   isOpen,
   onClose,
+  onExited,
   children,
   triggerRef,
   originElement,
@@ -123,6 +125,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   const hasLockedScrollRef = useRef<boolean>(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onExitedRef = useRef(onExited);
+  onExitedRef.current = onExited;
 
   const [morphHoldActive, setMorphHoldActive] = useState<boolean>(false);
   const morphBridgeRef = useRef<ModalMorphShellBridge | null>(null);
@@ -166,6 +170,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   }, []);
 
   const finishClose = useCallback(() => {
+    const wasClosing = lifecycleRef.current === 'closing';
     clearReducedTimer();
     const scrim = scrimRef.current;
     const dialog = dialogRef.current;
@@ -191,6 +196,9 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     lifecycleRef.current = 'closed';
     if (!keepMounted) {
       setShouldRender(false);
+    }
+    if (wasClosing) {
+      onExitedRef.current?.();
     }
   }, [clearReducedTimer, keepMounted]);
 

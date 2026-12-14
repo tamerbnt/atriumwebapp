@@ -15,6 +15,7 @@ import {
   selectCurrentPmEquipmentStockFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentUnifiedPaymentsFromState,
+  setScreenAction as setScreen,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -60,13 +61,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
-import {
-  buildVerificationUrl,
-  downloadBlobFile,
-  exportCompositeCardSvgMarkup,
-  renderCardOrLabelPngBlob,
-} from '../../../utils/autoIdEngine';
-import { BeadTabs } from '../../ui/live/BeadTabs';
+import { buildVerificationUrl, downloadBlobFile, exportCompositeCardSvgMarkup, renderCardOrLabelPngBlob } from '../../../utils/autoIdEngine';
 import { formatMoney } from '../../../utils/rules';
 import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -102,7 +97,6 @@ import {
   downloadCsvSafe,
   useRetainedModalValue,
 } from '../../ui/kinetic';
-import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import { emitGuideAction } from '../../../guide/guideStore';
 
 interface ProjectComptaViewProps {
@@ -177,7 +171,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
     pmEquipmentStock,
     unifiedDocuments,
     unifiedPayments,
-    activePmSubScreen,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -197,7 +190,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       pmEquipmentStock: selectCurrentPmEquipmentStockFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
-      activePmSubScreen: s.activePmSubScreen || 'dashboard',
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -221,40 +213,38 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
   const COMPTA_VALID_TABS = ['payroll', 'ccp', 'expenses', 'stock', 'receivables'] as const;
-  const resolvedSubTab = COMPTA_VALID_TABS.includes(
-    activePmSubScreen as (typeof COMPTA_VALID_TABS)[number]
+  const activeTab: (typeof COMPTA_VALID_TABS)[number] = COMPTA_VALID_TABS.includes(
+    initialTab as (typeof COMPTA_VALID_TABS)[number]
   )
-    ? activePmSubScreen
-    : initialTab || 'payroll';
-
-  const activeTab: 'payroll' | 'ccp' | 'expenses' | 'stock' | 'receivables' =
-    resolvedSubTab === 'ccp'
-      ? 'ccp'
-      : resolvedSubTab === 'expenses'
-      ? 'expenses'
-      : resolvedSubTab === 'stock'
-      ? 'stock'
-      : resolvedSubTab === 'receivables'
-      ? 'receivables'
-      : 'payroll';
+    ? (initialTab as (typeof COMPTA_VALID_TABS)[number])
+    : 'payroll';
 
   const setActiveTab = useCallback(
     (tab: string) => {
+      const routeMap: Record<
+        string,
+        | 'pm_compta_payroll'
+        | 'pm_compta_ccp'
+        | 'pm_compta_expenses'
+        | 'pm_compta_stock'
+        | 'pm_compta_receivables'
+      > = {
+        payroll: 'pm_compta_payroll',
+        ccp: 'pm_compta_ccp',
+        expenses: 'pm_compta_expenses',
+        stock: 'pm_compta_stock',
+        receivables: 'pm_compta_receivables',
+      };
       setActivePmSubScreen(tab);
+      if (!embedded && routeMap[tab]) {
+        setScreen(routeMap[tab]);
+      }
     },
-    [setActivePmSubScreen]
+    [embedded, setActivePmSubScreen]
   );
 
-  useGuideEnsureTab(
-    ['finance', 'shop', 'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock'],
-    ['payroll', 'ccp', 'expenses', 'stock', 'receivables'],
-    setActiveTab
-  );
-
-  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (initialTab && prevInitialTabRef.current !== initialTab) {
-      prevInitialTabRef.current = initialTab;
+    if (initialTab && COMPTA_VALID_TABS.includes(initialTab as (typeof COMPTA_VALID_TABS)[number])) {
       setActivePmSubScreen(initialTab);
     }
   }, [initialTab, setActivePmSubScreen]);
@@ -304,8 +294,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   const [inspectedStock, setInspectedStock] = useState<PMEquipmentStock | null>(null);
   const [stockOpenerEl, setStockOpenerEl] = useState<HTMLElement | null>(null);
 
-  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
-  const displayTab = tabTransition.settledTab;
+  const displayTab = activeTab;
   const ccpViewTransition = useTabTransition(ccpViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const stockViewTransition = useTabTransition(stockViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
@@ -925,14 +914,26 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
 
       {!embedded && (
         <ScreenHeaderBar
-          icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
+          icon={
+            activeTab === 'payroll' ? (
+              <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : activeTab === 'ccp' ? (
+              <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : activeTab === 'expenses' ? (
+              <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : activeTab === 'receivables' ? (
+              <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
+            )
+          }
           title={
             activeTab === 'payroll'
               ? isAr
-                ? 'الأجور'
+                ? 'الرواتب'
                 : isEn
                 ? 'Payroll'
-                : 'Paie'
+                : 'Paies Terrain'
               : activeTab === 'ccp'
               ? isAr
                 ? 'صكوك CCP'
@@ -941,17 +942,17 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 : 'Bordereaux CCP'
               : activeTab === 'expenses'
               ? isAr
-                ? 'الفواتير'
+                ? 'الفواتير والمصاريف'
                 : isEn
-                ? 'Receipts'
-                : 'Frais'
+                ? 'Receipts & Tax Audit'
+                : 'Factures & Frais'
               : activeTab === 'receivables'
-              ? t('pm_depth_tab_receivables')
+              ? t('pm_screen_compta_receivables')
               : isAr
-              ? 'المعدات'
+              ? 'المعدات والباركود'
               : isEn
-              ? 'Equipment'
-              : 'Matériel'
+              ? 'Equipment & QR'
+              : 'Matériel & QR'
           }
           secondaryActions={
             activeTab === 'ccp' ? (
@@ -990,86 +991,29 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             ) : undefined
           }
           primaryAction={
-            !isReadOnlyAuditor && pmPayrollBatches.some((b) => b.status === 'approved_by_direction')
-              ? {
-                  label: isAr
-                    ? 'إصدار جميع صكوك CCP'
-                    : isEn
-                    ? 'Generate All CCP Slips'
-                    : 'Générer Bordereaux CCP',
-                  icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: handleGenerateAllCcpBatch,
-                  dataAction: 'generate-all-ccp',
-                }
-              : {
-                  label: isAr ? 'تصدير صكوك CCP' : isEn ? 'Export CCP CSV' : 'Exporter CCP CSV',
-                  icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: handleExportCcpCsv,
-                  dataAction: 'export-ccp-csv',
-                }
+            activeTab === 'payroll' || activeTab === 'ccp'
+              ? !isReadOnlyAuditor && pmPayrollBatches.some((b) => b.status === 'approved_by_direction')
+                ? {
+                    label: isAr
+                      ? 'إصدار جميع صكوك CCP'
+                      : isEn
+                      ? 'Generate All CCP Slips'
+                      : 'Générer Bordereaux CCP',
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: handleGenerateAllCcpBatch,
+                    dataAction: 'generate-all-ccp',
+                  }
+                : {
+                    label: isAr ? 'تصدير صكوك CCP' : isEn ? 'Export CCP CSV' : 'Exporter CCP CSV',
+                    icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: handleExportCcpCsv,
+                    dataAction: 'export-ccp-csv',
+                  }
+              : undefined
           }
         />
       )}
 
-      {!embedded && (
-        <BeadTabs
-          value={activeTab}
-          onValueChange={(val) => setActiveTab(val)}
-          onTransitionSettle={tabTransition.notifySettled}
-          aria-label="Project Compta Sub-Tabs"
-          options={[
-          {
-            value: 'payroll',
-            label: isAr ? 'كشوف الأجور' : isEn ? 'Payroll' : 'Paies Validées DG',
-            count: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
-          },
-          {
-            value: 'ccp',
-            label: isAr ? 'صكوك CCP' : isEn ? 'CCP Slips' : 'Bordereaux CCP',
-            count: pmCcpSlips.length,
-          },
-          {
-            value: 'expenses',
-            label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Remboursements',
-            count: approvedExpensesCount,
-          },
-          {
-            value: 'stock',
-            label: isAr ? 'العتاد' : isEn ? 'Equipment' : 'Stock & Mobilier',
-            count: pmEquipmentStock.length,
-          },
-          {
-            value: 'receivables',
-            label: t('pm_depth_tab_receivables_short'),
-            count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
-          },
-        ]}
-        />
-      )}
-
-      <TabTransitionPanel
-        isSwitching={tabTransition.isSwitching}
-        revealKey={tabTransition.revealKey}
-        skeleton={
-          <VerticalTabSkeleton
-            preset={
-              activeTab === 'ccp'
-                ? ccpViewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-                : activeTab === 'expenses'
-                ? expenseViewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-                : activeTab === 'stock'
-                ? stockViewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-                : 'finance_ledger'
-            }
-          />
-        }
-      >
       <div className="space-y-6">
         {(displayTab === 'ccp' || displayTab === 'expenses') && (
           <ScreenKpiBanner
@@ -1899,7 +1843,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           </div>
         </ScreenPod>
       </div>
-      </TabTransitionPanel>
 
       {/* Filter Modals */}
       <KineticFilterModal

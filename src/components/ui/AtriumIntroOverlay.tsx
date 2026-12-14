@@ -32,7 +32,6 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const grainRef = useRef<HTMLDivElement>(null);
-  const fwbRef = useRef<SVGElement>(null);
   const sndRef = useRef<HTMLButtonElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
 
@@ -65,11 +64,10 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
     const cv = canvasRef.current;
     const intro = containerRef.current;
     const grain = grainRef.current;
-    const fwb = fwbRef.current;
     const snd = sndRef.current;
     const skip = skipRef.current;
 
-    if (!cv || !intro || !grain || !fwb) {
+    if (!cv || !intro || !grain) {
       try {
         sessionStorage.setItem('atrium-intro-seen', '1');
       } catch (err) {
@@ -814,17 +812,26 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         far(BLOB_O, 0.5);
         lines(false, true);
         ctx.restore();
+
+        // Pure-canvas radial bloom during flood climax (replaces heavy DOM SVG filter)
+        const bloom = Math.pow(Math.sin(Math.PI * clamp((t - 3.0) / 0.45)), 2);
+        if (bloom > 0.02 && R > 4) {
+          const grad = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, R * 1.18);
+          grad.addColorStop(0, `rgba(253,241,223,${(0.32 * bloom).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(233,162,59,${(0.2 * bloom).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(207,90,46,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, vw, vh);
+
+          ctx.strokeStyle = `rgba(255,245,232,${(0.42 * bloom).toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.5, 4 * sc * bloom);
+          noisePoly(cx, cy, R * 1.045, 96, t, 0.07, 0.05);
+          ctx.stroke();
+        }
       }
       if (orange) {
         far(BLOB_O, 0.5);
         lines(false, true);
-      }
-      const wsd = Math.max(1, sc * 30) * Math.pow(Math.sin(Math.PI * clamp((t - 3.0) / 0.45)), 2);
-      if (wsd > 0.6) {
-        fwb!.setAttribute('stdDeviation', wsd.toFixed(2) + ' 0');
-        cv.style.filter = 'url(#fw)';
-      } else {
-        cv.style.filter = 'none';
       }
 
       // ---- scene 1 world ----
@@ -1190,7 +1197,6 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
     function completeIntroNow() {
       phase = 'done';
       if (intro) intro.style.display = 'none';
-      if (cv) cv.style.filter = 'none';
       try {
         sessionStorage.setItem('atrium-intro-seen', '1');
       } catch (err) {
@@ -1318,7 +1324,6 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleResize);
       if (cv) {
-        cv.style.filter = 'none';
         cv.width = 0;
         cv.height = 0;
       }
@@ -1333,6 +1338,14 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
   return (
     <>
       <style>{`
+        @keyframes atriumIntroFadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
         #intro {
           position: fixed;
           inset: 0;
@@ -1340,7 +1353,16 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           overflow: hidden;
           background: #fff;
           touch-action: manipulation;
+          animation: atriumIntroFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
           transition: opacity .7s cubic-bezier(.32,.72,0,1);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          #intro {
+            animation: none;
+          }
+        }
+        html[data-atr-motion="off"] #intro {
+          animation: none;
         }
         #intro.off {
           opacity: 0;
@@ -1417,11 +1439,6 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       <div id="intro" ref={containerRef} role="img" aria-label="Atrium">
         <canvas id="cv" ref={canvasRef} />
         <div id="grain" ref={grainRef} />
-        <svg width="0" height="0" style={{ position: 'absolute' }}>
-          <filter id="fw" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur id="fwb" ref={fwbRef as any} stdDeviation="0 0" />
-          </filter>
-        </svg>
         <button
           id="snd"
           ref={sndRef}

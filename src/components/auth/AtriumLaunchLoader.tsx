@@ -13,12 +13,20 @@ export interface AtriumLaunchLoaderProps {
   categoryTitle?: string;
 }
 
-function buildPetalMaskDataUri(pathD: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-312.5 -312.5 625 625"><path fill="white" d="${pathD}"/></svg>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
-}
+const PETAL_VECTORS: ReadonlyArray<{
+  px: number;
+  py: number;
+  radialDeg: number;
+}> = [
+  { px: 24, py: -24, radialDeg: -45 }, // top-right
+  { px: 24, py: 24, radialDeg: 45 }, // bottom-right
+  { px: -24, py: 24, radialDeg: 135 }, // bottom-left
+  { px: -24, py: -24, radialDeg: -135 }, // top-left
+];
 
-const PETAL_MASK_URIS = MARK_PETALS.map(buildPetalMaskDataUri);
+const SWEEP_DURATION_MS = 1800;
+const PETAL_STAGGER_MS = 300;
+const SWEEP_BASE_DELAY_MS = 220;
 
 export const AtriumLaunchLoader: React.FC<AtriumLaunchLoaderProps> = ({
   isOpen,
@@ -45,11 +53,12 @@ export const AtriumLaunchLoader: React.FC<AtriumLaunchLoaderProps> = ({
       setCaptionIndex(0);
       return;
     }
+    if (isTabHidden) return;
     const timer = window.setInterval(() => {
       setCaptionIndex((prev) => (prev + 1) % 3);
-    }, 850);
+    }, 900);
     return () => window.clearInterval(timer);
-  }, [isOpen]);
+  }, [isOpen, isTabHidden]);
 
   const captions = useMemo(() => {
     const targetName = (workspaceName || categoryTitle || '').trim();
@@ -97,87 +106,159 @@ export const AtriumLaunchLoader: React.FC<AtriumLaunchLoaderProps> = ({
       data-paused={isTabHidden ? 'true' : 'false'}
       dir={isAr ? 'rtl' : 'ltr'}
       className="atr-loader-overlay fixed inset-0 z-[9985] flex flex-col items-center justify-center px-6 text-center select-none"
-      style={{
-        backgroundColor: '#0C0A09',
-        backgroundImage:
-          'radial-gradient(circle at 50% 44%, rgba(207, 90, 46, 0.14) 0%, rgba(46, 13, 5, 0.18) 28%, rgba(12, 10, 9, 0.98) 68%)',
-      }}
+      style={
+        {
+          backgroundColor: '#0C0A09',
+          backgroundImage:
+            'radial-gradient(circle at 50% 44%, rgba(207, 90, 46, 0.14) 0%, rgba(46, 13, 5, 0.18) 28%, rgba(12, 10, 9, 0.98) 68%)',
+          '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
+        } as React.CSSProperties
+      }
     >
-      {/* 2026 Sculptural 4-Petal Atrium Mark with Clockwise Specular Sweep */}
+      {/* 2-Phase Sculptural 4-Petal Atrium Mark with Radial-Aligned Specular Sweeps */}
       <div
         className="relative w-[136px] h-[136px] sm:w-[156px] sm:h-[156px] flex items-center justify-center mb-7"
         aria-hidden="true"
       >
-        {/* Static Soft Ambient Ember Aura (zero runtime filter shaders) */}
+        {/* Synced Ambient Ember Aura (GPU-composited opacity + scale only) */}
         <div
-          className="absolute -inset-6 rounded-full pointer-events-none"
+          className="atr-loader-aura absolute -inset-6 rounded-full pointer-events-none"
           style={{
             background:
-              'radial-gradient(circle, rgba(207, 90, 46, 0.22) 0%, rgba(255, 125, 82, 0.06) 42%, transparent 72%)',
+              'radial-gradient(circle, rgba(207, 90, 46, 0.26) 0%, rgba(255, 125, 82, 0.08) 44%, transparent 72%)',
           }}
         />
 
-        {/* Layer 1: Sculpted Dark Charcoal Petals + Subtle Bevel + Orange Core Diamond */}
         <svg
           viewBox="-312.5 -312.5 625 625"
           className="relative z-10 w-full h-full overflow-visible"
           fill="none"
         >
-          {MARK_PETALS.map((d, idx) => (
-            <g key={`base-petal-${idx}`}>
-              <path
-                d={d}
-                fill="#1C1917"
-                stroke="rgba(255, 245, 238, 0.085)"
-                strokeWidth={3.2}
-                strokeLinejoin="round"
-              />
-              <path
-                d={d}
-                fill="none"
-                stroke="#FF9E75"
-                strokeWidth={3.4}
-                strokeLinejoin="round"
-                className="atr-loader-rim"
+          <defs>
+            {MARK_PETALS.map((d, idx) => (
+              <clipPath key={`clip-${idx}`} id={`atr-petal-clip-${idx}`}>
+                <path d={d} />
+              </clipPath>
+            ))}
+
+            <linearGradient id="atr-petal-beam-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+              <stop offset="22%" stopColor="#FF8252" stopOpacity="0.16" />
+              <stop offset="42%" stopColor="#FFC6A0" stopOpacity="0.52" />
+              <stop offset="50%" stopColor="#FFF9F4" stopOpacity="0.96" />
+              <stop offset="58%" stopColor="#FFC6A0" stopOpacity="0.52" />
+              <stop offset="78%" stopColor="#FF8252" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </linearGradient>
+
+            <radialGradient id="atr-petal-ember-grad" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stopColor="#FF9E75" stopOpacity="0.48" />
+              <stop offset="55%" stopColor="#CF5A2E" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#CF5A2E" stopOpacity="0" />
+            </radialGradient>
+
+            <radialGradient id="atr-diamond-glow-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FF8F63" stopOpacity="0.34" />
+              <stop offset="65%" stopColor="#CF5A2E" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#CF5A2E" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Subtle Radial Ember Core Halo */}
+          <circle cx="0" cy="0" r="150" fill="url(#atr-diamond-glow-grad)" />
+
+          {/* 4 Petals: Entrance Convergence + Exact Vector-Clipped Radial Sweeps + Bevel Rim */}
+          {MARK_PETALS.map((d, idx) => {
+            const vec = PETAL_VECTORS[idx];
+            const sweepDelay = `${SWEEP_BASE_DELAY_MS + idx * PETAL_STAGGER_MS}ms`;
+            return (
+              <g
+                key={`loader-petal-${idx}`}
+                className="atr-loader-petal-assemble"
                 style={
                   {
-                    '--atr-sweep-dur': '2100ms',
-                    '--atr-petal-delay': `${idx * 390}ms`,
+                    '--atr-px': `${vec.px}px`,
+                    '--atr-py': `${vec.py}px`,
+                    '--atr-asm-delay': `${idx * 55}ms`,
                   } as React.CSSProperties
                 }
-              />
-            </g>
-          ))}
-          <path
-            d={MARK_DIAMOND}
-            fill={BRAND_COLORS.orange}
-            className="atr-loader-diamond"
-          />
-        </svg>
+              >
+                <path
+                  d={d}
+                  fill="#1C1917"
+                  stroke="rgba(255, 245, 238, 0.11)"
+                  strokeWidth={3.2}
+                  strokeLinejoin="round"
+                />
 
-        {/* Layer 2: Per-Petal GPU-Composited Specular Diagonal Light Sweep Masks */}
-        {PETAL_MASK_URIS.map((maskUri, idx) => (
-          <div
-            key={`sweep-petal-${idx}`}
-            data-testid={`atr-loader-petal-${idx}`}
-            className="absolute inset-0 z-20 overflow-hidden pointer-events-none"
-            style={
-              {
-                maskImage: maskUri,
-                WebkitMaskImage: maskUri,
-                maskSize: '100% 100%',
-                WebkitMaskSize: '100% 100%',
-                maskRepeat: 'no-repeat',
-                WebkitMaskRepeat: 'no-repeat',
-                '--atr-sweep-dur': '2100ms',
-                '--atr-petal-delay': `${idx * 390}ms`,
-              } as React.CSSProperties
-            }
-          >
-            <div className="atr-loader-wash" />
-            <div className="atr-loader-beam" />
-          </div>
-        ))}
+                <g
+                  data-testid={`atr-loader-petal-${idx}`}
+                  clipPath={`url(#atr-petal-clip-${idx})`}
+                >
+                  <g transform={`rotate(${vec.radialDeg})`}>
+                    <rect
+                      x="-20"
+                      y="-220"
+                      width="460"
+                      height="440"
+                      fill="url(#atr-petal-ember-grad)"
+                      className="atr-loader-wash"
+                      style={
+                        {
+                          '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
+                          '--atr-petal-delay': sweepDelay,
+                        } as React.CSSProperties
+                      }
+                    />
+                    <rect
+                      x="-220"
+                      y="-220"
+                      width="220"
+                      height="440"
+                      fill="url(#atr-petal-beam-grad)"
+                      className="atr-loader-beam"
+                      style={
+                        {
+                          '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
+                          '--atr-petal-delay': sweepDelay,
+                        } as React.CSSProperties
+                      }
+                    />
+                  </g>
+                </g>
+
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#FF9E75"
+                  strokeWidth={4.2}
+                  strokeLinejoin="round"
+                  className="atr-loader-rim"
+                  style={
+                    {
+                      '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
+                      '--atr-petal-delay': sweepDelay,
+                    } as React.CSSProperties
+                  }
+                />
+              </g>
+            );
+          })}
+
+          {/* Center Core Diamond: Ignition Twist Entrance + Synced Heartbeat */}
+          <g className="atr-loader-diamond-wrap">
+            <path
+              d={MARK_DIAMOND}
+              fill={BRAND_COLORS.orange}
+              className="atr-loader-diamond"
+              style={
+                {
+                  '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
+                } as React.CSSProperties
+              }
+            />
+          </g>
+        </svg>
       </div>
 
       {/* Typography Hierarchy */}

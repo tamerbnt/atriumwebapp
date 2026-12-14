@@ -133,6 +133,91 @@ import { ScrollJumpPill } from '../ui/ScrollJumpPill';
 import { LiquidButton, notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { isPhase2_5Enabled } from '../../config/featureFlags';
+import {
+  BRAND_COLORS,
+  LOCKUP_METRICS,
+  MARK_DIAMOND,
+  MARK_PETALS,
+  WORDMARK_LETTERS,
+  WORDMARK_ORDER,
+} from '../../atrium/components/Logo/atriumBrandData';
+
+const ONB_PETAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [14, -14],
+  [14, 14],
+  [-14, 14],
+  [-14, -14],
+];
+
+const OnboardingBrandLockup: React.FC<{
+  variant: 'horizontal' | 'mark';
+  height: number;
+  stepKey?: number;
+  isReducedMotion?: boolean;
+}> = ({ variant, height, stepKey, isReducedMotion = false }) => {
+  const spec = LOCKUP_METRICS[variant];
+  const width = (height * spec.width) / spec.height;
+  const [mx, my] =
+    variant === 'horizontal' ? LOCKUP_METRICS.horizontal.markCenter : LOCKUP_METRICS.mark.center;
+  const { iDotCenter, iDotScale } = LOCKUP_METRICS.horizontal;
+
+  return (
+    <svg
+      role="img"
+      aria-label={variant === 'mark' ? 'Atrium mark' : 'Atrium'}
+      data-icon-role="logo"
+      data-logo-variant={variant}
+      viewBox={spec.viewBox}
+      width={width}
+      height={height}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="block shrink-0 select-none overflow-visible"
+    >
+      <g transform={`translate(${mx} ${my})`}>
+        {MARK_PETALS.map((d, idx) => {
+          const [px, py] = ONB_PETAL_OFFSETS[idx] || [0, 0];
+          return (
+            <g
+              key={idx}
+              className="atr-onb-brand-petal"
+              style={
+                {
+                  '--atr-px': `${px}px`,
+                  '--atr-py': `${py}px`,
+                  '--atr-asm-delay': `${idx * 55}ms`,
+                } as React.CSSProperties
+              }
+            >
+              <path d={d} fill={BRAND_COLORS.paper} />
+            </g>
+          );
+        })}
+        <g className="atr-onb-brand-diamond-in">
+          <path d={MARK_DIAMOND} fill={BRAND_COLORS.orange} className="atr-onb-brand-diamond" />
+        </g>
+        {variant === 'mark' && stepKey !== undefined && !isReducedMotion && (
+          <path
+            key={stepKey}
+            d={MARK_DIAMOND}
+            fill={BRAND_COLORS.orange}
+            className="atr-onb-brand-step-glint pointer-events-none"
+          />
+        )}
+      </g>
+      {variant === 'horizontal' && (
+        <g>
+          {WORDMARK_ORDER.map((ch) => (
+            <path key={ch} d={WORDMARK_LETTERS[ch]} fill={BRAND_COLORS.paper} />
+          ))}
+          <g transform={`translate(${iDotCenter[0]} ${iDotCenter[1]}) scale(${iDotScale})`}>
+            <path d={MARK_DIAMOND} fill={BRAND_COLORS.orange} className="atr-onb-brand-diamond" />
+          </g>
+        </g>
+      )}
+    </svg>
+  );
+};
 
 export interface DashboardTransitionHint {
   targetScreen?: string;
@@ -335,6 +420,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   };
 
   const goToStepImmediate = (step: number) => {
+    pendingStepAfterCategoryModalRef.current = null;
     clearStepTimers();
     triggerStageTransition(step);
   };
@@ -513,6 +599,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   // Stage 08 State: Category Cards & Illustrated Details Modal
   const [manualCategoryOverride, setManualCategoryOverride] = useState<BusinessCategory | null>(null);
   const [activeDetailsCategory, setActiveDetailsCategory] = useState<BusinessCategory | null>(null);
+  const pendingStepAfterCategoryModalRef = useRef<number | null>(null);
   const [flowStepError, setFlowStepError] = useState<string | null>(null);
 
   // Stage 10 & 11 State: Forfait Selection + 14-day Trial Skip + Paywall Parity + Final Launch Payload
@@ -1728,8 +1815,18 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
               >
-                {/* Zone 1 + Zone 2: Optional Auth Banner & Bigger Login Header */}
+                {/* Zone 1 + Zone 2: Brand Anchor, Optional Auth Banner & Login Header */}
                 <div className="flex flex-col gap-[clamp(10px,1.6dvh,18px)] shrink-0">
+                  <div
+                    style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
+                    className="onb-cascade-item flex items-center"
+                  >
+                    <OnboardingBrandLockup
+                      variant="horizontal"
+                      height={isCompactHeight ? 24 : 28}
+                      isReducedMotion={isReducedMotion}
+                    />
+                  </div>
                   {renderAuthBanner()}
                   {renderQuestionHeader(false, false)}
                 </div>
@@ -1946,9 +2043,17 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              {/* Zone 1 + Zone 2: Centered Top Meta & Question Header */}
+              {/* Zone 1 + Zone 2: Centered Brand Mark, Top Meta & Question Header */}
               <div className="flex flex-col items-center gap-[clamp(10px,1.7dvh,18px)] shrink-0 w-full">
                 <div className="flex flex-col items-center gap-[var(--s2,8px)] w-full max-w-[780px]">
+                  <div className="flex items-center justify-center">
+                    <OnboardingBrandLockup
+                      variant="mark"
+                      height={isCompactHeight ? 22 : 24}
+                      stepKey={currentStep}
+                      isReducedMotion={isReducedMotion}
+                    />
+                  </div>
                   {renderAuthBanner()}
                   {renderProgressTrack(true)}
                 </div>
@@ -4177,14 +4282,24 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       {/* Illustrated Category Details Modal (Stage 08) */}
       <CategoryDetailsModal
         isOpen={Boolean(activeDetailsCategory)}
-        onClose={() => setActiveDetailsCategory(null)}
+        onClose={() => {
+          pendingStepAfterCategoryModalRef.current = null;
+          setActiveDetailsCategory(null);
+        }}
+        onExited={() => {
+          const pendingStep = pendingStepAfterCategoryModalRef.current;
+          pendingStepAfterCategoryModalRef.current = null;
+          if (pendingStep !== null) {
+            goToStepImmediate(pendingStep);
+          }
+        }}
         category={activeDetailsCategory}
         isSelectedCategory={Boolean(manualCategoryOverride && activeDetailsCategory === manualCategoryOverride)}
         isRecommendedCategory={Boolean(hasDiscoveryCategorySignal && activeDetailsCategory === derivedCategory)}
         onSelectAndContinue={(cat) => {
           setManualCategoryOverride(cat);
+          pendingStepAfterCategoryModalRef.current = 9;
           setActiveDetailsCategory(null);
-          goToStepImmediate(9);
         }}
         language={language}
       />

@@ -30,6 +30,7 @@ import {
   approvePmPayrollBatchAction as approvePmPayrollBatch,
   batchApprovePmPayrollBatchesAction as batchApprovePmPayrollBatches,
   setActivePmSubScreenAction as setActivePmSubScreen,
+  setScreenAction as setScreen,
   showToast,
 } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
@@ -70,12 +71,9 @@ import {
   UserCheck,
   Palette,
   AlertTriangle,
-  Clock,
-  FileCheck2,
 } from 'lucide-react';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
-import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Seek } from '../../ui/Seek';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -122,12 +120,9 @@ import {
   useRetainedModalValue,
 } from '../../ui/kinetic';
 import {
-  BulletChart,
-  ConversionFunnel,
   KpiMetricInverseCard,
   KpiSparkCard,
   RadialGauge,
-  RankedBarList,
   WaterfallChart,
 } from '@/atrium';
 import {
@@ -148,7 +143,6 @@ import {
 import { selectProjectDashboard } from '../../../utils/dashboardSelectors/coreVerticals';
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
-import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface ProjectDirectionViewProps {
@@ -258,7 +252,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     unifiedPayments,
     pmClients,
     staff,
-    activePmSubScreen,
     activePmRole,
   } = useAtriumSelector(
     (s) => ({
@@ -283,7 +276,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       pmClients: s.pmClients || [],
       staff: selectCurrentStaffFromState(s),
-      activePmSubScreen: s.activePmSubScreen || 'dashboard',
       activePmRole: s.activePmRole,
     }),
     shallowEqualObjects
@@ -303,20 +295,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   } = useAtriumActions();
   const { previewFor: previewProjectCode } = useBusinessNumberingSeries();
 
-  useGuideEnsureTab(
-    ['dashboard', 'pm_dir_dashboard', 'pm_dir_new_project', 'pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports'],
-    ['dashboard', 'projects', 'gantt', 'billing', 'timesheets', 'new_project', 'approvals', 'reports'],
-    setActivePmSubScreen
-  );
-
   const directionApprovalThresholdDzd =
     businessConfig?.categorySettings?.directionApprovalThresholdDzd ?? 100000;
   const targetMarginPercent = businessConfig?.categorySettings?.targetMarginPercent ?? 28;
 
-  const prevInitialTabRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (initialTab && prevInitialTabRef.current !== initialTab) {
-      prevInitialTabRef.current = initialTab;
+    if (initialTab) {
       setActivePmSubScreen(initialTab);
     }
   }, [initialTab]);
@@ -344,43 +328,17 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     'approvals',
     'reports',
   ] as const;
-  const isInitialTabPendingSync =
-    Boolean(initialTab) &&
-    prevInitialTabRef.current !== initialTab &&
-    DIR_VALID_SCREENS.includes(initialTab as (typeof DIR_VALID_SCREENS)[number]);
-  const resolvedSubScreen = isInitialTabPendingSync
-    ? initialTab
-    : DIR_VALID_SCREENS.includes(
-        activePmSubScreen as (typeof DIR_VALID_SCREENS)[number]
-      )
-    ? activePmSubScreen
-    : initialTab || 'dashboard';
-
-  const currentScreen =
-    resolvedSubScreen === 'new_project'
-      ? 'new_project'
-      : resolvedSubScreen === 'approvals'
-      ? 'approvals'
-      : resolvedSubScreen === 'reports'
-      ? 'reports'
-      : resolvedSubScreen === 'gantt'
-      ? 'gantt'
-      : resolvedSubScreen === 'billing'
-      ? 'billing'
-      : resolvedSubScreen === 'timesheets'
-      ? 'timesheets'
-      : resolvedSubScreen === 'projects'
-      ? 'projects'
-      : 'dashboard';
-  const screenTransition = useTabTransition(currentScreen, { kind: 'bead' });
-  const displayScreen = screenTransition.activeTab;
+  const currentScreen: (typeof DIR_VALID_SCREENS)[number] = DIR_VALID_SCREENS.includes(
+    initialTab as (typeof DIR_VALID_SCREENS)[number]
+  )
+    ? (initialTab as (typeof DIR_VALID_SCREENS)[number])
+    : 'dashboard';
+  const displayScreen = currentScreen;
 
   const { filters: dashFilters, makeFilter: makeDashFilter } = useCardFilters({
     budget: '30d',
     approvals: 'all',
     waterfall: '30d',
-    funnel: '30d',
-    bullets: 'all',
   });
 
   const dashPortfolioTf = useMemo(() => getPortfolioTimeframeOptions(language), [language]);
@@ -392,29 +350,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       { id: 'expenses', label: localizeText(language, 'Frais', 'Expenses', 'مصاريف') },
     ],
     [language]
-  );
-  const dashBulletOpts = useMemo(
-    () => [
-      { id: 'all', label: localizeText(language, 'Tous', 'All', 'الكل') },
-      { id: 'over50', label: '>50%' },
-    ],
-    [language]
-  );
-  const dashRankCriteria = useMemo(
-    () => [
-      {
-        id: 'margin',
-        label: localizeText(language, 'Marge %', 'Margin %', 'الهامش %'),
-        format: 'percent' as const,
-      },
-      {
-        id: 'budget',
-        label: localizeText(language, 'Plafond', 'Cap', 'السقف'),
-        format: 'currency' as const,
-        currency: businessCurrency,
-      },
-    ],
-    [language, businessCurrency]
   );
 
   const projectDashData = useMemo(
@@ -1242,7 +1177,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     setProjectCreatedSuccess(true);
     setTimeout(() => {
       setProjectCreatedSuccess(false);
-      setActivePmSubScreen('projects');
+      setScreen('pm_dir_projects');
     }, 1500);
     setNewProjectTitle('');
     setNewProjectScope('');
@@ -1298,6 +1233,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : currentScreen === 'reports' ? (
               <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : currentScreen === 'gantt' ? (
+              <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : currentScreen === 'billing' ? (
+              <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
+            ) : currentScreen === 'timesheets' ? (
+              <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : (
               <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
             )
@@ -1305,10 +1246,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           title={
             currentScreen === 'projects'
               ? isAr
-                ? 'المشاريع'
+                ? 'محفظة المشاريع'
                 : isEn
-                ? 'Projects'
-                : 'Projets'
+                ? 'Projects Portfolio'
+                : 'Portefeuille Projets'
               : currentScreen === 'new_project'
               ? isAr
                 ? 'مشروع جديد'
@@ -1321,27 +1262,44 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 : isEn
                 ? 'Approvals'
                 : 'Validations'
+              : currentScreen === 'gantt'
+              ? t('pm_depth_tab_gantt', language)
+              : currentScreen === 'billing'
+              ? t('pm_depth_tab_billing_portal', language)
+              : currentScreen === 'timesheets'
+              ? t('pm_depth_tab_timesheets', language)
               : isAr
-              ? 'التقارير'
+              ? 'التقارير والهوامش'
               : isEn
-              ? 'Reports'
-              : 'Rapports'
+              ? 'Reports & Margins'
+              : 'Rapports & Marges'
           }
           secondaryActions={
-            <AtriumButton
-              variant="outline"
-              size="md"
-              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={currentScreen === 'projects' ? handleExportProjectsCsv : handleExportAuditCsv}
-            >
-              {isAr ? 'تصدير CSV' : isEn ? 'Export CSV' : 'Exporter CSV'}
-            </AtriumButton>
+            currentScreen === 'new_project' ? (
+              <AtriumButton
+                variant="outline"
+                size="md"
+                icon={<FolderKanban size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => setScreen('pm_dir_projects')}
+              >
+                {localizeText(language, 'Portefeuille Projets', 'Back to Portfolio', 'العودة إلى المشاريع')}
+              </AtriumButton>
+            ) : (
+              <AtriumButton
+                variant="outline"
+                size="md"
+                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={currentScreen === 'projects' ? handleExportProjectsCsv : handleExportAuditCsv}
+              >
+                {isAr ? 'تصدير CSV' : isEn ? 'Export CSV' : 'Exporter CSV'}
+              </AtriumButton>
+            )
           }
           primaryAction={
             !isReadOnlyAuditor && currentScreen !== 'new_project'
               ? {
                   label: localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد'),
-                  onClick: () => setActivePmSubScreen('new_project'),
+                  onClick: () => setScreen('pm_dir_new_project'),
                   dataAction: 'add-project',
                 }
               : undefined
@@ -1349,89 +1307,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         />
       )}
 
-      <BeadTabs
-        value={currentScreen}
-        onValueChange={(val) => setActivePmSubScreen(val)}
-        onTransitionSettle={screenTransition.notifySettled}
-        aria-label={localizeText(language, 'Navigation Direction', 'Direction Navigation', 'تنقل الإدارة')}
-        options={[
-          {
-            value: 'dashboard',
-            label: t('nav_dashboard', language),
-            icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-          },
-          {
-            value: 'projects',
-            label: localizeText(language, 'Portefeuille Projets', 'Projects Portfolio', 'محفظة المشاريع'),
-            icon: <FolderKanban size={16} strokeWidth={2} aria-hidden="true" />,
-            count: pmProjects.length,
-          },
-          {
-            value: 'gantt',
-            label: t('pm_depth_tab_gantt', language),
-            icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
-            count: pmMilestones.length,
-          },
-          {
-            value: 'billing',
-            label: t('pm_depth_tab_billing_portal', language),
-            icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
-            count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
-          },
-          {
-            value: 'timesheets',
-            label: t('pm_depth_tab_timesheets', language),
-            icon: <Clock size={16} strokeWidth={2} aria-hidden="true" />,
-            count: pmTimesheets.length,
-          },
-          {
-            value: 'approvals',
-            label: localizeText(language, 'Approbations & Décaissements', 'Approvals & Payouts', 'الموافقات والصرف'),
-            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-            count: totalPendingApprovals,
-          },
-          {
-            value: 'reports',
-            label: localizeText(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
-            icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
-          },
-          ...(!isReadOnlyAuditor
-            ? [
-                {
-                  value: 'new_project',
-                  label: localizeText(language, '+ Nouveau Projet', '+ New Project', '+ مشروع جديد'),
-                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                },
-              ]
-            : []),
-        ]}
-      />
-
-      <TabTransitionPanel
-        isSwitching={screenTransition.isSwitching}
-        revealKey={screenTransition.revealKey}
-        skeleton={
-          <VerticalTabSkeleton
-            preset={
-              currentScreen === 'dashboard' || currentScreen === 'reports'
-                ? 'analytics_charts'
-                : currentScreen === 'gantt'
-                ? 'timeline'
-                : currentScreen === 'billing'
-                ? 'finance_ledger'
-                : currentScreen === 'timesheets'
-                ? 'scheduler'
-                : currentScreen === 'new_project'
-                ? 'form_cards'
-                : currentScreen === 'approvals'
-                ? 'checklist_audit'
-                : projectViewMode === 'grid'
-                ? 'collection_grid'
-                : 'collection_table'
-            }
-          />
-        }
-      >
       {displayScreen === 'dashboard' && (
         <DashboardBentoFrame theme={theme} isRtl={isRtl} data-testid="project-dashboard">
           <DashboardHeader onExportReport={handleExportAuditCsv} />
@@ -1558,96 +1433,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               />
             </DashboardPodGrid>
           </DashboardPod>
-
-          <DashboardPod title={getDashboardPodTitle('project', 'delivery', language)}>
-            <DashboardPodGrid layout="equal">
-              <BulletChart
-                className={POD_SPAN.full}
-                title={localizeText(
-                  language,
-                  'Consommation vs Plafond budget',
-                  'Spend vs Budget Cap',
-                  'الإنفاق مقابل السقف المالي'
-                )}
-                helpText={getDashboardHelpText('project', 'bullets', language)}
-                subtitle={localizeText(
-                  language,
-                  'Engagements paie + terrain face au budget contrat',
-                  'Payroll and field spend compared to contract caps',
-                  'النفقات الفعلية مقارنة بسقف العقد'
-                )}
-                locale={toChartLocale(language)}
-                {...getSurfaceProps(theme, false)}
-                state={resolveChartState(projectDashData.bulletItems.length > 0)}
-                items={projectDashData.bulletItems}
-                format="currency"
-                currency={businessCurrency}
-                filter={makeDashFilter('bullets', dashBulletOpts)}
-                emptyMessage={localizeText(
-                  language,
-                  'Aucun budget projet configuré.',
-                  'No project budgets configured.',
-                  'لا توجد ميزانيات مشاريع مهيأة.'
-                )}
-              />
-
-              <ConversionFunnel
-                className={POD_SPAN.half}
-                title={localizeText(
-                  language,
-                  'Pipeline de livraison',
-                  'Delivery Pipeline',
-                  'مسار تسليم المشاريع'
-                )}
-                helpText={getDashboardHelpText('project', 'funnel', language)}
-                subtitle={localizeText(
-                  language,
-                  'Cadrage → Créa & BAT → Terrain → Clôture',
-                  'Scoping → Creative → Field Ops → Completed',
-                  'التأطير ← التصميم ← الميدان ← الإغلاق'
-                )}
-                locale={toChartLocale(language)}
-                {...getSurfaceProps(theme, false)}
-                state={resolveChartState(projectDashData.pipelineStages.length > 0)}
-                stages={projectDashData.pipelineStages}
-                filter={makeDashFilter('funnel', dashPortfolioTf)}
-                emptyMessage={localizeText(
-                  language,
-                  'Aucun projet dans le pipeline.',
-                  'No projects in pipeline.',
-                  'لا توجد مشاريع في المسار.'
-                )}
-              />
-
-              <RankedBarList
-                className={POD_SPAN.half}
-                title={localizeText(
-                  language,
-                  'Classement marges projets',
-                  'Project Margin Leaderboard',
-                  'ترتيب المشاريع حسب الهامش'
-                )}
-                helpText={getDashboardHelpText('project', 'ranked', language)}
-                subtitle={localizeText(
-                  language,
-                  'Trié par marge cible ou plafond contrat',
-                  'Ranked by target margin or contract cap',
-                  'الترتيب حسب الهامش المستهدف أو الميزانية'
-                )}
-                locale={toChartLocale(language)}
-                {...getSurfaceProps(theme, false)}
-                state={resolveChartState(projectDashData.rankedProjects.length > 0)}
-                criteria={dashRankCriteria}
-                items={projectDashData.rankedProjects}
-                emptyMessage={localizeText(
-                  language,
-                  'Aucun projet actif à classer.',
-                  'No active projects to rank.',
-                  'لا توجد مشاريع نشطة للترتيب.'
-                )}
-              />
-            </DashboardPodGrid>
-          </DashboardPod>
         </DashboardBentoFrame>
       )}
 
@@ -1685,7 +1470,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               badgeText: isAr ? 'ملفات معلقة' : isEn ? 'pending items' : 'dossiers DG',
               count: totalPendingApprovals,
               tone: 'terracotta',
-              onToggle: () => setActivePmSubScreen('approvals'),
+              onToggle: () => setScreen('pm_dir_approvals'),
             }}
             darkCard={{
               label: localizeText(
@@ -3152,7 +2937,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           onDeleteTimesheet={deletePmTimesheet}
         />
       )}
-      </TabTransitionPanel>
 
       <KineticModalShell
         isOpen={Boolean(selectedReceiptUrl)}

@@ -24,6 +24,7 @@ import { AtriumButton } from '../ui/AtriumButton';
 export interface CategoryDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onExited?: () => void;
   category: BusinessCategory | null;
   isSelectedCategory?: boolean;
   isRecommendedCategory?: boolean;
@@ -34,6 +35,7 @@ export interface CategoryDetailsModalProps {
 export const CategoryDetailsModal: React.FC<CategoryDetailsModalProps> = ({
   isOpen,
   onClose,
+  onExited,
   category,
   isSelectedCategory = false,
   isRecommendedCategory = false,
@@ -72,6 +74,7 @@ export const CategoryDetailsModal: React.FC<CategoryDetailsModalProps> = ({
     <KineticModalShell
       isOpen={isOpen && Boolean(category)}
       onClose={onClose}
+      onExited={onExited}
       maxWidthClass="max-w-3xl"
       zIndexClass="z-[9992]"
       scrimClassName="bg-black/75"

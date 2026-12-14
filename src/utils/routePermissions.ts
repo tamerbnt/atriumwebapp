@@ -74,7 +74,7 @@ const FINANCE_HOST_BY_CATEGORY: Record<string, string> = {
   membership_session: 'dashboard',
   appointment_service: 'scheduler',
   pos_inventory: 'shop',
-  project_milestone: 'pm_rh_talents',
+  project_milestone: 'pm_compta_payroll',
   rental_booking: 'registrations',
   education_cohort: 'members',
   freelance_solo: 'shop',
@@ -91,10 +91,10 @@ const FINANCE_HOST_BY_CATEGORY: Record<string, string> = {
 
 const PM_CONSOLIDATED_SCREEN_ALIAS: Record<string, string> = {
   pm_dir_dashboard: 'pm_dir_dashboard',
-  pm_dir_new_project: 'pm_dir_dashboard',
-  pm_dir_projects: 'pm_dir_dashboard',
-  pm_dir_approvals: 'pm_dir_dashboard',
-  pm_dir_reports: 'pm_dir_dashboard',
+  pm_dir_new_project: 'pm_dir_new_project',
+  pm_dir_projects: 'pm_dir_projects',
+  pm_dir_approvals: 'pm_dir_approvals',
+  pm_dir_reports: 'pm_dir_reports',
   pm_cp_projects: 'pm_cp_projects',
   pm_cp_catalog: 'pm_cp_projects',
   pm_cp_orders: 'pm_cp_projects',
@@ -112,10 +112,11 @@ const PM_CONSOLIDATED_SCREEN_ALIAS: Record<string, string> = {
   pm_rh_talents: 'pm_rh_talents',
   pm_rh_dossier: 'pm_rh_talents',
   pm_rh_walkin: 'pm_rh_talents',
-  pm_compta_payroll: 'pm_rh_talents',
-  pm_compta_ccp: 'pm_rh_talents',
-  pm_compta_expenses: 'pm_rh_talents',
-  pm_compta_stock: 'pm_rh_talents',
+  pm_compta_payroll: 'pm_compta_payroll',
+  pm_compta_ccp: 'pm_compta_ccp',
+  pm_compta_expenses: 'pm_compta_expenses',
+  pm_compta_receivables: 'pm_compta_receivables',
+  pm_compta_stock: 'pm_compta_stock',
 };
 
 export function resolveSemanticRoute(
@@ -183,7 +184,7 @@ export function resolveSemanticRoute(
     case 'shop':
       if (canonicalCategory === 'real_estate') return 'realestate_mandates';
       if (canonicalCategory === 'trading_commercial') return 'trading_inventory';
-      if (canonicalCategory === 'project_milestone') return 'pm_rh_talents';
+      if (canonicalCategory === 'project_milestone') return 'pm_compta_stock';
       return 'shop';
     case 'realestate_mandates':
       if (canonicalCategory !== 'real_estate') return 'shop';
@@ -305,10 +306,6 @@ export function getSemanticTabHint(
   if (rawScreen === 'registrations' && cat === 'freelance_solo') return 'proposals';
   if (cat === 'project_milestone') {
     const pmTabs: Record<string, string> = {
-      pm_dir_new_project: 'new_project',
-      pm_dir_projects: 'projects',
-      pm_dir_approvals: 'approvals',
-      pm_dir_reports: 'reports',
       pm_cp_catalog: 'catalog',
       pm_cp_orders: 'orders',
       pm_cp_files: 'bat',
@@ -322,10 +319,6 @@ export function getSemanticTabHint(
       pm_sup_expenses: 'expense',
       pm_rh_dossier: 'dossier',
       pm_rh_walkin: 'walkin',
-      pm_compta_payroll: 'payroll',
-      pm_compta_ccp: 'ccp',
-      pm_compta_expenses: 'expenses',
-      pm_compta_stock: 'stock',
     };
     if (pmTabs[rawScreen]) return pmTabs[rawScreen];
   }
@@ -390,10 +383,19 @@ export function getEffectivePermissionContext(
 const PM_DIRECTION_ROUTES = new Set([
   'home',
   'pm_dir_dashboard',
+  'pm_dir_projects',
+  'pm_dir_approvals',
+  'pm_dir_reports',
+  'pm_dir_new_project',
   'pm_cp_projects',
   'pm_crea_kanban',
   'pm_sup_missions',
   'pm_rh_talents',
+  'pm_compta_payroll',
+  'pm_compta_ccp',
+  'pm_compta_expenses',
+  'pm_compta_receivables',
+  'pm_compta_stock',
   'clients',
   'history',
   'settings',
@@ -464,8 +466,8 @@ function getAliasFallbackScreenId(
       registrations: 'pm_crea_kanban',
       analytics: 'pm_sup_missions',
       members: 'pm_rh_talents',
-      finance: 'pm_rh_talents',
-      shop: 'pm_rh_talents',
+      finance: 'pm_compta_payroll',
+      shop: 'pm_compta_stock',
     };
     return map[targetScreen] || null;
   }
