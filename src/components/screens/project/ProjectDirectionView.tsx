@@ -16,7 +16,6 @@ import {
   selectCurrentPmExpensesFromState,
   selectCurrentPmAttendancesFromState,
   selectCurrentPmTimesheetsFromState,
-  selectCurrentPmClientPortalReviewsFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentUnifiedPaymentsFromState,
   selectCurrentStaffFromState,
@@ -49,9 +48,7 @@ import {
 } from '../../../utils/projectDepth';
 import { registerUndoEntry } from '../../../services/undoEngine';
 import { PMProject, UnifiedCurrency } from '../../../types/index';
-import { ProjectGanttPanel } from './ProjectGanttPanel';
-import { ProjectBillingPortalPanel } from './ProjectBillingPortalPanel';
-import { ProjectTimesheetsPanel } from './ProjectTimesheetsPanel';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   TrendingUp,
   Plus,
@@ -149,9 +146,6 @@ interface ProjectDirectionViewProps {
   initialTab?:
     | 'dashboard'
     | 'projects'
-    | 'gantt'
-    | 'billing'
-    | 'timesheets'
     | 'new_project'
     | 'approvals'
     | 'reports';
@@ -247,12 +241,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     pmExpenses,
     pmAttendances,
     pmTimesheets,
-    pmClientPortalReviews,
     unifiedDocuments,
     unifiedPayments,
     pmClients,
     staff,
     activePmRole,
+    activePmSubScreen,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -271,12 +265,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       pmExpenses: selectCurrentPmExpensesFromState(s),
       pmAttendances: selectCurrentPmAttendancesFromState(s),
       pmTimesheets: selectCurrentPmTimesheetsFromState(s),
-      pmClientPortalReviews: selectCurrentPmClientPortalReviewsFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       pmClients: s.pmClients || [],
       staff: selectCurrentStaffFromState(s),
       activePmRole: s.activePmRole,
+      activePmSubScreen: s.activePmSubScreen,
     }),
     shallowEqualObjects
   );
@@ -286,11 +280,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const canApproveInDirection = !isReadOnlyAuditor || isCfoAuditor;
 
   const {
-    upsertPmMilestone,
-    approvePmMilestonePartial,
-    recordPmTimesheet,
-    approvePmTimesheet,
-    deletePmTimesheet,
     allocateDocumentNumber: allocateProjNumberRef,
   } = useAtriumActions();
   const { previewFor: previewProjectCode } = useBusinessNumberingSeries();
@@ -299,9 +288,23 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     businessConfig?.categorySettings?.directionApprovalThresholdDzd ?? 100000;
   const targetMarginPercent = businessConfig?.categorySettings?.targetMarginPercent ?? 28;
 
+  const isAccountDirector = activePmRole === 'account_director' || currentUser?.role === 'account_director';
+  const isComptaRole = activePmRole === 'compta' || currentUser?.role === 'compta';
+
+  const allowedHubTabs = useMemo<Array<'projects' | 'approvals' | 'reports'>>(() => {
+    if (isComptaRole) return ['reports'];
+    if (isCfoAuditor) return ['approvals', 'reports'];
+    if (isAccountDirector) return ['projects', 'reports'];
+    return ['projects', 'approvals', 'reports'];
+  }, [isComptaRole, isCfoAuditor, isAccountDirector]);
+
+  const prevInitialTabRef = useRef<ProjectDirectionViewProps['initialTab']>(initialTab);
   useEffect(() => {
-    if (initialTab) {
-      setActivePmSubScreen(initialTab);
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      if (initialTab !== 'dashboard') {
+        setActivePmSubScreen(initialTab);
+      }
     }
   }, [initialTab]);
 
@@ -318,22 +321,33 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const [overrideExpenseId, setOverrideExpenseId] = useState<string | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
 
-  const DIR_VALID_SCREENS = [
-    'dashboard',
-    'projects',
-    'gantt',
-    'billing',
-    'timesheets',
-    'new_project',
-    'approvals',
-    'reports',
-  ] as const;
-  const currentScreen: (typeof DIR_VALID_SCREENS)[number] = DIR_VALID_SCREENS.includes(
-    initialTab as (typeof DIR_VALID_SCREENS)[number]
-  )
-    ? (initialTab as (typeof DIR_VALID_SCREENS)[number])
-    : 'dashboard';
-  const displayScreen = currentScreen;
+  const isStandaloneScreen = initialTab === 'dashboard' || initialTab === 'new_project';
+  const currentScreen: 'dashboard' | 'projects' | 'new_project' | 'approvals' | 'reports' = isStandaloneScreen
+    ? initialTab
+    : allowedHubTabs.includes(activePmSubScreen as 'projects' | 'approvals' | 'reports')
+    ? (activePmSubScreen as 'projects' | 'approvals' | 'reports')
+    : allowedHubTabs.includes(initialTab as 'projects' | 'approvals' | 'reports')
+    ? (initialTab as 'projects' | 'approvals' | 'reports')
+    : allowedHubTabs[0] || 'projects';
+
+  const hubTabTransition = useTabTransition(
+    currentScreen === 'projects' || currentScreen === 'approvals' || currentScreen === 'reports'
+      ? currentScreen
+      : 'projects',
+    { kind: 'bead' }
+  );
+  const displayScreen: typeof currentScreen = isStandaloneScreen
+    ? currentScreen
+    : (hubTabTransition.activeTab as 'projects' | 'approvals' | 'reports');
+
+  const setActiveHubTab = useCallback(
+    (tab: string) => {
+      if (allowedHubTabs.includes(tab as 'projects' | 'approvals' | 'reports')) {
+        setActivePmSubScreen(tab);
+      }
+    },
+    [allowedHubTabs]
+  );
 
   const { filters: dashFilters, makeFilter: makeDashFilter } = useCardFilters({
     budget: '30d',
@@ -1233,41 +1247,35 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : currentScreen === 'reports' ? (
               <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
-            ) : currentScreen === 'gantt' ? (
-              <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />
-            ) : currentScreen === 'billing' ? (
-              <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />
-            ) : currentScreen === 'timesheets' ? (
-              <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : (
               <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
             )
           }
           title={
-            currentScreen === 'projects'
-              ? isAr
-                ? 'محفظة المشاريع'
-                : isEn
-                ? 'Projects Portfolio'
-                : 'Portefeuille Projets'
-              : currentScreen === 'new_project'
+            currentScreen === 'new_project'
               ? isAr
                 ? 'مشروع جديد'
                 : isEn
                 ? 'New Brief'
                 : 'Nouveau Brief'
+              : allowedHubTabs.length > 1 && allowedHubTabs.includes('projects')
+              ? isAr
+                ? 'محفظة المشاريع'
+                : isEn
+                ? 'Projects Portfolio'
+                : 'Portefeuille Projets'
               : currentScreen === 'approvals'
               ? isAr
                 ? 'الموافقات'
                 : isEn
                 ? 'Approvals'
                 : 'Validations'
-              : currentScreen === 'gantt'
-              ? t('pm_depth_tab_gantt', language)
-              : currentScreen === 'billing'
-              ? t('pm_depth_tab_billing_portal', language)
-              : currentScreen === 'timesheets'
-              ? t('pm_depth_tab_timesheets', language)
+              : currentScreen === 'projects'
+              ? isAr
+                ? 'محفظة المشاريع'
+                : isEn
+                ? 'Projects Portfolio'
+                : 'Portefeuille Projets'
               : isAr
               ? 'التقارير والهوامش'
               : isEn
@@ -1280,7 +1288,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 variant="outline"
                 size="md"
                 icon={<FolderKanban size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setScreen('pm_dir_projects')}
+                onClick={() => {
+                  setActivePmSubScreen('projects');
+                  setScreen('pm_dir_projects');
+                }}
               >
                 {localizeText(language, 'Portefeuille Projets', 'Back to Portfolio', 'العودة إلى المشاريع')}
               </AtriumButton>
@@ -1296,7 +1307,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             )
           }
           primaryAction={
-            !isReadOnlyAuditor && currentScreen !== 'new_project'
+            !isReadOnlyAuditor && !isComptaRole && currentScreen !== 'new_project'
               ? {
                   label: localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد'),
                   onClick: () => setScreen('pm_dir_new_project'),
@@ -1304,6 +1315,49 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 }
               : undefined
           }
+        />
+      )}
+
+      {!isStandaloneScreen && allowedHubTabs.length > 1 && (
+        <BeadTabs
+          value={currentScreen}
+          onValueChange={setActiveHubTab}
+          onTransitionSettle={hubTabTransition.notifySettled}
+          aria-label={isAr ? 'أقسام إدارة المشاريع' : isEn ? 'Portfolio Sections' : 'Onglets Portefeuille Direction'}
+          options={[
+            ...(allowedHubTabs.includes('projects')
+              ? [
+                  {
+                    value: 'projects',
+                    label: isAr ? 'المشاريع' : isEn ? 'Portfolio' : 'Portefeuille',
+                    tooltip: isAr ? 'محفظة المشاريع والحوكمة' : isEn ? 'Projects portfolio & governance' : 'Portefeuille projets & gouvernance',
+                    icon: <FolderKanban size={16} strokeWidth={2} aria-hidden="true" />,
+                    count: pmProjects.length,
+                  },
+                ]
+              : []),
+            ...(allowedHubTabs.includes('approvals')
+              ? [
+                  {
+                    value: 'approvals',
+                    label: isAr ? 'الموافقات' : isEn ? 'Approvals' : 'Validations',
+                    tooltip: isAr ? 'اعتماد الأجور والمصاريف' : isEn ? 'Payroll & expense approvals' : 'Validations paie & frais DG',
+                    icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                    count: totalPendingApprovals,
+                  },
+                ]
+              : []),
+            ...(allowedHubTabs.includes('reports')
+              ? [
+                  {
+                    value: 'reports',
+                    label: isAr ? 'التقارير والهوامش' : isEn ? 'Reports & Margins' : 'Rapports & Marges',
+                    tooltip: isAr ? 'الربحية والتدقيق المالي' : isEn ? 'Profitability & real P&L' : 'Rentabilité & P&L réel',
+                    icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
+                  },
+                ]
+              : []),
+          ]}
         />
       )}
 
@@ -1470,7 +1524,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               badgeText: isAr ? 'ملفات معلقة' : isEn ? 'pending items' : 'dossiers DG',
               count: totalPendingApprovals,
               tone: 'terracotta',
-              onToggle: () => setScreen('pm_dir_approvals'),
+              onToggle: allowedHubTabs.includes('approvals')
+                ? () => setActiveHubTab('approvals')
+                : undefined,
             }}
             darkCard={{
               label: localizeText(
@@ -1630,7 +1686,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 'عدّل معايير البحث أو أنشئ مشروعاً جديداً'
               )}
               primaryActionLabel={isReadOnlyAuditor ? undefined : localizeText(language, 'Nouveau Projet', 'New Project', 'مشروع جديد')}
-              onAddFirstItem={isReadOnlyAuditor ? undefined : () => setActivePmSubScreen('new_project')}
+              onAddFirstItem={isReadOnlyAuditor ? undefined : () => setScreen('pm_dir_new_project')}
               onResetFilters={resetProjectFilters}
               hasActiveFilters={projectSearch.length > 0 || activeFiltersCount > 0}
               renderCard={(proj) => {
@@ -2902,40 +2958,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             </div>
           </div>
         </ScreenPod>
-      )}
-
-      {displayScreen === 'gantt' && (
-        <ProjectGanttPanel
-          projects={pmProjects}
-          milestones={pmMilestones}
-          onUpsertMilestone={upsertPmMilestone}
-          onApproveMilestonePartial={approvePmMilestonePartial}
-        />
-      )}
-
-      {displayScreen === 'billing' && (
-        <ProjectBillingPortalPanel
-          projects={pmProjects}
-          milestones={pmMilestones}
-          deliverables={pmBatDeliverables}
-          portalReviews={pmClientPortalReviews}
-        />
-      )}
-
-      {displayScreen === 'timesheets' && (
-        <ProjectTimesheetsPanel
-          accountId={account?.id || ''}
-          branchId={currentBranchId || currentBranch?.id || ''}
-          projects={pmProjects}
-          milestones={pmMilestones}
-          staff={staff}
-          timesheets={pmTimesheets}
-          defaultStaffName={currentUser?.fullName || ''}
-          defaultStaffId={currentUser?.id || ''}
-          onRecordTimesheet={recordPmTimesheet}
-          onApproveTimesheet={approvePmTimesheet}
-          onDeleteTimesheet={deletePmTimesheet}
-        />
       )}
 
       <KineticModalShell

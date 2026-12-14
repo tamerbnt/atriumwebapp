@@ -384,9 +384,24 @@ const PM_DIRECTION_ROUTES = new Set([
   'home',
   'pm_dir_dashboard',
   'pm_dir_projects',
+  'pm_dir_new_project',
+  'clients',
+  'history',
+  'staff',
+  'settings',
+  'preferences',
+  'bi_reports',
+  'tasks',
+  'website',
+]);
+
+const PM_ALL_CANDIDATE_ROUTES = new Set([
+  'home',
+  'pm_dir_dashboard',
+  'pm_dir_projects',
+  'pm_dir_new_project',
   'pm_dir_approvals',
   'pm_dir_reports',
-  'pm_dir_new_project',
   'pm_cp_projects',
   'pm_crea_kanban',
   'pm_sup_missions',
@@ -398,8 +413,8 @@ const PM_DIRECTION_ROUTES = new Set([
   'pm_compta_stock',
   'clients',
   'history',
-  'settings',
   'staff',
+  'settings',
   'preferences',
   'bi_reports',
   'tasks',
@@ -1148,7 +1163,7 @@ export function getAllowedRoutesForCategoryRole(
   const canonicalCategory = normalizeBusinessCategory(category);
   const candidateScreens = new Set<string>(
     canonicalCategory === 'project_milestone'
-      ? PM_DIRECTION_ROUTES
+      ? PM_ALL_CANDIDATE_ROUTES
       : canonicalCategory === 'trading_commercial'
       ? [
           'home',

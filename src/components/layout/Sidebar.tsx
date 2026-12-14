@@ -391,7 +391,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
             };
           }
           if (id === 'pm_rh_talents') {
-            const l = pick('Team & Finance', 'Équipe & Finances', 'الفريق والمالية');
+            const l = pick('Team & Talents', 'Équipe & Talents', 'الفريق والمواهب');
             return { id, icon, title: l, label: l };
           }
           if (id === 'clients') {

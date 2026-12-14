@@ -1157,21 +1157,43 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
     // Project & Milestone category / PM screens
     if (isProjectMilestone || activeScreen.startsWith('pm_')) {
-      const pmRoleLandings: Record<string, { role: 'direction' | 'chef_projet' | 'crea' | 'superviseur' | 'rh' | 'compta'; screen: 'pm_dir_dashboard' | 'pm_cp_projects' | 'pm_crea_kanban' | 'pm_sup_missions' | 'pm_rh_talents'; sub: string }> = {
+      const pmRoleLandings: Record<
+        string,
+        {
+          role: 'direction' | 'account_director' | 'cfo_auditor' | 'chef_projet' | 'crea' | 'superviseur' | 'rh' | 'compta';
+          screen: 'pm_dir_dashboard' | 'pm_cp_projects' | 'pm_crea_kanban' | 'pm_sup_missions' | 'pm_rh_talents' | 'pm_compta_payroll';
+          sub: string;
+        }
+      > = {
         direction: { role: 'direction', screen: 'pm_dir_dashboard', sub: 'dashboard' },
+        account_director: { role: 'account_director', screen: 'pm_dir_dashboard', sub: 'dashboard' },
+        cfo_auditor: { role: 'cfo_auditor', screen: 'pm_dir_dashboard', sub: 'dashboard' },
         chef_projet: { role: 'chef_projet', screen: 'pm_cp_projects', sub: 'portfolio' },
         crea: { role: 'crea', screen: 'pm_crea_kanban', sub: 'demandes' },
         superviseur: { role: 'superviseur', screen: 'pm_sup_missions', sub: 'missions' },
         rh: { role: 'rh', screen: 'pm_rh_talents', sub: 'talents' },
-        compta: { role: 'compta', screen: 'pm_rh_talents', sub: 'payroll' },
+        compta: { role: 'compta', screen: 'pm_compta_payroll', sub: 'payroll' },
       };
 
+      const activeDirRoleKey: keyof typeof pmRoleLandings =
+        activePmRole === 'account_director'
+          ? 'account_director'
+          : activePmRole === 'cfo_auditor'
+          ? 'cfo_auditor'
+          : 'direction';
+      const activeDirRoleLabel =
+        activeDirRoleKey === 'account_director'
+          ? l3('مدير الحسابات', 'Directeur Clientèle', 'Account Director')
+          : activeDirRoleKey === 'cfo_auditor'
+          ? l3('المدير المالي', 'DAF / Auditeur', 'CFO / Auditor')
+          : t('pm_role_direction_name');
+
       const pmScreenTitles: Record<string, { roleKey: keyof typeof pmRoleLandings; role: string; screen: string; icon: BreadcrumbIcon }> = {
-        pm_dir_dashboard: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: dashboardCrumbLabel, icon: Activity },
-        pm_dir_new_project: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_new_project'), icon: FileText },
-        pm_dir_projects: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_projects'), icon: Kanban },
-        pm_dir_approvals: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_approvals'), icon: ShieldCheck },
-        pm_dir_reports: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('pm_screen_dir_reports'), icon: BarChart2 },
+        pm_dir_dashboard: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: dashboardCrumbLabel, icon: Activity },
+        pm_dir_new_project: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: t('pm_screen_dir_new_project'), icon: FileText },
+        pm_dir_projects: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: t('pm_screen_dir_projects'), icon: Kanban },
+        pm_dir_approvals: { roleKey: activePmRole === 'cfo_auditor' ? 'cfo_auditor' : 'direction', role: activePmRole === 'cfo_auditor' ? l3('المدير المالي', 'DAF / Auditeur', 'CFO / Auditor') : t('pm_role_direction_name'), screen: t('pm_screen_dir_approvals'), icon: ShieldCheck },
+        pm_dir_reports: { roleKey: activePmRole === 'compta' ? 'compta' : activePmRole === 'cfo_auditor' ? 'cfo_auditor' : activeDirRoleKey, role: activePmRole === 'compta' ? t('pm_role_compta_name') : activeDirRoleLabel, screen: t('pm_screen_dir_reports'), icon: BarChart2 },
         pm_cp_projects: { roleKey: 'chef_projet', role: t('pm_role_chef_projet_name'), screen: t('pm_screen_cp_projects'), icon: Kanban },
         pm_cp_catalog: { roleKey: 'chef_projet', role: t('pm_role_chef_projet_name'), screen: t('pm_screen_cp_catalog'), icon: ShoppingBag },
         pm_cp_orders: { roleKey: 'chef_projet', role: t('pm_role_chef_projet_name'), screen: t('pm_screen_cp_orders'), icon: Sparkles },
@@ -1186,22 +1208,23 @@ const TopBarInner: React.FC<TopBarProps> = ({
         pm_sup_attendance: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_attendance'), icon: Clock },
         pm_sup_staffing: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_staffing'), icon: Users },
         pm_sup_expenses: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_expenses'), icon: FileText },
-        pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمالية', 'Équipe & Finances', 'Team & Finance'), icon: Users },
+        pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمواهب', 'Équipe & Talents', 'Team & Talents'), icon: Users },
         pm_rh_dossier: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_dossier'), icon: FileText },
         pm_rh_walkin: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_walkin'), icon: DoorOpen },
         pm_compta_payroll: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         pm_compta_ccp: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_ccp'), icon: CreditCard },
         pm_compta_expenses: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_expenses'), icon: Receipt },
+        pm_compta_receivables: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_receivables'), icon: FileText },
         pm_compta_stock: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_stock'), icon: Boxes },
-        dashboard: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: dashboardCrumbLabel, icon: Activity },
+        dashboard: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: dashboardCrumbLabel, icon: Activity },
         scheduler: { roleKey: 'chef_projet', role: t('pm_role_chef_projet_name'), screen: t('pm_screen_cp_projects'), icon: Kanban },
         registrations: { roleKey: 'crea', role: t('pm_role_crea_name'), screen: t('pm_screen_crea_kanban'), icon: Layers },
         analytics: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_missions'), icon: Radio },
-        members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمالية', 'Équipe & Finances', 'Team & Finance'), icon: Users },
-        clients: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: l3('العملاء', 'Clients', 'Clients'), icon: Users },
+        members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمواهب', 'Équipe & Talents', 'Team & Talents'), icon: Users },
+        clients: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: l3('العملاء', 'Clients', 'Clients'), icon: Users },
         finance: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         shop: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_stock'), icon: Boxes },
-        history: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('nav_history', language), icon: History },
+        history: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: t('nav_history', language), icon: History },
       };
 
       const fallbackRoleKey: keyof typeof pmRoleLandings =
@@ -1209,7 +1232,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
         activePmRole === 'crea' ||
         activePmRole === 'superviseur' ||
         activePmRole === 'rh' ||
-        activePmRole === 'compta'
+        activePmRole === 'compta' ||
+        activePmRole === 'account_director' ||
+        activePmRole === 'cfo_auditor'
           ? activePmRole
           : 'direction';
 
@@ -1218,6 +1243,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
         role:
           fallbackRoleKey === 'direction'
             ? t('pm_role_direction_name')
+            : fallbackRoleKey === 'account_director'
+            ? l3('مدير الحسابات', 'Directeur Clientèle', 'Account Director')
+            : fallbackRoleKey === 'cfo_auditor'
+            ? l3('المدير المالي', 'DAF / Auditeur', 'CFO / Auditor')
             : fallbackRoleKey === 'chef_projet'
             ? t('pm_role_chef_projet_name')
             : fallbackRoleKey === 'crea'
@@ -1228,7 +1257,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
             ? t('pm_role_rh_name')
             : t('pm_role_compta_name'),
         screen:
-          fallbackRoleKey === 'direction'
+          fallbackRoleKey === 'direction' ||
+          fallbackRoleKey === 'account_director' ||
+          fallbackRoleKey === 'cfo_auditor'
             ? dashboardCrumbLabel
             : fallbackRoleKey === 'chef_projet'
             ? t('pm_screen_cp_projects')
@@ -1237,10 +1268,12 @@ const TopBarInner: React.FC<TopBarProps> = ({
             : fallbackRoleKey === 'superviseur'
             ? t('pm_screen_sup_missions')
             : fallbackRoleKey === 'rh'
-            ? l3('الفريق والمالية', 'Équipe & Finances', 'Team & Finance')
+            ? l3('الفريق والمواهب', 'Équipe & Talents', 'Team & Talents')
             : t('pm_screen_compta_payroll'),
         icon:
-          fallbackRoleKey === 'direction'
+          fallbackRoleKey === 'direction' ||
+          fallbackRoleKey === 'account_director' ||
+          fallbackRoleKey === 'cfo_auditor'
             ? Activity
             : fallbackRoleKey === 'chef_projet'
             ? Kanban

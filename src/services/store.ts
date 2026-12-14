@@ -420,6 +420,11 @@ import {
   INITIAL_PM_PAYROLL_BATCHES,
   INITIAL_PM_CCP_SLIPS,
   INITIAL_PM_EQUIPMENT_STOCK,
+  INITIAL_PM_TIMESHEETS,
+  INITIAL_PM_CLIENT_PORTAL_REVIEWS,
+  INITIAL_PM_STAFF,
+  INITIAL_PM_UNIFIED_DOCUMENTS,
+  INITIAL_PM_UNIFIED_PAYMENTS,
   INITIAL_WAREHOUSES,
   INITIAL_B2B_CLIENTS,
   INITIAL_B2B_SUPPLIERS,
@@ -1545,8 +1550,8 @@ const DEFAULT_STATE: AppState = {
   pmPayrollBatches: INITIAL_PM_PAYROLL_BATCHES,
   pmCcpSlips: INITIAL_PM_CCP_SLIPS,
   pmEquipmentStock: INITIAL_PM_EQUIPMENT_STOCK,
-  pmTimesheets: [],
-  pmClientPortalReviews: [],
+  pmTimesheets: INITIAL_PM_TIMESHEETS,
+  pmClientPortalReviews: INITIAL_PM_CLIENT_PORTAL_REVIEWS,
   salonWorkstations: INITIAL_SALON_WORKSTATIONS,
   stylistPayouts: INITIAL_STYLIST_PAYOUTS,
   stylistSchedules: [],
@@ -1606,8 +1611,8 @@ const DEFAULT_STATE: AppState = {
   mfgOrders: [],
   legalMatters: [],
   notaryDeeds: [],
-  unifiedDocuments: [],
-  unifiedPayments: [],
+  unifiedDocuments: INITIAL_PM_UNIFIED_DOCUMENTS,
+  unifiedPayments: INITIAL_PM_UNIFIED_PAYMENTS,
   scfAccounts: [],
   scfPeriods: [],
   journalEntries: [],
@@ -1870,6 +1875,24 @@ let globalState: AppState = backfillTraceability((() => {
           ];
         }
 
+        const hasStoredPmData =
+          (Array.isArray(parsed.pmProjects) && parsed.pmProjects.length > 0) ||
+          (Array.isArray(parsed.pmClients) && parsed.pmClients.length > 0) ||
+          (Array.isArray(parsed.pmTalents) && parsed.pmTalents.length > 0) ||
+          (Array.isArray(parsed.pmMissions) && parsed.pmMissions.length > 0);
+        const shouldBackfillPmDemo = isDemoModeEnabled() && !hasStoredPmData;
+
+        if (
+          shouldBackfillPmDemo &&
+          !mergedStaff.some((s: any) => (s?.branchId || s?.facilityId) === 'branch_agency_main')
+        ) {
+          const existingStaffIds = new Set(mergedStaff.map((s: any) => s?.id));
+          mergedStaff = [
+            ...mergedStaff,
+            ...INITIAL_PM_STAFF.filter((s) => !existingStaffIds.has(s.id)),
+          ];
+        }
+
         const currentBizCategory =
           businesses.find((b: any) => b.id === currentBusinessId)?.category || 'membership_session';
 
@@ -2057,21 +2080,94 @@ let globalState: AppState = backfillTraceability((() => {
           eduK12Services: Array.isArray(parsed.eduK12Services) ? parsed.eduK12Services : INITIAL_EDU_K12_SERVICES,
           // PM Hydration
           activePmRole: parsed.activePmRole || 'direction',
-          pmClients: Array.isArray(parsed.pmClients) ? parsed.pmClients : INITIAL_PM_CLIENTS,
-          pmProjects: Array.isArray(parsed.pmProjects) ? parsed.pmProjects : INITIAL_PM_PROJECTS,
-          pmMilestones: Array.isArray(parsed.pmMilestones) ? parsed.pmMilestones : INITIAL_PM_MILESTONES,
-          pmCollateralCatalog: Array.isArray(parsed.pmCollateralCatalog) ? parsed.pmCollateralCatalog : INITIAL_PM_COLLATERAL_CATALOG,
-          pmPrintOrders: Array.isArray(parsed.pmPrintOrders) ? parsed.pmPrintOrders : INITIAL_PM_PRINT_ORDERS,
-          pmBatDeliverables: Array.isArray(parsed.pmBatDeliverables) ? parsed.pmBatDeliverables : INITIAL_PM_BAT_DELIVERABLES,
-          pmTalents: Array.isArray(parsed.pmTalents) ? parsed.pmTalents : INITIAL_PM_TALENTS,
-          pmMissions: Array.isArray(parsed.pmMissions) ? parsed.pmMissions : INITIAL_PM_MISSIONS,
-          pmAttendances: Array.isArray(parsed.pmAttendances) ? parsed.pmAttendances : INITIAL_PM_ATTENDANCES,
-          pmExpenses: Array.isArray(parsed.pmExpenses) ? parsed.pmExpenses : INITIAL_PM_EXPENSES,
-          pmPayrollBatches: Array.isArray(parsed.pmPayrollBatches) ? parsed.pmPayrollBatches : INITIAL_PM_PAYROLL_BATCHES,
-          pmCcpSlips: Array.isArray(parsed.pmCcpSlips) ? parsed.pmCcpSlips : INITIAL_PM_CCP_SLIPS,
-          pmEquipmentStock: Array.isArray(parsed.pmEquipmentStock) ? parsed.pmEquipmentStock : INITIAL_PM_EQUIPMENT_STOCK,
-          pmTimesheets: Array.isArray(parsed.pmTimesheets) ? parsed.pmTimesheets : [],
-          pmClientPortalReviews: Array.isArray(parsed.pmClientPortalReviews) ? parsed.pmClientPortalReviews : [],
+          pmClients:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_CLIENTS
+              : Array.isArray(parsed.pmClients)
+              ? parsed.pmClients
+              : INITIAL_PM_CLIENTS,
+          pmProjects:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_PROJECTS
+              : Array.isArray(parsed.pmProjects)
+              ? parsed.pmProjects
+              : INITIAL_PM_PROJECTS,
+          pmMilestones:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_MILESTONES
+              : Array.isArray(parsed.pmMilestones)
+              ? parsed.pmMilestones
+              : INITIAL_PM_MILESTONES,
+          pmCollateralCatalog:
+            Array.isArray(parsed.pmCollateralCatalog) && parsed.pmCollateralCatalog.length > 0
+              ? parsed.pmCollateralCatalog
+              : INITIAL_PM_COLLATERAL_CATALOG,
+          pmPrintOrders:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_PRINT_ORDERS
+              : Array.isArray(parsed.pmPrintOrders)
+              ? parsed.pmPrintOrders
+              : INITIAL_PM_PRINT_ORDERS,
+          pmBatDeliverables:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_BAT_DELIVERABLES
+              : Array.isArray(parsed.pmBatDeliverables)
+              ? parsed.pmBatDeliverables
+              : INITIAL_PM_BAT_DELIVERABLES,
+          pmTalents:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_TALENTS
+              : Array.isArray(parsed.pmTalents)
+              ? parsed.pmTalents
+              : INITIAL_PM_TALENTS,
+          pmMissions:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_MISSIONS
+              : Array.isArray(parsed.pmMissions)
+              ? parsed.pmMissions
+              : INITIAL_PM_MISSIONS,
+          pmAttendances:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_ATTENDANCES
+              : Array.isArray(parsed.pmAttendances)
+              ? parsed.pmAttendances
+              : INITIAL_PM_ATTENDANCES,
+          pmExpenses:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_EXPENSES
+              : Array.isArray(parsed.pmExpenses)
+              ? parsed.pmExpenses
+              : INITIAL_PM_EXPENSES,
+          pmPayrollBatches:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_PAYROLL_BATCHES
+              : Array.isArray(parsed.pmPayrollBatches)
+              ? parsed.pmPayrollBatches
+              : INITIAL_PM_PAYROLL_BATCHES,
+          pmCcpSlips:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_CCP_SLIPS
+              : Array.isArray(parsed.pmCcpSlips)
+              ? parsed.pmCcpSlips
+              : INITIAL_PM_CCP_SLIPS,
+          pmEquipmentStock:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_EQUIPMENT_STOCK
+              : Array.isArray(parsed.pmEquipmentStock)
+              ? parsed.pmEquipmentStock
+              : INITIAL_PM_EQUIPMENT_STOCK,
+          pmTimesheets:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_TIMESHEETS
+              : Array.isArray(parsed.pmTimesheets)
+              ? parsed.pmTimesheets
+              : INITIAL_PM_TIMESHEETS,
+          pmClientPortalReviews:
+            shouldBackfillPmDemo
+              ? INITIAL_PM_CLIENT_PORTAL_REVIEWS
+              : Array.isArray(parsed.pmClientPortalReviews)
+              ? parsed.pmClientPortalReviews
+              : INITIAL_PM_CLIENT_PORTAL_REVIEWS,
           // B2B Trading & Commercial Hydration
           b2bClients: Array.isArray(parsed.b2bClients) ? parsed.b2bClients : INITIAL_B2B_CLIENTS,
           b2bSuppliers: Array.isArray(parsed.b2bSuppliers) ? parsed.b2bSuppliers : INITIAL_B2B_SUPPLIERS,
@@ -2089,8 +2185,30 @@ let globalState: AppState = backfillTraceability((() => {
           mfgPieceRateEntries: Array.isArray(parsed.mfgPieceRateEntries)
             ? parsed.mfgPieceRateEntries
             : [],
-          unifiedDocuments: Array.isArray(parsed.unifiedDocuments) ? parsed.unifiedDocuments : [],
-          unifiedPayments: Array.isArray(parsed.unifiedPayments) ? parsed.unifiedPayments : [],
+          unifiedDocuments: (() => {
+            const base = Array.isArray(parsed.unifiedDocuments)
+              ? parsed.unifiedDocuments
+              : INITIAL_PM_UNIFIED_DOCUMENTS;
+            if (
+              shouldBackfillPmDemo &&
+              !base.some((d: any) => d?.sourceVertical === 'project_milestone')
+            ) {
+              return [...base, ...INITIAL_PM_UNIFIED_DOCUMENTS];
+            }
+            return base;
+          })(),
+          unifiedPayments: (() => {
+            const base = Array.isArray(parsed.unifiedPayments)
+              ? parsed.unifiedPayments
+              : INITIAL_PM_UNIFIED_PAYMENTS;
+            if (
+              shouldBackfillPmDemo &&
+              !base.some((p: any) => p?.sourceVertical === 'project_milestone')
+            ) {
+              return [...base, ...INITIAL_PM_UNIFIED_PAYMENTS];
+            }
+            return base;
+          })(),
           scfAccounts: Array.isArray(parsed.scfAccounts) ? parsed.scfAccounts : [],
           scfPeriods: Array.isArray(parsed.scfPeriods) ? parsed.scfPeriods : [],
           journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
@@ -4500,7 +4618,7 @@ export function setScreenAction(activeScreen: ActiveScreen) {
   } else if (effectiveScreen === 'pm_dir_new_project') {
     nextSubScreen = 'new_project';
   } else if (effectiveScreen === 'pm_dir_projects') {
-    nextSubScreen = 'dashboard';
+    nextSubScreen = 'projects';
   } else if (effectiveScreen === 'pm_dir_approvals') {
     nextSubScreen = 'approvals';
   } else if (effectiveScreen === 'pm_dir_reports') {
@@ -4519,35 +4637,37 @@ export function setScreenAction(activeScreen: ActiveScreen) {
     nextSubScreen = 'bat';
   } else if (effectiveScreen === 'pm_cp_expenses') {
     nextSubScreen = 'expenses';
-  } else if (activeScreen === 'pm_crea_kanban') {
+  } else if (effectiveScreen === 'pm_crea_kanban') {
     nextSubScreen = 'demandes';
-  } else if (activeScreen === 'pm_crea_production') {
+  } else if (effectiveScreen === 'pm_crea_production') {
     nextSubScreen = 'production';
-  } else if (activeScreen === 'pm_crea_upload') {
+  } else if (effectiveScreen === 'pm_crea_upload') {
     nextSubScreen = 'upload';
-  } else if (activeScreen === 'pm_crea_briefs') {
+  } else if (effectiveScreen === 'pm_crea_briefs') {
     nextSubScreen = 'briefs';
   } else if (effectiveScreen === 'pm_sup_missions') {
     nextSubScreen = 'missions';
   } else if (effectiveScreen === 'pm_sup_attendance' || activeScreen === 'attendance') {
     nextSubScreen = 'attendance';
-  } else if (activeScreen === 'pm_sup_staffing') {
+  } else if (effectiveScreen === 'pm_sup_staffing') {
     nextSubScreen = 'staffing';
-  } else if (activeScreen === 'pm_sup_expenses') {
+  } else if (effectiveScreen === 'pm_sup_expenses') {
     nextSubScreen = 'expense';
-  } else if (activeScreen === 'pm_rh_talents') {
+  } else if (effectiveScreen === 'pm_rh_talents') {
     nextSubScreen = 'talents';
-  } else if (activeScreen === 'pm_rh_dossier') {
+  } else if (effectiveScreen === 'pm_rh_dossier') {
     nextSubScreen = 'dossier';
-  } else if (activeScreen === 'pm_rh_walkin') {
+  } else if (effectiveScreen === 'pm_rh_walkin') {
     nextSubScreen = 'walkin';
-  } else if (activeScreen === 'pm_compta_payroll') {
+  } else if (effectiveScreen === 'pm_compta_payroll') {
     nextSubScreen = 'payroll';
-  } else if (activeScreen === 'pm_compta_ccp') {
+  } else if (effectiveScreen === 'pm_compta_ccp') {
     nextSubScreen = 'ccp';
-  } else if (activeScreen === 'pm_compta_expenses') {
+  } else if (effectiveScreen === 'pm_compta_expenses') {
     nextSubScreen = 'expenses';
-  } else if (activeScreen === 'pm_compta_stock') {
+  } else if (effectiveScreen === 'pm_compta_receivables') {
+    nextSubScreen = 'receivables';
+  } else if (effectiveScreen === 'pm_compta_stock') {
     nextSubScreen = 'stock';
   } else if (currentBusiness?.category === 'project_milestone') {
     if (activeScreen === 'dashboard') {
@@ -4560,8 +4680,10 @@ export function setScreenAction(activeScreen: ActiveScreen) {
       nextSubScreen = 'missions';
     } else if (activeScreen === 'members') {
       nextSubScreen = 'talents';
-    } else if (activeScreen === 'finance' || activeScreen === 'shop') {
+    } else if (activeScreen === 'finance') {
       nextSubScreen = 'payroll';
+    } else if (activeScreen === 'shop') {
+      nextSubScreen = 'stock';
     }
   }
 
@@ -5767,15 +5889,35 @@ export function setActivePmSubScreenAction(subScreen: string) {
   let nextScreen: ActiveScreen = globalState.activeScreen;
   const role = globalState.activePmRole;
 
-  if (role === 'direction') {
-    if (
-      subScreen === 'dashboard' ||
-      subScreen === 'new_project' ||
+  if (role === 'direction' || role === 'account_director') {
+    if (subScreen === 'dashboard') {
+      nextScreen = 'pm_dir_dashboard';
+    } else if (subScreen === 'new_project') {
+      nextScreen = 'pm_dir_new_project';
+    } else if (
       subScreen === 'projects' ||
       subScreen === 'approvals' ||
       subScreen === 'reports'
     ) {
+      nextScreen = 'pm_dir_projects';
+    } else if (role === 'account_director' && subScreen === 'portfolio') {
+      nextScreen = 'pm_cp_projects';
+    }
+  } else if (role === 'cfo_auditor') {
+    if (subScreen === 'dashboard') {
       nextScreen = 'pm_dir_dashboard';
+    } else if (subScreen === 'approvals') {
+      nextScreen = 'pm_dir_approvals';
+    } else if (subScreen === 'reports') {
+      nextScreen = 'pm_dir_reports';
+    } else if (subScreen === 'payroll') {
+      nextScreen = 'pm_compta_payroll';
+    } else if (subScreen === 'ccp') {
+      nextScreen = 'pm_compta_ccp';
+    } else if (subScreen === 'expenses') {
+      nextScreen = 'pm_compta_expenses';
+    } else if (subScreen === 'receivables') {
+      nextScreen = 'pm_compta_receivables';
     }
   } else if (role === 'chef_projet') {
     if (
@@ -5820,14 +5962,18 @@ export function setActivePmSubScreenAction(subScreen: string) {
       nextScreen = 'pm_rh_talents';
     }
   } else if (role === 'compta') {
-    if (
-      subScreen === 'payroll' ||
-      subScreen === 'ccp' ||
-      subScreen === 'expenses' ||
-      subScreen === 'stock' ||
-      subScreen === 'receivables'
-    ) {
-      nextScreen = 'pm_rh_talents';
+    if (subScreen === 'payroll') {
+      nextScreen = 'pm_compta_payroll';
+    } else if (subScreen === 'ccp') {
+      nextScreen = 'pm_compta_ccp';
+    } else if (subScreen === 'expenses') {
+      nextScreen = 'pm_compta_expenses';
+    } else if (subScreen === 'receivables') {
+      nextScreen = 'pm_compta_receivables';
+    } else if (subScreen === 'stock') {
+      nextScreen = 'pm_compta_stock';
+    } else if (subScreen === 'reports') {
+      nextScreen = 'pm_dir_reports';
     }
   }
 
@@ -29686,6 +29832,8 @@ function createAtriumActions() {
       'pmEquipmentStock',
       'pmTimesheets',
       'pmClientPortalReviews',
+      'unifiedDocuments',
+      'unifiedPayments',
     ];
     const before = captureStoreSlices(pmKeys);
     const targetFacilityId = globalState.currentBranchId || 'branch_agency_main';
@@ -29806,6 +29954,41 @@ function createAtriumActions() {
       branchId: targetFacilityId,
     }));
 
+    const freshTimesheets = INITIAL_PM_TIMESHEETS.map((ts) => ({
+      ...ts,
+      tenantId: targetAccountId,
+      facilityId: targetFacilityId,
+      accountId: targetAccountId,
+      businessId: targetBizId,
+      branchId: targetFacilityId,
+    }));
+    const freshPortalReviews = INITIAL_PM_CLIENT_PORTAL_REVIEWS.map((pr) => ({
+      ...pr,
+      tenantId: targetAccountId,
+      facilityId: targetFacilityId,
+      accountId: targetAccountId,
+      businessId: targetBizId,
+      branchId: targetFacilityId,
+    }));
+    const freshUnifiedDocs = [
+      ...(globalState.unifiedDocuments || []).filter((d) => d.sourceVertical !== 'project_milestone'),
+      ...INITIAL_PM_UNIFIED_DOCUMENTS.map((d) => ({
+        ...d,
+        accountId: targetAccountId,
+        businessId: targetBizId,
+        branchId: targetFacilityId,
+      })),
+    ];
+    const freshUnifiedPayments = [
+      ...(globalState.unifiedPayments || []).filter((p) => p.sourceVertical !== 'project_milestone'),
+      ...INITIAL_PM_UNIFIED_PAYMENTS.map((p) => ({
+        ...p,
+        accountId: targetAccountId,
+        businessId: targetBizId,
+        branchId: targetFacilityId,
+      })),
+    ];
+
     globalState = {
       ...globalState,
       pmClients: freshClients,
@@ -29821,8 +30004,10 @@ function createAtriumActions() {
       pmPayrollBatches: freshPayrollBatches,
       pmCcpSlips: freshCcpSlips,
       pmEquipmentStock: freshEquipment,
-      pmTimesheets: [],
-      pmClientPortalReviews: [],
+      pmTimesheets: freshTimesheets,
+      pmClientPortalReviews: freshPortalReviews,
+      unifiedDocuments: freshUnifiedDocs,
+      unifiedPayments: freshUnifiedPayments,
     };
     notify();
     const after = captureStoreSlices(pmKeys);
@@ -30627,8 +30812,16 @@ function createAtriumActions() {
         pmPayrollBatches: INITIAL_PM_PAYROLL_BATCHES,
         pmCcpSlips: INITIAL_PM_CCP_SLIPS,
         pmEquipmentStock: INITIAL_PM_EQUIPMENT_STOCK,
-        pmTimesheets: [],
-        pmClientPortalReviews: [],
+        pmTimesheets: INITIAL_PM_TIMESHEETS,
+        pmClientPortalReviews: INITIAL_PM_CLIENT_PORTAL_REVIEWS,
+        unifiedDocuments: [
+          ...(globalState.unifiedDocuments || []).filter((d) => d.sourceVertical !== 'project_milestone'),
+          ...INITIAL_PM_UNIFIED_DOCUMENTS,
+        ],
+        unifiedPayments: [
+          ...(globalState.unifiedPayments || []).filter((p) => p.sourceVertical !== 'project_milestone'),
+          ...INITIAL_PM_UNIFIED_PAYMENTS,
+        ],
       };
     } else if (targetCategory === 'membership_session') {
       updates = {

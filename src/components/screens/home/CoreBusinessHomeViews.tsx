@@ -783,7 +783,194 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       };
     }
 
-    // Default: direction
+    if (role === 'account_director') {
+      return {
+        dashboardTarget: 'pm_dir_dashboard',
+        anchor: {
+          eyebrow: l3(language, 'AGENCE · DIRECTEUR DE CLIENTÈLE', 'AGENCY · ACCOUNT DIRECTOR', 'الوكالة · مدير العملاء'),
+          headline:
+            projects.length > 0
+              ? l3(
+                  language,
+                  `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
+                  `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
+                  `${projects.length} مشاريع نشطة`
+                )
+              : l3(language, 'PORTEFEUILLE PRÊT', 'PORTFOLIO READY', 'المشاريع جاهزة'),
+          summary: l3(
+            language,
+            `${projects.length} projet(s) suivi(s) en portefeuille et rentabilité client consolidée.`,
+            `${projects.length} tracked project(s) across client portfolio and consolidated margin reports.`,
+            `${projects.length} مشاريع متابعة في المحفظة وتقارير الهوامش.`
+          ),
+          stats: [
+            { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
+            { value: bats.length, label: l3(language, 'Livrables', 'Deliverables', 'المخرجات') },
+            { value: missions.length, label: l3(language, 'Missions', 'Missions', 'المهمات') },
+          ],
+          targetScreen: 'pm_dir_dashboard',
+          targetPmSubScreen: 'dashboard',
+        },
+        priorityCard: {
+          id: 'pm-ad-projects',
+          title: l3(language, 'Portefeuille Grands Comptes', 'Account Portfolio', 'محفظة العملاء'),
+          icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+          count: projects.length,
+          items: projectRows,
+          targetScreen: 'pm_dir_projects',
+          targetPmSubScreen: 'projects',
+          emptyTitle: l3(language, 'Aucun projet créé.', 'No projects created.', 'لا توجد مشاريع بعد.'),
+          emptyCtaLabel: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
+          onEmptyAction: () => goPm('pm_dir_new_project', 'new_project'),
+        },
+        primaryCards: [
+          {
+            id: 'pm-ad-reports',
+            title: l3(language, 'Rapports & Marges Clients', 'Reports & Client Margins', 'التقارير والهوامش'),
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            count: projects.length,
+            items: projectRows.slice(0, 3),
+            targetScreen: 'pm_dir_projects',
+            targetPmSubScreen: 'reports',
+            emptyTitle: l3(language, 'Aucun rapport disponible.', 'No reports available.', 'لا توجد تقارير.'),
+            emptyCtaLabel: l3(language, 'Ouvrir rapports', 'Open reports', 'فتح التقارير'),
+          },
+          {
+            id: 'pm-ad-clients',
+            title: l3(language, 'Comptes Clients', 'Client Accounts', 'حسابات العملاء'),
+            icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+            count: projects.length,
+            items: projectRows.slice(0, 3),
+            targetScreen: 'clients',
+            targetPmSubScreen: 'projects',
+            emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients yet.', 'لا يوجد عملاء.'),
+            emptyCtaLabel: l3(language, 'Voir clients', 'Open clients', 'عرض العملاء'),
+          },
+          {
+            id: 'pm-ad-new',
+            title: l3(language, 'Nouveau Brief Client', 'New Client Brief', 'مشروع جديد'),
+            icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
+            count: bats.length,
+            items: batRows.slice(0, 3),
+            targetScreen: 'pm_dir_new_project',
+            targetPmSubScreen: 'new_project',
+            emptyTitle: l3(language, 'Prêt pour un nouveau brief.', 'Ready for a new brief.', 'جاهز لمشروع جديد.'),
+            emptyCtaLabel: l3(language, 'Lancer projet', 'Launch project', 'إطلاق مشروع'),
+          },
+        ],
+        quickActions: [
+          {
+            id: 'ad-new-project',
+            label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
+            icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'pm_dir_new_project',
+            onClick: () => goPm('pm_dir_new_project', 'new_project'),
+          },
+          {
+            id: 'ad-reports',
+            label: l3(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'pm_dir_projects',
+            onClick: () => goPm('pm_dir_projects', 'reports'),
+          },
+        ],
+      };
+    }
+
+    if (role === 'cfo_auditor') {
+      return {
+        dashboardTarget: 'pm_dir_dashboard',
+        anchor: {
+          eyebrow: l3(language, 'AGENCE · DAF & AUDITEUR', 'AGENCY · CFO & AUDITOR', 'الوكالة · المدير المالي'),
+          headline:
+            pendingApprovals > 0
+              ? l3(
+                  language,
+                  `${pendingApprovals} À CONTRÔLER`,
+                  `${pendingApprovals} TO AUDIT`,
+                  `${pendingApprovals} للمراجعة`
+                )
+              : l3(language, 'AUDIT À JOUR', 'AUDIT CLEAR', 'التدقيق منتظم'),
+          summary: l3(
+            language,
+            `${pendingApprovals} dossier(s) en attente d’arbitrage, ${payrollBatches.length} lot(s) de paie et ${expenses.length} justificatif(s) de frais.`,
+            `${pendingApprovals} item(s) awaiting audit, ${payrollBatches.length} payroll batch(es), and ${expenses.length} expense claim(s).`,
+            `${pendingApprovals} ملفات للمراجعة، ${payrollBatches.length} حزم أجور و${expenses.length} مصاريف.`
+          ),
+          stats: [
+            { value: pendingApprovals, label: l3(language, 'Arbitrages', 'Pending', 'معلقات') },
+            { value: payrollBatches.length, label: l3(language, 'Paies', 'Payroll', 'الأجور') },
+            { value: expenses.length, label: l3(language, 'Frais', 'Expenses', 'المصاريف') },
+          ],
+          targetScreen: 'pm_dir_dashboard',
+          targetPmSubScreen: 'dashboard',
+        },
+        priorityCard: {
+          id: 'pm-cfo-approvals',
+          title: l3(language, 'Contrôle & Approbations', 'Audit Approvals', 'اعتمادات التدقيق'),
+          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+          count: pendingApprovals,
+          items: expenseRows.slice(0, 3),
+          targetScreen: 'pm_dir_approvals',
+          targetPmSubScreen: 'approvals',
+          emptyTitle: l3(language, 'Tout est contrôlé.', 'No pending items.', 'لا توجد معلقات.'),
+          emptyCtaLabel: l3(language, 'Voir arbitrages', 'View approvals', 'عرض المعلقات'),
+        },
+        primaryCards: [
+          {
+            id: 'pm-cfo-reports',
+            title: l3(language, 'Rapports P&L & Marges', 'Executive P&L Reports', 'التقارير المالية'),
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            count: projects.length,
+            items: projectRows.slice(0, 3),
+            targetScreen: 'pm_dir_reports',
+            targetPmSubScreen: 'reports',
+            emptyTitle: l3(language, 'Aucun rapport disponible.', 'No reports available.', 'لا توجد تقارير.'),
+            emptyCtaLabel: l3(language, 'Ouvrir rapports', 'Open reports', 'فتح التقارير'),
+          },
+          {
+            id: 'pm-cfo-expenses',
+            title: l3(language, 'Audit Notes de Frais', 'Audited Expenses', 'تدقيق المصاريف'),
+            icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
+            count: expenses.length,
+            items: expenseRows,
+            targetScreen: 'pm_compta_expenses',
+            targetPmSubScreen: 'expenses',
+            emptyTitle: l3(language, 'Aucune dépense.', 'No expenses.', 'لا توجد مصاريف.'),
+            emptyCtaLabel: l3(language, 'Voir frais', 'Inspect expenses', 'عرض المصاريف'),
+          },
+          {
+            id: 'pm-cfo-receivables',
+            title: l3(language, 'Créances & Encaissements', 'Receivables & Cash', 'المستحقات والتحصيل'),
+            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+            count: payrollBatches.length,
+            items: payrollRows,
+            targetScreen: 'pm_compta_receivables',
+            targetPmSubScreen: 'receivables',
+            emptyTitle: l3(language, 'Aucun encaissement suivi.', 'No receivables.', 'لا توجد مستحقات.'),
+            emptyCtaLabel: l3(language, 'Voir créances', 'View receivables', 'عرض المستحقات'),
+          },
+        ],
+        quickActions: [
+          {
+            id: 'cfo-approvals',
+            label: l3(language, 'File des validations', 'Approvals queue', 'قائمة الموافقات'),
+            icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'pm_dir_approvals',
+            onClick: () => goPm('pm_dir_approvals', 'approvals'),
+          },
+          {
+            id: 'cfo-reports',
+            label: l3(language, 'Rapports P&L', 'P&L reports', 'التقارير المالية'),
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'pm_dir_reports',
+            onClick: () => goPm('pm_dir_reports', 'reports'),
+          },
+        ],
+      };
+    }
+
+    // Default: direction (strictly scoped to Direction routes: home, pm_dir_dashboard, pm_dir_projects [projects/approvals/reports], pm_dir_new_project, clients, history)
     return {
       dashboardTarget: 'pm_dir_dashboard',
       anchor: {
@@ -832,45 +1019,23 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: pendingApprovals,
         items: expenseRows.slice(0, 3),
-        targetScreen: 'pm_dir_approvals',
+        targetScreen: 'pm_dir_projects',
         targetPmSubScreen: 'approvals',
         emptyTitle: l3(language, 'Tout est validé.', 'No pending approvals.', 'لا توجد موافقات معلقة.'),
-        emptyCtaLabel: l3(language, 'Voir historique', 'View approvals', 'عرض الموافقات'),
+        emptyCtaLabel: l3(language, 'Voir validations', 'View approvals', 'عرض الموافقات'),
       },
       primaryCards: [
         {
           id: 'pm-dir-projects',
-          title: l3(language, 'Projets & Campagnes', 'Agency Projects', 'المشاريع والحملات'),
+          title: l3(language, 'Portefeuille Projets', 'Projects Portfolio', 'محفظة المشاريع'),
           icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: projects.length,
           items: projectRows,
           targetScreen: 'pm_dir_projects',
-          targetPmSubScreen: 'dashboard',
+          targetPmSubScreen: 'projects',
           emptyTitle: l3(language, 'Aucun projet créé.', 'No projects created.', 'لا توجد مشاريع بعد.'),
           emptyCtaLabel: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
           onEmptyAction: () => goPm('pm_dir_new_project', 'new_project'),
-        },
-        {
-          id: 'pm-dir-missions',
-          title: l3(language, 'Missions Terrain Live', 'Field Activations', 'المهمات الميدانية'),
-          icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: missions.length,
-          items: missionRows,
-          targetScreen: 'pm_sup_missions',
-          targetPmSubScreen: 'missions',
-          emptyTitle: l3(language, 'Aucune mission active.', 'No active missions.', 'لا توجد مهمات.'),
-          emptyCtaLabel: l3(language, 'Voir missions', 'Open missions', 'فتح المهمات'),
-        },
-        {
-          id: 'pm-dir-bat',
-          title: l3(language, 'Studio Créa & BAT', 'Creative Studio & BAT', 'الاستوديو والتصاميم'),
-          icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: bats.length,
-          items: batRows,
-          targetScreen: 'pm_crea_kanban',
-          targetPmSubScreen: 'demandes',
-          emptyTitle: l3(language, 'Aucun livrable BAT.', 'No BAT proofs yet.', 'لا توجد ملفات BAT.'),
-          emptyCtaLabel: l3(language, 'Ouvrir studio', 'Open studio', 'فتح الاستوديو'),
         },
         {
           id: 'pm-dir-reports',
@@ -878,10 +1043,21 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
           count: payrollBatches.length,
           items: payrollRows,
-          targetScreen: 'pm_dir_reports',
+          targetScreen: 'pm_dir_projects',
           targetPmSubScreen: 'reports',
           emptyTitle: l3(language, 'Aucun rapport disponible.', 'No reports available.', 'لا توجد تقارير.'),
           emptyCtaLabel: l3(language, 'Ouvrir rapports', 'Open reports', 'فتح التقارير'),
+        },
+        {
+          id: 'pm-dir-clients',
+          title: l3(language, 'Comptes Clients', 'Client Accounts', 'حسابات العملاء'),
+          icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          count: projects.length,
+          items: projectRows.slice(0, 3),
+          targetScreen: 'clients',
+          targetPmSubScreen: 'projects',
+          emptyTitle: l3(language, 'Aucun compte client.', 'No client accounts.', 'لا يوجد عملاء.'),
+          emptyCtaLabel: l3(language, 'Voir clients', 'Open clients', 'عرض العملاء'),
         },
       ],
       quickActions: [
@@ -896,8 +1072,8 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           id: 'dir-approvals',
           label: l3(language, 'File des validations', 'Approvals queue', 'قائمة الموافقات'),
           icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          targetScreen: 'pm_dir_approvals',
-          onClick: () => goPm('pm_dir_approvals', 'approvals'),
+          targetScreen: 'pm_dir_projects',
+          onClick: () => goPm('pm_dir_projects', 'approvals'),
         },
       ],
     };

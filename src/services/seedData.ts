@@ -63,21 +63,26 @@ import {
   StaffPayrollRunRecord,
 } from '../types/index';
 
-import type {
-  PMClient,
-  PMProject,
-  PMMilestone,
-  PMCollateralItem,
-  PMPrintOrder,
-  PMBatDeliverable,
-  PMTalent,
-  PMMission,
-  PMAttendance,
-  PMExpense,
-  PMPayrollBatch,
-  PMCcpSlip,
-  PMEquipmentStock,
-} from '../types/index';
+import {
+  INITIAL_PM_CLIENTS,
+  INITIAL_PM_PROJECTS,
+  INITIAL_PM_MILESTONES,
+  INITIAL_PM_COLLATERAL_CATALOG,
+  INITIAL_PM_PRINT_ORDERS,
+  INITIAL_PM_BAT_DELIVERABLES,
+  INITIAL_PM_TALENTS,
+  INITIAL_PM_MISSIONS,
+  INITIAL_PM_ATTENDANCES,
+  INITIAL_PM_EXPENSES,
+  INITIAL_PM_PAYROLL_BATCHES,
+  INITIAL_PM_CCP_SLIPS,
+  INITIAL_PM_EQUIPMENT_STOCK,
+  INITIAL_PM_TIMESHEETS,
+  INITIAL_PM_CLIENT_PORTAL_REVIEWS,
+  INITIAL_PM_STAFF,
+  INITIAL_PM_UNIFIED_DOCUMENTS,
+  INITIAL_PM_UNIFIED_PAYMENTS,
+} from './pmSeedData';
 
 export const DEMO_SEED_ACCOUNT_ID = 'acc_01';
 export const DEMO_SEED_OWNER_STAFF_ID = 'stf_01';
@@ -870,6 +875,7 @@ export const INITIAL_STAFF: StaffMember[] = [
     emergencyContactPhone: '+213 552 11 00 99',
     bloodGroup: 'O+',
   },
+  ...INITIAL_PM_STAFF,
 ];
 
 export const INITIAL_PRODUCTS: Product[] = [];
@@ -958,19 +964,26 @@ export const INITIAL_EDU_VACATAIRE_LOGS: EduVacataireLog[] = [];
 export const INITIAL_EDU_DRIVING_LOGS: EduDrivingLog[] = [];
 export const INITIAL_EDU_K12_SERVICES: EduK12Service[] = [];
 
-export const INITIAL_PM_CLIENTS: PMClient[] = [];
-export const INITIAL_PM_PROJECTS: PMProject[] = [];
-export const INITIAL_PM_MILESTONES: PMMilestone[] = [];
-export const INITIAL_PM_COLLATERAL_CATALOG: PMCollateralItem[] = [];
-export const INITIAL_PM_PRINT_ORDERS: PMPrintOrder[] = [];
-export const INITIAL_PM_BAT_DELIVERABLES: PMBatDeliverable[] = [];
-export const INITIAL_PM_TALENTS: PMTalent[] = [];
-export const INITIAL_PM_MISSIONS: PMMission[] = [];
-export const INITIAL_PM_ATTENDANCES: PMAttendance[] = [];
-export const INITIAL_PM_EXPENSES: PMExpense[] = [];
-export const INITIAL_PM_PAYROLL_BATCHES: PMPayrollBatch[] = [];
-export const INITIAL_PM_CCP_SLIPS: PMCcpSlip[] = [];
-export const INITIAL_PM_EQUIPMENT_STOCK: PMEquipmentStock[] = [];
+export {
+  INITIAL_PM_CLIENTS,
+  INITIAL_PM_PROJECTS,
+  INITIAL_PM_MILESTONES,
+  INITIAL_PM_COLLATERAL_CATALOG,
+  INITIAL_PM_PRINT_ORDERS,
+  INITIAL_PM_BAT_DELIVERABLES,
+  INITIAL_PM_TALENTS,
+  INITIAL_PM_MISSIONS,
+  INITIAL_PM_ATTENDANCES,
+  INITIAL_PM_EXPENSES,
+  INITIAL_PM_PAYROLL_BATCHES,
+  INITIAL_PM_CCP_SLIPS,
+  INITIAL_PM_EQUIPMENT_STOCK,
+  INITIAL_PM_TIMESHEETS,
+  INITIAL_PM_CLIENT_PORTAL_REVIEWS,
+  INITIAL_PM_STAFF,
+  INITIAL_PM_UNIFIED_DOCUMENTS,
+  INITIAL_PM_UNIFIED_PAYMENTS,
+};
 
 export const INITIAL_WAREHOUSES: WarehouseDepot[] = [];
 export const INITIAL_B2B_CLIENTS: B2bClient[] = [];

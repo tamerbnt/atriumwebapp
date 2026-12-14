@@ -234,7 +234,7 @@ export function getCategoryScreenDefs(
           group: 'operations',
           iconKey: 'kanban',
           label: L('Projects Portfolio', 'Portefeuille Projets', 'محفظة المشاريع'),
-          description: L('Executive project portfolio, new briefs and milestone oversight.', 'Portefeuille projets, nouveaux briefs et suivi jalons.', 'محفظة المشاريع وإنشاء المشاريع ومتابعة الإنجاز.'),
+          description: L('Projects portfolio, executive approvals and margin reports.', 'Portefeuille projets, validations DG et rapports marges.', 'محفظة المشاريع والموافقات وتقارير الهوامش.'),
         },
         {
           id: 'pm_dir_approvals',

@@ -1460,12 +1460,6 @@ export default function App() {
     }
 
     if (isProjectMilestone) {
-      const normalizedPmRole = String(effectiveRole || '').toLowerCase();
-      const defaultPmTeamOrFinanceTab =
-        normalizedPmRole === 'compta' || normalizedPmRole === 'cfo_auditor'
-          ? 'payroll'
-          : 'talents';
-
       switch (resolvedScreen) {
         // Role 1: Direction
         case 'pm_dir_dashboard':
@@ -1550,20 +1544,12 @@ export default function App() {
         case 'pm_sup_expenses':
           return <ProjectSuperviseurView initialTab="expense" />;
 
-        // Role 5 & 6 Consolidated: Ressources Humaines & Comptabilité / Finance
+        // Role 5: Ressources Humaines
         case 'pm_rh_talents':
           return (
             <ProjectRhView
               initialTab={
-                (semanticTabHint as
-                  | 'talents'
-                  | 'dossier'
-                  | 'walkin'
-                  | 'payroll'
-                  | 'ccp'
-                  | 'expenses'
-                  | 'stock'
-                  | 'receivables') || defaultPmTeamOrFinanceTab
+                (semanticTabHint as 'talents' | 'dossier' | 'walkin') || 'talents'
               }
             />
           );
@@ -1572,14 +1558,17 @@ export default function App() {
         case 'pm_rh_walkin':
           return <ProjectRhView initialTab="walkin" />;
 
+        // Role 6: Comptabilité / Finance
         case 'pm_compta_payroll':
-          return <ProjectRhView initialTab="payroll" />;
+          return <ProjectComptaView initialTab="payroll" />;
         case 'pm_compta_ccp':
-          return <ProjectRhView initialTab="ccp" />;
+          return <ProjectComptaView initialTab="ccp" />;
         case 'pm_compta_expenses':
-          return <ProjectRhView initialTab="expenses" />;
+          return <ProjectComptaView initialTab="expenses" />;
+        case 'pm_compta_receivables':
+          return <ProjectComptaView initialTab="receivables" />;
         case 'pm_compta_stock':
-          return <ProjectRhView initialTab="stock" />;
+          return <ProjectComptaView initialTab="stock" />;
 
         // Standard Navigation Mappings
         case 'dashboard':
@@ -1591,12 +1580,13 @@ export default function App() {
         case 'analytics':
           return <ProjectSuperviseurView initialTab="missions" />;
         case 'members':
-          return <ProjectRhView initialTab={defaultPmTeamOrFinanceTab} />;
+          return <ProjectRhView initialTab="talents" />;
         case 'clients':
           return <ProjectClientsView />;
         case 'finance':
+          return <ProjectComptaView initialTab="payroll" />;
         case 'shop':
-          return <ProjectRhView initialTab="payroll" />;
+          return <ProjectComptaView initialTab="stock" />;
         case 'history':
           return <ProjectHistoryView />;
         default:

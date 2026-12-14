@@ -262,7 +262,7 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
     currentUser: { id: 'u_compta', role: 'compta', roleRank: 40 },
     activePmRole: 'compta',
   });
-  assert.equal(comptaReport?.targetScreen, 'pm_rh_talents');
+  assert.equal(comptaReport?.targetScreen, 'pm_compta_payroll');
   assert.equal(comptaReport?.targetTab, 'payroll');
 });
 

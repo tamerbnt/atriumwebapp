@@ -499,10 +499,10 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       'home', 'trading_dashboard', 'trading_sales', 'trading_inventory', 'trading_directory', 'trading_catalog',
     ]));
 
-    // 5. All 6 Project Milestone roles (consolidated 6-screen topology)
+    // 5. Project Milestone roles (scoped Direction hub + dedicated Compta & operational workspaces)
     const pmDir = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Owner', roleRank: 8 }, activePmRole: 'direction' }));
     expect(pmDir).toEqual(new Set([
-      'home', 'pm_dir_dashboard', 'pm_cp_projects', 'pm_crea_kanban', 'pm_sup_missions', 'pm_rh_talents',
+      'home', 'pm_dir_dashboard', 'pm_dir_projects', 'pm_dir_new_project',
       'clients', 'history', 'staff', 'settings',
     ]));
 
@@ -519,7 +519,17 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(pmRh).toEqual(new Set(['home', 'pm_rh_talents', 'staff']));
 
     const pmCompta = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Compta' }, activePmRole: 'compta' }));
-    expect(pmCompta).toEqual(new Set(['home', 'pm_dir_dashboard', 'pm_cp_projects', 'pm_rh_talents', 'clients', 'history']));
+    expect(pmCompta).toEqual(new Set([
+      'home',
+      'pm_compta_payroll',
+      'pm_compta_ccp',
+      'pm_compta_expenses',
+      'pm_compta_receivables',
+      'pm_compta_stock',
+      'pm_dir_reports',
+      'clients',
+      'history',
+    ]));
     expect(canAccessRoute('project_milestone', { currentUser: { role: 'Compta' }, activePmRole: 'compta' }, 'finance')).toBe(true);
 
     // 6-16. Remaining Multi-Role & Legacy-'staff' Verticals (legacy 'staff' migrates to each category's real operational role)

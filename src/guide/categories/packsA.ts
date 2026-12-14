@@ -400,13 +400,18 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
     missions: [
       {
         moduleId: 'pm_new',
-        navIds: ['pm_dir_dashboard', 'pm_cp_projects'],
-        targetScreen: 'pm_dir_dashboard',
+        navIds: ['pm_dir_projects', 'pm_dir_dashboard', 'pm_cp_projects'],
+        targetScreen: 'pm_dir_new_project',
         targetTab: 'new_project',
         actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
+          pm_dir_projects: {
+            targetScreen: 'pm_dir_new_project',
+            targetTab: 'new_project',
+            actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"]',
+          },
           pm_dir_dashboard: {
-            targetScreen: 'pm_dir_dashboard',
+            targetScreen: 'pm_dir_new_project',
             targetTab: 'new_project',
             actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"]',
           },
@@ -439,13 +444,13 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_board',
-        navIds: ['pm_dir_dashboard', 'pm_crea_kanban', 'pm_sup_missions'],
-        targetScreen: 'pm_dir_dashboard',
+        navIds: ['pm_dir_projects', 'pm_crea_kanban', 'pm_sup_missions'],
+        targetScreen: 'pm_dir_projects',
         targetTab: 'projects',
         actionSelector: '[data-guide-action="add-project"], [data-guide-action="pm-advance-task"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_dashboard: {
-            targetScreen: 'pm_dir_dashboard',
+          pm_dir_projects: {
+            targetScreen: 'pm_dir_projects',
             targetTab: 'projects',
             actionSelector: '[data-guide-action="add-project"], [data-guide-action="pm-advance-task"]',
           },
@@ -488,15 +493,20 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_approvals',
-        navIds: ['pm_dir_dashboard', 'pm_cp_projects', 'pm_crea_kanban'],
-        targetScreen: 'pm_dir_dashboard',
+        navIds: ['pm_dir_projects', 'pm_dir_approvals', 'pm_cp_projects', 'pm_crea_kanban'],
+        targetScreen: 'pm_dir_projects',
         targetTab: 'approvals',
         actionSelector: '[data-guide-action="pm-approve"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_dashboard: {
-            targetScreen: 'pm_dir_dashboard',
+          pm_dir_projects: {
+            targetScreen: 'pm_dir_projects',
             targetTab: 'approvals',
             actionSelector: '[data-guide-action="pm-approve"], [data-guide-action="add-project"]',
+          },
+          pm_dir_approvals: {
+            targetScreen: 'pm_dir_approvals',
+            targetTab: 'approvals',
+            actionSelector: '[data-guide-action="pm-approve"]',
           },
           pm_cp_projects: {
             targetScreen: 'pm_cp_projects',
@@ -558,18 +568,23 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_reports',
-        navIds: ['pm_dir_dashboard', 'pm_rh_talents', 'pm_cp_projects'],
-        targetScreen: 'pm_dir_dashboard',
+        navIds: ['pm_dir_projects', 'pm_dir_reports', 'pm_compta_payroll', 'pm_cp_projects'],
+        targetScreen: 'pm_dir_projects',
         targetTab: 'reports',
         actionSelector: '[data-guide-action="pm-export"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
-          pm_dir_dashboard: {
-            targetScreen: 'pm_dir_dashboard',
+          pm_dir_projects: {
+            targetScreen: 'pm_dir_projects',
             targetTab: 'reports',
             actionSelector: '[data-guide-action="pm-export"], [data-guide-action="add-project"]',
           },
-          pm_rh_talents: {
-            targetScreen: 'pm_rh_talents',
+          pm_dir_reports: {
+            targetScreen: 'pm_dir_reports',
+            targetTab: 'reports',
+            actionSelector: '[data-guide-action="pm-export"]',
+          },
+          pm_compta_payroll: {
+            targetScreen: 'pm_compta_payroll',
             targetTab: 'payroll',
             actionSelector: '[data-guide-action="generate-all-ccp"], [data-guide-action="export-ccp-csv"]',
             hint: {

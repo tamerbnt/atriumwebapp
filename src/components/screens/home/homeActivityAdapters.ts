@@ -710,7 +710,10 @@ export function buildProjectMilestoneHistorique(params: {
   } = params;
   const events: HomeDailyEvent[] = [];
 
-  if (role === 'direction' || role === 'chef_projet') {
+  const isDirExec = role === 'direction' || role === 'account_director';
+  const isCfo = role === 'cfo_auditor';
+
+  if (isDirExec || role === 'chef_projet') {
     for (const p of sortNewestFirst(projects, (x) => x.endDate || x.createdAt).slice(0, 5)) {
       events.push({
         id: `pm-proj-${p.id}`,
@@ -724,13 +727,13 @@ export function buildProjectMilestoneHistorique(params: {
         timeLabel: p.endDate?.slice(0, 10) || '—',
         sortKey: p.endDate || FALLBACK_SORT_DATE,
         actorOrBranch: p.projectManagerName || branchName,
-        targetScreen: role === 'direction' ? 'pm_dir_projects' : 'pm_cp_projects',
-        targetPmSubScreen: role === 'direction' ? 'dashboard' : 'portfolio',
+        targetScreen: isDirExec ? 'pm_dir_projects' : 'pm_cp_projects',
+        targetPmSubScreen: isDirExec ? 'projects' : 'portfolio',
       });
     }
   }
 
-  if (role === 'direction' || role === 'chef_projet' || role === 'crea') {
+  if (role === 'chef_projet' || role === 'crea') {
     for (const b of sortNewestFirst(bats, (x) => x.createdAt).slice(0, 5)) {
       events.push({
         id: `pm-bat-${b.id}`,
@@ -772,7 +775,7 @@ export function buildProjectMilestoneHistorique(params: {
     }
   }
 
-  if (role === 'direction' || role === 'superviseur' || role === 'rh') {
+  if (role === 'superviseur' || role === 'rh') {
     for (const m of sortNewestFirst(missions, (x) => `${x.startDate || ''} ${x.dailyStartHour || ''}`).slice(0, 5)) {
       events.push({
         id: `pm-mis-${m.id}`,
@@ -809,7 +812,7 @@ export function buildProjectMilestoneHistorique(params: {
     }
   }
 
-  if (role === 'direction' || role === 'rh') {
+  if (role === 'rh') {
     for (const t of sortNewestFirst(talents, (x) => x.createdAt).slice(0, 4)) {
       events.push({
         id: `pm-tal-${t.id}`,
@@ -829,7 +832,7 @@ export function buildProjectMilestoneHistorique(params: {
     }
   }
 
-  if (role === 'direction' || role === 'compta' || role === 'chef_projet' || role === 'superviseur') {
+  if (role === 'direction' || isCfo || role === 'compta' || role === 'chef_projet' || role === 'superviseur') {
     for (const e of sortNewestFirst(expenses, (x) => x.createdAt).slice(0, 4)) {
       events.push({
         id: `pm-exp-${e.id}`,
@@ -848,13 +851,27 @@ export function buildProjectMilestoneHistorique(params: {
         timeLabel: e.createdAt?.slice(0, 10) || '—',
         sortKey: e.createdAt || FALLBACK_SORT_DATE,
         actorOrBranch: e.declaredByUserName || branchName,
-        targetScreen: role === 'compta' ? 'pm_compta_expenses' : 'pm_dir_approvals',
-        targetPmSubScreen: role === 'compta' ? 'expenses' : 'approvals',
+        targetScreen:
+          role === 'compta'
+            ? 'pm_compta_expenses'
+            : role === 'chef_projet'
+            ? 'pm_cp_expenses'
+            : role === 'superviseur'
+            ? 'pm_sup_expenses'
+            : isCfo
+            ? 'pm_dir_approvals'
+            : 'pm_dir_projects',
+        targetPmSubScreen:
+          role === 'compta' || role === 'chef_projet'
+            ? 'expenses'
+            : role === 'superviseur'
+            ? 'expense'
+            : 'approvals',
       });
     }
   }
 
-  if (role === 'direction' || role === 'compta') {
+  if (role === 'direction' || isCfo || role === 'compta') {
     for (const b of sortNewestFirst(payrollBatches, (x) => x.createdAt).slice(0, 4)) {
       events.push({
         id: `pm-pay-${b.id}`,
@@ -868,10 +885,13 @@ export function buildProjectMilestoneHistorique(params: {
         timeLabel: b.batchNumber,
         sortKey: b.createdAt || `${todayIsoDate()}-03-pay`,
         actorOrBranch: branchName,
-        targetScreen: 'pm_compta_payroll',
-        targetPmSubScreen: 'payroll',
+        targetScreen: role === 'direction' ? 'pm_dir_projects' : isCfo ? 'pm_dir_approvals' : 'pm_compta_payroll',
+        targetPmSubScreen: role === 'direction' || isCfo ? 'approvals' : 'payroll',
       });
     }
+  }
+
+  if (role === 'compta' || isCfo) {
     for (const c of sortNewestFirst(ccpSlips, (x) => x.printedAt || x.createdAt).slice(0, 4)) {
       events.push({
         id: `pm-ccp-${c.id}`,
@@ -891,7 +911,7 @@ export function buildProjectMilestoneHistorique(params: {
     }
   }
 
-  if (role === 'direction' || role === 'compta' || role === 'superviseur') {
+  if (role === 'compta' || role === 'superviseur') {
     for (const eq of sortNewestFirst(
       equipment.filter((x) => x.currentStatus !== 'in_stock'),
       (x) => x.createdAt

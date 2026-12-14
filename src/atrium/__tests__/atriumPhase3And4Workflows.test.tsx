@@ -5499,13 +5499,19 @@ describe('Phase 3 Step 4 (7.4 project_milestone) — Agency, Milestones, Portal,
     const timesheets = selectCurrentPmTimesheetsFromState(state);
     const reviews = selectCurrentPmClientPortalReviewsFromState(state);
 
-    const dirGantt = renderToStaticMarkup(<ProjectDirectionView initialTab="gantt" />);
-    expect(dirGantt).toContain('Gantt Planning');
-    expect(dirGantt).not.toContain('NaN');
+    const cpGantt = renderToStaticMarkup(<ProjectChefProjetView initialTab="gantt" />);
+    expect(cpGantt).toContain('Gantt Planning');
+    expect(cpGantt).not.toContain('NaN');
 
-    const dirBilling = renderToStaticMarkup(<ProjectDirectionView initialTab="billing" />);
-    expect(dirBilling).toContain('Milestone Billing');
-    expect(dirBilling).not.toContain('NaN');
+    const cpBilling = renderToStaticMarkup(<ProjectChefProjetView initialTab="billing" />);
+    expect(cpBilling).toContain('Milestone Billing');
+    expect(cpBilling).not.toContain('NaN');
+
+    const dirProjects = renderToStaticMarkup(<ProjectDirectionView initialTab="projects" />);
+    expect(dirProjects).not.toContain('NaN');
+
+    const dirApprovals = renderToStaticMarkup(<ProjectDirectionView initialTab="approvals" />);
+    expect(dirApprovals).not.toContain('NaN');
 
     const dirReports = renderToStaticMarkup(<ProjectDirectionView initialTab="reports" />);
     expect(dirReports).toContain('Consolidated Real Project Profitability');
