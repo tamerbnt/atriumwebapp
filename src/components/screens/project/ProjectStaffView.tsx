@@ -4,6 +4,7 @@ import { ColumnDefinition } from '../../ui/collection';
 import { useStaffFoundation } from '../../common/staff/useStaffFoundation';
 import { StandardStaffScreen } from '../../common/staff/StandardStaffScreen';
 import { StaffMember } from '../../../types/index';
+import { getRoleDefinition } from '../../../utils/roleCatalog';
 
 const PM_ROLE_LABELS: Record<string, { fr: string; en: string; ar: string }> = {
   direction: {
@@ -46,12 +47,51 @@ const PM_ROLE_LABELS: Record<string, { fr: string; en: string; ar: string }> = {
     en: 'CFO / Financial Auditor',
     ar: 'المدير المالي / مدقق',
   },
+  projectmanager: {
+    fr: 'Chef de Projet',
+    en: 'Project Manager',
+    ar: 'مدير مشروع',
+  },
+  creative: {
+    fr: 'Studio Créa / Design',
+    en: 'Creative Studio',
+    ar: 'الاستوديو الإبداعي',
+  },
+  designer: {
+    fr: 'Studio Créa / Design',
+    en: 'Creative Studio',
+    ar: 'الاستوديو الإبداعي',
+  },
+  supervisor: {
+    fr: 'Superviseur Terrain',
+    en: 'Field Supervisor',
+    ar: 'مشرف ميداني',
+  },
+  comptable: {
+    fr: 'Comptabilité & Paie',
+    en: 'Accounting & Payroll',
+    ar: 'المحاسبة والرواتب',
+  },
+  owner: {
+    fr: 'Direction Générale',
+    en: 'Executive Direction',
+    ar: 'الإدارة العامة',
+  },
+  manager: {
+    fr: 'Directeur Opérationnel',
+    en: 'Operations Director',
+    ar: 'مدير العمليات',
+  },
 };
 
 function getAgencyRoleLabel(
   role: string | undefined,
   lang: 'fr' | 'en' | 'ar'
 ): string {
+  if (role) {
+    const def = getRoleDefinition('project_milestone', role);
+    if (def) return def.label[lang];
+  }
   const key = (role || '').trim().toLowerCase();
   const entry = PM_ROLE_LABELS[key];
   if (entry) return entry[lang];

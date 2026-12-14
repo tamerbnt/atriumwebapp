@@ -27,6 +27,7 @@ import {
   getEffectiveUserRole,
 } from '../../utils/staffRules';
 import { getScreenAccessMode, type RolePermissionState } from '../../utils/routePermissions';
+import { getRoleDefinition } from '../../utils/roleCatalog';
 import { formatMoney } from '../../utils/rules';
 import {
   KineticSlideOverInspector,
@@ -263,7 +264,12 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
           staff ? (
             <>
               <span className="pill inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] truncate max-w-full">
-                {staff.customJobTitle ? `${staff.role || 'Staff'} · ${staff.customJobTitle}` : (staff.role || 'Staff')}
+                {(() => {
+                  const langKey: 'fr' | 'en' | 'ar' = isAr ? 'ar' : isEn ? 'en' : 'fr';
+                  const def = staff.role ? getRoleDefinition(currentCategory, staff.role) : undefined;
+                  const roleLabel = def ? def.label[langKey] : staff.role || 'Staff';
+                  return staff.customJobTitle ? `${roleLabel} · ${staff.customJobTitle}` : roleLabel;
+                })()}
               </span>
               {staff.status === 'active' && (
                 <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--ok-bg)] text-[var(--ok-fg)]">

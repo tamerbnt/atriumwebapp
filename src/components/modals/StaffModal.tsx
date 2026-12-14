@@ -120,7 +120,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [salary, setSalary] = useState<number | string>(75000);
   const [paymentDay, setPaymentDay] = useState<number | string>(28);
-  const [paymentMethod, setPaymentMethod] = useState<StaffPaymentMethod>('ccp');
+  const [paymentMethod, setPaymentMethod] = useState<StaffPaymentMethod>('bank_transfer');
   const [ccpNumber, setCcpNumber] = useState('');
   const [ccpKey, setCcpKey] = useState('');
   const [bankRib, setBankRib] = useState('');
@@ -164,7 +164,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
 
       setSalary(staffToEdit.salary ?? 75000);
       setPaymentDay(staffToEdit.paymentDay ?? 28);
-      setPaymentMethod(staffToEdit.paymentMethod || 'ccp');
+      setPaymentMethod(staffToEdit.paymentMethod || (staffToEdit.ccpNumber ? 'ccp' : 'bank_transfer'));
       setCcpNumber(staffToEdit.ccpNumber || '');
       setCcpKey(staffToEdit.ccpKey || '');
       setBankRib(staffToEdit.bankRib || '');
@@ -226,7 +226,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
 
       setSalary(75000);
       setPaymentDay(28);
-      setPaymentMethod('ccp');
+      setPaymentMethod('bank_transfer');
       setCcpNumber('');
       setCcpKey('');
       setBankRib('');
@@ -1042,6 +1042,8 @@ function getCategoryRegulatoryLabel(category: string, isAr: boolean, isEn: boole
       return isAr ? 'البطاقة المهنية' : isEn ? 'Broker ID' : 'Carte Pro';
     case 'legal_accounting':
       return isAr ? 'رقم النقابة' : isEn ? 'Bar Number' : 'N° Barreau';
+    case 'project_milestone':
+      return isAr ? 'الرقم المهني' : isEn ? 'Agency ID' : 'Matricule Agence';
     default:
       return isAr ? 'الترخيص المهني' : isEn ? 'License ID' : 'Agrément Pro';
   }
@@ -1059,6 +1061,8 @@ function getCategoryRegulatoryPlaceholder(category: string): string {
       return 'CPI-16-04289';
     case 'legal_accounting':
       return 'BAR-2012';
+    case 'project_milestone':
+      return 'AGY-2026-01';
     default:
       return 'REF-001';
   }
@@ -1078,6 +1082,8 @@ function getCategoryStationLabel(category: string, isAr: boolean, isEn: boolean)
       return isAr ? 'محطة العمل' : isEn ? 'Workstation' : 'Poste Travail';
     case 'agriculture_farming':
       return isAr ? 'القطعة' : isEn ? 'Parcel' : 'Parcelle';
+    case 'project_milestone':
+      return isAr ? 'القسم / التخصص' : isEn ? 'Department / Pole' : 'Pôle / Département';
     default:
       return isAr ? 'المحطة' : isEn ? 'Station' : 'Poste';
   }
@@ -1097,6 +1103,8 @@ function getCategoryStationPlaceholder(category: string): string {
       return 'CNC-01';
     case 'agriculture_farming':
       return 'Parcelle A4';
+    case 'project_milestone':
+      return 'Studio Créa, Activation';
     default:
       return 'Station 1';
   }
@@ -1127,6 +1135,9 @@ function buildCategoryProperties(category: string, reg: string, spec: string) {
   } else if (canonical === 'legal_accounting') {
     result.barAssociationNumber = reg;
     result.swornClerkClearance = true;
+  } else if (canonical === 'project_milestone') {
+    result.carteProfessionnelleNumber = reg;
+    result.technicalSpecialty = spec;
   }
   return result;
 }

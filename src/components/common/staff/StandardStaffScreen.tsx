@@ -36,6 +36,7 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { getRoleDefinition } from '../../../utils/roleCatalog';
 
 export interface StandardStaffScreenProps {
   foundation: ReturnType<typeof useStaffFoundation>;
@@ -130,9 +131,12 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         ? `${formatMoney(s.salary || 0)} DZD`
         : s.badgeToken || s.cardId || contractType;
 
+      const langKey: 'fr' | 'en' | 'ar' = isAr ? 'ar' : isEn ? 'en' : 'fr';
+      const roleDef = s.role ? getRoleDefinition(category, s.role) : undefined;
+      const resolvedRoleLabel = roleDef ? roleDef.label[langKey] : s.role || contractType;
       const roleDisplay = s.customJobTitle
-        ? `${s.role || contractType} · ${s.customJobTitle}`
-        : s.role || contractType;
+        ? `${resolvedRoleLabel} · ${s.customJobTitle}`
+        : resolvedRoleLabel;
 
       return {
         title: s.fullName,

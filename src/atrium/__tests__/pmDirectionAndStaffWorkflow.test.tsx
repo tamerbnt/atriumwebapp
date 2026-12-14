@@ -17,6 +17,7 @@ import { ScreenFocusProvider } from '../../components/ui/kinetic/ScreenFocusCont
 import { ProjectDirectionView } from '../../components/screens/project/ProjectDirectionView';
 import { ProjectStaffView } from '../../components/screens/project/ProjectStaffView';
 import { ProjectNewBriefModal } from '../../components/screens/project/ProjectNewBriefModal';
+import { StaffModal } from '../../components/modals/StaffModal';
 import { getCategoryScreenDefs } from '../../utils/categoryScreens';
 import { canAccessRoute, resolveSemanticRoute } from '../../utils/routePermissions';
 
@@ -589,7 +590,7 @@ describe('PM Direction Redesign & Dedicated Agency Team Workflows', () => {
     expect(capturedErrors).toEqual([]);
   });
 
-  it('renders Validations tab using UniversalDataCollection + row buttons + SlideOver Inspector without hook errors', async () => {
+  it('renders Validations tab with Validations header, UniversalDataCollection row buttons (20px + danger), and SlideOver Inspector', async () => {
     await act(async () => {
       root.render(
         <ScreenFocusProvider>
@@ -602,8 +603,20 @@ describe('PM Direction Redesign & Dedicated Agency Team Workflows', () => {
       await new Promise((r) => setTimeout(r, 40));
     });
 
-    const approvalRows = container.querySelectorAll('[role="listitem"]');
+    expect(container.textContent).toContain('Validations');
+    const approvalRows = container.querySelectorAll('[data-id]');
     expect(approvalRows.length).toBeGreaterThan(0);
+
+    // Every row hover fan button uses 20px / 1.8 stroke icons and max 3 buttons so Pin stays visible
+    const firstRowFanButtons = approvalRows[0].querySelectorAll('.act');
+    expect(firstRowFanButtons.length).toBeLessThanOrEqual(3);
+    expect(firstRowFanButtons.length).toBeGreaterThanOrEqual(2);
+    for (const btn of firstRowFanButtons) {
+      const svg = btn.querySelector('svg');
+      expect(svg).toBeTruthy();
+      expect(svg!.getAttribute('width')).toBe('20');
+      expect(svg!.getAttribute('stroke-width')).toBe('1.8');
+    }
 
     await act(async () => {
       approvalRows[0].click();
@@ -616,7 +629,7 @@ describe('PM Direction Redesign & Dedicated Agency Team Workflows', () => {
     expect(capturedErrors).toEqual([]);
   });
 
-  it('renders Rapports & Marges tab with Atrium charts and Consolidated Real Project Profitability UniversalDataCollection', async () => {
+  it('renders Rapports & Marges tab with Rapports header, Atrium charts, P&L row metadata, and pin-first sorting', async () => {
     await act(async () => {
       root.render(
         <ScreenFocusProvider>
@@ -630,16 +643,45 @@ describe('PM Direction Redesign & Dedicated Agency Team Workflows', () => {
     });
 
     const text = container.textContent;
+    expect(text).toContain('Rapports & Marges');
     expect(text).toMatch(/Audit Financier Consolidé/i);
     expect(text).toMatch(/Rentabilité par Compte Client|Client Profitability/i);
     expect(text).toMatch(/Ventilation des Dépenses|Expense Breakdown/i);
     expect(text).not.toContain('NaN');
 
-    const matrixRows = container.querySelectorAll('[role="listitem"]');
-    expect(matrixRows.length).toBeGreaterThan(0);
+    const matrixRows = container.querySelectorAll('[data-id]');
+    expect(matrixRows.length).toBeGreaterThan(1);
+    // Dedicated getReportRowMeta displays CDP subline & currency pill (1x) instead of Portfolio dates
+    expect(matrixRows[0].textContent).toMatch(/CDP /i);
+    expect(matrixRows[0].textContent).toMatch(/\(\d+(?:\.\d+)?x\)/);
+
+    const expandBtn = matrixRows[0].querySelector('.rb');
+    expect(expandBtn).toBeTruthy();
+    await act(async () => {
+      expandBtn!.click();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(matrixRows[0].textContent).toMatch(/Facturation & Encaissements|Invoicing & Cash/i);
+    expect(matrixRows[0].textContent).toMatch(/Rentabilité & Cible|Profitability & Target/i);
+
+    const secondTitle = matrixRows[1].textContent;
+    const secondFanPin = [...matrixRows[1].querySelectorAll('.act')].pop();
+    expect(secondFanPin).toBeTruthy();
 
     await act(async () => {
-      matrixRows[0].click();
+      secondFanPin!.click();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    const reorderedRows = container.querySelectorAll('[data-id]');
+    expect(reorderedRows[0].textContent).toContain(secondTitle.slice(0, 12));
+
+    await act(async () => {
+      reorderedRows[0].click();
     });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
@@ -705,8 +747,8 @@ describe('PM Direction Redesign & Dedicated Agency Team Workflows', () => {
     // Field talents store remains untouched by agency staff creation
     expect(selectCurrentPmTalentsFromState(getGlobalState()).length).toBe(initialTalents.length);
 
-    // Update & verify ProjectNewBriefModal lists the newly created agency member
-    atriumActions.updateStaffMember(createdMember.id, { customJobTitle: 'Directeur de Projet Senior' });
+    // Update & verify ProjectNewBriefModal lists the newly created agency member with localized role
+    atriumActions.updateStaffMember(createdMember.id, { customJobTitle: '' });
     await act(async () => {
       root.render(
         <ScreenFocusProvider>
@@ -717,7 +759,25 @@ describe('PM Direction Redesign & Dedicated Agency Team Workflows', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
-    expect(dom.doc.body.textContent).toContain('Yanis Mansouri');
+    expect(dom.doc.body.textContent).toContain('Yanis Mansouri (Chef de Projet)');
+
+    // StaffModal opens cleanly for project_milestone without CCP trap and with agency-specific role labels
+    await act(async () => {
+      root.render(
+        <ScreenFocusProvider>
+          <StaffModal
+            isOpen={true}
+            onClose={() => {}}
+            currentCategory="project_milestone"
+          />
+        </ScreenFocusProvider>
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(dom.doc.body.textContent).toMatch(/Chef de Projet|Studio Créa/i);
+    expect(dom.doc.body.textContent).not.toContain('CCP requise');
 
     // Delete works cleanly
     atriumActions.deleteStaffMember(createdMember.id);

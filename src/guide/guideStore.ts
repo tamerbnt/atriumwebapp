@@ -189,12 +189,15 @@ export function resolveMissionTargetForRole(
     if (canonicalCategory === 'appointment_service' && effectiveRole === 'stylist') {
       if (screen === 'shop') return false;
     }
-    // PM Compta executes pm_reports payroll/CCP exports inside pm_compta_payroll workspace
+    // PM Compta defaults pm_reports to pm_compta_payroll from the Guide hub,
+    // but clicking pm_dir_reports ("Rapports & Marges") directly stays on pm_dir_reports.
     if (
       canonicalCategory === 'project_milestone' &&
       effectiveRole === 'compta' &&
       mission.moduleId === 'pm_reports' &&
-      (screen === 'pm_dir_dashboard' || screen === 'pm_dir_projects' || screen === 'pm_dir_reports')
+      (screen === 'pm_dir_dashboard' ||
+        screen === 'pm_dir_projects' ||
+        (screen === 'pm_dir_reports' && preferredNavId !== 'pm_dir_reports'))
     ) {
       return false;
     }

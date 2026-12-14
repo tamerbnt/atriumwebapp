@@ -103,6 +103,7 @@ import {
   KineticStatusVariant,
   ScreenFocusProvider,
   buildBranchesByIdMap,
+  computeInitialsColor,
   resolveRecordBranch,
   downloadCsvSafe,
   useRetainedModalValue,
@@ -864,11 +865,26 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
   const sortedReportProjects = useMemo(() => {
     return [...filteredReportProjects].sort((a, b) => {
+      const ap = pinnedProjectIds.has(a.id) ? 0 : 1;
+      const bp = pinnedProjectIds.has(b.id) ? 0 : 1;
+      if (ap !== bp) return ap - bp;
       const pa = profitabilityByProjectId.get(a.id);
       const pb = profitabilityByProjectId.get(b.id);
       if (reportSortBy === 'project') {
         const cmp = a.title.localeCompare(b.title);
         return reportSortDir === 'asc' ? cmp : -cmp;
+      }
+      if (reportSortBy === 'currency') {
+        const cmp = (pa?.currency || a.currency || 'DZD').localeCompare(
+          pb?.currency || b.currency || 'DZD'
+        );
+        return reportSortDir === 'asc' ? cmp : -cmp;
+      }
+      if (reportSortBy === 'alert') {
+        const rank = { overrun: 0, warning: 1, ok: 2 } as const;
+        const ra = rank[pa?.alertLevel || 'ok'];
+        const rb = rank[pb?.alertLevel || 'ok'];
+        return reportSortDir === 'asc' ? ra - rb : rb - ra;
       }
       if (reportSortBy === 'revenue') {
         return reportSortDir === 'asc'
@@ -884,7 +900,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         ? (pa?.realProfitDzd || 0) - (pb?.realProfitDzd || 0)
         : (pb?.realProfitDzd || 0) - (pa?.realProfitDzd || 0);
     });
-  }, [filteredReportProjects, profitabilityByProjectId, reportSortBy, reportSortDir]);
+  }, [filteredReportProjects, pinnedProjectIds, profitabilityByProjectId, reportSortBy, reportSortDir]);
 
   const clientOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1361,6 +1377,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         title: proj.title,
         subline: `${proj.clientName} · ${proj.startDate} → ${proj.endDate}`,
         avatarText: proj.title.slice(0, 2).toUpperCase(),
+        avatarColor: computeInitialsColor(proj.title),
         categoryLabel: `${(prof ? prof.realMarginPct : proj.targetGrossMarginPercent).toFixed(1)}% ${isAr ? 'هامش' : 'marge'}${
           proj.currency && proj.currency !== 'DZD' ? ` · ${proj.currency}` : ''
         }`,
@@ -1372,6 +1389,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         metricPrimary: formatMoney(proj.budgetCapDzd, 'DZD'),
         metricSecondary: `Terrain max ${formatMoney(proj.maxFieldExpensesDzd, 'DZD')}`,
         branchName: branchInfo.name,
+        branchCode: branchInfo.code,
         isPinned: pinnedProjectIds.has(proj.id),
         detailCol1: {
           heading: isAr ? 'رئيس المشروع' : 'Chef de Projet',
@@ -1405,7 +1423,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'close',
               label: isAr ? 'إغلاق' : 'Clôturer',
-              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
+              icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 batchUpdatePmProjectStatus([proj.id], 'closed');
               },
@@ -1438,7 +1456,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'close',
               label: isAr ? 'إغلاق المشروع' : 'Clôturer',
-              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
+              icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => {
                 batchUpdatePmProjectStatus([proj.id], 'closed');
               },
@@ -1587,6 +1605,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         title: item.title,
         subline: item.subtitle,
         avatarText: item.kind === 'payroll' ? 'PA' : 'FR',
+        avatarColor: computeInitialsColor(item.title),
         categoryLabel:
           item.kind === 'payroll'
             ? localizeText(language, 'Lot Paie CCP', 'Payroll Batch', 'حزمة أجور')
@@ -1598,6 +1617,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           ? localizeText(language, 'Seuil DG dépassé', 'Above DG Threshold', 'يتجاوز سقف الإدارة')
           : item.projectTitle,
         branchName: branchInfo.name,
+        branchCode: branchInfo.code,
         isPinned: pinnedApprovalIds.has(item.id),
         detailCol1: {
           heading: localizeText(language, 'Projet & Référence', 'Project & Reference', 'المشروع والمرجع'),
@@ -1638,48 +1658,44 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   );
 
   const getApprovalFanActions = useCallback(
-    (item: DirectionApprovalItem): KineticRowFanAction<DirectionApprovalItem>[] => [
-      ...(canApproveInDirection && item.status === 'pending'
-        ? [
-            {
-              id: 'approve',
-              label: item.missingReceipt
-                ? t('pm_depth_override_approve_btn')
-                : localizeText(language, 'Valider', 'Approve', 'اعتماد'),
-              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
-              onClick: () => handleApproveItem(item),
-            },
-            ...(item.kind === 'expense'
-              ? [
-                  {
-                    id: 'reject',
-                    label: localizeText(language, 'Refuser', 'Reject', 'رفض'),
-                    icon: <Ban size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => setRejectionModalId(item.id),
-                  },
-                ]
-              : []),
-          ]
-        : []),
-      ...(item.kind === 'expense' && item.expense.receiptPhotoUrl
-        ? [
-            {
-              id: 'receipt',
-              label: localizeText(language, 'Justificatif', 'Receipt', 'الوصل'),
-              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => setSelectedReceiptUrl(item.expense.receiptPhotoUrl || null),
-            },
-          ]
-        : []),
-      {
+    (item: DirectionApprovalItem): KineticRowFanAction<DirectionApprovalItem>[] => {
+      const actions: KineticRowFanAction<DirectionApprovalItem>[] = [];
+      if (canApproveInDirection && item.status === 'pending') {
+        actions.push({
+          id: 'approve',
+          label: item.missingReceipt
+            ? t('pm_depth_override_approve_btn')
+            : localizeText(language, 'Valider', 'Approve', 'اعتماد'),
+          icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => handleApproveItem(item),
+        });
+        if (item.kind === 'expense') {
+          actions.push({
+            id: 'reject',
+            label: localizeText(language, 'Refuser', 'Reject', 'رفض'),
+            icon: <Ban size={20} strokeWidth={1.8} aria-hidden="true" />,
+            isDanger: true,
+            onClick: () => setRejectionModalId(item.id),
+          });
+        }
+      } else if (item.kind === 'expense' && item.expense.receiptPhotoUrl) {
+        actions.push({
+          id: 'receipt',
+          label: localizeText(language, 'Justificatif', 'Receipt', 'الوصل'),
+          icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => setSelectedReceiptUrl(item.expense.receiptPhotoUrl || null),
+        });
+      }
+      actions.push({
         id: 'pin',
         label: pinnedApprovalIds.has(item.id)
           ? localizeText(language, 'Détacher', 'Unpin', 'إلغاء')
           : localizeText(language, 'Épingler', 'Pin', 'تثبيت'),
-        icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleTogglePinApproval(item),
-      },
-    ],
+      });
+      return actions;
+    },
     [
       canApproveInDirection,
       language,
@@ -1701,7 +1717,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 : item.kind === 'payroll'
                 ? t('pm_dir_btn_validate_ccp')
                 : localizeText(language, 'Valider Dépense', 'Approve Claim', 'اعتماد'),
-              icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+              icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => handleApproveItem(item),
             },
             ...(item.kind === 'expense'
@@ -1709,7 +1725,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   {
                     id: 'reject',
                     label: localizeText(language, 'Refuser', 'Reject', 'رفض'),
-                    icon: <Ban size={16} strokeWidth={2} aria-hidden="true" />,
+                    icon: <Ban size={20} strokeWidth={1.8} aria-hidden="true" />,
+                    isDanger: true,
                     onClick: () => setRejectionModalId(item.id),
                   },
                 ]
@@ -1721,7 +1738,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             {
               id: 'receipt',
               label: localizeText(language, 'Voir Justificatif', 'View Receipt', 'عرض الوصل'),
-              icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
+              icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => setSelectedReceiptUrl(item.expense.receiptPhotoUrl || null),
             },
           ]
@@ -1752,6 +1769,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         header: t('pm_depth_currency_label'),
         width: '1.1*',
         minWidth: '110px',
+        sortable: true,
         renderCell: (proj) => {
           const prof = profitabilityByProjectId.get(proj.id);
           return (
@@ -1824,6 +1842,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         header: t('pm_depth_alert_status'),
         width: '1.1*',
         minWidth: '120px',
+        sortable: true,
         align: 'center',
         renderCell: (proj) => {
           const prof = profitabilityByProjectId.get(proj.id);
@@ -1849,6 +1868,115 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       },
     ],
     [t, profitabilityByProjectId, businessCurrency, targetMarginPercent]
+  );
+
+  const getReportRowMeta = useCallback(
+    (proj: PMProject): KineticRowMeta => {
+      const prof = profitabilityByProjectId.get(proj.id);
+      const branchInfo = resolveRecordBranch(proj, branchesById, currentBranch, language);
+      const lvl = prof?.alertLevel || 'ok';
+      const statusLabel =
+        lvl === 'overrun'
+          ? t('pm_depth_alert_overrun_short')
+          : lvl === 'warning'
+          ? t('pm_depth_alert_warning_short')
+          : t('pm_depth_alert_ok_short');
+      const statusVariant: KineticStatusVariant =
+        lvl === 'overrun' ? 'blocked' : lvl === 'warning' ? 'warning' : 'active';
+      const realProfit = prof?.realProfitDzd || 0;
+      const realMarginPct = prof?.realMarginPct || 0;
+      const invoiced = prof?.invoicedRevenueDzd || 0;
+      const totalCosts = prof?.totalRealCostDzd || 0;
+
+      return {
+        title: proj.title,
+        subline: `${proj.clientName} · CDP ${proj.projectManagerName.split(' ')[0]}`,
+        avatarText: proj.title.slice(0, 2).toUpperCase(),
+        avatarColor: computeInitialsColor(proj.title),
+        categoryLabel: prof
+          ? `${prof.currency} (${prof.fxRateToDzd}x)`
+          : `${proj.currency || 'DZD'} (1x)`,
+        statusLabel,
+        statusVariant,
+        metricPrimary: `${formatMoney(realProfit, businessCurrency)} (${realMarginPct.toFixed(1)}%)`,
+        metricSecondary: `CA ${formatMoney(invoiced, businessCurrency)} · ${localizeText(language, 'Coûts', 'Costs', 'التكاليف')} ${formatMoney(totalCosts, businessCurrency)}`,
+        branchName: branchInfo.name,
+        branchCode: branchInfo.code,
+        isPinned: pinnedProjectIds.has(proj.id),
+        detailCol1: {
+          heading: localizeText(language, 'Facturation & Encaissements', 'Invoicing & Cash', 'الفوترة والتحصيل'),
+          primaryText: `${t('pm_depth_invoiced_revenue')}: ${formatMoney(invoiced, businessCurrency)}`,
+          secondaryText: `${t('pm_depth_collected_cash')}: ${formatMoney(prof?.collectedCashDzd || 0, businessCurrency)}`,
+        },
+        detailCol2: {
+          heading: localizeText(language, 'Coûts Réels Engagés', 'Real Costs Breakdown', 'التكاليف الفعلية'),
+          primaryText: `${t('pm_depth_real_costs_total')}: ${formatMoney(totalCosts, businessCurrency)}`,
+          secondaryText: `${localizeText(language, 'Budget utilisé', 'Budget burn', 'استهلاك الميزانية')}: ${Math.round(prof?.budgetUtilizationPct || 0)}%`,
+        },
+        detailCol3: {
+          heading: localizeText(language, 'Rentabilité & Cible', 'Profitability & Target', 'الربحية والهدف'),
+          primaryText: `${t('pm_depth_real_profit')}: ${formatMoney(realProfit, businessCurrency)}`,
+          secondaryText: `${realMarginPct.toFixed(1)}% · ${t('pm_depth_target_short')} ${proj.targetGrossMarginPercent}%`,
+        },
+      };
+    },
+    [profitabilityByProjectId, branchesById, currentBranch, language, businessCurrency, pinnedProjectIds, t]
+  );
+
+  const getReportFanActions = useCallback(
+    (proj: PMProject): KineticRowFanAction<PMProject>[] => [
+      {
+        id: 'inspect',
+        label: localizeText(language, 'P&L Réel', 'Real P&L', 'التفاصيل'),
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+        onClick: () => {
+          setInspectedProject(proj);
+          setInspectorTab('financials');
+        },
+      },
+      {
+        id: 'overview',
+        label: localizeText(language, 'Gouvernance', 'Governance', 'الحوكمة'),
+        icon: <FolderKanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+        onClick: () => {
+          setInspectedProject(proj);
+          setInspectorTab('overview');
+        },
+      },
+      {
+        id: 'pin',
+        label: pinnedProjectIds.has(proj.id)
+          ? localizeText(language, 'Détacher', 'Unpin', 'إلغاء')
+          : localizeText(language, 'Épingler', 'Pin', 'تثبيت'),
+        icon: <Pin size={20} strokeWidth={1.8} aria-hidden="true" />,
+        onClick: () => handleTogglePinProject(proj),
+      },
+    ],
+    [language, pinnedProjectIds, handleTogglePinProject]
+  );
+
+  const getReportDetailActions = useCallback(
+    (proj: PMProject): KineticDetailAction[] => [
+      {
+        id: 'inspect',
+        label: localizeText(language, 'Inspecter P&L Réel', 'Inspect Real P&L', 'فحص الأرباح'),
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+        onClick: () => {
+          setInspectedProject(proj);
+          setInspectorTab('financials');
+        },
+      },
+      {
+        id: 'overview',
+        label: localizeText(language, 'Voir Gouvernance', 'View Governance', 'عرض الحوكمة'),
+        icon: <FolderKanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+        onClick: () => {
+          setInspectedProject(proj);
+          setInspectorTab('overview');
+        },
+      },
+    ],
+    [language]
   );
 
   const clientRankItems = useMemo(
@@ -1931,38 +2059,32 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       {currentScreen !== 'dashboard' && (
         <ScreenHeaderBar
           icon={
-            currentScreen === 'approvals' ? (
+            displayScreen === 'approvals' ? (
               <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
-            ) : currentScreen === 'reports' ? (
+            ) : displayScreen === 'reports' ? (
               <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
             ) : (
               <FolderKanban size={20} strokeWidth={1.8} aria-hidden="true" />
             )
           }
           title={
-            allowedHubTabs.length > 1 && allowedHubTabs.includes('projects')
-              ? isAr
-                ? 'محفظة المشاريع'
-                : isEn
-                ? 'Projects Portfolio'
-                : 'Portefeuille Projets'
-              : currentScreen === 'approvals'
+            displayScreen === 'approvals'
               ? isAr
                 ? 'الموافقات'
                 : isEn
                 ? 'Approvals'
                 : 'Validations'
-              : currentScreen === 'projects'
+              : displayScreen === 'reports'
               ? isAr
-                ? 'محفظة المشاريع'
+                ? 'التقارير والهوامش'
                 : isEn
-                ? 'Projects Portfolio'
-                : 'Portefeuille Projets'
+                ? 'Reports & Margins'
+                : 'Rapports & Marges'
               : isAr
-              ? 'التقارير والهوامش'
+              ? 'محفظة المشاريع'
               : isEn
-              ? 'Reports & Margins'
-              : 'Rapports & Marges'
+              ? 'Projects Portfolio'
+              : 'Portefeuille Projets'
           }
           secondaryActions={
             <AtriumButton
@@ -1970,13 +2092,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               size="md"
               icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={
-                currentScreen === 'projects'
+                displayScreen === 'projects'
                   ? handleExportProjectsCsv
-                  : currentScreen === 'approvals'
+                  : displayScreen === 'approvals'
                   ? handleExportApprovalsCsv
                   : handleExportAuditCsv
               }
-              data-guide-action={currentScreen === 'reports' ? 'pm-export' : undefined}
+              data-guide-action={displayScreen === 'reports' ? 'pm-export' : undefined}
             >
               {isAr ? 'تصدير CSV' : isEn ? 'Export CSV' : 'Exporter CSV'}
             </AtriumButton>
@@ -2365,79 +2487,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               onAddFirstItem={isReadOnlyAuditor ? undefined : () => openNewBriefModal()}
               onResetFilters={resetProjectFilters}
               hasActiveFilters={projectSearch.length > 0 || activeFiltersCount > 0}
-              renderCard={(proj) => {
-                const prof = profitabilityByProjectId.get(proj.id);
-                return (
-                  <div className="flex flex-col justify-between h-full space-y-4">
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="t-small font-semibold text-[var(--brand-text)] truncate">
-                          {proj.clientName}
-                          {proj.currency && proj.currency !== 'DZD' ? ` · ${proj.currency}` : ''}
-                        </span>
-                        <span
-                          className={`tabular-nums t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] ${
-                            prof && prof.alertLevel === 'overrun'
-                              ? 'text-red-700 bg-red-50 dark:bg-red-950/40 dark:text-red-300'
-                              : prof && prof.alertLevel === 'warning'
-                              ? 'text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300'
-                              : 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                          }`}
-                        >
-                          {prof ? `${prof.realMarginPct.toFixed(1)}%` : `${proj.targetGrossMarginPercent}%`}
-                        </span>
-                      </div>
-                      <h3 className="t-card font-semibold text-[var(--ink)] line-clamp-1">
-                        {proj.title}
-                      </h3>
-                      <p className="t-cap text-[var(--muted)] line-clamp-2">
-                        {proj.scopeOfWork}
-                      </p>
-                      {prof && prof.alertLevel !== 'ok' && (
-                        <div
-                          className={`t-cap font-semibold inline-flex items-center gap-1 ${
-                            prof.alertLevel === 'overrun'
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-amber-700 dark:text-amber-300'
-                          }`}
-                        >
-                          <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
-                          <span>
-                            {prof.alertLevel === 'overrun'
-                              ? t('pm_depth_alert_overrun_short')
-                              : t('pm_depth_alert_warning_short')}{' '}
-                            ({Math.round(prof.budgetUtilizationPct)}%)
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="pt-3 border-t border-[var(--atr-divider)] space-y-2 t-cap">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[var(--muted)]">Plafond Budget:</span>
-                        <span className="tabular-nums font-semibold text-[var(--ink)]">
-                          {formatMoney(proj.budgetCapDzd, 'DZD')}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-[var(--muted)]">{t('pm_depth_real_profit')}:</span>
-                        <span
-                          className={`tabular-nums font-semibold ${
-                            (prof?.realProfitDzd || 0) < 0
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
-                          }`}
-                        >
-                          {formatMoney(prof?.realProfitDzd || 0, 'DZD')}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center t-cap text-[var(--muted)]">
-                        <span>CDP: {proj.projectManagerName.split(' ')[0]}</span>
-                        <span>Créa: {proj.leadCreativeName.split(' ')[0]}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }}
             />
             </TabTransitionPanel>
           </ScreenPod>
@@ -2922,8 +2971,22 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                           const compliantExpenseIds = chosen
                             .filter((i) => i.kind === 'expense' && !i.missingReceipt)
                             .map((i) => i.id);
+                          const missingReceiptCount = chosen.filter(
+                            (i) => i.kind === 'expense' && i.missingReceipt
+                          ).length;
                           if (payrollIds.length > 0) batchApprovePmPayrollBatches(payrollIds);
                           if (compliantExpenseIds.length > 0) batchApprovePmExpenses(compliantExpenseIds);
+                          if (missingReceiptCount > 0) {
+                            showToast(
+                              localizeText(
+                                language,
+                                `${missingReceiptCount} frais sans justificatif ignoré(s) — dérogation DG individuelle requise.`,
+                                `${missingReceiptCount} missing-receipt claim(s) skipped — individual DG override required.`,
+                                `تم تجاوز ${missingReceiptCount} مصاريف بدون وصل — تتطلب استثناءً فردياً.`
+                              ),
+                              'warning'
+                            );
+                          }
                           setSelectedApprovalIds(new Set<string>());
                         },
                       }
@@ -2951,57 +3014,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   approvalStatusFilter !== 'pending' ||
                   approvalThresholdFilter !== 'all'
                 }
-                renderCard={(item) => (
-                  <div className="flex flex-col justify-between h-full space-y-4">
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="t-small font-semibold text-[var(--brand-text)] truncate">
-                          {item.kind === 'payroll'
-                            ? localizeText(language, 'Lot de Paie', 'Payroll Batch', 'حزمة أجور')
-                            : item.reference}
-                        </span>
-                        <span
-                          className={`t-cap font-semibold px-2 py-0.5 rounded-[var(--r-check,6px)] ${
-                            item.status === 'approved'
-                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                              : item.status === 'rejected'
-                              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-                              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-                          }`}
-                        >
-                          {item.status === 'approved'
-                            ? localizeText(language, 'Validé', 'Approved', 'معتمد')
-                            : item.status === 'rejected'
-                            ? localizeText(language, 'Refusé', 'Rejected', 'مرفوض')
-                            : localizeText(language, 'En attente', 'Pending', 'قيد الانتظار')}
-                        </span>
-                      </div>
-                      <h3 className="t-card font-semibold text-[var(--ink)] line-clamp-1">
-                        {item.title}
-                      </h3>
-                      <p className="t-cap text-[var(--muted)] line-clamp-2">{item.subtitle}</p>
-                    </div>
-                    <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
-                      <span className="tabular-nums t-card font-semibold text-[var(--ink)]">
-                        {formatMoney(item.amountDzd, businessCurrency)}
-                      </span>
-                      {canApproveInDirection && item.status === 'pending' && (
-                        <AtriumButton
-                          variant="primary"
-                          size="sm"
-                          icon={<CheckCircle size={14} strokeWidth={2} aria-hidden="true" />}
-                          data-guide-action="pm-approve"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleApproveItem(item);
-                          }}
-                        >
-                          {localizeText(language, 'Valider', 'Approve', 'اعتماد')}
-                        </AtriumButton>
-                      )}
-                    </div>
-                  </div>
-                )}
               />
             </TabTransitionPanel>
           </ScreenPod>
@@ -3440,6 +3452,43 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 selectedIds={selectedReportProjectIds}
                 onSelectionChange={setSelectedReportProjectIds}
                 openItemId={activeInspectedProject?.id ?? null}
+                isPinned={(p) => pinnedProjectIds.has(p.id)}
+                onTogglePin={handleTogglePinProject}
+                bulkSecondaryAction={{
+                  label: isAr ? 'تصدير المحدد' : isEn ? 'Export selected' : 'Exporter sélection',
+                  icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids) => {
+                    const selected = sortedReportProjects.filter((p) => ids.has(p.id));
+                    const headers = ['Projet', 'Client', 'Devise', 'CA Facturé DZD', 'Coûts Réels DZD', 'Marge Réelle DZD', 'Marge %'];
+                    const rows = selected.map((p) => {
+                      const prof = profitabilityByProjectId.get(p.id);
+                      return [
+                        p.title,
+                        p.clientName,
+                        prof?.currency || p.currency || 'DZD',
+                        prof?.invoicedRevenueDzd || 0,
+                        prof?.totalRealCostDzd || 0,
+                        prof?.realProfitDzd || 0,
+                        `${(prof?.realMarginPct || 0).toFixed(1)}%`,
+                      ];
+                    });
+                    downloadCsvSafe(
+                      `rapport_marges_selection_${new Date().toISOString().slice(0, 10)}.csv`,
+                      headers,
+                      rows
+                    );
+                    showToast(
+                      localizeText(
+                        language,
+                        `${selected.length} projet(s) exporté(s) en CSV.`,
+                        `${selected.length} project(s) exported to CSV.`,
+                        `تم تصدير ${selected.length} مشروع(ات) إلى CSV.`
+                      ),
+                      'info'
+                    );
+                    setSelectedReportProjectIds(new Set<string>());
+                  },
+                }}
                 onItemClick={(proj, originEl) => {
                   if (originEl) setDrawerOpenerEl(originEl);
                   setInspectedProject(proj);
@@ -3450,26 +3499,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   setInspectedProject(proj);
                   setInspectorTab('financials');
                 }}
-                getRowMeta={getProjectRowMeta}
-                getFanActions={(proj) => [
-                  {
-                    id: 'inspect',
-                    label: localizeText(language, 'P&L Réel', 'Real P&L', 'التفاصيل'),
-                    icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      setInspectedProject(proj);
-                      setInspectorTab('financials');
-                    },
-                  },
-                  {
-                    id: 'pin',
-                    label: pinnedProjectIds.has(proj.id)
-                      ? localizeText(language, 'Détacher', 'Unpin', 'إلغاء')
-                      : localizeText(language, 'Épingler', 'Pin', 'تثبيت'),
-                    icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleTogglePinProject(proj),
-                  },
-                ]}
+                getRowMeta={getReportRowMeta}
+                getFanActions={getReportFanActions}
+                getDetailActions={getReportDetailActions}
                 emptyTitle={localizeText(
                   language,
                   'Aucun projet pour ce filtre',
@@ -3487,60 +3519,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   setReportsAlertFilter('all');
                 }}
                 hasActiveFilters={reportsSearch.length > 0 || reportsAlertFilter !== 'all'}
-                renderCard={(proj) => {
-                  const prof = profitabilityByProjectId.get(proj.id);
-                  return (
-                    <div className="flex flex-col justify-between h-full space-y-4">
-                      <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="t-cap font-semibold text-[var(--brand-text)] truncate">
-                            {proj.clientName}
-                          </span>
-                          <span
-                            className={`tabular-nums t-cap font-semibold px-2 py-0.5 rounded-[var(--r-check,6px)] ${
-                              prof?.alertLevel === 'overrun'
-                                ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-                                : prof?.alertLevel === 'warning'
-                                ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-                                : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                            }`}
-                          >
-                            {(prof?.realMarginPct || 0).toFixed(1)}%
-                          </span>
-                        </div>
-                        <h3 className="t-card font-semibold text-[var(--ink)] line-clamp-1">
-                          {proj.title}
-                        </h3>
-                      </div>
-                      <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5 t-cap">
-                        <div className="flex justify-between">
-                          <span className="text-[var(--muted)]">{t('pm_depth_invoiced_revenue')}</span>
-                          <span className="tabular-nums font-semibold text-[var(--ink)]">
-                            {formatMoney(prof?.invoicedRevenueDzd || 0, businessCurrency)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[var(--muted)]">{t('pm_depth_real_costs_total')}</span>
-                          <span className="tabular-nums text-[var(--atr-ink-2)]">
-                            {formatMoney(prof?.totalRealCostDzd || 0, businessCurrency)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[var(--muted)]">{t('pm_depth_real_profit')}</span>
-                          <span
-                            className={`tabular-nums font-semibold ${
-                              (prof?.realProfitDzd || 0) < 0
-                                ? 'text-[var(--danger-fg)]'
-                                : 'text-[var(--ok-fg)]'
-                            }`}
-                          >
-                            {formatMoney(prof?.realProfitDzd || 0, businessCurrency)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }}
               />
             </TabTransitionPanel>
           </ScreenPod>

@@ -1075,6 +1075,13 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           targetScreen: 'pm_dir_projects',
           onClick: () => goPm('pm_dir_projects', 'approvals'),
         },
+        {
+          id: 'dir-agency-team',
+          label: l3(language, 'Équipe Agence', 'Agency Team', 'فريق الوكالة'),
+          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+          targetScreen: 'staff',
+          onClick: () => setScreenAction('staff'),
+        },
       ],
     };
   }, [

@@ -258,12 +258,52 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
   assert.equal(creaBoard?.targetScreen, 'pm_crea_kanban');
   assert.equal(creaBoard?.targetTab, 'kanban');
 
-  const comptaReport = resolveMissionTargetForRole(pmReports, 'project_milestone', {
+  const comptaPerm = {
     currentUser: { id: 'u_compta', role: 'compta', roleRank: 40 },
-    activePmRole: 'compta',
-  });
+    activePmRole: 'compta' as const,
+  };
+  const comptaReport = resolveMissionTargetForRole(pmReports, 'project_milestone', comptaPerm);
   assert.equal(comptaReport?.targetScreen, 'pm_compta_payroll');
   assert.equal(comptaReport?.targetTab, 'payroll');
+
+  const comptaDirectReports = resolveMissionTargetForRole(
+    pmReports,
+    'project_milestone',
+    comptaPerm,
+    'pm_dir_reports'
+  );
+  assert.equal(comptaDirectReports?.targetScreen, 'pm_dir_reports');
+  assert.equal(comptaDirectReports?.targetTab, 'reports');
+
+  const comptaController = new GuideController();
+  let comptaNavTo = '';
+  comptaController.registerNavigationAdapters({
+    navigateScreen: (s) => {
+      comptaNavTo = s;
+    },
+    openSettingsTab: () => {},
+    ensureHome: () => {
+      comptaNavTo = 'home';
+    },
+  });
+  comptaController.setActiveMissions(filterMissionsForRole(pmPack.missions, 'project_milestone', comptaPerm));
+  comptaController.syncContext(
+    {
+      accountId: 'acc_pm',
+      businessId: 'biz_pm',
+      category: 'project_milestone',
+      role: 'compta',
+      language: 'fr',
+      permState: comptaPerm,
+    },
+    false
+  );
+  comptaController.skipTour();
+  const startedComptaReports = comptaController.maybeStartMissionForNav('pm_dir_reports');
+  assert.equal(startedComptaReports, true);
+  assert.equal(comptaNavTo, 'pm_dir_reports');
+  assert.equal(comptaController.getSnapshot().pendingTab?.screen, 'pm_dir_reports');
+  assert.equal(comptaController.getSnapshot().pendingTab?.tab, 'reports');
 
   const pmNew = pmPack.missions.find((m) => m.moduleId === 'pm_new')!;
   assert.ok(!pmNew.navIds.includes('pm_dir_dashboard'));

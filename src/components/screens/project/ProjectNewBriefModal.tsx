@@ -37,6 +37,7 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { localizeText } from '../../common/dashboard';
 import { emitGuideAction } from '../../../guide/guideStore';
+import { getRoleDefinition } from '../../../utils/roleCatalog';
 import type { PMProject, UnifiedCurrency } from '../../../types/index';
 
 export interface ProjectNewBriefModalProps {
@@ -85,24 +86,47 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
   const targetMarginPercent = businessConfig?.categorySettings?.targetMarginPercent ?? 28;
   const defaultNonPrint = isNonPrintProjectPreset(businessConfig?.onboardingContext?.selectedTradeId);
 
+  const langKey: 'fr' | 'en' | 'ar' = isAr ? 'ar' : isEn ? 'en' : 'fr';
+
   const leadOptions = useMemo(() => {
     const activeStaff = staff.filter((m) => m.status === 'active');
     const source = activeStaff.length > 0 ? activeStaff : staff;
     if (source.length > 0) {
-      return source.map((m) => ({
-        value: m.id,
-        label: m.customJobTitle
-          ? `${m.fullName} (${m.customJobTitle})`
-          : m.role
-          ? `${m.fullName} (${m.role})`
-          : m.fullName,
-      }));
+      return source.map((m) => {
+        const roleDef = m.role ? getRoleDefinition('project_milestone', m.role) : undefined;
+        const resolvedRoleLabel = m.customJobTitle || (roleDef ? roleDef.label[langKey] : m.role);
+        return {
+          value: m.id,
+          label: resolvedRoleLabel ? `${m.fullName} (${resolvedRoleLabel})` : m.fullName,
+        };
+      });
     }
     if (currentUser?.id && currentUser?.fullName) {
       return [{ value: currentUser.id, label: currentUser.fullName }];
     }
     return [];
-  }, [staff, currentUser]);
+  }, [staff, currentUser, langKey]);
+
+  const clientOptions = useMemo(() => {
+    if (pmClients.length === 0) {
+      return [
+        {
+          value: '',
+          label: localizeText(
+            language,
+            'Client non défini (sans compte client)',
+            'Unassigned Client (no account)',
+            'عميل غير محدد'
+          ),
+        },
+      ];
+    }
+    return pmClients.map((c) => ({
+      value: c.id,
+      label: c.name,
+      sublabel: c.wilaya,
+    }));
+  }, [pmClients, language]);
 
   const defaultPmLead = useMemo(() => {
     const pmMatch = staff.find(
@@ -145,6 +169,10 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
   const [errors, setErrors] = useState<{
     title?: string;
     budgetCap?: string;
+    maxField?: string;
+    margin?: string;
+    fxRate?: string;
+    endDate?: string;
     form?: string;
   }>({});
 
@@ -198,7 +226,19 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
     }
 
     const parsedBudget = Number(budgetCap);
-    const nextErrors: { title?: string; budgetCap?: string } = {};
+    const parsedMaxField = maxField.trim() !== '' ? Number(maxField) : 0;
+    const parsedMargin = margin.trim() !== '' ? Number(margin) : targetMarginPercent;
+    const parsedFx = Number(fxRate);
+
+    const nextErrors: {
+      title?: string;
+      budgetCap?: string;
+      maxField?: string;
+      margin?: string;
+      fxRate?: string;
+      endDate?: string;
+    } = {};
+
     if (!title.trim()) {
       nextErrors.title = localizeText(
         language,
@@ -215,7 +255,44 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
         'يرجى إدخال سقف ميزانية صالح.'
       );
     }
-    if (nextErrors.title || nextErrors.budgetCap) {
+    if (maxField.trim() !== '' && (!Number.isFinite(parsedMaxField) || parsedMaxField < 0)) {
+      nextErrors.maxField = localizeText(
+        language,
+        'Le plafond terrain doit être positif ou nul.',
+        'Field expense cap must be 0 or higher.',
+        'يجب أن يكون سقف مصاريف الميدان موجباً.'
+      );
+    }
+    if (
+      margin.trim() !== '' &&
+      (!Number.isFinite(parsedMargin) || parsedMargin < 0 || parsedMargin > 100)
+    ) {
+      nextErrors.margin = localizeText(
+        language,
+        'La marge cible doit être comprise entre 0% et 100%.',
+        'Target margin must be between 0% and 100%.',
+        'يجب أن يكون هامش الربح بين 0% و 100%.'
+      );
+    }
+    if (currency !== 'DZD' && (!Number.isFinite(parsedFx) || parsedFx <= 0)) {
+      nextErrors.fxRate = localizeText(
+        language,
+        'Veuillez saisir un taux de change positif.',
+        'Please enter a positive exchange rate.',
+        'يرجى إدخال سعر صرف صالح.'
+      );
+      setShowAdvanced(true);
+    }
+    if (endDate && startDate && endDate < startDate) {
+      nextErrors.endDate = localizeText(
+        language,
+        'La date de clôture doit être postérieure ou égale au début.',
+        'End date must be on or after start date.',
+        'يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء أو مساوياً له.'
+      );
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       notifyModalValidationError();
       return;
@@ -366,24 +443,23 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
               field={t('pm_dir_field_client')}
               value={effectiveClientId}
               onChange={setClientId}
-              searchable={pmClients.length > 5}
-              options={pmClients.map((c) => ({
-                value: c.id,
-                label: c.name,
-                sublabel: c.wilaya,
-              }))}
+              searchable={clientOptions.length > 5}
+              options={clientOptions}
               height={40}
             />
 
-            <LabelInput
-              field={t('pm_dir_field_margin')}
-              type="number"
-              value={margin}
-              onChange={setMargin}
-              placeholder={String(targetMarginPercent)}
-              suffix={<span className="t-cap text-[var(--text-2)]">%</span>}
-              height={40}
-            />
+            <div className="flex flex-col gap-[var(--s1)]">
+              <LabelInput
+                field={t('pm_dir_field_margin')}
+                type="number"
+                value={margin}
+                onChange={setMargin}
+                placeholder={String(targetMarginPercent)}
+                suffix={<span className="t-cap text-[var(--text-2)]">%</span>}
+                height={40}
+              />
+              {errors.margin && <p className="t-cap text-[var(--danger-fg)]">{errors.margin}</p>}
+            </div>
 
             <div className="md:col-span-2">
               <LabelTextarea
@@ -428,15 +504,20 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
               )}
             </div>
 
-            <LabelInput
-              field={t('pm_dir_field_max_field')}
-              type="number"
-              value={maxField}
-              onChange={setMaxField}
-              placeholder="650000"
-              suffix={<span className="t-cap text-[var(--text-2)]">DZD</span>}
-              height={40}
-            />
+            <div className="flex flex-col gap-[var(--s1)]">
+              <LabelInput
+                field={t('pm_dir_field_max_field')}
+                type="number"
+                value={maxField}
+                onChange={setMaxField}
+                placeholder="650000"
+                suffix={<span className="t-cap text-[var(--text-2)]">DZD</span>}
+                height={40}
+              />
+              {errors.maxField && (
+                <p className="t-cap text-[var(--danger-fg)]">{errors.maxField}</p>
+              )}
+            </div>
 
             <LabelInput
               field={t('pm_dir_field_start_date')}
@@ -446,13 +527,18 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
               height={40}
             />
 
-            <LabelInput
-              field={t('pm_dir_field_end_date')}
-              type="date"
-              value={endDate}
-              onChange={setEndDate}
-              height={40}
-            />
+            <div className="flex flex-col gap-[var(--s1)]">
+              <LabelInput
+                field={t('pm_dir_field_end_date')}
+                type="date"
+                value={endDate}
+                onChange={setEndDate}
+                height={40}
+              />
+              {errors.endDate && (
+                <p className="t-cap text-[var(--danger-fg)]">{errors.endDate}</p>
+              )}
+            </div>
 
             <div className="md:col-span-2 flex flex-col gap-[var(--s2)]">
               <FiscalDateWarningBanner
@@ -569,14 +655,19 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
                 height={40}
               />
 
-              <LabelInput
-                field={t('pm_depth_fx_rate_label')}
-                type="number"
-                value={fxRate}
-                onChange={setFxRate}
-                disabled={currency === 'DZD'}
-                height={40}
-              />
+              <div className="flex flex-col gap-[var(--s1)]">
+                <LabelInput
+                  field={t('pm_depth_fx_rate_label')}
+                  type="number"
+                  value={fxRate}
+                  onChange={setFxRate}
+                  disabled={currency === 'DZD'}
+                  height={40}
+                />
+                {errors.fxRate && (
+                  <p className="t-cap text-[var(--danger-fg)]">{errors.fxRate}</p>
+                )}
+              </div>
 
               <LabelInput
                 field={t('pm_depth_alert_threshold_label')}
