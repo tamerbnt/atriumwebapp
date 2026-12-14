@@ -2,6 +2,7 @@ import React from 'react';
 import { Briefcase, FolderKanban, Printer } from 'lucide-react';
 import {
   selectCurrentPmBatDeliverablesFromState,
+  selectCurrentPmClientsFromState,
   selectCurrentPmPrintOrdersFromState,
   selectCurrentPmProjectsFromState,
   shallowEqualObjects,
@@ -17,13 +18,19 @@ import { centimesToDzd } from '../../../utils/money';
 
 export const ProjectClientsView: React.FC = () => {
   const {
+    account,
+    currentBusinessId,
+    currentBranchId,
     pmClients,
     pmProjects,
     pmPrintOrders,
     pmBatDeliverables,
   } = useAtriumSelector(
     (s) => ({
-      pmClients: s.pmClients || [],
+      account: s.account,
+      currentBusinessId: s.currentBusinessId,
+      currentBranchId: s.currentBranchId,
+      pmClients: selectCurrentPmClientsFromState(s),
       pmProjects: selectCurrentPmProjectsFromState(s),
       pmPrintOrders: selectCurrentPmPrintOrdersFromState(s),
       pmBatDeliverables: selectCurrentPmBatDeliverablesFromState(s),
@@ -36,9 +43,9 @@ export const ProjectClientsView: React.FC = () => {
     () =>
       (pmClients || []).map((pc: PMClient) => ({
         id: pc.id,
-        accountId: pc.accountId || pc.tenantId || 'acc_default',
-        businessId: pc.businessId || 'biz_agency',
-        branchId: pc.branchId || pc.facilityId || 'branch_agency_main',
+        accountId: pc.accountId || pc.tenantId || account?.id || '',
+        businessId: pc.businessId || currentBusinessId || '',
+        branchId: pc.branchId || pc.facilityId || currentBranchId || '',
         fullName: pc.name,
         clientRole: pc.retainerMonthlyDzd && pc.retainerMonthlyDzd > 0 ? 'Retainer' : 'Annonceur',
         phone: pc.phone,
@@ -63,7 +70,7 @@ export const ProjectClientsView: React.FC = () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       })),
-    [pmClients]
+    [pmClients, account?.id, currentBusinessId, currentBranchId]
   );
 
   return (

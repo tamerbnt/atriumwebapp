@@ -20,6 +20,7 @@ import type {
   BusinessCategoryConfig,
   BusinessSiteRecord,
   MembershipPlan,
+  PMCollateralItem,
   Product,
   RentalBooking,
   Sale,
@@ -41,6 +42,7 @@ export interface LiveErpSourceBundle {
   plans: MembershipPlan[];
   services: ServiceItem[];
   staff?: StaffMember[];
+  pmCollateralCatalog?: PMCollateralItem[];
   rentableUnits?: Array<{ id: string; businessId: string; name: string; dailyRateDzd?: number; isActive?: boolean }>;
   eduCourses?: Array<{ id: string; businessId: string; title: string; feeDzd?: number; tuitionDzd?: number; isActive?: boolean }>;
 }
@@ -504,6 +506,39 @@ export function buildCatalogFromErp(params: {
       params.category === 'project_milestone' ? 'Matériel & PLV' : '',
       params.category === 'project_milestone' ? 'عتاد وتجهيزات' : ''
     );
+    if (params.category === 'project_milestone') {
+      const pmItems = (params.source.pmCollateralCatalog || []).filter(
+        (c) => !c.businessId || c.businessId === params.businessId
+      );
+      for (const c of pmItems) {
+        sortOrder += 1;
+        const prev = existingBySourceId.get(c.id);
+        const descParts = [c.dimensions, c.material].filter(Boolean).join(' · ');
+        pushUniqueItem({
+          id: `cat_${params.businessId}_${c.id}`,
+          siteId: params.siteId,
+          businessId: params.businessId,
+          sourceTable: 'products',
+          sourceId: c.id,
+          itemKind: 'product',
+          titleFr: c.title,
+          titleAr: c.title,
+          descFr: descParts || 'Matériel & Support PLV',
+          descAr: descParts || 'عتاد وتجهيزات دعائية',
+          priceCentimes: dzdToCentimes(Number(c.unitCostDzd || 0)),
+          priceOnRequest: Boolean(params.priceOnRequestAll),
+          currency: 'DZD',
+          stockQty: null,
+          available: true,
+          isVisible: prev?.isVisible ?? true,
+          photoUrl: prev?.photoUrl,
+          badgeFr: prev?.badgeFr || 'Matériel & PLV',
+          badgeAr: prev?.badgeAr || 'عتاد وتجهيزات',
+          sortOrder,
+          updatedAt: nowIso,
+        });
+      }
+    }
     pushPlans();
   }
 

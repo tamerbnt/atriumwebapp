@@ -829,7 +829,13 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       <ScreenHeaderBar
         icon={<Palette size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={
-          activeTab === 'kanban'
+          activeTab === 'demandes'
+            ? isAr
+              ? 'الطلبات'
+              : isEn
+              ? 'Requests'
+              : 'Demandes Studio'
+            : activeTab === 'kanban'
             ? isAr
               ? 'كانبان'
               : 'Kanban'
@@ -867,6 +873,13 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         onTransitionSettle={tabTransition.notifySettled}
         aria-label="Project Crea Tabs"
         options={[
+          {
+            value: 'demandes',
+            label: isAr ? 'الطلبات' : isEn ? 'Requests' : 'Demandes',
+            tooltip: isAr ? 'طلبات الطباعة والتنفيذ الواردة' : isEn ? 'Incoming print & artwork requests' : 'Demandes print & créa entrantes',
+            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+            count: pmPrintOrders.length + pmProjects.length,
+          },
           {
             value: 'kanban',
             label: isAr ? 'كانبان' : 'Kanban',
@@ -913,6 +926,101 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
           />
         }
       >
+      {displayTab === 'demandes' && (
+        <ScreenPod>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+            <div>
+              <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+                {isAr ? 'طلبات الطباعة والمشاريع قيد الإعداد' : isEn ? 'Incoming Creative & Print Requests' : 'Demandes Print & Briefs Entrants'}
+              </h2>
+              <p className="t-cap text-[var(--muted)]">
+                {isAr
+                  ? 'ملفات التنفيذ المطلوبة من إدارة المشاريع حسب الأولوية'
+                  : isEn
+                  ? 'Active print orders and campaign briefs waiting for studio execution.'
+                  : 'Commandes print et briefs campagnes transmis par les Chefs de Projet.'}
+              </p>
+            </div>
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setActiveTab('upload')}
+            >
+              {isAr ? 'رفع BAT جديد' : isEn ? 'Upload BAT' : 'Déposer un BAT'}
+            </AtriumButton>
+          </div>
+          {pmPrintOrders.length === 0 && pmProjects.length === 0 ? (
+            <div data-sq="card" data-sq-border="none" className="p-6 bg-[var(--card)] text-center t-cap text-[var(--muted)]">
+              {isAr ? 'لا توجد طلبات واردة حالياً.' : isEn ? 'No incoming requests yet.' : 'Aucune demande studio entrante.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {pmPrintOrders.map((order) => {
+                const proj = pmProjects.find((p) => p.id === order.projectId);
+                const totalQty = (order.items || []).reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+                return (
+                  <div key={order.id} className="sq-elev-card">
+                    <div data-sq="card" data-sq-border="none" className="p-5 bg-[var(--card)] space-y-3 h-full flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 t-cap">
+                          <span className="font-semibold text-[var(--brand-text)] tabular-nums">{order.orderNumber}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)] t-small font-medium">
+                            {order.status}
+                          </span>
+                        </div>
+                        <h3 className="t-label font-semibold text-[var(--ink)]">{order.projectTitle || proj?.title || order.orderNumber}</h3>
+                        <p className="t-cap text-[var(--muted)]">
+                          {proj?.clientName || ''} · {totalQty} {isAr ? 'وحدة' : isEn ? 'units' : 'unités'} · {order.items?.[0]?.itemTitle || (isAr ? 'استوديو الطباعة' : isEn ? 'Print studio' : 'Studio Print')}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                        <AtriumButton
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            if (order.projectId) setSelectedProjectId(order.projectId);
+                            setSelectedOrderId(order.id);
+                            setActiveTab('upload');
+                          }}
+                        >
+                          {isAr ? 'تجهيز BAT' : isEn ? 'Prepare BAT' : 'Préparer le BAT'}
+                        </AtriumButton>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {pmProjects.slice(0, 6).map((p) => (
+                <div key={`req_${p.id}`} className="sq-elev-card">
+                  <div data-sq="card" data-sq-border="none" className="p-5 bg-[var(--card)] space-y-3 h-full flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 t-cap">
+                        <span className="font-semibold text-[var(--brand-text)]">{p.clientName}</span>
+                        <span className="tabular-nums text-[var(--muted)]">KV: {p.kvDeadline || p.endDate || '—'}</span>
+                      </div>
+                      <h3 className="t-label font-semibold text-[var(--ink)]">{p.title}</h3>
+                      <p className="t-cap text-[var(--atr-ink-2)] line-clamp-2">{p.scopeOfWork}</p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                      <AtriumButton
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedProjectId(p.id);
+                          setActiveTab('upload');
+                        }}
+                      >
+                        {isAr ? 'إيداع ملف' : isEn ? 'Deliver Asset' : 'Déposer Livrable'}
+                      </AtriumButton>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </ScreenPod>
+      )}
       {displayTab === 'production' && (
         <ScreenKpiBanner
           heading={
@@ -1384,7 +1492,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
               <LabelSelect
                 field="Project"
                 label="Projet / Campagne"
-                value={selectedProjectId}
+                value={selectedProject?.id || ''}
                 onChange={setSelectedProjectId}
                 options={pmProjects.map((p) => ({
                   value: p.id,

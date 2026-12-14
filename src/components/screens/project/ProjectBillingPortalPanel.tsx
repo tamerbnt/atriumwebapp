@@ -29,7 +29,13 @@ import {
 } from '../../../utils/projectDepth';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
-import { useAtriumActions, useAtriumSelector, shallowEqualObjects } from '../../../services/store';
+import {
+  useAtriumActions,
+  useAtriumSelector,
+  shallowEqualObjects,
+  selectCurrentUnifiedDocumentsFromState,
+  selectCurrentUnifiedPaymentsFromState,
+} from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useTranslation } from '../../../utils/useTranslation';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -73,8 +79,8 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
 
   const { unifiedDocuments, unifiedPayments, currentUser } = useAtriumSelector(
     (s) => ({
-      unifiedDocuments: s.unifiedDocuments || [],
-      unifiedPayments: s.unifiedPayments || [],
+      unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
+      unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       currentUser: s.currentUser,
     }),
     shallowEqualObjects

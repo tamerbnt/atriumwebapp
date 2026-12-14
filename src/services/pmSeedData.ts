@@ -2720,3 +2720,309 @@ export const INITIAL_PM_UNIFIED_PAYMENTS: UnifiedPayment[] = [
     updatedAt: pmIsoStr(-3, '14:00:00Z'),
   },
 ];
+
+export interface ProjectMilestoneScopedSeed {
+  pmClients: PMClient[];
+  pmProjects: PMProject[];
+  pmMilestones: PMMilestone[];
+  pmCollateralCatalog: PMCollateralItem[];
+  pmPrintOrders: PMPrintOrder[];
+  pmBatDeliverables: PMBatDeliverable[];
+  pmClientPortalReviews: PMClientPortalReview[];
+  pmTalents: PMTalent[];
+  pmMissions: PMMission[];
+  pmAttendances: PMAttendance[];
+  pmExpenses: PMExpense[];
+  pmTimesheets: PMTimesheet[];
+  pmPayrollBatches: PMPayrollBatch[];
+  pmCcpSlips: PMCcpSlip[];
+  pmEquipmentStock: PMEquipmentStock[];
+  unifiedDocuments: UnifiedDocument[];
+  unifiedPayments: UnifiedPayment[];
+  pmStaff: StaffMember[];
+}
+
+export function buildProjectMilestoneSeedForScope(params: {
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  ownerStaffId?: string;
+}): ProjectMilestoneScopedSeed {
+  const { accountId, businessId, branchId, ownerStaffId } = params;
+  const isDefaultDemoScope = branchId === BRANCH_ID;
+  const suffix = isDefaultDemoScope ? '' : `__${branchId}`;
+  const remapId = (id?: string): string | undefined => {
+    if (!id) return id;
+    return isDefaultDemoScope ? id : `${id}${suffix}`;
+  };
+  const remapStaffRef = (id?: string): string | undefined => {
+    if (!id) return ownerStaffId || id;
+    if (isDefaultDemoScope) return id;
+    if (id === 'stf_pm_dir' && ownerStaffId) return ownerStaffId;
+    return `${id}${suffix}`;
+  };
+  const stampScope = <T extends Record<string, any>>(item: T, staffRef?: string): T => ({
+    ...item,
+    accountId,
+    businessId,
+    branchId,
+    tenantId: accountId,
+    facilityId: branchId,
+    ...(staffRef !== undefined ? { staffId: staffRef } : {}),
+  });
+
+  const pmStaff: StaffMember[] = INITIAL_PM_STAFF.filter(
+    (s) => isDefaultDemoScope || !ownerStaffId || s.id !== 'stf_pm_dir'
+  ).map((s) => ({
+    ...s,
+    id: remapStaffRef(s.id) || s.id,
+    staffId: remapStaffRef(s.staffId || s.id),
+    accountId,
+    businessId,
+    branchId,
+    tenantId: accountId,
+    facilityId: branchId,
+    email: isDefaultDemoScope ? s.email : `${branchId.slice(-6)}.${s.email}`,
+    cardId: isDefaultDemoScope ? s.cardId : `${s.cardId || s.id}-${branchId.slice(-4)}`,
+  }));
+
+  const pmClients: PMClient[] = INITIAL_PM_CLIENTS.map((c) =>
+    stampScope(
+      {
+        ...c,
+        id: remapId(c.id)!,
+      },
+      remapStaffRef(c.staffId)
+    )
+  );
+
+  const pmProjects: PMProject[] = INITIAL_PM_PROJECTS.map((p) =>
+    stampScope(
+      {
+        ...p,
+        id: remapId(p.id)!,
+        clientId: remapId(p.clientId)!,
+        projectManagerId: remapStaffRef(p.projectManagerId) || p.projectManagerId,
+        leadCreativeId: remapStaffRef(p.leadCreativeId) || p.leadCreativeId,
+      },
+      remapStaffRef(p.staffId)
+    )
+  );
+
+  const pmMilestones: PMMilestone[] = INITIAL_PM_MILESTONES.map((m) => ({
+    ...m,
+    id: remapId(m.id)!,
+    accountId,
+    businessId,
+    branchId,
+    staffId: remapStaffRef(m.staffId),
+    projectId: remapId(m.projectId)!,
+    dependsOnMilestoneId: remapId(m.dependsOnMilestoneId),
+    invoicedDocumentId: remapId(m.invoicedDocumentId),
+  }));
+
+  const pmCollateralCatalog: PMCollateralItem[] = INITIAL_PM_COLLATERAL_CATALOG.map((c) => ({
+    ...c,
+    id: remapId(c.id)!,
+    accountId,
+    businessId,
+    branchId,
+    staffId: remapStaffRef(c.staffId),
+  }));
+
+  const pmPrintOrders: PMPrintOrder[] = INITIAL_PM_PRINT_ORDERS.map((po) =>
+    stampScope(
+      {
+        ...po,
+        id: remapId(po.id)!,
+        projectId: remapId(po.projectId)!,
+        items: po.items.map((it) => ({
+          ...it,
+          collateralItemId: remapId(it.collateralItemId) || it.collateralItemId,
+        })),
+      },
+      remapStaffRef(po.staffId)
+    )
+  );
+
+  const pmBatDeliverables: PMBatDeliverable[] = INITIAL_PM_BAT_DELIVERABLES.map((b) =>
+    stampScope(
+      {
+        ...b,
+        id: remapId(b.id)!,
+        projectId: remapId(b.projectId)!,
+        printOrderId: remapId(b.printOrderId),
+        uploadedByCreativeId: remapStaffRef(b.uploadedByCreativeId) || b.uploadedByCreativeId,
+        clientPortalToken: isDefaultDemoScope
+          ? b.clientPortalToken
+          : `${b.clientPortalToken || b.id}_${branchId.slice(-6)}`,
+      },
+      remapStaffRef(b.staffId)
+    )
+  );
+
+  const pmClientPortalReviews: PMClientPortalReview[] = INITIAL_PM_CLIENT_PORTAL_REVIEWS.map((r) =>
+    stampScope(
+      {
+        ...r,
+        id: remapId(r.id)!,
+        projectId: remapId(r.projectId)!,
+        deliverableId: remapId(r.deliverableId)!,
+      },
+      remapStaffRef(r.staffId)
+    )
+  );
+
+  const pmTalents: PMTalent[] = INITIAL_PM_TALENTS.map((t) =>
+    stampScope(
+      {
+        ...t,
+        id: remapId(t.id)!,
+      },
+      remapStaffRef(t.staffId)
+    )
+  );
+
+  const pmMissions: PMMission[] = INITIAL_PM_MISSIONS.map((m) =>
+    stampScope(
+      {
+        ...m,
+        id: remapId(m.id)!,
+        projectId: remapId(m.projectId)!,
+        supervisorId: remapStaffRef(m.supervisorId) || m.supervisorId,
+      },
+      remapStaffRef(m.staffId)
+    )
+  );
+
+  const pmAttendances: PMAttendance[] = INITIAL_PM_ATTENDANCES.map((a) =>
+    stampScope(
+      {
+        ...a,
+        id: remapId(a.id)!,
+        missionId: remapId(a.missionId)!,
+        talentId: remapId(a.talentId)!,
+        replacementForTalentId: remapId(a.replacementForTalentId),
+      },
+      remapStaffRef(a.staffId)
+    )
+  );
+
+  const pmExpenses: PMExpense[] = INITIAL_PM_EXPENSES.map((e) =>
+    stampScope(
+      {
+        ...e,
+        id: remapId(e.id)!,
+        projectId: remapId(e.projectId)!,
+        missionId: remapId(e.missionId),
+        declaredByUserId: remapStaffRef(e.declaredByUserId) || e.declaredByUserId,
+      },
+      remapStaffRef(e.staffId)
+    )
+  );
+
+  const pmTimesheets: PMTimesheet[] = INITIAL_PM_TIMESHEETS.map((ts) =>
+    stampScope(
+      {
+        ...ts,
+        id: remapId(ts.id)!,
+        projectId: remapId(ts.projectId)!,
+        milestoneId: remapId(ts.milestoneId),
+        staffMemberId: remapStaffRef(ts.staffMemberId) || ts.staffMemberId,
+      },
+      remapStaffRef(ts.staffId)
+    )
+  );
+
+  const pmPayrollBatches: PMPayrollBatch[] = INITIAL_PM_PAYROLL_BATCHES.map((pb) =>
+    stampScope(
+      {
+        ...pb,
+        id: remapId(pb.id)!,
+        projectId: remapId(pb.projectId)!,
+        missionId: remapId(pb.missionId)!,
+      },
+      remapStaffRef(pb.staffId)
+    )
+  );
+
+  const pmCcpSlips: PMCcpSlip[] = INITIAL_PM_CCP_SLIPS.map((s) =>
+    stampScope(
+      {
+        ...s,
+        id: remapId(s.id)!,
+        batchId: remapId(s.batchId)!,
+        talentId: remapId(s.talentId)!,
+      },
+      remapStaffRef(s.staffId)
+    )
+  );
+
+  const pmEquipmentStock: PMEquipmentStock[] = INITIAL_PM_EQUIPMENT_STOCK.map((eq) =>
+    stampScope(
+      {
+        ...eq,
+        id: remapId(eq.id)!,
+        currentCustodianId:
+          eq.currentCustodianId?.startsWith('tal_')
+            ? remapId(eq.currentCustodianId)
+            : remapStaffRef(eq.currentCustodianId),
+        assignedMissionId: remapId(eq.assignedMissionId),
+      },
+      remapStaffRef(eq.staffId)
+    )
+  );
+
+  const unifiedDocuments: UnifiedDocument[] = INITIAL_PM_UNIFIED_DOCUMENTS.map((d) => ({
+    ...d,
+    id: remapId(d.id)!,
+    accountId,
+    businessId,
+    branchId,
+    partyId: remapId(d.partyId),
+    sourceEntityId: remapId(d.sourceEntityId),
+    issuedByStaffId: remapStaffRef(d.issuedByStaffId),
+    items: d.items.map((it) => ({
+      ...it,
+      id: remapId(it.id) || it.id,
+    })),
+  }));
+
+  const unifiedPayments: UnifiedPayment[] = INITIAL_PM_UNIFIED_PAYMENTS.map((p) => ({
+    ...p,
+    id: remapId(p.id)!,
+    accountId,
+    businessId,
+    branchId,
+    partyId: remapId(p.partyId),
+    recordedByStaffId: remapStaffRef(p.recordedByStaffId),
+    allocations: p.allocations.map((al) => ({
+      ...al,
+      id: remapId(al.id) || al.id,
+      paymentId: remapId(al.paymentId) || al.paymentId,
+      documentId: remapId(al.documentId) || al.documentId,
+    })),
+  }));
+
+  return {
+    pmClients,
+    pmProjects,
+    pmMilestones,
+    pmCollateralCatalog,
+    pmPrintOrders,
+    pmBatDeliverables,
+    pmClientPortalReviews,
+    pmTalents,
+    pmMissions,
+    pmAttendances,
+    pmExpenses,
+    pmTimesheets,
+    pmPayrollBatches,
+    pmCcpSlips,
+    pmEquipmentStock,
+    unifiedDocuments,
+    unifiedPayments,
+    pmStaff,
+  };
+}
+

@@ -218,6 +218,13 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const filterBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [selectedTalent, setSelectedTalent] = useState<PMTalent | null>(pmTalents[0] || null);
+  const activeSelectedTalent = useMemo(
+    () =>
+      (selectedTalent && pmTalents.find((t) => t.id === selectedTalent.id)) ||
+      pmTalents[0] ||
+      null,
+    [selectedTalent, pmTalents]
+  );
   const [inspectedTalent, setInspectedTalent] = useState<PMTalent | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState('overview');
@@ -1081,7 +1088,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               data-sq-border="none"
               className="p-6 bg-[var(--card)] space-y-6"
             >
-              {selectedTalent ? (
+              {activeSelectedTalent ? (
                 <div className="space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--atr-divider)]">
                     <div className="flex items-center gap-4">
@@ -1090,10 +1097,10 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                         data-sq-border="none"
                         className="w-16 h-16 shrink-0 bg-[var(--chip)] overflow-hidden"
                       >
-                        {selectedTalent.portraitPhotoUrl ? (
+                        {activeSelectedTalent.portraitPhotoUrl ? (
                           <img
-                            src={selectedTalent.portraitPhotoUrl}
-                            alt={selectedTalent.fullName}
+                            src={activeSelectedTalent.portraitPhotoUrl}
+                            alt={activeSelectedTalent.fullName}
                             width={64}
                             height={64}
                             loading="lazy"
@@ -1103,23 +1110,23 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center font-semibold t-card text-[var(--brand-text)]">
-                            {selectedTalent.fullName.slice(0, 2).toUpperCase()}
+                            {activeSelectedTalent.fullName.slice(0, 2).toUpperCase()}
                           </div>
                         )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
                           <h2 className="t-dialog font-semibold text-[var(--ink)]">
-                            {selectedTalent.fullName}
+                            {activeSelectedTalent.fullName}
                           </h2>
-                          {selectedTalent.isHrVerified && (
+                          {activeSelectedTalent.isHrVerified && (
                             <span className="px-2 py-1 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold flex items-center gap-1">
                               <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> Vérifié par RH
                             </span>
                           )}
                         </div>
                         <p className="t-cap text-[var(--muted)] mt-0.5">
-                          {selectedTalent.age} ans · Wilaya de {selectedTalent.wilayaName} ({selectedTalent.commune}) · {selectedTalent.phone}
+                          {activeSelectedTalent.age} ans · Wilaya de {activeSelectedTalent.wilayaName} ({activeSelectedTalent.commune}) · {activeSelectedTalent.phone}
                         </p>
                       </div>
                     </div>
@@ -1129,7 +1136,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       </span>
                       <div className="flex items-center gap-2 t-dialog font-semibold tabular-nums text-amber-500 justify-end">
                         <Star size={20} strokeWidth={1.8} aria-hidden="true" />
-                        <span>{selectedTalent.consolidatedScore} / 5.0</span>
+                        <span>{activeSelectedTalent.consolidatedScore} / 5.0</span>
                       </div>
                     </div>
                   </div>
@@ -1146,16 +1153,16 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       <div className="t-cap space-y-1 text-[var(--atr-ink-2)]">
                         <p>
                           <strong>{t('pm_rh_pillar1_roles')}</strong>{' '}
-                          {selectedTalent.desiredRoles.join(', ')}
+                          {activeSelectedTalent.desiredRoles.join(', ')}
                         </p>
                         <p>
                           <strong>{t('pm_rh_pillar1_langs')}</strong>{' '}
-                          {selectedTalent.languages?.join(', ') || 'Arabe, Français'}
+                          {activeSelectedTalent.languages?.join(', ') || 'Arabe, Français'}
                         </p>
                         <p>
                           <strong>{t('pm_rh_pillar1_mobility')}</strong>{' '}
-                          {selectedTalent.hasDriverLicense ? 'Permis B Oui' : 'Non'} ·{' '}
-                          {selectedTalent.isVehicleOwner ? 'Véhiculé Oui' : 'Non véhicule'}
+                          {activeSelectedTalent.hasDriverLicense ? 'Permis B Oui' : 'Non'} ·{' '}
+                          {activeSelectedTalent.isVehicleOwner ? 'Véhiculé Oui' : 'Non véhicule'}
                         </p>
                       </div>
                     </div>
@@ -1170,10 +1177,10 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       </h3>
                       <div className="t-cap space-y-1 tabular-nums text-[var(--ink)]">
                         <p>
-                          <strong>{t('pm_rh_pillar2_ccp')}</strong> {selectedTalent.ccpNumber}
+                          <strong>{t('pm_rh_pillar2_ccp')}</strong> {activeSelectedTalent.ccpNumber}
                         </p>
                         <p>
-                          <strong>{t('pm_rh_pillar2_key')}</strong> {selectedTalent.ccpKey}
+                          <strong>{t('pm_rh_pillar2_key')}</strong> {activeSelectedTalent.ccpKey}
                         </p>
                         <p className="t-small text-emerald-600 font-sans font-medium">
                           {t('pm_rh_pillar2_verified')}
@@ -1224,7 +1231,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       <div className="t-cap text-[var(--atr-ink-2)] space-y-1">
                         <p>
                           <strong>{t('pm_rh_history_completed')}</strong>{' '}
-                          {selectedTalent.completedMissionsCount}
+                          {activeSelectedTalent.completedMissionsCount}
                         </p>
                         <p>
                           <strong>{t('pm_rh_history_absences')}</strong>{' '}
@@ -1232,7 +1239,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                         </p>
                         <p>
                           <strong>{t('pm_rh_history_hr_notes')}</strong>{' '}
-                          {selectedTalent.hrNotes || 'Profil sérieux et ponctuel.'}
+                          {activeSelectedTalent.hrNotes || 'Profil sérieux et ponctuel.'}
                         </p>
                       </div>
                     </div>

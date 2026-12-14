@@ -89,6 +89,7 @@ import {
   selectCurrentEduCoursesFromState,
   selectCurrentLeadsFromState,
   selectCurrentPlansFromState,
+  selectCurrentPmCollateralCatalogFromState,
   selectCurrentPmTalentsFromState,
   selectCurrentProductsFromState,
   selectCurrentRentableUnitsFromState,
@@ -202,6 +203,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     leads,
     eduAdmissions,
     pmTalents,
+    pmCollateralCatalog,
     rewardVouchers,
     rewardsPolicy,
     currentUser,
@@ -228,6 +230,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       leads: selectCurrentLeadsFromState(s),
       eduAdmissions: selectCurrentEduAdmissionsFromState(s),
       pmTalents: selectCurrentPmTalentsFromState(s),
+      pmCollateralCatalog: selectCurrentPmCollateralCatalogFromState(s),
       rewardVouchers: selectCurrentRewardVouchersFromState(s),
       rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
       currentUser: s.currentUser,
@@ -426,6 +429,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       plans,
       services,
       staff: staffList,
+      pmCollateralCatalog,
       rentableUnits: rentableUnits.map((u) => ({
         id: u.id,
         businessId: u.businessId || currentBusiness.id,
@@ -441,7 +445,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         isActive: true,
       })),
     }),
-    [products, plans, services, staffList, rentableUnits, eduCourses, currentBusiness.id]
+    [products, plans, services, staffList, pmCollateralCatalog, rentableUnits, eduCourses, currentBusiness.id]
   );
 
   const loadWorkspace = useCallback(async () => {

@@ -66,9 +66,11 @@ import {
 } from './utils/membershipUpgradeContext';
 
 // Lazy-loaded Onboarding & Global Modals (loaded on-demand only when open)
-const PowerOnboardingScreen = React.lazy(() =>
-  import('./components/auth/PowerOnboardingScreen').then((m) => ({ default: m.PowerOnboardingScreen }))
-);
+const loadPowerOnboarding = () =>
+  import('./components/auth/PowerOnboardingScreen').then((m) => ({
+    default: m.PowerOnboardingScreen,
+  }));
+const PowerOnboardingScreen = React.lazy(loadPowerOnboarding);
 import {
   StairsTransitionCurtain,
   STAIRS_SWAP_DELAY_MS,
@@ -262,9 +264,7 @@ import {
 import { QuickTaskModal } from './components/screens/tasks/QuickTaskModal';
 import { ToastStack } from './components/ui/ToastStack';
 import { ScrollJumpPill } from './components/ui/ScrollJumpPill';
-const AtriumIntroOverlay = React.lazy(() =>
-  import('./components/ui/AtriumIntroOverlay').then((m) => ({ default: m.AtriumIntroOverlay }))
-);
+import { AtriumIntroOverlay } from './components/ui/AtriumIntroOverlay';
 import { AppleOverscrollProvider } from './components/common/AppleOverscrollProvider';
 import { ChevronDown, Eye, Focus } from 'lucide-react';
 import { useTranslation } from './utils/useTranslation';
@@ -440,13 +440,20 @@ export default function App() {
     );
   }, [guideSnap.mode, guideSnap.stepIndex]);
 
-  // User enters directly into the app workspace cleanly
-  const [isIntroActive, setIsIntroActive] = useState<boolean>(false);
+  // Boot sequence: Intro -> Column Curtain -> PowerOnboarding -> Column Curtain -> Dashboard
+  const [isIntroActive, setIsIntroActive] = useState<boolean>(true);
+  const [isBootIntroPending, setIsBootIntroPending] = useState<boolean>(true);
+
+  useEffect(() => {
+    void loadPowerOnboarding().catch(() => undefined);
+  }, []);
 
   // When intro animation finishes or replay is requested
   useEffect(() => {
-    const handleIntroComplete = () => {
+    const handleIntroCompleteEvent = () => {
       setIsIntroActive(false);
+      setIsBootIntroPending(false);
+      setShowPowerOnboarding(true);
     };
     const handleReplayIntro = () => {
       try {
@@ -456,25 +463,15 @@ export default function App() {
       }
       setIsIntroActive(true);
     };
-    document.addEventListener('atrium:introcomplete', handleIntroComplete);
+    document.addEventListener('atrium:introcomplete', handleIntroCompleteEvent);
     window.addEventListener('atrium:replayintro', handleReplayIntro);
     return () => {
-      document.removeEventListener('atrium:introcomplete', handleIntroComplete);
+      document.removeEventListener('atrium:introcomplete', handleIntroCompleteEvent);
       window.removeEventListener('atrium:replayintro', handleReplayIntro);
     };
   }, []);
 
-  // Start on onboarding for first-time visitors until completed or explicitly skipped
-  const [showPowerOnboarding, setShowPowerOnboarding] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-      return true;
-    }
-    try {
-      return localStorage.getItem('atrium_has_onboarded_v1') !== 'true';
-    } catch {
-      return true;
-    }
-  });
+  const [showPowerOnboarding, setShowPowerOnboarding] = useState<boolean>(false);
 
   const [dashboardCurtain, setDashboardCurtain] = useState<{
     id: number;
@@ -2430,6 +2427,40 @@ export default function App() {
     []
   );
 
+  const commitIntroToOnboarding = useCallback(() => {
+    try {
+      sessionStorage.setItem('atrium-intro-seen', '1');
+    } catch (err) {
+      console.warn('[App] Failed to store intro marker:', err);
+    }
+    setIsIntroActive(false);
+    setIsBootIntroPending(false);
+    setShowPowerOnboarding(true);
+    try {
+      document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
+    } catch (err) {
+      console.warn('[App] Failed to dispatch introcomplete event:', err);
+    }
+  }, []);
+
+  const handleIntroStartTransition = useCallback(() => {
+    if (isDashboardCurtainLockedRef.current) {
+      commitIntroToOnboarding();
+      return;
+    }
+    runCurtainTransition(commitIntroToOnboarding, {
+      direction: 'forward',
+      preloadPromise: loadPowerOnboarding(),
+      exitImmediatelyAfterCommit: true,
+    });
+  }, [commitIntroToOnboarding, runCurtainTransition]);
+
+  const handleIntroComplete = useCallback(() => {
+    setIsIntroActive(false);
+    setIsBootIntroPending(false);
+    setShowPowerOnboarding(true);
+  }, []);
+
   const handleRequestDashboardTransition = useCallback(
     (
       commitEnterDashboard: () => void,
@@ -2559,15 +2590,19 @@ export default function App() {
         </div>
       )}
 
-      {/* Self-contained 5-second Atrium Confluence Intro Overlay mounted once at app start above all other content */}
+      {/* Self-contained Atrium Intro Overlay mounted statically above all other content */}
       {isIntroActive && (
-        <React.Suspense fallback={null}>
-          <AtriumIntroOverlay forcePlay={true} onComplete={() => setIsIntroActive(false)} />
-        </React.Suspense>
+        <AtriumIntroOverlay
+          forcePlay={true}
+          onStartTransition={handleIntroStartTransition}
+          onComplete={handleIntroComplete}
+        />
       )}
 
-      {showPowerOnboarding || isOnboardingOpen ? (
-        <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#121110]" />}>
+      {isIntroActive && isBootIntroPending && !showPowerOnboarding && !isOnboardingOpen ? (
+        <div className="min-h-dvh w-full bg-[#0C0A09]" />
+      ) : showPowerOnboarding || isOnboardingOpen ? (
+        <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
           <PowerOnboardingScreen
             onComplete={handleCompleteOrSkipOnboarding}
             onSkipToDashboard={handleCompleteOrSkipOnboarding}

@@ -507,6 +507,29 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     [L, timelineCount, partyTasksCount, partyCommsCount, vaultBadgeCount]
   );
 
+  const activePartyId = activeParty?.id || null;
+  const activeWallet = useMemo(
+    () =>
+      activePartyId
+        ? rewardWallets.find((w) => w.partyId === activePartyId && !w.deletedAt) || null
+        : null,
+    [rewardWallets, activePartyId]
+  );
+  const walletAvail = useMemo(() => computeWalletAvailableBalances(activeWallet), [activeWallet]);
+  const activeVouchersCount = useMemo(
+    () =>
+      activePartyId
+        ? rewardVouchers.filter(
+            (v) =>
+              v.partyId === activePartyId &&
+              v.status === 'active' &&
+              v.usedCount < v.maxUses &&
+              !v.deletedAt
+          ).length
+        : 0,
+    [rewardVouchers, activePartyId]
+  );
+
   if (!activeParty || !summary || !rfm) {
     return (
       <div className="p-4 text-center t-small text-[var(--muted)]">
@@ -518,11 +541,6 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const entityCreds = credentials.filter(
     (c) => (c.entityId === entityId || c.partyId === activeParty.id) && c.status === 'active'
   );
-  const activeWallet = useMemo(
-    () => rewardWallets.find((w) => w.partyId === activeParty.id && !w.deletedAt) || null,
-    [rewardWallets, activeParty.id]
-  );
-  const walletAvail = useMemo(() => computeWalletAvailableBalances(activeWallet), [activeWallet]);
   const avoirDzd = activeWallet
     ? centimesToDzd(walletAvail.availableAvoirCentimes)
     : Math.round((activeParty.walletBalanceCentimes || 0) / 100);
@@ -531,20 +549,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const activeTier = activeWallet?.currentTierId
     ? rewardTiers.find((t) => t.id === activeWallet.currentTierId && !t.deletedAt) || null
     : null;
-  const activeVouchersCount = useMemo(
-    () =>
-      rewardVouchers.filter(
-        (v) =>
-          v.partyId === activeParty.id &&
-          v.status === 'active' &&
-          v.usedCount < v.maxUses &&
-          !v.deletedAt
-      ).length,
-    [rewardVouchers, activeParty.id]
-  );
   const isRegulatedLocked =
-    isRegulatedRewardCategory(currentBusiness.category) && !rewardsPolicy.regulatedVerticalUnlocked;
-  const isRewardsActive = isRewardsActiveForBusiness(currentBusiness.category, rewardsPolicy);
+    isRegulatedRewardCategory(currentBusiness?.category) && !rewardsPolicy?.regulatedVerticalUnlocked;
+  const isRewardsActive = isRewardsActiveForBusiness(currentBusiness?.category, rewardsPolicy);
   const walletBalanceDzd = avoirDzd;
 
   const handleAddTag = () => {

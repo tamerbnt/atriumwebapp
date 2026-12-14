@@ -437,6 +437,7 @@ import {
   INITIAL_TRADING_REP_COMMISSIONS,
   DEMO_SEED_OWNER_STAFF_ID,
 } from './seedData';
+import { buildProjectMilestoneSeedForScope } from './pmSeedData';
 
 import { checkQuota, getCategoryTerminology, validateVoucherCode, calculateDaysRemaining, formatMoney } from '../utils/rules';
 import type { DesktopUpgradeReason } from '../utils/membershipUpgradeContext';
@@ -1701,23 +1702,26 @@ const DEFAULT_STATE: AppState = {
 function backfillTraceability(state: AppState): AppState {
   const accountId =
     (state.account?.id || '').trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
-  const businessId = state.currentBusinessId || state.businesses[0]?.id || 'biz_01';
+  const fallbackBusinessId = state.currentBusinessId || state.businesses[0]?.id || 'biz_01';
   const branchId = state.currentBranchId || state.branches[0]?.id || 'branch_gym_main';
   const defaultStaffId = state.currentUser?.id || state.staff?.[0]?.id || '';
+  const branchesById = new Map((state.branches || []).map((br) => [br.id, br]));
 
   const patch = <T extends Record<string, any>>(item: T): T => {
     const itemBranch = item.branchId || item.facilityId || branchId;
+    const itemBiz = item.businessId || branchesById.get(itemBranch)?.businessId || fallbackBusinessId;
     const branchManager = (state.staff || []).find(
       (s) =>
         (s.branchId === itemBranch || s.facilityId === itemBranch) &&
-        ['owner', 'manager', 'admin', 'agencydirector'].includes((s.role || '').toLowerCase())
+        ['owner', 'manager', 'admin', 'agencydirector', 'direction'].includes((s.role || '').toLowerCase())
     );
-    const resolvedStaffId = item.staffId || state.currentUser?.id || branchManager?.id || state.staff?.[0]?.id || defaultStaffId;
+    const resolvedStaffId =
+      item.staffId || branchManager?.id || state.currentUser?.id || state.staff?.[0]?.id || defaultStaffId;
 
     return {
       ...item,
       accountId: item.accountId || item.tenantId || accountId,
-      businessId: item.businessId || businessId,
+      businessId: itemBiz,
       branchId: itemBranch,
       staffId: resolvedStaffId,
     };
@@ -1731,12 +1735,15 @@ function backfillTraceability(state: AppState): AppState {
     sales: (state.sales || []).map(patch),
     parkedOrders: (state.parkedOrders || []).map(patch),
     stockMovements: (state.stockMovements || []).map(patch),
-    staff: (state.staff || []).map((s) => ({
-      ...s,
-      accountId: s.accountId || s.tenantId || accountId,
-      businessId: s.businessId || businessId,
-      branchId: s.branchId || s.facilityId || branchId,
-    })),
+    staff: (state.staff || []).map((s) => {
+      const sBranch = s.branchId || s.facilityId || branchId;
+      return {
+        ...s,
+        accountId: s.accountId || s.tenantId || accountId,
+        businessId: s.businessId || branchesById.get(sBranch)?.businessId || fallbackBusinessId,
+        branchId: sBranch,
+      };
+    }),
     appointments: (state.appointments || []).map(patch),
     freelanceClients: (state.freelanceClients || []).map(patch),
     freelanceProjects: (state.freelanceProjects || []).map(patch),
@@ -1766,6 +1773,8 @@ function backfillTraceability(state: AppState): AppState {
     eduK12Services: (state.eduK12Services || []).map(patch),
     pmClients: (state.pmClients || []).map(patch),
     pmProjects: (state.pmProjects || []).map(patch),
+    pmMilestones: (state.pmMilestones || []).map(patch),
+    pmCollateralCatalog: (state.pmCollateralCatalog || []).map(patch),
     pmPrintOrders: (state.pmPrintOrders || []).map(patch),
     pmBatDeliverables: (state.pmBatDeliverables || []).map(patch),
     pmTalents: (state.pmTalents || []).map(patch),
@@ -1789,6 +1798,120 @@ function backfillTraceability(state: AppState): AppState {
     garageTechCommissions: (state.garageTechCommissions || []).map(patch),
     realEstateAgentCommissions: (state.realEstateAgentCommissions || []).map(patch),
     mfgPieceRateEntries: (state.mfgPieceRateEntries || []).map(patch),
+  };
+}
+
+const PM_STATE_SLICE_KEYS: (keyof AppState)[] = [
+  'pmClients',
+  'pmProjects',
+  'pmMilestones',
+  'pmCollateralCatalog',
+  'pmPrintOrders',
+  'pmBatDeliverables',
+  'pmTalents',
+  'pmMissions',
+  'pmAttendances',
+  'pmExpenses',
+  'pmPayrollBatches',
+  'pmCcpSlips',
+  'pmEquipmentStock',
+  'pmTimesheets',
+  'pmClientPortalReviews',
+  'unifiedDocuments',
+  'unifiedPayments',
+  'staff',
+];
+
+function applyPmSeedScopeToState(
+  state: AppState,
+  params: {
+    accountId: string;
+    businessId: string;
+    branchId: string;
+    ownerStaffId?: string;
+    replaceBranch?: boolean;
+  }
+): AppState {
+  const { accountId, businessId, branchId, ownerStaffId, replaceBranch = false } = params;
+  const scoped = buildProjectMilestoneSeedForScope({
+    accountId,
+    businessId,
+    branchId,
+    ownerStaffId,
+  });
+
+  const keepOtherBranch = <T extends { branchId?: string; facilityId?: string }>(item: T) =>
+    (item.facilityId || item.branchId || 'branch_agency_main') !== branchId;
+
+  const hasPmDataInBranch =
+    (state.pmProjects || []).some((p) => !keepOtherBranch(p)) ||
+    (state.pmClients || []).some((c) => !keepOtherBranch(c)) ||
+    (state.pmTalents || []).some((t) => !keepOtherBranch(t));
+
+  if (!replaceBranch && hasPmDataInBranch) {
+    return state;
+  }
+
+  const mergePmSlice = <T extends { id: string; branchId?: string; facilityId?: string }>(
+    existing: T[] | undefined,
+    incoming: T[]
+  ): T[] => {
+    const base = replaceBranch ? (existing || []).filter(keepOtherBranch) : existing || [];
+    const seen = new Set(base.map((x) => x.id));
+    return [...base, ...incoming.filter((x) => !seen.has(x.id))];
+  };
+
+  const baseUnifiedDocs = replaceBranch
+    ? (state.unifiedDocuments || []).filter(
+        (d) =>
+          !(
+            d.sourceVertical === 'project_milestone' &&
+            (d.branchId || 'branch_agency_main') === branchId
+          )
+      )
+    : state.unifiedDocuments || [];
+  const seenDocIds = new Set(baseUnifiedDocs.map((d) => d.id));
+
+  const baseUnifiedPayments = replaceBranch
+    ? (state.unifiedPayments || []).filter(
+        (p) =>
+          !(
+            p.sourceVertical === 'project_milestone' &&
+            (p.branchId || 'branch_agency_main') === branchId
+          )
+      )
+    : state.unifiedPayments || [];
+  const seenPayIds = new Set(baseUnifiedPayments.map((p) => p.id));
+
+  const existingStaff = state.staff || [];
+  const seenStaffIds = new Set(existingStaff.map((s) => s.id));
+
+  return {
+    ...state,
+    pmClients: mergePmSlice(state.pmClients, scoped.pmClients),
+    pmProjects: mergePmSlice(state.pmProjects, scoped.pmProjects),
+    pmMilestones: mergePmSlice(state.pmMilestones, scoped.pmMilestones),
+    pmCollateralCatalog: mergePmSlice(state.pmCollateralCatalog, scoped.pmCollateralCatalog),
+    pmPrintOrders: mergePmSlice(state.pmPrintOrders, scoped.pmPrintOrders),
+    pmBatDeliverables: mergePmSlice(state.pmBatDeliverables, scoped.pmBatDeliverables),
+    pmTalents: mergePmSlice(state.pmTalents, scoped.pmTalents),
+    pmMissions: mergePmSlice(state.pmMissions, scoped.pmMissions),
+    pmAttendances: mergePmSlice(state.pmAttendances, scoped.pmAttendances),
+    pmExpenses: mergePmSlice(state.pmExpenses, scoped.pmExpenses),
+    pmPayrollBatches: mergePmSlice(state.pmPayrollBatches, scoped.pmPayrollBatches),
+    pmCcpSlips: mergePmSlice(state.pmCcpSlips, scoped.pmCcpSlips),
+    pmEquipmentStock: mergePmSlice(state.pmEquipmentStock, scoped.pmEquipmentStock),
+    pmTimesheets: mergePmSlice(state.pmTimesheets, scoped.pmTimesheets),
+    pmClientPortalReviews: mergePmSlice(state.pmClientPortalReviews, scoped.pmClientPortalReviews),
+    unifiedDocuments: [
+      ...baseUnifiedDocs,
+      ...scoped.unifiedDocuments.filter((d) => !seenDocIds.has(d.id)),
+    ],
+    unifiedPayments: [
+      ...baseUnifiedPayments,
+      ...scoped.unifiedPayments.filter((p) => !seenPayIds.has(p.id)),
+    ],
+    staff: [...existingStaff, ...scoped.pmStaff.filter((s) => !seenStaffIds.has(s.id))],
   };
 }
 
@@ -1960,7 +2083,7 @@ let globalState: AppState = backfillTraceability((() => {
           : normalizeAppThemeMode(parsed.themeMode);
         const effectiveTheme = resolveEffectiveTheme(effectiveThemeMode);
 
-        return {
+        const hydratedState: AppState = {
           ...DEFAULT_STATE,
           ...parsed,
           activeScreen:
@@ -2417,6 +2540,14 @@ let globalState: AppState = backfillTraceability((() => {
           notifications: Array.isArray(parsed.notifications) && parsed.notifications.length > 0 ? parsed.notifications : INITIAL_NOTIFICATIONS,
           concurrencyConflicts: [],
         };
+        if (currentBizCategory === 'project_milestone' && isDemoModeEnabled()) {
+          return applyPmSeedScopeToState(hydratedState, {
+            accountId: hydratedState.account?.id?.trim() || INITIAL_ACCOUNT.id,
+            businessId: currentBusinessId,
+            branchId: currentBranchId,
+          });
+        }
+        return hydratedState;
       }
     }
   } catch (e) {
@@ -3182,8 +3313,16 @@ export const selectCurrentEduK12ServicesFromState = createBranchSelector<EduK12S
 const pmBranchMatch = (item: { facilityId?: string; branchId?: string }, b: string) =>
   (item.facilityId || item.branchId || 'branch_agency_main') === b;
 
+export const selectCurrentPmClientsFromState = createBranchSelector<PMClient>(
+  (s) => s.pmClients || [],
+  pmBranchMatch
+);
 export const selectCurrentPmProjectsFromState = createBranchSelector<PMProject>(
   (s) => s.pmProjects,
+  pmBranchMatch
+);
+export const selectCurrentPmCollateralCatalogFromState = createBranchSelector<PMCollateralItem>(
+  (s) => s.pmCollateralCatalog || [],
   pmBranchMatch
 );
 let cachedPmMilestonesSrc: PMMilestone[] | undefined;
@@ -4175,7 +4314,7 @@ export function selectHomeSetupProgressFromState(
     products,
     receiptConfig: state.receiptConfig || DEFAULT_RECEIPT_CONFIG,
     categoryFormules: state.categoryFormules || [],
-    pmCollateralCatalog: state.pmCollateralCatalog || [],
+    pmCollateralCatalog: selectCurrentPmCollateralCatalogFromState(state),
     rentableUnits,
     eduCourses,
     eduClassrooms,
@@ -18753,14 +18892,17 @@ function createAtriumActions() {
       throw new Error(ul('Business name is required.', 'Le nom de l’établissement est requis.', 'اسم المنشأة مطلوب.'));
     }
 
-    const before = captureStoreSlices([
+    const isPmCategory = normalizeBusinessCategory(params.category) === 'project_milestone';
+    const captureKeys: (keyof AppState)[] = [
       'businesses',
       'branches',
       'currentBusinessId',
       'currentBranchId',
       'businessConfigs',
       'categoryFormules',
-    ]);
+      ...(isPmCategory ? PM_STATE_SLICE_KEYS : []),
+    ];
+    const before = captureStoreSlices(captureKeys);
     const nowIso = new Date().toISOString();
     const newBizId = generateClientUuid();
     const newBranchId = generateClientUuid();
@@ -18808,7 +18950,7 @@ function createAtriumActions() {
     );
 
     const shouldSwitch = params.switchToNew === true;
-    globalState = {
+    let nextState: AppState = {
       ...globalState,
       businesses: [...globalState.businesses, newBiz],
       branches: [...globalState.branches, newBranch],
@@ -18820,6 +18962,14 @@ function createAtriumActions() {
       currentBusinessId: shouldSwitch ? newBiz.id : globalState.currentBusinessId,
       currentBranchId: shouldSwitch ? newBranch.id : globalState.currentBranchId,
     };
+    if (isPmCategory) {
+      nextState = applyPmSeedScopeToState(nextState, {
+        accountId: globalState.account.id,
+        businessId: newBiz.id,
+        branchId: newBranch.id,
+      });
+    }
+    globalState = nextState;
     if (shouldSwitch) {
       applyFacilityAccentCssVars(
         newBiz.category,
@@ -18848,14 +18998,7 @@ function createAtriumActions() {
         });
     }
 
-    const after = captureStoreSlices([
-      'businesses',
-      'branches',
-      'currentBusinessId',
-      'currentBranchId',
-      'businessConfigs',
-      'categoryFormules',
-    ]);
+    const after = captureStoreSlices(captureKeys);
     registerUndoEntry({
       vertical: params.category,
       operationType: 'create',
@@ -18937,7 +19080,15 @@ function createAtriumActions() {
       );
     }
 
-    const before = captureStoreSlices(['branches', 'currentBusinessId', 'currentBranchId', 'plansByBranch']);
+    const isPmBranch = normalizeBusinessCategory(targetBiz.category) === 'project_milestone';
+    const branchCaptureKeys: (keyof AppState)[] = [
+      'branches',
+      'currentBusinessId',
+      'currentBranchId',
+      'plansByBranch',
+      ...(isPmBranch ? PM_STATE_SLICE_KEYS : []),
+    ];
+    const before = captureStoreSlices(branchCaptureKeys);
     const nowIso = new Date().toISOString();
     const capMeta = getCategoryCapacityMeta(targetBiz.category, globalState.language || 'fr');
     const newBranchId = generateClientUuid();
@@ -18969,13 +19120,21 @@ function createAtriumActions() {
     }
 
     const shouldSwitch = params.switchToNew === true;
-    globalState = {
+    let nextState: AppState = {
       ...globalState,
       branches: [...globalState.branches, newBranch],
       plansByBranch: nextPlansByBranch,
       currentBusinessId: shouldSwitch ? targetBizId : globalState.currentBusinessId,
       currentBranchId: shouldSwitch ? newBranch.id : globalState.currentBranchId,
     };
+    if (isPmBranch) {
+      nextState = applyPmSeedScopeToState(nextState, {
+        accountId: globalState.account.id,
+        businessId: targetBizId,
+        branchId: newBranch.id,
+      });
+    }
+    globalState = nextState;
     if (shouldSwitch) {
       applyFacilityAccentCssVars(
         targetBiz.category,
@@ -19004,7 +19163,7 @@ function createAtriumActions() {
         });
     }
 
-    const after = captureStoreSlices(['branches', 'currentBusinessId', 'currentBranchId', 'plansByBranch']);
+    const after = captureStoreSlices(branchCaptureKeys);
     registerUndoEntry({
       vertical: targetBiz.category,
       operationType: 'create',
@@ -20847,7 +21006,7 @@ function createAtriumActions() {
       pinCode: '1234',
     };
 
-    globalState = {
+    let nextOnboardedState: AppState = {
       ...globalState,
       account: newAccount,
       subscription: newSubscription,
@@ -20878,6 +21037,17 @@ function createAtriumActions() {
       settingsTab: 'preferences',
       ...resolveSubRolesForUserGlobal(newCurrentUser),
     };
+
+    if (normalizeBusinessCategory(params.category) === 'project_milestone') {
+      nextOnboardedState = applyPmSeedScopeToState(nextOnboardedState, {
+        accountId,
+        businessId,
+        branchId,
+        ownerStaffId: staffId,
+      });
+    }
+
+    globalState = nextOnboardedState;
 
     notify();
 
@@ -29816,26 +29986,7 @@ function createAtriumActions() {
   };
 
   const resetPmMockData = () => {
-    const pmKeys: (keyof AppState)[] = [
-      'pmClients',
-      'pmProjects',
-      'pmMilestones',
-      'pmCollateralCatalog',
-      'pmPrintOrders',
-      'pmBatDeliverables',
-      'pmTalents',
-      'pmMissions',
-      'pmAttendances',
-      'pmExpenses',
-      'pmPayrollBatches',
-      'pmCcpSlips',
-      'pmEquipmentStock',
-      'pmTimesheets',
-      'pmClientPortalReviews',
-      'unifiedDocuments',
-      'unifiedPayments',
-    ];
-    const before = captureStoreSlices(pmKeys);
+    const before = captureStoreSlices(PM_STATE_SLICE_KEYS);
     const targetFacilityId = globalState.currentBranchId || 'branch_agency_main';
     const targetAccountId =
       globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
@@ -29849,168 +30000,14 @@ function createAtriumActions() {
     }
     const targetBizId = globalState.currentBusinessId || 'biz_agency';
 
-    const freshClients = INITIAL_PM_CLIENTS.map((c) => ({
-      ...c,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
+    globalState = applyPmSeedScopeToState(globalState, {
       accountId: targetAccountId,
       businessId: targetBizId,
       branchId: targetFacilityId,
-    }));
-    const freshProjects = INITIAL_PM_PROJECTS.map((p) => ({
-      ...p,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshMilestones = INITIAL_PM_MILESTONES.map((m) => ({
-      ...m,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshCollateral = INITIAL_PM_COLLATERAL_CATALOG.map((c) => ({
-      ...c,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshPrintOrders = INITIAL_PM_PRINT_ORDERS.map((po) => ({
-      ...po,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshBatDeliverables = INITIAL_PM_BAT_DELIVERABLES.map((b) => ({
-      ...b,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshTalents = INITIAL_PM_TALENTS.map((t) => ({
-      ...t,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshMissions = INITIAL_PM_MISSIONS.map((m) => ({
-      ...m,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshAttendances = INITIAL_PM_ATTENDANCES.map((a) => ({
-      ...a,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshExpenses = INITIAL_PM_EXPENSES.map((e) => ({
-      ...e,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshPayrollBatches = INITIAL_PM_PAYROLL_BATCHES.map((pb) => ({
-      ...pb,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshCcpSlips = INITIAL_PM_CCP_SLIPS.map((s) => ({
-      ...s,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshEquipment = INITIAL_PM_EQUIPMENT_STOCK.map((eq) => ({
-      ...eq,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-
-    const freshTimesheets = INITIAL_PM_TIMESHEETS.map((ts) => ({
-      ...ts,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshPortalReviews = INITIAL_PM_CLIENT_PORTAL_REVIEWS.map((pr) => ({
-      ...pr,
-      tenantId: targetAccountId,
-      facilityId: targetFacilityId,
-      accountId: targetAccountId,
-      businessId: targetBizId,
-      branchId: targetFacilityId,
-    }));
-    const freshUnifiedDocs = [
-      ...(globalState.unifiedDocuments || []).filter((d) => d.sourceVertical !== 'project_milestone'),
-      ...INITIAL_PM_UNIFIED_DOCUMENTS.map((d) => ({
-        ...d,
-        accountId: targetAccountId,
-        businessId: targetBizId,
-        branchId: targetFacilityId,
-      })),
-    ];
-    const freshUnifiedPayments = [
-      ...(globalState.unifiedPayments || []).filter((p) => p.sourceVertical !== 'project_milestone'),
-      ...INITIAL_PM_UNIFIED_PAYMENTS.map((p) => ({
-        ...p,
-        accountId: targetAccountId,
-        businessId: targetBizId,
-        branchId: targetFacilityId,
-      })),
-    ];
-
-    globalState = {
-      ...globalState,
-      pmClients: freshClients,
-      pmProjects: freshProjects,
-      pmMilestones: freshMilestones,
-      pmCollateralCatalog: freshCollateral,
-      pmPrintOrders: freshPrintOrders,
-      pmBatDeliverables: freshBatDeliverables,
-      pmTalents: freshTalents,
-      pmMissions: freshMissions,
-      pmAttendances: freshAttendances,
-      pmExpenses: freshExpenses,
-      pmPayrollBatches: freshPayrollBatches,
-      pmCcpSlips: freshCcpSlips,
-      pmEquipmentStock: freshEquipment,
-      pmTimesheets: freshTimesheets,
-      pmClientPortalReviews: freshPortalReviews,
-      unifiedDocuments: freshUnifiedDocs,
-      unifiedPayments: freshUnifiedPayments,
-    };
+      replaceBranch: true,
+    });
     notify();
-    const after = captureStoreSlices(pmKeys);
+    const after = captureStoreSlices(PM_STATE_SLICE_KEYS);
     registerUndoEntry({
       vertical: 'project_milestone',
       operationType: 'bulk',
@@ -30798,30 +30795,38 @@ function createAtriumActions() {
         salonHammamSessions: [],
       };
     } else if (targetCategory === 'project_milestone') {
+      const targetAccountId =
+        globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : INITIAL_ACCOUNT.id);
+      const targetBranchId = globalState.currentBranchId || 'branch_agency_main';
+      const targetBizId =
+        globalState.branches.find((b) => b.id === targetBranchId)?.businessId ||
+        globalState.currentBusinessId ||
+        'biz_agency';
+      const nextPmState = applyPmSeedScopeToState(globalState, {
+        accountId: targetAccountId,
+        businessId: targetBizId,
+        branchId: targetBranchId,
+        replaceBranch: true,
+      });
       updates = {
-        pmClients: INITIAL_PM_CLIENTS,
-        pmProjects: INITIAL_PM_PROJECTS,
-        pmMilestones: INITIAL_PM_MILESTONES,
-        pmCollateralCatalog: INITIAL_PM_COLLATERAL_CATALOG,
-        pmPrintOrders: INITIAL_PM_PRINT_ORDERS,
-        pmBatDeliverables: INITIAL_PM_BAT_DELIVERABLES,
-        pmTalents: INITIAL_PM_TALENTS,
-        pmMissions: INITIAL_PM_MISSIONS,
-        pmAttendances: INITIAL_PM_ATTENDANCES,
-        pmExpenses: INITIAL_PM_EXPENSES,
-        pmPayrollBatches: INITIAL_PM_PAYROLL_BATCHES,
-        pmCcpSlips: INITIAL_PM_CCP_SLIPS,
-        pmEquipmentStock: INITIAL_PM_EQUIPMENT_STOCK,
-        pmTimesheets: INITIAL_PM_TIMESHEETS,
-        pmClientPortalReviews: INITIAL_PM_CLIENT_PORTAL_REVIEWS,
-        unifiedDocuments: [
-          ...(globalState.unifiedDocuments || []).filter((d) => d.sourceVertical !== 'project_milestone'),
-          ...INITIAL_PM_UNIFIED_DOCUMENTS,
-        ],
-        unifiedPayments: [
-          ...(globalState.unifiedPayments || []).filter((p) => p.sourceVertical !== 'project_milestone'),
-          ...INITIAL_PM_UNIFIED_PAYMENTS,
-        ],
+        pmClients: nextPmState.pmClients,
+        pmProjects: nextPmState.pmProjects,
+        pmMilestones: nextPmState.pmMilestones,
+        pmCollateralCatalog: nextPmState.pmCollateralCatalog,
+        pmPrintOrders: nextPmState.pmPrintOrders,
+        pmBatDeliverables: nextPmState.pmBatDeliverables,
+        pmTalents: nextPmState.pmTalents,
+        pmMissions: nextPmState.pmMissions,
+        pmAttendances: nextPmState.pmAttendances,
+        pmExpenses: nextPmState.pmExpenses,
+        pmPayrollBatches: nextPmState.pmPayrollBatches,
+        pmCcpSlips: nextPmState.pmCcpSlips,
+        pmEquipmentStock: nextPmState.pmEquipmentStock,
+        pmTimesheets: nextPmState.pmTimesheets,
+        pmClientPortalReviews: nextPmState.pmClientPortalReviews,
+        unifiedDocuments: nextPmState.unifiedDocuments,
+        unifiedPayments: nextPmState.unifiedPayments,
+        staff: nextPmState.staff,
       };
     } else if (targetCategory === 'membership_session') {
       updates = {
@@ -42650,8 +42655,10 @@ export function useAtriumStore() {
   const currentEduVacataireLogs = selectCurrentEduVacataireLogsFromState(state);
   const currentEduDrivingLogs = selectCurrentEduDrivingLogsFromState(state);
   const currentEduK12Services = selectCurrentEduK12ServicesFromState(state);
+  const currentPmClients = selectCurrentPmClientsFromState(state);
   const currentPmProjects = selectCurrentPmProjectsFromState(state);
   const currentPmMilestones = selectCurrentPmMilestonesFromState(state);
+  const currentPmCollateralCatalog = selectCurrentPmCollateralCatalogFromState(state);
   const currentPmPrintOrders = selectCurrentPmPrintOrdersFromState(state);
   const currentPmBatDeliverables = selectCurrentPmBatDeliverablesFromState(state);
   const currentPmTalents = selectCurrentPmTalentsFromState(state);
@@ -42851,10 +42858,10 @@ export function useAtriumStore() {
     // Project & Milestone State
     activePmRole: state.activePmRole || 'direction',
     activePmSubScreen: state.activePmSubScreen || 'dashboard',
-    pmClients: state.pmClients || [],
+    pmClients: currentPmClients,
     pmProjects: currentPmProjects,
     pmMilestones: currentPmMilestones,
-    pmCollateralCatalog: state.pmCollateralCatalog || [],
+    pmCollateralCatalog: currentPmCollateralCatalog,
     pmPrintOrders: currentPmPrintOrders,
     pmBatDeliverables: currentPmBatDeliverables,
     pmTalents: currentPmTalents,

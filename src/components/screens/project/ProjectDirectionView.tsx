@@ -6,6 +6,7 @@ import {
   shallowEqualObjects,
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentPmClientsFromState,
   selectCurrentPmProjectsFromState,
   selectCurrentPmMilestonesFromState,
   selectCurrentPmPrintOrdersFromState,
@@ -141,6 +142,8 @@ import { selectProjectDashboard } from '../../../utils/dashboardSelectors/coreVe
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { emitGuideAction } from '../../../guide/guideStore';
 
 interface ProjectDirectionViewProps {
   initialTab?:
@@ -267,7 +270,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       pmTimesheets: selectCurrentPmTimesheetsFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
-      pmClients: s.pmClients || [],
+      pmClients: selectCurrentPmClientsFromState(s),
       staff: selectCurrentStaffFromState(s),
       activePmRole: s.activePmRole,
       activePmSubScreen: s.activePmSubScreen,
@@ -347,6 +350,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       }
     },
     [allowedHubTabs]
+  );
+
+  useGuideEnsureTab(
+    ['pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports'],
+    allowedHubTabs,
+    setActiveHubTab
   );
 
   const { filters: dashFilters, makeFilter: makeDashFilter } = useCardFilters({
@@ -466,6 +475,28 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     () => leadOptions[1]?.value || leadOptions[0]?.value || ''
   );
   const [projectCreatedSuccess, setProjectCreatedSuccess] = useState(false);
+
+  const effectiveNewProjectClientId = useMemo(
+    () =>
+      pmClients.some((c) => c.id === newProjectClientId)
+        ? newProjectClientId
+        : pmClients[0]?.id || '',
+    [pmClients, newProjectClientId]
+  );
+  const effectiveNewProjectPmId = useMemo(
+    () =>
+      leadOptions.some((o) => o.value === newProjectPmId)
+        ? newProjectPmId
+        : leadOptions[0]?.value || '',
+    [leadOptions, newProjectPmId]
+  );
+  const effectiveNewProjectCreaId = useMemo(
+    () =>
+      leadOptions.some((o) => o.value === newProjectCreaId)
+        ? newProjectCreaId
+        : leadOptions[1]?.value || leadOptions[0]?.value || '',
+    [leadOptions, newProjectCreaId]
+  );
 
   const profitabilityByProjectId = useMemo(() => {
     const map = new Map<string, ProjectRealProfitabilitySummary>();
@@ -867,6 +898,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       headers,
       rows
     );
+    emitGuideAction('pm_export_report');
     showToast(
       localizeText(
         language,
@@ -1129,7 +1161,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       });
       return;
     }
-    const client = pmClients.find((c) => c.id === newProjectClientId) || pmClients[0];
+    const client = pmClients.find((c) => c.id === effectiveNewProjectClientId) || pmClients[0];
     const budgetCap = Number(newProjectBudgetCap);
     const maxField = Number(newProjectMaxField || 0);
     const targetMargin =
@@ -1148,10 +1180,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       return;
     }
     const pmMember =
-      staff.find((s) => s.id === newProjectPmId) ||
+      staff.find((s) => s.id === effectiveNewProjectPmId) ||
       (currentUser?.id ? { id: currentUser.id, fullName: currentUser.fullName } : undefined);
     const creaMember =
-      staff.find((s) => s.id === newProjectCreaId) || pmMember;
+      staff.find((s) => s.id === effectiveNewProjectCreaId) || pmMember;
     const allocatedProjRef = allocateProjNumberRef(
       'pm_project',
       newProjectStartDate || new Date().toISOString().slice(0, 10),
@@ -2130,7 +2162,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <LabelSelect
                   field="Client"
                   label={t('pm_dir_field_client')}
-                  value={newProjectClientId}
+                  value={effectiveNewProjectClientId}
                   onChange={setNewProjectClientId}
                   options={pmClients.map((c) => ({
                     value: c.id,
@@ -2217,7 +2249,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <LabelSelect
                   field="LeadPM"
                   label={t('pm_dir_field_pm')}
-                  value={newProjectPmId}
+                  value={effectiveNewProjectPmId}
                   onChange={setNewProjectPmId}
                   options={leadOptions}
                   height={40}
@@ -2226,7 +2258,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <LabelSelect
                   field="LeadCrea"
                   label={t('pm_dir_field_crea')}
-                  value={newProjectCreaId}
+                  value={effectiveNewProjectCreaId}
                   onChange={setNewProjectCreaId}
                   options={leadOptions}
                   height={40}

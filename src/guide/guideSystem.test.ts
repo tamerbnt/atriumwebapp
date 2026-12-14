@@ -264,6 +264,45 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
   });
   assert.equal(comptaReport?.targetScreen, 'pm_compta_payroll');
   assert.equal(comptaReport?.targetTab, 'payroll');
+
+  const pmNew = pmPack.missions.find((m) => m.moduleId === 'pm_new')!;
+  assert.ok(!pmNew.navIds.includes('pm_dir_dashboard'));
+  const dirPerm = {
+    currentUser: { id: 'u_dir', role: 'direction', roleRank: 100 },
+    activePmRole: 'direction',
+  };
+  const dirAnalytics = resolveMissionTargetForRole(pmReports, 'project_milestone', dirPerm, 'pm_dir_dashboard');
+  assert.equal(dirAnalytics?.targetScreen, 'pm_dir_dashboard');
+  assert.equal(dirAnalytics?.targetTab, 'dashboard');
+
+  const dirController = new GuideController();
+  let dirNavTo = '';
+  dirController.registerNavigationAdapters({
+    navigateScreen: (s) => {
+      dirNavTo = s;
+    },
+    openSettingsTab: () => {},
+    ensureHome: () => {
+      dirNavTo = 'home';
+    },
+  });
+  dirController.setActiveMissions(filterMissionsForRole(pmPack.missions, 'project_milestone', dirPerm));
+  dirController.syncContext(
+    {
+      accountId: 'acc_pm',
+      businessId: 'biz_pm',
+      category: 'project_milestone',
+      role: 'direction',
+      language: 'fr',
+      permState: dirPerm,
+    },
+    false
+  );
+  dirController.skipTour();
+  const startedAnalytics = dirController.maybeStartMissionForNav('pm_dir_dashboard');
+  assert.equal(startedAnalytics, true);
+  assert.equal(dirNavTo, 'pm_dir_dashboard');
+  assert.equal(dirController.getSnapshot().activeModuleId, 'pm_reports');
 });
 
 test('v7 Native Emblems: 16 categories cover all 4 families & generators with zero animation primitives', () => {

@@ -400,17 +400,12 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
     missions: [
       {
         moduleId: 'pm_new',
-        navIds: ['pm_dir_projects', 'pm_dir_dashboard', 'pm_cp_projects'],
+        navIds: ['pm_dir_projects', 'pm_cp_projects'],
         targetScreen: 'pm_dir_new_project',
         targetTab: 'new_project',
         actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
         navOverrides: {
           pm_dir_projects: {
-            targetScreen: 'pm_dir_new_project',
-            targetTab: 'new_project',
-            actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"]',
-          },
-          pm_dir_dashboard: {
             targetScreen: 'pm_dir_new_project',
             targetTab: 'new_project',
             actionSelector: '[data-guide-action="pm-create-project"], [data-guide-action="add-project"]',
@@ -568,7 +563,7 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
       },
       {
         moduleId: 'pm_reports',
-        navIds: ['pm_dir_projects', 'pm_dir_reports', 'pm_compta_payroll', 'pm_cp_projects'],
+        navIds: ['pm_dir_projects', 'pm_dir_reports', 'pm_dir_dashboard', 'pm_compta_payroll', 'pm_cp_projects'],
         targetScreen: 'pm_dir_projects',
         targetTab: 'reports',
         actionSelector: '[data-guide-action="pm-export"], [data-guide-action="add-project"], [data-guide-action="add-record"]',
@@ -582,6 +577,16 @@ export const CATEGORY_PACKS_GROUP_A: Partial<Record<BusinessCategory, CategoryGu
             targetScreen: 'pm_dir_reports',
             targetTab: 'reports',
             actionSelector: '[data-guide-action="pm-export"]',
+          },
+          pm_dir_dashboard: {
+            targetScreen: 'pm_dir_dashboard',
+            targetTab: 'dashboard',
+            actionSelector: '[data-guide-action="dashboard-export"]',
+            hint: {
+              fr: 'Cliquez sur « Exporter »',
+              en: 'Click "Export"',
+              ar: 'انقروا على «تصدير»',
+            },
           },
           pm_compta_payroll: {
             targetScreen: 'pm_compta_payroll',
