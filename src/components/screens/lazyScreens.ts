@@ -150,6 +150,7 @@ export const RealEstateStaffView = lazyNamed<any>(() => import('./realestate/Rea
 export const TradingStaffView = lazyNamed<any>(() => import('./trading/TradingStaffView'), 'TradingStaffView');
 export const VenueStaffView = lazyNamed<any>(() => import('./venue/VenueStaffView'), 'VenueStaffView');
 export const FreelanceStaffView = lazyNamed<any>(() => import('./freelance/FreelanceStaffView'), 'FreelanceStaffView');
+export const ProjectStaffView = lazyNamed<any>(() => import('./project/ProjectStaffView'), 'ProjectStaffView');
 export const ProjectHistoryView = lazyNamed<any>(() => import('./project/ProjectHistoryView'), 'ProjectHistoryView');
 export const FreelanceHistoryView = lazyNamed<any>(() => import('./freelance/FreelanceHistoryView'), 'FreelanceHistoryView');
 export const VenueHistoryView = lazyNamed<any>(() => import('./venue/VenueHistoryView'), 'VenueHistoryView');
@@ -270,6 +271,7 @@ export function preloadCategoryScreens(category: string): void {
         ProjectCreaView.preload();
         ProjectSuperviseurView.preload();
         ProjectRhView.preload();
+        ProjectStaffView.preload();
         ProjectComptaView.preload();
         ProjectClientsView.preload();
         ProjectHistoryView.preload();

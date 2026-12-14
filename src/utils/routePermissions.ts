@@ -475,7 +475,6 @@ function getAliasFallbackScreenId(
   }
   if (category === 'project_milestone') {
     const map: Record<string, string> = {
-      staff: 'pm_rh_talents',
       dashboard: 'pm_dir_dashboard',
       scheduler: 'pm_cp_projects',
       registrations: 'pm_crea_kanban',

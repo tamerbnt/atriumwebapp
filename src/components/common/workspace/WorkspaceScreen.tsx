@@ -884,83 +884,6 @@ export const WorkspaceScreen: React.FC = () => {
     [businesses, branches]
   );
 
-  if (!authScope.canAccessWorkspace) {
-    return (
-      <AccessRestrictedView
-        attemptedScreen="bi_reports"
-        category={activeCategory}
-        effectiveRole={
-          authScope.isRegionalManager ? 'regional_manager' : state.currentUser?.role || 'staff'
-        }
-      />
-    );
-  }
-
-  const modeBadgeLabel: Record<WorkspaceMode, string> = {
-    S: wtxt(language, 'Single Branch', 'Site unique', 'فرع واحد'),
-    B: wtxt(language, 'Multi-Branch', 'Multi-succursales', 'متعدد الفروع'),
-    M: wtxt(language, 'Portfolio', 'Portefeuille', 'محفظة منشآت'),
-    G: wtxt(language, 'Group Control', 'Groupe complet', 'إدارة المجموعة'),
-  };
-
-  const renderPlanLockedNotice = () => (
-    <DashboardPod
-      title={wtxt(
-        language,
-        'Cross-branch analytics allowance',
-        'Consolidation multi-sites',
-        'تغطية الباقة متعددة الفروع'
-      )}
-      icon={<Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
-    >
-      <div
-        data-sq="card"
-        data-sq-border="solid"
-        className="sq-elev-card p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-      >
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div
-            data-sq="tile"
-            className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
-          >
-            <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="t-card text-[var(--ink)]">
-              {wtxt(
-                language,
-                'Cross-branch analytics module requires plan allowance',
-                'Ce module multi-sites dépend de votre formule active',
-                'يتطلب هذا التبويب صلاحية التقارير متعددة الفروع في باقتك'
-              )}
-            </h3>
-            <p className="t-small text-[var(--muted)] mt-1">
-              {wtxt(
-                language,
-                `Current plan: ${subscription?.plan?.name || 'Active Plan'} · Enable cross-branch consolidation to inspect this tab across multiple sites.`,
-                `Formule actuelle : ${subscription?.plan?.name || 'Actif'} · Activez la consolidation multi-sites pour consulter cet onglet.`,
-                `الباقة الحالية: ${subscription?.plan?.name || 'نشطة'} · فعّل التقارير متعددة الفروع لعرض هذا القسم.`
-              )}
-            </p>
-          </div>
-        </div>
-        <AtriumButton
-          variant="primary"
-          size="md"
-          icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
-          onClick={() => openDesktopUpgradeModal('branch_limit')}
-          className="shrink-0"
-        >
-          {wtxt(language, 'View Plan Options', 'Voir les formules', 'عرض الباقات')}
-        </AtriumButton>
-      </div>
-    </DashboardPod>
-  );
-
-  const visibleBranchOptions = authorizedBranches.filter(
-    (br) => selectedBusinessFilter === 'all' || br.businessId === selectedBusinessFilter
-  );
-
   const exportLabels = useMemo(
     () => ({
       idle: t('phase2_bi_export_csv', language),
@@ -1133,6 +1056,83 @@ export const WorkspaceScreen: React.FC = () => {
     state.unifiedPayments,
     state.purchaseDocs,
   ]);
+
+  if (!authScope.canAccessWorkspace) {
+    return (
+      <AccessRestrictedView
+        attemptedScreen="bi_reports"
+        category={activeCategory}
+        effectiveRole={
+          authScope.isRegionalManager ? 'regional_manager' : state.currentUser?.role || 'staff'
+        }
+      />
+    );
+  }
+
+  const modeBadgeLabel: Record<WorkspaceMode, string> = {
+    S: wtxt(language, 'Single Branch', 'Site unique', 'فرع واحد'),
+    B: wtxt(language, 'Multi-Branch', 'Multi-succursales', 'متعدد الفروع'),
+    M: wtxt(language, 'Portfolio', 'Portefeuille', 'محفظة منشآت'),
+    G: wtxt(language, 'Group Control', 'Groupe complet', 'إدارة المجموعة'),
+  };
+
+  const renderPlanLockedNotice = () => (
+    <DashboardPod
+      title={wtxt(
+        language,
+        'Cross-branch analytics allowance',
+        'Consolidation multi-sites',
+        'تغطية الباقة متعددة الفروع'
+      )}
+      icon={<Lock size={20} strokeWidth={1.8} aria-hidden="true" />}
+    >
+      <div
+        data-sq="card"
+        data-sq-border="solid"
+        className="sq-elev-card p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      >
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div
+            data-sq="tile"
+            className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+          >
+            <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="t-card text-[var(--ink)]">
+              {wtxt(
+                language,
+                'Cross-branch analytics module requires plan allowance',
+                'Ce module multi-sites dépend de votre formule active',
+                'يتطلب هذا التبويب صلاحية التقارير متعددة الفروع في باقتك'
+              )}
+            </h3>
+            <p className="t-small text-[var(--muted)] mt-1">
+              {wtxt(
+                language,
+                `Current plan: ${subscription?.plan?.name || 'Active Plan'} · Enable cross-branch consolidation to inspect this tab across multiple sites.`,
+                `Formule actuelle : ${subscription?.plan?.name || 'Actif'} · Activez la consolidation multi-sites pour consulter cet onglet.`,
+                `الباقة الحالية: ${subscription?.plan?.name || 'نشطة'} · فعّل التقارير متعددة الفروع لعرض هذا القسم.`
+              )}
+            </p>
+          </div>
+        </div>
+        <AtriumButton
+          variant="primary"
+          size="md"
+          icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
+          onClick={() => openDesktopUpgradeModal('branch_limit')}
+          className="shrink-0"
+        >
+          {wtxt(language, 'View Plan Options', 'Voir les formules', 'عرض الباقات')}
+        </AtriumButton>
+      </div>
+    </DashboardPod>
+  );
+
+  const visibleBranchOptions = authorizedBranches.filter(
+    (br) => selectedBusinessFilter === 'all' || br.businessId === selectedBusinessFilter
+  );
 
   const renderTabPanelById = (tabToRender: WorkspaceTabId) => {
     if (tabToRender === 'overview') {

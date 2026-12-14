@@ -280,12 +280,13 @@ export function getCategoryScreenDefs(
           label: L('Clients', 'Clients', 'العملاء'),
           description: L('Key accounts, contacts and agency clients.', 'Répertoire clients et interlocuteurs.', 'دليل العملاء والشركاء.'),
         },
+        STAFF_SCREEN(L('Agency Team', 'Équipe Agence', 'فريق الوكالة')),
         {
           id: 'pm_rh_talents',
           group: 'gestion',
           iconKey: 'users',
-          label: L('Team & Talents', 'Équipe & Talents', 'الفريق والمواهب'),
-          description: L('Talent pool, candidate dossiers and walk-in onboarding.', 'Vivier talents, dossiers candidats et accueil agence.', 'بنك المواهب وملفات المترشحين والتوظيف.'),
+          label: L('Talents & Promoters', 'Talents & Animateurs', 'المواهب والمنشطون'),
+          description: L('Field animateurs, talent pool and walk-in onboarding.', 'Vivier animateurs terrain, dossiers candidats et accueil.', 'بنك المنشطين والمواهب الميدانية وملفات المترشحين.'),
         },
         {
           id: 'pm_compta_payroll',

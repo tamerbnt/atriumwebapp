@@ -233,6 +233,7 @@ import {
   TradingStaffView,
   VenueStaffView,
   FreelanceStaffView,
+  ProjectStaffView,
   ProjectHistoryView,
   FreelanceHistoryView,
   VenueHistoryView,
@@ -1427,7 +1428,7 @@ export default function App() {
 
     if (resolvedScreen === 'staff') {
       const cat = canonicalCategory;
-      if (cat === 'project_milestone') return <ProjectRhView initialTab="talents" />;
+      if (cat === 'project_milestone') return <ProjectStaffView />;
       if (cat === 'freelance_solo') return <FreelanceStaffView />;
       if (cat === 'rental_booking') return <VenueStaffView />;
       if (cat === 'education_cohort') return <EducationStaffView />;

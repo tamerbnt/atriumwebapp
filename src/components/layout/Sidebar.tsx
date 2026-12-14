@@ -327,7 +327,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
 
       // Universal cross-category screens
       if (id === 'staff') {
-        const l = pick('Staff', 'Équipe', 'الفريق');
+        const l =
+          category === 'project_milestone'
+            ? pick('Agency Team', 'Équipe Agence', 'فريق الوكالة')
+            : pick('Staff', 'Équipe', 'الفريق');
         return { id, icon, title: l, label: l };
       }
       if (id === 'history') {
@@ -391,7 +394,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
             };
           }
           if (id === 'pm_rh_talents') {
-            const l = pick('Team & Talents', 'Équipe & Talents', 'الفريق والمواهب');
+            const l = pick('Talents & Promoters', 'Talents & Animateurs', 'المواهب والمنشطون');
             return { id, icon, title: l, label: l };
           }
           if (id === 'clients') {

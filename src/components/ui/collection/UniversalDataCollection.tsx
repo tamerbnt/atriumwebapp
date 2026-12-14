@@ -1091,6 +1091,27 @@ export function UniversalDataCollection<T>({
     [itemsByIdMap, onDelete]
   );
 
+  const toolbarSearchHandler = useCallback(
+    (val: string) => {
+      setInternalSearchQuery(val);
+      onSearchChange?.(val);
+    },
+    [onSearchChange]
+  );
+
+  const stableKeyExtractor = useCallback(
+    (it: T) => String(keyExtractor(it)),
+    [keyExtractor]
+  );
+
+  const podBridge = useContext(ScreenPodBridgeContext);
+  const needsEmptyBridge = Boolean(hideToolbar && actualItems.length === 0 && podBridge);
+  const bridgeSnapshot = useSyncExternalStore(
+    needsEmptyBridge && podBridge ? podBridge.subscribe : noopSubscribe,
+    needsEmptyBridge && podBridge ? podBridge.getSnapshot : getNullBridgeSnapshot,
+    getNullBridgeSnapshot
+  );
+
   const effectiveIsLoading =
     isLoading !== undefined
       ? isLoading
@@ -1160,27 +1181,6 @@ export function UniversalDataCollection<T>({
       showViewToggle);
 
   const filterKey = `${effectiveSearchQuery}|${filterValue || ''}|${effectiveSortBy}|${effectiveSortDir}|${actualItems.length}`;
-
-  const toolbarSearchHandler = useCallback(
-    (val: string) => {
-      setInternalSearchQuery(val);
-      onSearchChange?.(val);
-    },
-    [onSearchChange]
-  );
-
-  const stableKeyExtractor = useCallback(
-    (it: T) => String(keyExtractor(it)),
-    [keyExtractor]
-  );
-
-  const podBridge = useContext(ScreenPodBridgeContext);
-  const needsEmptyBridge = Boolean(hideToolbar && actualItems.length === 0 && podBridge);
-  const bridgeSnapshot = useSyncExternalStore(
-    needsEmptyBridge && podBridge ? podBridge.subscribe : noopSubscribe,
-    needsEmptyBridge && podBridge ? podBridge.getSnapshot : getNullBridgeSnapshot,
-    getNullBridgeSnapshot
-  );
 
   const emptySearchQuery =
     searchQuery !== undefined

@@ -1208,7 +1208,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
         pm_sup_attendance: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_attendance'), icon: Clock },
         pm_sup_staffing: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_staffing'), icon: Users },
         pm_sup_expenses: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_expenses'), icon: FileText },
-        pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمواهب', 'Équipe & Talents', 'Team & Talents'), icon: Users },
+        staff: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: l3('فريق الوكالة', 'Équipe Agence', 'Agency Team'), icon: Users },
+        pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('المواهب والمنشطون', 'Talents & Animateurs', 'Talents & Promoters'), icon: Users },
         pm_rh_dossier: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_dossier'), icon: FileText },
         pm_rh_walkin: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_walkin'), icon: DoorOpen },
         pm_compta_payroll: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
@@ -1220,7 +1221,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         scheduler: { roleKey: 'chef_projet', role: t('pm_role_chef_projet_name'), screen: t('pm_screen_cp_projects'), icon: Kanban },
         registrations: { roleKey: 'crea', role: t('pm_role_crea_name'), screen: t('pm_screen_crea_kanban'), icon: Layers },
         analytics: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_missions'), icon: Radio },
-        members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('الفريق والمواهب', 'Équipe & Talents', 'Team & Talents'), icon: Users },
+        members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: l3('المواهب والمنشطون', 'Talents & Animateurs', 'Talents & Promoters'), icon: Users },
         clients: { roleKey: activeDirRoleKey, role: activeDirRoleLabel, screen: l3('العملاء', 'Clients', 'Clients'), icon: Users },
         finance: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         shop: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_stock'), icon: Boxes },
@@ -1268,7 +1269,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             : fallbackRoleKey === 'superviseur'
             ? t('pm_screen_sup_missions')
             : fallbackRoleKey === 'rh'
-            ? l3('الفريق والمواهب', 'Équipe & Talents', 'Team & Talents')
+            ? l3('المواهب والمنشطون', 'Talents & Animateurs', 'Talents & Promoters')
             : t('pm_screen_compta_payroll'),
         icon:
           fallbackRoleKey === 'direction' ||

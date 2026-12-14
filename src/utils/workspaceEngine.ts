@@ -1187,7 +1187,7 @@ export function resolveWorkspaceDrilldownScreen(
     return 'shop';
   }
   if (domain === 'staff') {
-    return cat === 'project_milestone' ? 'pm_rh_talents' : 'staff';
+    return 'staff';
   }
   if (domain === 'marketing') {
     return 'website';

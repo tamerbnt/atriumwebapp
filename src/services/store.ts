@@ -2874,7 +2874,7 @@ function notify(immediatePersist = false, uiOnly = false) {
     ) {
       persistTimer = setTimeout(() => {
         persistTimer = null;
-        if (typeof window.requestIdleCallback === 'function') {
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
           persistIdleId = window.requestIdleCallback(
             () => {
               persistIdleId = null;
