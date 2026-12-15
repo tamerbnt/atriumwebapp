@@ -15,6 +15,8 @@ import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { Button } from '@/atrium/core';
 import { t } from '../../utils/i18n';
+import { formatMoney } from '../../utils/rules';
+import { useBusinessCurrency } from '../../hooks/useIsReadOnlyAuditor';
 import { formatDisclosureSummary } from '../../utils/modalDisclosure';
 
 interface LeadModalProps {
@@ -25,6 +27,7 @@ interface LeadModalProps {
 
 export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose, leadToEdit }) => {
   const { addLead, updateLead } = useAtriumActions();
+  const currency = useBusinessCurrency();
   const { plans, terminology, language, networkMode } = useAtriumSelector(
     (s) => ({
       plans: selectCurrentPlansFromState(s),
@@ -176,7 +179,7 @@ export const LeadModal: React.FC<LeadModalProps> = ({ isOpen, onClose, leadToEdi
                 return {
                   value: p.id,
                   label: p.name,
-                  sublabel: `${p.durationDays != null ? `${p.durationDays} ${language === 'ar' ? 'يوم' : language === 'fr' ? 'jours' : 'days'}` : '—'} · ${priceNum.toLocaleString()} DA`,
+                  sublabel: `${p.durationDays != null ? `${p.durationDays} ${language === 'ar' ? 'يوم' : language === 'fr' ? 'jours' : 'days'}` : '—'} · ${formatMoney(priceNum, currency)}`,
                 };
               }),
             ]}

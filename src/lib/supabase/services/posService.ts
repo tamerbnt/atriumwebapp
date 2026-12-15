@@ -72,28 +72,77 @@ export const mapStockMovementFromDb = (row: any): StockMovement => {
   };
 };
 
+const POS_PRODUCT_BASE_SELECT =
+  'id, account_id, business_id, branch_id, staff_id, name, description, price_amount, cost_amount, stock_quantity, sku, barcode, category, image_url, reorder_level, is_active, is_pinned';
+const POS_PRODUCT_EXT_SELECT = `${POS_PRODUCT_BASE_SELECT}, variants, modifier_groups, recipe_bom, is_weighted, plu_code, unit, expiry_date, version`;
+
+const POS_SALE_BASE_SELECT =
+  'id, account_id, business_id, branch_id, staff_id, customer_id, customer_name, total_amount, payment_method, status, notes, sold_at, created_at, pos_sale_items(product_id, product_name, quantity, unit_price, total_price)';
+const POS_SALE_EXT_SELECT =
+  'id, account_id, business_id, branch_id, staff_id, customer_id, customer_name, total_amount, tip_centimes, order_channel, table_id, table_label, delivery_address, delivery_courier, delivery_fee_centimes, payment_method, status, void_reason, void_pin_verified, voided_at, voided_by_staff_id, notes, sold_at, created_at, version, pos_sale_items(product_id, product_name, quantity, unit_price, total_price)';
+
+const POS_PARKED_BASE_SELECT =
+  'id, account_id, business_id, branch_id, staff_id, label, customer_name, items, discount, total_amount, notes, created_at';
+const POS_PARKED_EXT_SELECT = `${POS_PARKED_BASE_SELECT}, version`;
+
+const POS_MOVEMENT_BASE_SELECT =
+  'id, account_id, business_id, branch_id, staff_id, product_id, product_name, movement_type, quantity, previous_stock, new_stock, reason, created_at';
+const POS_MOVEMENT_EXT_SELECT = `${POS_MOVEMENT_BASE_SELECT}, version`;
+
+let posProductsSupportsExtendedCols = true;
+let posSalesSupportsExtendedCols = true;
+let posParkedOrdersSupportsVersion = true;
+let posStockMovementsSupportsVersion = true;
+
+function isMissingColumnError(err: any): boolean {
+  const msg = String(err?.message || err || '');
+  return (
+    err?.code === '42703' ||
+    err?.code === 'PGRST204' ||
+    /column .* does not exist|could not find the .* column/i.test(msg)
+  );
+}
+
 export const posService = {
   async fetchProducts(branchId: string, updatedAfter?: string | null): Promise<Product[]> {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const data = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('pos_products')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, name, description, price_amount, cost_amount, stock_quantity, sku, barcode, category, image_url, reorder_level, is_active, is_pinned, variants, modifier_groups, recipe_bom, is_weighted, plu_code, unit, expiry_date, version'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .eq('is_active', true)
-          .is('deleted_at', null)
-          .order('name', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to);
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('pos_products')
+            .select(selectCols)
+            .eq('branch_id', toValidUuid(branchId))
+            .eq('is_active', true)
+            .is('deleted_at', null)
+            .order('name', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to);
 
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
+
+    try {
+      let data: any[];
+      if (posProductsSupportsExtendedCols) {
+        try {
+          data = await runQuery(POS_PRODUCT_EXT_SELECT);
+        } catch (colErr: any) {
+          if (isMissingColumnError(colErr)) {
+            posProductsSupportsExtendedCols = false;
+            data = await runQuery(POS_PRODUCT_BASE_SELECT);
+          } else {
+            throw colErr;
+          }
+        }
+      } else {
+        data = await runQuery(POS_PRODUCT_BASE_SELECT);
+      }
 
       return data.map(mapProductFromDb);
     } catch {
@@ -109,7 +158,7 @@ export const posService = {
       staffId: product.staffId,
     });
 
-    const payload = {
+    const payload: Record<string, any> = {
       id: toValidUuid(product.id),
       ...trace,
       name: product.name,
@@ -124,17 +173,21 @@ export const posService = {
       image_url: product.imageUrl || null,
       is_pinned: Boolean(product.isPinned),
       is_active: product.isActive,
-      variants: Array.isArray(product.variants) ? product.variants : [],
-      modifier_groups: Array.isArray(product.modifierGroups) ? product.modifierGroups : [],
-      recipe_bom: Array.isArray(product.recipeBom) ? product.recipeBom : [],
-      is_weighted: Boolean(product.isWeighted),
-      plu_code: product.pluCode || null,
-      unit: product.unit || 'pcs',
-      expiry_date: product.expiryDate || null,
+      ...(posProductsSupportsExtendedCols
+        ? {
+            variants: Array.isArray(product.variants) ? product.variants : [],
+            modifier_groups: Array.isArray(product.modifierGroups) ? product.modifierGroups : [],
+            recipe_bom: Array.isArray(product.recipeBom) ? product.recipeBom : [],
+            is_weighted: Boolean(product.isWeighted),
+            plu_code: product.pluCode || null,
+            unit: product.unit || 'pcs',
+            expiry_date: product.expiryDate || null,
+          }
+        : {}),
     };
 
     const res = await syncCoordinator.mutateOrQueueUpsert('pos_products', payload, {
-      expectedVersion: product.version,
+      expectedVersion: posProductsSupportsExtendedCols ? product.version : undefined,
       entityType: 'Product',
       entityLabel: product.name,
       localData: payload,
@@ -151,22 +204,40 @@ export const posService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const data = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('pos_sales')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, customer_id, customer_name, total_amount, tip_centimes, order_channel, table_id, table_label, delivery_address, delivery_courier, delivery_fee_centimes, payment_method, status, void_reason, void_pin_verified, voided_at, voided_by_staff_id, notes, sold_at, created_at, version, pos_sale_items(product_id, product_name, quantity, unit_price, total_price)'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('sold_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('pos_sales')
+            .select(selectCols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('sold_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
 
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
+
+    try {
+      let data: any[];
+      if (posSalesSupportsExtendedCols) {
+        try {
+          data = await runQuery(POS_SALE_EXT_SELECT);
+        } catch (colErr: any) {
+          if (isMissingColumnError(colErr)) {
+            posSalesSupportsExtendedCols = false;
+            data = await runQuery(POS_SALE_BASE_SELECT);
+          } else {
+            throw colErr;
+          }
+        }
+      } else {
+        data = await runQuery(POS_SALE_BASE_SELECT);
+      }
 
       return data.map((row: any) =>
         mapSaleFromDb({
@@ -211,19 +282,40 @@ export const posService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    const data = await fetchAllPages<any>((from, to) =>
-      (client as any)
-        .from('pos_parked_orders')
-        .select(
-          'id, account_id, business_id, branch_id, staff_id, label, customer_name, items, discount, total_amount, notes, version, created_at'
-        )
-        .eq('branch_id', toValidUuid(branchId))
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to)
-    );
-    return data.map(mapParkedOrderFromDb);
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('pos_parked_orders')
+            .select(selectCols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
+      );
+
+    try {
+      let data: any[];
+      if (posParkedOrdersSupportsVersion) {
+        try {
+          data = await runQuery(POS_PARKED_EXT_SELECT);
+        } catch (colErr: any) {
+          if (isMissingColumnError(colErr)) {
+            posParkedOrdersSupportsVersion = false;
+            data = await runQuery(POS_PARKED_BASE_SELECT);
+          } else {
+            throw colErr;
+          }
+        }
+      } else {
+        data = await runQuery(POS_PARKED_BASE_SELECT);
+      }
+      return data.map(mapParkedOrderFromDb);
+    } catch {
+      return [];
+    }
   },
 
   async upsertParkedOrder(order: ParkedOrder): Promise<boolean> {
@@ -244,7 +336,7 @@ export const posService = {
       notes: order.notes || null,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('pos_parked_orders', payload, {
-      expectedVersion: order.version,
+      expectedVersion: posParkedOrdersSupportsVersion ? order.version : undefined,
       entityType: 'ParkedOrder',
       entityLabel: order.referenceName,
       localData: payload,
@@ -261,19 +353,40 @@ export const posService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    const data = await fetchAllPages<any>((from, to) =>
-      (client as any)
-        .from('pos_stock_movements')
-        .select(
-          'id, account_id, business_id, branch_id, staff_id, product_id, product_name, movement_type, quantity, previous_stock, new_stock, reason, version, created_at'
-        )
-        .eq('branch_id', toValidUuid(branchId))
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to)
-    );
-    return data.map(mapStockMovementFromDb);
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('pos_stock_movements')
+            .select(selectCols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
+      );
+
+    try {
+      let data: any[];
+      if (posStockMovementsSupportsVersion) {
+        try {
+          data = await runQuery(POS_MOVEMENT_EXT_SELECT);
+        } catch (colErr: any) {
+          if (isMissingColumnError(colErr)) {
+            posStockMovementsSupportsVersion = false;
+            data = await runQuery(POS_MOVEMENT_BASE_SELECT);
+          } else {
+            throw colErr;
+          }
+        }
+      } else {
+        data = await runQuery(POS_MOVEMENT_BASE_SELECT);
+      }
+      return data.map(mapStockMovementFromDb);
+    } catch {
+      return [];
+    }
   },
 
   async upsertReceiptConfig(

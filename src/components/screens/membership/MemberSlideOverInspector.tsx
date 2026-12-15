@@ -25,7 +25,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Member, UnifiedDocument } from '../../../types/index';
-import { calculateDaysRemaining } from '../../../utils/rules';
+import { calculateDaysRemaining, formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { Sp, TUNES, subscribeFrame, wake } from './motion/adherentsMotion';
 import { clamp, computePanelMetrics } from './motion/adherentsMath';
@@ -41,7 +41,7 @@ import {
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { t } from '../../../utils/i18n';
@@ -163,6 +163,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
   );
   const taxContext = useTaxRegimeContext();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const currency = useBusinessCurrency();
   const esLocale =
     branchState.language === 'ar' ? 'ar' : branchState.language === 'en' ? 'en' : 'fr';
   const L = useCallback(
@@ -1312,7 +1313,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           color: balanceAmount > 0 ? 'var(--brand-text)' : 'var(--ok-fg)',
                         }}
                       >
-                        {balanceAmount > 0 ? `${balanceAmount.toLocaleString('en-US')} DZD` : L('Settled', 'Soldé', 'مسدد')}
+                        {balanceAmount > 0 ? formatMoney(balanceAmount, currency) : L('Settled', 'Soldé', 'مسدد')}
                       </div>
                       {balanceAmount > 0 && !isReadOnlyAuditor && (
                         <Button
@@ -1380,7 +1381,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               </span>
                               <span className="flex items-center gap-2 shrink-0">
                                 <b className="tabular-nums t-cap">
-                                  {Math.round(totalDzd).toLocaleString('en-US')} DZD
+                                  {formatMoney(Math.round(totalDzd), currency)}
                                 </b>
                                 <span
                                   className={`px-2 py-[2px] rounded-full t-small font-medium ${
@@ -1426,7 +1427,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               </span>
                               <span className="flex items-center gap-2 shrink-0">
                                 <b className="tabular-nums t-cap">
-                                  {Math.round(inv.totalAmount).toLocaleString('en-US')} DZD
+                                  {formatMoney(Math.round(inv.totalAmount), currency)}
                                 </b>
                                 <span
                                   className={`pill px-2 py-[2px] rounded-full t-small font-medium ${

@@ -37,6 +37,7 @@ import {
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { AccessRestrictedView } from '../../common/AccessRestrictedView';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -49,6 +50,7 @@ export const MembershipStaffView: React.FC<any> = () => {
   const displayViewMode = viewTransition.settledTab;
   const { isAr, isEn, language } = foundation;
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
+  const currency = useBusinessCurrency();
   const branchesById = useMemo(() => buildBranchesByIdMap(foundation.branches), [foundation.branches]);
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -89,7 +91,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         statusVariant,
         metricPrimary: foundation.isOwnerViewer
           ? member.salary
-            ? `${member.salary.toLocaleString()} DZD`
+            ? formatMoney(member.salary, currency)
             : '—'
           : isPresent
           ? isAr ? 'حاضر اليوم' : isEn ? 'In Gym' : 'Présent'
@@ -114,14 +116,14 @@ export const MembershipStaffView: React.FC<any> = () => {
             : isAr ? 'العقد والحضور' : isEn ? 'Contract & Shift' : 'Contrat & Présence',
           primaryText: foundation.isOwnerViewer
             ? member.salary
-              ? `${member.salary.toLocaleString()} DZD`
+              ? formatMoney(member.salary, currency)
               : 'Non défini'
             : member.contractType || member.recruitmentType || 'CDI',
           secondaryText: `${member.contractType || 'CDI'} · ${isPresent ? (isAr ? 'حاضر اليوم' : 'Pointé auj.') : (isAr ? 'غير موقع' : 'Non pointé')}`,
         },
       };
     },
-    [isAr, isEn, branchesById, currentBranch, language, foundation.isOwnerViewer, foundation.pinnedStaffIds]
+    [isAr, isEn, branchesById, currentBranch, language, currency, foundation.isOwnerViewer, foundation.pinnedStaffIds]
   );
 
   const getFanActions = useCallback(
@@ -352,7 +354,7 @@ export const MembershipStaffView: React.FC<any> = () => {
             accessorKey: 'salary',
             cell: (member: StaffMember) => (
               <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
-                {member.salary ? `${member.salary.toLocaleString()} DZD` : '—'}
+                {member.salary ? formatMoney(member.salary, currency) : '—'}
               </span>
             ),
           } as ColumnDefinition<StaffMember>,
@@ -500,8 +502,8 @@ export const MembershipStaffView: React.FC<any> = () => {
                   badgeSuffix: isAr ? 'عضو' : isEn ? 'staff' : 'agents',
                   valuePrefix: '',
                   valueCount: foundation.totalMonthlyPayroll,
-                  valueSuffix: ' DZD',
-                  formatValue: (n) => formatMoney(n),
+                  valueSuffix: ` ${currency}`,
+                  formatValue: (n) => formatMoney(n, currency),
                   caption: isAr
                     ? `${foundation.onLeaveCount} عطلة · ${foundation.frozenCount} موقوف`
                     : isEn

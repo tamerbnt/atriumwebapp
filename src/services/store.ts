@@ -7742,6 +7742,54 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       });
     }
 
+    const registerPosCoreSyncTasks = () => {
+      if (shouldSyncTable('pos_products')) {
+        tasks.push(async () => {
+          const products = await posService.fetchProducts(branchId, updatedAfter);
+          if (products.length > 0) {
+            const others = (globalState.products || []).filter((p) => p.facilityId !== branchId && p.branchId !== branchId);
+            const cur = (globalState.products || []).filter((p) => p.facilityId === branchId || p.branchId === branchId);
+            updates.products = [
+              ...(updatedAfter ? mergeById(cur, products) : products),
+              ...others,
+            ];
+          }
+        });
+      }
+      if (shouldSyncTable('pos_sales', 'pos_sale_items')) {
+        tasks.push(async () => {
+          const sales = await posService.fetchSales(branchId, updatedAfter);
+          if (sales.length > 0) {
+            const others = (globalState.sales || []).filter((s) => s.facilityId !== branchId && s.branchId !== branchId);
+            const cur = (globalState.sales || []).filter((s) => s.facilityId === branchId || s.branchId === branchId);
+            updates.sales = [
+              ...(updatedAfter ? mergeById(cur, sales) : sales),
+              ...others,
+            ];
+          }
+        });
+      }
+      if (shouldSyncTable('pos_parked_orders')) {
+        tasks.push(async () => {
+          const parked = await posService.fetchParkedOrders(branchId);
+          if (parked.length > 0) {
+            const others = (globalState.parkedOrders || []).filter((p) => p.facilityId !== branchId && p.branchId !== branchId);
+            updates.parkedOrders = [...parked, ...others];
+          }
+        });
+      }
+      if (shouldSyncTable('pos_stock_movements')) {
+        tasks.push(async () => {
+          const movements = await posService.fetchStockMovements(branchId);
+          if (movements.length > 0) {
+            const others = (globalState.stockMovements || []).filter((m) => m.facilityId !== branchId && m.branchId !== branchId);
+            const cur = (globalState.stockMovements || []).filter((m) => m.facilityId === branchId || m.branchId === branchId);
+            updates.stockMovements = [...mergeById(cur, movements), ...others];
+          }
+        });
+      }
+    };
+
     if (activeCategory === 'membership_session') {
       if (shouldSyncTable('gym_plans')) {
         tasks.push(async () => {
@@ -7887,6 +7935,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           }
         });
       }
+      registerPosCoreSyncTasks();
     } else if (activeCategory === 'appointment_service') {
       if (shouldSyncTable('salon_appointments')) {
         tasks.push(async () => {
@@ -7970,36 +8019,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         });
       }
     } else if (activeCategory === 'pos_inventory') {
-      if (shouldSyncTable('pos_products')) {
-        tasks.push(async () => {
-          const products = await posService.fetchProducts(branchId, updatedAfter);
-          if (products.length > 0) {
-            updates.products = updatedAfter ? mergeById(globalState.products || [], products) : products;
-          }
-        });
-      }
-      if (shouldSyncTable('pos_sales', 'pos_sale_items')) {
-        tasks.push(async () => {
-          const sales = await posService.fetchSales(branchId, updatedAfter);
-          if (sales.length > 0) {
-            updates.sales = updatedAfter ? mergeById(globalState.sales || [], sales) : sales;
-          }
-        });
-      }
-      if (shouldSyncTable('pos_parked_orders')) {
-        tasks.push(async () => {
-          const parked = await posService.fetchParkedOrders(branchId);
-          if (parked.length > 0) updates.parkedOrders = parked;
-        });
-      }
-      if (shouldSyncTable('pos_stock_movements')) {
-        tasks.push(async () => {
-          const movements = await posService.fetchStockMovements(branchId);
-          if (movements.length > 0) {
-            updates.stockMovements = mergeById(globalState.stockMovements || [], movements);
-          }
-        });
-      }
+      registerPosCoreSyncTasks();
       if (shouldSyncTable('pos_cash_sessions')) {
         tasks.push(async () => {
           const sessions = await posService.fetchCashSessions(branchId, updatedAfter);

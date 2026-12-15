@@ -155,6 +155,7 @@ export interface BoutiqueWorkspaceProps {
   onAddCustomCatalogItem?: () => void;
   onEditCustomCatalogItem?: (item: BoutiqueCatalogItem) => boolean | void;
   onDeleteCustomCatalogItem?: (item: BoutiqueCatalogItem) => void;
+  hideHeader?: boolean;
 }
 
 export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
@@ -186,6 +187,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
   onAddCustomCatalogItem,
   onEditCustomCatalogItem,
   onDeleteCustomCatalogItem,
+  hideHeader = false,
 }) => {
   const {
     account,
@@ -1372,27 +1374,15 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         }`}
         dir={isRtl ? 'rtl' : 'ltr'}
       >
-      <OfflineRetryBanner
-        isOffline={networkMode === 'offline'}
-        isTimedOut={isSyncTimeout}
-        onRetry={retryCloudSync}
-      />
-
-      <div
-        className={
-          headerSecondaryActions
-            ? 'flex flex-col gap-3 shrink-0'
-            : 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 flex-wrap shrink-0'
-        }
-      >
-        <ScreenHeaderBar
-          icon={headerIcon || <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={headerTitle || strings.boutiqueTitle}
-          secondaryActions={headerSecondaryActions}
-          className={headerSecondaryActions ? '' : 'min-w-0'}
+      {!hideHeader && (
+        <OfflineRetryBanner
+          isOffline={networkMode === 'offline'}
+          isTimedOut={isSyncTimeout}
+          onRetry={retryCloudSync}
         />
+      )}
 
-        {/* Top 3-Tab Strip (+ Specialized Vertical Tabs) */}
+      {hideHeader ? (
         <div className="flex items-center justify-between gap-3 flex-wrap shrink-0">
           <BeadTabs
             options={tabOptions}
@@ -1407,7 +1397,38 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
             aria-label={strings.boutiqueTitle}
           />
         </div>
-      </div>
+      ) : (
+        <div
+          className={
+            headerSecondaryActions
+              ? 'flex flex-col gap-3 shrink-0'
+              : 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 flex-wrap shrink-0'
+          }
+        >
+          <ScreenHeaderBar
+            icon={headerIcon || <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
+            title={headerTitle || strings.boutiqueTitle}
+            secondaryActions={headerSecondaryActions}
+            className={headerSecondaryActions ? '' : 'min-w-0'}
+          />
+
+          {/* Top 3-Tab Strip (+ Specialized Vertical Tabs) */}
+          <div className="flex items-center justify-between gap-3 flex-wrap shrink-0">
+            <BeadTabs
+              options={tabOptions}
+              value={activeTab}
+              onValueChange={(v) => setActiveTab(v)}
+              onTransitionSettle={tabTransition.notifySettled}
+              onTabHover={(id) => {
+                if (id === 'fournisseurs') void loadFournisseursTab();
+                const vt = verticalTabs.find((v) => v.id === id);
+                vt?.onHover?.();
+              }}
+              aria-label={strings.boutiqueTitle}
+            />
+          </div>
+        </div>
+      )}
 
       {showInitialSkeleton ? (
         <SkeletonPosRegister />

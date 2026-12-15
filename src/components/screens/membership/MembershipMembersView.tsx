@@ -1382,7 +1382,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           ...dynamicAvailablePlans.map((p) => ({
             value: p.id,
             label: compactFilterLabel(p.name).label,
-            sublabel: p.price > 0 ? formatMoney(p.price) : undefined,
+            sublabel: p.price > 0 ? formatMoney(p.price, currency) : undefined,
             count: planCounts.get(p.id) ?? 0,
             tooltip: p.name,
           })),
@@ -1411,6 +1411,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       planCounts,
       statusFilter,
       extendedStatusOptions,
+      currency,
     ]
   );
 
@@ -2187,23 +2188,23 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   </div>
                   <div className="flex justify-between tabular-nums text-[var(--muted)]">
                     <span>{language === 'ar' ? 'سعر الباقة' : language === 'en' ? 'Plan Rate' : 'Tarif formule'}</span>
-                    <span className="font-semibold text-[var(--ink)]">{formatMoney(grossPlanDzd)}</span>
+                    <span className="font-semibold text-[var(--ink)]">{formatMoney(grossPlanDzd, currency)}</span>
                   </div>
                   {renewPromoDiscountDzd > 0 && (
                     <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
                       <span>{language === 'ar' ? 'تخفيض العرض' : language === 'en' ? 'Promotion Discount' : 'Remise Promotion'}</span>
-                      <span>-{formatMoney(renewPromoDiscountDzd)}</span>
+                      <span>-{formatMoney(renewPromoDiscountDzd, currency)}</span>
                     </div>
                   )}
                   {renewRewardsDraft.totalDiscountDzd > 0 && (
                     <div className="flex justify-between tabular-nums text-[var(--ok-fg)] font-semibold">
                       <span>{language === 'ar' ? 'خصم المكافآت' : language === 'en' ? 'Rewards / Avoir' : 'Fidélité / Avoir'}</span>
-                      <span>-{formatMoney(renewRewardsDraft.totalDiscountDzd)}</span>
+                      <span>-{formatMoney(renewRewardsDraft.totalDiscountDzd, currency)}</span>
                     </div>
                   )}
                   <div className="flex justify-between pt-1.5 border-t border-[var(--atr-divider)] font-semibold tabular-nums">
                     <span>{language === 'ar' ? 'الصافي للدفع' : language === 'en' ? 'Net Payable' : 'Net à payer'}</span>
-                    <span className="text-[var(--brand-text)]">{formatMoney(netRenewalDzd)}</span>
+                    <span className="text-[var(--brand-text)]">{formatMoney(netRenewalDzd, currency)}</span>
                   </div>
                 </div>
 

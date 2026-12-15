@@ -75,8 +75,8 @@ export const mapClassEnrollmentFromDb = (row: any): GymClassEnrollment => ({
 
 const MEMBER_BASE_SELECT =
   'id, account_id, business_id, branch_id, staff_id, full_name, email, phone_number, card_id, nfc_uid, barcode, plan_id, plan_name, status, start_date, expiration_date, remaining_sessions, gender, notes, emergency_contact_name, emergency_contact_phone, profile_image_url, auto_renew, billing_cycle_days, family_group_id, family_role, frozen_at, freeze_until, freeze_days_used, freeze_fee_centimes, freeze_reason, qr_token, version, deleted_at, created_at, updated_at';
-let gymMembersSupportsBalance: boolean | null = null;
-let walkInTicketsSupportsExtendedCols: boolean | null = null;
+let gymMembersSupportsBalance = true;
+let walkInTicketsSupportsExtendedCols = true;
 
 export const memberService = {
   async fetchMembers(branchId: string, updatedAfter?: string | null): Promise<Member[]> {
@@ -166,7 +166,7 @@ export const memberService = {
       freeze_fee_centimes: member.freezeFeeCentimes ?? 0,
       freeze_reason: member.freezeReason || null,
       qr_token: member.qrToken || null,
-      ...(gymMembersSupportsBalance === true ? { balance: Number(member.balance || 0) } : {}),
+      ...(gymMembersSupportsBalance !== false ? { balance: Number(member.balance || 0) } : {}),
     };
 
     const result = await syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
@@ -223,7 +223,7 @@ export const memberService = {
       freeze_fee_centimes: member.freezeFeeCentimes ?? 0,
       freeze_reason: member.freezeReason || null,
       qr_token: member.qrToken || null,
-      ...(gymMembersSupportsBalance === true ? { balance: Number(member.balance || 0) } : {}),
+      ...(gymMembersSupportsBalance !== false ? { balance: Number(member.balance || 0) } : {}),
     };
 
     return syncCoordinator.mutateOrQueueUpsert('gym_members', payload, {
@@ -417,7 +417,7 @@ export const memberService = {
       payment_method: ticket.paymentMethod || 'cash',
       valid_date: (ticket.issuedAt || new Date().toISOString()).slice(0, 10),
       is_used: ticket.status === 'voided' || ticket.status === 'refunded',
-      ...(walkInTicketsSupportsExtendedCols === true
+      ...(walkInTicketsSupportsExtendedCols !== false
         ? {
             timbre_fiscal_dzd: Number(ticket.timbreFiscalDzd || 0),
             status: ticket.status || 'issued',

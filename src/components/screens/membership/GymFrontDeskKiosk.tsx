@@ -39,7 +39,7 @@ import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/au
 import { sequenceService, toValidUuid } from '../../../lib/supabase/index';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
+import { SkeletonKioskGrid, SkeletonPageHeader } from '../../ui/skeleton/StructuralSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { Button } from '@/atrium/core';
@@ -50,7 +50,6 @@ import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
-import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
 import type { BoutiqueCatalogItem } from '../../shared/boutique/boutiqueTypes';
 import {
@@ -186,7 +185,6 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     [products]
   );
   const isRtl = language === 'ar';
-  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
   const kioskTabOptions: BeadTabOption[] = useMemo(() => {
     const opts: BeadTabOption[] = [
       {
@@ -699,13 +697,14 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
 
   if (showSkeleton && (members.length === 0 || networkMode === 'force_skeleton')) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="w-full space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
         <OfflineRetryBanner
           isOffline={isOffline}
           isTimedOut={isTimedOut}
           lastSyncedAt={lastSyncedAt}
           onRetry={retryCloudSync}
         />
+        <SkeletonPageHeader />
         <ScreenPod>
           <SkeletonKioskGrid count={8} />
         </ScreenPod>
@@ -714,7 +713,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="w-full space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
       <OfflineRetryBanner
         isOffline={isOffline}
         isTimedOut={isTimedOut}
@@ -722,211 +721,194 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         onRetry={retryCloudSync}
       />
 
+      <ScreenHeaderBar
+        icon={<Scan size={20} strokeWidth={1.8} aria-hidden="true" />}
+        title={isRtl ? 'الاستقبال' : language === 'en' ? 'Front Desk' : 'Accueil'}
+        primaryAction={
+          !isReadOnlyAuditor && kioskTab !== 'boutique'
+            ? {
+                label: isRtl ? 'بيع تذكرة حصة (Pass)' : language === 'en' ? 'Sell Day Pass' : 'Vendre Pass Séance',
+                icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsWalkInModalOpen(true),
+                dataAction: 'primary',
+              }
+            : undefined
+        }
+      />
+
       <BeadTabs
         options={kioskTabOptions}
         value={kioskTab}
         onValueChange={(v) => setKioskTab(v as 'checkins' | 'day_passes' | 'boutique')}
         onTransitionSettle={kioskTabTransition.notifySettled}
-        aria-label="Gym Front Desk Views"
+        aria-label={isRtl ? 'أقسام الاستقبال' : language === 'en' ? 'Front Desk Views' : 'Vues Accueil'}
       />
 
-      {kioskTabTransition.settledTab === 'boutique' && deskPerms.canUseCaisse && !isReadOnlyAuditor ? (
-        <BoutiqueWorkspace
-          category="membership_session"
-          headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
-          headerTitle={
-            isRtl ? 'صندوق الاستقبال والمتجر' : language === 'en' ? 'Front-Desk Boutique & Caisse' : 'Boutique & Caisse Accueil'
-          }
-          headerSubtitle={boutiqueStrings.boutiqueTitle}
-          catalogItems={boutiqueCatalogItems}
-        />
-      ) : kioskTabTransition.settledTab === 'day_passes' ? (
-        <TabTransitionPanel
-          isSwitching={kioskTabTransition.isSwitching}
-          revealKey={kioskTabTransition.revealKey}
-          skeleton={<VerticalTabSkeleton preset="collection_table" />}
-        >
-          <ScreenHeaderBar
-            icon={<Ticket size={20} strokeWidth={1.8} aria-hidden="true" />}
-            title={isRtl ? 'سجل تذاكر اليوم' : language === 'en' ? 'Day Passes Log' : 'Journal des Pass Journée'}
-            primaryAction={
-              isReadOnlyAuditor
-                ? undefined
-                : {
-                    label: isRtl ? 'بيع تذكرة حصة (Pass)' : language === 'en' ? 'Sell Day Pass' : 'Vendre Pass Séance',
-                    icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => setIsWalkInModalOpen(true),
-                    dataAction: 'primary',
-                  }
-            }
+      <TabTransitionPanel
+        isSwitching={kioskTabTransition.isSwitching}
+        revealKey={kioskTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={kioskTab === 'day_passes' ? 'collection_table' : 'kiosk'}
           />
-          <ScreenPod data-testid="gym-day-passes-log">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--atr-divider)]">
-              <div className="relative flex-1 min-w-[220px] max-w-md">
-                <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={dayPassSearch}
-                  onChange={(e) => setDayPassSearch(e.target.value)}
-                  placeholder={isRtl ? 'بحث بالاسم أو رقم التذكرة...' : language === 'en' ? 'Search ticket #, visitor, or phone...' : 'Rechercher n° ticket, visiteur ou téléphone...'}
-                  className="w-full h-10 ps-9 pe-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
-                />
-              </div>
-              <span className="t-cap text-[var(--muted)] tabular-nums">
-                {filteredWalkInTickets.length} {isRtl ? 'تذكرة' : language === 'en' ? 'passes' : 'tickets'}
-              </span>
-            </div>
-
-            {filteredWalkInTickets.length === 0 ? (
-              <div className="py-10">
-                <EmptyState
-                  variant="compact"
-                  icon={<Ticket size={20} strokeWidth={1.8} aria-hidden="true" />}
-                  title={isRtl ? 'لا توجد تذاكر مسجلة' : language === 'en' ? 'No day passes issued' : 'Aucun pass séance émis'}
-                  description={isRtl ? 'أصدر تذكرة جديدة للزوار من زر البيع.' : language === 'en' ? 'Issue a walk-in pass from the header button.' : 'Émettez un pass visiteur depuis le bouton ci-dessus.'}
-                />
-              </div>
-            ) : (
-              <div className="divide-y divide-[var(--atr-divider)]">
-                {filteredWalkInTickets.map((tk) => {
-                  const totalDzd = Number(tk.amountDzd || 0) + Number(tk.timbreFiscalDzd || 0);
-                  const isVoided = tk.status === 'voided';
-                  const isRefunded = tk.status === 'refunded';
-                  const isInactive = isVoided || isRefunded;
-                  return (
-                    <div key={tk.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="t-small font-semibold text-[var(--ink)]">{tk.clientName}</span>
-                          <span className="t-cap font-mono text-[var(--muted)] tabular-nums">{tk.ticketNumber}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                              isVoided
-                                ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                : isRefunded
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                                : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                            }`}
-                          >
-                            {isVoided
-                              ? isRtl ? 'ملغاة' : language === 'en' ? 'Voided' : 'Annulé'
-                              : isRefunded
-                              ? isRtl ? 'مسترجعة' : language === 'en' ? 'Refunded' : 'Remboursé'
-                              : isRtl ? 'نشطة' : language === 'en' ? 'Active' : 'Actif'}
-                          </span>
-                        </div>
-                        <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
-                          {new Date(tk.issuedAt).toLocaleString()} · {tk.paymentMethod?.toUpperCase() || 'CASH'}
-                          {tk.phone ? ` · ${tk.phone}` : ''}
-                          {tk.timbreFiscalDzd > 0 ? ` · +${formatMoney(tk.timbreFiscalDzd, currency)} timbre` : ''}
-                          {tk.refundReason ? ` · ${tk.refundReason}` : ''}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={`t-label font-semibold tabular-nums ${isInactive ? 'line-through text-[var(--muted)]' : 'text-[var(--brand-text)]'}`}>
-                          {formatMoney(totalDzd, currency)}
-                        </span>
-                        <Button
-                          type="button"
-                          tone="soft"
-                          size={32}
-                          onClick={() => setLastPrintedTicket(tk)}
-                          aria-label={isRtl ? 'معاينة وطباعة' : 'Preview & Print'}
-                        >
-                          <Printer size={14} strokeWidth={2} aria-hidden="true" />
-                        </Button>
-                        {!isInactive && !isReadOnlyAuditor && (
-                          <>
-                            <Button
-                              type="button"
-                              tone="soft"
-                              size={32}
-                              data-testid={`void-walkin-${tk.id}`}
-                              onClick={() => {
-                                setDayPassActionReason('');
-                                setDayPassActionModal({ ticket: tk, mode: 'void' });
-                              }}
-                            >
-                              <Ban size={14} strokeWidth={2} aria-hidden="true" className="me-1" />
-                              {isRtl ? 'إلغاء' : language === 'en' ? 'Void' : 'Annuler'}
-                            </Button>
-                            <Button
-                              type="button"
-                              tone="soft"
-                              size={32}
-                              data-testid={`refund-walkin-${tk.id}`}
-                              onClick={() => {
-                                setDayPassActionReason('');
-                                setDayPassActionModal({ ticket: tk, mode: 'refund' });
-                              }}
-                            >
-                              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" className="me-1" />
-                              {isRtl ? 'استرجاع' : language === 'en' ? 'Refund' : 'Rembourser'}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </ScreenPod>
-        </TabTransitionPanel>
-      ) : (
-        <TabTransitionPanel
-          isSwitching={kioskTabTransition.isSwitching}
-          revealKey={kioskTabTransition.revealKey}
-          skeleton={<VerticalTabSkeleton preset="kiosk" />}
-        >
-      <ScreenHeaderBar
-        icon={<Scan size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isRtl ? 'الاستقبال' : language === 'en' ? 'Front Desk' : 'Accueil'}
-        primaryAction={
-          isReadOnlyAuditor
-            ? undefined
-            : {
-                label: isRtl ? 'بيع تذكرة حصة (Pass)' : 'Vendre Pass Séance',
-                icon: <Ticket size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setIsWalkInModalOpen(true),
-                dataAction: 'primary',
-              }
         }
-      />
+      >
+        {kioskTabTransition.settledTab === 'boutique' && deskPerms.canUseCaisse && !isReadOnlyAuditor ? (
+          <BoutiqueWorkspace
+            hideHeader
+            category="membership_session"
+            catalogItems={boutiqueCatalogItems}
+          />
+        ) : kioskTabTransition.settledTab === 'day_passes' ? (
+          <div data-testid="gym-day-passes-log" className="space-y-6">
+            <ScreenPod>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--atr-divider)]">
+                <div className="relative flex-1 min-w-[220px] max-w-md">
+                  <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={dayPassSearch}
+                    onChange={(e) => setDayPassSearch(e.target.value)}
+                    placeholder={isRtl ? 'بحث بالاسم أو رقم التذكرة...' : language === 'en' ? 'Search ticket #, visitor, or phone...' : 'Rechercher n° ticket, visiteur ou téléphone...'}
+                    className="w-full h-10 ps-9 pe-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
+                  />
+                </div>
+                <span className="t-cap text-[var(--muted)] tabular-nums">
+                  {filteredWalkInTickets.length} {isRtl ? 'تذكرة' : language === 'en' ? 'passes' : 'tickets'}
+                </span>
+              </div>
 
-      <ScreenKpiBanner
-        heading={isRtl ? 'بوابة الدخول وتدفق الاستقبال' : language === 'en' ? 'Access Control & Check-Ins' : 'Contrôle d’Accès & Passages Directs'}
-        language={language}
-        primaryCard={{
-          label: isRtl ? 'دخول اليوم المقبول' : language === 'en' ? 'Granted Check-Ins' : 'Passages Validés',
-          badgeText: `↗ ${memberCheckIns.length} total`,
-          count: grantedLogsCount,
-          tone: 'emerald',
-          isActive: logFilter === 'Granted',
-          onToggle: () => setLogFilter((p) => (p === 'Granted' ? 'All' : 'Granted')),
-        }}
-        secondaryCard={{
-          label: isRtl ? 'تنبيهات ورفض البوابة' : language === 'en' ? 'Expiring & Denied' : 'Alertes & Refus Portique',
-          badgeText: isRtl ? 'تنبيهات' : 'alertes',
-          count: alertLogsCount,
-          tone: 'terracotta',
-          isActive: logFilter === 'Alert',
-          onToggle: () => setLogFilter((p) => (p === 'Alert' ? 'All' : 'Alert')),
-        }}
-        darkCard={{
-          label: isRtl ? 'المشتركون النشطون' : language === 'en' ? 'Active Members' : 'Adhérents Actifs',
-          badgePrefix: '',
-          badgeCount: walkInTickets.length,
-          badgeSuffix: isRtl ? 'تذاكر' : 'pass',
-          valuePrefix: '',
-          valueCount: activeMembersCount,
-          caption: `${currentBranch?.name || 'Portique'} · ${isRtl ? 'متصل' : 'Opérationnel'}`,
-        }}
-      />
+              {filteredWalkInTickets.length === 0 ? (
+                <div className="py-10">
+                  <EmptyState
+                    variant="compact"
+                    icon={<Ticket size={20} strokeWidth={1.8} aria-hidden="true" />}
+                    title={isRtl ? 'لا توجد تذاكر مسجلة' : language === 'en' ? 'No day passes issued' : 'Aucun pass séance émis'}
+                    description={isRtl ? 'أصدر تذكرة جديدة للزوار من زر البيع.' : language === 'en' ? 'Issue a walk-in pass from the header button.' : 'Émettez un pass visiteur depuis le bouton ci-dessus.'}
+                  />
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--atr-divider)]">
+                  {filteredWalkInTickets.map((tk) => {
+                    const totalDzd = Number(tk.amountDzd || 0) + Number(tk.timbreFiscalDzd || 0);
+                    const isVoided = tk.status === 'voided';
+                    const isRefunded = tk.status === 'refunded';
+                    const isInactive = isVoided || isRefunded;
+                    return (
+                      <div key={tk.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="t-small font-semibold text-[var(--ink)]">{tk.clientName}</span>
+                            <span className="t-cap font-mono text-[var(--muted)] tabular-nums">{tk.ticketNumber}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                isVoided
+                                  ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                  : isRefunded
+                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                  : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                              }`}
+                            >
+                              {isVoided
+                                ? isRtl ? 'ملغاة' : language === 'en' ? 'Voided' : 'Annulé'
+                                : isRefunded
+                                ? isRtl ? 'مسترجعة' : language === 'en' ? 'Refunded' : 'Remboursé'
+                                : isRtl ? 'نشطة' : language === 'en' ? 'Active' : 'Actif'}
+                            </span>
+                          </div>
+                          <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
+                            {new Date(tk.issuedAt).toLocaleString()} · {tk.paymentMethod?.toUpperCase() || 'CASH'}
+                            {tk.phone ? ` · ${tk.phone}` : ''}
+                            {tk.timbreFiscalDzd > 0 ? ` · +${formatMoney(tk.timbreFiscalDzd, currency)} timbre` : ''}
+                            {tk.refundReason ? ` · ${tk.refundReason}` : ''}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`t-label font-semibold tabular-nums ${isInactive ? 'line-through text-[var(--muted)]' : 'text-[var(--brand-text)]'}`}>
+                            {formatMoney(totalDzd, currency)}
+                          </span>
+                          <Button
+                            type="button"
+                            tone="soft"
+                            size={32}
+                            onClick={() => setLastPrintedTicket(tk)}
+                            aria-label={isRtl ? 'معاينة وطباعة' : 'Preview & Print'}
+                          >
+                            <Printer size={14} strokeWidth={2} aria-hidden="true" />
+                          </Button>
+                          {!isInactive && !isReadOnlyAuditor && (
+                            <>
+                              <Button
+                                type="button"
+                                tone="soft"
+                                size={32}
+                                data-testid={`void-walkin-${tk.id}`}
+                                onClick={() => {
+                                  setDayPassActionReason('');
+                                  setDayPassActionModal({ ticket: tk, mode: 'void' });
+                                }}
+                              >
+                                <Ban size={14} strokeWidth={2} aria-hidden="true" className="me-1" />
+                                {isRtl ? 'إلغاء' : language === 'en' ? 'Void' : 'Annuler'}
+                              </Button>
+                              <Button
+                                type="button"
+                                tone="soft"
+                                size={32}
+                                data-testid={`refund-walkin-${tk.id}`}
+                                onClick={() => {
+                                  setDayPassActionReason('');
+                                  setDayPassActionModal({ ticket: tk, mode: 'refund' });
+                                }}
+                              >
+                                <RotateCcw size={14} strokeWidth={2} aria-hidden="true" className="me-1" />
+                                {isRtl ? 'استرجاع' : language === 'en' ? 'Refund' : 'Rembourser'}
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </ScreenPod>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <ScreenKpiBanner
+              heading={isRtl ? 'بوابة الدخول وتدفق الاستقبال' : language === 'en' ? 'Access Control & Check-Ins' : 'Contrôle d’Accès & Passages Directs'}
+              language={language}
+              primaryCard={{
+                label: isRtl ? 'دخول اليوم المقبول' : language === 'en' ? 'Granted Check-Ins' : 'Passages Validés',
+                badgeText: `↗ ${memberCheckIns.length} total`,
+                count: grantedLogsCount,
+                tone: 'emerald',
+                isActive: logFilter === 'Granted',
+                onToggle: () => setLogFilter((p) => (p === 'Granted' ? 'All' : 'Granted')),
+              }}
+              secondaryCard={{
+                label: isRtl ? 'تنبيهات ورفض البوابة' : language === 'en' ? 'Expiring & Denied' : 'Alertes & Refus Portique',
+                badgeText: isRtl ? 'تنبيهات' : 'alertes',
+                count: alertLogsCount,
+                tone: 'terracotta',
+                isActive: logFilter === 'Alert',
+                onToggle: () => setLogFilter((p) => (p === 'Alert' ? 'All' : 'Alert')),
+              }}
+              darkCard={{
+                label: isRtl ? 'المشتركون النشطون' : language === 'en' ? 'Active Members' : 'Adhérents Actifs',
+                badgePrefix: '',
+                badgeCount: walkInTickets.length,
+                badgeSuffix: isRtl ? 'تذاكر' : 'pass',
+                valuePrefix: '',
+                valueCount: activeMembersCount,
+                caption: `${currentBranch?.name || 'Portique'} · ${isRtl ? 'متصل' : 'Opérationnel'}`,
+              }}
+            />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <ScreenPod>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 space-y-6">
+                <ScreenPod>
             <form onSubmit={handleScanSubmit} className="relative space-y-3">
               <label
                 htmlFor="barcodeInput"
@@ -1180,7 +1162,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
               />
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+          <div className="flex-1 overflow-y-auto space-y-2 pe-1">
             {visibleLogs.length === 0 ? (
               <div className="h-full flex flex-col justify-center">
                 <KineticEmptyStateMotion motionKey="kiosk-logs-empty">
@@ -1253,6 +1235,9 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           </div>
         </ScreenPod>
       </div>
+          </div>
+        )}
+      </TabTransitionPanel>
 
       <KineticSlideOverInspector<any>
         isOpen={inspectedLog !== null}
@@ -1758,8 +1743,6 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           continuous
           title={isRtl ? 'بوابة الدخول · QR / NFC' : 'Portique Accueil · Badge QR / NFC'}
         />
-      )}
-        </TabTransitionPanel>
       )}
     </div>
   );

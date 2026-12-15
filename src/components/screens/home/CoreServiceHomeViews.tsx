@@ -91,6 +91,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
   const {
     role,
     currency,
+    passExpiryWarningDays,
     branchName,
     members,
     leads,
@@ -100,18 +101,22 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     checkIns,
     sales,
   } = useAtriumSelector(
-    (s) => ({
-      role: s.activeMembershipRole || 'owner',
-      currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
-      branchName: selectCurrentBranchFromState(s)?.name || 'Club',
-      members: selectCurrentMembersFromState(s),
-      leads: selectCurrentLeadsFromState(s),
-      schedule: selectCurrentScheduleFromState(s),
-      products: selectCurrentProductsFromState(s),
-      staff: selectCurrentStaffFromState(s),
-      checkIns: selectCurrentMemberCheckInsFromState(s),
-      sales: selectCurrentSalesFromState(s),
-    }),
+    (s) => {
+      const cfg = selectCurrentBusinessConfigFromState(s);
+      return {
+        role: s.activeMembershipRole || 'owner',
+        currency: cfg.currency || 'DZD',
+        passExpiryWarningDays: Math.max(1, cfg.categorySettings?.passExpiryWarningDays ?? 5),
+        branchName: selectCurrentBranchFromState(s)?.name || 'Club',
+        members: selectCurrentMembersFromState(s),
+        leads: selectCurrentLeadsFromState(s),
+        schedule: selectCurrentScheduleFromState(s),
+        products: selectCurrentProductsFromState(s),
+        staff: selectCurrentStaffFromState(s),
+        checkIns: selectCurrentMemberCheckInsFromState(s),
+        sales: selectCurrentSalesFromState(s),
+      };
+    },
     shallowEqualObjects
   );
   const canMutateClub = !isReadOnlyAuditor && role !== 'coach' && role !== 'hq_auditor';
@@ -119,7 +124,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
   const isMemberExpiringSoon = (m: (typeof members)[number]) => {
     if (m.status !== 'Active' || !m.expirationDate) return false;
     const diffMs = new Date(m.expirationDate).getTime() - Date.now();
-    return diffMs >= 0 && diffMs <= 7 * 86400000;
+    return diffMs >= 0 && diffMs <= passExpiryWarningDays * 86400000;
   };
 
   const activeCount = useMemo(
@@ -128,7 +133,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
   );
   const expiringCount = useMemo(
     () => members.filter((m) => isMemberExpiringSoon(m) || m.status === 'Expired').length,
-    [members]
+    [members, passExpiryWarningDays]
   );
   const pendingLeadsCount = useMemo(
     () => leads.filter((l) => l.status === 'Pending').length,
@@ -168,7 +173,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
         statusTone: expiringSoon ? 'warning' : m.status === 'Active' ? 'positive' : 'danger',
       };
     });
-  }, [members, language]);
+  }, [members, language, passExpiryWarningDays]);
 
   const leadRows: HomePreviewRow[] = useMemo(
     () =>

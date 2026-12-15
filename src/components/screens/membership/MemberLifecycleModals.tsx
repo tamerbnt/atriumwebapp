@@ -622,7 +622,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
             options={activePlans.map((p) => ({
               value: p.id,
               label: p.name,
-              sublabel: `${(p.price?.amount ?? 0).toLocaleString()} DZD · ${p.durationDays}j`,
+              sublabel: `${formatMoney(p.price?.amount ?? 0, currency)} · ${p.durationDays}j`,
             }))}
           />
 
@@ -637,7 +637,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
                   {pickL(locale, 'Prorated credit', 'Crédit prorata restant', 'رصيد التعديل المتبقي')}
                 </span>
                 <b className="tabular-nums text-[var(--ok-fg)]">
-                  -{formatMoney(centimesToDzd(preview.creditRemainingCentimes), 'DZD')}
+                  -{formatMoney(centimesToDzd(preview.creditRemainingCentimes), currency)}
                 </b>
               </div>
               <div className="flex justify-between">
@@ -645,7 +645,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
                   {pickL(locale, 'Target plan price', 'Tarif nouvelle formule', 'سعر الباقة الجديدة')}
                 </span>
                 <b className="tabular-nums text-[var(--ink)]">
-                  {formatMoney(centimesToDzd(preview.newPlanPriceCentimes), 'DZD')}
+                  {formatMoney(centimesToDzd(preview.newPlanPriceCentimes), currency)}
                 </b>
               </div>
               <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)]">
@@ -655,7 +655,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
                     : pickL(locale, 'Net credit avoir', 'Avoir en faveur adhérent', 'رصيد فائض للعضو')}
                 </span>
                 <b className="tabular-nums text-[var(--brand-text)]">
-                  {formatMoney(centimesToDzd(Math.abs(preview.netDeltaCentimes)), 'DZD')}
+                  {formatMoney(centimesToDzd(Math.abs(preview.netDeltaCentimes)), currency)}
                 </b>
               </div>
               <div className="flex justify-between text-xs text-[var(--muted)] pt-1">
@@ -902,7 +902,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
             />
             <LabelInput
               field="refundAdminFee"
-              label={pickL(locale, 'Admin Fee (DZD)', 'Frais de dossier (DZD)', 'رسوم إدارية (دج)')}
+              label={pickL(locale, `Admin Fee (${currency})`, `Frais de dossier (${currency})`, `رسوم إدارية (${currency})`)}
               type="number"
               value={adminFeeDzd}
               onChange={setAdminFeeDzd}
@@ -921,7 +921,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
                     {pickL(locale, 'Gross refund', 'Montant brut', 'المبلغ الإجمالي')}
                   </span>
                   <b className="tabular-nums text-[var(--ink)]">
-                    {formatMoney(centimesToDzd(preview.grossRefundCentimes), 'DZD')}
+                    {formatMoney(centimesToDzd(preview.grossRefundCentimes), currency)}
                   </b>
                 </div>
                 <div className="flex justify-between">
@@ -933,7 +933,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
                 <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold">
                   <span className="text-[var(--ink)]">{pickL(locale, 'Net Refund', 'Net à rembourser', 'الصافي للاسترداد')}</span>
                   <b className="tabular-nums text-[var(--ok-fg)]">
-                    {formatMoney(centimesToDzd(preview.netRefundCentimes), 'DZD')}
+                    {formatMoney(centimesToDzd(preview.netRefundCentimes), currency)}
                   </b>
                 </div>
               </>

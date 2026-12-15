@@ -24,6 +24,7 @@ import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { LabelTextarea } from '../ui/LabelTextarea';
 import { t } from '../../utils/i18n';
+import { formatMoney } from '../../utils/rules';
 import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../utils/modalDisclosure';
 import { useIsReadOnlyAuditor } from '../../hooks/useIsReadOnlyAuditor';
 
@@ -49,6 +50,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const plans = useAtriumSelector(selectCurrentPlansFromState);
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
   const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const currency = currentBusinessConfig?.currency || 'DZD';
   const crmParties = useAtriumSelector(selectCurrentCrmPartiesFromState);
   const terminology = useAtriumSelector(selectTerminologyFromState);
   const { ensurePartyForEntity, upsertCrmParty } = useAtriumActions();
@@ -435,10 +437,10 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         return {
           value: p.id,
           label: p.name,
-          sublabel: `${p.durationDays != null ? `${p.durationDays} j` : '—'} · ${priceVal.toLocaleString()} DZD`,
+          sublabel: `${p.durationDays != null ? `${p.durationDays} j` : '—'} · ${formatMoney(priceVal, currency)}`,
         };
       }),
-    [plans]
+    [plans, currency]
   );
 
   const sourceOptions = useMemo(
@@ -679,7 +681,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                     </span>
                   </div>
                   <span className="font-semibold tabular-nums text-[var(--brand-text)]">
-                    {selectedPlanPriceDzd.toLocaleString('en-US')} DZD
+                    {formatMoney(selectedPlanPriceDzd, currency)}
                   </span>
                 </div>
               )}
@@ -780,7 +782,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                         className="h-[40px] px-3 bg-[var(--warn-bg)] text-[var(--warn-fg)] t-cap font-medium flex items-center justify-between tabular-nums"
                       >
                         <span>{language === 'ar' ? 'رصيد مستحق' : language === 'en' ? 'Member balance' : 'Solde dû'}</span>
-                        <span>+{selectedPlanPriceDzd.toLocaleString('en-US')} DZD</span>
+                        <span>+{formatMoney(selectedPlanPriceDzd, currency)}</span>
                       </div>
                     )}
                   </div>

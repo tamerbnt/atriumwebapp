@@ -131,6 +131,7 @@ const TABLE_REPLAY_PRIORITY: Record<string, number> = {
   promotion_redemptions: 45,
   staff: 16,
   gym_plans: 18,
+  gym_members: 20,
   members: 20,
   gym_schedule_events: 22,
   edu_courses: 18,

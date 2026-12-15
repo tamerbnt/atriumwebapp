@@ -16,6 +16,7 @@ import { ProjectClientsView } from '../../components/screens/project/ProjectClie
 import { ProjectDirectionView } from '../../components/screens/project/ProjectDirectionView';
 import { RealEstateClientsView } from '../../components/screens/realestate/RealEstateClientsView';
 import { WorkspaceScreen } from '../../components/common/workspace/WorkspaceScreen';
+import { GymFrontDeskKiosk } from '../../components/screens/membership/GymFrontDeskKiosk';
 import { setCachedVerticalClients } from '../../lib/supabase/services/verticalClientsService';
 
 /* ------------------------------------------------------------------ */
@@ -937,5 +938,55 @@ describe('Rules-of-Hooks live React 19 regression suite', () => {
 
     expect(capturedErrors).toEqual([]);
     expect(container.textContent.length).toBeGreaterThan(50);
+  });
+
+  it('GymFrontDeskKiosk renders header above tabs and Vendre Pass Séance opens modal on Pass Journée tab', async () => {
+    const gymBiz = getGlobalState().businesses.find((b) => b.category === 'membership_session');
+    if (gymBiz) {
+      switchBusinessAction(gymBiz.id);
+    }
+    setLanguageAction('fr');
+
+    await act(async () => {
+      root.render(
+        <ScreenFocusProvider>
+          <GymFrontDeskKiosk />
+        </ScreenFocusProvider>
+      );
+    });
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as any[];
+    const dayPassTab = tabs.find((el) => (el.textContent || '').includes('Pass Journée'));
+    expect(dayPassTab).toBeTruthy();
+    if (!dayPassTab) throw new Error('Expected Pass Journée tab');
+
+    await act(async () => {
+      dayPassTab.click();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 260));
+    });
+
+    expect(container.querySelector('[data-testid="gym-day-passes-log"]')).toBeTruthy();
+
+    const buttons = Array.from(container.querySelectorAll('button')) as any[];
+    const sellBtn = buttons.find((el) => (el.textContent || '').includes('Vendre Pass Séance'));
+    expect(sellBtn).toBeTruthy();
+    if (!sellBtn) throw new Error('Expected Vendre Pass Séance button');
+
+    await act(async () => {
+      sellBtn.click();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    const walkInForm = dom.doc.body.querySelector('#gym-walkin-form');
+    expect(walkInForm).toBeTruthy();
+    expect(capturedErrors).toEqual([]);
   });
 });

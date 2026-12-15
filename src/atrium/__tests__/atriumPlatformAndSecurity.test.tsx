@@ -2760,6 +2760,9 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     expect(memShopHtml).toContain('es-compact-root');
     const gymDeskHtml = renderToStaticMarkup(<GymFrontDeskKiosk />);
     expect(gymDeskHtml).toContain('Passages &amp; Tourniquet');
+    expect(gymDeskHtml).toContain('Accueil');
+    expect(gymDeskHtml.indexOf('<h1')).toBeGreaterThan(-1);
+    expect(gymDeskHtml.indexOf('role="tablist"')).toBeGreaterThan(gymDeskHtml.indexOf('<h1'));
 
     switchToCategory('appointment_service');
     actions.setActiveAppointmentRole('owner');
