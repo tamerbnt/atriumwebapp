@@ -1,9 +1,9 @@
 # Atrium ERP & CRM — 14-Category Production-Readiness Audit
 
-> **Status:** In Progress (Incremental Category-by-Category Audit)
+> **Status:** Complete — Parts A–D Verified End-to-End (Codebase, Express Server, RLS/Triggers, Shared Modules, Settings Pods, Offline/PWA & Test Suite vs. `final_supabase_schema.md`)
 > **Scope Excluded (Already Finalized):** `membership_session` (Membership), `appointment_service` (Appointment — reference standard)
-> **Scope Included:** 7 Cross-Cutting Platform Modules + 14 Business Categories + Consolidated Supabase Schema Diff (`final_supabase_schema.md`: 199 tables / 49 RPCs)
-> **Strict Audit Rule:** Every finding below is verified directly against source files and `final_supabase_schema.md`. Zero application/SQL files modified during audit.
+> **Scope Included:** 7 Cross-Cutting Platform Modules + 14 Business Categories + Consolidated Supabase Schema Diff (`final_supabase_schema.md`: 199 tables / 49 functions / 47 unique RPCs) + Full Extended Platform Audit (Server APIs, RLS/Storage/Mappers, Settings & Governance Pods, Licensing/BI/Messaging/Guide, Offline/Concurrency/PWA & Build/Test Health)
+> **Strict Audit Rule:** Every finding below is verified directly against source files, test runs, and `final_supabase_schema.md`. Zero application/SQL files modified during audit.
 
 ---
 
@@ -25,19 +25,25 @@
   13. [logistics_delivery (Logistics, Couriers & Delivery)](#13-logistics_delivery-logistics-couriers--delivery)
   14. [agriculture_farming (Agri-Business & Livestock Farming)](#14-agriculture_farming-agri-business--livestock-farming)
 - [Part C — Consolidated Supabase Schema Migration Blueprint](#part-c--consolidated-supabase-schema-migration-blueprint)
+- [Part D — Extended Server, RLS, Settings, Shared Modules, Offline & Quality Audit](#part-d--extended-server-rls-settings-shared-modules-offline--quality-audit)
+  - [D.1 Express Server APIs, Public Portals & Secret Handling](#d1-express-server-apis-public-portals--secret-handling)
+  - [D.2 Database RLS Coverage, Constraints, Domain Triggers, Storage & Mappers](#d2-database-rls-coverage-constraints-domain-triggers-storage--mappers)
+  - [D.3 Settings Tabs & Organizational Governance Pods](#d3-settings-tabs--organizational-governance-pods)
+  - [D.4 Shared Modules: Paywall/Licensing, Messaging, BI Workspace, History, Print & Guide](#d4-shared-modules-paywalllicensing-messaging-bi-workspace-history-print--guide)
+  - [D.5 Offline Sync, Multi-Tab Locking, Optimistic Conflicts, Realtime & PWA](#d5-offline-sync-multi-tab-locking-optimistic-conflicts-realtime--pwa)
+  - [D.6 Build, Lint, Localization Parity & Test Suite Health](#d6-build-lint-localization-parity--test-suite-health)
+  - [D.7 Priority Extended Action Plan](#d7-priority-extended-action-plan-added-beyond-part-c-schema-blueprint)
 
 ---
 
 ## Part A — Cross-Cutting Platform Spine
 
-*Audit in progress — Batch 1 findings being appended as each spine module is verified.*
-
 ### A.1 Navigation, Routing, RBAC & Read-Only Auditor Enforcement
-Verified findings so far from `/src/utils/routePermissions.ts`, `/src/utils/roleCatalog.ts`, `/src/utils/categoryScreens.ts`, `/src/utils/auditorGuard.ts`, `/src/hooks/useIsReadOnlyAuditor.ts`, `/src/App.tsx`:
+Verified findings from `/src/utils/routePermissions.ts`, `/src/utils/roleCatalog.ts`, `/src/utils/categoryScreens.ts`, `/src/utils/auditorGuard.ts`, `/src/hooks/useIsReadOnlyAuditor.ts`, `/src/App.tsx`:
 
 1. **`project_milestone` Direction Executive Missing `pm_dir_approvals` & `pm_dir_reports` in Route Whitelists**
-   - **Files:** `src/utils/categoryScreens.ts:247-259`, `src/utils/routePermissions.ts:383-396, 736-740`, `src/utils/roleCatalog.ts:565-572`
-   - **Verified Fact:** `categoryScreens.ts` defines `pm_dir_approvals` and `pm_dir_reports` as standalone PM screens (and `cfo_auditor` lists both in `allowedScreens`). However, `PM_DIRECTION_ROUTES` (`routePermissions.ts:383-396`) and `PM_ROLES.direction.allowedScreens` (`roleCatalog.ts:565-572`) omit `pm_dir_approvals` and `pm_dir_reports`. Because `getScreenAccessMode` short-circuits executive roles to `getExecutiveRoutesForCategory(ctx.category).has(targetScreen) ? 'full' : 'none'` (`routePermissions.ts:736-740`), resolving `pm_dir_approvals` or `pm_dir_reports` for `direction` returns `'none'` unless consolidated elsewhere. *(Cross-checking `ProjectDirectionView` / `Sidebar.tsx` next.)*
+   - **Files:** `src/utils/categoryScreens.ts:247-259`, `src/utils/routePermissions.ts:383-405, 736-740`, `src/utils/roleCatalog.ts:565-572`
+   - **Verified Fact:** `categoryScreens.ts` defines `pm_dir_approvals` and `pm_dir_reports` as standalone PM screens (and `cfo_auditor` lists both in `allowedScreens`). However, `PM_DIRECTION_ROUTES` (`routePermissions.ts:383-396`) and `PM_ROLES.direction.allowedScreens` (`roleCatalog.ts:565-572`) omit `pm_dir_approvals` and `pm_dir_reports`. Because `getScreenAccessMode` short-circuits executive roles to `getExecutiveRoutesForCategory(ctx.category).has(targetScreen) ? 'full' : 'none'` (`routePermissions.ts:736-740`), resolving `pm_dir_approvals` or `pm_dir_reports` directly for `direction` returns `'none'`, even though `ProjectDirectionView.tsx:409` consolidates all three subviews onto `pm_dir_projects` and `PM_ALL_CANDIDATE_ROUTES` (`routePermissions.ts:403-404`) includes both.
 
 2. **`'analytics'` Semantic Route vs `getScreenAccessMode` `'none'` Contradiction**
    - **Files:** `src/utils/routePermissions.ts:135-141, 505, 568-570, 731-733`, `src/App.tsx:942-947, 1250`, `src/components/screens/home/homeActivityAdapters.ts:1085, 1102`
@@ -49,7 +55,7 @@ Verified findings so far from `/src/utils/routePermissions.ts`, `/src/utils/role
 
 4. **`switcherHasNonExecOverride` Covers Only 4 Categories**
    - **Files:** `src/utils/routePermissions.ts:357-365`
-   - **Verified Fact:** Only `membership_session`, `appointment_service`, `pos_inventory`, `education_cohort` (dual-switcher categories) are checked by `switcherHasNonExecOverride`. The other 12 categories rely on `resolveStandardSwitcher` overriding `userRole` when the switcher value is not `'owner'`. *(Cross-checking `store.ts` switcher reset/sync behavior next.)*
+   - **Verified Fact:** Only `membership_session`, `appointment_service`, `pos_inventory`, `education_cohort` (dual-switcher categories) are checked by `switcherHasNonExecOverride`. The other 12 categories rely on `resolveStandardSwitcher` overriding `userRole` when the switcher value is not `'owner'`.
 
 5. **`setScreenAction` Persists Unresolved `activeScreen`, Leaving `'register'` Broken & Relying on Render-Time Re-Resolution**
    - **Files:** `src/services/store.ts:4783-4872`, `src/utils/routePermissions.ts:122-195`, `src/App.tsx:1292, 2115-2161`, `src/components/screens/lazyScreens.ts:718`
@@ -577,8 +583,8 @@ Verified findings so far from `/src/utils/routePermissions.ts`, `/src/utils/role
 
 #### 8.5 Supabase Schema, FK, RPC & Sync Mismatches (`legalService.ts` vs `final_supabase_schema.md`)
 - **Architectural Overloading**: `legalService.ts` packs missing fields into `legal_clients.address`, `legal_matters.notes`, `legal_hearings.outcome_notes`, `legal_deadlines.title`, `legal_documents.file_url`, `legal_time_entries.description` (`scf_journal` rows multiplexed with billable time), and `legal_cash_receipts.notes` (`__atrium_legal__:`).
-- **6 Missing Tables (5 quarantined in `featureFlags.ts:116-121`; `legal_doc_templates` is NOT even listed in `PHASE2_5_TABLES`)**:
-  - `legal_holiday_calendars`, `legal_bailiff_acts`, `legal_arbitration_timelines`, `legal_client_ledgers`, `legal_escrow_accounts`, `legal_doc_templates` (`legalService.ts:1100` calls `mutateOrQueueUpsert('legal_doc_templates', ...)` on an unquarantined missing table!).
+- **6 Missing Tables (all 6 quarantined in `PHASE2_5_TABLES`, `featureFlags.ts:116-121`):**
+  - `legal_holiday_calendars`, `legal_bailiff_acts`, `legal_arbitration_timelines`, `legal_client_ledgers`, `legal_escrow_accounts`, `legal_doc_templates`.
 - **2 Unused DB Tables**: `legal_disbursements` and `legal_staff` exist in `final_supabase_schema.md` but are never queried or written by `legalService.ts`.
 - **2 Missing RPCs (`rpcOrQueue` in `legalService.ts`)**:
   - `legal_recalculate_deadlines_on_holidays` (`legalService.ts:1017`), `legal_release_escrow_guarded` (`1071`). (`legal_escrow_movement` IS present in `final_supabase_schema.md`).
@@ -809,13 +815,436 @@ Verified findings so far from `/src/utils/routePermissions.ts`, `/src/utils/role
 
 
 ### 13. `logistics_delivery` (Logistics, Couriers & Delivery)
-*(Pending Batch 5)*
+
+#### 13.1 Screen & Role Access Matrix
+- **Configured Screens (`categoryScreens.ts:696-730`, `App.tsx:1879-1964`)**:
+  - `dashboard` → `LogisticsDashboardView` (`hub_sorter` & `stop_desk_agent` render specialized role headers + `LogisticsScannerView`, `App.tsx:1918-1939`), `members` → `LogisticsShipmentsView`, `clients` → `LogisticsClientsView` (tabs `clients`, `cod` gated by `canViewCodTab`), `scheduler` → `LogisticsManifestsView` (tabs `manifests`, `cod` gated by `canViewCodTab`), `registrations` → `LogisticsScannerView` (modes `Bagging`, `Intake`, `Unbagging`), `finance` (`App.tsx:1957-1958`) → `LogisticsClientsView initialTab="cod"` (embeds `LogisticsCodView`), `history` → `LogisticsHistoryView`, `staff` → `LogisticsStaffView`, plus Gestion Tail & `settings`.
+- **Roles (`roleCatalog.ts:1719-1860`, `routePermissions.ts:242-247`)**:
+  - `gerant`, `dispatcher_desk`, `livreur`, `dispatcher`, `hub_sorter`, `stop_desk_agent`, `comptable_cod`, `wilaya_hub_manager` (`isBranchScoped: true`), `fleet_manager`, `hq_cod_treasurer` (`isReadOnlyAuditor: true`, `allowedScreens: ['home', 'clients', 'scheduler', 'history', 'bi_reports', 'preferences']`).
+  - `FINANCE_TAB_ROLES_BY_CATEGORY.logistics_delivery` (`routePermissions.ts:242-247`): `stop_desk_agent`, `comptable_cod`, `wilaya_hub_manager`, `hq_cod_treasurer` (+ `gerant`). `LogisticsClientsView.tsx:37-38` and `LogisticsManifestsView.tsx:96-97` compute `canViewCodTab = canAccessFinance && !['livreur', 'hub_sorter', 'fleet_manager'].includes(activeLogisticsRole || '')`.
+- **Role / UI Gating Gaps**:
+  - **`LogisticsManifestsView.tsx` NEVER checks `useIsReadOnlyAuditor()`**: `hq_cod_treasurer` has `scheduler` in `allowedScreens` and sees active `Nouveau Manifeste` CTA (`719-726`), `onEdit` (`927`), `onDelete` (`928`, `1023`), `onBulkDelete` (`888`), `Clôturer tournées` (`858`, `960`), and `Décharge Caisse` (`950`, `1108`) — relying solely on post-click toast rejection from `guardCategoryHookApi` (`logisticsData.ts:1936-1943`).
+  - **`LogisticsShipmentsView.tsx` & `LogisticsScannerView.tsx` omit role-level write guards**: `livreur`, `hub_sorter`, and `stop_desk_agent` have `'members'` and `'registrations'` in `allowedScreens`, yet `LogisticsShipmentsView.tsx` exposes `New Shipment` (`705`), `onEdit` (`882`), `onDelete` (`883`, `1001`), `onBulkDelete` (`849`), and bulk status updates (`832`) to all permitted roles, while `LogisticsScannerView.tsx` exposes `Poser Scellé & Fermer` (`832`) without role checks.
+  - (`LogisticsDashboardView.tsx:43`, `LogisticsClientsView.tsx:24`, `LogisticsCodView.tsx:86`, and `LogisticsOperationsPanel.tsx:87` properly invoke `useIsReadOnlyAuditor()`.)
+
+#### 13.2 Button / Action & CRUD Audit
+- **Working Flows**:
+  - Shipments (`addShipment`, `updateShipment`, `deleteShipment`, `updateShipmentStatus`, single/bulk delete, bulk status update, `LogisticsShipmentModal`, `StopDeskHandoverModal`, `LogisticsDriverPodModal`, `LogisticsTrackingDrawer`, 100×150 AWB labels).
+  - Scanner & Bags (`handleScanCode` across `Bagging`/`Intake`/`Unbagging` with `detectDuplicateParcelScan`, camera scanner & ScanBus, `sealBag` modal). Note: `LogisticsScannerView.tsx` has **no UI** to create new `TransportBag` records (`addBag` at `logisticsData.ts:1966` is unexposed in UI).
+  - Manifests (`addManifest`, `updateManifest`, `deleteManifest`, bulk close/delete, `TransportManifestPrintModal` Décret 05-468, `CourierDischargeModal` with `allocateDocumentNumber('log_discharge')` at `122`).
+  - COD Treasury & Ops (`toggleSettledId`, bulk settle, `executeRemittance` with Clé 97 CCP gate, `AlgeriePosteSfp01Modal` export, COD receipt print, `WilayaTariffModal` 6-zone CRUD, `addDriverPayout`, `LogisticsOperationsPanel` 6 sub-tabs: fleet logs, merchant fee invoice preview, carrier webhooks, freight waybills, moving m³ quotes, cold-chain logs, customs D10, towing dispatches).
+- **Missing UI Delete & Bugs**:
+  - `logisticsService.ts:626-649` only implements `deleteShipment`, `deleteBag`, `deleteManifest`, `deleteDischarge`, and `deleteRemittance` — and even `deleteBag`, `deleteDischarge`, and `deleteRemittance` are omitted from `useLogisticsData` return (`logisticsData.ts:1944-1989`). Zero delete methods or UI delete actions exist for the 11 other domain collections (`parcelEvents`, `pods`, `driverPayouts`, `vehicleLogs`, `merchantFeeInvoices`, `carrierIntegrations`, `freightWaybills`, `movingQuotes`, `coldChainLogs`, `customsDossiers`, `towingDispatches`).
+  - **Bug in `LogisticsCodView.tsx:305-327` & `974-992`**: `handleSettle` and bulk `"Virer Net"` wrap `setSettledIds` in manual undo/redo closures. Bulk `"Virer Net"` calls `setSettledIds` directly instead of `toggleSettledId`, so it skips `updateShipment({ isSettled: true, settledAt })` (`logisticsData.ts:1634-1638`) and loyalty event emission (`1643-1659`); likewise single `handleSettle`'s undo/redo restores `settledIds` without syncing `logistics_parcels.settled_at`.
+  - **Non-Atomic Sequential Codes (`logisticsData.ts:54-71`, `1734`, `1771`, `1820`, `1835`, `1864`, `1879`)**: `addDriverPayout`, `issueMerchantFeeInvoice`, `addFreightWaybill`, `addMovingQuote`, `addCustomsDossier`, and `addTowingDispatch` generate codes via `nextLogisticsSequentialCode` (`localStorage` `atrium_logistics_local_seq_v1`) rather than `allocateDocumentNumber` (unlike `LogisticsShipmentModal.tsx:247` & `CourierDischargeModal.tsx:122`).
+  - **Duplicate Write Races (`logisticsData.ts:1320-1326`, `1606-1612`, `CourierDischargeModal.tsx:152-166`)**: `sealBag` calls both `logisticsService.sealBag` (`logistics_seal_bag` RPC) AND `logisticsService.upsertBag`; `executeRemittance` calls both `upsertRemittance` AND `executeRemittanceValidated`; `CourierDischargeModal` calls `recordDischargeWithVariance` AND `onSaveDischarge` (`upsertDischarge`).
+  - **No Undo/Redo** on 13 secondary mutations in `logisticsData.ts:1670-1888` (`addParcelEvent`, `addDeliveryPod`, `addDriverPayout`, `addVehicleLog`, `issueMerchantFeeInvoice`, `addCarrierIntegration`, `toggleCarrierIntegration`, `addFreightWaybill`, `addMovingQuote`, `addColdChainLog`, `addCustomsDossier`, `addTowingDispatch`, `toggleSettledId`).
+
+#### 13.3 Closed-Circle Data & Cross-Screen Sync Audit
+- **Closed-Circle Flows**:
+  - `LogisticsShipmentModal.tsx:123-139` dynamically fetches `wilayas_ref` and `logistics_wilaya_tariffs` and applies `baseWeightThresholdKg` & `parcelTrackingPrefix`.
+  - `addDeliveryPod` (`logisticsData.ts:1688-1728`) propagates `outcome`, `podSignatureUrl`, `podGpsLat/Lng`, and `attemptCount` back to `logistics_shipments` and logs a `parcelEvent`.
+- **Sync Gaps**:
+  1. **12 Unhydrated Slices in `registerUnifiedCategoryHydrator('logistics_delivery')` (`logisticsData.ts:778-836`)**: Hydrates only 5 tables (`logistics_parcels`, `logistics_courier_bags`, `logistics_fleet`, `logistics_discharges`, `logistics_remittances`). The other 12 slices (`parcelEvents`, `pods`, `driverPayouts`, `vehicleLogs`, `merchantFeeInvoices`, `carrierIntegrations`, `freightWaybills`, `movingQuotes`, `coldChainLogs`, `customsDossiers`, `towingDispatches`, `settledIds`) have zero `fetch*` methods in `logisticsService.ts` and never hydrate from Supabase.
+  2. **Zero Unified Finance / SCF Ledger Integration**: Neither `executeRemittance`, `addDischarge`, `issueMerchantFeeInvoice` (computes SCF preview lines in memory only), `addDriverPayout`, nor `LogisticsCodView` calls `createUnifiedDocument`, `recordUnifiedPayment`, or `postManualJournalEntry` — COD collections, merchant remittances, driver payouts, and fuel expenses never hit SCF journals.
+  3. **FKs Hardcoded Null + Packed JSON (`logisticsService.ts:178-207`, `331-368`, `390-436`)**: `upsertShipment` sends `merchant_id: null, driver_id: null`; `logistics_parcels.commune`, `logistics_courier_bags.driver_name`, `logistics_fleet.vehicle_model`, `logistics_discharges.driver_name`, and `logistics_remittances.merchant_name` carry packed `__atrium_log__:` payloads; `upsertDischarge` (`424`) and `upsertRemittance` (`519`) synthesize stub rows in `logistics_drivers` / `logistics_merchants` with `phone: ''`.
+  4. **`logistics_clients` Text-Matched Parcel Link (`LogisticsClientsView.tsx:158-210`)**: `domainQuickAction` and `renderDomainTab` match shipments solely by case-insensitive `merchantName` / `recipientName === client.fullName` instead of `crmPartyId`.
+
+#### 13.4 Settings & Module Configuration Audit
+- **Wired `categorySettings` Keys (`SettingsBusinessFiscalTab.tsx:1928-1955`)**:
+  - `codRemittanceFeePercent` (default `1.5`) → wired in `LogisticsClientsView.tsx:56`, `LogisticsCodView.tsx:88`, `LogisticsOperationsPanel.tsx:91`, `logisticsData.ts:1761`.
+  - `baseWeightThresholdKg` (default `5`) → wired in `LogisticsShipmentModal.tsx:81,199` and `WilayaTariffModal.tsx:41`.
+  - `parcelTrackingPrefix` (default `'ATR-'`) → wired in `LogisticsShipmentModal.tsx:82-83,247-252` and `LogisticsScannerView.tsx:116-120`.
+- **Capabilities (`categoryCapabilities.ts:302-306,474-486,855-869`)**:
+  - `parcel_tracking`, `driver_manifests`, `cod_discharge` (`LogisticsCodView.tsx:94`), `driver_payroll` (`LogisticsCodView.tsx:95`) are wired.
+  - **`cold_chain_temp_logs` (`categoryCapabilities.ts:863-869`) is NEVER checked**: `LogisticsOperationsPanel.tsx:235,600` always renders the `"Chaîne du Froid"` tab and entry form unconditionally.
+
+#### 13.5 Supabase Schema, FK, RPC & Sync Mismatches
+- **11 Missing Tables vs `final_supabase_schema.md`**:
+  - 10 quarantined in `PHASE2_5_TABLES` (`featureFlags.ts:122-131`): `logistics_carrier_integrations`, `logistics_cold_chain_logs`, `logistics_customs_dossiers`, `logistics_delivery_pods`, `logistics_driver_payouts`, `logistics_freight_waybills`, `logistics_merchant_fee_invoices`, `logistics_moving_quotes`, `logistics_towing_dispatches`, `logistics_vehicle_logs`.
+  - 1 shared vertical client table (`featureFlags.ts:152`, `LogisticsClientsView.tsx:91`): `logistics_clients`.
+- **2 Unused DB Tables**: `logistics_staff` (`final_supabase_schema.md:4706`) and `logistics_tickets` (`4748`) exist in Supabase with RLS/triggers and are never queried or written by `logisticsService.ts`.
+- **5 Missing RPCs vs `final_supabase_schema.md`** *(only `logistics_seal_bag` exists at `final_supabase_schema.md:11341-11386`)*:
+  - 4 quarantined in `PHASE2_5_RPCS` (`featureFlags.ts:227-230`): `logistics_execute_remittance_validated` (`logisticsService.ts:715`), `logistics_record_discharge_with_variance` (`698`), `logistics_scan_parcel_guarded` (`658`), `logistics_verify_stopdesk_otp` (`675`).
+  - **1 UNQUARANTINED Missing RPC**: `logistics_upsert_wilaya_tariffs_batch` (`logisticsService.ts:619`) — **absent from both `final_supabase_schema.md` and `PHASE2_5_RPCS`**, causing live Supabase RPC failure (`42883`) when saving tariffs in `WilayaTariffModal`.
+- **Column Drift on Existing `logistics_*` Tables (`42703` `undefined_column`)**:
+  - `logistics_parcels` (`final_supabase_schema.md:4597-4654` vs `logisticsService.ts:103,176-220`): missing **16 columns** (`crm_party_id`, `volumetric_weight_kg`, `assigned_driver_name`, `return_reason_code`, `attempt_count`, `pod_signature_url`, `pod_photo_path`, `pod_gps_lat`, `pod_gps_lng`, `pod_signed_at`, `pod_signed_by`, `otp_attempts`, `otp_locked_until`, `public_share_code`, `settled_at`, `version`).
+  - `logistics_courier_bags` (`4322-4369` vs `241`): missing `version`.
+  - `logistics_fleet` (`4465-4506` vs `331`): missing `version`.
+  - `logistics_discharges` (`4372-4417` vs `390,440-443`): missing **5 columns** (`expected_parcel_count`, `counterfeit_amount_centimes`, `damaged_amount_centimes`, `requires_supervisor_review`, `version`).
+  - `logistics_remittances` (`4657-4703` vs `464,529-537`): missing **4 columns** (`crm_party_id`, `net_paid_centimes`, `ccp_validated`, `version`).
+  - `logistics_parcel_events` (`4553-4594` vs `736-738`): missing **3 columns** (`notification_channel`, `notification_recipient`, `notification_status`).
+
 
 ### 14. `agriculture_farming` (Agri-Business & Livestock Farming)
-*(Pending Batch 5)*
+
+#### 14.1 Screen & Role Access Matrix
+- **Configured Screens (`categoryScreens.ts:768-809`, `App.tsx:1996-2021`)**:
+  - `home` → `AgricultureHomeView` (`FieldAdvisoryHomeViews.tsx:1054-1459`, role-tailored views for `gerant`, `chef_culture`, `zootechnicien`, `magasinier`, `comptable_agricole`), `dashboard` → `AgricultureDashboardView` (powered by `selectAgricultureDashboard`, `specializedVerticals.ts:1120-1250`), `members` → `AgricultureParcelsView` (`parcelles`, `irrigation`, `profitability`), `clients` → `AgricultureClientsView` (wraps `VerticalClientsWorkspace`), `scheduler` → `AgricultureCyclesView` (`cycles`, `treatments`, `pnl`), `shop` → `AgricultureHarvestView` (`tickets`, `pointage`, `stock`, `weighbridge`), `registrations` → `AgricultureLivestockView` (`cheptel`, `milking`, `health`, `cold_storage`, `multi_trade`), `finance` (`App.tsx:2014-2015`) → `<AgricultureHarvestView initialTab="weighbridge" />` (embeds `AgricultureWholesaleView`), `history` → `AgricultureHistoryView`, `staff` → `AgricultureStaffView`, plus Gestion Tail & `settings`.
+- **Roles (`roleCatalog.ts:1977-2105`, `routePermissions.ts:249`)**:
+  - `gerant`, `chef_exploitation`, `chef_culture`, `zootechnicien`, `magasinier`, `commercial_gros`, `comptable_agricole`, `regisseur_domaine` (`isBranchScoped: true`), `hq_agro_finance` (`isReadOnlyAuditor: true`, `allowedScreens: ['home', 'dashboard', 'shop', 'clients', 'history', 'bi_reports', 'preferences']`).
+  - `FINANCE_TAB_ROLES_BY_CATEGORY.agriculture_farming` (`routePermissions.ts:249`): `comptable_agricole`, `regisseur_domaine`, `hq_agro_finance` (+ `gerant`). `AgricultureHarvestView.tsx:125-127` gates the `weighbridge` tab via `canViewWeighbridgeTab = canAccessFinance && !['magasinier', 'chef_exploitation', 'zootechnicien'].includes(activeAgriRole || '')`.
+- **Role / UI Gating Gaps**:
+  - `useAgricultureData()` (`agricultureData.ts:2961-3040`) wraps every mutation in `guardCategoryHookApi` (allowing only `setSelectedParcelId` and `setActiveTradeMode` in read-only mode), so `hq_agro_finance` cannot mutate state.
+  - However, **UI-level `useIsReadOnlyAuditor()` checks exist ONLY in `AgricultureDashboardView.tsx:50` and `AgricultureWholesaleView.tsx:90`**. `AgricultureHarvestView.tsx` checks `useCanAccessScreen('finance')` only (`124`), so `hq_agro_finance` still sees active create/edit/delete CTAs on the `tickets`, `pointage`, and `stock` tabs of `shop` until a click triggers the runtime auditor-blocked toast.
+
+#### 14.2 Button / Action & CRUD Audit
+- **Working Flows**:
+  - Parcels & ANRH Irrigation (`AgricultureParcelsView`, `AgricultureParcelModal`: cadastral/tenure metadata, `addParcel`, `updateParcel`, `deleteParcel`, `logIrrigationSchedule` enforcing `evaluateAnrhIrrigationRequest` and updating `waterMeterReadingM3` / `anrhConsumedM3` / cycle `totalIrrigationCostDzd`).
+  - Crop Cycles, INPV DAR & P&L (`AgricultureCyclesView`, `AgriCropCycleModal`, `AgriTreatmentModal`: `allocateDocumentNumber('agri_cycle', ..., 'CYC')` at `AgriCropCycleModal.tsx:160`, `evaluateDarTreatmentOnCycle` auto-locking `ready_harvest` cycles to `treatment_locked` & parcel `Harvesting` → `Growing`, per-parcel & per-cycle P&L rollup).
+  - Harvest, Pointage & Input Stock (`AgricultureHarvestView`, `AgriWeighbridgePrintModal`: double-weighbridge `recalculateWeighbridgeTicket` separating truck tare & crate tare, hard DAR harvest block via `assertHarvestAllowedForParcel`, `allocateDocumentNumber('agri_weigh', ..., 'PES')` at `366`, worker piecework `validateWorkerPointageAdvance` guard, `consumeStockItem` / `restockStockItem` charging cycle input cost, crate barcode labels & NFC worker badges).
+  - Livestock, ONIL Dairy, Cold Storage & Multi-Trade (`AgricultureLivestockView`, `AgriMilkingModal`, `OnilBordereauPrintModal`: cow registry, withholding lockout via `addHerdHealthEvent`/`updateHerdHealthEvent`, `evaluateMilkingBatchCompliance` requiring tank `2.0°C–6.0°C` and excluding locked cows' milk into `rejectedWithholdingLiters`, ONIL bordereau printing, cold chamber thermal alerts, 6-mode `AgriTradeBatch` tracking).
+- **Bugs & Missing Flows**:
+  1. **Ephemeral Wholesale Settlement State (`AgricultureWholesaleView.tsx:117-119, 291-344`)**: `settledTickets` is local React `useState` (initialized to `isDemoModeEnabled() ? ['pes_01'] : []`). Settling single or bulk mandataire tickets updates local component state only — it never calls `updateWeighbridgeTicket` to persist `paidAmountDzd` / `remainingDueDzd` to `agri_harvests` and resets on reload.
+  2. **Unverified Fiscal Stamp Schedule (`agriRules.ts:162-193`)**: `AGRI_TIMBRE_SCHEDULE_STATUS.verificationStatus` is explicitly `'unverified'` (`'agri_art_317_draft'`), pending CPA sign-off against current Loi de Finances cash stamp brackets.
+  3. **Partial `allocateDocumentNumber` Coverage**: Only `AgriCropCycleModal.tsx:160` and `AgricultureHarvestView.tsx:366` use atomic server document numbering; parcels, milking slips, treatments, stock vouchers (`BS-*`/`BE-*`), and irrigation schedules (`IRR-*`) still fall back to `Date.now()` codes (`agricultureData.ts:2584, 2597, 2655, 2666, 2771, 2779`).
+  4. **Missing Delete Methods & Incomplete Undo Cleanup**: `agricultureService.ts:1509-1567` implements 12 `delete*` methods but omits `deleteIrrigationSchedule` and `deleteStockMovement`. Additionally, `consumeStockItem` (`agricultureData.ts:2633-2642`) and `logIrrigationSchedule` (`2838-2847`) undo closures restore parent `agri_stock_items` / `agri_parcels` locally and remotely without soft-deleting the newly inserted `agri_stock_movements` / `agri_irrigation_schedules` child row in Supabase; `coldStorage` edits/deletes, `stockItems`, `herdHealthEvents`, and `tradeBatches` have no `registerUndoEntry` calls.
+
+#### 14.3 Closed-Circle Data & Cross-Screen Sync Audit
+- **Closed-Circle Flows**:
+  - Full 14-table hydration (`registerUnifiedCategoryHydrator('agriculture_farming')`), realtime subscriptions (`agricultureData.ts:1158`), branch slice sync, INPV DAR cross-lockout between treatments/cycles/parcels/weighbridge, herd health withholding auto-locking dairy cows & milking batches, and stock/irrigation cost propagation into crop cycle & parcel profitability.
+- **Sync & Ledger Gaps**:
+  1. **Zero Unified Finance / SCF Accounting Integration**: Neither `agricultureData.ts`, `AgricultureWholesaleView.tsx`, nor `agricultureService.ts` calls `createUnifiedDocument`, `recordUnifiedPayment`, or `postManualJournalEntry` — wholesale weighbridge sales, mandataire commissions, ONIL milk receivables, input purchases, and seasonal piecework payroll never reach SCF journals (`agricultureData.ts:2348, 2409` only emits `agri_wholesale_settled` loyalty events).
+  2. **Text-Matched Client Linkage (`AgricultureClientsView.tsx:73-77, 88-90, 111-114`)**: `agri_clients` links to `weighbridgeTickets` strictly by case-insensitive `buyerName === client.fullName` rather than `crmPartyId`.
+  3. **`agri_sales` Overloaded Exclusively for Pointages (`agricultureService.ts:900-996`)**: `fetchPointages` / `upsertPointage` / `deletePointage` read/write `agri_sales` filtered by `.ilike('sale_number', 'PTG-%')` with `record_kind: 'pointage'`, while wholesale harvest sales live in `agri_harvests`, leaving wholesale `agri_sales` rows unused.
+
+#### 14.4 Settings & Module Configuration Audit
+- **All 3 `categorySettings` Keys Are Wired (`SettingsBusinessFiscalTab.tsx:1995-2025`)**:
+  - `waterQuotaM3PerHa` (default `4500`) → `AgricultureParcelsView.tsx:96` & `AgricultureParcelModal.tsx:47`.
+  - `onilMilkPricePerLiterDzd` (default `48`) → `AgriMilkingModal.tsx:51` & `OnilBordereauPrintModal.tsx:56`.
+  - `onilSubsidyPerLiterDzd` (default `12`) → `AgriMilkingModal.tsx:50`, `AgricultureLivestockView.tsx:133` & `OnilBordereauPrintModal.tsx:55`.
+- **Capabilities (`categoryCapabilities.ts:896-918`)**:
+  - `channels.barcodeLabels`, `channels.webNfc`, and `supportsStaffBadgeCard` are wired in `AgricultureHarvestView.tsx:1094, 1445, 1623, 2509-2519`.
+  - **All 3 Vertical Module Flags Unwired (`isModuleEnabled` = 0 calls across `src/components/screens/agriculture/`)**: `onil_dairy_milk_tank`, `irrigation_anrh`, and `cold_storage` cannot hide or disable ONIL milking, ANRH irrigation, or cold storage tabs/forms.
+
+#### 14.5 Supabase Schema, FK, RPC & Sync Mismatches
+- **5 Missing Tables (all 5 quarantined in `PHASE2_5_TABLES`, `featureFlags.ts:140-143, 155`)**:
+  - `agri_herd_health_events`, `agri_irrigation_schedules`, `agri_stock_movements`, `agri_trade_batches`, `agri_clients`.
+- **3 Missing Guarded RPCs & Quarantine Bypass Bug**:
+  - `agri_consume_input_stock`, `agri_log_irrigation_guarded`, and `agri_record_milking_guarded` exist in `PHASE2_5_RPCS` (`featureFlags.ts:234-236`) and are **absent from `final_supabase_schema.md`** (which defines only the 3 trigger functions `fn_agri_validate_harvest_dar`, `fn_agri_validate_milking_withholding`, and `fn_agri_validate_treatment` at `10260-10370`).
+  - **Quarantine Bypass (`agricultureService.ts:84-116, 1242, 1412`)**: `invokeRpcOrQueue` calls `(client as any).rpc(fn, args)` directly without checking `isPhase2_5RpcQuarantined(fn)` (re-queuing missing-RPC errors `42883` into `offlineQueue`), and `consumeStockItem` / `logIrrigationSchedule` invoke `consumeInputStockGuarded` and `logIrrigationGuarded` alongside `upsert*` table writes. Meanwhile `agri_record_milking_guarded` has zero service or UI callers.
+- **Severe Column Drift Across All 10 Existing `agri_*` Tables (110 missing columns in `final_supabase_schema.md:350-816` vs `agricultureService.ts` → `42703` `undefined_column` errors)**:
+  - `agri_parcels` (`590-631` vs `agriService:129, 192-212`, **13 missing**): `tenure_type`, `cadastral_section`, `cadastral_deed_ref`, `soil_ph`, `water_source_id`, `water_meter_reading_m3`, `anrh_annual_quota_m3`, `anrh_consumed_m3`, `current_crop`, `planting_date`, `expected_harvest_date`, `notes`, `version` (plus English `irrigation_mode` UI values `'Drip'|'Pivot'` vs schema default `'Goutte-à-goutte'`).
+  - `agri_crop_cycles` (`396-441` vs `232, 306-331`, **15 missing**): `campaign_year`, `surface_allocated_ha`, `seed_lot_number`, `seed_quantity_kg`, `projected_yield_qtx`, `actual_yield_qtx`, `current_phase`, `active_dar_lockout_until`, `active_pest_warning`, `input_cost_centimes`, `labor_cost_centimes`, `machinery_cost_centimes`, `irrigation_cost_centimes`, `notes`, `version`.
+  - `agri_treatments` (`767-816` vs `350, 402-421`, **7 missing**): `crop_cycle_id`, `target_pest_disease`, `total_quantity_used`, `operator_name`, `safety_gear_confirmed`, `notes_plain`, `version`.
+  - `agri_livestock` (`493-537` vs `440, 503-522`, **10 missing**): `name_or_number`, `repro_status`, `lactation_number`, `daily_avg_liters`, `is_in_withholding_lockout`, `withholding_reason`, `mother_tag`, `sire_code`, `notes`, `version`.
+  - `agri_milking_logs` (`540-587` vs `541, 627-649`, **12 missing**): `rejected_withholding_liters`, `conforming_liters`, `tank_temperature_c`, `destination_dairy`, `dairy_delivery_slip_no`, `fat_content_mg`, `density`, `onil_subsidy_rate_centimes`, `onil_total_subsidy_centimes`, `tank_rejection_reason`, `operator_staff_id`, `version`.
+  - `agri_harvests` (`444-490` vs `668, 773-805`, **22 missing**): `crm_party_id`, `ticket_code`, `buyer_name`, `truck_plate`, `driver_name`, `crate_count`, `crate_unit_tare_kg`, `truck_tare_kg`, `total_crate_tare_kg`, `unit_price_centimes`, `subtotal_produce_centimes`, `mandataire_fee_percent`, `net_farm_payout_centimes`, `crop_variety`, `payment_method`, `timbre_fiscal_centimes`, `total_amount_centimes`, `paid_amount_centimes`, `remaining_due_centimes`, `destination_wholesale_market`, `destination_storage`, `version`.
+  - `agri_staff` (`682-721` vs `824, 873-883`, **5 missing**): `nin_or_id_card`, `worker_type`, `default_daily_rate_centimes`, `default_piece_rate_centimes`, `version`.
+  - `agri_sales` (`634-679` vs `902, 972-996`, **14 missing**): `crm_party_id`, `record_kind`, `worker_id`, `worker_name`, `parcel_id`, `parcel_name`, `crates_collected`, `calculated_wage_centimes`, `cash_advance_paid_centimes`, `net_due_centimes`, `is_paid`, `paid_at`, `supervisor_staff_id`, `version`.
+  - `agri_cold_storage` (`350-393` vs `1019, 1060-1073`, **4 missing**): `lot_code`, `alert_status`, `notes`, `version`.
+  - `agri_stock_items` (`724-764` vs `1092, 1136-1151`, **8 missing**): `sku`, `min_threshold`, `unit_cost_centimes`, `supplier_name`, `lot_number`, `expiry_date`, `notes`, `version`.
 
 ---
 
 ## Part C — Consolidated Supabase Schema Migration Blueprint
 
-*(Pending Batch 6 full diff against `final_supabase_schema.md` [199 tables / 49 RPCs])*
+*(Full diff across `final_supabase_schema.md` [199 tables, 49 TOC function entries / 47 unique names], `src/config/featureFlags.ts`, `src/lib/supabase/schemaRegistry.ts`, `src/lib/supabase/syncCoordinator.ts`, `src/lib/supabase/offlineQueue.ts`, `src/server/*`, and all non-test `.ts`/`.tsx` modules in `src/`.)*
+
+> **Critical Flag Reality (`src/config/featureFlags.ts:317-346, 406-447`):** `isPhase2_5Enabled()`, `isTasksModuleEnabled()`, `isWebsitesModuleEnabled()`, and `isRewardsModuleEnabled()` all return **`true` by default** in dev, test, and production builds unless explicit emergency rollback flags (`VITE_ATRIUM_ENABLE_PHASE2_5=false`, `VITE_ATRIUM_STAGING_MIGRATED=false`, `VITE_ATRIUM_ENABLE_TASKS=false`, `VITE_ATRIUM_ENABLE_WEBSITES=false`, or `VITE_ATRIUM_ENABLE_REWARDS=false`) are injected. Therefore, **all 172 code-queried missing tables and all 91 code-invoked missing RPCs are live runtime `42P01` / `42883` failure surfaces today** against the deployed schema snapshot.
+
+---
+
+### C.1 Consolidated Diff Summary Matrix
+
+| Dimension | Deployed (`final_supabase_schema.md`) | Codebase / Registry Count | Drift / Delta |
+| --- | --- | --- | --- |
+| **PostgreSQL Tables** | `199` | `324` queried/mutated (`321` direct `.from`/`mutate*`/`table:` + `3` via helper wrappers `platform_webhook_deliveries`, `bi_report_snapshots`, `reward_redemptions`) + `23` unqueried quarantine defs + `document_numbering_series` | **`152` active DB tables**, **`172` code-queried missing**, **`23` unqueried missing** (`195` missing total; `47` DB tables unqueried in `src/`) |
+| **Quarantine: `PHASE2_5_TABLES`** (`143`) | `6` already in DB (`salon_*`) | `134` queried & missing + `3` unqueried & missing | **`137` missing tables** + **`6` falsely listed** in quarantine set |
+| **Quarantine: `TASKS_AND_WEBSITES_TABLES`** (`28`) | `0` in DB | `8` queried & missing + `20` unqueried & missing | **`28` missing tables** (`20` server/queue-only) |
+| **Quarantine: `REWARDS_TABLES`** (`10`) | `0` in DB | `10` queried via `rewardsService.fetchAllRewardsData` | **`10` missing tables** (`rewardsService` catches & masks with `[]`) |
+| **Unquarantined Missing Tables** | `0` in DB | `20` queried in client/server code + `document_numbering_series` | **`20` P0 unquarantined missing tables** (never gated even if kill-switches flip `'false'`) |
+| **PostgreSQL Functions / RPCs** | `49` TOC entries (`47` unique names; `onboard_owner_account` & `pm_approve_disbursement` overloaded ×2) | `111` invoked in `src/` + `13` uncalled quarantine defs | **`20` DB RPCs actively invoked**, **`91` code-invoked missing** (`19` unquarantined + `66` `PHASE2_5` + `6` `REWARDS`), **`13` uncalled missing** |
+| **Schema Structural Columns (`199` DB tables)** | `version` on `18` · `crm_party_id` on `1` · `*_centimes` on `7` · `deleted_at` on `180` | Sync & monetary engines expect `version`, `crm_party_id`, `*_centimes`, `deleted_at` broadly | **`181` lack `version`**, **`198` lack `crm_party_id`**, **`192` lack `*_centimes`**, **`19` lack `deleted_at`** |
+
+---
+
+### C.2 Complete Inventory — Code Tables Missing from `final_supabase_schema.md`
+
+#### 1. Unquarantined Missing Tables (`20` Queried/Mutated + `1` Sequence Registry Table = P0 Production Blockers)
+These tables are **never** shielded by `featureFlags.ts` kill-switches and will immediately error (`42P01`) during normal sync/operations:
+- **Live Vertical Blockers (`5`):**
+  - `pos_cash_sessions`, `pos_cash_movements`, `pos_z_reports` (`src/lib/supabase/services/posService.ts`)
+  - `gym_class_enrollments` (`src/lib/supabase/services/memberService.ts`)
+  - `mfg_ncr_records` (`src/lib/supabase/services/manufacturingService.ts`)
+- **Client Core Config, Promotions, Reference Data & Numbering (`6` + `1`):**
+  - `business_configs`, `category_formules` (`src/lib/supabase/services/configService.ts`)
+  - `category_promotions`, `promotion_redemptions` (`src/lib/supabase/services/promotionsService.ts`)
+  - `statutory_rates`, `wilayas_ref` (`src/lib/supabase/services/referenceDataService.ts`)
+  - `document_numbering_series` (replay priority `15` in `src/lib/supabase/offlineQueue.ts:128`; underlying table for `allocate_sequence_number` / `reserve_sequence_block`)
+- **Card / QR Identity Engine (`2` Shared Client + Server):**
+  - `card`, `card_event` (`src/lib/supabase/services/cardService.ts`, `src/server/cardEngine.ts`)
+- **Server-Only Telemetry, Cards & Encrypted Email Pipeline (`7` in `src/server/*`):**
+  - `card_scan_logs` (`src/server/cardEngine.ts`)
+  - `analytics_funnel_events`, `business_email_assignments`, `email_audit_logs`, `email_connections`, `email_owner_settings`, `email_send_queue` (`src/server/emailService.ts`)
+
+#### 2. `PHASE2_5_TABLES` Missing from DB (`137` of `143` Entries)
+- **Cross-Cutting Unified Finance, SCF, CRM, Reminders, WMS, BI & Governance (`52` queried + `3` unqueried = `55`):**
+  - *Unified Invoicing & Payments (`3`):* `unified_documents`, `unified_payments`, `unified_payment_allocations`
+  - *SCF Accounting (`5` queried + `1` unqueried):* `scf_chart_of_accounts`, `scf_accounting_periods`, `scf_posting_failures`, `journal_entries`, `journal_lines` + *(unqueried)* `scf_fiscal_years`
+  - *CRM 360, Wallets & Scan Credentials (`10`):* `crm_parties`, `crm_party_links`, `crm_party_notes`, `crm_party_relationships`, `crm_communication_logs`, `crm_follow_up_tasks`, `crm_message_templates`, `crm_credentials`, `crm_wallets`, `scan_audit_events`
+  - *Reminders (`3`):* `reminder_rules`, `reminder_delivery_logs`, `reminder_quiet_hours_configs`
+  - *WMS (`10`):* `wms_bins`, `wms_consignment_ledger`, `wms_cycle_counts`, `wms_cycle_count_lines`, `wms_landed_cost_allocations`, `wms_reorder_rules`, `wms_serial_numbers`, `wms_stock_lots`, `wms_stock_transfers`, `wms_unit_conversions`
+  - *Imports, Security, Governance, Licensing, BI & Workspace (`21` queried + `2` unqueried):* `import_jobs`, `import_column_mappings`, `rbac_role_permissions`, `security_workspace_policies`, `data_protection_consents`, `data_subject_requests`, `platform_api_keys`, `platform_approval_rules`, `platform_approval_requests`, `platform_attachments`, `platform_custom_fields`, `platform_print_templates`, `platform_webhooks`, `platform_webhook_deliveries` (`platformGovernanceService.ts:285`), `bi_kpi_definitions`, `bi_saved_reports`, `bi_report_snapshots` (`biService.ts:106`), `regional_branch_assignments`, `workspace_goals`, `workspace_alerts`, `workspace_branch_visits` + *(unqueried)* `bi_daily_branch_snapshots`, `voucher_redemption_attempts`
+- **Vertical Clients (`5`):** `garage_clients`, `logistics_clients`, `mfg_clients`, `contractor_clients`, `agri_clients` *(note: `salon_clients` exists in DB; other verticals either use `*_clients` / `members` in DB or `crm_parties`)*
+- **14 Vertical Depth Extension Packs (`77` queried tables missing from DB):**
+  - *Membership (`2`):* `gym_member_freeze_logs`, `gym_trainer_commissions`
+  - *POS Inventory (`4`):* `pos_customer_credit_entries`, `pos_floor_tables`, `pos_kitchen_orders`, `pos_optical_prescriptions`
+  - *Freelance Solo (`5`):* `freelance_auto_entrepreneur_configs`, `freelance_client_contracts`, `freelance_contract_templates`, `freelance_photo_shoots`, `freelance_translation_registers`
+  - *Rental Booking (`4`):* `rental_asset_check_logs`, `rental_contract_templates`, `rental_coworking_subscriptions`, `rental_pricing_rules`
+  - *Education Cohort (`4`):* `edu_driving_logs`, `edu_k12_services`, `edu_parent_communications`, `edu_vacataire_logs`
+  - *Project Milestone (`2`):* `pm_client_portal_reviews`, `pm_timesheets`
+  - *Trading Commercial (`3`):* `trading_delivery_rounds`, `trading_price_lists`, `trading_rep_commissions`
+  - *Medical Clinic (`4`):* `medical_cash_closures`, `medical_chifa_bordereaux`, `medical_doctor_payouts`, `medical_ngap_acts`
+  - *Auto Garage (`7`):* `garage_detailing_packages`, `garage_flat_rate_labor`, `garage_inspection_pvs`, `garage_insurance_claims`, `garage_tech_commissions`, `garage_technician_time_logs`, `garage_tire_storage`
+  - *Real Estate (`9`):* `re_agent_commissions`, `re_dev_lots`, `re_dev_programs`, `re_maintenance_tickets`, `re_student_beds`, `re_syndic_assemblies`, `re_syndic_buildings`, `re_syndic_fund_calls`, `re_vacation_stays`
+  - *Manufacturing Production (`5`):* `mfg_alerts`, `mfg_cutting_plans`, `mfg_finished_goods`, `mfg_machine_maintenance`, `mfg_piece_rate_entries`
+  - *Legal Accounting (`6`):* `legal_arbitration_timelines`, `legal_bailiff_acts`, `legal_client_ledgers`, `legal_doc_templates`, `legal_escrow_accounts`, `legal_holiday_calendars`
+  - *Logistics Delivery (`10`):* `logistics_carrier_integrations`, `logistics_cold_chain_logs`, `logistics_customs_dossiers`, `logistics_delivery_pods`, `logistics_driver_payouts`, `logistics_freight_waybills`, `logistics_merchant_fee_invoices`, `logistics_moving_quotes`, `logistics_towing_dispatches`, `logistics_vehicle_logs`
+  - *Construction Contractor (`8`):* `btp_avenants`, `btp_bank_guarantees`, `btp_concrete_pours`, `btp_daily_worker_payrolls`, `btp_material_requisitions`, `btp_planning_tasks`, `btp_quick_quotes`, `btp_tenders`
+  - *Agriculture Farming (`4`):* `agri_herd_health_events`, `agri_irrigation_schedules`, `agri_stock_movements`, `agri_trade_batches` *(+ `agri_clients` above)*
+- **False Positives in `PHASE2_5_TABLES` (`6` tables ALREADY EXIST in `final_supabase_schema.md`):**
+  - `salon_consent_forms`, `salon_gift_cards`, `salon_hammam_sessions`, `salon_loyalty_ledger`, `salon_prepaid_packages`, `salon_stylist_schedules` — must be removed from `PHASE2_5_TABLES` so rollback flags never sever live Salon tables.
+
+#### 3. `TASKS_AND_WEBSITES_TABLES` (`28` Entries, `0` in DB)
+- **Actively Queried (`8`):** `tasks`, `platform_admins`, `sites`, `site_versions`, `site_catalog_items`, `site_showcase`, `site_settings`, `site_submissions`
+- **Reserved / Server-Side / Unqueried in Client (`20`):** `teams`, `team_members`, `task_types`, `task_recurrences`, `task_assignees`, `task_checklist_items`, `task_comments`, `task_activity`, `task_saved_filters`, `automation_rules`, `automation_run_logs`, `notifications`, `notification_deliveries`, `notification_prefs`, `push_subscriptions`, `staff_pin_lockouts`, `site_domains`, `site_assets`, `site_items`, `site_events_daily`
+
+#### 4. `REWARDS_TABLES` (`10` Entries, `0` in DB)
+- **All `10` Queried via `rewardsService.fetchAllRewardsData` (`rewardsService.ts:341-361`):** `reward_policies`, `reward_programs`, `reward_tiers`, `reward_rules`, `reward_events`, `reward_wallets`, `reward_ledger_entries`, `reward_vouchers`, `reward_redemptions`, `reward_referrals` *(all 10 silently degrade to `[]` via `safeFetch` catch blocks)*.
+
+---
+
+### C.3 Complete Inventory — RPCs Missing from `final_supabase_schema.md` & Quarantine Bypasses
+
+#### 1. Unquarantined Missing RPCs (`19` Called in `src/` & `server.ts`, `0` in DB)
+- **Client Core Platform & Payroll (`9`):**
+  - `allocate_sequence_number`, `reserve_sequence_block` (`sequenceService.ts`)
+  - `apply_promotion_atomic` (`promotionsService.ts`)
+  - `get_audit_logs_page`, `log_access_denied_event` (`auditService.ts`)
+  - `get_effective_statutory_rates` (`referenceDataService.ts`)
+  - `update_business_identity`, `upsert_business_config` (`configService.ts`)
+  - `approve_payroll_run` (`staffService.ts:533`)
+- **Server-Only Vault & Email Quota (`4`):**
+  - `atrium_consume_email_quota`, `atrium_vault_delete_secret`, `atrium_vault_read_secret`, `atrium_vault_store_secret` (`src/server/emailService.ts`)
+- **Live Vertical P0 Blockers (`6`):**
+  - `pos_refund_with_stock`, `pos_undo_refund_with_stock` (`posService.ts`)
+  - `mfg_scrap_with_ncr`, `mfg_upsert_bom_atomic` (`manufacturingService.ts`)
+  - `pm_generate_ccp_batch_slips_atomic` (`projectMilestoneService.ts`)
+  - `logistics_upsert_wilaya_tariffs_batch` (`logisticsService.ts`)
+
+#### 2. `PHASE2_5_RPCS` Missing from DB (`78` of `81` Entries; `66` Called + `12` Uncalled)
+- **Actively Called (`66`):**
+  - *Unified Docs, SCF, CRM, Reminders, WMS, Governance & BI (`20`):* `issue_unified_document`, `record_unified_payment_with_allocations`, `transition_cheque_traite_status`, `seed_scf_chart_of_accounts`, `post_scf_journal_entry`, `reverse_scf_journal_entry`, `set_scf_period_status`, `reconcile_scf_journal_lines`, `record_crm_communication_attempt`, `dispatch_reminder_idempotent`, `wms_atomic_consume_stock`, `wms_post_cycle_count`, `wms_transition_stock_transfer`, `mark_import_job_rolled_back`, `process_data_subject_request`, `log_sensitive_read_event`, `decide_platform_approval`, `dispatch_webhook_delivery_idempotent`, `purge_expired_platform_attachment`, `record_bi_report_snapshot`
+  - *Tenancy Lifecycle (`7`):* `create_business_atomic`, `create_branch_atomic`, `update_business_details`, `update_branch_details`, `inspect_tenant_deletion_impact`, `archive_or_delete_tenant_entity`, `restore_tenant_entity`
+  - *Vertical Guarded RPCs (`39`):* `cancel_and_promote_gym_class_enrollment`, `pos_send_kitchen_order`, `pos_transfer_table_order`, `pos_void_kitchen_or_sale_order`, `upsert_freelance_active_timer`, `stop_freelance_active_timer`, `uninvoice_freelance_invoice_logs`, `edu_transfer_student_cohort_atomic`, `edu_reissue_or_revoke_certificate`, `edu_post_vacataire_hours_to_payroll`, `pm_approve_milestone_for_billing`, `pm_record_deliverable_review_with_limit`, `trading_convert_commercial_doc_partial`, `trading_execute_stock_voucher`, `trading_release_guarantee_retention`, `medical_upsert_appointment_atomic`, `medical_consume_supply_fefo`, `medical_transmit_chifa_bordereau`, `medical_settle_chifa_bordereau`, `medical_issue_practitioner_payout`, `medical_close_daily_cash`, `garage_receive_purchase_order`, `garage_reopen_invoiced_order`, `re_record_partial_rent_payment`, `re_apply_lease_indexation`, `mfg_create_bom_version`, `mfg_trigger_andon_alert`, `mfg_resolve_andon_alert`, `mfg_complete_machine_maintenance`, `mfg_release_finished_goods_lot`, `mfg_post_piece_rate_to_payroll`, `legal_recalculate_deadlines_on_holidays`, `legal_release_escrow_guarded`, `logistics_execute_remittance_validated`, `logistics_record_discharge_with_variance`, `logistics_scan_parcel_guarded`, `logistics_verify_stopdesk_otp`, `agri_consume_input_stock`, `agri_log_irrigation_guarded`
+- **Defined in `PHASE2_5_RPCS` but Uncalled in `src/` (`12`):** `merge_crm_parties`, `can_rbac`, `pos_record_carnet_entry`, `consume_coworking_subscription_hours`, `upsert_rental_booking_atomic`, `settle_rental_deposit_atomic`, `legal_generate_fee_invoice_from_time_entries`, `btp_create_decompte_guarded`, `btp_release_retention_guarded`, `btp_signoff_concrete_pour_guarded`, `agri_record_milking_guarded`, `check_account_license_entitlement`
+- **False Positives in `PHASE2_5_RPCS` (`3` ALREADY EXIST in `final_supabase_schema.md`):** `cancel_salon_appointment_with_deposit`, `redeem_salon_package_or_gift_card`, `garage_assign_bay`
+
+#### 3. `REWARDS_RPCS` (`7` Entries, `0` in DB)
+- **Called (`6`):** `rpc_reward_reserve`, `rpc_reward_commit`, `rpc_reward_reverse`, `rpc_reward_process_event`, `rpc_reward_replay_90d`, `rpc_crm_merge_parties`
+- **Uncalled (`1`):** `rpc_reward_manual_grant`
+
+#### 4. Quarantine Bypass Bugs (Direct `.rpc(...)` Calls Outside `syncCoordinator`)
+- `tenantService.ts:167-350`: calls all `7` quarantined tenancy lifecycle RPCs (`create_business_atomic`, `create_branch_atomic`, `update_business_details`, `update_branch_details`, `inspect_tenant_deletion_impact`, `archive_or_delete_tenant_entity`, `restore_tenant_entity`) directly via `client.rpc(...)` even when Phase 2-5 kill-switch is `'false'`.
+- `agricultureService.ts:84-116`: `invokeRpcOrQueue` calls `(client as any).rpc(fn, args)` directly without checking `isPhase2_5RpcQuarantined(fn)` and re-queues missing RPC errors (`42883`) into `offlineQueue`.
+- `auditService.ts:260`: calls `(client as any).rpc('log_sensitive_read_event', ...)` directly without checking `isPhase2_5RpcQuarantined`.
+- `rewardsService.ts:778`: calls `api.rpc('rpc_reward_replay_90d', ...)` without checking `isRewardsModuleEnabled()`.
+
+---
+
+### C.4 Database Tables & Functions in `final_supabase_schema.md` Unused or Deprecated in Code
+
+#### 1. `47` DB Tables Not Directly Queried in `src/`
+- **`30` of `31` `DOCUMENTED_RESERVED_TABLES` (`src/lib/supabase/schemaRegistry.ts:33-70`):**
+  - `13` isolated vertical `*_staff` tables (`btp_staff`, `edu_staff`, `freelance_staff`, `garage_staff`, `gym_staff`, `legal_staff`, `logistics_staff`, `mfg_staff`, `pos_staff`, `re_staff`, `rental_staff`, `salon_staff`, `trading_staff`) — active writes route through shared `staff` (`staffService.ts`). *(Note: `agri_staff` exists in DB and IS directly queried/written by `agricultureService.ts`, yet was omitted from `schemaRegistry.ts`.)*
+  - `9` child line-item tables (`freelance_invoice_items`, `garage_part_requisitions`, `garage_work_order_items`, `gym_sale_items`, `pos_sale_items`, `rental_booking_addons`, `trading_commercial_doc_items`, `trading_purchase_doc_items`, `trading_stock_voucher_items`) — normalized via parent JSONB/RPC writes. *(10th reserved child `salon_sale_items` IS queried directly in `appointmentService.ts`.)*
+  - `8` reserved Group A/B isolation slices (`freelance_services`, `gym_products`, `gym_registrations`, `gym_sales`, `legal_disbursements`, `logistics_tickets`, `mfg_batches`, `salon_products`).
+- **`17` Non-Reserved DB Tables Never Directly `.from()`/`mutate*`-Queried in `src/`:**
+  - `9` v1 legacy tables superseded by isolated `gym_*`/`pos_*`/`salon_*`/`staff_payroll_*` tables: `appointments`, `members`, `members_directory`, `payroll_records`, `products`, `registration_requests`, `registrations`, `sale_items`, `sales`
+  - `6` licensing/RBAC/assignment tables accessed only inside SQL RPCs, RLS policies, or v1 schemas: `license_vouchers`, `subscription_plans`, `modules`, `branch_modules`, `staff_module_permissions`, `staff_branch_assignments`
+  - **`2` Completely Dead Tables (`0` references anywhere in `src/` or `server.ts`):** `daily_history_summaries`, `dashboard_snapshots`
+
+#### 2. `27` of `47` Unique DB Functions Never Directly Invoked via RPC in `src/`
+- **`15` Trigger & RLS Helper Functions (Called Internally by Postgres Triggers / Policies):** `can_access_branch`, `fn_agri_validate_harvest_dar`, `fn_agri_validate_milking_withholding`, `fn_agri_validate_treatment`, `fn_audit_log_mutation`, `fn_enforce_traceability_envelope`, `fn_rental_check_booking_overlap`, `fn_salon_enforce_optimistic_version`, `fn_sync_resolve_branch_hierarchy`, `get_auth_account_id`, `get_auth_staff_id`, `get_staff_context`, `is_tenant_admin`, `is_tenant_owner`, `set_updated_at`
+- **`12` Deployed RPCs with Zero Static `.rpc()`/`rpcOrQueue` Callers in `src/`:**
+  - *Superseded v1 / Legacy RPCs (`2`):* `create_branch`, `create_business` (superseded in `tenantService.ts` by missing `create_branch_atomic` / `create_business_atomic`)
+  - *Unused Licensing / Device / Admin RPCs (`8`):* `admin_activate_account`, `check_device_registration`, `check_subscription_status`, `generate_license_vouchers`, `register_device`, `revoke_device`, `verify_license_key`, `verify_voucher_code`
+  - *Dead Vertical RPCs (`2`):* `mfg_process_material_voucher` (dropped from `manufacturingService`), `pm_check_budget_burn` (replaced by client selector / trigger check)
+  - *Plus `4` Deployed Vertical RPCs Broken by `tenant` / Signature Mismatch or Unwired Overload:* `onboard_owner_account` (2 overloads), `pm_approve_disbursement` (2 overloads; service skips `pm_approval_threshold_dzd` enforcement), plus DB triggers firing before missing columns exist (`fn_salon_enforce_optimistic_version`).
+
+---
+
+### C.5 Cross-Vertical `ALTER TABLE` Schema Drift Patterns
+
+Every Part B category exhibits systematic `42703` (`undefined_column`) drift between `final_supabase_schema.md` and service `.select(...)`/`.upsert(...)` contracts:
+1. **`version` Optimistic-Concurrency Column Missing on `181 / 199` Tables (`91%`):**
+   - Only `18` DB tables (`mfg_bom_recipes`, `pm_bat_deliverables`, and `16` `salon_*` tables) define `version`.
+   - `syncCoordinator.mutateOrQueueUpsert` (`syncCoordinator.ts:806`) selects `` `id, ${versionCol}` `` whenever `expectedVersion` or conflict checking is enabled, causing `42703` errors across POS, Trading, PM, Freelance, Rental, Education, Medical, Legal, Real Estate, Garage, Manufacturing, BTP, Logistics, Agriculture, and Core (`businesses`, `branches`).
+2. **`crm_party_id` Foreign Key Missing on `198 / 199` Tables (`99.5%`):**
+   - Only `salon_clients` defines `crm_party_id` in `final_supabase_schema.md`, while all unified-CRM services (`memberService`, `posService`, `tradingService`, `freelanceService`, `rentalService`, `eduService`, `projectMilestoneService`, `medicalService`, `garageService`, `realEstateService`, `manufacturingService`, `legalService`, `logisticsService`, `btpService`, `agricultureService`) read/write `crm_party_id` and `unified_document_id`.
+3. **Integer Centimes (`*_centimes`) Monetary Columns Missing on `192 / 199` Tables (`96.5%`):**
+   - Only `7` `salon_*` tables use `bigint` `*_centimes` columns in `final_supabase_schema.md`; all `14` Part B verticals either still define `numeric` DZD columns in DB while services query `*_centimes` / `*_dzd` or overload missing centimes fields into notes.
+4. **Core Tenancy Drift on `businesses` (`1430-1472`) & `branches` (`881-923`):**
+   - `businesses` lacks `email`, `archived_at`, `archived_by`, `version` (`tenantService.ts:82`, `configService.ts:202`).
+   - `branches` lacks `operational_status`, `ramp_up_until`, `capacity_unit`, `capacity_count`, `archived_at`, `archived_by`, `version` (`tenantService.ts:116`).
+   - `19` DB tables also lack `deleted_at` soft-delete parity (`account_subscriptions`, `accounts`, `appointments`, `branch_modules`, `daily_history_summaries`, `dashboard_snapshots`, `immutable_audit_logs`, `license_vouchers`, `members`, `members_directory`, `modules`, `payroll_records`, `products`, `registration_requests`, `registrations`, `sale_items`, `sales`, `staff_module_permissions`, `subscription_plans`).
+5. **Step-16 Algerian Compliance & Service-Overloading Debt:**
+   - All 14 Part B services pack unmigrated structured fields into overloaded text columns (`__atrium_b2b__:`, `__atrium_legal__:`, `__atrium_mf__:`, `address` JSON, `notes` JSON, `description` prefixes) — detailed per table in Part B Sections `1.5`–`14.5`. *(Worst concentration: `agri_*` `[110 missing cols]`, `legal_*` `[45+ missing cols]`, `logistics_*`, `btp_*`, `garage_*`, `re_*`, `medical_*`.)*
+
+---
+
+### C.6 Staged Production Migration & Remediation Execution Order
+
+| Stage | Scope | Exact Objects & Actions | Blocking Risk Resolved |
+| --- | --- | --- | --- |
+| **Stage 0 (P0)** | **Unquarantined Core, POS, Gym, Mfg, PM, Logistics, Card & Email Tables/RPCs** | Create `20` unquarantined missing tables + `document_numbering_series`; create `19` unquarantined missing RPCs (`allocate_sequence_number`, `reserve_sequence_block`, `apply_promotion_atomic`, `approve_payroll_run`, `get_audit_logs_page`, `log_access_denied_event`, `get_effective_statutory_rates`, `update_business_identity`, `upsert_business_config`, `pos_refund_with_stock`, `pos_undo_refund_with_stock`, `mfg_scrap_with_ncr`, `mfg_upsert_bom_atomic`, `pm_generate_ccp_batch_slips_atomic`, `logistics_upsert_wilaya_tariffs_batch`, and `4` `atrium_*` email/vault RPCs) | Stops unconditional `42P01` / `42883` production crashes regardless of kill-switch flags |
+| **Stage 1 (P0)** | **Core Tenancy & Cross-Table `ALTER TABLE` Baseline** | Add `archived_at`, `archived_by`, `version`, `email` to `businesses`; `operational_status`, `ramp_up_until`, `capacity_unit`, `capacity_count`, `archived_at`, `archived_by`, `version` to `branches`; deploy the `7` `tenantService` lifecycle RPCs (`create_business_atomic`, `create_branch_atomic`, `update_*_details`, `*_tenant_entity`); roll out `version` (`181` tables) + `crm_party_id` + `unified_document_id` + vertical Step-16 columns & JSON-overload data backfills (`__atrium_*__`) | Unblocks `tenantService`, `syncCoordinator` optimistic locking, and stops all `42703` vertical sync failures |
+| **Stage 2 (P1)** | **Cross-Cutting Phase 2-5 Spine (`Unified Docs`, `SCF`, `CRM`, `Reminders`, `WMS`, `Governance`, `BI`)** | Create `55` spine tables (`52` queried + `3` unqueried) + `20` spine RPCs (`issue_unified_document`, `record_unified_payment_with_allocations`, `post_scf_journal_entry`, `wms_atomic_consume_stock`, etc.) + `merge_crm_parties`, `can_rbac`, `check_account_license_entitlement` | Unblocks closed-circle invoicing, receipts, SCF double-entry, FEFO warehouse, CRM 360, RBAC & BI snapshots |
+| **Stage 3 (P1)** | **14 Vertical Depth Extension Packs & Overloaded RPCs** | Create `77` vertical depth tables + `5` vertical client tables (`garage_clients`, `logistics_clients`, `mfg_clients`, `contractor_clients`, `agri_clients`); deploy `39` called + `9` remaining vertical RPCs (`pos_record_carnet_entry`, rental/legal/BTP/agri guarded RPCs); consolidate `pos_menu_items`/`pos_inventory_items` & normalize `agri_sales` (`record_kind`) | Enables all 14 category depth panels, CCP/Chifa/NGAP/BTP/Stopdesk/DAR workflows |
+| **Stage 4 (P2)** | **Rewards, Tasks & Websites Modules + Flag/Code Hygiene** | Create `10` `REWARDS_TABLES` + `7` `REWARDS_RPCS` and `28` `TASKS_AND_WEBSITES_TABLES`; remove the `6` DB tables & `3` DB RPCs falsely placed in `PHASE2_5_*` sets; add `agri_staff` to `DOCUMENTED_RESERVED_TABLES`; patch the `4` `.rpc()` quarantine bypasses (`tenantService`, `agricultureService`, `auditService`, `rewardsService`) | Activates Loyalty/Rewards, Tasks Automations, Website Studio & clean emergency rollbacks |
+| **Stage 5 (P3)** | **Deprecation, Dedup & Cleanup** | Drop/archive `2` dead tables (`daily_history_summaries`, `dashboard_snapshots`), retire `9` v1 legacy tables after backfill verification, drop superseded `create_business` / `create_branch`, resolve `onboard_owner_account` & `pm_approve_disbursement` dual overloads | Removes schema bloat, ambiguous PostgREST RPC resolution, and dead triggers |
+
+---
+
+## Part D — Extended Server, RLS, Settings, Shared Modules, Offline & Quality Audit
+
+Verified end-to-end audit covering the platform subsystems outside the 14 per-category operational screens: Express backend routes and secret storage, database-wide RLS/trigger/storage/mapper alignment, Settings & governance pods, shared cross-vertical workflows (Paywall/Licensing, Messaging, BI Workspace, History, Print, Guide), offline/tab-leader/realtime/PWA infrastructure, and actual build/lint/test execution results.
+
+### D.1 Express Server APIs, Public Portals & Secret Handling
+
+Verified against `server.ts`, `src/server/actingStaffAuth.ts`, `src/server/emailService.ts`, `src/server/publicSiteEngine.ts`, and `src/server/cardEngine.ts`:
+
+1. **Critical Bug: Non-Owner Staff Auth Queries Non-Existent `staff.user_id` Column (`P0`)**
+   - **Files:** `server.ts:354-373` vs. `final_supabase_schema.md:8906-8941`
+   - **Verified Fact:** Inside `resolveBusinessAuthorization`, non-owner logged-in Supabase users are verified via `.from('staff').select(...).eq('business_id', params.businessId).eq('user_id', authedReq.authUserId)`. PostgreSQL table `staff` defines `auth_user_id` (`line 8915`), **not** `user_id`. Every non-owner Supabase-authenticated staff call to `/api/cards*`, `/api/email/send`, `/api/email/availability`, `/api/crm/dispatch`, and `/api/scan/resolve` fails with SQLSTATE `42703` (`undefined_column`) and receives `403 Not an active member of this business`.
+   - **Graceful Swallow Masking Bug:** `GET /api/crm/providers/status` (`server.ts:636-672`) wraps `resolveBusinessAuthorization` in `try/catch` and falls back to the unauthenticated public baseline summary (`getProviderConfiguration()`), masking the column failure when queried with `businessId` (and is also called without `businessId` in `AutoIdPeripheralsPod.tsx:108`).
+
+2. **Missing Business Ownership Checks & Path-Scope Restrictions (`P0`)**
+   - **Files:** `server.ts:891-935, 1179-1258, 1773-1791, 2251-2294`
+   - **Verified Facts:**
+     - `/api/sites/sync-public` (`line 1179`), `/api/sites/:siteId/vouchers/sync` (`line 1192`), `/api/sites/:siteId/submissions` (`line 1202`), `/api/sites/:siteId/submissions/:submissionId` (`line 1206`), `/api/sites/:siteId/assets` (`DELETE`, `line 1225`), `/api/autoid/sign` (`line 891`), and `/api/funnel/track` (`line 1773`) use `requireValidUserIfConfigured` **without** invoking `resolveBusinessAuthorization`. Any valid Supabase user (or any caller if `SUPABASE_URL`/`SUPABASE_ANON_KEY` are unset on the server) can overwrite another tenant's in-memory site snapshot/submissions, delete arbitrary paths from `site-assets` (not constrained to `${siteId}/`), or mint signed Auto-ID QR tokens for another `businessId`.
+     - `/api/webhooks/dispatch` (`server.ts:2251-2267`) enforces `IS_PROD && (host === 'localhost' || host === '127.0.0.1' || host === '::1')` only, omitting the RFC-1918 and cloud metadata SSRF ranges (`10.*`, `192.168.*`, `169.254.*`, `172.16-31.*`, `0.0.0.0`) already guarded in `isSafeHttpsUrl` (`server.ts:98-119`), and allows plain `http://` targets in production.
+
+3. **Ephemeral Secrets & Process-Local Mutable State (`P0`)**
+   - **Files:** `server.ts:85-89`, `src/server/actingStaffAuth.ts:37-44`, `src/server/cardEngine.ts:24-42`, `src/server/emailService.ts:89, 126-138`, `src/server/publicSiteEngine.ts:19-26`
+   - **Verified Facts:**
+     - `EPHEMERAL_SIGNING_KEY` (`server.ts:85`), `EPHEMERAL_ACTING_KEY` (`actingStaffAuth.ts:38`, plus process-local `lockoutMap` at `line 37`), `EPHEMERAL_CARD_SECRET` (`cardEngine.ts:24`), and `EPHEMERAL_FALLBACK_CIPHER_KEY` (`emailService.ts:89`) generate random 256-bit keys at boot whenever env vars (`AUTOID_SIGNING_SECRET`, `ACTING_STAFF_SECRET`, `CARD_TOKEN_SECRET`, `EMAIL_SECRET_ENCRYPTION_KEY`) are unset. Server restarts or horizontal scaling immediately invalidate issued QR tokens, acting-staff PIN tokens, PIN brute-force lockouts, `/c/:token` card HMACs, and encrypted Brevo API keys (compounded by `atrium_vault_*` RPCs missing from `final_supabase_schema.md`).
+     - `publicSiteEngine.ts:19-26` stores `publicSiteStore`, `slugToSiteId`, `domainToSiteId`, `submissionStore`, `parcelLookupStore`, and `publicVoucherStore` in process memory; similarly `atrium_email_*`, `atrium_funnel_events`, `website_*`, `cards`, `card_events`, and `card_scan_logs` do not exist in `final_supabase_schema.md` (see Part C), so server restarts wipe runtime caches/queues.
+
+---
+
+### D.2 Database RLS Coverage, Constraints, Domain Triggers, Storage & Mappers
+
+Verified against all `199` tables in `final_supabase_schema.md`, `src/lib/supabase/services/storageService.ts`, and `src/lib/supabase/mappers.ts`:
+
+1. **RLS Inventory Across All `199` Tables (`1` Locked Out, `1` Direct Staff Helper)**
+   - **Verified Coverage:** All `199` tables in `final_supabase_schema.md` report `RLS Enabled: true` (`0` tables with RLS disabled).
+   - **Critical Lockout (`0` Policies):** `appointments` (`final_supabase_schema.md:819-852`) has `RLS Enabled: true` with **zero RLS policies**, blocking all authenticated PostgREST reads/writes (not currently queried by active `appointment_service` code, which uses `salon_appointments`, yet completely unusable if legacy routes are re-enabled).
+   - **Restrictive / Split Policies (`7` Tables):** `account_subscriptions` (`SELECT` only), `immutable_audit_logs` (`SELECT` only — populated strictly via `SECURITY DEFINER` `fn_audit_log_mutation`), `modules` (`SELECT` for `anon, authenticated`), `subscription_plans` (`SELECT` for `anon, authenticated`), and `branches` / `businesses` / `staff` (split `SELECT`/`INSERT`/`UPDATE`/`DELETE` policies gated by `is_tenant_admin()` / `is_tenant_owner()`).
+   - **Client PIN Switching Does Not Swap Database RLS Identity:** Only **1** table (`trading_warehouses`) references `get_auth_staff_id()` in RLS; all other tenant policies scope by `auth.uid()` and `get_auth_account_id()`. Because fast PIN switching (`actingStaffAuth` / `AST1`) only attaches `X-Acting-Staff-Token` for Express API routes and leaves the Supabase browser JWT signed in as the account owner / bound device, Supabase PostgREST RLS sees the owner JWT during client-side PIN sessions — making client-side RBAC enforcement essential for browser reads/writes.
+
+2. **Domain Triggers, Optimistic Concurrency & Constraint Exceptions**
+   - **Optimistic Locking (`fn_salon_enforce_optimistic_version`):** Attached to `16` `salon_*` tables (`final_supabase_schema.md:10565-10591`), raising SQLSTATE `40001` (`CONFLICT_STALE_VERSION`) on stale `version` updates. Properly caught by `syncCoordinator.ts` & `offlineQueue.ts` when called through coordinator helpers.
+   - **Algerian Compliance & Overlap Triggers:** `3` agricultural DAR/withholding triggers (`fn_agri_validate_harvest_dar`, `fn_agri_validate_milking_withholding`, `fn_agri_validate_treatment`) and `fn_rental_check_booking_overlap` (`RENTAL_DOUBLE_BOOKING`) reject invalid writes server-side, but individual vertical services omit custom decoders for those trigger exception strings.
+
+3. **Lossy `mapStaffRoleToDb` Collapse & Missing Storage Buckets**
+   - **Files:** `src/lib/supabase/mappers.ts:81-155` vs. `final_supabase_schema.md` (`staff.chk_role` allows `13` values: `owner`, `manager`, `cashier`, `technician`, `stylist`, `waiter`, `agency_director`, `project_manager`, `creative`, `field_supervisor`, `hr_casting`, `accountant`, `staff`)
+   - **Verified Fact:** `mapStaffRoleToDb` maps `comptable`, `daf`, `cfo_auditor`, `auditeur_comptable`, `compliance_notary_auditor`, `credit_controller`, and `scolarite_caisse` into `'cashier'` (`lines 82-90`) instead of `'accountant'`, and maps `'rh'` into `'manager'` (`lines 105-107`) instead of `'hr_casting'`. Meanwhile `mapDbRoleToStaffRole` (`lines 132-155`) lacks cases for `'accountant'`, `'field_supervisor'`, and `'hr_casting'`, collapsing them back to `'Staff'`.
+   - **Storage Buckets (`storageService.ts:4-8`, `legalService.ts:1130`):** All `5` Storage buckets (`expense-receipts`, `bat-deliverables`, `site-assets`, `platform-attachments`, `legal-vault`) must be provisioned outside the schema dump (zero `storage.buckets` SQL entries exist in `final_supabase_schema.md`).
+
+---
+
+### D.3 Settings Tabs & Organizational Governance Pods
+
+Verified against `src/components/screens/SettingsScreen.tsx`, `src/components/screens/settings/*`, `src/lib/supabase/services/{platformGovernanceService,securityService,importService,notificationsService}.ts`:
+
+1. **Governance Pods Bypass Category Roles, `view_only` Settings Mode & Read-Only Auditors (`P0`)**
+   - **Files:** `SettingsBusinessFiscalTab.tsx:614-641`, `OrganizationAttachmentsPod.tsx:35-60`, `FiscalCalendarClosurePod.tsx:56`, `DocumentNumberingPod.tsx:76`, `DocumentTemplatesStudioPod.tsx:103`
+   - **Verified Facts:**
+     - `OrganizationAttachmentsPod.tsx` (`SettingsBusinessFiscalTab.tsx:639`) accepts **no `isViewOnly` prop**, does **not** invoke `useIsReadOnlyAuditor()` or `useScreenAccessMode('settings')`, and hardcodes `'owner'` when resolving `capabilities` (`line 59`) — allowing any user who reaches Settings (even `view_only` or read-only auditors) to upload files, toggle legal hold, and purge attachments in the UI.
+     - `FiscalCalendarClosurePod.tsx:56`, `DocumentNumberingPod.tsx:76`, and `DocumentTemplatesStudioPod.tsx:103` compute `canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank)` only, ignoring active category role switchers (`activeLegalRole`, `activeMedicalRole`, etc.), `useIsReadOnlyAuditor()`, and `useScreenAccessMode('settings')`, and likewise hardcode `'owner'` for `resolveCategoryCapabilities`.
+     - As already logged in A.3, `SettingsBusinessFiscalTab.tsx:210` also resolves `resolveCategoryCapabilities` with hardcoded `'owner'`.
+
+2. **Schema-Absent & Local-Only Settings Modules (`notificationsService`, Governance, RBAC, Imports)**
+   - **Verified Facts:**
+     - `notificationsService.ts` (`atrium_notification_prefs_v1`) persists email/web-push notification preferences exclusively in browser `localStorage` with zero Supabase sync.
+     - `platformGovernanceService.ts`, `securityService.ts`, `cardService.ts`, `crmService.ts` (`lines 250-804`), `biService.ts`, and `importService.ts` query Phase 2-5 tables (`platform_print_templates`, `rbac_role_permissions`, `webhooks`, `import_jobs`, `bi_*`, `crm_*`, `cards`) missing from `final_supabase_schema.md`, and their `fetch*` methods catch errors silently (`catch { return []; }`), masking schema absence as empty lists.
+     - `SettingsFormulesTab.tsx:385-392` hides the `All`/`Active`/`Archived` status filter bar for `appointment_service` (`servicesCatalog`) and displays inactive items unfiltered.
+     - `SettingsMessagingTab.tsx` relies purely on its `isViewOnly` prop without an internal `useIsReadOnlyAuditor()` defense-in-depth check, and `SettingsGuideDocsTab.tsx` toggles local-only `guideController` state.
+
+---
+
+### D.4 Shared Modules: Paywall/Licensing, Messaging, BI Workspace, History, Print & Guide
+
+Verified against `PaywallScreen.tsx`, `src/utils/rules.ts`, `src/services/store.ts:24232-24302`, `licenseService.ts`, `SendEmailSidePanel.tsx`, `ClickToWhatsAppButton.tsx`, `BiAnalyticsWorkspace.tsx`, `WorkspaceScreen.tsx`, `VerticalHistoryScaffold.tsx`, `PrintSheetModal.tsx`, and `src/guide/guideStore.ts`:
+
+1. **Client-Side Voucher Regex Redemption Unlocks Paid Plans Offline Without DB Proof (`P0`)**
+   - **Files:** `src/utils/rules.ts:9-70`, `src/services/store.ts:24232-24302`, `src/components/screens/PaywallScreen.tsx:287-359, 675, 1025-1071`, `src/lib/supabase/services/licenseService.ts:185-247`
+   - **Verified Facts:**
+     - `redeemVoucher` (`store.ts:24232-24302`) validates the entered code solely against regex `^ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-[A-Z0-9]{4}-[A-Z0-9]{4}$` in `validateVoucherCode` (`rules.ts:29`) and **immediately upgrades `globalState.subscription` in memory**.
+     - `licenseService.redeemVoucher` (calling `redeem_license_voucher` RPC) runs asynchronously afterward with `.catch((err) => console.warn(...))` (`store.ts:24291-24293`) and never rolls back rejected/forged vouchers. Any user can enter the `sampleKey` printed directly beneath the input box (`PaywallScreen.tsx:1029`) or synthesize any regex-matching code to unlock paid plan tiers client-side.
+     - In addition, `licenseService.checkAccountEntitlement` (`licenseService.ts:222-246`) invokes RPC `check_account_license_entitlement`, which does not exist in `final_supabase_schema.md` (`returns null` on error).
+
+2. **Workspace Analytics & BI (`BiAnalyticsWorkspace` -> `WorkspaceScreen`)**
+   - `BiAnalyticsWorkspace.tsx` (`lines 1-7`) delegates cleanly to `WorkspaceScreen.tsx`. `WorkspaceScreen.tsx` properly enforces `resolveAuthorizedWorkspaceScope` (`lines 310-366`), gates plan-locked tabs (`renderPlanLockedNotice`), and renders `AccessRestrictedView` (`line 1060`).
+   - Revenue/expense aggregation gaps remain as documented in Part A.4 (`lines 973-1023`), and BI KPI definitions/reports/snapshots remain backed by schema-absent `bi_*` tables.
+
+3. **Messaging, History, Print & Guide**
+   - `SendEmailSidePanel.tsx`: Properly verifies `canCurrentUserSendEmail()`, checks `/api/email/availability`, enforces `optOutAll` & explicit transactional consent override before dispatch (`lines 343-347, 928`), enforces 60s client cooldown, and encodes CR80 PDFs < 20 MB. Blocked in production for non-owner Supabase staff by D.1 Finding #1 (`staff.user_id`).
+   - `ClickToWhatsAppButton.tsx`: Normalizes phones (`DZ` default), gates opt-out/unconsented parties, supports Web Share API PNG fallback (`lines 239-272`), provides popup-blocker fallback URLs (`lines 275-279, 570-599`), and logs manual confirmation telemetry. Notice it uses `window.open` (sandboxed iframe-dependent if opened inside embedded preview containers).
+   - `VerticalHistoryScaffold.tsx`: Cleanly merges `Records` + `Undos` (`EmbeddedUndoHistoryPanel`), pagination (`pageSize={50}`), CSV export hooks, and slide-over inspection.
+   - `PrintSheetModal.tsx`: Cleanly injects `useResolvedPrintTemplate`, fiscal legal IDs (`formatLegalIdsSummaryLines`), ISO QR codes, barcodes, PNG/SVG/CSV/share exports, and popup-blocked Ctrl+P fallback hints.
+   - `src/guide/guideStore.ts`: Persists tour/mission completion purely in `localStorage` (`atrium_guide_v1:...`) with thorough role-filtering via `resolveMissionTargetForRole` (`lines 150-242`).
+
+---
+
+### D.5 Offline Sync, Multi-Tab Locking, Optimistic Conflicts, Realtime & PWA
+
+Verified against `src/lib/supabase/tabLeader.ts`, `src/lib/supabase/services/realtimeService.ts`, `src/components/modals/ConcurrencyConflictModal.tsx`, `src/services/store.ts:9553-9700`, `src/utils/backupCrypto.ts`, `src/utils/terminalBinding.ts`, `src/components/common/OfflineRetryBanner.tsx`, `index.html`, `vite.config.ts`, and `public/`:
+
+1. **Multi-Tab Locking, Offline Cryptography & Conflict Resolution — Sound Design, Partial Wiring**
+   - `tabLeader.ts` implements clean `BroadcastChannel` (`atrium_tab_sync_v1`) + `storage` event propagation + `navigator.locks` mutex (`withLeaderLock`, `lines 184-241`) with safe in-memory fallback, wired into `store.ts`, `offlineQueue.ts`, `sequenceService.ts`, `syncCoordinator.ts`, and `syncStatusStore.ts`.
+   - `ConcurrencyConflictModal.tsx` + `resolveConcurrencyConflictAction` (`store.ts:9553-9697`) properly handle `server` reload, `overwrite`, and per-field `merge` resolution against optimistic `version` conflicts — **however**, because `181/199` tables in `final_supabase_schema.md` lack a `version` column (C.5), optimistic conflict detection only functions on `salon_*`, `mfg_bom_recipes`, and `pm_bat_deliverables` until Stage 1 migrations land.
+   - `backupCrypto.ts` uses standard Web Crypto `PBKDF2-SHA256` (`120,000` iterations) + random salt/IV `AES-256-GCM` for encrypted portable backups (`ENCRYPTED_BACKUP_MAGIC = 'atrium_encrypted_backup_v1'`).
+
+2. **Realtime Channel Redundancy & Missing PWA Manifest / Service Worker**
+   - **Realtime (`realtimeService.ts:96-237`):** Subscribes to `postgres_changes` filtered by `branch_id` and `account_id`, debouncing batches by `250ms` and filtering quarantined Phase 2-5 tables. However, each open browser tab establishes its own independent Supabase WebSocket channel (`tabLeader` does not elect a single Realtime leader tab), and the account-level listener (`lines 203-210`) subscribes to `category_formules`, `category_promotions`, `promotion_redemptions`, `business_configs`, `businesses`, and `branches`, which requires those tables to be added to Supabase's `supabase_realtime` publication.
+   - **PWA Support Incomplete (`index.html`, `vite.config.ts`, `public/`):** Although `public/icons/` contains `apple-touch-icon-180.png`, `icon-192.png`, and `icon-512.png` and `index.html:6-9` declares `theme-color` and `apple-touch-icon`, the repository contains **no `manifest.webmanifest` / `manifest.json`** (`<link rel="manifest">` absent from `index.html`), **no service worker**, and **no Workbox / Vite PWA plugin** (`vite.config.ts`). Offline app shell caching does not work across hard reloads when offline.
+
+---
+
+### D.6 Build, Lint, Localization Parity & Test Suite Health
+
+Directly executed verification commands against the imported workspace:
+
+| Verification Check | Command | Observed Result | Verified Root Cause & Exact Location |
+| --- | --- | --- | --- |
+| **TypeScript Typecheck** | `npm run lint` (`tsc --noEmit`) | **PASS** (`0` errors) | Full project typechecks cleanly |
+| **Scoped Unit Suite** | `npm run test` (`tsx --test ...`) | **PASS** (`331/331`) | Core rules, commerce, governance, ScanBus, selectors pass |
+| **Atrium Website Templates** | `npm run test:atrium` | **PASS** (`12/12`) | SSR/website templates pass |
+| **Localization Parity (`en`/`fr`/`ar`)** | Key parity inspection across `src/locales/` | **PASS** (`3,484` keys) | Identical `3,484` keys across English, French, Arabic |
+| **CI Guard & Schema Drift Scripts** | `npm run ci:schema-drift`, `npm run ci:guards` | **FAIL** (`MODULE_NOT_FOUND`) | `package.json:13-15` references `scripts/ci/*`, but `/scripts/ci/` is absent from the repository |
+| **Full Vitest Suite** | `npx vitest run --maxWorkers=2` | **FAIL** (`3/24` files; `43/1660` tests) | Breakdown below |
+
+**Root Causes of the `43` Failing Tests (`3` Vitest Files):**
+1. **`src/lib/supabase/__tests__/migrationsAndRollbacks.test.ts` (`40/40` tests failing):**
+   - Throws `ENOENT` reading `/app/applet/supabase/migrations/202612070001_squashed_baseline.sql` (`line 9`). The `supabase/migrations/` directory is not present in the imported repository (only the markdown dump `final_supabase_schema.md` exists).
+2. **`src/atrium/__tests__/atriumPhase3And4Workflows.test.tsx` (`2/122` tests failing — both inside `phase3LegalDepth.test.tsx`):**
+   - `line 2406`: `LegalTemplatesAndSignModal` uses Atrium's custom `LabelSelect` (`src/components/screens/legal/LegalTemplatesAndSignModal.tsx:350-364`), whose closed state does not emit unselected dropdown labels (`'Restricted'`, `'SecretDefense'`, `'NotarialMinute'`) into `renderToStaticMarkup` HTML.
+   - `line 2594`: `LegalMatterModal` renders `'Internal (Cabinet)'` and `'Procédure Arbitrale'` inside `{showAdvancedMatter && ...}` (`src/components/screens/legal/LegalMatterModal.tsx:500-549`), which defaults to collapsed (`false` when `confidentialityLevel === 'Internal'` at `line 167`), so `renderToStaticMarkup` does not include those strings on initial render.
+3. **`src/utils/__tests__/utilsSecurityAndAccess.test.tsx` (`1` test failing):**
+   - `line 536`: Golden baseline assertion expects `membership_session` `owner` routes without `'kiosk'`, whereas `src/utils/roleCatalog.ts:219` and `src/utils/routePermissions.ts:1182` added `'kiosk'` to `membership_session`.
+
+---
+
+### D.7 Priority Extended Action Plan (Added Beyond Part C Schema Blueprint)
+
+1. **`P0` Server Staff Auth & Endpoint Scoping (`server.ts`):** Change `.eq('user_id', authedReq.authUserId)` to `.eq('auth_user_id', authedReq.authUserId)` in `resolveBusinessAuthorization` (`server.ts:360`); enforce `resolveBusinessAuthorization` on `/api/sites/*`, `/api/autoid/sign`, and `/api/funnel/track`; restrict `/api/sites/:siteId/assets` deletes to `${siteId}/` prefixes; reuse `isSafeHttpsUrl` SSRF protections on `/api/webhooks/dispatch` (`server.ts:2251`).
+2. **`P0` Voucher Server Verification (`store.ts`, `PaywallScreen.tsx`):** Stop mutating `globalState.subscription` solely on `validateVoucherCode` regex pass; await `licenseService.redeemVoucher` RPC confirmation from Supabase before unlocking paid tier entitlements.
+3. **`P0` Governance Pod RBAC & Settings Audit Fixes:** Pass/enforce `isViewOnly`, `useIsReadOnlyAuditor()`, `useScreenAccessMode('settings')`, and active category roles across `OrganizationAttachmentsPod.tsx`, `FiscalCalendarClosurePod.tsx`, `DocumentNumberingPod.tsx`, `DocumentTemplatesStudioPod.tsx`, and `SettingsBusinessFiscalTab.tsx` (removing hardcoded `'owner'`).
+4. **`P1` Provision Missing Storage Buckets, Fix Staff Role Mappers & Configure Production Secrets:** Create the `5` Supabase Storage buckets; fix `mapStaffRoleToDb`/`mapDbRoleToStaffRole` (`mappers.ts:81-155`) for `'accountant'` and `'hr_casting'`; pin `AUTOID_SIGNING_SECRET`, `ACTING_STAFF_SECRET`, `CARD_TOKEN_SECRET`, and `EMAIL_SECRET_ENCRYPTION_KEY` in production env.
+5. **`P1` Repair `appointments` RLS & Service Error Surfacing:** Either add tenant RLS policies to `appointments` or drop the unused legacy table; surface errors instead of silent `catch { return []; }` on governance/BI/CRM/RBAC service fetches; wire `notificationsService` and `guideStore` cleanly if cross-device persistence is required.
+6. **`P2` Test Suite, CI Scripts & PWA Completion:** Restore `/scripts/ci/` guards or update `package.json:13-15`; update `migrationsAndRollbacks.test.ts` (if `supabase/migrations/` is restored or replaced), `utilsSecurityAndAccess.test.tsx:536` (`'kiosk'`), and `atriumPhase3And4Workflows.test.tsx` (`phase3LegalDepth`); add `manifest.webmanifest` + Service Worker if offline PWA installability is required.
+
+
