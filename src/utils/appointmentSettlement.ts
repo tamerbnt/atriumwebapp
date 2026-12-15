@@ -256,8 +256,8 @@ export function normalizeSalonSalePaymentMethod(method?: string): Sale['paymentM
 export function normalizeSalonUnifiedPaymentMethod(method?: string): UnifiedPaymentMethod {
   const m = String(method || '').toLowerCase();
   if (m === 'baridimob') return 'baridimob';
-  if (m === 'banktransfer' || m === 'bank_transfer' || m === 'virement') return 'virement';
-  if (m === 'dahabia_cib' || m === 'cib' || m === 'card' || m === 'carte') return 'cib_card';
-  if (m === 'memberbalance' || m === 'member_balance' || m === 'wallet') return 'wallet';
+  if (m === 'banktransfer' || m === 'bank_transfer' || m === 'virement') return 'bank_transfer';
+  if (m === 'dahabia_cib' || m === 'cib' || m === 'card' || m === 'carte') return 'cib';
+  if (m === 'memberbalance' || m === 'member_balance' || m === 'wallet') return 'member_balance';
   return 'cash';
 }

@@ -63,7 +63,6 @@ export const DOCUMENTED_RESERVED_TABLES: readonly ReservedTableEntry[] = [
   { table: 'gym_products', category: 'isolated_realtime_slice', rationale: 'Reserved isolated shop products slice; active retail stock routes via `pos_products` / `wms_*`' },
   { table: 'gym_sales', category: 'isolated_realtime_slice', rationale: 'Reserved isolated gym sales ledger; active checkout routes via `pos_sales` / `unified_documents`' },
   { table: 'salon_products', category: 'isolated_realtime_slice', rationale: 'Reserved isolated salon retail products; consolidated via `pos_products`' },
-  { table: 'salon_sales', category: 'isolated_realtime_slice', rationale: 'Reserved isolated salon sales ledger; consolidated via `pos_sales` / `unified_documents`' },
   { table: 'freelance_services', category: 'isolated_realtime_slice', rationale: 'Reserved freelance catalog table; consolidated into `category_formules`' },
   { table: 'mfg_batches', category: 'isolated_realtime_slice', rationale: 'Reserved manufacturing batch table; active production lots live on `mfg_orders` + `wms_stock_lots`' },
   { table: 'legal_disbursements', category: 'isolated_realtime_slice', rationale: 'Reserved legal disbursements ledger; consolidated inside `legal_escrow_movements` + `legal_invoices`' },

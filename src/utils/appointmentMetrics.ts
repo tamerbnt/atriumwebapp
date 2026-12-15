@@ -68,13 +68,13 @@ export function computeAppointmentFinanceMetrics(
 
   for (let i = 0; i < sales.length; i++) {
     const s = sales[i];
-    if (s.status === 'Voided' || s.status === 'Refunded' || s.status === 'Canceled') continue;
+    if (s.status === 'Voided' || s.status === 'Refunded') continue;
     if (s.appointmentId && paidAptIds.has(s.appointmentId)) continue;
     const amount = Number(s.totalAmount || 0);
     if (amount <= 0) continue;
     if (s.paymentMethod === 'Cash') {
       cash += amount;
-    } else if (s.paymentMethod === 'BaridiMob') {
+    } else if (s.paymentMethod === 'BankTransfer') {
       baridiMob += amount;
     } else {
       cib += amount;

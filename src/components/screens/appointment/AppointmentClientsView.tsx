@@ -32,6 +32,7 @@ import {
   selectCurrentBranchFromState,
   selectCurrentSalonLoyaltyLedgerFromState,
   selectCurrentSalonPrepaidPackagesFromState,
+  selectCurrentSalonGiftCardsFromState,
   selectCurrentSalonConsentFormsFromState,
   selectCurrentCrmCredentialsFromState,
   showToast,
@@ -100,6 +101,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
       staff,
       loyaltyLedger,
       prepaidPackages,
+      giftCards,
       consentForms,
       branches,
       currentBranch,
@@ -118,6 +120,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         staff: selectCurrentStaffFromState(s),
         loyaltyLedger: selectCurrentSalonLoyaltyLedgerFromState(s),
         prepaidPackages: selectCurrentSalonPrepaidPackagesFromState(s),
+        giftCards: selectCurrentSalonGiftCardsFromState(s),
         consentForms: selectCurrentSalonConsentFormsFromState(s),
         branches: s.branches,
         currentBranch: selectCurrentBranchFromState(s),
@@ -1076,6 +1079,21 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             const clientHammams = hammamSessions.filter(
               (h) => h.clientId === client.id || (h.clientName && h.clientName.trim().toLowerCase() === nameLower)
             );
+            const historyPackages = prepaidPackages.filter(
+              (p) => p.clientId === client.id || (p.clientName && p.clientName.trim().toLowerCase() === nameLower)
+            );
+            const historyGiftCards = giftCards.filter(
+              (g) =>
+                (g.recipientName && g.recipientName.trim().toLowerCase() === nameLower) ||
+                (g.purchaserName && g.purchaserName.trim().toLowerCase() === nameLower)
+            );
+            const coveredSaleIds = new Set<string>();
+            historyPackages.forEach((p) => {
+              if (p.saleId) coveredSaleIds.add(p.saleId);
+            });
+            historyGiftCards.forEach((g) => {
+              if (g.saleId) coveredSaleIds.add(g.saleId);
+            });
             const unifiedHistory = [
               ...clientAppointments.map((apt) => ({
                 id: `apt_${apt.id}`,
@@ -1085,7 +1103,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                 amount: apt.price || 0,
               })),
               ...clientSales
-                .filter((s) => !s.sourceAppointmentId && s.status !== 'Voided')
+                .filter((s) => !s.appointmentId && !coveredSaleIds.has(s.id) && s.status !== 'Voided')
                 .map((s) => ({
                   id: `sale_${s.id}`,
                   date: (s.createdAt || '').slice(0, 10),
@@ -1099,6 +1117,20 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                 title: `${h.cabinName} (Hammam)`,
                 subtitle: `${h.date} ${h.startTime} · ${h.attendantName || 'Spa'} (${h.status})`,
                 amount: Math.round((h.priceCentimes || 0) / 100),
+              })),
+              ...historyPackages.map((pkg) => ({
+                id: `pkg_${pkg.id}`,
+                date: (pkg.createdAt || '').slice(0, 10),
+                title: `${pkg.packageName} (Forfait)`,
+                subtitle: `${(pkg.createdAt || '').slice(0, 10)} · ${pkg.remainingSessions}/${pkg.totalSessions} séances (${pkg.status})`,
+                amount: Math.round((pkg.priceCentimes || 0) / 100),
+              })),
+              ...historyGiftCards.map((gc) => ({
+                id: `gc_${gc.id}`,
+                date: (gc.createdAt || '').slice(0, 10),
+                title: `Carte Cadeau ${gc.code}`,
+                subtitle: `${(gc.createdAt || '').slice(0, 10)} · Solde ${formatMoney(Math.round((gc.remainingCentimes || 0) / 100), businessCurrency)} (${gc.status})`,
+                amount: Math.round((gc.initialCentimes || 0) / 100),
               })),
             ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
@@ -1282,7 +1314,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       </KineticEmptyStateMotion>
                     ) : (
                       <InspectorCard>
-                        {unifiedHistory.slice(0, 10).map((item, idx, arr) => (
+                        {unifiedHistory.slice(0, 15).map((item, idx, arr) => (
                           <InspectorListItem
                             key={item.id}
                             title={item.title}

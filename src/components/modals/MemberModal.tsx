@@ -13,7 +13,7 @@ import {
   addMemberAction,
   updateMemberAction,
 } from '../../services/store';
-import { normalizeBusinessCategory } from '../../utils/businessConfig';
+import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { WhatsAppReadyBadge } from '../common/messaging/ClientContactMenu';
 import { Member, Gender } from '../../types/index';
 import {

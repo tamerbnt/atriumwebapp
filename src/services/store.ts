@@ -13387,550 +13387,6 @@ function createAtriumActions() {
             applyTimbreFiscal: Number(input.timbreFiscalDzd || 0) > 0,
           }
         );
-        const clearedStation = buildPersistedChairStation({
-          ...station,
-          stage: 'waiting',
-          partyId: undefined,
-          clientName: undefined,
-          clientPhone: undefined,
-          serviceName: undefined,
-          servicePriceDzd: undefined,
-          servicePriceCentimes: undefined,
-          currentStylistId: undefined,
-          currentStylistName: undefined,
-          currentAppointmentId: undefined,
-          currentSaleId: undefined,
-          startTime: undefined,
-          elapsedMinutes: 0,
-        });
-        globalState = {
-          ...globalState,
-          salonChairStations: (globalState.salonChairStations || []).map((s, idx) =>
-            idx === stationIdx ? clearedStation : s
-          ),
-        };
-        notify();
-        if (isSupabaseConfigured()) {
-          appointmentService
-            .upsertChairStation(clearedStation, {
-              accountId: globalState.account.id,
-              businessId: globalState.currentBusinessId,
-              branchId: globalState.currentBranchId,
-            })
-            .catch(() => {});
-        }
-        return sale;
-      }
-    }
-
-    const before = captureStoreSlices([
-      'salonChairStations',
-      'sales',
-      'products',
-      'stockMovements',
-      'members',
-      'stylistPayouts',
-    ]);
-    const nowIso = new Date().toISOString();
-    const visitDateIso = nowIso.slice(0, 10);
-    const trace = getTraceContext();
-    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
-
-    const servicePriceDzd =
-      station.servicePriceDzd ??
-      (station.servicePriceCentimes != null ? centimesToDzd(station.servicePriceCentimes) : 0);
-    const matchedService = station.serviceName
-      ? (globalState.servicesCatalog || []).find(
-          (s) => s.name.trim().toLowerCase() === station.serviceName!.trim().toLowerCase()
-        )
-      : undefined;
-    const matchedStylist = station.currentStylistId
-      ? (globalState.staff || []).find((s) => s.id === station.currentStylistId)
-      : station.currentStylistName
-        ? (globalState.staff || []).find(
-            (s) => s.fullName.trim().toLowerCase() === station.currentStylistName!.trim().toLowerCase()
-          )
-        : undefined;
-    const matchedClient = (globalState.members || []).find(
-      (m) =>
-        (station.clientPhone && m.phoneNumber === station.clientPhone) ||
-        (station.clientName && m.fullName.trim().toLowerCase() === station.clientName.trim().toLowerCase())
-    );
-
-    const retailLines: Array<{
-      product: Product;
-      quantity: number;
-      unitPrice: number;
-      totalPrice: number;
-    }> = [];
-    if (input.retailItems && input.retailItems.length > 0) {
-      for (const ri of input.retailItems) {
-        const prod = (globalState.products || []).find((p) => p.id === ri.productId);
-        if (!prod) continue;
-        const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
-        if (qty <= 0) continue;
-        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
-        retailLines.push({
-          product: prod,
-          quantity: qty,
-          unitPrice,
-          totalPrice: Math.round(unitPrice * qty),
-        });
-      }
-    }
-    const retailTotalDzd = retailLines.reduce((s, r) => s + r.totalPrice, 0);
-    const discountDzd = Math.max(
-      0,
-      Math.round(Number(input.discountDzd || 0) + Number(input.promoDiscountDzd || 0) + Number(input.rewardDiscountDzd || 0))
-    );
-    const tipAmountDzd = Math.max(0, Number(input.tipAmountDzd || 0));
-    const taxAmountDzd = Math.max(0, Number(input.taxAmountDzd || 0));
-    const timbreFiscalDzd = Math.max(0, Number(input.timbreFiscalDzd || 0));
-    const netAfterDiscount = Math.max(0, servicePriceDzd + retailTotalDzd - discountDzd);
-    const totalAmountDzd = Math.max(0, netAfterDiscount + taxAmountDzd + timbreFiscalDzd + tipAmountDzd);
-    const normSaleMethod = normalizeSalonSalePaymentMethod(input.paymentMethod || 'Cash');
-
-    const saleId = generateClientUuid();
-    const sale: Sale = {
-      ...trace,
-      id: saleId,
-      tenantId: globalState.account.id,
-      facilityId: globalState.currentBranchId,
-      memberId: matchedClient?.id,
-      memberName: station.clientName || 'Walk-in Client',
-      customerPhone: station.clientPhone || matchedClient?.phoneNumber,
-      subtotal: servicePriceDzd + retailTotalDzd,
-      discountAmount: discountDzd > 0 ? discountDzd : undefined,
-      taxAmount: taxAmountDzd + timbreFiscalDzd > 0 ? taxAmountDzd + timbreFiscalDzd : undefined,
-      tipAmount: tipAmountDzd > 0 ? tipAmountDzd : undefined,
-      totalAmount: totalAmountDzd,
-      paymentMethod: normSaleMethod,
-      cashierName: globalState.currentUser?.fullName || 'Chair Kiosk',
-      stylistId: matchedStylist?.id || station.currentStylistId,
-      stylistName: matchedStylist?.fullName || station.currentStylistName,
-      source: 'salon_chair_kiosk',
-      items: [
-        {
-          productId: matchedService?.id || `chair_${station.workstationId}`,
-          productName: station.serviceName || 'Prestation Salon',
-          quantity: 1,
-          unitPrice: servicePriceDzd,
-          totalPrice: Math.max(0, servicePriceDzd - discountDzd),
-        },
-        ...retailLines.map((rl) => ({
-          productId: rl.product.id,
-          productName: rl.product.name,
-          quantity: rl.quantity,
-          unitPrice: rl.unitPrice,
-          totalPrice: rl.totalPrice,
-          costPrice: rl.product.costPrice ?? rl.product.cost?.amount,
-        })),
-      ],
-      notes:
-        input.notes ||
-        `Quick Chair Checkout (${station.workstationName || station.workstationId}) — ${station.currentStylistName || 'Stylist'}`,
-      status: 'Completed',
-      createdAt: nowIso,
-    };
-
-    const depletionPlan = evaluateConsumableDepletionPlan({
-      service: matchedService,
-      products: globalState.products || [],
-      alreadyDeducted: false,
-    });
-    const depletionMap = new Map<string, number>();
-    for (const line of depletionPlan.lines) {
-      depletionMap.set(line.productId, (depletionMap.get(line.productId) || 0) + line.deductQty);
-    }
-    for (const rl of retailLines) {
-      depletionMap.set(rl.product.id, (depletionMap.get(rl.product.id) || 0) + rl.quantity);
-    }
-
-    const modifiedProducts: Product[] = [];
-    const newStockMovements: StockMovement[] = [];
-    const nextProducts =
-      depletionMap.size > 0
-        ? (globalState.products || []).map((prod) => {
-            const deductQty = depletionMap.get(prod.id);
-            if (!deductQty) return prod;
-            const prevStock = Number(prod.stockQuantity || 0);
-            const nextStock = Math.max(0, Number((prevStock - deductQty).toFixed(4)));
-            const updatedProd = { ...prod, stockQuantity: nextStock };
-            modifiedProducts.push(updatedProd);
-            newStockMovements.push({
-              ...trace,
-              id: `stk_chr_${Date.now()}_${prod.id.slice(-6)}`,
-              tenantId: globalState.account.id,
-              facilityId: globalState.currentBranchId,
-              productId: prod.id,
-              productName: prod.name,
-              type: 'Sale',
-              quantity: -deductQty,
-              previousStock: prevStock,
-              newStock: nextStock,
-              createdBy: station.currentStylistName || globalState.currentUser?.fullName || 'Stylist',
-              reason: `Quick Chair (${station.serviceName || station.workstationName})`,
-              createdAt: nowIso,
-            });
-            return updatedProd;
-          })
-        : globalState.products;
-
-    let updatedClientRecord: Member | null = null;
-    const nextMembers = matchedClient
-      ? (globalState.members || []).map((m) => {
-          if (m.id !== matchedClient.id) return m;
-          const prevSeg = m.segmentData || {};
-          const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmountDzd;
-          updatedClientRecord = normalizeSalonMemberRecord({
-            ...m,
-            lastVisitDate: visitDateIso,
-            segmentData: {
-              ...prevSeg,
-              totalVisits: Number(prevSeg.totalVisits || 0) + 1,
-              lifetimeSpent: nextSpent,
-              lastVisitDate: visitDateIso,
-              isVip: prevSeg.isVip || nextSpent >= 50000,
-            },
-            updatedAt: nowIso,
-          });
-          return updatedClientRecord;
-        })
-      : globalState.members;
-
-    let nextPayouts = globalState.stylistPayouts || [];
-    let touchedPayout: StylistPayout | null = null;
-    const stylistId = matchedStylist?.id || station.currentStylistId;
-    const stylistName = matchedStylist?.fullName || station.currentStylistName;
-    if (stylistId && stylistName) {
-      const svcRate = resolveSalonCommissionRate({
-        service: matchedService,
-        staff: matchedStylist,
-        defaultCommissionPercent: bizCfg?.categorySettings?.defaultCommissionPercent,
-      });
-      const svcAccrual = accrueStylistServiceCommission({
-        payouts: nextPayouts,
-        accountId: globalState.account.id,
-        businessId: globalState.currentBusinessId,
-        branchId: globalState.currentBranchId,
-        staffId: stylistId,
-        staffName: stylistName,
-        serviceRevenueDzd: servicePriceDzd,
-        commissionRate: svcRate,
-        dateIso: visitDateIso,
-        generateId: () => generateClientUuid(),
-      });
-      nextPayouts = svcAccrual.nextPayouts;
-      touchedPayout = svcAccrual.touchedPayout;
-
-      if (retailTotalDzd > 0) {
-        const retRate = resolveSalonRetailCommissionRate({
-          staff: matchedStylist,
-          defaultRetailCommissionPercent: bizCfg?.categorySettings?.defaultRetailCommissionPercent,
-        });
-        const retAccrual = accrueStylistRetailCommission({
-          payouts: nextPayouts,
-          accountId: globalState.account.id,
-          businessId: globalState.currentBusinessId,
-          branchId: globalState.currentBranchId,
-          staffId: stylistId,
-          staffName: stylistName,
-          retailRevenueDzd: retailTotalDzd,
-          retailCommissionRate: retRate,
-          dateIso: visitDateIso,
-          generateId: () => generateClientUuid(),
-        });
-        nextPayouts = retAccrual.nextPayouts;
-        touchedPayout = retAccrual.touchedPayout || touchedPayout;
-      }
-    }
-
-    const clearedStation = buildPersistedChairStation({
-      ...station,
-      stage: 'waiting',
-      partyId: undefined,
-      clientName: undefined,
-      clientPhone: undefined,
-      serviceName: undefined,
-      servicePriceDzd: undefined,
-      servicePriceCentimes: undefined,
-      currentStylistId: undefined,
-      currentStylistName: undefined,
-      currentAppointmentId: undefined,
-      currentSaleId: undefined,
-      startTime: undefined,
-      elapsedMinutes: 0,
-    });
-
-    globalState = {
-      ...globalState,
-      salonChairStations: (globalState.salonChairStations || []).map((s, idx) =>
-        idx === stationIdx ? clearedStation : s
-      ),
-      sales: [sale, ...globalState.sales],
-      products: nextProducts,
-      stockMovements: [...newStockMovements, ...(globalState.stockMovements || [])],
-      members: nextMembers,
-      stylistPayouts: nextPayouts,
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      appointmentService
-        .upsertChairStation(clearedStation, {
-          accountId: globalState.account.id,
-          businessId: globalState.currentBusinessId,
-          branchId: globalState.currentBranchId,
-        })
-        .catch(() => {});
-      appointmentService
-        .createSalonSale(sale, {
-          sourceType: 'chair_kiosk',
-          stylistId,
-          stylistName,
-          timbreFiscalDzd,
-          lineItemTypes: ['service', ...retailLines.map(() => 'product' as const)],
-        })
-        .catch(() => {});
-      if (modifiedProducts.length > 0) {
-        runWithConcurrency(modifiedProducts.map((p) => () => posService.upsertProduct(p)), 4).catch(() => {});
-      }
-      if (updatedClientRecord) {
-        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
-      }
-      if (touchedPayout) {
-        appointmentService
-          .upsertStylistPayout(touchedPayout, {
-            accountId: globalState.account.id,
-            businessId: globalState.currentBusinessId,
-            branchId: globalState.currentBranchId,
-          })
-          .catch(() => {});
-      }
-    }
-
-    if (totalAmountDzd > 0 && normSaleMethod !== 'MemberBalance') {
-      recordUnifiedPayment({
-        sourceVertical: 'appointment_service',
-        partyId: input.partyId || station.partyId || matchedClient?.crmPartyId,
-        partyName: station.clientName || 'Client Passage Salon',
-        method: normalizeSalonUnifiedPaymentMethod(input.paymentMethod || 'Cash'),
-        direction: 'inflow',
-        amountDzd: totalAmountDzd,
-        paymentDate: nowIso.slice(0, 10),
-        notes: sale.notes,
-        idempotencyKey: `salon_chair_${sale.id}`,
-        skipRewardEvent: true,
-        skipScfPosting: true,
-      });
-    }
-    if (totalAmountDzd > 0) {
-      try {
-        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
-        postScfDraftOrQueueFailure(scfDraft, {
-          accountId: globalState.account.id,
-          businessId: globalState.currentBusinessId,
-          branchId: globalState.currentBranchId,
-          silentSuccessToast: true,
-        });
-      } catch {
-        // Keep Quick Chair resilient
-      }
-    }
-
-    if (input.rewardRedemptionId) {
-      commitRewardRedemption(input.rewardRedemptionId);
-    }
-    emitBusinessRewardEvent({
-      eventType: 'appointment_completed',
-      sourceVertical: 'appointment_service',
-      partyId: input.partyId || station.partyId,
-      customerLookup: {
-        entityType: 'member',
-        entityId: matchedClient?.id || `salon_walkin_${sale.id}`,
-        displayName: station.clientName || 'Walk-in Client',
-        phone: station.clientPhone || matchedClient?.phoneNumber,
-        email: matchedClient?.email,
-      },
-      amountCentimes: dzdToCentimes(totalAmountDzd),
-      items: [
-        {
-          itemId: matchedService?.id || `chair_${station.workstationId}`,
-          name: station.serviceName || 'Prestation Salon',
-          quantity: 1,
-          amountCentimes: dzdToCentimes(servicePriceDzd),
-        },
-      ],
-      sourceRecordType: 'salon_chair_sale',
-      sourceRecordId: sale.id,
-      idempotencyKey: `evt_chair_${sale.id}`,
-    });
-
-    const after = captureStoreSlices([
-      'salonChairStations',
-      'sales',
-      'products',
-      'stockMovements',
-      'members',
-      'stylistPayouts',
-    ]);
-    registerUndoEntry({
-      vertical: 'appointment_service',
-      operationType: 'status',
-      summary: ul(
-        `Chair settled: ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`,
-        `Poste encaissé : ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`,
-        `تحصيل الكرسي: ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`
-      ),
-      entityLabel: station.clientName || station.workstationName || station.workstationId,
-      toastType: 'success',
-      undo: () => {
-        restoreStoreSlices(before);
-        if (isSupabaseConfigured()) {
-          appointmentService
-            .upsertChairStation(station, {
-              accountId: globalState.account.id,
-              businessId: globalState.currentBusinessId,
-              branchId: globalState.currentBranchId,
-            })
-            .catch(() => {});
-          syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
-        }
-      },
-      redo: () => {
-        restoreStoreSlices(after);
-        if (isSupabaseConfigured()) {
-          appointmentService
-            .upsertChairStation(clearedStation, {
-              accountId: globalState.account.id,
-              businessId: globalState.currentBusinessId,
-              branchId: globalState.currentBranchId,
-            })
-            .catch(() => {});
-          syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
-        }
-      },
-    });
-
-    return sale;
-  };
-
-  const clearSalonChairStation = (workstationId: string) => {
-    const targetUuid = toValidUuid(workstationId);
-    const existingIdx = (globalState.salonChairStations || []).findIndex(
-      (s) => s.workstationId === workstationId || toValidUuid(s.workstationId) === targetUuid
-    );
-    if (existingIdx < 0) return;
-    const prevStation = (globalState.salonChairStations || [])[existingIdx];
-    const before = captureStoreSlices(['salonChairStations']);
-    const cleared: SalonChairStation = buildPersistedChairStation({
-      ...prevStation,
-      workstationId: prevStation.workstationId,
-      workstationName: prevStation.workstationName,
-      stage: 'waiting',
-      partyId: undefined,
-      clientName: undefined,
-      clientPhone: undefined,
-      serviceName: undefined,
-      servicePriceDzd: undefined,
-      servicePriceCentimes: undefined,
-      currentStylistId: undefined,
-      currentStylistName: undefined,
-      currentAppointmentId: undefined,
-      currentSaleId: undefined,
-      startTime: undefined,
-      elapsedMinutes: 0,
-    });
-    const nextStations = [...(globalState.salonChairStations || [])];
-    nextStations[existingIdx] = cleared;
-    globalState = { ...globalState, salonChairStations: nextStations };
-    notify();
-    if (isSupabaseConfigured()) {
-      appointmentService
-        .upsertChairStation(cleared, {
-          accountId: globalState.account.id,
-          businessId: globalState.currentBusinessId,
-          branchId: globalState.currentBranchId,
-        })
-        .catch(() => {});
-    }
-    const after = captureStoreSlices(['salonChairStations']);
-    registerUndoEntry({
-      vertical: 'appointment_service',
-      operationType: 'status',
-      summary: ul(
-        `Cleared chair: ${cleared.workstationName || workstationId}`,
-        `Poste libéré : ${cleared.workstationName || workstationId}`,
-        `إخلاء الكرسي: ${cleared.workstationName || workstationId}`
-      ),
-      entityLabel: prevStation.clientName || cleared.workstationName || workstationId,
-      toastType: 'info',
-      undo: () => {
-        restoreStoreSlices(before);
-        if (isSupabaseConfigured()) {
-          appointmentService
-            .upsertChairStation(prevStation, {
-              accountId: globalState.account.id,
-              businessId: globalState.currentBusinessId,
-              branchId: globalState.currentBranchId,
-            })
-            .catch(() => {});
-        }
-      },
-      redo: () => {
-        restoreStoreSlices(after);
-        if (isSupabaseConfigured()) {
-          appointmentService
-            .upsertChairStation(cleared, {
-              accountId: globalState.account.id,
-              businessId: globalState.currentBusinessId,
-              branchId: globalState.currentBranchId,
-            })
-            .catch(() => {});
-        }
-      },
-    });
-  };
-
-  const checkoutSalonChairStation = (input: {
-    workstationId: string;
-    paymentMethod?: string;
-    discountDzd?: number;
-    tipAmountDzd?: number;
-    taxAmountDzd?: number;
-    timbreFiscalDzd?: number;
-    promoDiscountDzd?: number;
-    rewardDiscountDzd?: number;
-    rewardRedemptionId?: string;
-    partyId?: string;
-    retailItems?: Array<{ productId: string; quantity: number }>;
-    notes?: string;
-  }): Sale => {
-    const targetUuid = toValidUuid(input.workstationId);
-    const stationIdx = (globalState.salonChairStations || []).findIndex(
-      (s) => s.workstationId === input.workstationId || toValidUuid(s.workstationId) === targetUuid
-    );
-    const station = stationIdx >= 0 ? (globalState.salonChairStations || [])[stationIdx] : undefined;
-    if (!station) throw new Error('CHAIR_STATION_NOT_FOUND');
-
-    // If linked to an unpaid appointment, run checkoutAppointment so appointment status, deposit, and sale stay 100% unified
-    if (station.currentAppointmentId) {
-      const linkedApt = (globalState.appointments || []).find(
-        (a) => a.id === station.currentAppointmentId
-      );
-      if (linkedApt && !linkedApt.isPaid) {
-        const sale = checkoutAppointment(
-          linkedApt.id,
-          (input.paymentMethod as any) || 'Cash',
-          {
-            retailItems: input.retailItems,
-            tipAmountDzd: input.tipAmountDzd,
-            partyId: input.partyId || station.partyId,
-            rewardRedemptionId: input.rewardRedemptionId,
-            promoDiscountDzd: (input.promoDiscountDzd || 0) + (input.discountDzd || 0),
-            applyTimbreFiscal: Number(input.timbreFiscalDzd || 0) > 0,
-          }
-        );
         // Reset chair to free ready state for next walk-in
         const clearedStation = buildPersistedChairStation({
           ...station,
@@ -14014,7 +13470,7 @@ function createAtriumActions() {
         if (!prod) continue;
         const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
         if (qty <= 0) continue;
-        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        const unitPrice = Number(prod.price?.amount ?? 0);
         retailLines.push({
           product: prod,
           quantity: qty,
@@ -14461,6 +13917,9 @@ function createAtriumActions() {
     const lead = globalState.leads.find((l) => l.id === leadId);
     if (!lead) return;
     const before = captureStoreSlices(['leads', 'members', 'selectedMemberId', 'isDetailOpen', 'activeScreen']);
+    const cat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const isSalonClientCtx = cat === 'appointment_service';
+    const memberTable = isSalonClientCtx ? 'salon_clients' : 'gym_members';
 
     const plans = selectCurrentPlansFromState(globalState);
     const matchedPlan = plans.find(
@@ -14487,7 +13946,7 @@ function createAtriumActions() {
     const trace = getTraceContext();
     const memberId = `mem_${Date.now()}`;
     const cardId = `NFC-${Math.floor(100000 + Math.random() * 900000)}`;
-    const newMember: Member = {
+    const rawNewMember: Member = {
       ...trace,
       id: memberId,
       tenantId: globalState.account.id,
@@ -14505,15 +13964,17 @@ function createAtriumActions() {
       startDate,
       expirationDate,
       membershipPlanId: matchedPlan?.id || planId,
-      membershipPlanName: matchedPlan?.name || planName,
+      membershipPlanName: matchedPlan?.name || planName || (isSalonClientCtx ? 'Standard' : ''),
       remainingSessions,
       gender: 'Other',
       source: lead.source,
+      clientType: isSalonClientCtx ? 'regular' : undefined,
       balance: isUnpaid ? feeDzd : 0,
       notes: `Converted from registration lead (${lead.source}). Original notes: ${lead.notes || 'None'}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+    const newMember = isSalonClientCtx ? normalizeSalonMemberRecord(rawNewMember) : rawNewMember;
 
     globalState = {
       ...globalState,
@@ -14528,7 +13989,7 @@ function createAtriumActions() {
     if (options?.billingMode && feeDzd > 0) {
       try {
         const ensured = ensurePartyForEntity({
-          sourceVertical: 'membership_session',
+          sourceVertical: cat,
           entityType: 'member',
           entityId: newMember.id,
           displayName: newMember.fullName,
@@ -14537,19 +13998,19 @@ function createAtriumActions() {
         });
         if (options.billingMode === 'paid') {
           recordUnifiedPayment({
-            sourceVertical: 'membership_session',
+            sourceVertical: cat,
             partyId: ensured.party.id,
             partyName: newMember.fullName,
             method: options.paymentMethod || 'cash',
             direction: 'inflow',
             amountDzd: feeDzd,
-            notes: `Conversion prospect · ${newMember.membershipPlanName || 'Abonnement'}`,
+            notes: `Conversion prospect · ${newMember.membershipPlanName || (isSalonClientCtx ? 'Client' : 'Abonnement')}`,
             idempotencyKey: `lead_conv_${newMember.id}`,
           });
         } else if (isUnpaid) {
           createUnifiedDocument({
             docType: 'facture',
-            sourceVertical: 'membership_session',
+            sourceVertical: cat,
             partyId: ensured.party.id,
             partyName: newMember.fullName,
             partyPhone: newMember.phoneNumber,
@@ -14562,7 +14023,7 @@ function createAtriumActions() {
             issueImmediately: true,
             items: [
               {
-                description: `Conversion prospect · ${newMember.membershipPlanName || 'Abonnement'}`,
+                description: `Conversion prospect · ${newMember.membershipPlanName || (isSalonClientCtx ? 'Client' : 'Abonnement')}`,
                 isService: true,
                 quantity: 1,
                 unitPriceHt: feeDzd,
@@ -14578,35 +14039,55 @@ function createAtriumActions() {
 
     if (isSupabaseConfigured()) {
       memberService.updateLeadStatus(leadId, 'Approved', lead.version).catch(() => {});
-      memberService.createMember(newMember).catch((err) => {
-        console.warn('[store] Failed to save converted member to Supabase:', err);
-      });
+      if (isSalonClientCtx) {
+        appointmentService.upsertClient(newMember).catch((err) => {
+          console.warn('[store] Failed to save converted salon client to Supabase:', err);
+        });
+      } else {
+        memberService.createMember(newMember).catch((err) => {
+          console.warn('[store] Failed to save converted member to Supabase:', err);
+        });
+      }
     }
 
     const after = captureStoreSlices(['leads', 'members', 'selectedMemberId', 'isDetailOpen', 'activeScreen']);
     registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      vertical: cat,
       operationType: 'create',
-      summary: ul(
-        `Converted lead ${lead.fullName} to member`,
-        `Prospect converti en adhérent : ${lead.fullName}`,
-        `تحويل الطلب إلى عضو: ${lead.fullName}`
-      ),
+      summary: isSalonClientCtx
+        ? ul(
+            `Converted lead ${lead.fullName} to salon client`,
+            `Prospect converti en client(e) : ${lead.fullName}`,
+            `تحويل الطلب إلى عميل: ${lead.fullName}`
+          )
+        : ul(
+            `Converted lead ${lead.fullName} to member`,
+            `Prospect converti en adhérent : ${lead.fullName}`,
+            `تحويل الطلب إلى عضو: ${lead.fullName}`
+          ),
       entityLabel: lead.fullName,
       toastType: 'success',
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           memberService.updateLeadStatus(leadId, lead.status).catch(() => {});
-          memberService.deleteMember(newMember.id, globalState.currentUser?.id).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.deleteClient(newMember.id, globalState.currentUser?.id).catch(() => {});
+          } else {
+            memberService.deleteMember(newMember.id, globalState.currentUser?.id).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
           memberService.updateLeadStatus(leadId, 'Approved').catch(() => {});
-          syncCoordinator.restoreRow('gym_members', newMember.id, globalState.currentUser?.id).catch(() => {});
-          memberService.createMember(newMember).catch(() => {});
+          syncCoordinator.restoreRow(memberTable, newMember.id, globalState.currentUser?.id).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.upsertClient(newMember).catch(() => {});
+          } else {
+            memberService.createMember(newMember).catch(() => {});
+          }
         }
       },
     });
@@ -19338,7 +18819,7 @@ function createAtriumActions() {
         if (!prod) continue;
         const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
         if (qty <= 0) continue;
-        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        const unitPrice = Number(prod.price?.amount ?? 0);
         retailLines.push({
           product: prod,
           quantity: qty,
@@ -19696,7 +19177,14 @@ function createAtriumActions() {
       ...apt,
       status: 'Completed',
       isPaid: true,
-      paymentMethod: normSaleMethod === 'MemberBalance' ? undefined : normSaleMethod,
+      paymentMethod:
+        normSaleMethod === 'Cash'
+          ? 'Cash'
+          : normSaleMethod === 'Card'
+            ? 'Card'
+            : normSaleMethod === 'BankTransfer'
+              ? 'BaridiMob'
+              : undefined,
       saleId,
       consumablesDeducted: apt.consumablesDeducted || depletionPlan.lines.length > 0,
       depositStatus: settlement.depositAppliedCentimes > 0 ? 'applied' : apt.depositStatus,
@@ -20376,8 +19864,8 @@ function createAtriumActions() {
     const ws: SalonWorkstation = {
       id: generateClientUuid(),
       name: input.name.trim() || 'Poste Coiffure',
-      zone: input.zone?.trim() || 'Coiffure',
-      isActive: input.isActive !== false,
+      type: (input.zone?.trim() as SalonWorkstation['type']) || 'StylingChair',
+      isAvailable: input.isActive !== false,
     };
     globalState = {
       ...globalState,
@@ -21614,7 +21102,7 @@ function createAtriumActions() {
         if (!prod) continue;
         const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
         if (qty <= 0) continue;
-        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        const unitPrice = Number(prod.price?.amount ?? 0);
         retailLines.push({
           product: prod,
           quantity: qty,

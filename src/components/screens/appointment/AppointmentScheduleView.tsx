@@ -16,7 +16,6 @@ import {
   Copy,
   MessageCircle,
   XCircle,
-  X,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -27,11 +26,6 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentStylistSchedulesFromState,
-  selectCurrentMembersFromState,
-  selectCurrentProductsFromState,
-  selectCurrentCrmPartiesFromState,
-  selectCurrentCrmPartyLinksFromState,
-  selectCurrentRewardWalletsFromState,
   showToast,
 } from '../../../services/store';
 import { INITIAL_SALON_WORKSTATIONS } from '../../../services/seedData';
@@ -41,28 +35,17 @@ import { normalizeCategoryRoleKey } from '../../../utils/roleCatalog';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { Appointment } from '../../../types/index';
 import { AppointmentModal } from '../../modals/AppointmentModal';
+import { SalonCheckoutModal } from '../../modals/SalonCheckoutModal';
 import { StylistScheduleModal } from './StylistScheduleModal';
 import { SalonHammamPanel } from './SalonHammamPanel';
 import { SalonQuickChairKiosk } from './SalonQuickChairKiosk';
 import { AppointmentFinanceView } from './AppointmentFinanceView';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
-import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
-import { calculateArt317Timbre, formatMoney, localizeStatus } from '../../../utils/rules';
+import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { t, getLocalizedServiceName } from '../../../utils/i18n';
-import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
-import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
-import { computeWalletAvailableBalances } from '../../../utils/rewardsEngine';
-import {
-  CheckoutRewardsWidget,
-  EMPTY_CHECKOUT_REWARDS_DRAFT,
-  type CheckoutRewardRedemptionDraft,
-} from '../../common/rewards/CheckoutRewardsWidget';
-import {
-  CheckoutPromotionsWidget,
-  useCheckoutPromotionEvaluation,
-} from '../../common/promotions/CheckoutPromotionsWidget';
+import { centimesToDzd } from '../../../utils/money';
 import {
   buildOnlineBookingLink,
   buildWhatsappBookingUrl,
@@ -87,7 +70,6 @@ import {
   KineticFilterSection,
   KineticSlideOverInspector,
   KineticModalShell,
-  useRetainedModalValue,
   InspectorSection,
   InspectorQuickActions,
   InspectorCard,
@@ -120,13 +102,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     staff,
     stylistSchedules,
     salonWorkstations,
-    products,
     branches,
     currentBranch,
-    members,
-    crmParties,
-    crmPartyLinks,
-    rewardWallets,
     language,
     isSyncing,
     networkMode,
@@ -143,13 +120,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       staff: selectCurrentStaffFromState(s),
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
       salonWorkstations: s.salonWorkstations || INITIAL_SALON_WORKSTATIONS,
-      products: selectCurrentProductsFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
-      members: selectCurrentMembersFromState(s),
-      crmParties: selectCurrentCrmPartiesFromState(s),
-      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
-      rewardWallets: selectCurrentRewardWalletsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -161,13 +133,9 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
 
   const {
     updateAppointmentStatus,
-    checkoutAppointment,
     deleteAppointment,
     batchDeleteAppointments,
     batchUpdateAppointmentStatus,
-    reserveRewardRedemption,
-    ensurePartyForEntity,
-    recordPromotionRedemptions,
     retryCloudSync,
   } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
@@ -265,7 +233,10 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeAppointment, setActiveAppointment] = useState<Appointment | null>(null);
   const [inspectingApt, setInspectingApt] = useState<Appointment | null>(null);
-  const [pendingCancelApt, setPendingCancelApt] = useState<Appointment | null>(null);
+  const [pendingCancelApt, setPendingCancelApt] = useState<{
+    apt: Appointment;
+    targetStatus: 'Cancelled' | 'NoShow';
+  } | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [slotPrefill, setSlotPrefill] = useState<any>(null);
 
@@ -278,7 +249,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
   const salonStylists = useMemo(() => staff.filter((s) => s.isActive), [staff]);
   const activeWorkstations = useMemo(
-    () => salonWorkstations.filter((w) => w.isActive !== false),
+    () => salonWorkstations.filter((w) => w.isAvailable !== false),
     [salonWorkstations]
   );
   const onlineBookingLink = useMemo(
@@ -383,182 +354,14 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   }, []);
 
   const [checkoutModalApt, setCheckoutModalApt] = useState<Appointment | null>(null);
-  const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState<'Cash' | 'Card' | 'MemberBalance'>('Cash');
-  const [checkoutRewardsDraft, setCheckoutRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
-    EMPTY_CHECKOUT_REWARDS_DRAFT
-  );
-  const [checkoutPromoCode, setCheckoutPromoCode] = useState<string>('');
-  const [checkoutRetailItems, setCheckoutRetailItems] = useState<Array<{ productId: string; quantity: number }>>([]);
-  const [checkoutRetailPickId, setCheckoutRetailPickId] = useState<string>('');
-  const retainedCheckoutApt = useRetainedModalValue(checkoutModalApt);
-
-  const resolveAppointmentPartyAndWallet = useCallback(
-    (apt: Appointment) => {
-      const link = apt.clientId
-        ? crmPartyLinks.find((l) => l.entityId === apt.clientId && !l.deletedAt)
-        : undefined;
-      const member = apt.clientId ? members.find((m) => m.id === apt.clientId) : undefined;
-      let party =
-        (link ? crmParties.find((p) => p.id === link.partyId && !p.deletedAt) : null) ||
-        (apt.clientId ? crmParties.find((p) => p.id === apt.clientId && !p.deletedAt) : null) ||
-        null;
-      const phone = apt.clientPhone || member?.phoneNumber;
-      if (!party && phone) {
-        const norm = normalizeAlgerianPhoneForCrm(phone);
-        if (norm.e164) {
-          party = crmParties.find((p) => p.phoneE164 === norm.e164 && !p.deletedAt) || null;
-        }
-      }
-      const wallet = party
-        ? rewardWallets.find((w) => w.partyId === party!.id && !w.deletedAt)
-        : null;
-      const avail = computeWalletAvailableBalances(wallet);
-      const walletDzd = wallet
-        ? centimesToDzd(avail.availableAvoirCentimes)
-        : Math.round((party?.walletBalanceCentimes || 0) / 100);
-      return { party, member, walletDzd };
-    },
-    [crmPartyLinks, crmParties, members, rewardWallets]
-  );
-
-  const activeCheckoutForPromo = checkoutModalApt || retainedCheckoutApt;
-  const activeCheckoutPartyInfo = useMemo(
-    () => (activeCheckoutForPromo ? resolveAppointmentPartyAndWallet(activeCheckoutForPromo) : null),
-    [activeCheckoutForPromo, resolveAppointmentPartyAndWallet]
-  );
-  const checkoutRetailTotalDzd = useMemo(
-    () =>
-      checkoutRetailItems.reduce((sum, ri) => {
-        const prod = products.find((p) => p.id === ri.productId);
-        const unit = Number(prod?.price?.amount ?? prod?.sellPrice ?? 0);
-        return sum + Math.round(unit * ri.quantity);
-      }, 0),
-    [checkoutRetailItems, products]
-  );
-  const activeCheckoutBaseAfterDeposit = useMemo(() => {
-    if (!activeCheckoutForPromo) return 0;
-    const depositApplied =
-      activeCheckoutForPromo.depositStatus === 'held'
-        ? centimesToDzd(activeCheckoutForPromo.depositCentimes || 0)
-        : 0;
-    return Math.max(0, activeCheckoutForPromo.price + checkoutRetailTotalDzd - depositApplied);
-  }, [activeCheckoutForPromo, checkoutRetailTotalDzd]);
-  const activeCheckoutItemIds = useMemo(
-    () => (activeCheckoutForPromo?.serviceId ? [activeCheckoutForPromo.serviceId] : []),
-    [activeCheckoutForPromo?.serviceId]
-  );
-  const checkoutPromoEval = useCheckoutPromotionEvaluation({
-    branchId: currentBranch?.id,
-    partyId: activeCheckoutPartyInfo?.party?.id,
-    customerName: activeCheckoutForPromo?.clientName,
-    subtotalHtDzd: activeCheckoutBaseAfterDeposit,
-    tvaRate: currentBusinessConfig?.defaultTvaRate ?? 0,
-    itemIds: activeCheckoutItemIds,
-    manualCode: checkoutPromoCode,
-  });
-  const checkoutPromoDiscountDzd = Math.min(
-    activeCheckoutBaseAfterDeposit,
-    Math.max(0, Math.round(checkoutPromoEval.totalDiscountHtDzd || 0))
-  );
 
   const handleOneClickCheckout = useCallback(
     (apt: Appointment) => {
       if (isReadOnlyAuditor) return;
       setCheckoutModalApt(apt);
-      setCheckoutPaymentMethod('Cash');
-      setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
-      setCheckoutPromoCode('');
-      setCheckoutRetailItems([]);
-      setCheckoutRetailPickId('');
     },
     [isReadOnlyAuditor]
   );
-
-  const handleConfirmAppointmentCheckout = useCallback(() => {
-    if (!checkoutModalApt || isReadOnlyAuditor) return;
-    const { party, member } = resolveAppointmentPartyAndWallet(checkoutModalApt);
-    let targetPartyId = checkoutRewardsDraft.resolvedPartyId || party?.id;
-    let reservedRedemptionId: string | undefined;
-
-    if (checkoutRewardsDraft.totalDiscountDzd > 0 || checkoutRewardsDraft.voucherId) {
-      if (!targetPartyId) {
-        targetPartyId = ensurePartyForEntity({
-          sourceVertical: 'appointment_service',
-          entityType: 'member',
-          entityId: checkoutModalApt.clientId || `salon_cli_${checkoutModalApt.id}`,
-          displayName: checkoutModalApt.clientName,
-          phone: checkoutModalApt.clientPhone || member?.phoneNumber,
-          email: member?.email,
-        }).party.id;
-      }
-      const res = reserveRewardRedemption({
-        partyId: targetPartyId,
-        sourceDocType: 'salon_appointment',
-        sourceDocId: checkoutModalApt.id,
-        avoirCentimes: dzdToCentimes(checkoutRewardsDraft.avoirDzd),
-        creditCentimes: dzdToCentimes(checkoutRewardsDraft.creditDzd),
-        points: checkoutRewardsDraft.pointsSpent,
-        voucherId: checkoutRewardsDraft.voucherId,
-      });
-      if (!res.ok) {
-        showToast({
-          type: 'warning',
-          title: isAr ? 'تعذر تطبيق المكافأة' : 'Déduction fidélité refusée',
-          message: res.errorMessage,
-        });
-        return;
-      }
-      reservedRedemptionId = res.redemption.id;
-    }
-
-    const promoLabel = checkoutPromoEval.appliedPromotions
-      .map((p) => p.promotion.code || p.promotion.name)
-      .join(', ');
-    checkoutAppointment(checkoutModalApt.id, checkoutPaymentMethod, {
-      partyId: targetPartyId,
-      rewardRedemptionId: reservedRedemptionId,
-      promoDiscountDzd: checkoutPromoDiscountDzd > 0 ? checkoutPromoDiscountDzd : undefined,
-      promoNote: promoLabel || undefined,
-      retailItems: checkoutRetailItems.length > 0 ? checkoutRetailItems : undefined,
-      applyTimbreFiscal: currentBusinessConfig?.applyTimbreFiscal ?? true,
-    });
-    if (checkoutPromoEval.appliedPromotions.length > 0) {
-      recordPromotionRedemptions({
-        appliedPromotions: checkoutPromoEval.appliedPromotions.map((a) => ({
-          promotionId: a.promotion.id,
-          discountDzd: a.discountDzd,
-        })),
-        sourceType: 'appointment',
-        sourceId: checkoutModalApt.id,
-        partyId: targetPartyId,
-        customerName: checkoutModalApt.clientName,
-        orderSubtotalHtDzd: activeCheckoutBaseAfterDeposit,
-        tvaRate: currentBusinessConfig?.defaultTvaRate ?? 0,
-      });
-    }
-    setCheckoutModalApt(null);
-    setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
-    setCheckoutPromoCode('');
-    setCheckoutRetailItems([]);
-    setCheckoutRetailPickId('');
-  }, [
-    checkoutModalApt,
-    isReadOnlyAuditor,
-    checkoutPaymentMethod,
-    checkoutRewardsDraft,
-    checkoutAppointment,
-    resolveAppointmentPartyAndWallet,
-    ensurePartyForEntity,
-    reserveRewardRedemption,
-    isAr,
-    checkoutPromoEval.appliedPromotions,
-    checkoutPromoDiscountDzd,
-    checkoutRetailItems,
-    recordPromotionRedemptions,
-    activeCheckoutBaseAfterDeposit,
-    currentBusinessConfig?.defaultTvaRate,
-    currentBusinessConfig?.applyTimbreFiscal,
-  ]);
 
   const handleOpenAddModal = useCallback(
     (time?: string, staffId?: string) => {
@@ -1180,7 +983,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               ? activeWorkstations.map((ws, idx) => ({
                   id: ws.id,
                   title: ws.name,
-                  subtitle: ws.zone || `Poste ${idx + 1}`,
+                  subtitle: ws.type || `Poste ${idx + 1}`,
                   avatar: `P${idx + 1}`,
                   isWorkstation: true,
                   colIndex: idx,
@@ -1199,7 +1002,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
 
             const matchesColumn = (apt: Appointment, col: (typeof columnsList)[number]) => {
               if (!col.isWorkstation) return apt.staffId === col.id;
-              if (apt.workstationId) return apt.workstationId === col.id;
+              if (apt.chairId) return apt.chairId === col.id;
               const staffIdx = salonStylists.findIndex((s) => s.id === apt.staffId);
               return (staffIdx >= 0 ? staffIdx % columnsList.length : 0) === col.colIndex;
             };
@@ -1662,8 +1465,19 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                             label: 'No-Show',
                             icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => {
-                              updateAppointmentStatus(apt.id, 'NoShow');
-                              setInspectingApt(null);
+                              const decision = evaluateDepositCancellationPolicy({
+                                appointment: {
+                                  ...apt,
+                                  cancellationCutoffHours: apt.cancellationCutoffHours ?? cancellationWindowHours,
+                                },
+                                newStatus: 'NoShow',
+                              });
+                              if (decision.depositStatus === 'forfeited') {
+                                setPendingCancelApt({ apt, targetStatus: 'NoShow' });
+                              } else {
+                                updateAppointmentStatus(apt.id, 'NoShow');
+                                setInspectingApt(null);
+                              }
                             },
                           },
                           {
@@ -1678,8 +1492,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                                 },
                                 newStatus: 'Cancelled',
                               });
-                              if (!decision.outsideCutoffWindow) {
-                                setPendingCancelApt(apt);
+                              if (!decision.outsideCutoffWindow || decision.depositStatus === 'forfeited') {
+                                setPendingCancelApt({ apt, targetStatus: 'Cancelled' });
                               } else {
                                 updateAppointmentStatus(apt.id, 'Cancelled');
                                 setInspectingApt(null);
@@ -1775,234 +1589,11 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         onClose={() => setIsScheduleModalOpen(false)}
       />
 
-      <KineticModalShell
+      <SalonCheckoutModal
         isOpen={Boolean(checkoutModalApt)}
+        appointment={checkoutModalApt}
         onClose={() => setCheckoutModalApt(null)}
-        maxWidthClass="max-w-sm"
-        zIndexClass="z-50"
-        scrimClassName="bg-black/45"
-      >
-        {retainedCheckoutApt &&
-          (() => {
-            const depositAppliedDzd =
-              retainedCheckoutApt.depositStatus === 'held'
-                ? centimesToDzd(retainedCheckoutApt.depositCentimes || 0)
-                : 0;
-            const grossAfterDeposit = Math.max(0, retainedCheckoutApt.price + checkoutRetailTotalDzd - depositAppliedDzd);
-            const grossAfterPromo = Math.max(0, grossAfterDeposit - checkoutPromoDiscountDzd);
-            const netAfterRewards = Math.max(
-              0,
-              grossAfterPromo - checkoutRewardsDraft.totalDiscountDzd
-            );
-            const applyTimbre = currentBusinessConfig?.applyTimbreFiscal ?? true;
-            const timbreAmt =
-              applyTimbre && checkoutPaymentMethod === 'Cash' && netAfterRewards > 0
-                ? calculateArt317Timbre(netAfterRewards)
-                : 0;
-            const totalWithTimbre = netAfterRewards + timbreAmt;
-            const { party, member, walletDzd } =
-              resolveAppointmentPartyAndWallet(retainedCheckoutApt);
-            return (
-              <div
-                data-sq="panel"
-                data-sq-border="solid"
-                dir={isAr ? 'rtl' : 'ltr'}
-                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
-              >
-                <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
-                  <h3 className="t-card font-semibold text-[var(--ink)] text-start">
-                    {isAr ? 'تحصيل الموعد' : isEn ? 'Appointment Checkout' : 'Encaissement Rendez-vous'}
-                  </h3>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
-                  <div
-                    data-sq="card"
-                    data-sq-border="none"
-                    className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
-                  >
-                    <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
-                      <span>{retainedCheckoutApt.clientName}</span>
-                      <span className="text-[var(--muted)]">{retainedCheckoutApt.serviceName}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>{isAr ? 'السعر' : 'Prestation'}</span>
-                      <span className="tabular-nums font-semibold">
-                        {formatMoney(retainedCheckoutApt.price, businessCurrency)}
-                      </span>
-                    </div>
-                    {checkoutRetailTotalDzd > 0 && (
-                      <div className="flex justify-between">
-                        <span>{isAr ? 'المنتجات' : isEn ? 'Retail Add-ons' : 'Produits boutique'}</span>
-                        <span className="tabular-nums font-semibold">
-                          +{formatMoney(checkoutRetailTotalDzd, businessCurrency)}
-                        </span>
-                      </div>
-                    )}
-                    {depositAppliedDzd > 0 && (
-                      <div className="flex justify-between text-[var(--ok-fg)]">
-                        <span>{isAr ? 'عربون مدفوع' : 'Acompte déduit'}</span>
-                        <span className="tabular-nums">-{formatMoney(depositAppliedDzd, businessCurrency)}</span>
-                      </div>
-                    )}
-                    {checkoutPromoDiscountDzd > 0 && (
-                      <div className="flex justify-between text-[var(--ok-fg)] font-medium">
-                        <span>{isAr ? 'تخفيض العرض' : isEn ? 'Promotion' : 'Remise Promotion'}</span>
-                        <span className="tabular-nums">
-                          -{formatMoney(checkoutPromoDiscountDzd, businessCurrency)}
-                        </span>
-                      </div>
-                    )}
-                    {checkoutRewardsDraft.totalDiscountDzd > 0 && (
-                      <div className="flex justify-between text-[var(--ok-fg)] font-medium">
-                        <span>{isAr ? 'خصم المكافآت' : 'Déduction Fidélité / Avoir'}</span>
-                        <span className="tabular-nums">
-                          -{formatMoney(checkoutRewardsDraft.totalDiscountDzd, businessCurrency)}
-                        </span>
-                      </div>
-                    )}
-                    {timbreAmt > 0 && (
-                      <div className="flex justify-between text-amber-600 font-medium tabular-nums">
-                        <span>{isAr ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
-                        <span>+{formatMoney(timbreAmt, businessCurrency)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
-                      <span>{isAr ? 'الصافي للدفع' : 'Net à encaisser'}</span>
-                      <span className="text-[var(--brand-text)] tabular-nums">
-                        {formatMoney(totalWithTimbre, businessCurrency)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {products.some((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false) && (
-                    <div className="space-y-2">
-                      <LabelSelect
-                        field="ScheduleCheckoutRetail"
-                        label={isEn ? 'Add Retail Product' : 'Ajouter un produit boutique'}
-                        value={checkoutRetailPickId}
-                        onChange={(pid) => {
-                          setCheckoutRetailPickId('');
-                          if (!pid) return;
-                          setCheckoutRetailItems((prev) => {
-                            const existing = prev.find((i) => i.productId === pid);
-                            const prod = products.find((p) => p.id === pid);
-                            const maxQty = Math.max(1, Number(prod?.stockQuantity || 1));
-                            if (existing) {
-                              return prev.map((i) =>
-                                i.productId === pid ? { ...i, quantity: Math.min(maxQty, i.quantity + 1) } : i
-                              );
-                            }
-                            return [...prev, { productId: pid, quantity: 1 }];
-                          });
-                        }}
-                        searchable
-                        options={[
-                          { value: '', label: isEn ? 'Optional product upsell...' : 'Produit optionnel...' },
-                          ...products
-                            .filter((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false)
-                            .map((p) => ({
-                              value: p.id,
-                              label: p.name,
-                              sublabel: `${formatMoney(Number(p.price?.amount ?? p.sellPrice ?? 0), businessCurrency)} · ${p.stockQuantity} disp.`,
-                            })),
-                        ]}
-                        width="100%"
-                        height={38}
-                        corner={10}
-                      />
-                      {checkoutRetailItems.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {checkoutRetailItems.map((ri) => {
-                            const prod = products.find((p) => p.id === ri.productId);
-                            if (!prod) return null;
-                            return (
-                              <span
-                                key={ri.productId}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--chip)] t-cap tabular-nums"
-                              >
-                                <span className="font-medium text-[var(--ink)]">{prod.name}</span>
-                                <span className="text-[var(--muted)]">×{ri.quantity}</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setCheckoutRetailItems((prev) => prev.filter((x) => x.productId !== ri.productId))
-                                  }
-                                  className="text-[var(--muted)] hover:text-rose-600 cursor-pointer"
-                                  aria-label="Remove product"
-                                >
-                                  <X size={12} strokeWidth={2} />
-                                </button>
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <CheckoutPromotionsWidget
-                    branchId={currentBranch?.id}
-                    partyId={party?.id}
-                    customerName={retainedCheckoutApt.clientName}
-                    subtotalHtDzd={grossAfterDeposit}
-                    tvaRate={currentBusinessConfig?.defaultTvaRate ?? 0}
-                    itemIds={activeCheckoutItemIds}
-                    manualCode={checkoutPromoCode}
-                    onManualCodeChange={setCheckoutPromoCode}
-                    evaluation={checkoutPromoEval}
-                    compact
-                  />
-
-                  <CheckoutRewardsWidget
-                    partyId={party?.id}
-                    phone={retainedCheckoutApt.clientPhone || member?.phoneNumber}
-                    grossPayableDzd={grossAfterPromo}
-                    value={checkoutRewardsDraft}
-                    onChange={setCheckoutRewardsDraft}
-                    compact
-                  />
-
-                  <LiveSegmentedControl
-                    size="md"
-                    fullWidth
-                    value={checkoutPaymentMethod}
-                    onChange={(v) =>
-                      setCheckoutPaymentMethod(v as 'Cash' | 'Card' | 'MemberBalance')
-                    }
-                    options={[
-                      { value: 'Cash', label: isAr ? 'نقداً' : 'Espèces' },
-                      { value: 'Card', label: isAr ? 'بطاقة' : 'Carte / CIB' },
-                      ...(party && walletDzd > 0
-                        ? [{ value: 'MemberBalance', label: isAr ? 'رصيد' : 'Avoir' }]
-                        : []),
-                    ]}
-                  />
-                </div>
-
-                <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
-                  <Button
-                    type="button"
-                    tone="soft"
-                    size={40}
-                    onClick={() => setCheckoutModalApt(null)}
-                  >
-                    {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
-                  </Button>
-                  {!isReadOnlyAuditor && (
-                    <Button
-                      type="button"
-                      tone="accent"
-                      size={40}
-                      onClick={handleConfirmAppointmentCheckout}
-                    >
-                      {isAr ? 'تأكيد التحصيل' : isEn ? 'Confirm' : 'Valider'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-      </KineticModalShell>
+      />
 
       <KineticModalShell
         isOpen={Boolean(pendingCancelApt)}
@@ -2012,9 +1603,11 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         scrimClassName="bg-black/45"
       >
         {pendingCancelApt && (() => {
-          const cutoff = pendingCancelApt.cancellationCutoffHours ?? cancellationWindowHours;
-          const hasHeldDeposit = pendingCancelApt.depositStatus === 'held' && (pendingCancelApt.depositCentimes || 0) > 0;
-          const depositAmt = centimesToDzd(pendingCancelApt.depositCentimes || 0);
+          const { apt: targetApt, targetStatus } = pendingCancelApt;
+          const cutoff = targetApt.cancellationCutoffHours ?? cancellationWindowHours;
+          const hasHeldDeposit = targetApt.depositStatus === 'held' && (targetApt.depositCentimes || 0) > 0;
+          const depositAmt = centimesToDzd(targetApt.depositCentimes || 0);
+          const isNoShow = targetStatus === 'NoShow';
           return (
             <div
               data-sq="panel"
@@ -2024,12 +1617,28 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
             >
               <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
                 <h3 className="t-card font-semibold text-[var(--ink)] text-start">
-                  {isAr ? 'تأكيد الإلغاء المتأخر' : isEn ? 'Late Cancellation Warning' : 'Confirmation d’Annulation Tardive'}
+                  {isNoShow
+                    ? isAr
+                      ? 'تأكيد عدم الحضور ومصادرة العربون'
+                      : isEn
+                      ? 'No-Show Deposit Forfeiture'
+                      : 'Confirmation Absence (No-Show)'
+                    : isAr
+                    ? 'تأكيد الإلغاء المتأخر'
+                    : isEn
+                    ? 'Late Cancellation Warning'
+                    : 'Confirmation d’Annulation Tardive'}
                 </h3>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
                 <p className="t-small text-[var(--atr-ink-2)] text-start">
-                  {isAr
+                  {isNoShow
+                    ? isAr
+                      ? 'سيتم تسجيل عدم حضور الزبون ومصادرة العربون المحجوز وفق سياسة الصالون.'
+                      : isEn
+                      ? 'Marking this appointment as No-Show will forfeit the held deposit under salon policy.'
+                      : 'Le passage en absence (No-Show) entraîne la retenue définitive de l’acompte selon la politique du salon.'
+                    : isAr
                     ? `هذا الموعد ضمن مهلة الإلغاء (${cutoff} ساعة) قبل البداية.`
                     : isEn
                     ? `This appointment is within the ${cutoff}h cancellation cutoff window.`
@@ -2038,10 +1647,10 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                 {hasHeldDeposit && (
                   <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 t-small font-medium tabular-nums">
                     {isAr
-                      ? `سيتم مصادرة العربون المحجوز (${formatMoney(depositAmt, businessCurrency)}) حسب سياسة الإلغاء.`
+                      ? `سيتم مصادرة العربون المحجوز (${formatMoney(depositAmt, businessCurrency)}) حسب السياسة.`
                       : isEn
-                      ? `The held deposit (${formatMoney(depositAmt, businessCurrency)}) will be forfeited per cancellation policy.`
-                      : `L’acompte détenu (${formatMoney(depositAmt, businessCurrency)}) sera conservé selon la politique d’annulation.`}
+                      ? `The held deposit (${formatMoney(depositAmt, businessCurrency)}) will be forfeited.`
+                      : `L’acompte détenu (${formatMoney(depositAmt, businessCurrency)}) sera conservé (forfaitisé).`}
                   </div>
                 )}
               </div>
@@ -2054,12 +1663,22 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                   tone="accent"
                   size={40}
                   onClick={() => {
-                    updateAppointmentStatus(pendingCancelApt.id, 'Cancelled');
+                    updateAppointmentStatus(targetApt.id, targetStatus);
                     setPendingCancelApt(null);
                     setInspectingApt(null);
                   }}
                 >
-                  {isAr ? 'تأكيد الإلغاء' : isEn ? 'Confirm Cancel' : 'Confirmer l’annulation'}
+                  {isNoShow
+                    ? isAr
+                      ? 'تأكيد عدم الحضور'
+                      : isEn
+                      ? 'Confirm No-Show'
+                      : 'Confirmer No-Show'
+                    : isAr
+                    ? 'تأكيد الإلغاء'
+                    : isEn
+                    ? 'Confirm Cancel'
+                    : 'Confirmer l’annulation'}
                 </Button>
               </div>
             </div>

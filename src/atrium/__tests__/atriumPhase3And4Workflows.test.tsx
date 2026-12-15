@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, afterEach, vi } from 'vitest';
 import { clearOfflineQueue, clearQuarantinedMutations, enqueueMutation, flushOfflineQueue, getOfflineQueueCount, sortQueueForReplay } from '../../lib/supabase/offlineQueue';
-import { atriumActions, getGlobalState, loginWithPinAction, selectCurrentB2bClientsFromState, selectCurrentCommercialDocsFromState, selectCurrentJournalEntriesFromState, selectCurrentProductsFromState, selectCurrentStaffFromState, selectCurrentTradingDeliveryRoundsFromState, selectCurrentTradingPriceListsFromState, selectCurrentTradingRepCommissionsFromState, selectCurrentWarehousesFromState, setLanguageAction, switchBusinessAction, useAtriumActions, selectCurrentBranchFromState, selectCurrentGarageTechCommissionsFromState, selectCurrentUnifiedDocumentsFromState, selectCurrentUnifiedPaymentsFromState, selectCurrentRealEstateAgentCommissionsFromState, selectCurrentMfgPieceRateEntriesFromState, useAtriumStore, selectCurrentClassEnrollmentsFromState, selectCurrentMemberFreezeLogsFromState, selectCurrentMembersFromState, selectCurrentPlansFromState, selectCurrentScheduleFromState, selectCurrentTrainerCommissionsFromState, selectCurrentAppointmentsFromState, selectCurrentSalonConsentFormsFromState, selectCurrentSalonGiftCardsFromState, selectCurrentSalonHammamSessionsFromState, selectCurrentSalonLoyaltyLedgerFromState, selectCurrentSalonPrepaidPackagesFromState, selectCurrentServicesFromState, selectCurrentStylistSchedulesFromState, selectCurrentPosCreditEntriesFromState, selectCurrentPosFloorTablesFromState, selectCurrentPosKitchenOrdersFromState, selectCurrentPosOpticalPrescriptionsFromState, selectCurrentSalesFromState, approvePmExpenseAction, selectCurrentPmBatDeliverablesFromState, selectCurrentPmClientPortalReviewsFromState, selectCurrentPmExpensesFromState, selectCurrentPmMilestonesFromState, selectCurrentPmPayrollBatchesFromState, selectCurrentPmPrintOrdersFromState, selectCurrentPmProjectsFromState, selectCurrentPmTimesheetsFromState, setActivePmRoleAction, selectCurrentRentableUnitsFromState, selectCurrentRentalAssetLogsFromState, selectCurrentRentalBookingsFromState, selectCurrentRentalContractTemplatesFromState, selectCurrentRentalCoworkingSubscriptionsFromState, selectCurrentRentalPricingRulesFromState, selectCurrentRentalRentersFromState, selectCurrentSecurityDepositsFromState, selectCurrentEduAdmissionsFromState, selectCurrentEduAttendanceFromState, selectCurrentEduCertificatesFromState, selectCurrentEduCohortsFromState, selectCurrentEduDrivingLogsFromState, selectCurrentEduEnrollmentsFromState, selectCurrentEduGradesFromState, selectCurrentEduK12ServicesFromState, selectCurrentEduParentCommsFromState, selectCurrentEduStudentsFromState, selectCurrentEduVacataireLogsFromState, selectCurrentFreelanceAeConfigsFromState, selectCurrentFreelanceClientContractsFromState, selectCurrentFreelanceClientsFromState, selectCurrentFreelanceInvoicesFromState, selectCurrentFreelancePhotoShootsFromState, selectCurrentFreelanceProjectsFromState, selectCurrentFreelanceTranslationEntriesFromState, selectCurrentTimeLogsFromState, selectCurrentCrmPartiesFromState, selectCurrentBusinessConfigFromState, selectCurrentFormulesFromState, selectTerminologyFromState, useAtriumSelector, selectCurrentWalkInTicketsFromState, selectCurrentLeadsFromState } from '../../services/store';
+import { atriumActions, getGlobalState, loginWithPinAction, selectCurrentB2bClientsFromState, selectCurrentCommercialDocsFromState, selectCurrentJournalEntriesFromState, selectCurrentProductsFromState, selectCurrentStaffFromState, selectCurrentTradingDeliveryRoundsFromState, selectCurrentTradingPriceListsFromState, selectCurrentTradingRepCommissionsFromState, selectCurrentWarehousesFromState, setLanguageAction, switchBusinessAction, useAtriumActions, selectCurrentBranchFromState, selectCurrentGarageTechCommissionsFromState, selectCurrentUnifiedDocumentsFromState, selectCurrentUnifiedPaymentsFromState, selectCurrentRealEstateAgentCommissionsFromState, selectCurrentMfgPieceRateEntriesFromState, useAtriumStore, selectCurrentClassEnrollmentsFromState, selectCurrentMemberFreezeLogsFromState, selectCurrentMembersFromState, selectCurrentPlansFromState, selectCurrentScheduleFromState, selectCurrentTrainerCommissionsFromState, selectCurrentAppointmentsFromState, selectCurrentSalonChairStationsFromState, selectCurrentSalonConsentFormsFromState, selectCurrentSalonGiftCardsFromState, selectCurrentSalonHammamSessionsFromState, selectCurrentSalonLoyaltyLedgerFromState, selectCurrentSalonPrepaidPackagesFromState, selectCurrentServicesFromState, selectCurrentStylistSchedulesFromState, selectCurrentPosCreditEntriesFromState, selectCurrentPosFloorTablesFromState, selectCurrentPosKitchenOrdersFromState, selectCurrentPosOpticalPrescriptionsFromState, selectCurrentSalesFromState, approvePmExpenseAction, selectCurrentPmBatDeliverablesFromState, selectCurrentPmClientPortalReviewsFromState, selectCurrentPmExpensesFromState, selectCurrentPmMilestonesFromState, selectCurrentPmPayrollBatchesFromState, selectCurrentPmPrintOrdersFromState, selectCurrentPmProjectsFromState, selectCurrentPmTimesheetsFromState, setActivePmRoleAction, selectCurrentRentableUnitsFromState, selectCurrentRentalAssetLogsFromState, selectCurrentRentalBookingsFromState, selectCurrentRentalContractTemplatesFromState, selectCurrentRentalCoworkingSubscriptionsFromState, selectCurrentRentalPricingRulesFromState, selectCurrentRentalRentersFromState, selectCurrentSecurityDepositsFromState, selectCurrentEduAdmissionsFromState, selectCurrentEduAttendanceFromState, selectCurrentEduCertificatesFromState, selectCurrentEduCohortsFromState, selectCurrentEduDrivingLogsFromState, selectCurrentEduEnrollmentsFromState, selectCurrentEduGradesFromState, selectCurrentEduK12ServicesFromState, selectCurrentEduParentCommsFromState, selectCurrentEduStudentsFromState, selectCurrentEduVacataireLogsFromState, selectCurrentFreelanceAeConfigsFromState, selectCurrentFreelanceClientContractsFromState, selectCurrentFreelanceClientsFromState, selectCurrentFreelanceInvoicesFromState, selectCurrentFreelancePhotoShootsFromState, selectCurrentFreelanceProjectsFromState, selectCurrentFreelanceTranslationEntriesFromState, selectCurrentTimeLogsFromState, selectCurrentCrmPartiesFromState, selectCurrentBusinessConfigFromState, selectCurrentFormulesFromState, selectTerminologyFromState, useAtriumSelector, selectCurrentWalkInTicketsFromState, selectCurrentLeadsFromState } from '../../services/store';
 import { getProductStockInDepot, resolveClientTierPrice } from '../../utils/tradingDepth';
 import type { CommercialDocument, CPCADeadline, EscrowAccount, LegalArbitrationTimeline, LegalBailiffAct, LegalClientEntity, LegalClientLedgerBook, LegalDocTemplate, LegalFeeInvoice, LegalHolidayEntry, LegalMatter, LegalTimeEntry, LogisticsShipment, LogisticsManifest, CourierCashDischarge, MerchantRemittanceBatch, AgriCropCycle, AgriDairyCow, AgriHerdHealthEvent, AgriParcel, AgriStockItem, AgriStockMovement, AgriTradeBatch, AgriTreatmentLog, AgriWeighbridgeTicket, ChifaClaimRecord, ClinicConsumableItem, MedicalAppointmentSlot, MedicalChifaBordereau, MedicalConsultation, MedicalDoctorPayout, MedicalPatient, MedicalPractitioner } from '../../types';
 import { TradingDashboardView } from '../../components/screens/trading/TradingDashboardView';
@@ -23,7 +23,7 @@ import { AutoGarageOrdersView } from '../../components/screens/garage/AutoGarage
 import { AutoGaragePartsView } from '../../components/screens/garage/AutoGaragePartsView';
 import { AutoGarageBillingView } from '../../components/screens/garage/AutoGarageBillingView';
 import { AutoGarageStaffView } from '../../components/screens/garage/AutoGarageStaffView';
-import { getAllowedRoutesForCategoryRole, canAccessRoute, isRoleReadOnlyAuditor } from '../../utils/routePermissions';
+import { getAllowedRoutesForCategoryRole, canAccessRoute, isRoleReadOnlyAuditor, isScreenViewOnly } from '../../utils/routePermissions';
 import { canViewSensitivePayroll } from '../../utils/staffRules';
 import { aggregateRealEstatePayrollCommissions, allocatePartialRentPayment, allocateSyndicFundCallByTantiemes, applyLeaseIndexation, buildBuyerMatchAlerts, buildRealEstateScfJournalDraft, checkExclusiveMandateOverlap, checkVacationStayOverlap, computeAgentCommissionSplit, createMaintenanceOwnerDebitEntry, evaluateMandateExpiryStatus, evaluatePortalReadiness, evaluateSyndicAssemblyQuorum, formatRealEstateSequentialCode, formatVisitGpsLabel, normalizeVisitGpsState, renewLeaseContract, transitionSaleDealStage, validateVefaMilestones } from '../../utils/realEstateDepth';
 import type { BuyerDemandProfile, RealEstateAgentCommission, RealEstateLease, RealEstateMaintenanceTicket, RealEstateMandate, RealEstateProperty, RealEstateSaleDeal, VacationRentalStay, ManufacturingOrder, MfgFinishedGoodsLot, MfgMachineAsset, MfgMachineMaintenanceLog, MfgPieceRateEntry, RawMaterialStockItem, StaffMember, StaffPayrollRunRecord, StaffPayrollSlipRecord, StaffSalaryAdvance } from '../../types/index';
@@ -94,12 +94,14 @@ import { TrainerCommissionsPanel } from '../../components/screens/membership/Tra
 import { MembershipDashboardView } from '../../components/screens/membership/MembershipDashboardView';
 import { MembershipFinanceView } from '../../components/screens/membership/MembershipFinanceView';
 import { MembershipHistoryView } from '../../components/screens/membership/MembershipHistoryView';
-import { detectClientAllergyConflicts, evaluateStylistAvailability } from '../../utils/appointmentDepth';
+import { detectClientAllergyConflicts, evaluateDepositCancellationPolicy, evaluateStylistAvailability } from '../../utils/appointmentDepth';
 import { AppointmentModal } from '../../components/modals/AppointmentModal';
+import { SalonCheckoutModal } from '../../components/modals/SalonCheckoutModal';
 import { AppointmentClientsView } from '../../components/screens/appointment/AppointmentClientsView';
 import { AppointmentScheduleView } from '../../components/screens/appointment/AppointmentScheduleView';
 import { AppointmentServicesView } from '../../components/screens/appointment/AppointmentServicesView';
 import { AppointmentFinanceView } from '../../components/screens/appointment/AppointmentFinanceView';
+import { AppointmentHistoryView } from '../../components/screens/appointment/AppointmentHistoryView';
 import { SalonHammamPanel } from '../../components/screens/appointment/SalonHammamPanel';
 import { SalonPackagesConsentPanel } from '../../components/screens/appointment/SalonPackagesConsentPanel';
 import { canPerformPosActionBySubRole, classifyProductExpiry, computeSplitBillShares, parseScaleBarcodeOrPlu, snapshotPosOrderLine, summarizeCustomerCarnetBalance } from '../../utils/posDepth';
@@ -4547,6 +4549,202 @@ describe('Phase 3 Step 2 (7.2 appointment_service) — Deep Salon & Spa Integrat
     const financeHtml = renderToStaticMarkup(<AppointmentFinanceView />);
     expect(financeHtml).toContain('data-testid="salon-finance-depth-strip"');
     expect(financeHtml).not.toContain('NaN');
+  });
+
+  it('completes Quick Chair and Hammam checkouts with retail stock deduction, commissions, payroll Paid sync, lead conversion, deposit rules, and unified modals/tabs', () => {
+    let actions!: ReturnType<typeof useAtriumActions>;
+    renderToStaticMarkup(<HookBridge onActions={(a) => (actions = a)} />);
+    const { client, stylist, service } = ensureSalonFixtures(actions);
+
+    const retailProd = actions.addProduct({
+      name: 'Sérum Argan Kératine',
+      description: 'Salon argan keratin serum',
+      sku: 'SRM-ARGAN-01',
+      category: 'Hair Care',
+      price: { amount: 2200, currency: 'DZD' },
+      cost: { amount: 1000, currency: 'DZD' },
+      costPrice: 1000,
+      stockQuantity: 10,
+      reorderLevel: 2,
+      unit: 'bottle',
+      isActive: true,
+      isPinned: false,
+    });
+
+    // 1. Quick Chair workstation add + walk-in checkout
+    const ws = actions.addSalonWorkstation({ name: 'Fauteuil Test 1', zone: 'chair', isActive: true });
+    actions.updateSalonChairStation({
+      workstationId: ws.id,
+      workstationName: ws.name,
+      clientName: client.fullName,
+      clientPhone: client.phoneNumber,
+      serviceName: service.name,
+      servicePriceDzd: 4000,
+      servicePriceCentimes: 400000,
+      currentStylistId: stylist.id,
+      currentStylistName: stylist.fullName,
+      stage: 'in_progress',
+      startTime: new Date().toISOString(),
+      elapsedMinutes: 0,
+    });
+    const chairSale = actions.checkoutSalonChairStation({
+      workstationId: ws.id,
+      paymentMethod: 'Cash',
+      tipAmountDzd: 300,
+      retailItems: [{ productId: retailProd.id, quantity: 1 }],
+    });
+    expect(chairSale.source).toBe('salon_chair_kiosk');
+    expect(chairSale.totalAmount).toBe(6500);
+    expect(selectCurrentProductsFromState(getGlobalState()).find((p) => p.id === retailProd.id)?.stockQuantity).toBe(9);
+    const resetStation = selectCurrentSalonChairStationsFromState(getGlobalState()).find(
+      (s) => s.workstationId === ws.id || s.workstationName === ws.name
+    );
+    expect(resetStation?.stage).toBe('waiting');
+    expect(resetStation?.clientName).toBeUndefined();
+
+    // 2. Hammam checkout updates session, inventory, and stylist commission
+    const hamRes = actions.createHammamSession({
+      cabinName: 'Hammam Suite Audit',
+      genderBlock: 'women',
+      clientId: client.id,
+      clientName: client.fullName,
+      attendantId: stylist.id,
+      attendantName: stylist.fullName,
+      date: '2026-12-10',
+      startTime: '14:00',
+      endTime: '15:00',
+      capacity: 2,
+      bookedCount: 1,
+      priceDzd: 3500,
+    });
+    expect(hamRes.success).toBe(true);
+    if (hamRes.success) {
+      const hamSale = actions.checkoutHammamSession(hamRes.session.id, 'Card', {
+        retailItems: [{ productId: retailProd.id, quantity: 1 }],
+        tipAmountDzd: 200,
+      });
+      expect(hamSale.source).toBe('salon_hammam');
+      expect(selectCurrentProductsFromState(getGlobalState()).find((p) => p.id === retailProd.id)?.stockQuantity).toBe(8);
+      const updatedHam = selectCurrentSalonHammamSessionsFromState(getGlobalState()).find(
+        (h) => h.id === hamRes.session.id
+      );
+      expect(updatedHam?.status).toBe('Completed');
+      expect(updatedHam?.isPaid).toBe(true);
+    }
+
+    // 3. Stylist Payout -> Payroll Run -> Approve & Mark Paid syncs StylistPayout status to Paid
+    const pendingPayouts = getGlobalState().stylistPayouts.filter(
+      (p) => p.staffId === stylist.id && p.status !== 'Paid'
+    );
+    expect(pendingPayouts.length).toBeGreaterThan(0);
+    const now = new Date();
+    const run = actions.generateStaffPayrollRun(now.getMonth() + 1, now.getFullYear(), 'appointment_service');
+    expect(run).toBeTruthy();
+    if (run) {
+      const approved = actions.approveStaffPayrollRun(run.id, { markPaid: true });
+      expect(approved).toBe(true);
+      const paidRun = getGlobalState().staffPayrollRuns.find((r) => r.id === run.id);
+      expect(paidRun?.status).toBe('paid');
+    }
+
+    // 4. Deposit policy edge cases (cutoff=0 refund on Cancelled, forfeit on NoShow)
+    const futureDate = new Date(Date.now() + 3600_000 * 5).toISOString().slice(0, 10);
+    const refundDecision = evaluateDepositCancellationPolicy({
+      appointment: {
+        date: '2099-01-01',
+        startTime: '12:00',
+        depositCentimes: 100000,
+        depositStatus: 'held',
+        cancellationCutoffHours: 0,
+      },
+      cancelledAtIso: `${futureDate}T08:00:00Z`,
+      newStatus: 'Cancelled',
+    });
+    expect(refundDecision.outsideCutoffWindow).toBe(true);
+    expect(refundDecision.depositStatus).toBe('refunded');
+
+    const noShowDecision = evaluateDepositCancellationPolicy({
+      appointment: {
+        date: '2099-01-01',
+        startTime: '12:00',
+        depositCentimes: 100000,
+        depositStatus: 'held',
+        cancellationCutoffHours: 0,
+      },
+      newStatus: 'NoShow',
+    });
+    expect(noShowDecision.depositStatus).toBe('forfeited');
+    expect(noShowDecision.forfeitedDepositCentimes).toBe(100000);
+
+    // 5. convertLeadToMember routes appointment_service leads to salon client profile
+    const lead = actions.addLead({
+      fullName: 'Amira Salon Lead',
+      email: 'amira@salon.dz',
+      phoneNumber: '0550778899',
+      source: 'Website',
+      status: 'Pending',
+      notes: 'Bridal hair trial',
+    });
+    actions.convertLeadToMember(lead.id, '', 'Standard', 365);
+    const convertedClient = selectCurrentMembersFromState(getGlobalState()).find(
+      (m) => m.fullName === 'Amira Salon Lead'
+    );
+    expect(convertedClient?.clientType).toBe('regular');
+
+    // 6. Unified SalonCheckoutModal & AppointmentHistoryView source tabs render cleanly
+    const aptForModal = actions.createAppointment({
+      clientId: client.id,
+      clientName: client.fullName,
+      clientPhone: client.phoneNumber,
+      staffId: stylist.id,
+      staffName: stylist.fullName,
+      serviceId: service.id,
+      serviceName: service.name,
+      date: '2026-12-12',
+      startTime: '11:00',
+      endTime: '12:00',
+      durationMinutes: 60,
+      price: 4500,
+      status: 'Booked',
+      depositCentimes: 100000,
+      depositStatus: 'held',
+    });
+    const checkoutHtml = renderToStaticMarkup(
+      <SalonCheckoutModal isOpen appointment={aptForModal} onClose={() => {}} />
+    );
+    expect(checkoutHtml).toContain('Appointment Checkout');
+    expect(checkoutHtml).toContain('Held Deposit Applied');
+    expect(checkoutHtml).toContain('Rewards, Vouchers');
+    expect(checkoutHtml).toContain('Net Payable');
+    expect(checkoutHtml).toContain('Confirm Checkout');
+    expect(checkoutHtml).not.toContain('NaN');
+
+    const historyHtml = renderToStaticMarkup(<AppointmentHistoryView />);
+    expect(historyHtml).toContain('Chairs &amp; Hammam</span><span class="atr-bead-count">2</span>');
+    expect(historyHtml).toContain('Boutique POS');
+    expect(historyHtml).toContain('Packages &amp; Gift Cards');
+    expect(historyHtml).toContain('Undo Log');
+    expect(historyHtml).toContain('In Chair Now');
+    expect(historyHtml).toContain('1 booked');
+    expect(historyHtml).not.toContain('NaN');
+
+    // 7. view_only lock & role access check
+    expect(isRoleReadOnlyAuditor('appointment_service', { activeAppointmentRole: 'stylist' })).toBe(false);
+    expect(
+      isScreenViewOnly(
+        'appointment_service',
+        {
+          activeAppointmentRole: 'stylist',
+          businessConfig: {
+            categorySettings: {
+              __screenAccessByRole: { stylist: { scheduler: 'view_only' } },
+            },
+          } as any,
+        },
+        'scheduler'
+      )
+    ).toBe(true);
+    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'stylist' }, 'staff')).toBe(false);
   });
 });
 });

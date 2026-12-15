@@ -144,6 +144,7 @@ export const STATUS_TRANSLATIONS: Record<MemberStatus, Record<SupportedLanguage,
 export const EXTRA_STATUS_TRANSLATIONS: Record<string, Record<SupportedLanguage, string>> = {
   Approved: { en: 'Approved', fr: 'Validé', ar: 'معتمد' },
   Declined: { en: 'Declined', fr: 'Refusé', ar: 'مرفوض' },
+  Booked: { en: 'Booked', fr: 'Réservé', ar: 'محجوز' },
   Confirmed: { en: 'Confirmed', fr: 'Confirmé', ar: 'مؤكد' },
   InChair: { en: 'Chair', fr: 'Fauteuil', ar: 'جاري' },
   Completed: { en: 'Completed', fr: 'Terminé', ar: 'مكتمل' },

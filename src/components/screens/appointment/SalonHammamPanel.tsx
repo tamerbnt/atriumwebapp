@@ -153,7 +153,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
     () =>
       checkoutRetailItems.reduce((sum, item) => {
         const prod = products.find((p) => p.id === item.productId);
-        const unit = Number(prod?.price?.amount ?? prod?.sellPrice ?? 0);
+        const unit = Number(prod?.price?.amount ?? 0);
         return sum + unit * item.quantity;
       }, 0),
     [checkoutRetailItems, products]
@@ -835,7 +835,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                         {sellableRetailProducts.slice(0, 6).map((prod) => {
                           const existing = checkoutRetailItems.find((i) => i.productId === prod.id);
                           const qty = existing?.quantity || 0;
-                          const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+                          const unitPrice = Number(prod.price?.amount ?? 0);
                           return (
                             <div key={prod.id} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--panel)] t-cap">
                               <span className="truncate flex-1">{prod.name} · {formatMoney(unitPrice, businessCurrency)}</span>

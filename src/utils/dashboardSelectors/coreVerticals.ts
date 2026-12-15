@@ -610,7 +610,6 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
     (s) =>
       s.status !== 'Voided' &&
       s.status !== 'Refunded' &&
-      s.status !== 'Canceled' &&
       (!s.appointmentId || !countedPaidAptIds.has(s.appointmentId))
   );
   const retailSeries = buildDailySparkSeries(validRetailSales, (s) => s.createdAt, (s) => s.totalAmount || 0, revPeriod, language, anchorDate);

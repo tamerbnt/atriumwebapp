@@ -36,6 +36,7 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { useUndoHistory } from '../../../services/undoEngine';
 import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -60,6 +61,13 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
+type SalonHistorySourceTab =
+  | 'all'
+  | 'appointments'
+  | 'chairs_hammam'
+  | 'boutique'
+  | 'packages_cards'
+  | 'undo';
 type SalonHistoryKind = 'appointment' | 'sale' | 'package' | 'gift_card';
 type SalonHistoryChannel = 'appointment' | 'chair' | 'hammam' | 'package' | 'gift_card' | 'boutique';
 
@@ -151,14 +159,18 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   );
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [sourceTab, setSourceTab] = useState<SalonHistorySourceTab>('all');
   const [selectedMethodFilter, setSelectedMethodFilter] = useState('All');
   const [selectedChannelFilter, setSelectedChannelFilter] = useState<string>('All');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Completed' | 'Active' | 'Sales' | 'Annulations'>('All');
+  const [statusFilter, setStatusFilter] = useState<
+    'All' | 'Completed' | 'InChair' | 'Scheduled' | 'Negative'
+  >('All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const isUndoTab = sourceTab === 'undo';
   const viewTransition = useTabTransition(viewMode, {
     kind: 'segmented',
-    enabled: statusFilter !== 'Annulations',
+    enabled: !isUndoTab,
     preserveLayoutBetween: COLLECTION_MORPH_MODES,
   });
   const displayViewMode = viewTransition.settledTab;
@@ -236,7 +248,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
       if (sale.appointmentId && aptIds.has(sale.appointmentId)) return;
 
       const channel: SalonHistoryChannel =
-        sale.source === 'salon_chair'
+        sale.source === 'salon_chair' || sale.source === 'salon_chair_kiosk'
           ? 'chair'
           : sale.source === 'salon_hammam'
           ? 'hammam'
@@ -244,6 +256,8 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           ? 'package'
           : sale.source === 'salon_gift_card'
           ? 'gift_card'
+          : sale.source === 'salon_checkout'
+          ? 'appointment'
           : 'boutique';
 
       const status = sale.status || 'Completed';
@@ -330,10 +344,21 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
     const completedCount = historyEntries.filter(
       (e) => !ACTIVE_APT_STATUSES.has(e.status) && !NEGATIVE_STATUSES.has(e.status)
     ).length;
-    const activeCount = historyEntries.filter(
-      (e) => e.kind === 'appointment' && ACTIVE_APT_STATUSES.has(e.status)
+    const inChairCount = historyEntries.filter(
+      (e) => e.kind === 'appointment' && e.status === 'InChair'
     ).length;
-    const salesCount = historyEntries.filter((e) => e.kind !== 'appointment').length;
+    const scheduledCount = historyEntries.filter(
+      (e) => e.kind === 'appointment' && (e.status === 'Booked' || e.status === 'Confirmed')
+    ).length;
+    const negativeCount = historyEntries.filter((e) => NEGATIVE_STATUSES.has(e.status)).length;
+    const appointmentsCount = historyEntries.filter((e) => e.channel === 'appointment').length;
+    const chairsHammamCount = historyEntries.filter(
+      (e) => e.channel === 'chair' || e.channel === 'hammam'
+    ).length;
+    const boutiqueCount = historyEntries.filter((e) => e.channel === 'boutique').length;
+    const packagesCardsCount = historyEntries.filter(
+      (e) => e.channel === 'package' || e.channel === 'gift_card'
+    ).length;
     const totalRevenue = historyEntries.reduce((sum, e) => sum + (e.realizedRevenue || 0), 0);
     const formulasCount = historyEntries.filter((e) => e.colorFormula && e.colorFormula.trim().length > 0).length;
     const branchCounts = new Map<string, number>();
@@ -344,8 +369,13 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
     return {
       totalCount: historyEntries.length,
       completedCount,
-      activeCount,
-      salesCount,
+      inChairCount,
+      scheduledCount,
+      negativeCount,
+      appointmentsCount,
+      chairsHammamCount,
+      boutiqueCount,
+      packagesCardsCount,
       totalRevenue,
       formulasCount,
       branchOptionsWithCounts: Array.from(branchCounts.entries()).map(([name, count]) => ({
@@ -359,14 +389,22 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return historyEntries.filter((e) => {
+      if (sourceTab === 'appointments' && e.channel !== 'appointment') return false;
+      if (sourceTab === 'chairs_hammam' && e.channel !== 'chair' && e.channel !== 'hammam') return false;
+      if (sourceTab === 'boutique' && e.channel !== 'boutique') return false;
+      if (sourceTab === 'packages_cards' && e.channel !== 'package' && e.channel !== 'gift_card') return false;
+
       if (statusFilter === 'Completed') {
         if (ACTIVE_APT_STATUSES.has(e.status) || NEGATIVE_STATUSES.has(e.status)) return false;
       }
-      if (statusFilter === 'Active') {
-        if (!(e.kind === 'appointment' && ACTIVE_APT_STATUSES.has(e.status))) return false;
+      if (statusFilter === 'InChair') {
+        if (!(e.kind === 'appointment' && e.status === 'InChair')) return false;
       }
-      if (statusFilter === 'Sales') {
-        if (e.kind === 'appointment') return false;
+      if (statusFilter === 'Scheduled') {
+        if (!(e.kind === 'appointment' && (e.status === 'Booked' || e.status === 'Confirmed'))) return false;
+      }
+      if (statusFilter === 'Negative') {
+        if (!NEGATIVE_STATUSES.has(e.status)) return false;
       }
       if (selectedMethodFilter !== 'All' && e.paymentMethod !== selectedMethodFilter) return false;
       if (selectedChannelFilter !== 'All' && e.channel !== selectedChannelFilter) return false;
@@ -388,6 +426,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
     });
   }, [
     historyEntries,
+    sourceTab,
     statusFilter,
     selectedMethodFilter,
     selectedChannelFilter,
@@ -472,11 +511,23 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
     () => [
       { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: historyStats.totalCount },
       { value: 'Completed', label: isAr ? 'مكتمل' : isEn ? 'Completed' : 'Terminés', count: historyStats.completedCount },
-      { value: 'Active', label: isAr ? 'قيد التنفيذ' : isEn ? 'In Progress' : 'En cours', count: historyStats.activeCount },
-      { value: 'Sales', label: isAr ? 'المبيعات والباقات' : isEn ? 'Sales & Packs' : 'Ventes & Forfaits', count: historyStats.salesCount },
-      { value: 'Annulations', label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations', count: appointmentUndoCount },
+      { value: 'InChair', label: isAr ? 'قيد التنفيذ' : isEn ? 'In Chair' : 'Au fauteuil', count: historyStats.inChairCount },
+      { value: 'Scheduled', label: isAr ? 'محجوز / مؤكد' : isEn ? 'Booked' : 'Réservés', count: historyStats.scheduledCount },
+      { value: 'Negative', label: isAr ? 'ملغى / غائب' : isEn ? 'Cancelled' : 'Annulés', count: historyStats.negativeCount },
     ],
-    [isAr, isEn, historyStats, appointmentUndoCount]
+    [isAr, isEn, historyStats]
+  );
+
+  const sourceTabItems = useMemo(
+    () => [
+      { value: 'all' as const, label: L('All', 'Tout', 'الكل'), count: historyStats.totalCount },
+      { value: 'appointments' as const, label: L('Appointments', 'Rendez-vous', 'المواعيد'), count: historyStats.appointmentsCount },
+      { value: 'chairs_hammam' as const, label: L('Chairs & Hammam', 'Fauteuils & Hammam', 'الكراسي والحمام'), count: historyStats.chairsHammamCount },
+      { value: 'boutique' as const, label: L('Boutique POS', 'Boutique POS', 'المتجر'), count: historyStats.boutiqueCount },
+      { value: 'packages_cards' as const, label: L('Packages & Gift Cards', 'Forfaits & Cartes', 'الباقات والبطاقات'), count: historyStats.packagesCardsCount },
+      { value: 'undo' as const, label: L('Undo Log', 'Annulations', 'سجل التراجع'), count: appointmentUndoCount },
+    ],
+    [L, historyStats, appointmentUndoCount]
   );
 
   const filterSections = useMemo<KineticFilterSection[]>(
@@ -666,7 +717,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         subline: `${entry.date} · ${entry.startTime} · ${entry.serviceName}`,
         categoryLabel: getChannelLabel(entry.channel),
         statusLabel: localizeStatus(entry.status, language),
-        statusVariant: isNegative ? 'danger' : isCompleted ? 'active' : 'warning',
+        statusVariant: isNegative ? 'blocked' : isCompleted ? 'active' : 'warning',
         metricPrimary: formatMoney(entry.price, businessCurrency),
         metricSecondary: entry.durationMinutes > 0 ? `${entry.durationMinutes} min` : (entry.paymentMethod || '—'),
         detailCol1: {
@@ -806,12 +857,15 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           onToggle: () => setStatusFilter((p) => (p === 'Completed' ? 'All' : 'Completed')),
         }}
         secondaryCard={{
-          label: isAr ? 'قيد الإنجاز / المؤكدة' : isEn ? 'In Progress & Confirmed' : 'En Cours & Confirmés',
-          badgeText: `${historyStats.formulasCount} formules`,
-          count: historyStats.activeCount,
+          label: isAr ? 'في الكرسي الآن' : isEn ? 'In Chair Now' : 'Au Fauteuil',
+          badgeText: `${historyStats.scheduledCount} ${L('booked', 'réservés', 'محجوز')}`,
+          count: historyStats.inChairCount,
           tone: 'terracotta',
-          isActive: statusFilter === 'Active',
-          onToggle: () => setStatusFilter((p) => (p === 'Active' ? 'All' : 'Active')),
+          isActive: statusFilter === 'InChair',
+          onToggle: () => {
+            if (isUndoTab) setSourceTab('all');
+            setStatusFilter((p) => (p === 'InChair' ? 'All' : 'InChair'));
+          },
         }}
         darkCard={{
           label: isAr ? 'إجمالي الإيرادات المحصلة' : isEn ? 'Realized Paid Revenue' : 'Recette Encaissée',
@@ -823,6 +877,13 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           formatValue: (n) => formatMoney(n, businessCurrency),
           caption: `${currentBranch?.name || 'Salon'} · ${isAr ? 'وصولات 80mm' : 'Tickets 80mm Certifiés'}`,
         }}
+      />
+
+      <BeadTabs
+        value={sourceTab}
+        onChange={(v) => setSourceTab(v as SalonHistorySourceTab)}
+        options={sourceTabItems}
+        className="w-fit max-w-full"
       />
 
       <ScreenPod>
@@ -839,24 +900,24 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
               ? 'Search client, service, sale, branch...'
               : 'Rechercher client, soin, vente, branche...'
           }
-          statusOptions={statusOptions}
+          statusOptions={isUndoTab ? undefined : statusOptions}
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as any)}
-          hasActiveAdvancedFilters={statusFilter !== 'Annulations' && hasActiveAdvancedFilters}
-          activeFiltersCount={statusFilter === 'Annulations' ? 0 : activeFiltersCount}
-          isFilterModalOpen={statusFilter !== 'Annulations' && isFilterModalOpen}
+          hasActiveAdvancedFilters={!isUndoTab && hasActiveAdvancedFilters}
+          activeFiltersCount={isUndoTab ? 0 : activeFiltersCount}
+          isFilterModalOpen={!isUndoTab && isFilterModalOpen}
           filterButtonRef={filterButtonRef}
-          onToggleFilterModal={statusFilter === 'Annulations' ? undefined : () => setIsFilterModalOpen((p) => !p)}
+          onToggleFilterModal={isUndoTab ? undefined : () => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={statusFilter !== 'Annulations'}
-          onExport={statusFilter === 'Annulations' ? undefined : handleExportCSV}
-          activeChips={statusFilter === 'Annulations' ? [] : activeChips}
-          onResetAllFilters={statusFilter === 'Annulations' ? undefined : handleResetFilters}
+          showViewToggle={!isUndoTab}
+          onExport={isUndoTab ? undefined : handleExportCSV}
+          activeChips={isUndoTab ? [] : activeChips}
+          onResetAllFilters={isUndoTab ? undefined : handleResetFilters}
         />
 
-        {statusFilter === 'Annulations' ? (
+        {isUndoTab ? (
           <EmbeddedUndoHistoryPanel
             businessId={currentBusinessId}
             branchId={currentBranchId}

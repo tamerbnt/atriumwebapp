@@ -20,10 +20,7 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentMembersFromState,
-  selectCurrentProductsFromState,
   selectCurrentSalonConsentFormsFromState,
-  selectCurrentSalonGiftCardsFromState,
-  selectCurrentSalonPrepaidPackagesFromState,
   selectCurrentServicesFromState,
   selectCurrentStaffFromState,
   selectCurrentStylistSchedulesFromState,
@@ -34,6 +31,7 @@ import {
 } from '../../services/store';
 import { Appointment, AppointmentStatus } from '../../types/index';
 import { Modal } from '../ui/Modal';
+import { SalonCheckoutModal } from './SalonCheckoutModal';
 import { useRetainedModalValue } from '../ui/kinetic';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
@@ -47,9 +45,7 @@ import {
   buildOnlineBookingLink,
   buildWhatsappBookingUrl,
   computeAppointmentEndTime,
-  computeSalonCheckoutSettlement,
   detectClientAllergyConflicts,
-  evaluateConsumableDepletionPlan,
   evaluateDepositCancellationPolicy,
   evaluateStylistAvailability,
   timeStringToMinutes,
@@ -81,7 +77,6 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     updateAppointmentStatus,
     rescheduleAppointment,
     deleteAppointment,
-    checkoutAppointment,
     addMember,
   } = useAtriumActions();
   const {
@@ -91,10 +86,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     servicesCatalog,
     appointments,
     stylistSchedules,
-    prepaidPackages,
-    giftCards,
     consentForms,
-    products,
     currentBranch,
     currentBusinessConfig,
     language,
@@ -107,10 +99,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       servicesCatalog: selectCurrentServicesFromState(s),
       appointments: selectCurrentAppointmentsFromState(s),
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
-      prepaidPackages: selectCurrentSalonPrepaidPackagesFromState(s),
-      giftCards: selectCurrentSalonGiftCardsFromState(s),
       consentForms: selectCurrentSalonConsentFormsFromState(s),
-      products: selectCurrentProductsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       language: s.language,
@@ -150,16 +139,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const [cutoffHours, setCutoffHours] = useState(() => String(defaultCancellationWindowHours));
   const [allergyOverrideConfirmed, setAllergyOverrideConfirmed] = useState(false);
 
-  // Checkout settlement sub-panel state
-  const [showCheckoutPanel, setShowCheckoutPanel] = useState(false);
-  const [checkoutMethod, setCheckoutMethod] = useState<'Cash' | 'Card' | 'MemberBalance'>('Cash');
-  const [selectedPackageId, setSelectedPackageId] = useState('');
-  const [giftCardCode, setGiftCardCode] = useState('');
-  const [loyaltyRedeem, setLoyaltyRedeem] = useState('0');
-  const [retailTotalDzd, setRetailTotalDzd] = useState('0');
-  const [selectedRetailItems, setSelectedRetailItems] = useState<Array<{ productId: string; quantity: number }>>([]);
-  const [retailPickId, setRetailPickId] = useState('');
-  const [tipAmountDzd, setTipAmountDzd] = useState('0');
+  // Unified SalonCheckoutModal open state + cancel confirmation state
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [confirmingCancelForfeit, setConfirmingCancelForfeit] = useState<'Cancelled' | 'NoShow' | null>(null);
 
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -212,14 +194,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       setAllergyOverrideConfirmed(false);
       setSelectedClientId(preselectedClient ? preselectedClient.id : initialClientId || '');
     }
-    setShowCheckoutPanel(false);
-    setSelectedPackageId('');
-    setGiftCardCode('');
-    setLoyaltyRedeem('0');
-    setRetailTotalDzd('0');
-    setSelectedRetailItems([]);
-    setRetailPickId('');
-    setTipAmountDzd('0');
+    setShowCheckoutModal(false);
+    setConfirmingCancelForfeit(null);
     setActionSuccessMessage(null);
     setConfirmingDelete(false);
     setShowBookingPolicyDetails(
@@ -310,71 +286,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       return null;
     }
     return evaluateDepositCancellationPolicy({
-      appointment: displayAppointment,
+      appointment: {
+        ...displayAppointment,
+        cancellationCutoffHours:
+          displayAppointment.cancellationCutoffHours ?? defaultCancellationWindowHours,
+      },
       newStatus: status === 'NoShow' ? 'NoShow' : 'Cancelled',
     });
-  }, [displayAppointment, status]);
-
-  const clientActivePackages = useMemo(() => {
-    const cid = displayAppointment?.clientId || selectedClientId;
-    return prepaidPackages.filter(
-      (p) => p.clientId === cid && p.status === 'active' && p.remainingSessions > 0
-    );
-  }, [prepaidPackages, displayAppointment?.clientId, selectedClientId]);
-
-  const matchedGiftCard = useMemo(() => {
-    const norm = giftCardCode.trim().toUpperCase();
-    if (!norm) return null;
-    return giftCards.find((g) => g.code.trim().toUpperCase() === norm && g.status === 'active') || null;
-  }, [giftCards, giftCardCode]);
-
-  const effectiveRetailTotalDzd = useMemo(() => {
-    if (selectedRetailItems.length > 0) {
-      return selectedRetailItems.reduce((sum, ri) => {
-        const prod = products.find((p) => p.id === ri.productId);
-        const unit = Number(prod?.price?.amount ?? prod?.sellPrice ?? 0);
-        return sum + Math.round(unit * ri.quantity);
-      }, 0);
-    }
-    return Math.max(0, Number(retailTotalDzd || 0));
-  }, [selectedRetailItems, products, retailTotalDzd]);
-
-  const checkoutSettlement = useMemo(() => {
-    const basePrice = displayAppointment?.price ?? (parseFloat(price) || 0);
-    const pkg = clientActivePackages.find((p) => p.id === selectedPackageId) || null;
-    const maxPts = Number(activeClient?.segmentData?.loyaltyPoints || 0);
-    const reqPts = Math.min(maxPts, Math.max(0, Math.round(Number(loyaltyRedeem || 0))));
-    return computeSalonCheckoutSettlement({
-      servicePriceDzd: basePrice,
-      retailTotalDzd: effectiveRetailTotalDzd,
-      tipAmountDzd: Number(tipAmountDzd || 0),
-      depositCentimes: displayAppointment?.depositCentimes || 0,
-      depositStatus: displayAppointment?.depositStatus,
-      prepaidPackage: pkg,
-      giftCard: matchedGiftCard,
-      loyaltyPointsToRedeem: reqPts,
-    });
-  }, [
-    displayAppointment,
-    price,
-    clientActivePackages,
-    selectedPackageId,
-    activeClient,
-    loyaltyRedeem,
-    effectiveRetailTotalDzd,
-    tipAmountDzd,
-    matchedGiftCard,
-  ]);
-
-  const consumablePlan = useMemo(
-    () =>
-      evaluateConsumableDepletionPlan({
-        service: activeService,
-        products,
-        alreadyDeducted: Boolean(displayAppointment?.consumablesDeducted),
-      }),
-    [activeService, products, displayAppointment?.consumablesDeducted]
-  );
+  }, [displayAppointment, status, defaultCancellationWindowHours]);
 
   const onlineBookingUrl = useMemo(
     () =>
@@ -557,7 +476,25 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           }
         );
         if (status !== appointment.status) {
+          if (status === 'Cancelled' || status === 'NoShow') {
+            const decision = evaluateDepositCancellationPolicy({
+              appointment: {
+                ...appointment,
+                cancellationCutoffHours:
+                  appointment.cancellationCutoffHours ?? defaultCancellationWindowHours,
+              },
+              newStatus: status,
+            });
+            if (
+              confirmingCancelForfeit !== status &&
+              (!decision.outsideCutoffWindow || decision.depositStatus === 'forfeited')
+            ) {
+              setConfirmingCancelForfeit(status);
+              return;
+            }
+          }
           updateAppointmentStatus(appointment.id, status);
+          setConfirmingCancelForfeit(null);
         }
       } else if (assignedStaff) {
         createAppointment({
@@ -598,30 +535,26 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     }, 900);
   };
 
-  const handleConfirmCheckout = () => {
-    if (!appointment || isReadOnlyAuditor) return;
-    const maxPts = Number(activeClient?.segmentData?.loyaltyPoints || 0);
-    const reqPts = Math.min(maxPts, Math.max(0, Math.round(Number(loyaltyRedeem || 0))));
-    checkoutAppointment(appointment.id, checkoutMethod, {
-      prepaidPackageId: selectedPackageId || undefined,
-      giftCardCode: matchedGiftCard?.code,
-      loyaltyPointsToRedeem: reqPts,
-      retailTotalDzd: selectedRetailItems.length === 0 ? Math.max(0, Number(retailTotalDzd || 0)) : undefined,
-      retailItems: selectedRetailItems.length > 0 ? selectedRetailItems : undefined,
-      tipAmountDzd: Math.max(0, Number(tipAmountDzd || 0)),
-      allergyOverrideConfirmed,
-      applyTimbreFiscal: currentBusinessConfig?.applyTimbreFiscal ?? true,
-    });
-    setActionSuccessMessage(t('toast_apt_checkout_title', language));
-    setTimeout(() => {
-      onClose();
-    }, 900);
-  };
-
   const handleCancelBooking = () => {
     if (!appointment || isReadOnlyAuditor) return;
+    const decision = evaluateDepositCancellationPolicy({
+      appointment: {
+        ...appointment,
+        cancellationCutoffHours:
+          appointment.cancellationCutoffHours ?? defaultCancellationWindowHours,
+      },
+      newStatus: 'Cancelled',
+    });
+    if (
+      confirmingCancelForfeit !== 'Cancelled' &&
+      (!decision.outsideCutoffWindow || decision.depositStatus === 'forfeited')
+    ) {
+      setConfirmingCancelForfeit('Cancelled');
+      return;
+    }
     updateAppointmentStatus(appointment.id, 'Cancelled');
     setStatus('Cancelled');
+    setConfirmingCancelForfeit(null);
     onClose();
   };
 
@@ -700,7 +633,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   type="button"
                   size={32}
                   tone="soft"
-                  onClick={() => setShowCheckoutPanel((p) => !p)}
+                  onClick={() => setShowCheckoutModal(true)}
                   leading={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {t('apt_checkout_pos', language)}
@@ -752,203 +685,88 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
         )}
 
-        {/* Checkout Settlement Drawer inside Modal */}
-        {isEditing && showCheckoutPanel && (
+        {/* Inline Deposit Forfeit / Late Cancellation Confirmation */}
+        {isEditing && confirmingCancelForfeit && appointment && (
           <div
             data-sq="card"
-            className="p-4 bg-[var(--panel)] border border-[var(--focus-ring)]/25 space-y-3"
+            className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300/60 dark:border-amber-700/50 space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h4 className="t-label font-semibold text-[var(--ink)]">
-                {isAr ? 'تسوية الفاتورة والدفع' : isEn ? 'Salon Checkout Settlement' : 'Règlement & Encaissement'}
-              </h4>
-              <span className="t-small font-semibold tabular-nums text-[var(--ok-fg)]">
-                +{checkoutSettlement.loyaltyPointsEarned} pts
-              </span>
-            </div>
-
-            {products.some((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false) && (
-              <div className="space-y-2">
-                <LabelSelect
-                  field="CheckoutRetailProduct"
-                  label={isEn ? 'Add Retail Product (Deducts Stock)' : 'Ajouter produit boutique (déstocke)'}
-                  value={retailPickId}
-                  onChange={(pid) => {
-                    setRetailPickId('');
-                    if (!pid) return;
-                    setSelectedRetailItems((prev) => {
-                      const existing = prev.find((i) => i.productId === pid);
-                      const prod = products.find((p) => p.id === pid);
-                      const maxQty = Math.max(1, Number(prod?.stockQuantity || 1));
-                      if (existing) {
-                        return prev.map((i) =>
-                          i.productId === pid ? { ...i, quantity: Math.min(maxQty, i.quantity + 1) } : i
-                        );
-                      }
-                      return [...prev, { productId: pid, quantity: 1 }];
-                    });
-                  }}
-                  searchable
-                  options={[
-                    { value: '', label: isEn ? 'Pick a product to add...' : 'Sélectionner un produit...' },
-                    ...products
-                      .filter((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false)
-                      .map((p) => ({
-                        value: p.id,
-                        label: p.name,
-                        sublabel: `${formatMoney(Number(p.price?.amount ?? p.sellPrice ?? 0), currency)} · ${p.stockQuantity} disp.`,
-                      })),
-                  ]}
-                  width="100%"
-                  height={38}
-                  corner={10}
-                />
-                {selectedRetailItems.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedRetailItems.map((ri) => {
-                      const prod = products.find((p) => p.id === ri.productId);
-                      if (!prod) return null;
-                      return (
-                        <span
-                          key={ri.productId}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] t-cap tabular-nums"
-                        >
-                          <span className="font-medium text-[var(--ink)]">{prod.name}</span>
-                          <span className="text-[var(--muted)]">×{ri.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedRetailItems((prev) => prev.filter((x) => x.productId !== ri.productId))
-                            }
-                            aria-label={t('action_cancel', language)}
-                            className="text-[var(--muted)] hover:text-rose-600 cursor-pointer"
-                          >
-                            <X size={12} strokeWidth={2} />
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
+            <div className="flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+              <AlertTriangle size={18} strokeWidth={2} className="shrink-0 mt-0.5" />
+              <div className="space-y-1 t-small">
+                <p className="font-semibold">
+                  {isAr
+                    ? 'تأكيد الإلغاء المتأخر'
+                    : isEn
+                    ? 'Confirm Cancellation & Deposit Policy'
+                    : 'Confirmer l’annulation et la politique d’acompte'}
+                </p>
+                <p>
+                  {appointment.depositStatus === 'held' && Number(appointment.depositCentimes || 0) > 0
+                    ? isAr
+                      ? `سيتم مصادرة العربون المحجوز (${formatMoney(centimesToDzd(appointment.depositCentimes || 0), currency)}).`
+                      : isEn
+                      ? `The held deposit (${formatMoney(centimesToDzd(appointment.depositCentimes || 0), currency)}) will be forfeited because this is within the cancellation cutoff.`
+                      : `L’acompte détenu (${formatMoney(centimesToDzd(appointment.depositCentimes || 0), currency)}) sera conservé selon le délai d’annulation.`
+                    : isAr
+                    ? 'هذا الموعد ضمن مهلة الإلغاء المحددة.'
+                    : isEn
+                    ? 'This appointment is inside the salon cancellation cutoff window.'
+                    : 'Ce rendez-vous se situe dans la fenêtre d’annulation du salon.'}
+                </p>
               </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <LabelSelect
-                field="CheckoutMethod"
-                label={isEn ? 'Payment Method' : 'Mode paiement'}
-                value={checkoutMethod}
-                onChange={(v) => setCheckoutMethod(v as 'Cash' | 'Card' | 'MemberBalance')}
-                options={[
-                  { value: 'Cash', label: isEn ? 'Cash' : 'Espèces' },
-                  { value: 'Card', label: isEn ? 'Card / CIB' : 'Carte / BaridiMob' },
-                  { value: 'MemberBalance', label: isEn ? 'Client Balance' : 'Solde Client' },
-                ]}
-                width="100%"
-                height={38}
-                corner={10}
-              />
-              <LabelInput
-                field="RetailTotal"
-                label={isEn ? `Retail Add-on (${currency})` : `Boutique (${currency})`}
-                type="number"
-                min={0}
-                disabled={selectedRetailItems.length > 0}
-                value={selectedRetailItems.length > 0 ? String(effectiveRetailTotalDzd) : retailTotalDzd}
-                onChange={setRetailTotalDzd}
-                width="100%"
-                height={38}
-                corner={10}
-              />
-              <LabelInput
-                field="TipAmount"
-                label={isEn ? `Tip (${currency})` : `Pourboire (${currency})`}
-                type="number"
-                min={0}
-                value={tipAmountDzd}
-                onChange={setTipAmountDzd}
-                width="100%"
-                height={38}
-                corner={10}
-              />
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <LabelSelect
-                field="PrepaidPackage"
-                label={isEn ? 'Prepaid Package' : 'Forfait Prépayé'}
-                value={selectedPackageId}
-                onChange={setSelectedPackageId}
-                options={[
-                  { value: '', label: isEn ? 'None' : 'Aucun forfait' },
-                  ...clientActivePackages.map((p) => ({
-                    value: p.id,
-                    label: p.packageName,
-                    sublabel: `${p.remainingSessions}/${p.totalSessions}`,
-                  })),
-                ]}
-                width="100%"
-                height={38}
-                corner={10}
-              />
-              <LabelInput
-                field="GiftCardCode"
-                label={isEn ? 'Gift Card Code' : 'Code Carte Cadeau'}
-                value={giftCardCode}
-                onChange={setGiftCardCode}
-                placeholder="GC-..."
-                width="100%"
-                height={38}
-                corner={10}
-              />
-              <LabelInput
-                field="RedeemPoints"
-                label={
-                  isEn
-                    ? `Loyalty Pts (Avail: ${activeClient?.segmentData?.loyaltyPoints || 0})`
-                    : `Points Fidélité (${activeClient?.segmentData?.loyaltyPoints || 0})`
-                }
-                type="number"
-                min={0}
-                max={Number(activeClient?.segmentData?.loyaltyPoints || 0)}
-                value={loyaltyRedeem}
-                onChange={setLoyaltyRedeem}
-                width="100%"
-                height={38}
-                corner={10}
-              />
-            </div>
-
-            {consumablePlan.lines.length > 0 && (
-              <div className="p-2 rounded-lg bg-[var(--card)] t-cap text-[var(--muted)]">
-                {isEn ? 'Consumables stock deduction:' : 'Déstockage consommables :'}{' '}
-                {consumablePlan.lines.map((l) => `${l.productName} (-${l.deductQty})`).join(', ')}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <div className="t-small tabular-nums flex flex-wrap items-center gap-3">
-                <span>
-                  {isEn ? 'Net Payable:' : 'Net à encaisser :'}{' '}
-                  <strong className="text-[var(--brand-text)]">
-                    {formatMoney(checkoutSettlement.netPayableDzd, currency)}
-                  </strong>
-                </span>
-                {checkoutSettlement.depositAppliedCentimes > 0 && (
-                  <span className="text-[var(--ok-fg)]">
-                    ({isEn ? 'Deposit applied:' : 'Acompte déduit :'}{' '}
-                    {formatMoney(centimesToDzd(checkoutSettlement.depositAppliedCentimes), currency)})
-                  </span>
-                )}
-              </div>
-              {!isReadOnlyAuditor && (
-                <Button type="button" tone="accent" size={36} onClick={handleConfirmCheckout}>
-                  {isEn ? 'Confirm Settlement' : 'Encaisser maintenant'}
-                </Button>
-              )}
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                size={32}
+                tone="soft"
+                onClick={() => setConfirmingCancelForfeit(null)}
+              >
+                {isAr ? 'تراجع' : isEn ? 'Keep Booking' : 'Conserver'}
+              </Button>
+              <Button
+                type="button"
+                size={32}
+                tone="accent"
+                onClick={() => {
+                  const target = confirmingCancelForfeit;
+                  updateAppointmentStatus(appointment.id, target);
+                  setStatus(target);
+                  setConfirmingCancelForfeit(null);
+                  onClose();
+                }}
+              >
+                {confirmingCancelForfeit === 'NoShow'
+                  ? isAr
+                    ? 'تأكيد عدم الحضور'
+                    : isEn
+                    ? 'Confirm No-Show'
+                    : 'Confirmer No-Show'
+                  : isAr
+                  ? 'تأكيد الإلغاء'
+                  : isEn
+                  ? 'Confirm Cancel'
+                  : 'Confirmer l’annulation'}
+              </Button>
             </div>
           </div>
         )}
+
+        <SalonCheckoutModal
+          isOpen={isEditing && showCheckoutModal}
+          appointment={displayAppointment ?? null}
+          onClose={() => setShowCheckoutModal(false)}
+          allergyOverrideConfirmed={allergyOverrideConfirmed}
+          zIndexClass="z-[10010]"
+          onCompleted={() => {
+            setStatus('Completed');
+            setActionSuccessMessage(t('toast_apt_checkout_title', language));
+            setTimeout(() => {
+              onClose();
+            }, 900);
+          }}
+        />
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
           {!isEditing && (

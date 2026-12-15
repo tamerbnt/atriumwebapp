@@ -810,7 +810,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
             id: 'open-agenda',
             label: l3(language, 'Nouveau rendez-vous', 'Book appointment', 'موعد جديد'),
             icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-            targetScreen: 'scheduler',
+            targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
         ]
@@ -821,7 +821,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
             id: 'add-client',
             label: l3(language, 'Nouvelle fiche client', 'New client', 'عميل جديد'),
             icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
-            targetScreen: 'members',
+            targetScreen: 'members' as const,
             onClick: () => (onAddMember ? onAddMember() : setScreenAction('members')),
           },
         ]
@@ -832,7 +832,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
             id: 'open-services',
             label: l3(language, 'Carte des soins', 'Service menu', 'قائمة الخدمات'),
             icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
-            targetScreen: 'shop',
+            targetScreen: 'shop' as const,
             onClick: () => setScreenAction('shop'),
           },
         ]

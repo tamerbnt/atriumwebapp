@@ -929,7 +929,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                   options={[
                     { value: 'active', label: L('Active', 'Active', 'نشطة') },
                     { value: 'redeemed', label: L('Redeemed', 'Utilisée', 'مستخدمة') },
-                    { value: 'voided', label: L('Voided', 'Annulée', 'ملغاة') },
+                    { value: 'void', label: L('Voided', 'Annulée', 'ملغاة') },
                   ]}
                   width="100%"
                   height={40}

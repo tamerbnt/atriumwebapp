@@ -97,6 +97,9 @@ import {
   selectCurrentRewardsPolicyFromState,
   selectCurrentServicesFromState,
   selectCurrentStaffFromState,
+  selectCurrentMembersFromState,
+  selectCurrentAppointmentsFromState,
+  selectCurrentStylistSchedulesFromState,
   clearWebsiteNavigationHintAction,
   shallowEqualObjects,
   showToast,
@@ -114,6 +117,12 @@ import {
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { isWebsiteScopedToInboxOnly } from '../../../utils/routePermissions';
 import { centimesToDzd } from '../../../utils/money';
+import {
+  computeAppointmentEndTime,
+  evaluateStylistAvailability,
+  minutesToTimeString,
+  timeStringToMinutes,
+} from '../../../utils/appointmentDepth';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -198,6 +207,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     plans,
     services,
     staffList,
+    members,
+    appointments,
+    stylistSchedules,
     rentableUnits,
     eduCourses,
     leads,
@@ -225,6 +237,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       plans: selectCurrentPlansFromState(s),
       services: selectCurrentServicesFromState(s),
       staffList: selectCurrentStaffFromState(s),
+      members: selectCurrentMembersFromState(s),
+      appointments: selectCurrentAppointmentsFromState(s),
+      stylistSchedules: selectCurrentStylistSchedulesFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
       leads: selectCurrentLeadsFromState(s),
@@ -250,6 +265,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     adjustStock,
     processSale,
     createAppointment,
+    addMember,
     addLead,
     addEduAdmissionLead,
     addPmTalent,
@@ -875,27 +891,182 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         }
       } else if (
         (category === 'appointment_service' || category === 'medical_clinic') &&
-        services[0]
+        (services[0] || sub.items.length > 0)
       ) {
-        createAppointment({
-          clientId: `web_client_${sub.id}`,
-          clientName: sub.customerName,
-          clientPhone: sub.customerPhone,
-          staffId: currentUser.id,
-          staffName: currentUser.fullName,
-          serviceId: services[0].id,
-          serviceName: services[0].name,
-          date: new Date().toISOString().slice(0, 10),
-          startTime: '10:00',
-          endTime: '10:45',
-          durationMinutes: services[0].durationMinutes || 45,
-          price: services[0].price || 0,
-          status: 'Booked',
-          notes: `source=website · ${sub.referenceCode}`,
-          bookingChannel: 'online',
-          source: 'website',
-          siteSubmissionId: sub.id,
+        const matchedService =
+          services.find((s) => sub.items.some((it) => it.sourceId === s.id)) ||
+          services.find((s) =>
+            sub.items.some((it) => it.title.trim().toLowerCase() === s.name.trim().toLowerCase())
+          ) ||
+          services[0];
+
+        const durationMinutes = Math.max(5, Number(matchedService?.durationMinutes || 45));
+        const servicePrice =
+          matchedService?.price !== undefined
+            ? Number(matchedService.price)
+            : centimesToDzd(sub.computedTotalCentimes || 0);
+
+        const rawPrefDate =
+          typeof subPayload.preferredDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(subPayload.preferredDate)
+            ? subPayload.preferredDate.slice(0, 10)
+            : typeof subPayload.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(subPayload.date)
+            ? subPayload.date.slice(0, 10)
+            : new Date().toISOString().slice(0, 10);
+
+        const rawTimeStr =
+          typeof subPayload.preferredTime === 'string' && /^\d{1,2}:\d{2}/.test(subPayload.preferredTime)
+            ? subPayload.preferredTime
+            : typeof subPayload.time === 'string' && /^\d{1,2}:\d{2}/.test(subPayload.time)
+            ? subPayload.time
+            : '10:00';
+        const [hh, mm] = rawTimeStr.slice(0, 5).split(':');
+        const preferredStartTime = `${String(Number(hh || 10)).padStart(2, '0')}:${String(Number(mm || 0)).padStart(2, '0')}`;
+
+        // 1. Resolve or create a real client record in salon_clients (never synthetic web_client_*)
+        const subPhoneDigits = (sub.customerPhone || '').replace(/\D/g, '');
+        const subEmailLower = (sub.customerEmail || '').trim().toLowerCase();
+        const subNameLower = (sub.customerName || '').trim().toLowerCase();
+        const existingClient = members.find((m) => {
+          const mDigits = (m.phoneNumber || '').replace(/\D/g, '');
+          if (subPhoneDigits.length >= 6 && mDigits && (mDigits === subPhoneDigits || mDigits.endsWith(subPhoneDigits.slice(-8)))) {
+            return true;
+          }
+          if (subEmailLower && m.email && m.email.trim().toLowerCase() === subEmailLower) {
+            return true;
+          }
+          return Boolean(subNameLower && m.fullName.trim().toLowerCase() === subNameLower);
         });
+
+        const resolvedClient =
+          existingClient ||
+          addMember({
+            fullName: sub.customerName.trim() || L('Website Client', 'Client Site Web', 'عميل الموقع'),
+            email:
+              sub.customerEmail ||
+              `${(sub.customerName || 'client').toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'client'}@web.dz`,
+            phoneNumber: sub.customerPhone || '',
+            status: 'Active',
+            startDate: rawPrefDate,
+            expirationDate: new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10),
+            remainingSessions: 99,
+            gender: 'Female',
+            source: 'Website',
+            membershipPlanName: 'Online Booking',
+            clientType: 'regular',
+            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+          });
+
+        // 2. Pick a real active stylist & conflict-free slot respecting stylistSchedules + existing appointments
+        const preferredStaffId =
+          typeof subPayload.staffId === 'string'
+            ? subPayload.staffId
+            : typeof subPayload.practitionerId === 'string'
+            ? subPayload.practitionerId
+            : undefined;
+        const activeStylists = staffList.filter((s) => s.isActive);
+        const orderedStylists =
+          activeStylists.length > 0
+            ? [
+                ...activeStylists.filter((s) => s.id === preferredStaffId),
+                ...activeStylists.filter((s) => s.id !== preferredStaffId),
+              ]
+            : [{ id: currentUser.id, fullName: currentUser.fullName }];
+
+        const slotInterval = Math.max(15, Number(businessConfig?.categorySettings?.slotIntervalMinutes ?? 30));
+        const closingTime = businessConfig?.categorySettings?.salonClosingTime || '20:00';
+        const closingMins = Math.max(10 * 60, timeStringToMinutes(closingTime));
+        const candidateTimes: string[] = [preferredStartTime];
+        for (let m = 9 * 60; m <= closingMins - durationMinutes; m += slotInterval) {
+          const slot = minutesToTimeString(m);
+          if (!candidateTimes.includes(slot)) candidateTimes.push(slot);
+        }
+
+        const nextDayObj = new Date(`${rawPrefDate}T00:00:00Z`);
+        nextDayObj.setUTCDate(nextDayObj.getUTCDate() + 1);
+        const nextDate = nextDayObj.toISOString().slice(0, 10);
+        const candidateDates = [rawPrefDate, nextDate];
+
+        let chosenStylist = orderedStylists[0];
+        let chosenDate = rawPrefDate;
+        let chosenStartTime = preferredStartTime;
+        let foundCleanSlot = false;
+
+        outerSearch: for (const d of candidateDates) {
+          for (const tSlot of candidateTimes) {
+            for (const st of orderedStylists) {
+              const sched = stylistSchedules.find((sc) => sc.staffId === st.id) || null;
+              const avail = evaluateStylistAvailability({
+                schedule: sched,
+                appointments,
+                staffId: st.id,
+                date: d,
+                startTime: tSlot,
+                durationMinutes,
+                defaultClosingTime: closingTime,
+              });
+              if (avail.available) {
+                chosenStylist = st;
+                chosenDate = d;
+                chosenStartTime = tSlot;
+                foundCleanSlot = true;
+                break outerSearch;
+              }
+            }
+          }
+        }
+
+        if (!foundCleanSlot) {
+          outerOverlapFallback: for (const d of candidateDates) {
+            for (const tSlot of candidateTimes) {
+              for (const st of orderedStylists) {
+                const sched = stylistSchedules.find((sc) => sc.staffId === st.id) || null;
+                const avail = evaluateStylistAvailability({
+                  schedule: sched,
+                  appointments,
+                  staffId: st.id,
+                  date: d,
+                  startTime: tSlot,
+                  durationMinutes,
+                  defaultClosingTime: closingTime,
+                });
+                if (!avail.issues.includes('APPOINTMENT_OVERLAP')) {
+                  chosenStylist = st;
+                  chosenDate = d;
+                  chosenStartTime = tSlot;
+                  break outerOverlapFallback;
+                }
+              }
+            }
+          }
+        }
+
+        const computedEnd = computeAppointmentEndTime(chosenStartTime, durationMinutes);
+        const createdApt = createAppointment(
+          {
+            clientId: resolvedClient.id,
+            clientName: resolvedClient.fullName,
+            clientPhone: resolvedClient.phoneNumber || sub.customerPhone,
+            staffId: chosenStylist.id,
+            staffName: chosenStylist.fullName,
+            serviceId: matchedService?.id || sub.items[0]?.sourceId || 'srv_custom',
+            serviceName:
+              matchedService?.name ||
+              sub.items[0]?.title ||
+              L('Salon Service', 'Prestation Salon', 'خدمة صالون'),
+            date: chosenDate,
+            startTime: chosenStartTime,
+            endTime: computedEnd.endTime,
+            durationMinutes,
+            price: servicePrice,
+            status: 'Booked',
+            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+            bookingChannel: 'online',
+            source: 'website',
+            siteSubmissionId: sub.id,
+          },
+          { allowOverlap: !foundCleanSlot }
+        );
+        createdRef = createdApt.id;
       } else if (category === 'education_cohort') {
         const matchedCourse =
           eduCourses.find((c) => sub.items.some((it) => it.sourceId === c.id)) || eduCourses[0];
@@ -1018,6 +1189,12 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       products,
       plans,
       services,
+      staffList,
+      members,
+      appointments,
+      stylistSchedules,
+      businessConfig?.categorySettings?.slotIntervalMinutes,
+      businessConfig?.categorySettings?.salonClosingTime,
       eduCourses,
       currentBusiness.accountId,
       currentBusiness.id,
@@ -1032,6 +1209,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       emitBusinessRewardEvent,
       processSale,
       createAppointment,
+      addMember,
       addLead,
       addEduAdmissionLead,
       addPmTalent,

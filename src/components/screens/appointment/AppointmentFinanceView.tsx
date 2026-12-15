@@ -468,7 +468,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         subline: `${payout.periodStart} → ${payout.periodEnd}`,
         categoryLabel: `${payout.commissionRate}% + ${payout.retailCommissionRate ?? 10}%`,
         statusLabel: localizeStatus(payout.status, language),
-        statusVariant: isPaid ? 'active' : isVoided ? 'danger' : 'warning',
+        statusVariant: isPaid ? 'active' : isVoided ? 'blocked' : 'warning',
         metricPrimary: formatMoney(payout.totalPayout, businessCurrency),
         metricSecondary: `${payout.totalServicesCount} soins${payout.retailSalesCount ? ` · ${payout.retailSalesCount} vente(s)` : ''}`,
         detailCol1: {
