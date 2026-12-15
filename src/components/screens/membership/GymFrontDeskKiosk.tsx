@@ -57,6 +57,7 @@ import {
   selectCurrentBusinessConfigFromState,
   selectCurrentProductsFromState,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { ShoppingBag } from 'lucide-react';
 import {
   ScreenHeaderBar,
@@ -122,7 +123,20 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   );
   const defaultDayPassDzd = Math.max(
     1,
-    currentBusinessConfig?.categorySettings?.defaultDayPassDzd ?? 800
+    currentBusinessConfig?.categorySettings?.defaultDayPassDzd ?? 1000
+  );
+  const defaultTimbreEnabled = Boolean(currentBusinessConfig?.applyTimbreFiscal ?? true);
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'membership_session',
+        activeMembershipRole || 'owner',
+        currentBusinessConfig
+      ),
+    [activeMembershipRole, currentBusinessConfig]
+  );
+  const canUseCameraOrNfc = Boolean(
+    capabilities.channels.cameraQr || capabilities.channels.webNfc
   );
   const currency = currentBusinessConfig?.currency || 'DZD';
   const dayPassPresetAmounts = useMemo(() => {
@@ -218,7 +232,10 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const [walkInAmount, setWalkInAmount] = useState(() => String(defaultDayPassDzd));
   const [walkInFormError, setWalkInFormError] = useState<string | null>(null);
   const [walkInPaymentMethod, setWalkInPaymentMethod] = useState('cash');
-  const [applyTimbreFiscal, setApplyTimbreFiscal] = useState(true);
+  const [applyTimbreFiscal, setApplyTimbreFiscal] = useState<boolean>(defaultTimbreEnabled);
+  const prevDefaultDayPassRef = useRef(defaultDayPassDzd);
+  const prevDefaultTimbreRef = useRef(defaultTimbreEnabled);
+  const wasWalkInOpenRef = useRef(false);
   const [lastPrintedTicket, setLastPrintedTicket] = useState<any>(null);
   const [inspectedLogId, setInspectedLogId] = useState<string | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -240,10 +257,19 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
   useEffect(() => {
-    if (isWalkInModalOpen) {
+    const justOpened = isWalkInModalOpen && !wasWalkInOpenRef.current;
+    wasWalkInOpenRef.current = isWalkInModalOpen;
+    if (prevDefaultDayPassRef.current !== defaultDayPassDzd) {
+      prevDefaultDayPassRef.current = defaultDayPassDzd;
+      setWalkInAmount(String(defaultDayPassDzd));
+    } else if (justOpened) {
       setWalkInAmount((prev) => (prev.trim() ? prev : String(defaultDayPassDzd)));
     }
-  }, [isWalkInModalOpen, defaultDayPassDzd]);
+    if (prevDefaultTimbreRef.current !== defaultTimbreEnabled || justOpened) {
+      prevDefaultTimbreRef.current = defaultTimbreEnabled;
+      setApplyTimbreFiscal(defaultTimbreEnabled);
+    }
+  }, [isWalkInModalOpen, defaultDayPassDzd, defaultTimbreEnabled]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -593,6 +619,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         setWalkInName('');
         setWalkInPhone('');
         setWalkInAmount(String(defaultDayPassDzd));
+        setApplyTimbreFiscal(defaultTimbreEnabled);
         setWalkInFormError(null);
         playChime('success');
       } finally {
@@ -931,18 +958,20 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 />
                 {!isReadOnlyAuditor && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setIsScannerModalOpen(true)}
-                      data-no-liquid="true"
-                      data-sq="ctl"
-                      data-sq-border="solid"
-                      className="shrink-0 h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center gap-1.5"
-                      title={isRtl ? 'مسح بالكاميرا / NFC' : 'Scanner Caméra / NFC'}
-                      aria-label="Open front desk camera and NFC scanner"
-                    >
-                      <QrCode size={16} strokeWidth={2} aria-hidden="true" />
-                    </button>
+                    {canUseCameraOrNfc && (
+                      <button
+                        type="button"
+                        onClick={() => setIsScannerModalOpen(true)}
+                        data-no-liquid="true"
+                        data-sq="ctl"
+                        data-sq-border="solid"
+                        className="shrink-0 h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center gap-1.5"
+                        title={isRtl ? 'مسح بالكاميرا / NFC' : 'Scanner Caméra / NFC'}
+                        aria-label="Open front desk camera and NFC scanner"
+                      >
+                        <QrCode size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
                     <button
                       type="submit"
                       data-no-liquid="true"
@@ -1524,7 +1553,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         isOpen={Boolean(lastPrintedTicket)}
         onClose={() => setLastPrintedTicket(null)}
         language={language as 'fr' | 'en' | 'ar'}
-        format="80mm"
+        format={capabilities.allows80mmThermal ? '80mm' : 'a4'}
         docTypeKey="pos_receipt"
         title={isRtl ? 'تذكرة الحصة جاهزة' : language === 'en' ? 'Day Pass Receipt' : 'Pass Séance Validé'}
         subtitle={retainedLastPrintedTicket?.ticketNumber || ''}
@@ -1722,7 +1751,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         </div>
       </KineticModalShell>
 
-      {isScannerModalOpen && (
+      {isScannerModalOpen && canUseCameraOrNfc && (
         <UniversalCameraScannerModal
           isOpen={isScannerModalOpen}
           onClose={() => setIsScannerModalOpen(false)}

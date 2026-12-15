@@ -124,7 +124,8 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
         if (p.verifyUrl || p.qrValue) {
           lines.push(`Verify: ${p.verifyUrl || buildVerificationUrl(p.qrValue!)}`);
         }
-        if (p.footerNote) lines.push(p.footerNote);
+        const resolvedFooter = p.footerNote || resolvedTemplate.footerNote || currentBusinessConfig?.invoiceFooter;
+        if (resolvedFooter) lines.push(resolvedFooter);
         return lines.join('\n');
       })
       .join('\n\n====================\n\n');
@@ -153,7 +154,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
     qrValue: primaryQr || `https://atrium.local/?verify=${encodeURIComponent(primaryPage?.id || title)}`,
     barcodeValue: primaryPage?.barcodeValue || primaryPage?.id || 'ATRIUM-DOC',
     barcodeFormat: primaryPage?.barcodeFormat || 'auto',
-    footerText: primaryPage?.footerNote || title,
+    footerText: primaryPage?.footerNote || resolvedTemplate.footerNote || currentBusinessConfig?.invoiceFooter || title,
   });
 
   const handleExportPng = async () => {
@@ -376,9 +377,9 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                       </div>
                     )}
 
-                    {(page.footerNote || resolvedTemplate.footerNote) && (
+                    {(page.footerNote || resolvedTemplate.footerNote || currentBusinessConfig?.invoiceFooter) && (
                       <p className="text-[11px] text-[#6F6861] pt-2 border-t border-black/10">
-                        {page.footerNote || resolvedTemplate.footerNote}
+                        {page.footerNote || resolvedTemplate.footerNote || currentBusinessConfig?.invoiceFooter}
                       </p>
                     )}
                   </article>

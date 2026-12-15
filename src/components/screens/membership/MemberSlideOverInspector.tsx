@@ -42,6 +42,7 @@ import {
 } from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { t } from '../../../utils/i18n';
 import {
@@ -140,8 +141,25 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       plans: selectCurrentPlansFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       businessConfig: selectCurrentBusinessConfigFromState(s),
+      activeMembershipRole: s.activeMembershipRole,
     }),
     shallowEqualObjects
+  );
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'membership_session',
+        branchState.activeMembershipRole || 'owner',
+        branchState.businessConfig
+      ),
+    [branchState.activeMembershipRole, branchState.businessConfig]
+  );
+  const canShowQrPass = Boolean(
+    capabilities.channels.clientCardCr80 || capabilities.channels.cameraQr
+  );
+  const passExpiryWarningDays = Math.max(
+    1,
+    branchState.businessConfig?.categorySettings?.passExpiryWarningDays ?? 5
   );
   const taxContext = useTaxRegimeContext();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
@@ -934,20 +952,22 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         </>
                       )}
 
-                      <button
-                        type="button"
-                        data-no-liquid="true"
-                        data-sq="card"
-                        data-sq-border="none"
-                        data-testid="member-qr-pass-trigger"
-                        onClick={() => setQrPassModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
-                      >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <QrCode size={16} strokeWidth={2} aria-hidden="true" />
-                        </span>
-                        <span>{L('QR Pass', 'Badge QR', 'بطاقة QR')}</span>
-                      </button>
+                      {canShowQrPass && (
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="card"
+                          data-sq-border="none"
+                          data-testid="member-qr-pass-trigger"
+                          onClick={() => setQrPassModalOpen(true)}
+                          className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        >
+                          <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
+                            <QrCode size={16} strokeWidth={2} aria-hidden="true" />
+                          </span>
+                          <span>{L('QR Pass', 'Badge QR', 'بطاقة QR')}</span>
+                        </button>
+                      )}
                     </div>
                   </section>
 
@@ -969,7 +989,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                             color:
                               daysRemaining < 0
                                 ? 'var(--atr-danger)'
-                                : daysRemaining < 14
+                                : daysRemaining < passExpiryWarningDays
                                 ? 'var(--brand-text)'
                                 : 'var(--ok-fg)',
                           }}
@@ -1178,16 +1198,18 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     </div>
                     <div className="h-2.5" />
                     <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        type="button"
-                        tone="soft"
-                        size={40}
-                        className="w-full"
-                        onClick={() => setQrPassModalOpen(true)}
-                      >
-                        <QrCode size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
-                        {L('Show QR Pass', 'Badge QR', 'بطاقة QR')}
-                      </Button>
+                      {canShowQrPass && (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size={40}
+                          className="w-full"
+                          onClick={() => setQrPassModalOpen(true)}
+                        >
+                          <QrCode size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
+                          {L('Show QR Pass', 'Badge QR', 'بطاقة QR')}
+                        </Button>
+                      )}
                       {!isReadOnlyAuditor && (
                         <Button
                           type="button"

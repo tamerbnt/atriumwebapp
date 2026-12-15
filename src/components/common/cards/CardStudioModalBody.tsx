@@ -71,6 +71,7 @@ import {
   type ParsedNdefRecord,
 } from '../../../services/scanBus';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   selectCurrentCardBrandingFromState,
   selectCurrentClientCardEventsFromState,
@@ -79,6 +80,7 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import type { CrmCredential, CrmCredentialType } from '../../../types/index';
 import type { ClientSmartPassSubject } from '../autoid/ClientSmartPassModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -122,15 +124,37 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
   showToast,
   onClose,
 }) => {
-  const { currentBusiness, branding, clientCards, clientCardEvents } = useAtriumSelector(
+  const { currentBusiness, currentBusinessConfig, activeMembershipRole, branding, clientCards, clientCardEvents } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      activeMembershipRole: s.activeMembershipRole,
       branding: selectCurrentCardBrandingFromState(s),
       clientCards: selectCurrentClientCardsFromState(s),
       clientCardEvents: selectCurrentClientCardEventsFromState(s),
     }),
     shallowEqualObjects
   );
+  const studioCapabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        subject.vertical || currentBusiness?.category || 'membership_session',
+        activeMembershipRole || 'owner',
+        currentBusinessConfig
+      ),
+    [subject.vertical, currentBusiness?.category, activeMembershipRole, currentBusinessConfig]
+  );
+  const allowedBatchFormats = useMemo<Array<'cr80' | 'thermal80' | 'a4_8up'>>(() => {
+    const out: Array<'cr80' | 'thermal80' | 'a4_8up'> = [];
+    if (studioCapabilities.channels.clientCardCr80) out.push('cr80');
+    if (studioCapabilities.channels.thermal80mm) out.push('thermal80');
+    if (studioCapabilities.channels.a4Doc) out.push('a4_8up');
+    return out.length > 0 ? out : ['a4_8up'];
+  }, [
+    studioCapabilities.channels.clientCardCr80,
+    studioCapabilities.channels.thermal80mm,
+    studioCapabilities.channels.a4Doc,
+  ]);
 
   const {
     issueClientCard,
@@ -247,9 +271,23 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
 
   useEffect(() => {
     if (subjects && subjects.length > 1) {
-      setPrintLayout('a4_8up');
+      setPrintLayout(
+        allowedBatchFormats.includes('a4_8up') ? 'a4_8up' : allowedBatchFormats[0]
+      );
     }
-  }, [subjects]);
+  }, [subjects, allowedBatchFormats]);
+
+  useEffect(() => {
+    if (activeTab === 'hardware' && !studioCapabilities.channels.webNfc) {
+      setActiveTab('studio');
+    }
+  }, [activeTab, studioCapabilities.channels.webNfc]);
+
+  useEffect(() => {
+    if (isBatchMode && !allowedBatchFormats.includes(printLayout)) {
+      setPrintLayout(allowedBatchFormats[0]);
+    }
+  }, [isBatchMode, allowedBatchFormats, printLayout]);
 
   const activeTemplate = useMemo(() => getCardTemplateByKey(templateKey), [templateKey]);
   const contrastEval = useMemo(
@@ -847,10 +885,12 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               <div className="flex items-center gap-1.5">
                 {(
                   [
-                    { id: 'studio', label: L('Design & Issue', 'Édition & Émission', 'التصميم والإصدار') },
-                    { id: 'templates', label: L('80 Templates', '80 Modèles', '80 قالباً') },
-                    { id: 'hardware', label: 'NFC' },
-                  ] as const
+                    { id: 'studio' as const, label: L('Design & Issue', 'Édition & Émission', 'التصميم والإصدار') },
+                    { id: 'templates' as const, label: L('80 Templates', '80 Modèles', '80 قالباً') },
+                    ...(studioCapabilities.channels.webNfc
+                      ? [{ id: 'hardware' as const, label: 'NFC' }]
+                      : []),
+                  ]
                 ).map((t) => (
                   <Button
                     key={t.id}
@@ -867,7 +907,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               </div>
             ) : (
               <div className="flex items-center gap-1.5">
-                {(['cr80', 'thermal80', 'a4_8up'] as const).map((fmt) => (
+                {allowedBatchFormats.map((fmt) => (
                   <Button
                     key={fmt}
                     type="button"

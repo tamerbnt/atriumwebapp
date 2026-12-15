@@ -1015,7 +1015,7 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     expectHasSetupPodOrCompleteBanner(gymOwner);
 
     storeActions.setActiveMembershipRole('staff');
-    expect(readStoreSnapshot().activeScreen).toBe('members');
+    expect(readStoreSnapshot().activeScreen).toBe('kiosk');
     const gymStaff = renderToStaticMarkup(<MembershipHomeView />);
     expect(gymStaff).toContain('home-membership-staff');
     expectHas4RowCoreBento(gymStaff);

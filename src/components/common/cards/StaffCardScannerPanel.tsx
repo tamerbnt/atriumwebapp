@@ -27,6 +27,7 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 
 export interface StaffCardScanResultPayload {
   ok: boolean;
@@ -89,6 +90,7 @@ export const StaffCardScannerPanel: React.FC<StaffCardScannerPanelProps> = ({
     members,
     crmParties,
     clientCards,
+    activeMembershipRole,
   } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -98,8 +100,21 @@ export const StaffCardScannerPanel: React.FC<StaffCardScannerPanelProps> = ({
       members: selectCurrentMembersFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
       clientCards: selectCurrentClientCardsFromState(s),
+      activeMembershipRole: s.activeMembershipRole,
     }),
     shallowEqualObjects
+  );
+  const scanCapabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        currentBusiness?.category || 'membership_session',
+        activeMembershipRole || 'owner',
+        businessConfig
+      ),
+    [currentBusiness?.category, activeMembershipRole, businessConfig]
+  );
+  const canUseCameraOrNfc = Boolean(
+    scanCapabilities.channels.cameraQr || scanCapabilities.channels.webNfc
   );
 
   const {
@@ -511,16 +526,18 @@ export const StaffCardScannerPanel: React.FC<StaffCardScannerPanelProps> = ({
             </p>
           </div>
         </div>
-        <AtriumButton
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="min-h-[44px]"
-          onClick={() => setIsCameraModalOpen(true)}
-          icon={<QrCode size={16} aria-hidden="true" />}
-        >
-          {L('Camera / NFC', 'Caméra / NFC', 'الكاميرا / NFC')}
-        </AtriumButton>
+        {canUseCameraOrNfc && (
+          <AtriumButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="min-h-[44px]"
+            onClick={() => setIsCameraModalOpen(true)}
+            icon={<QrCode size={16} aria-hidden="true" />}
+          >
+            {L('Camera / NFC', 'Caméra / NFC', 'الكاميرا / NFC')}
+          </AtriumButton>
+        )}
       </div>
 
       <div aria-live="polite" className="sr-only">

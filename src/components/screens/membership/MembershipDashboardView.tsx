@@ -114,8 +114,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
     }),
     shallowEqualObjects
   );
-  const passExpiryWarningDays = Math.max(1, currentBusinessConfig?.categorySettings?.passExpiryWarningDays ?? 14);
-  const studioCapacity = Math.max(1, currentBusinessConfig?.categorySettings?.studioCapacity ?? 40);
+  const passExpiryWarningDays = Math.max(1, currentBusinessConfig?.categorySettings?.passExpiryWarningDays ?? 5);
+  const studioCapacity = Math.max(1, currentBusinessConfig?.categorySettings?.studioCapacity ?? 45);
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',

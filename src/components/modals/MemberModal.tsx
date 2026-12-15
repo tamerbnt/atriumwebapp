@@ -5,6 +5,7 @@ import {
   useAtriumSelector,
   selectCurrentPlansFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentCrmPartiesFromState,
   selectTerminologyFromState,
   addMemberAction,
@@ -47,6 +48,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
 }) => {
   const plans = useAtriumSelector(selectCurrentPlansFromState);
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
   const crmParties = useAtriumSelector(selectCurrentCrmPartiesFromState);
   const terminology = useAtriumSelector(selectTerminologyFromState);
   const { ensurePartyForEntity, upsertCrmParty } = useAtriumActions();
@@ -54,6 +56,21 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const updateMember = updateMemberAction;
   const language = useAtriumSelector((s) => s.language);
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const hiddenFieldSet = useMemo(
+    () => new Set(currentBusinessConfig?.activeFieldSets?.hiddenFields || []),
+    [currentBusinessConfig?.activeFieldSets?.hiddenFields]
+  );
+  const isFieldHidden = useCallback(
+    (fieldKey: string) => hiddenFieldSet.has(fieldKey),
+    [hiddenFieldSet]
+  );
+  const allSecondaryFieldsHidden =
+    isFieldHidden('dateOfBirth') &&
+    isFieldHidden('gender') &&
+    isFieldHidden('cardId') &&
+    isFieldHidden('source') &&
+    isFieldHidden('emergencyContact') &&
+    isFieldHidden('notes');
 
   const getDefaultCardId = () => `NFC-${Math.floor(100000 + Math.random() * 900000)}`;
   const getTodayIso = () => new Date().toISOString().split('T')[0];
@@ -271,7 +288,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
     }
 
     const emailRegex = /^\S+@\S+\.\S+$/;
-    if (email.trim() && !emailRegex.test(email.trim())) {
+    if (!isFieldHidden('email') && email.trim() && !emailRegex.test(email.trim())) {
       newErrors.email =
         language === 'ar'
           ? 'يرجى إدخال بريد إلكتروني صحيح.'
@@ -527,25 +544,27 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   {phoneNumber.trim().length > 0 && <WhatsAppReadyBadge phone={phoneNumber} language={language} />}
                 </div>
 
-                <LabelInput
-                  inputRef={emailInputRef}
-                  id="member-email"
-                  name="email"
-                  type="email"
-                  field="Email"
-                  label={t('modal_email', language)}
-                  value={email}
-                  error={errors.email}
-                  errorId="email-error"
-                  onChange={(val) => {
-                    formDirtyRef.current = true;
-                    setEmail(val);
-                    if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-                  }}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
+                {!isFieldHidden('email') && (
+                  <LabelInput
+                    inputRef={emailInputRef}
+                    id="member-email"
+                    name="email"
+                    type="email"
+                    field="Email"
+                    label={t('modal_email', language)}
+                    value={email}
+                    error={errors.email}
+                    errorId="email-error"
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setEmail(val);
+                      if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                    }}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                )}
 
                 <label className="flex items-center gap-2.5 min-h-[40px] self-end px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
                   <input
@@ -770,6 +789,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
             </div>
 
             {/* Section 3: Collapsible Demographics, NFC Badge, Emergency & Notes */}
+            {!allSecondaryFieldsHidden && (
             <div className="flex flex-col gap-[var(--s4)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
               <button
                 type="button"
@@ -796,9 +816,9 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                       <span className="t-cap text-[var(--text-2)] truncate tabular-nums">
                         {formatDisclosureSummary(
                           [
-                            { label: 'NFC', value: cardId || undefined },
-                            { label: t('member_field_acquisition', language), value: source !== 'Walk-in' ? source : undefined },
-                            { label: t('member_section_emergency', language), value: emergencyName || undefined },
+                            { label: 'NFC', value: !isFieldHidden('cardId') ? (cardId || undefined) : undefined },
+                            { label: t('member_field_acquisition', language), value: !isFieldHidden('source') && source !== 'Walk-in' ? source : undefined },
+                            { label: t('member_section_emergency', language), value: !isFieldHidden('emergencyContact') ? (emergencyName || undefined) : undefined },
                           ],
                           language === 'ar'
                             ? 'الميلاد، الشارة وملاحظات الطوارئ'
@@ -819,7 +839,9 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
 
               {showSecondaryDetails && (
                 <div className="flex flex-col gap-[var(--s4)] animate-in fade-in duration-150">
+                  {(!isFieldHidden('dateOfBirth') || !isFieldHidden('gender')) && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)] items-end">
+                    {!isFieldHidden('dateOfBirth') && (
                     <LabelInput
                       field="BirthDate"
                       label={t('member_field_birth_date', language)}
@@ -833,7 +855,9 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                       height={40}
                       corner={12}
                     />
-                    <div className="sm:col-span-2 flex flex-col gap-[var(--s1)]">
+                    )}
+                    {!isFieldHidden('gender') && (
+                    <div className={`${isFieldHidden('dateOfBirth') ? 'sm:col-span-3' : 'sm:col-span-2'} flex flex-col gap-[var(--s1)]`}>
                       <label className="t-small font-medium text-[var(--text-2)]">
                         {t('member_field_gender', language)}
                       </label>
@@ -849,9 +873,13 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                         aria-label={t('member_field_gender', language)}
                       />
                     </div>
+                    )}
                   </div>
+                  )}
 
+                  {(!isFieldHidden('cardId') || !isFieldHidden('source')) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
+                    {!isFieldHidden('cardId') && (
                     <LabelInput
                       field="CardId"
                       label={t('member_field_rfid_card', language)}
@@ -865,6 +893,8 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                       height={40}
                       corner={12}
                     />
+                    )}
+                    {!isFieldHidden('source') && (
                     <LabelSelect
                       field="AcquisitionChannel"
                       label={t('member_field_acquisition', language)}
@@ -878,8 +908,11 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                       height={40}
                       corner={12}
                     />
+                    )}
                   </div>
+                  )}
 
+                  {!isFieldHidden('emergencyContact') && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)] pt-[var(--s3)] border-t border-[var(--atr-divider)]">
                     <LabelInput
                       field="EmergencyContact"
@@ -910,7 +943,9 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                       corner={12}
                     />
                   </div>
+                  )}
 
+                  {!isFieldHidden('notes') && (
                   <LabelTextarea
                     field="Notes"
                     label={t('member_field_private_notes', language)}
@@ -928,9 +963,11 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                         : 'Notes médicales, objectifs ou restrictions...'
                     }
                   />
+                  )}
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* Pinned Footer Actions */}

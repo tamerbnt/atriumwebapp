@@ -48,6 +48,7 @@ import { calculateDaysRemaining, formatMoney, localizeStatus } from '../../../ut
 import { centimesToDzd } from '../../../utils/money';
 import { collectAutoRenewalCandidates } from '../../../utils/membershipDepth';
 import { selectCurrentBusinessConfigFromState } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { MemberSlideOverInspector } from './MemberSlideOverInspector';
 import { MemberFreezeModal } from './MemberLifecycleModals';
@@ -151,7 +152,7 @@ interface PreparedMemberEntry {
 }
 
 export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, onEditMember }) => {
-  const { members, plans, branches, currentBranch, currentBusiness, currentBusinessConfig, crmCredentials, memberCheckIns, memberFreezeLogs, terminology } = useAtriumSelector(
+  const { members, plans, branches, currentBranch, currentBusiness, currentBusinessConfig, crmCredentials, memberCheckIns, memberFreezeLogs, terminology, activeMembershipRole } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
       plans: selectCurrentPlansFromState(s),
@@ -163,13 +164,26 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       memberCheckIns: selectCurrentMemberCheckInsFromState(s),
       memberFreezeLogs: selectCurrentMemberFreezeLogsFromState(s),
       terminology: selectTerminologyFromState(s),
+      activeMembershipRole: s.activeMembershipRole,
     }),
     shallowEqualObjects
   );
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'membership_session',
+        activeMembershipRole || 'owner',
+        currentBusinessConfig
+      ),
+    [activeMembershipRole, currentBusinessConfig]
+  );
+  const canIssueSmartPass = Boolean(
+    capabilities.channels.clientCardCr80 || capabilities.channels.cameraQr
+  );
   const expiryWarningDays = Math.max(
     1,
-    currentBusinessConfig?.categorySettings?.passExpiryWarningDays ?? 14
+    currentBusinessConfig?.categorySettings?.passExpiryWarningDays ?? 5
   );
   const currency = currentBusinessConfig?.currency || 'DZD';
 
@@ -1166,22 +1180,27 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const getFanActions = useCallback(
     (m: Member): KineticRowFanAction[] => {
       if (isReadOnlyAuditor) {
-        return [
-          {
-            id: 'smart_pass',
-            label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
-            icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
-            onClick: () => setSmartPassMember(m),
-          },
-        ];
+        return canIssueSmartPass
+          ? [
+              {
+                id: 'smart_pass',
+                label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
+                icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => setSmartPassMember(m),
+              },
+            ]
+          : [];
       }
-      return [
-        {
+      const actions: KineticRowFanAction[] = [];
+      if (canIssueSmartPass) {
+        actions.push({
           id: 'smart_pass',
           label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
           icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setSmartPassMember(m),
-        },
+        });
+      }
+      actions.push(
         {
           id: 'edit',
           label: `Modifier ${m.fullName}`,
@@ -1200,46 +1219,54 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
           isDanger: true,
           onClick: () => handleDeleteRow(m.id),
-        },
-      ];
+        }
+      );
+      return actions;
     },
-    [isReadOnlyAuditor, handleEditRow, handleMessageRow, handleDeleteRow, language]
+    [isReadOnlyAuditor, canIssueSmartPass, handleEditRow, handleMessageRow, handleDeleteRow, language]
   );
 
   const getDetailActions = useCallback(
     (m: Member): KineticDetailAction[] => {
       if (isReadOnlyAuditor) {
-        return [
+        const readOnlyActions: KineticDetailAction[] = [
           {
             id: 'details',
             label: language === 'ar' ? 'فتح الملف' : language === 'en' ? 'Open Profile' : 'Ouvrir fiche',
             icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () => handleOpenRowDetails(m.id),
           },
-          {
+        ];
+        if (canIssueSmartPass) {
+          readOnlyActions.push({
             id: 'smart_pass',
             label: 'Smart Pass QR/NFC',
             icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
             onClick: () => setSmartPassMember(m),
-          },
-        ];
+          });
+        }
+        return readOnlyActions;
       }
       const isBlocked =
         m.status === 'Suspended' || m.status === 'Banned' || Boolean((m as any).isBlocked);
       const isFrozen = m.status === 'Frozen';
-      return [
+      const detailActions: KineticDetailAction[] = [
         {
           id: 'details',
           label: 'Ouvrir fiche',
           icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => handleOpenRowDetails(m.id),
         },
-        {
+      ];
+      if (canIssueSmartPass) {
+        detailActions.push({
           id: 'smart_pass',
           label: 'Smart Pass QR/NFC',
           icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setSmartPassMember(m),
-        },
+        });
+      }
+      detailActions.push(
         {
           id: 'edit',
           label: 'Modifier',
@@ -1276,11 +1303,13 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           label: 'Supprimer',
           icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
           onClick: () => handleDeleteRow(m.id),
-        },
-      ];
+        }
+      );
+      return detailActions;
     },
     [
       isReadOnlyAuditor,
+      canIssueSmartPass,
       language,
       handleOpenRowDetails,
       handleEditRow,
@@ -1455,29 +1484,31 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     }
   }, []);
 
-  const bulkActions = useMemo<KineticBulkAction[]>(
-    () => [
+  const bulkActions = useMemo<KineticBulkAction[]>(() => {
+    const actions: KineticBulkAction[] = [
       {
         id: 'renew',
         label: language === 'ar' ? 'تجديد' : language === 'fr' ? 'Renouveler' : 'Renew',
         icon: <RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: handleBulkRenew,
       },
-      {
+    ];
+    if (capabilities.supportsClientCardStudio) {
+      actions.push({
         id: 'badges',
         label: language === 'ar' ? 'بطاقات CR80' : language === 'fr' ? 'Badges CR80' : 'CR80 Badges',
         icon: <QrCode size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: handleBulkBadges,
-      },
-      {
-        id: 'archive',
-        label: language === 'ar' ? 'أرشفة' : language === 'fr' ? 'Archiver' : 'Archive',
-        icon: <Lock size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: handleBulkArchive,
-      },
-    ],
-    [language, handleBulkRenew, handleBulkBadges, handleBulkArchive]
-  );
+      });
+    }
+    actions.push({
+      id: 'archive',
+      label: language === 'ar' ? 'أرشفة' : language === 'fr' ? 'Archiver' : 'Archive',
+      icon: <Lock size={20} strokeWidth={1.8} aria-hidden="true" />,
+      onClick: handleBulkArchive,
+    });
+    return actions;
+  }, [language, capabilities.supportsClientCardStudio, handleBulkRenew, handleBulkBadges, handleBulkArchive]);
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Plus,
   Clock,
@@ -68,6 +68,7 @@ import { MembershipCourtsPanel } from './MembershipCourtsPanel';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 
 export const MembershipSchedulerView: React.FC = React.memo(() => {
   const {
@@ -84,6 +85,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     networkMode,
     lastSyncedAt,
     currentBusinessConfig,
+    activeMembershipRole,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -99,9 +101,21 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      activeMembershipRole: s.activeMembershipRole,
     }),
     shallowEqualObjects
   );
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'membership_session',
+        activeMembershipRole || 'owner',
+        currentBusinessConfig
+      ),
+    [activeMembershipRole, currentBusinessConfig]
+  );
+  const showClasses = capabilities.isModuleEnabled('coach_schedule');
+  const showCourts = capabilities.isModuleEnabled('court_resource_booking');
   const studioCapacity = Math.max(
     1,
     currentBusinessConfig?.categorySettings?.studioCapacity ?? 45
@@ -130,7 +144,16 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     hasCachedData: allScheduleEvents.length > 0,
   });
 
-  const [schedulerSectionMode, setSchedulerSectionMode] = useState<'classes' | 'courts'>('classes');
+  const [schedulerSectionMode, setSchedulerSectionMode] = useState<'classes' | 'courts'>(() =>
+    !showClasses && showCourts ? 'courts' : 'classes'
+  );
+  useEffect(() => {
+    if (schedulerSectionMode === 'classes' && !showClasses && showCourts) {
+      setSchedulerSectionMode('courts');
+    } else if (schedulerSectionMode === 'courts' && !showCourts && showClasses) {
+      setSchedulerSectionMode('classes');
+    }
+  }, [schedulerSectionMode, showClasses, showCourts]);
   const sectionTransition = useTabTransition(schedulerSectionMode, { kind: 'bead' });
   const displaySectionMode = sectionTransition.settledTab;
   const [viewMode, setViewMode] = useState<'calendar' | 'list' | 'grid'>('calendar');
@@ -820,13 +843,31 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     </div>
   );
 
+  const sectionTabOptions = useMemo(() => {
+    const opts: Array<{ value: 'classes' | 'courts'; label: string; count?: number }> = [];
+    if (showClasses) {
+      opts.push({
+        value: 'classes',
+        label: isAr ? 'الحصص الجماعية' : isEn ? 'Classes & Schedule' : 'Cours & Séances',
+        count: allScheduleEvents.length,
+      });
+    }
+    if (showCourts) {
+      opts.push({
+        value: 'courts',
+        label: isAr ? 'الملاعب والمرافق' : isEn ? 'Courts & Resources' : 'Terrains & Espaces',
+      });
+    }
+    return opts;
+  }, [showClasses, showCourts, isAr, isEn, allScheduleEvents.length]);
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
         icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={terminology.scheduler}
         primaryAction={
-          isReadOnlyAuditor
+          isReadOnlyAuditor || !showClasses || displaySectionMode !== 'classes'
             ? undefined
             : {
                 label: t('schedule_new_session', language),
@@ -837,23 +878,15 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         }
       />
 
-      <BeadTabs
-        value={schedulerSectionMode}
-        onValueChange={(v) => setSchedulerSectionMode(v as 'classes' | 'courts')}
-        onTransitionSettle={sectionTransition.notifySettled}
-        aria-label={isAr ? 'أقسام الجدول' : isEn ? 'Schedule Sections' : 'Sections planning'}
-        options={[
-          {
-            value: 'classes',
-            label: isAr ? 'الحصص الجماعية' : isEn ? 'Classes & Schedule' : 'Cours & Séances',
-            count: allScheduleEvents.length,
-          },
-          {
-            value: 'courts',
-            label: isAr ? 'الملاعب والمرافق' : isEn ? 'Courts & Resources' : 'Terrains & Espaces',
-          },
-        ]}
-      />
+      {sectionTabOptions.length > 1 && (
+        <BeadTabs
+          value={schedulerSectionMode}
+          onValueChange={(v) => setSchedulerSectionMode(v as 'classes' | 'courts')}
+          onTransitionSettle={sectionTransition.notifySettled}
+          aria-label={isAr ? 'أقسام الجدول' : isEn ? 'Schedule Sections' : 'Sections planning'}
+          options={sectionTabOptions}
+        />
+      )}
 
       <TabTransitionPanel
         isSwitching={sectionTransition.isSwitching}

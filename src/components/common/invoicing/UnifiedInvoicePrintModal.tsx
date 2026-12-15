@@ -305,9 +305,9 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                     </div>
                   )}
                 </div>
-                {hdr?.footerNote && (
+                {(hdr?.footerNote || currentBusinessConfig?.invoiceFooter || resolvedTemplate.footerNote) && (
                   <div className="pt-2 border-t border-dashed border-black/30 text-center text-black/65">
-                    {hdr.footerNote}
+                    {hdr?.footerNote || currentBusinessConfig?.invoiceFooter || resolvedTemplate.footerNote}
                   </div>
                 )}
                 <div className="pt-2 border-t border-dashed border-black/30 flex flex-col items-center gap-2 bg-white">
@@ -552,9 +552,9 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   </div>
                 )}
 
-                {(resolvedTemplate.footerNote || hdr?.footerNote) && (
+                {(resolvedTemplate.footerNote || hdr?.footerNote || currentBusinessConfig?.invoiceFooter) && (
                   <p className="text-center text-black/60 pt-2 border-t border-black/10">
-                    {resolvedTemplate.footerNote || hdr?.footerNote}
+                    {resolvedTemplate.footerNote || hdr?.footerNote || currentBusinessConfig?.invoiceFooter}
                   </p>
                 )}
               </div>
