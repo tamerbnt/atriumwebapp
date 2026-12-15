@@ -104,6 +104,7 @@ import { AppointmentFinanceView } from '../../components/screens/appointment/App
 import { AppointmentHistoryView } from '../../components/screens/appointment/AppointmentHistoryView';
 import { SalonHammamPanel } from '../../components/screens/appointment/SalonHammamPanel';
 import { SalonPackagesConsentPanel } from '../../components/screens/appointment/SalonPackagesConsentPanel';
+import { SettingsBusinessFiscalTab } from '../../components/screens/settings/SettingsBusinessFiscalTab';
 import { canPerformPosActionBySubRole, classifyProductExpiry, computeSplitBillShares, parseScaleBarcodeOrPlu, snapshotPosOrderLine, summarizeCustomerCarnetBalance } from '../../utils/posDepth';
 import { PosRegisterView } from '../../components/screens/pos/PosRegisterView';
 import { PosInventoryView } from '../../components/screens/pos/PosInventoryView';
@@ -4745,6 +4746,307 @@ describe('Phase 3 Step 2 (7.2 appointment_service) — Deep Salon & Spa Integrat
       )
     ).toBe(true);
     expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'stylist' }, 'staff')).toBe(false);
+  });
+
+  it('renders real workstation/settings UI without hardcoded Post 1, enforces MemberBalance across salon channels, handles service+retail refunds, and syncs linked sales on void/refund/delete', () => {
+    let actions!: ReturnType<typeof useAtriumActions>;
+    renderToStaticMarkup(<HookBridge onActions={(a) => (actions = a)} />);
+    const { stylist, service, client } = ensureSalonFixtures(actions);
+
+    // 1. AppointmentScheduleView uses real chairOrStudio instead of hardcoded Post 1
+    actions.updateStaffMember(stylist.id, { chairOrStudio: 'Chair VIP Alpha' });
+    const scheduleHtml = renderToStaticMarkup(<AppointmentScheduleView />);
+    expect(scheduleHtml).toContain('Chair VIP Alpha');
+    expect(scheduleHtml).not.toContain('Post 1');
+    expect(scheduleHtml).not.toContain('Poste 1');
+
+    // 2. SettingsBusinessFiscalTab exposes defaultRetailCommissionPercent & salonClosingTime
+    actions.updateBusinessConfig({
+      categorySettings: {
+        ...selectCurrentBusinessConfigFromState(getGlobalState()).categorySettings,
+        defaultCommissionPercent: 42,
+        defaultRetailCommissionPercent: 18,
+        salonClosingTime: '21:30',
+      },
+    });
+    actions.setSettingsBusinessSubTab('category_rules');
+    const bizSettingsHtml = renderToStaticMarkup(<SettingsBusinessFiscalTab focusSection="category_rules" />);
+    const bizSettingsText = bizSettingsHtml.replace(/<[^>]+>/g, '').replace(/&nbsp;|\u00a0/g, ' ');
+    expect(bizSettingsText).toContain('Default Retail Commission');
+    expect(bizSettingsText).toContain('Salon Closing Time');
+    expect(bizSettingsHtml).toContain('value="18"');
+    expect(bizSettingsHtml).toContain('value="21:30"');
+
+    // 3. SettingsFormulesTab reflects defaultCommissionPercent fallback for services without explicit commissionRate
+    actions.addServiceItem({
+      tenantId: getGlobalState().account.id,
+      name: 'Laser Hair Removal Touchup',
+      description: 'Precision diode laser pass',
+      category: 'Laser',
+      durationMinutes: 30,
+      price: 5000,
+      costPrice: 500,
+      isActive: true,
+    });
+    const formulesHtml = renderToStaticMarkup(<SettingsFormulesTab />);
+    expect(formulesHtml).toContain('Laser Hair Removal Touchup');
+    expect(formulesHtml).toContain('42%');
+
+    // 4. AppointmentModal supports Booked status in edit dropdown
+    const bookedApt = actions.createAppointment({
+      clientId: client.id,
+      clientName: client.fullName,
+      clientPhone: client.phoneNumber,
+      staffId: stylist.id,
+      staffName: stylist.fullName,
+      serviceId: service.id,
+      serviceName: service.name,
+      date: '2026-12-18',
+      startTime: '15:00',
+      endTime: '16:00',
+      durationMinutes: 60,
+      price: 4500,
+      status: 'Booked',
+    });
+    const bookedModalHtml = renderToStaticMarkup(
+      <AppointmentModal isOpen appointment={bookedApt} onClose={() => {}} />
+    );
+    expect(bookedModalHtml).toContain('title="Booked"');
+
+    // 5. MemberBalance validation & deduction across Chair Kiosk, Hammam, and Boutique POS + Refund restoration
+    const walletClient = actions.addMember({
+      fullName: 'Nadia Wallet',
+      email: '',
+      phoneNumber: '0550112299',
+      gender: 'Female',
+      remainingSessions: 0,
+      membershipPlanId: 'reg_wallet',
+      membershipPlanName: 'Client Fidèle',
+      startDate: '2026-12-01',
+      expirationDate: '2027-12-01',
+      status: 'Active',
+      notes: '',
+      balance: 5000,
+    });
+
+    const chairWs = actions.addSalonWorkstation({ name: 'Fauteuil Wallet', zone: 'chair', isActive: true });
+    actions.updateSalonChairStation({
+      workstationId: chairWs.id,
+      workstationName: chairWs.name,
+      clientName: walletClient.fullName,
+      clientPhone: walletClient.phoneNumber,
+      serviceName: service.name,
+      servicePriceDzd: 7000,
+      servicePriceCentimes: 700000,
+      currentStylistId: stylist.id,
+      currentStylistName: stylist.fullName,
+      stage: 'in_progress',
+      startTime: new Date().toISOString(),
+      elapsedMinutes: 0,
+    });
+    expect(() =>
+      actions.checkoutSalonChairStation({ workstationId: chairWs.id, paymentMethod: 'MemberBalance' })
+    ).toThrow('INSUFFICIENT_MEMBER_BALANCE');
+    expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(5000);
+
+    actions.updateSalonChairStation({
+      workstationId: chairWs.id,
+      workstationName: chairWs.name,
+      clientName: walletClient.fullName,
+      clientPhone: walletClient.phoneNumber,
+      serviceName: service.name,
+      servicePriceDzd: 2000,
+      servicePriceCentimes: 200000,
+      currentStylistId: stylist.id,
+      currentStylistName: stylist.fullName,
+      stage: 'in_progress',
+      startTime: new Date().toISOString(),
+      elapsedMinutes: 0,
+    });
+    const chairWalletSale = actions.checkoutSalonChairStation({
+      workstationId: chairWs.id,
+      paymentMethod: 'MemberBalance',
+    });
+    expect(chairWalletSale.paymentMethod).toBe('MemberBalance');
+    expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(3000);
+
+    const hamOver = actions.createHammamSession({
+      cabinName: 'Hammam Wallet Over',
+      genderBlock: 'women',
+      clientId: walletClient.id,
+      clientName: walletClient.fullName,
+      attendantId: stylist.id,
+      attendantName: stylist.fullName,
+      date: '2026-12-19',
+      startTime: '11:00',
+      endTime: '12:00',
+      capacity: 2,
+      bookedCount: 1,
+      priceDzd: 4000,
+    });
+    expect(hamOver.success).toBe(true);
+    if (hamOver.success) {
+      expect(() => actions.checkoutHammamSession(hamOver.session.id, 'MemberBalance')).toThrow(
+        'INSUFFICIENT_MEMBER_BALANCE'
+      );
+      expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(3000);
+    }
+
+    const hamOk = actions.createHammamSession({
+      cabinName: 'Hammam Wallet Ok',
+      genderBlock: 'women',
+      clientId: walletClient.id,
+      clientName: walletClient.fullName,
+      attendantId: stylist.id,
+      attendantName: stylist.fullName,
+      date: '2026-12-19',
+      startTime: '14:00',
+      endTime: '15:00',
+      capacity: 2,
+      bookedCount: 1,
+      priceDzd: 1500,
+    });
+    expect(hamOk.success).toBe(true);
+    if (hamOk.success) {
+      const hamWalletSale = actions.checkoutHammamSession(hamOk.session.id, 'MemberBalance');
+      expect(hamWalletSale.paymentMethod).toBe('MemberBalance');
+      expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(1500);
+    }
+
+    const boutiqueProd = actions.addProduct({
+      name: 'Shampooing Kératine',
+      description: 'Retail shampoo',
+      sku: 'SHMP-KER-01',
+      category: 'Hair Care',
+      price: { amount: 1000, currency: 'DZD' },
+      cost: { amount: 500, currency: 'DZD' },
+      costPrice: 500,
+      stockQuantity: 10,
+      reorderLevel: 2,
+      isActive: true,
+      isPinned: false,
+    });
+    expect(() =>
+      actions.processSale([{ product: boutiqueProd, quantity: 2 }], 'MemberBalance', walletClient.id, walletClient.fullName, {
+        source: 'boutique_pos',
+      })
+    ).toThrow('INSUFFICIENT_MEMBER_BALANCE');
+    expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(1500);
+
+    const posWalletSale = actions.processSale(
+      [{ product: boutiqueProd, quantity: 1 }],
+      'MemberBalance',
+      walletClient.id,
+      walletClient.fullName,
+      { source: 'boutique_pos' }
+    );
+    expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(500);
+    expect(selectCurrentProductsFromState(getGlobalState()).find((p) => p.id === boutiqueProd.id)?.stockQuantity).toBe(9);
+
+    actions.refundSale(posWalletSale.id, 'Salon return');
+    expect(selectCurrentSalesFromState(getGlobalState()).find((s) => s.id === posWalletSale.id)?.status).toBe('Refunded');
+    expect(selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.balance).toBe(1500);
+    expect(selectCurrentProductsFromState(getGlobalState()).find((p) => p.id === boutiqueProd.id)?.stockQuantity).toBe(10);
+
+    // 6. Refunding a service+retail appointment checkout sale succeeds and only restocks real retail products
+    const svcPlusRetailApt = actions.createAppointment({
+      clientId: walletClient.id,
+      clientName: walletClient.fullName,
+      clientPhone: walletClient.phoneNumber,
+      staffId: stylist.id,
+      staffName: stylist.fullName,
+      serviceId: service.id,
+      serviceName: service.name,
+      date: '2026-12-20',
+      startTime: '10:00',
+      endTime: '11:00',
+      durationMinutes: 60,
+      price: 4000,
+      status: 'Confirmed',
+    });
+    actions.checkoutAppointment(svcPlusRetailApt.id, 'Cash', {
+      retailItems: [{ productId: boutiqueProd.id, quantity: 1 }],
+    });
+    const svcRetailSale = selectCurrentSalesFromState(getGlobalState()).find((s) => s.appointmentId === svcPlusRetailApt.id);
+    expect(svcRetailSale).toBeTruthy();
+    expect(selectCurrentProductsFromState(getGlobalState()).find((p) => p.id === boutiqueProd.id)?.stockQuantity).toBe(9);
+    if (svcRetailSale) {
+      actions.refundSale(svcRetailSale.id, 'Full appointment refund');
+      const refunded = selectCurrentSalesFromState(getGlobalState()).find((s) => s.id === svcRetailSale.id);
+      expect(refunded?.status).toBe('Refunded');
+      expect(selectCurrentProductsFromState(getGlobalState()).find((p) => p.id === boutiqueProd.id)?.stockQuantity).toBe(10);
+      expect(
+        getGlobalState().stockMovements.some((mv) => mv.productId === service.id && mv.type === 'Return')
+      ).toBe(false);
+    }
+
+    // 7. Voiding / deleting Gift Cards & refunding / deleting Prepaid Packages syncs linked Sales & client spent
+    const spentBeforeCards = Number(
+      selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.segmentData?.lifetimeSpent || 0
+    );
+    const gcToVoid = actions.createSalonGiftCard({
+      code: 'GC-VOID-AUDIT',
+      recipientName: walletClient.fullName,
+      clientId: walletClient.id,
+      amountDzd: 3000,
+      paymentMethod: 'Cash',
+    });
+    expect(gcToVoid.saleId).toBeTruthy();
+    actions.voidSalonGiftCard(gcToVoid.id);
+    const voidedGcSale = selectCurrentSalesFromState(getGlobalState()).find((s) => s.id === gcToVoid.saleId);
+    expect(voidedGcSale?.status).toBe('Voided');
+    expect(
+      Number(
+        selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.segmentData?.lifetimeSpent || 0
+      )
+    ).toBe(spentBeforeCards);
+
+    const gcToDelete = actions.createSalonGiftCard({
+      code: 'GC-DEL-AUDIT',
+      recipientName: walletClient.fullName,
+      clientId: walletClient.id,
+      amountDzd: 2500,
+      paymentMethod: 'Card',
+    });
+    actions.deleteSalonGiftCard(gcToDelete.id);
+    expect(selectCurrentSalesFromState(getGlobalState()).some((s) => s.id === gcToDelete.saleId)).toBe(false);
+
+    const pkgToRefund = actions.createSalonPrepaidPackage({
+      clientId: walletClient.id,
+      clientName: walletClient.fullName,
+      packageName: 'Pack Audit Refund',
+      totalSessions: 4,
+      priceDzd: 12000,
+      paymentMethod: 'Cash',
+    });
+    actions.updateSalonPrepaidPackage(pkgToRefund.id, { status: 'refunded' });
+    const refundedPkgSale = selectCurrentSalesFromState(getGlobalState()).find((s) => s.id === pkgToRefund.saleId);
+    expect(refundedPkgSale?.status).toBe('Refunded');
+    expect(
+      Number(
+        selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.segmentData?.lifetimeSpent || 0
+      )
+    ).toBe(spentBeforeCards);
+
+    const pkgToDelete = actions.createSalonPrepaidPackage({
+      clientId: walletClient.id,
+      clientName: walletClient.fullName,
+      packageName: 'Pack Audit Delete',
+      totalSessions: 3,
+      priceDzd: 9000,
+      paymentMethod: 'Cash',
+    });
+    actions.deleteSalonPrepaidPackage(pkgToDelete.id);
+    expect(selectCurrentSalesFromState(getGlobalState()).some((s) => s.id === pkgToDelete.saleId)).toBe(false);
+    expect(
+      Number(
+        selectCurrentMembersFromState(getGlobalState()).find((m) => m.id === walletClient.id)?.segmentData?.lifetimeSpent || 0
+      )
+    ).toBe(spentBeforeCards);
+
+    const postSyncHistoryHtml = renderToStaticMarkup(<AppointmentHistoryView />);
+    expect(postSyncHistoryHtml).not.toContain('GC-DEL-AUDIT');
+    expect(postSyncHistoryHtml).not.toContain('Pack Audit Delete');
   });
 });
 });

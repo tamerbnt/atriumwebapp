@@ -13491,6 +13491,20 @@ function createAtriumActions() {
     const totalAmountDzd = Math.max(0, netAfterDiscount + taxAmountDzd + timbreFiscalDzd + tipAmountDzd);
     const normSaleMethod = normalizeSalonSalePaymentMethod(input.paymentMethod || 'Cash');
 
+    const deductMemberBalance =
+      normSaleMethod === 'MemberBalance' && totalAmountDzd > 0 && !input.partyId;
+    if (deductMemberBalance) {
+      const availBal = Number(matchedClient?.balance ?? 0);
+      if (!matchedClient || availBal < totalAmountDzd) {
+        showToast({
+          type: 'error',
+          title: ul('Insufficient Client Balance', 'Solde client insuffisant', 'رصيد العميل غير كافٍ'),
+          message: `${station.clientName || 'Client'}: ${formatMoney(availBal)} < ${formatMoney(totalAmountDzd)}`,
+        });
+        throw new Error('INSUFFICIENT_MEMBER_BALANCE');
+      }
+    }
+
     const saleId = generateClientUuid();
     const sale: Sale = {
       ...trace,
@@ -13583,8 +13597,12 @@ function createAtriumActions() {
           if (m.id !== matchedClient.id) return m;
           const prevSeg = m.segmentData || {};
           const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmountDzd;
+          const nextWalletBalance = deductMemberBalance
+            ? Math.max(0, Number(m.balance || 0) - totalAmountDzd)
+            : m.balance;
           updatedClientRecord = normalizeSalonMemberRecord({
             ...m,
+            balance: nextWalletBalance,
             lastVisitDate: visitDateIso,
             segmentData: {
               ...prevSeg,
@@ -14167,6 +14185,35 @@ function createAtriumActions() {
       : Math.max(0, subtotal - discountAmount + taxAmount + tipAmount + deliveryFee);
 
     const member = memberId ? globalState.members.find((m) => m.id === memberId) : undefined;
+    const isSalonRetailSaleEarly = activeCat === 'appointment_service';
+    const hasCrmCoverForSale = (() => {
+      const targetPartyId = extra?.partyId || member?.crmPartyId;
+      if (!targetPartyId || totalAmount <= 0) return false;
+      const wallet = (globalState.rewardWallets || []).find((w) => w.partyId === targetPartyId && !w.deletedAt);
+      if (wallet) {
+        return computeWalletAvailableBalances(wallet).totalSpendableCentimes >= dzdToCentimes(totalAmount);
+      }
+      const party = (globalState.crmParties || []).find((p) => p.id === targetPartyId && !p.deletedAt);
+      return Number(party?.walletBalanceCentimes || 0) >= dzdToCentimes(totalAmount);
+    })();
+    const shouldDeductSalonMemberBalance =
+      isSalonRetailSaleEarly &&
+      paymentMethod === 'MemberBalance' &&
+      totalAmount > 0 &&
+      !extra?.rewardRedemptionId &&
+      !(member?.balance === undefined && hasCrmCoverForSale) &&
+      !(Number(member?.balance || 0) <= 0 && hasCrmCoverForSale);
+    if (shouldDeductSalonMemberBalance) {
+      const availBal = Number(member?.balance ?? 0);
+      if (!member || availBal < totalAmount) {
+        showToast({
+          type: 'error',
+          title: ul('Insufficient Client Balance', 'Solde client insuffisant', 'رصيد العميل غير كافٍ'),
+          message: `${extra?.customerName || member?.fullName || 'Client'}: ${formatMoney(availBal)} < ${formatMoney(totalAmount)}`,
+        });
+        throw new Error('INSUFFICIENT_MEMBER_BALANCE');
+      }
+    }
     const finalCustomerName = extra?.customerName || member?.fullName || (memberId ? undefined : 'Walk-in Customer');
     const attributedStaff = extra?.stylistId
       ? (globalState.staff || []).find((s) => s.id === extra.stylistId)
@@ -14407,8 +14454,12 @@ function createAtriumActions() {
             if (m.id !== member.id) return m;
             const prevSeg = m.segmentData || {};
             const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmount;
+            const nextWalletBalance = shouldDeductSalonMemberBalance
+              ? Math.max(0, Number(m.balance || 0) - totalAmount)
+              : m.balance;
             updatedSalonClient = normalizeSalonMemberRecord({
               ...m,
+              balance: nextWalletBalance,
               lastVisitDate: saleDayIso,
               segmentData: {
                 ...prevSeg,
@@ -14574,7 +14625,30 @@ function createAtriumActions() {
       return null;
     }
 
-    const before = captureStoreSlices(['products', 'sales', 'stockMovements']);
+    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const refundVertical = sale.businessId
+      ? globalState.businesses.find((b) => b.id === sale.businessId)?.category || activeCat
+      : activeCat;
+    const isSalonSale =
+      refundVertical === 'appointment_service' ||
+      Boolean(
+        sale.source &&
+          [
+            'salon_checkout',
+            'chair_kiosk',
+            'salon_chair',
+            'salon_chair_kiosk',
+            'salon_hammam',
+            'hammam',
+            'salon_package',
+            'package',
+            'salon_gift_card',
+            'gift_card',
+            'boutique_pos',
+          ].includes(sale.source)
+      );
+
+    const before = captureStoreSlices(['products', 'sales', 'stockMovements', 'members']);
     const nowIso = new Date().toISOString();
     const shortId = sale.id.slice(-6).toUpperCase();
     const normalizedReason = reason?.trim() || 'Customer Return';
@@ -14583,6 +14657,7 @@ function createAtriumActions() {
     const returnMovements: StockMovement[] = [];
     const refundQtyByProductId = new Map<string, number>();
     const refundQtyByProductName = new Map<string, number>();
+    const restockedProdIds = new Set<string>();
     clamped.validItems.forEach((line, idx) => {
       if (line.productId) {
         refundQtyByProductId.set(
@@ -14599,23 +14674,26 @@ function createAtriumActions() {
       const prod = globalState.products.find((p) =>
         line.productId ? p.id === line.productId : p.name === line.productName
       );
-      const prev = prod?.stockQuantity ?? 0;
-      const next = prev + line.quantity;
-      returnMovements.push({
-        ...getTraceContext(),
-        id: movementIds[idx],
-        tenantId: globalState.account.id,
-        facilityId: globalState.currentBranchId,
-        productId: prod?.id || line.productId,
-        productName: prod?.name || line.productName,
-        type: 'Return',
-        quantity: line.quantity,
-        previousStock: prev,
-        newStock: next,
-        reason: `Refund #${shortId}: ${normalizedReason}`,
-        createdAt: nowIso,
-        createdBy: globalState.currentUser?.fullName || 'Manager',
-      });
+      if (prod || !isSalonSale) {
+        if (prod) restockedProdIds.add(prod.id);
+        const prev = prod?.stockQuantity ?? 0;
+        const next = prev + line.quantity;
+        returnMovements.push({
+          ...getTraceContext(),
+          id: movementIds[idx],
+          tenantId: globalState.account.id,
+          facilityId: globalState.currentBranchId,
+          productId: prod?.id || line.productId,
+          productName: prod?.name || line.productName,
+          type: 'Return',
+          quantity: line.quantity,
+          previousStock: prev,
+          newStock: next,
+          reason: `Refund #${shortId}: ${normalizedReason}`,
+          createdAt: nowIso,
+          createdBy: globalState.currentUser?.fullName || 'Manager',
+        });
+      }
     });
 
     const updatedProducts = globalState.products.map((p) => {
@@ -14635,27 +14713,6 @@ function createAtriumActions() {
         mergedRefundedItemsMap.set(key, { ...entry });
       }
     });
-
-    globalState = {
-      ...globalState,
-      products: updatedProducts,
-      sales: globalState.sales.map((s) =>
-        s.id === saleId
-          ? {
-              ...s,
-              status: clamped.isFullRefund ? ('Refunded' as const) : (s.status || 'Completed'),
-              refundReason: normalizedReason,
-              refundedAt: nowIso,
-              refundedItems: Array.from(mergedRefundedItemsMap.values()),
-              notes: clamped.isFullRefund
-                ? `Refund: ${normalizedReason}`
-                : `${s.notes ? `${s.notes} · ` : ''}Partial refund: ${normalizedReason}`,
-            }
-          : s
-      ),
-      stockMovements: [...returnMovements, ...(globalState.stockMovements || [])],
-    };
-    notify();
 
     // Compute exact net refunded DZD (handling full and partial returns with proportional discount/tax)
     const rawGrossItemsTotal = (sale.items || []).reduce(
@@ -14682,10 +14739,62 @@ function createAtriumActions() {
         ? Math.max(0, Number(sale.taxAmount || 0))
         : Math.max(0, Math.round(Number(sale.taxAmount || 0) * refundRatio * 100) / 100);
 
-    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
-    const refundVertical = sale.businessId
-      ? globalState.businesses.find((b) => b.id === sale.businessId)?.category || activeCat
-      : activeCat;
+    const nextSaleStatus: Sale['status'] = clamped.isFullRefund
+      ? 'Refunded'
+      : (sale.status || 'Completed');
+    const nextSaleNotes = clamped.isFullRefund
+      ? `Refund: ${normalizedReason}`
+      : `${sale.notes ? `${sale.notes} · ` : ''}Partial refund: ${normalizedReason}`;
+
+    let updatedClientAfterRefund: Member | null = null;
+    const prevRefundClient =
+      isSalonSale && sale.memberId
+        ? (globalState.members || []).find((m) => m.id === sale.memberId)
+        : undefined;
+    const nextMembersAfterRefund =
+      isSalonSale && prevRefundClient && refundedAmountDzd > 0
+        ? (globalState.members || []).map((m) => {
+            if (m.id !== prevRefundClient.id) return m;
+            const prevSeg = m.segmentData || {};
+            const nextSpent = Math.max(0, Number(prevSeg.lifetimeSpent || 0) - refundedAmountDzd);
+            const restoredBalance =
+              sale.paymentMethod === 'MemberBalance'
+                ? Number(m.balance || 0) + refundedAmountDzd
+                : m.balance;
+            updatedClientAfterRefund = normalizeSalonMemberRecord({
+              ...m,
+              balance: restoredBalance,
+              segmentData: {
+                ...prevSeg,
+                lifetimeSpent: nextSpent,
+              },
+              updatedAt: nowIso,
+            });
+            return updatedClientAfterRefund;
+          })
+        : globalState.members;
+
+    globalState = {
+      ...globalState,
+      products: updatedProducts,
+      members: nextMembersAfterRefund,
+      sales: globalState.sales.map((s) =>
+        s.id === saleId
+          ? {
+              ...s,
+              status: nextSaleStatus,
+              refundReason: normalizedReason,
+              refundedAt: nowIso,
+              voidReason: normalizedReason,
+              voidedAt: nowIso,
+              refundedItems: Array.from(mergedRefundedItemsMap.values()),
+              notes: nextSaleNotes,
+            }
+          : s
+      ),
+      stockMovements: [...returnMovements, ...(globalState.stockMovements || [])],
+    };
+    notify();
 
     try {
       const originalScf = (globalState.journalEntries || []).find(
@@ -14767,8 +14876,9 @@ function createAtriumActions() {
     }
 
     if (
-      refundVertical === 'membership_session' &&
+      (refundVertical === 'membership_session' || (isSalonSale && sale.source !== 'boutique_pos')) &&
       sale.paymentMethod !== 'Credit' &&
+      sale.paymentMethod !== 'MemberBalance' &&
       refundedAmountDzd > 0
     ) {
       const payMethod: UnifiedPaymentMethod =
@@ -14778,7 +14888,7 @@ function createAtriumActions() {
             ? 'bank_transfer'
             : 'cib';
       recordUnifiedPayment({
-        sourceVertical: 'membership_session',
+        sourceVertical: isSalonSale ? 'appointment_service' : 'membership_session',
         partyId: sale.memberId,
         partyName: sale.memberName || 'Client Pro-Shop',
         method: payMethod,
@@ -14792,21 +14902,96 @@ function createAtriumActions() {
       });
     }
 
-    if (isSupabaseConfigured()) {
-      posService
-        .refundSaleWithStock({
-          branchId: globalState.currentBranchId,
-          saleId,
-          items: clamped.validItems,
-          reason: normalizedReason,
-          movementIds,
+    const syncSalonSaleRefundState = (applying: boolean) => {
+      const salePatch = applying
+        ? {
+            status: nextSaleStatus,
+            notes: nextSaleNotes,
+            void_reason: normalizedReason,
+            voided_at: nowIso,
+            voided_by_staff_id: normalizeUuidOrNull(globalState.currentUser?.id),
+          }
+        : {
+            status: sale.status || 'Completed',
+            notes: sale.notes || null,
+            void_reason: sale.voidReason || null,
+            voided_at: sale.voidedAt || null,
+            voided_by_staff_id: normalizeUuidOrNull(sale.voidedByStaffId),
+          };
+      syncCoordinator
+        .mutateOrQueueUpdate('salon_sales', saleId, salePatch, {
+          expectedVersion: sale.version,
+          entityType: 'SalonSale',
+          localData: salePatch,
         })
         .catch(() => {});
+      const targetProds = (applying ? updatedProducts : before.products).filter((p) =>
+        restockedProdIds.has(p.id)
+      );
+      if (targetProds.length > 0) {
+        runWithConcurrency(
+          targetProds.map((p) => () => posService.upsertProduct(p)),
+          4
+        ).catch(() => {});
+      }
+      if (applying) {
+        for (const mv of returnMovements) {
+          if (!restockedProdIds.has(mv.productId)) continue;
+          const mvPayload = {
+            id: toValidUuid(mv.id),
+            account_id: toValidUuid(globalState.account.id),
+            business_id: toValidUuid(globalState.currentBusinessId),
+            branch_id: toValidUuid(globalState.currentBranchId),
+            staff_id: normalizeUuidOrNull(globalState.currentUser?.id),
+            updated_by_staff_id: normalizeUuidOrNull(globalState.currentUser?.id),
+            device_id: getActiveDeviceId(),
+            product_id: toValidUuid(mv.productId),
+            product_name: mv.productName,
+            movement_type: 'refund',
+            quantity: mv.quantity,
+            previous_stock: mv.previousStock,
+            new_stock: mv.newStock,
+            reason: mv.reason || null,
+          };
+          syncCoordinator
+            .mutateOrQueueUpsert('pos_stock_movements', mvPayload, {
+              entityType: 'StockMovement',
+              entityLabel: mv.productName,
+              localData: mvPayload,
+            })
+            .catch(() => {});
+        }
+      } else {
+        for (const mv of returnMovements) {
+          if (!restockedProdIds.has(mv.productId)) continue;
+          syncCoordinator.softDeleteRow('pos_stock_movements', mv.id, globalState.currentUser?.id).catch(() => {});
+        }
+      }
+      const targetClient = applying ? updatedClientAfterRefund : prevRefundClient;
+      if (targetClient && updatedClientAfterRefund) {
+        appointmentService.upsertClient(targetClient).catch(() => {});
+      }
+    };
+
+    if (isSupabaseConfigured()) {
+      if (isSalonSale) {
+        syncSalonSaleRefundState(true);
+      } else {
+        posService
+          .refundSaleWithStock({
+            branchId: globalState.currentBranchId,
+            saleId,
+            items: clamped.validItems,
+            reason: normalizedReason,
+            movementIds,
+          })
+          .catch(() => {});
+      }
     }
 
-    const after = captureStoreSlices(['products', 'sales', 'stockMovements']);
+    const after = captureStoreSlices(['products', 'sales', 'stockMovements', 'members']);
     registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      vertical: refundVertical,
       operationType: 'status',
       summary: ul(
         `${clamped.isFullRefund ? 'Refunded' : 'Partially refunded'} sale #${shortId}`,
@@ -14818,29 +15003,37 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          posService
-            .undoRefundSaleWithStock({
-              branchId: globalState.currentBranchId,
-              saleId,
-              movementIds,
-              prevStatus: sale.status || 'Completed',
-              prevNotes: sale.notes || null,
-            })
-            .catch(() => {});
+          if (isSalonSale) {
+            syncSalonSaleRefundState(false);
+          } else {
+            posService
+              .undoRefundSaleWithStock({
+                branchId: globalState.currentBranchId,
+                saleId,
+                movementIds,
+                prevStatus: sale.status || 'Completed',
+                prevNotes: sale.notes || null,
+              })
+              .catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          posService
-            .refundSaleWithStock({
-              branchId: globalState.currentBranchId,
-              saleId,
-              items: clamped.validItems,
-              reason: normalizedReason,
-              movementIds,
-            })
-            .catch(() => {});
+          if (isSalonSale) {
+            syncSalonSaleRefundState(true);
+          } else {
+            posService
+              .refundSaleWithStock({
+                branchId: globalState.currentBranchId,
+                saleId,
+                items: clamped.validItems,
+                reason: normalizedReason,
+                movementIds,
+              })
+              .catch(() => {});
+          }
         }
       },
     });
@@ -20317,6 +20510,178 @@ function createAtriumActions() {
     return pkg;
   };
 
+  const reverseLinkedEntitlementSale = (
+    saleId: string | undefined,
+    opts: {
+      mode: 'void' | 'refund' | 'delete';
+      reason: string;
+      partyFallbackName: string;
+      idempotencyPrefix: string;
+    }
+  ): {
+    nextSales: Sale[];
+    nextMembers: Member[];
+    updatedSale: Sale | null;
+    prevSale: Sale | null;
+    updatedClient: Member | null;
+    prevClient: Member | null;
+    salePatch: Record<string, unknown> | null;
+    prevSalePatch: Record<string, unknown> | null;
+    shouldReverseFinancials: boolean;
+    nowIso: string;
+  } => {
+    const nowIso = new Date().toISOString();
+    const prevSale = saleId ? (globalState.sales || []).find((s) => s.id === saleId) || null : null;
+    if (!prevSale) {
+      return {
+        nextSales: globalState.sales,
+        nextMembers: globalState.members,
+        updatedSale: null,
+        prevSale: null,
+        updatedClient: null,
+        prevClient: null,
+        salePatch: null,
+        prevSalePatch: null,
+        shouldReverseFinancials: false,
+        nowIso,
+      };
+    }
+    const alreadyReversed = prevSale.status === 'Voided' || prevSale.status === 'Refunded';
+    const shouldReverseFinancials = !alreadyReversed;
+    const nextStatus: Sale['status'] = opts.mode === 'refund' ? 'Refunded' : 'Voided';
+    const nextNotes = `${opts.mode === 'refund' ? 'Refund' : 'Voided'}: ${opts.reason}`;
+
+    const updatedSale: Sale | null =
+      opts.mode === 'delete'
+        ? null
+        : alreadyReversed
+          ? prevSale
+          : {
+              ...prevSale,
+              status: nextStatus,
+              voidReason: opts.reason,
+              voidedAt: nowIso,
+              voidedByStaffId: globalState.currentUser?.id,
+              refundReason: opts.mode === 'refund' ? opts.reason : prevSale.refundReason,
+              refundedAt: opts.mode === 'refund' ? nowIso : prevSale.refundedAt,
+              notes: nextNotes,
+            };
+
+    const nextSales =
+      opts.mode === 'delete'
+        ? (globalState.sales || []).filter((s) => s.id !== prevSale.id)
+        : updatedSale && updatedSale !== prevSale
+          ? (globalState.sales || []).map((s) => (s.id === prevSale.id ? updatedSale : s))
+          : globalState.sales;
+
+    let updatedClient: Member | null = null;
+    const prevClient =
+      shouldReverseFinancials && prevSale.memberId && Number(prevSale.totalAmount || 0) > 0
+        ? (globalState.members || []).find((m) => m.id === prevSale.memberId) || null
+        : null;
+    const nextMembers = prevClient
+      ? (globalState.members || []).map((m) => {
+          if (m.id !== prevClient.id) return m;
+          const prevSeg = m.segmentData || {};
+          const amt = Number(prevSale.totalAmount || 0);
+          const nextSpent = Math.max(0, Number(prevSeg.lifetimeSpent || 0) - amt);
+          const nextBal =
+            prevSale.paymentMethod === 'MemberBalance'
+              ? Number(m.balance || 0) + amt
+              : m.balance;
+          updatedClient = normalizeSalonMemberRecord({
+            ...m,
+            balance: nextBal,
+            segmentData: {
+              ...prevSeg,
+              lifetimeSpent: nextSpent,
+            },
+            updatedAt: nowIso,
+          });
+          return updatedClient;
+        })
+      : globalState.members;
+
+    const salePatch =
+      opts.mode !== 'delete' && shouldReverseFinancials
+        ? {
+            status: nextStatus,
+            notes: nextNotes,
+            void_reason: opts.reason,
+            voided_at: nowIso,
+            voided_by_staff_id: normalizeUuidOrNull(globalState.currentUser?.id),
+          }
+        : null;
+    const prevSalePatch = salePatch
+      ? {
+          status: prevSale.status || 'Completed',
+          notes: prevSale.notes || null,
+          void_reason: prevSale.voidReason || null,
+          voided_at: prevSale.voidedAt || null,
+          voided_by_staff_id: normalizeUuidOrNull(prevSale.voidedByStaffId),
+        }
+      : null;
+
+    return {
+      nextSales,
+      nextMembers,
+      updatedSale,
+      prevSale,
+      updatedClient,
+      prevClient,
+      salePatch,
+      prevSalePatch,
+      shouldReverseFinancials,
+      nowIso,
+    };
+  };
+
+  const applyLinkedEntitlementReversalSideEffects = (
+    res: ReturnType<typeof reverseLinkedEntitlementSale>,
+    opts: { reason: string; partyFallbackName: string; idempotencyPrefix: string }
+  ) => {
+    if (!res.prevSale || !res.shouldReverseFinancials) return;
+    const sale = res.prevSale;
+    try {
+      const originalScf = (globalState.journalEntries || []).find(
+        (e) =>
+          e.sourceEventType === 'pos_sale' &&
+          e.sourceDocId === sale.id &&
+          e.status !== 'reversed'
+      );
+      if (originalScf) {
+        reverseJournalEntry(originalScf.id, res.nowIso.slice(0, 10), opts.reason);
+      }
+    } catch {
+      // Keep entitlement reversal resilient
+    }
+    if (
+      sale.paymentMethod !== 'Credit' &&
+      sale.paymentMethod !== 'MemberBalance' &&
+      Number(sale.totalAmount || 0) > 0
+    ) {
+      const payMethod: UnifiedPaymentMethod =
+        sale.paymentMethod === 'Cash'
+          ? 'cash'
+          : sale.paymentMethod === 'BankTransfer'
+            ? 'bank_transfer'
+            : 'cib';
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: res.prevClient?.crmPartyId || sale.memberId,
+        partyName: sale.memberName || opts.partyFallbackName,
+        method: payMethod,
+        direction: 'outflow',
+        amountDzd: Number(sale.totalAmount || 0),
+        paymentDate: res.nowIso.slice(0, 10),
+        notes: opts.reason,
+        idempotencyKey: `${opts.idempotencyPrefix}_${sale.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+  };
+
   const updateSalonPrepaidPackage = (
     id: string,
     updates: Partial<
@@ -20328,24 +20693,47 @@ function createAtriumActions() {
   ) => {
     const prev = (globalState.salonPrepaidPackages || []).find((p) => p.id === id);
     if (!prev) return;
-    const before = captureStoreSlices(['salonPrepaidPackages']);
+    const before = captureStoreSlices(['salonPrepaidPackages', 'sales', 'members']);
     const nextTotal = updates.totalSessions !== undefined ? Math.max(1, updates.totalSessions) : prev.totalSessions;
     const nextRem =
       updates.remainingSessions !== undefined
         ? Math.max(0, Math.min(nextTotal, updates.remainingSessions))
         : Math.min(nextTotal, prev.remainingSessions);
+    const nextStatus =
+      updates.status ?? (nextRem === 0 ? 'exhausted' : prev.status === 'exhausted' && nextRem > 0 ? 'active' : prev.status);
     const updated: SalonPrepaidPackage = {
       ...prev,
       ...updates,
       totalSessions: nextTotal,
       remainingSessions: nextRem,
-      status: updates.status ?? (nextRem === 0 ? 'exhausted' : prev.status === 'exhausted' && nextRem > 0 ? 'active' : prev.status),
+      status: nextStatus,
     };
+    const isRefunding = nextStatus === 'refunded' && prev.status !== 'refunded';
+    const refundReason = `Package refunded: ${updated.packageName}`;
+    const reversal = isRefunding
+      ? reverseLinkedEntitlementSale(prev.saleId, {
+          mode: 'refund',
+          reason: refundReason,
+          partyFallbackName: prev.clientName,
+          idempotencyPrefix: `salon_pkg_refund_${prev.id}`,
+        })
+      : null;
+
     globalState = {
       ...globalState,
       salonPrepaidPackages: (globalState.salonPrepaidPackages || []).map((p) => (p.id === id ? updated : p)),
+      ...(reversal ? { sales: reversal.nextSales, members: reversal.nextMembers } : {}),
     };
     notify();
+
+    if (reversal) {
+      applyLinkedEntitlementReversalSideEffects(reversal, {
+        reason: refundReason,
+        partyFallbackName: prev.clientName,
+        idempotencyPrefix: `salon_pkg_refund_${prev.id}`,
+      });
+    }
+
     if (isSupabaseConfigured()) {
       appointmentService
         .upsertPrepaidPackage(updated, {
@@ -20354,8 +20742,20 @@ function createAtriumActions() {
           branchId: globalState.currentBranchId,
         })
         .catch(() => {});
+      if (reversal?.prevSale && reversal.salePatch) {
+        syncCoordinator
+          .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.salePatch, {
+            expectedVersion: reversal.prevSale.version,
+            entityType: 'SalonSale',
+            localData: reversal.salePatch,
+          })
+          .catch(() => {});
+      }
+      if (reversal?.updatedClient) {
+        appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['salonPrepaidPackages']);
+    const after = captureStoreSlices(['salonPrepaidPackages', 'sales', 'members']);
     registerUndoEntry({
       vertical: 'appointment_service',
       operationType: 'edit',
@@ -20372,6 +20772,17 @@ function createAtriumActions() {
               branchId: globalState.currentBranchId,
             })
             .catch(() => {});
+          if (reversal?.prevSale && reversal.prevSalePatch) {
+            syncCoordinator
+              .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.prevSalePatch, {
+                entityType: 'SalonSale',
+                localData: reversal.prevSalePatch,
+              })
+              .catch(() => {});
+          }
+          if (reversal?.prevClient) {
+            appointmentService.upsertClient(reversal.prevClient).catch(() => {});
+          }
         }
       },
       redo: () => {
@@ -20384,6 +20795,17 @@ function createAtriumActions() {
               branchId: globalState.currentBranchId,
             })
             .catch(() => {});
+          if (reversal?.prevSale && reversal.salePatch) {
+            syncCoordinator
+              .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.salePatch, {
+                entityType: 'SalonSale',
+                localData: reversal.salePatch,
+              })
+              .catch(() => {});
+          }
+          if (reversal?.updatedClient) {
+            appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+          }
         }
       },
     });
@@ -20392,16 +20814,36 @@ function createAtriumActions() {
   const deleteSalonPrepaidPackage = (id: string) => {
     const prev = (globalState.salonPrepaidPackages || []).find((p) => p.id === id);
     if (!prev) return;
-    const before = captureStoreSlices(['salonPrepaidPackages']);
+    const before = captureStoreSlices(['salonPrepaidPackages', 'sales', 'members']);
+    const deleteReason = `Package deleted: ${prev.packageName}`;
+    const reversal = reverseLinkedEntitlementSale(prev.saleId, {
+      mode: 'delete',
+      reason: deleteReason,
+      partyFallbackName: prev.clientName,
+      idempotencyPrefix: `salon_pkg_del_${prev.id}`,
+    });
     globalState = {
       ...globalState,
       salonPrepaidPackages: (globalState.salonPrepaidPackages || []).filter((p) => p.id !== id),
+      sales: reversal.nextSales,
+      members: reversal.nextMembers,
     };
     notify();
+    applyLinkedEntitlementReversalSideEffects(reversal, {
+      reason: deleteReason,
+      partyFallbackName: prev.clientName,
+      idempotencyPrefix: `salon_pkg_del_${prev.id}`,
+    });
     if (isSupabaseConfigured()) {
       appointmentService.deletePrepaidPackage(id, globalState.currentUser?.id).catch(() => {});
+      if (reversal.prevSale) {
+        syncCoordinator.softDeleteRow('salon_sales', reversal.prevSale.id, globalState.currentUser?.id).catch(() => {});
+      }
+      if (reversal.updatedClient) {
+        appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['salonPrepaidPackages']);
+    const after = captureStoreSlices(['salonPrepaidPackages', 'sales', 'members']);
     registerUndoEntry({
       vertical: 'appointment_service',
       operationType: 'delete',
@@ -20421,12 +20863,24 @@ function createAtriumActions() {
               })
             )
             .catch(() => {});
+          if (reversal.prevSale) {
+            syncCoordinator.restoreRow('salon_sales', reversal.prevSale.id, globalState.currentUser?.id).catch(() => {});
+          }
+          if (reversal.prevClient) {
+            appointmentService.upsertClient(reversal.prevClient).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
           appointmentService.deletePrepaidPackage(id, globalState.currentUser?.id).catch(() => {});
+          if (reversal.prevSale) {
+            syncCoordinator.softDeleteRow('salon_sales', reversal.prevSale.id, globalState.currentUser?.id).catch(() => {});
+          }
+          if (reversal.updatedClient) {
+            appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+          }
         }
       },
     });
@@ -20633,22 +21087,44 @@ function createAtriumActions() {
   ) => {
     const prev = (globalState.salonGiftCards || []).find((g) => g.id === id);
     if (!prev) return;
-    const before = captureStoreSlices(['salonGiftCards']);
+    const before = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
     const nextRemaining =
       updates.remainingCentimes !== undefined
         ? Math.max(0, Math.min(prev.initialCentimes, updates.remainingCentimes))
         : prev.remainingCentimes;
+    const nextStatus = updates.status ?? (nextRemaining === 0 ? 'redeemed' : prev.status);
     const updated: SalonGiftCard = {
       ...prev,
       ...updates,
       remainingCentimes: nextRemaining,
-      status: updates.status ?? (nextRemaining === 0 ? 'redeemed' : prev.status),
+      status: nextStatus,
     };
+    const isVoiding = nextStatus === 'void' && prev.status !== 'void';
+    const voidReason = `Gift card voided: ${updated.code}`;
+    const reversal = isVoiding
+      ? reverseLinkedEntitlementSale(prev.saleId, {
+          mode: 'void',
+          reason: voidReason,
+          partyFallbackName: prev.purchaserName || prev.recipientName,
+          idempotencyPrefix: `salon_gc_void_${prev.id}`,
+        })
+      : null;
+
     globalState = {
       ...globalState,
       salonGiftCards: (globalState.salonGiftCards || []).map((g) => (g.id === id ? updated : g)),
+      ...(reversal ? { sales: reversal.nextSales, members: reversal.nextMembers } : {}),
     };
     notify();
+
+    if (reversal) {
+      applyLinkedEntitlementReversalSideEffects(reversal, {
+        reason: voidReason,
+        partyFallbackName: prev.purchaserName || prev.recipientName,
+        idempotencyPrefix: `salon_gc_void_${prev.id}`,
+      });
+    }
+
     if (isSupabaseConfigured()) {
       appointmentService
         .upsertGiftCard(updated, {
@@ -20657,8 +21133,20 @@ function createAtriumActions() {
           branchId: globalState.currentBranchId,
         })
         .catch(() => {});
+      if (reversal?.prevSale && reversal.salePatch) {
+        syncCoordinator
+          .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.salePatch, {
+            expectedVersion: reversal.prevSale.version,
+            entityType: 'SalonSale',
+            localData: reversal.salePatch,
+          })
+          .catch(() => {});
+      }
+      if (reversal?.updatedClient) {
+        appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['salonGiftCards']);
+    const after = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
     registerUndoEntry({
       vertical: 'appointment_service',
       operationType: 'edit',
@@ -20675,6 +21163,17 @@ function createAtriumActions() {
               branchId: globalState.currentBranchId,
             })
             .catch(() => {});
+          if (reversal?.prevSale && reversal.prevSalePatch) {
+            syncCoordinator
+              .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.prevSalePatch, {
+                entityType: 'SalonSale',
+                localData: reversal.prevSalePatch,
+              })
+              .catch(() => {});
+          }
+          if (reversal?.prevClient) {
+            appointmentService.upsertClient(reversal.prevClient).catch(() => {});
+          }
         }
       },
       redo: () => {
@@ -20687,6 +21186,17 @@ function createAtriumActions() {
               branchId: globalState.currentBranchId,
             })
             .catch(() => {});
+          if (reversal?.prevSale && reversal.salePatch) {
+            syncCoordinator
+              .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.salePatch, {
+                entityType: 'SalonSale',
+                localData: reversal.salePatch,
+              })
+              .catch(() => {});
+          }
+          if (reversal?.updatedClient) {
+            appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+          }
         }
       },
     });
@@ -20695,16 +21205,36 @@ function createAtriumActions() {
   const deleteSalonGiftCard = (id: string) => {
     const prev = (globalState.salonGiftCards || []).find((g) => g.id === id);
     if (!prev) return;
-    const before = captureStoreSlices(['salonGiftCards']);
+    const before = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
+    const deleteReason = `Gift card deleted: ${prev.code}`;
+    const reversal = reverseLinkedEntitlementSale(prev.saleId, {
+      mode: 'delete',
+      reason: deleteReason,
+      partyFallbackName: prev.purchaserName || prev.recipientName,
+      idempotencyPrefix: `salon_gc_del_${prev.id}`,
+    });
     globalState = {
       ...globalState,
       salonGiftCards: (globalState.salonGiftCards || []).filter((g) => g.id !== id),
+      sales: reversal.nextSales,
+      members: reversal.nextMembers,
     };
     notify();
+    applyLinkedEntitlementReversalSideEffects(reversal, {
+      reason: deleteReason,
+      partyFallbackName: prev.purchaserName || prev.recipientName,
+      idempotencyPrefix: `salon_gc_del_${prev.id}`,
+    });
     if (isSupabaseConfigured()) {
       appointmentService.deleteGiftCard(id, globalState.currentUser?.id).catch(() => {});
+      if (reversal.prevSale) {
+        syncCoordinator.softDeleteRow('salon_sales', reversal.prevSale.id, globalState.currentUser?.id).catch(() => {});
+      }
+      if (reversal.updatedClient) {
+        appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['salonGiftCards']);
+    const after = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
     registerUndoEntry({
       vertical: 'appointment_service',
       operationType: 'delete',
@@ -20724,12 +21254,24 @@ function createAtriumActions() {
               })
             )
             .catch(() => {});
+          if (reversal.prevSale) {
+            syncCoordinator.restoreRow('salon_sales', reversal.prevSale.id, globalState.currentUser?.id).catch(() => {});
+          }
+          if (reversal.prevClient) {
+            appointmentService.upsertClient(reversal.prevClient).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
           appointmentService.deleteGiftCard(id, globalState.currentUser?.id).catch(() => {});
+          if (reversal.prevSale) {
+            syncCoordinator.softDeleteRow('salon_sales', reversal.prevSale.id, globalState.currentUser?.id).catch(() => {});
+          }
+          if (reversal.updatedClient) {
+            appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+          }
         }
       },
     });
@@ -20738,13 +21280,30 @@ function createAtriumActions() {
   const voidSalonGiftCard = (id: string) => {
     const existing = (globalState.salonGiftCards || []).find((g) => g.id === id);
     if (!existing) return;
-    const before = captureStoreSlices(['salonGiftCards']);
+    const before = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
     const updated: SalonGiftCard = { ...existing, status: 'void' };
+    const voidReason = `Gift card voided: ${existing.code}`;
+    const reversal = reverseLinkedEntitlementSale(existing.saleId, {
+      mode: 'void',
+      reason: voidReason,
+      partyFallbackName: existing.purchaserName || existing.recipientName,
+      idempotencyPrefix: `salon_gc_void_${existing.id}`,
+    });
+
     globalState = {
       ...globalState,
       salonGiftCards: (globalState.salonGiftCards || []).map((g) => (g.id === id ? updated : g)),
+      sales: reversal.nextSales,
+      members: reversal.nextMembers,
     };
     notify();
+
+    applyLinkedEntitlementReversalSideEffects(reversal, {
+      reason: voidReason,
+      partyFallbackName: existing.purchaserName || existing.recipientName,
+      idempotencyPrefix: `salon_gc_void_${existing.id}`,
+    });
+
     if (isSupabaseConfigured()) {
       appointmentService
         .upsertGiftCard(updated, {
@@ -20753,8 +21312,20 @@ function createAtriumActions() {
           branchId: globalState.currentBranchId,
         })
         .catch(() => {});
+      if (reversal.prevSale && reversal.salePatch) {
+        syncCoordinator
+          .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.salePatch, {
+            expectedVersion: reversal.prevSale.version,
+            entityType: 'SalonSale',
+            localData: reversal.salePatch,
+          })
+          .catch(() => {});
+      }
+      if (reversal.updatedClient) {
+        appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['salonGiftCards']);
+    const after = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
     registerUndoEntry({
       vertical: 'appointment_service',
       operationType: 'status',
@@ -20771,6 +21342,17 @@ function createAtriumActions() {
               branchId: globalState.currentBranchId,
             })
             .catch(() => {});
+          if (reversal.prevSale && reversal.prevSalePatch) {
+            syncCoordinator
+              .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.prevSalePatch, {
+                entityType: 'SalonSale',
+                localData: reversal.prevSalePatch,
+              })
+              .catch(() => {});
+          }
+          if (reversal.prevClient) {
+            appointmentService.upsertClient(reversal.prevClient).catch(() => {});
+          }
         }
       },
       redo: () => {
@@ -20783,6 +21365,17 @@ function createAtriumActions() {
               branchId: globalState.currentBranchId,
             })
             .catch(() => {});
+          if (reversal.prevSale && reversal.salePatch) {
+            syncCoordinator
+              .mutateOrQueueUpdate('salon_sales', reversal.prevSale.id, reversal.salePatch, {
+                entityType: 'SalonSale',
+                localData: reversal.salePatch,
+              })
+              .catch(() => {});
+          }
+          if (reversal.updatedClient) {
+            appointmentService.upsertClient(reversal.updatedClient).catch(() => {});
+          }
         }
       },
     });
@@ -21125,15 +21718,37 @@ function createAtriumActions() {
         : 0;
     const totalAmountDzd = netBeforeTimbreDzd + timbreFiscalDzd;
 
+    const client = session.clientId
+      ? (globalState.members || []).find((m) => m.id === session.clientId)
+      : (globalState.members || []).find(
+          (m) =>
+            (session.clientPhone && m.phoneNumber === session.clientPhone) ||
+            m.fullName.trim().toLowerCase() === session.clientName.trim().toLowerCase()
+        );
+
+    const deductMemberBalance =
+      normSaleMethod === 'MemberBalance' && totalAmountDzd > 0 && !options?.partyId;
+    if (deductMemberBalance) {
+      const availBal = Number(client?.balance ?? 0);
+      if (!client || availBal < totalAmountDzd) {
+        showToast({
+          type: 'error',
+          title: ul('Insufficient Client Balance', 'Solde client insuffisant', 'رصيد العميل غير كافٍ'),
+          message: `${session.clientName || 'Client'}: ${formatMoney(availBal)} < ${formatMoney(totalAmountDzd)}`,
+        });
+        throw new Error('INSUFFICIENT_MEMBER_BALANCE');
+      }
+    }
+
     const saleId = generateClientUuid();
     const sale: Sale = {
       ...trace,
       id: saleId,
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
-      memberId: session.clientId,
+      memberId: client?.id || session.clientId,
       memberName: session.clientName,
-      customerPhone: session.clientPhone,
+      customerPhone: session.clientPhone || client?.phoneNumber,
       subtotal: baseServiceDzd + retailTotalDzd,
       discountAmount: discountDzd > 0 ? discountDzd : undefined,
       taxAmount: timbreFiscalDzd > 0 ? timbreFiscalDzd : undefined,
@@ -21198,22 +21813,18 @@ function createAtriumActions() {
           })
         : globalState.products;
 
-    const client = session.clientId
-      ? (globalState.members || []).find((m) => m.id === session.clientId)
-      : (globalState.members || []).find(
-          (m) =>
-            (session.clientPhone && m.phoneNumber === session.clientPhone) ||
-            m.fullName.trim().toLowerCase() === session.clientName.trim().toLowerCase()
-        );
-
     let updatedClientRecord: Member | null = null;
     const nextMembers = client
       ? (globalState.members || []).map((m) => {
           if (m.id !== client.id) return m;
           const prevSeg = m.segmentData || {};
           const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmountDzd;
+          const nextWalletBalance = deductMemberBalance
+            ? Math.max(0, Number(m.balance || 0) - totalAmountDzd)
+            : m.balance;
           updatedClientRecord = normalizeSalonMemberRecord({
             ...m,
+            balance: nextWalletBalance,
             lastVisitDate: visitDateIso,
             segmentData: {
               ...prevSeg,

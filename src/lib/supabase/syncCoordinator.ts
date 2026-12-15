@@ -3,6 +3,7 @@ import { getSupabaseClient, isSupabaseConfigured, isUuid, toValidUuid } from './
 import {
   canAcceptQueueAdditions,
   cancelQueuedMutations,
+  emitReconciledMutation,
   enqueueMutation,
   flushOfflineQueue,
   isNonRetryableError,
@@ -866,6 +867,14 @@ export const syncCoordinator = {
         data && typeof data[versionCol] === 'number' ? Number(data[versionCol]) : undefined;
       const okRes: MutateResult = { success: true, queued: false, newVersion };
       recordSyncOutcome(table, effectivePayload?.id ? String(effectivePayload.id) : undefined, okRes);
+      if (newVersion !== undefined && effectivePayload?.id) {
+        emitReconciledMutation({
+          table,
+          recordId: String(effectivePayload.id),
+          newVersion,
+          updatedAt: new Date().toISOString(),
+        });
+      }
       return okRes;
     } catch (err: any) {
       if (isStaleVersionError(err) && effectivePayload?.id) {
@@ -1242,6 +1251,14 @@ export const syncCoordinator = {
           : undefined;
       const okUpd: MutateResult = { success: true, queued: false, newVersion };
       recordSyncOutcome(table, recordId, okUpd);
+      if (newVersion !== undefined) {
+        emitReconciledMutation({
+          table,
+          recordId,
+          newVersion,
+          updatedAt: new Date().toISOString(),
+        });
+      }
       return okUpd;
     } catch (err: any) {
       if (isStaleVersionError(err)) {

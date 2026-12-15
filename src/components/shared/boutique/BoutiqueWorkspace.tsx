@@ -617,9 +617,10 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     }
     const wallet = party ? rewardWallets.find((w) => w.partyId === party!.id && !w.deletedAt) : null;
     const avail = computeWalletAvailableBalances(wallet);
-    const walletDzd = wallet
+    const crmWalletDzd = wallet
       ? centimesToDzd(avail.availableAvoirCentimes)
       : Math.round((party?.walletBalanceCentimes || 0) / 100);
+    const walletDzd = Math.max(crmWalletDzd, Number(member?.balance || 0));
     return { resolvedCustomerParty: party, resolvedCustomerWalletDzd: walletDzd };
   }, [selectedCustomerId, members, crmPartyLinks, crmParties, rewardWallets]);
 
@@ -1275,47 +1276,52 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         }
       }
 
-      const sale = processSale(
-        saleItems,
-        paymentMode,
-        selectedCustomerId || undefined,
-        [
-          ticketNote?.trim(),
-          promoTtcDiscountDzd > 0
-            ? `Promotions: -${promoTtcDiscountDzd} DA (${promoEval.appliedPromotions
-                .map((p) => p.promotion.code || p.promotion.name)
-                .join(', ')})`
-            : '',
-          rewardsDraft.totalDiscountDzd > 0
-            ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DA${rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''}`
-            : '',
-        ]
-          .filter(Boolean)
-          .join(' · ') || undefined,
-        {
-          subtotal: grossSubtotal,
-          discount: allDiscountAmount,
-          discountAmount: allDiscountAmount,
-          taxAmount,
-          taxIncluded: true,
-          amountTendered: paymentMode === 'Cash' ? tenderedDzd : totalToPay,
-          changeGiven: paymentMode === 'Cash' ? changeDueDzd : 0,
-          cashierName: currentUser?.fullName || 'Caisse',
-          customerPhone: cust?.phone,
-          customerName: cust?.name || strings.walkInTitle,
-          orderChannel,
-          tableId,
-          tableLabel,
-          partyId: targetPartyId,
-          rewardRedemptionId: reservedRedemptionId,
-          ...(category === 'appointment_service' && selectedStylist
-            ? {
-                stylistId: selectedStylist.id,
-                stylistName: selectedStylist.name,
-              }
-            : {}),
-        }
-      );
+      let sale: ReturnType<typeof processSale>;
+      try {
+        sale = processSale(
+          saleItems,
+          paymentMode,
+          selectedCustomerId || undefined,
+          [
+            ticketNote?.trim(),
+            promoTtcDiscountDzd > 0
+              ? `Promotions: -${promoTtcDiscountDzd} DA (${promoEval.appliedPromotions
+                  .map((p) => p.promotion.code || p.promotion.name)
+                  .join(', ')})`
+              : '',
+            rewardsDraft.totalDiscountDzd > 0
+              ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DA${rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined,
+          {
+            subtotal: grossSubtotal,
+            discount: allDiscountAmount,
+            discountAmount: allDiscountAmount,
+            taxAmount,
+            taxIncluded: true,
+            amountTendered: paymentMode === 'Cash' ? tenderedDzd : totalToPay,
+            changeGiven: paymentMode === 'Cash' ? changeDueDzd : 0,
+            cashierName: currentUser?.fullName || 'Caisse',
+            customerPhone: cust?.phone,
+            customerName: cust?.name || strings.walkInTitle,
+            orderChannel,
+            tableId,
+            tableLabel,
+            partyId: targetPartyId,
+            rewardRedemptionId: reservedRedemptionId,
+            ...(category === 'appointment_service' && selectedStylist
+              ? {
+                  stylistId: selectedStylist.id,
+                  stylistName: selectedStylist.name,
+                }
+              : {}),
+          }
+        );
+      } catch {
+        return;
+      }
 
       if (promoEval.appliedPromotions.length > 0) {
         recordPromotionRedemptions({

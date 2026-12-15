@@ -78,11 +78,13 @@ function mapDbRowToVerticalClient(
         ? Number(row.cod_held_centimes)
         : row.credit_balance_dzd != null
           ? Math.round(Number(row.credit_balance_dzd) * 100)
-          : row.escrow_balance_dzd != null
-            ? Math.round(Number(row.escrow_balance_dzd) * 100)
-            : row.total_spent != null
-              ? Math.round(Number(row.total_spent) * 100)
-              : 0;
+          : row.balance != null
+            ? Math.round(Number(row.balance) * 100)
+            : table === 'salon_clients'
+              ? 0
+              : row.total_spent != null
+                ? Math.round(Number(row.total_spent) * 100)
+                : 0;
 
   const clientRole = String(
     row.client_role ||
@@ -278,8 +280,9 @@ function buildDbPayloadForVerticalClient(
         color_formula: rec.meta.color_formula || null,
         color_formulas: Array.isArray(rec.meta.color_formulas) ? rec.meta.color_formulas : [],
         loyalty_points: Math.round(rec.loyaltyPoints || 0),
+        balance: Number((rec.balanceCentimes / 100).toFixed(2)),
         total_visits: Number(rec.meta.total_visits || 0),
-        total_spent: Number((rec.balanceCentimes / 100).toFixed(2)),
+        total_spent: Number(rec.meta.total_spent || 0),
         last_visit_date: rec.meta.last_visit_date || null,
         notes: rec.notes || null,
       };

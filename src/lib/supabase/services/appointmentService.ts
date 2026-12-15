@@ -45,6 +45,9 @@ export const mapSalonServiceFromDb = (row: any): ServiceItem => ({
 
 export const mapSalonWorkstationFromDb = (row: any): SalonWorkstation => ({
   id: row.id,
+  accountId: row.account_id || undefined,
+  businessId: row.business_id || undefined,
+  branchId: row.branch_id || undefined,
   name: row.name,
   type: (row.zone || 'StylingChair') as SalonWorkstation['type'],
   assignedStaffName: row.assigned_stylist_name || undefined,
@@ -138,6 +141,7 @@ export const mapSalonClientFromDb = (row: any): Member => {
     remainingSessions: 0,
     gender: 'Female',
     notes: row.notes || row.hair_skin_notes || undefined,
+    balance: row.balance != null ? Number(row.balance) : 0,
     lastVisitDate: row.last_visit_date || undefined,
     clientType,
     segmentData: {
@@ -249,6 +253,154 @@ function unpackChairMeta(raw: string | null | undefined): {
   return { clientName: raw || undefined };
 }
 
+export const mapChairStationFromDb = (row: any): SalonChairStation => {
+  const priceCentimes =
+    row.service_price_centimes != null ? Number(row.service_price_centimes) : undefined;
+  const stage =
+    row.stage === 'in_progress' || row.stage === 'completed' || row.stage === 'paid'
+      ? row.stage
+      : row.status === 'Occupied'
+        ? 'in_progress'
+        : row.status === 'Free'
+          ? 'waiting'
+          : 'completed';
+  const decodedClient = unpackChairMeta(row.current_client_name);
+  return {
+    workstationId: row.id,
+    workstationName: row.chair_number,
+    currentStylistId: row.stylist_id || undefined,
+    currentStylistName: row.stylist_name || '',
+    currentAppointmentId: row.current_appointment_id || undefined,
+    currentSaleId: row.current_sale_id || undefined,
+    partyId: decodedClient.partyId,
+    clientName: decodedClient.clientName,
+    clientPhone: decodedClient.clientPhone,
+    serviceName: row.current_service_name || undefined,
+    servicePriceCentimes: priceCentimes,
+    servicePriceDzd: priceCentimes != null ? priceCentimes / 100 : undefined,
+    stage,
+    startTime: row.started_at || undefined,
+    version: row.version != null ? Number(row.version) : undefined,
+  };
+};
+
+export const mapStylistScheduleFromDb = (r: any): StylistScheduleConfig => ({
+  id: r.id,
+  accountId: r.account_id,
+  businessId: r.business_id,
+  branchId: r.branch_id,
+  staffId: r.staff_id,
+  staffName: r.staff_name || '',
+  salonClosingTime: r.salon_closing_time || '20:00',
+  weeklyHours: r.weekly_hours || {},
+  timeOffRanges: Array.isArray(r.time_off_ranges) ? r.time_off_ranges : [],
+  version: r.version != null ? Number(r.version) : undefined,
+  updatedAt: r.updated_at || undefined,
+});
+
+export const mapPrepaidPackageFromDb = (r: any): SalonPrepaidPackage => ({
+  id: r.id,
+  accountId: r.account_id,
+  businessId: r.business_id,
+  branchId: r.branch_id,
+  clientId: r.client_id || '',
+  clientName: r.client_name,
+  packageName: r.package_name,
+  serviceIds: Array.isArray(r.service_ids) ? r.service_ids : [],
+  categoryFilter: r.category_filter || undefined,
+  totalSessions: Number(r.total_sessions || 1),
+  remainingSessions: Number(r.remaining_sessions || 0),
+  priceCentimes: Number(r.price_centimes || 0),
+  expiresAt: r.expires_at || undefined,
+  paymentMethod: r.payment_method || undefined,
+  saleId: r.sale_id || undefined,
+  status: r.status || 'active',
+  createdAt: r.created_at,
+  version: r.version != null ? Number(r.version) : undefined,
+});
+
+export const mapGiftCardFromDb = (r: any): SalonGiftCard => ({
+  id: r.id,
+  accountId: r.account_id,
+  businessId: r.business_id,
+  branchId: r.branch_id,
+  code: r.code,
+  recipientName: r.recipient_name,
+  recipientPhone: r.recipient_phone || undefined,
+  purchaserName: r.purchaser_name || undefined,
+  initialCentimes: Number(r.initial_centimes || 0),
+  remainingCentimes: Number(r.remaining_centimes || 0),
+  expiresAt: r.expires_at || undefined,
+  paymentMethod: r.payment_method || undefined,
+  saleId: r.sale_id || undefined,
+  status: (r.status === 'voided' ? 'void' : r.status || 'active') as SalonGiftCard['status'],
+  createdAt: r.created_at,
+  version: r.version != null ? Number(r.version) : undefined,
+});
+
+export const mapLoyaltyEntryFromDb = (r: any): SalonLoyaltyEntry => ({
+  id: r.id,
+  accountId: r.account_id,
+  businessId: r.business_id,
+  branchId: r.branch_id,
+  clientId: r.client_id,
+  clientName: r.client_name || undefined,
+  appointmentId: r.appointment_id || undefined,
+  pointsDelta: Number(r.points_delta || 0),
+  balanceAfter: Number(r.balance_after || 0),
+  reason: r.reason,
+  recordedAt: r.recorded_at,
+  version: r.version != null ? Number(r.version) : undefined,
+});
+
+export const mapConsentFormFromDb = (r: any): SalonConsentForm => ({
+  id: r.id,
+  accountId: r.account_id,
+  businessId: r.business_id,
+  branchId: r.branch_id,
+  clientId: r.client_id || '',
+  clientName: r.client_name,
+  appointmentId: r.appointment_id || undefined,
+  serviceId: r.service_id || undefined,
+  serviceName: r.service_name,
+  protocolType: r.protocol_type,
+  medicalChecklist: r.medical_checklist || {},
+  allergiesAcknowledged: Boolean(r.allergies_acknowledged),
+  signatureDataUrl: r.signature_data_url,
+  beforePhotoPath: r.before_photo_path || undefined,
+  afterPhotoPath: r.after_photo_path || undefined,
+  signedAt: r.signed_at,
+  version: r.version != null ? Number(r.version) : undefined,
+});
+
+export const mapHammamSessionFromDb = (r: any): SalonHammamSession => ({
+  id: r.id,
+  accountId: r.account_id,
+  businessId: r.business_id,
+  branchId: r.branch_id,
+  cabinName: r.cabin_name,
+  genderBlock: r.gender_block,
+  clientId: r.client_id || undefined,
+  clientName: r.client_name,
+  clientPhone: r.client_phone || undefined,
+  attendantId: r.attendant_id || undefined,
+  attendantName: r.attendant_name || undefined,
+  date: r.session_date,
+  startTime: r.start_time,
+  endTime: r.end_time,
+  capacity: Number(r.capacity || 1),
+  bookedCount: Number(r.booked_count || 1),
+  addons: Array.isArray(r.addons) ? r.addons : [],
+  priceCentimes: Number(r.price_centimes || 0),
+  status: r.status || 'Booked',
+  isPaid: r.is_paid != null ? Boolean(r.is_paid) : false,
+  paymentMethod: r.payment_method || undefined,
+  saleId: r.sale_id || undefined,
+  notes: r.notes || undefined,
+  createdAt: r.created_at,
+  version: r.version != null ? Number(r.version) : undefined,
+});
+
 function isMissingColumnError(err: any): boolean {
   const msg = String(err?.message || err || '');
   return (
@@ -319,6 +471,7 @@ export const appointmentService = {
       color_formula: latestFormula,
       color_formulas: colorFormulas,
       loyalty_points: Math.round(Number(seg.loyaltyPoints || 0)),
+      balance: Number(member.balance ?? 0),
       total_visits: Math.max(0, Math.round(Number(seg.totalVisits || 0))),
       total_spent: Number(seg.lifetimeSpent || 0),
       last_visit_date: member.lastVisitDate || seg.lastVisitDate || null,
@@ -345,22 +498,40 @@ export const appointmentService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('salon_appointments')
-          .select(
-            'id, account_id, business_id, branch_id, stylist_id, staff_id, client_id, client_name, client_phone, staff_name, service_id, service_name, appointment_date, start_time, end_time, duration_minutes, price, status, notes, deposit_centimes, deposit_status, cancellation_cutoff_hours, refunded_deposit_centimes, allergy_override_confirmed, booking_channel, consumables_deducted, package_id, gift_card_code, loyalty_points_used, loyalty_points_earned, is_paid, payment_method, version, created_at'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('appointment_date', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to);
+    const extSelect =
+      'id, account_id, business_id, branch_id, stylist_id, staff_id, workstation_id, sale_id, client_id, client_name, client_phone, staff_name, service_id, service_name, appointment_date, start_time, end_time, duration_minutes, price, status, notes, deposit_centimes, deposit_status, cancellation_cutoff_hours, refunded_deposit_centimes, allergy_override_confirmed, booking_channel, consumables_deducted, package_id, gift_card_code, loyalty_points_used, loyalty_points_earned, is_paid, payment_method, retail_products_total, tip_amount, version, created_at';
+    const baseSelect =
+      'id, account_id, business_id, branch_id, stylist_id, staff_id, workstation_id, sale_id, client_id, client_name, client_phone, staff_name, service_id, service_name, appointment_date, start_time, end_time, duration_minutes, price, status, notes, deposit_centimes, deposit_status, cancellation_cutoff_hours, refunded_deposit_centimes, allergy_override_confirmed, booking_channel, consumables_deducted, package_id, gift_card_code, loyalty_points_used, loyalty_points_earned, is_paid, payment_method, version, created_at';
 
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+    const runQuery = async (cols: string) =>
+      fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('salon_appointments')
+            .select(cols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('appointment_date', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to);
+
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
+
+    try {
+      let rows: any[];
+      try {
+        rows = await runQuery(extSelect);
+      } catch (err: any) {
+        if (isMissingColumnError(err)) {
+          rows = await runQuery(baseSelect);
+        } else {
+          throw err;
+        }
+      }
 
       return rows.map(mapAppointmentFromDb);
     } catch {
@@ -384,6 +555,7 @@ export const appointmentService = {
       client_phone: apt.clientPhone || null,
       stylist_id: apt.staffId ? toValidUuid(apt.staffId) : null,
       staff_name: apt.staffName,
+      workstation_id: apt.chairId ? toValidUuid(apt.chairId) : null,
       service_id: apt.serviceId ? toValidUuid(apt.serviceId) : null,
       service_name: apt.serviceName,
       appointment_date: apt.date,
@@ -406,6 +578,9 @@ export const appointmentService = {
       loyalty_points_earned: apt.loyaltyPointsEarned ?? 0,
       is_paid: Boolean(apt.isPaid),
       payment_method: apt.paymentMethod || null,
+      sale_id: apt.saleId ? toValidUuid(apt.saleId) : null,
+      retail_products_total: Number(apt.retailProductsTotal || 0),
+      tip_amount: Number(apt.tipAmount || 0),
     };
 
     const res = await syncCoordinator.mutateOrQueueUpsert('salon_appointments', payload, {
@@ -677,36 +852,7 @@ export const appointmentService = {
       if (updatedAfter) query = query.gt('updated_at', updatedAfter);
       return query;
     });
-    return data.map((row: any): SalonChairStation => {
-      const priceCentimes =
-        row.service_price_centimes != null ? Number(row.service_price_centimes) : undefined;
-      const stage =
-        row.stage === 'in_progress' || row.stage === 'completed' || row.stage === 'paid'
-          ? row.stage
-          : row.status === 'Occupied'
-          ? 'in_progress'
-          : row.status === 'Free'
-          ? 'waiting'
-          : 'completed';
-      const decodedClient = unpackChairMeta(row.current_client_name);
-      return {
-        workstationId: row.id,
-        workstationName: row.chair_number,
-        currentStylistId: row.stylist_id || undefined,
-        currentStylistName: row.stylist_name || '',
-        currentAppointmentId: row.current_appointment_id || undefined,
-        currentSaleId: row.current_sale_id || undefined,
-        partyId: decodedClient.partyId,
-        clientName: decodedClient.clientName,
-        clientPhone: decodedClient.clientPhone,
-        serviceName: row.current_service_name || undefined,
-        servicePriceCentimes: priceCentimes,
-        servicePriceDzd: priceCentimes != null ? priceCentimes / 100 : undefined,
-        stage,
-        startTime: row.started_at || undefined,
-        version: row.version != null ? Number(row.version) : undefined,
-      };
-    });
+    return data.map(mapChairStationFromDb);
   },
 
   async upsertChairStation(
@@ -764,7 +910,7 @@ export const appointmentService = {
     const data = await fetchAllPages<any>((from, to) =>
       (client as any)
         .from('salon_workstations')
-        .select('id, name, zone, assigned_stylist_name, status, version')
+        .select('id, account_id, business_id, branch_id, name, zone, assigned_stylist_name, status, version')
         .eq('branch_id', toValidUuid(branchId))
         .is('deleted_at', null)
         .order('id', { ascending: true })
@@ -918,19 +1064,7 @@ export const appointmentService = {
           .order('id', { ascending: true })
           .range(from, to)
       );
-      return rows.map((r: any): StylistScheduleConfig => ({
-        id: r.id,
-        accountId: r.account_id,
-        businessId: r.business_id,
-        branchId: r.branch_id,
-        staffId: r.staff_id,
-        staffName: r.staff_name || '',
-        salonClosingTime: r.salon_closing_time || '20:00',
-        weeklyHours: r.weekly_hours || {},
-        timeOffRanges: Array.isArray(r.time_off_ranges) ? r.time_off_ranges : [],
-        version: r.version != null ? Number(r.version) : undefined,
-        updatedAt: r.updated_at || undefined,
-      }));
+      return rows.map(mapStylistScheduleFromDb);
     } catch {
       return [];
     }
@@ -972,26 +1106,7 @@ export const appointmentService = {
           .order('created_at', { ascending: false })
           .range(from, to)
       );
-      return rows.map((r: any): SalonPrepaidPackage => ({
-        id: r.id,
-        accountId: r.account_id,
-        businessId: r.business_id,
-        branchId: r.branch_id,
-        clientId: r.client_id || '',
-        clientName: r.client_name,
-        packageName: r.package_name,
-        serviceIds: Array.isArray(r.service_ids) ? r.service_ids : [],
-        categoryFilter: r.category_filter || undefined,
-        totalSessions: Number(r.total_sessions || 1),
-        remainingSessions: Number(r.remaining_sessions || 0),
-        priceCentimes: Number(r.price_centimes || 0),
-        expiresAt: r.expires_at || undefined,
-        paymentMethod: r.payment_method || undefined,
-        saleId: r.sale_id || undefined,
-        status: r.status || 'active',
-        createdAt: r.created_at,
-        version: r.version != null ? Number(r.version) : undefined,
-      }));
+      return rows.map(mapPrepaidPackageFromDb);
     } catch {
       return [];
     }
@@ -1045,24 +1160,7 @@ export const appointmentService = {
           .order('created_at', { ascending: false })
           .range(from, to)
       );
-      return rows.map((r: any): SalonGiftCard => ({
-        id: r.id,
-        accountId: r.account_id,
-        businessId: r.business_id,
-        branchId: r.branch_id,
-        code: r.code,
-        recipientName: r.recipient_name,
-        recipientPhone: r.recipient_phone || undefined,
-        purchaserName: r.purchaser_name || undefined,
-        initialCentimes: Number(r.initial_centimes || 0),
-        remainingCentimes: Number(r.remaining_centimes || 0),
-        expiresAt: r.expires_at || undefined,
-        paymentMethod: r.payment_method || undefined,
-        saleId: r.sale_id || undefined,
-        status: (r.status === 'voided' ? 'void' : r.status || 'active') as SalonGiftCard['status'],
-        createdAt: r.created_at,
-        version: r.version != null ? Number(r.version) : undefined,
-      }));
+      return rows.map(mapGiftCardFromDb);
     } catch {
       return [];
     }
@@ -1114,20 +1212,7 @@ export const appointmentService = {
           .order('recorded_at', { ascending: false })
           .range(from, to)
       );
-      return rows.map((r: any): SalonLoyaltyEntry => ({
-        id: r.id,
-        accountId: r.account_id,
-        businessId: r.business_id,
-        branchId: r.branch_id,
-        clientId: r.client_id,
-        clientName: r.client_name || undefined,
-        appointmentId: r.appointment_id || undefined,
-        pointsDelta: Number(r.points_delta || 0),
-        balanceAfter: Number(r.balance_after || 0),
-        reason: r.reason,
-        recordedAt: r.recorded_at,
-        version: r.version != null ? Number(r.version) : undefined,
-      }));
+      return rows.map(mapLoyaltyEntryFromDb);
     } catch {
       return [];
     }
@@ -1171,25 +1256,7 @@ export const appointmentService = {
           .order('signed_at', { ascending: false })
           .range(from, to)
       );
-      return rows.map((r: any): SalonConsentForm => ({
-        id: r.id,
-        accountId: r.account_id,
-        businessId: r.business_id,
-        branchId: r.branch_id,
-        clientId: r.client_id || '',
-        clientName: r.client_name,
-        appointmentId: r.appointment_id || undefined,
-        serviceId: r.service_id || undefined,
-        serviceName: r.service_name,
-        protocolType: r.protocol_type,
-        medicalChecklist: r.medical_checklist || {},
-        allergiesAcknowledged: Boolean(r.allergies_acknowledged),
-        signatureDataUrl: r.signature_data_url,
-        beforePhotoPath: r.before_photo_path || undefined,
-        afterPhotoPath: r.after_photo_path || undefined,
-        signedAt: r.signed_at,
-        version: r.version != null ? Number(r.version) : undefined,
-      }));
+      return rows.map(mapConsentFormFromDb);
     } catch {
       return [];
     }
@@ -1243,33 +1310,7 @@ export const appointmentService = {
           .order('session_date', { ascending: true })
           .range(from, to)
       );
-      return rows.map((r: any): SalonHammamSession => ({
-        id: r.id,
-        accountId: r.account_id,
-        businessId: r.business_id,
-        branchId: r.branch_id,
-        cabinName: r.cabin_name,
-        genderBlock: r.gender_block,
-        clientId: r.client_id || undefined,
-        clientName: r.client_name,
-        clientPhone: r.client_phone || undefined,
-        attendantId: r.attendant_id || undefined,
-        attendantName: r.attendant_name || undefined,
-        date: r.session_date,
-        startTime: r.start_time,
-        endTime: r.end_time,
-        capacity: Number(r.capacity || 1),
-        bookedCount: Number(r.booked_count || 1),
-        addons: Array.isArray(r.addons) ? r.addons : [],
-        priceCentimes: Number(r.price_centimes || 0),
-        status: r.status || 'Booked',
-        isPaid: r.is_paid != null ? Boolean(r.is_paid) : false,
-        paymentMethod: r.payment_method || undefined,
-        saleId: r.sale_id || undefined,
-        notes: r.notes || undefined,
-        createdAt: r.created_at,
-        version: r.version != null ? Number(r.version) : undefined,
-      }));
+      return rows.map(mapHammamSessionFromDb);
     } catch {
       return [];
     }

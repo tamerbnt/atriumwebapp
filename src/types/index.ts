@@ -947,6 +947,9 @@ export interface StylistPayout {
 
 export interface SalonWorkstation {
   id: string;
+  accountId?: string;
+  businessId?: string;
+  branchId?: string;
   name: string;
   type: 'StylingChair' | 'WashBasin' | 'SpaCabin' | 'NailStation';
   assignedStaffId?: string;

@@ -263,12 +263,19 @@ const TABLE_REPLAY_PRIORITY: Record<string, number> = {
   bi_report_snapshots: 52,
   gym_member_freeze_logs: 41,
   gym_trainer_commissions: 43,
+  salon_workstations: 18,
+  salon_services: 18,
+  salon_chair_stations: 21,
   salon_stylist_schedules: 22,
   salon_prepaid_packages: 25,
   salon_gift_cards: 25,
-  salon_consent_forms: 42,
+  salon_appointments: 30,
+  salon_sales: 40,
+  salon_sale_items: 41,
   salon_hammam_sessions: 40,
+  salon_consent_forms: 42,
   salon_loyalty_ledger: 44,
+  salon_stylist_payouts: 45,
   pm_clients: 19,
   pm_projects: 20,
   pm_milestones: 24,
@@ -451,6 +458,16 @@ export function registerReconciledMutationListener(
   return () => {
     reconciledListeners.delete(listener);
   };
+}
+
+export function emitReconciledMutation(event: ReconciledMutationEvent): void {
+  reconciledListeners.forEach((fn) => {
+    try {
+      fn(event);
+    } catch {
+      // ignore listener errors
+    }
+  });
 }
 
 export function registerQueueConflictListener(
@@ -903,6 +920,9 @@ function getItemReplayPriority(item: OfflineMutationItem): number {
     if (item.fn === 'agri_log_irrigation_guarded') return 350;
     if (item.fn === 'agri_consume_input_stock') return 385;
     if (item.fn === 'agri_record_milking_guarded') return 405;
+    if (item.fn === 'cancel_salon_appointment_with_deposit') return 325;
+    if (item.fn === 'redeem_salon_package_or_gift_card') return 350;
+    if (item.fn === 'salon_checkout_appointment') return 405;
   }
   return (item.table ? TABLE_REPLAY_PRIORITY[item.table] ?? 35 : 48) * 10 + getKindPriority(item.kind);
 }

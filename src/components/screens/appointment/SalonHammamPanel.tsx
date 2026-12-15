@@ -11,7 +11,7 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
-import { HammamGenderBlock, HammamSessionStatus, SalonHammamSession } from '../../../types/index';
+import { HammamGenderBlock, HammamSessionStatus, Sale, SalonHammamSession } from '../../../types/index';
 import { evaluateHammamSessionSlot } from '../../../utils/appointmentDepth';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { calculateArt317Timbre, formatMoney } from '../../../utils/rules';
@@ -323,12 +323,17 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
     const applyTimbreFiscal = currentBusinessConfig?.applyTimbreFiscal !== false;
     const discountDzd = Math.max(0, Number(checkoutDiscountDzd || 0));
     const tipAmountDzd = Math.max(0, Number(checkoutTipDzd || 0));
-    const sale = checkoutHammamSession(checkoutSession.id, checkoutMethod, {
-      retailItems: checkoutRetailItems,
-      tipAmountDzd,
-      discountDzd,
-      applyTimbreFiscal,
-    });
+    let sale: Sale;
+    try {
+      sale = checkoutHammamSession(checkoutSession.id, checkoutMethod, {
+        retailItems: checkoutRetailItems,
+        tipAmountDzd,
+        discountDzd,
+        applyTimbreFiscal,
+      });
+    } catch {
+      return;
+    }
     setLastHammamReceipt({
       session: checkoutSession,
       amountDzd: sale.totalAmount,

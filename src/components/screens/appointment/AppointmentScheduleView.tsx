@@ -983,22 +983,38 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               ? activeWorkstations.map((ws, idx) => ({
                   id: ws.id,
                   title: ws.name,
-                  subtitle: ws.type || `Poste ${idx + 1}`,
+                  subtitle: ws.assignedStaffName
+                    ? `${ws.type} · ${ws.assignedStaffName}`
+                    : ws.type,
                   avatar: `P${idx + 1}`,
                   isWorkstation: true,
                   colIndex: idx,
                 }))
-              : salonStylists.map((st, idx) => ({
-                  id: st.id,
-                  title: st.fullName,
-                  subtitle: `${st.role} · Post ${idx + 1}`,
-                  avatar: st.fullName
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join(''),
-                  isWorkstation: false,
-                  colIndex: idx,
-                }));
+              : salonStylists.map((st, idx) => {
+                  const matchedWs = st.chairOrStudio
+                    ? activeWorkstations.find(
+                        (w) =>
+                          w.id === st.chairOrStudio ||
+                          w.name.toLowerCase() === st.chairOrStudio?.toLowerCase()
+                      )
+                    : activeWorkstations.find(
+                        (w) =>
+                          w.assignedStaffName &&
+                          w.assignedStaffName.toLowerCase() === st.fullName.toLowerCase()
+                      );
+                  const seatLabel = st.chairOrStudio || matchedWs?.name;
+                  return {
+                    id: st.id,
+                    title: st.fullName,
+                    subtitle: seatLabel ? `${st.role} · ${seatLabel}` : st.role,
+                    avatar: st.fullName
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join(''),
+                    isWorkstation: false,
+                    colIndex: idx,
+                  };
+                });
 
             const matchesColumn = (apt: Appointment, col: (typeof columnsList)[number]) => {
               if (!col.isWorkstation) return apt.staffId === col.id;

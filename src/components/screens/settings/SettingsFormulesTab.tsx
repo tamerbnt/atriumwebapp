@@ -165,13 +165,15 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
+  const defaultSalonCommission = currentBusinessConfig.categorySettings?.defaultCommissionPercent ?? 35;
+
   const resetForm = () => {
     setEditingId(null);
     setFormCode('');
     setFormName('');
     setFormDescription('');
     setFormPrice(0);
-    setFormRatePercent(0);
+    setFormRatePercent(descriptor.mode === 'salon_services' ? defaultSalonCommission : 0);
     setFormDurationValue(descriptor.mode === 'gym_plans' ? 0 : 1);
     setFormDurationUnit(descriptor.mode === 'salon_services' ? 'minutes' : 'days');
     setFormTaxRate(currentBusinessConfig.defaultTvaRate ?? 19);
@@ -213,13 +215,14 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     resetForm();
     setEditingId(srv.id);
     setFormName(srv.name);
-    setFormDescription(srv.category || '');
+    setFormDescription(srv.description || '');
     setServiceCategory(srv.category || 'Hair');
     setFormPrice(srv.price ?? 0);
-    setFormRatePercent(srv.commissionRate ?? 35);
+    setFormRatePercent(srv.commissionRate ?? defaultSalonCommission);
     setFormDurationValue(srv.durationMinutes ?? 30);
     setServiceBuffer(srv.bufferMinutes ?? 10);
     setServiceCost(srv.costPrice ?? 0);
+    setFormIsActive(srv.isActive ?? true);
     setIsModalOpen(true);
   };
 
@@ -282,6 +285,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
         addMembershipPlan(payload);
       }
     } else if (descriptor.mode === 'salon_services') {
+      const existingService = editingId ? servicesCatalog.find((s) => s.id === editingId) : undefined;
       const payload = {
         name: formName.trim(),
         category: serviceCategory,
@@ -290,7 +294,13 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
         price: Number(formPrice) || 0,
         costPrice: Number(serviceCost) || 0,
         commissionRate: Number(formRatePercent) || 0,
-        colorCode: '#C05621',
+        description: formDescription.trim() || undefined,
+        colorCode: existingService?.colorCode || existingService?.color || '#C05621',
+        color: existingService?.color,
+        allergyKeywords: existingService?.allergyKeywords,
+        requiresConsent: existingService?.requiresConsent,
+        consumables: existingService?.consumables,
+        isActive: existingService ? formIsActive : true,
       };
       if (editingId) {
         updateServiceItem(editingId, payload);
@@ -723,7 +733,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                           <span className="t-cap text-[var(--muted)]">{srv.category}</span>
                         </div>
                         <p className="t-cap text-[var(--muted)] tabular-nums">
-                          {srv.durationMinutes} min · {L('Commission', 'Commission', 'العمولة')}: {srv.commissionRate ?? 35}%
+                          {srv.durationMinutes} min · {L('Commission', 'Commission', 'العمولة')}: {srv.commissionRate ?? defaultSalonCommission}%
                         </p>
                       </div>
                       <div className="flex items-center justify-between sm:justify-end gap-[var(--s3,12px)] shrink-0">
@@ -921,22 +931,36 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           )}
 
           {descriptor.mode === 'salon_services' ? (
-            <LabelSelect
-              field="serviceCategory"
-              label={L('Service Category', 'Catégorie prestation', 'تصنيف الخدمة')}
-              value={serviceCategory}
-              onChange={(val) => setServiceCategory(val as ServiceItem['category'])}
-              height={40}
-              corner={12}
-              options={[
-                { value: 'Hair', label: L('Hair', 'Coiffure', 'شعر') },
-                { value: 'Barber', label: L('Barber', 'Barbier', 'حلاقة') },
-                { value: 'Nails', label: L('Nails', 'Onglerie', 'أظافر') },
-                { value: 'Facial', label: L('Facial', 'Soin Visage', 'العناية بالوجه') },
-                { value: 'Massage', label: L('Massage & Spa', 'Massage & Spa', 'مساج وسبا') },
-                { value: 'Bridal', label: L('Bridal', 'Mariée', 'عرائس') },
-              ]}
-            />
+            <>
+              <LabelSelect
+                field="serviceCategory"
+                label={L('Service Category', 'Catégorie prestation', 'تصنيف الخدمة')}
+                value={serviceCategory}
+                onChange={(val) => setServiceCategory(val as ServiceItem['category'])}
+                height={40}
+                corner={12}
+                options={[
+                  { value: 'Hair', label: L('Hair', 'Coiffure', 'شعر') },
+                  { value: 'Color', label: L('Color & Balayage', 'Coloration', 'صبغة') },
+                  { value: 'Barber', label: L('Barber', 'Barbier', 'حلاقة') },
+                  { value: 'Nails', label: L('Nails', 'Onglerie', 'أظافر') },
+                  { value: 'Facial', label: L('Facial', 'Soin Visage', 'العناية بالوجه') },
+                  { value: 'Massage', label: L('Massage & Spa', 'Massage & Spa', 'مساج وسبا') },
+                  { value: 'Hammam', label: L('Hammam', 'Hammam', 'حمام') },
+                  { value: 'Bridal', label: L('Bridal', 'Mariée', 'عرائس') },
+                  { value: 'Laser', label: L('Laser', 'Laser', 'ليزر') },
+                  { value: 'Tattoo', label: L('Microblading & Tattoo', 'Tatouage / Dermopigmentation', 'تاتو وتجميل دائم') },
+                ]}
+              />
+              <LabelInput
+                field="formDescription"
+                label={L('Description', 'Description / Détails', 'الوصف')}
+                value={formDescription}
+                onChange={setFormDescription}
+                height={40}
+                corner={12}
+              />
+            </>
           ) : (
             <LabelInput
               field="formDescription"

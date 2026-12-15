@@ -1429,6 +1429,15 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     value={catSettings.defaultCommissionPercent ?? 35}
                     onChange={(val) => updateSetting('defaultCommissionPercent', Number(val) || 0)}
                   />
+                  <LabelInput
+                    type="number"
+                    min={0}
+                    max={100}
+                    disabled={!canEdit}
+                    label={L('Default Retail Commission (%)', 'Commission revente boutique (%)', 'عمولة مبيعات المتجر (%)')}
+                    value={catSettings.defaultRetailCommissionPercent ?? 10}
+                    onChange={(val) => updateSetting('defaultRetailCommissionPercent', Number(val) || 0)}
+                  />
                   <div className="flex flex-col gap-[var(--s1,4px)]">
                     <span className="t-cap text-[var(--text-2)] font-medium">
                       {L('Booking Slot Interval', 'Granularité créneaux (min)', 'مدة الفترة الزمنية')}
@@ -1457,6 +1466,13 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     label={L('Cancellation Notice (Hours)', 'Délai annulation (Heures)', 'مهلة الإلغاء (ساعات)')}
                     value={catSettings.cancellationWindowHours ?? 12}
                     onChange={(val) => updateSetting('cancellationWindowHours', Number(val) || 0)}
+                  />
+                  <LabelInput
+                    type="time"
+                    disabled={!canEdit}
+                    label={L('Salon Closing Time', 'Heure de fermeture salon', 'وقت إغلاق الصالون')}
+                    value={catSettings.salonClosingTime || '20:00'}
+                    onChange={(val) => updateSetting('salonClosingTime', val || '20:00')}
                   />
                 </>
               )}

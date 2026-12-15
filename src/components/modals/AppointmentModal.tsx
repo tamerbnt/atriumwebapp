@@ -132,7 +132,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const [startTime, setStartTime] = useState(() => appointment?.startTime || initialTime || '10:00');
   const [durationMinutes, setDurationMinutes] = useState(() => appointment?.durationMinutes ?? servicesCatalog[0]?.durationMinutes ?? 60);
   const [price, setPrice] = useState(() => (appointment?.price !== undefined ? String(appointment.price) : String(servicesCatalog[0]?.price ?? '')));
-  const [status, setStatus] = useState<AppointmentStatus>('Confirmed');
+  const [status, setStatus] = useState<AppointmentStatus>(() => appointment?.status || 'Confirmed');
   const [notes, setNotes] = useState('');
   const [bookingChannel, setBookingChannel] = useState<'desk' | 'online' | 'whatsapp' | 'walkin'>('desk');
   const [depositDzd, setDepositDzd] = useState('0');
@@ -1068,6 +1068,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               value={status}
               onChange={(val) => setStatus(val as AppointmentStatus)}
               options={[
+                { value: 'Booked', label: localizeStatus('Booked', language) },
                 { value: 'Confirmed', label: t('apt_status_confirmed', language) },
                 { value: 'InChair', label: t('apt_status_inchair', language) },
                 { value: 'Completed', label: t('apt_status_completed', language) },
