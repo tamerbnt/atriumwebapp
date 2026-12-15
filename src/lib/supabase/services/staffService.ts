@@ -79,26 +79,42 @@ export const staffService = {
     }
 
     try {
-      const rows = await fetchAllPages(
-        (from, to) => {
-          let query = client
-            .from('staff')
-            .select(
-              'id, account_id, business_id, branch_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, status, version'
-            )
-            .eq('account_id', accountId)
-            .eq('is_active', true)
-            .is('deleted_at', null)
-            .order('id', { ascending: true })
-            .range(from, to);
+      const extCols =
+        'id, account_id, business_id, branch_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, chair_or_studio, service_commission_rate, retail_commission_rate, status';
+      const baseCols =
+        'id, account_id, business_id, branch_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, status';
 
-          if (updatedAfter) {
-            query = query.gt('updated_at', updatedAfter);
-          }
-          return query;
-        },
-        { throwOnError: true }
-      );
+      const runQuery = (cols: string) =>
+        fetchAllPages(
+          (from, to) => {
+            let query = client
+              .from('staff')
+              .select(cols)
+              .eq('account_id', accountId)
+              .eq('is_active', true)
+              .is('deleted_at', null)
+              .order('id', { ascending: true })
+              .range(from, to);
+
+            if (updatedAfter) {
+              query = query.gt('updated_at', updatedAfter);
+            }
+            return query;
+          },
+          { throwOnError: true }
+        );
+
+      let rows: any[];
+      try {
+        rows = await runQuery(extCols);
+      } catch (err: any) {
+        const msg = String(err?.message || err || '');
+        if (err?.code === '42703' || err?.code === 'PGRST204' || /column .* does not exist/i.test(msg)) {
+          rows = await runQuery(baseCols);
+        } else {
+          throw err;
+        }
+      }
       return rows.map((row) => mapStaffFromDb(row, branchId));
     } catch (error) {
       console.warn('[staffService] fetchStaff failed:', error);
@@ -133,6 +149,15 @@ export const staffService = {
       payment_method: staff.paymentMethod || 'cash',
       card_id: staff.cardId || null,
       badge_token: staff.badgeToken || null,
+      ...(staff.chairOrStudio !== undefined || staff.assignedChairOrStudio !== undefined
+        ? { chair_or_studio: staff.chairOrStudio ?? staff.assignedChairOrStudio ?? null }
+        : {}),
+      ...(staff.serviceCommissionRate !== undefined
+        ? { service_commission_rate: staff.serviceCommissionRate }
+        : {}),
+      ...(staff.retailCommissionRate !== undefined
+        ? { retail_commission_rate: staff.retailCommissionRate }
+        : {}),
       status: staff.status || 'active',
       is_active: staff.isActive ?? true,
       updated_at: trace.updated_at,
@@ -177,6 +202,15 @@ export const staffService = {
       payment_method: staff.paymentMethod || 'cash',
       card_id: staff.cardId || null,
       badge_token: staff.badgeToken || null,
+      ...(staff.chairOrStudio !== undefined || staff.assignedChairOrStudio !== undefined
+        ? { chair_or_studio: staff.chairOrStudio ?? staff.assignedChairOrStudio ?? null }
+        : {}),
+      ...(staff.serviceCommissionRate !== undefined
+        ? { service_commission_rate: staff.serviceCommissionRate }
+        : {}),
+      ...(staff.retailCommissionRate !== undefined
+        ? { retail_commission_rate: staff.retailCommissionRate }
+        : {}),
       status: staff.status || 'active',
       is_active: staff.isActive ?? true,
       updated_at: trace.updated_at,

@@ -336,6 +336,18 @@ function createMockEnvironment(initialSystemDark = false) {
         'glacier:dark': '#5CC8FA',
         'ruby:light': '#D01C22',
         'ruby:dark': '#FF5A52',
+        'spectrum:light': '#4F46E5',
+        'spectrum:dark': '#8B93FF',
+        'aurora:light': '#0F766E',
+        'aurora:dark': '#2DD4BF',
+        'sunrise:light': '#C2410C',
+        'sunrise:dark': '#FB923C',
+        'cotton:light': '#6D28D9',
+        'cotton:dark': '#A78BFA',
+        'mist:light': '#0369A1',
+        'mist:dark': '#38BDF8',
+        'peach:light': '#BE123C',
+        'peach:dark': '#FB7185',
       };
       return map[`${pal}:${theme}`] || '#C9461F';
     },
@@ -423,6 +435,12 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       signal: '#D92419',
       glacier: '#2AB4F2',
       ruby: '#D01C22',
+      spectrum: '#4F46E5',
+      aurora: '#0F766E',
+      sunrise: '#C2410C',
+      cotton: '#6D28D9',
+      mist: '#0369A1',
+      peach: '#BE123C',
     };
 
     for (const pal of [
@@ -437,6 +455,12 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       'signal',
       'glacier',
       'ruby',
+      'spectrum',
+      'aurora',
+      'sunrise',
+      'cotton',
+      'mist',
+      'peach',
       'default',
     ] as const) {
       setPaletteAction(pal);
@@ -460,6 +484,7 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     expect(env.mockStorage.getItem('atrium_theme_mode')).toBe('auto');
     expect(env.mockStorage.getItem('atrium_theme')).toBe('dark');
     expect(env.attrs.get('data-theme')).toBe('dark');
+    expect(env.attrs.get('data-mode')).toBe('dark');
     expect(env.attrs.get('data-atrium-theme')).toBe('dark');
     expect(env.classes.has('dark')).toBe(true);
 
@@ -468,6 +493,7 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     syncSystemThemeAction();
     expect(getGlobalState().theme).toBe('light');
     expect(env.attrs.get('data-theme')).toBe('light');
+    expect(env.attrs.get('data-mode')).toBe('light');
     expect(env.classes.has('dark')).toBe(false);
 
     // Switching to manual dark ignores subsequent system light/dark updates
@@ -480,6 +506,7 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     syncSystemThemeAction();
     expect(getGlobalState().theme).toBe('dark');
     expect(env.attrs.get('data-theme')).toBe('dark');
+    expect(env.attrs.get('data-mode')).toBe('dark');
   });
 
   it('applies inline facility accent variables ONLY on default palette and clears them on calm/color/pro', () => {
@@ -501,6 +528,12 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       'signal',
       'glacier',
       'ruby',
+      'spectrum',
+      'aurora',
+      'sunrise',
+      'cotton',
+      'mist',
+      'peach',
     ] as const) {
       applyFacilityAccentCssVars('medical_clinic', 'light', pal);
       expect(env.styleProps.has('--facility-accent')).toBe(false);
@@ -524,7 +557,11 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     expect(html).toContain('prefers-color-scheme: dark');
     expect(html).toContain("setAttribute('data-pal'");
     expect(html).toContain("setAttribute('data-theme'");
+    expect(html).toContain("setAttribute('data-mode'");
     expect(html).toContain("setAttribute('data-atrium-theme'");
+    for (const mesh of ['spectrum', 'aurora', 'sunrise', 'cotton', 'mist', 'peach']) {
+      expect(html).toContain(mesh);
+    }
     expect(html.indexOf('atrium_palette')).toBeLessThan(html.indexOf('/src/main.tsx'));
   });
 
@@ -636,6 +673,91 @@ describe('Multi-palette & light/dark/auto theme system', () => {
     expect(chartsCss).toContain(".ax-card[data-surface='dark']");
     expect(chartsCss).toContain('--hero');
     expect(chartsCss).toContain('--brand-on-dark');
+  });
+
+  it('defines all 12 mesh theme blocks ([data-theme][data-mode]) with exact colours and compositor-only shell rules', () => {
+    const tokensCss = readFileSync(join(process.cwd(), 'src/atrium/styles/tokens.css'), 'utf8');
+    const shellCss = readFileSync(join(process.cwd(), 'src/atrium/components/Shell/AppShell.module.css'), 'utf8');
+    const settingsSrc = readFileSync(join(process.cwd(), 'src/components/screens/SettingsScreen.tsx'), 'utf8');
+
+    const extractMeshBlock = (themeId: string, mode: 'light' | 'dark'): Record<string, string> => {
+      const marker = `[data-theme='${themeId}'][data-mode='${mode}']`;
+      const idx = tokensCss.indexOf(marker);
+      expect(idx, `Missing block ${marker}`).toBeGreaterThan(-1);
+      const braceOpen = tokensCss.indexOf('{', idx);
+      const braceClose = tokensCss.indexOf('}', braceOpen);
+      const body = tokensCss.slice(braceOpen + 1, braceClose);
+      const out: Record<string, string> = {};
+      for (const m of body.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+        out[m[1]] = m[2].trim();
+      }
+      return out;
+    };
+
+    const expectedMeshSpecs: Array<{
+      id: string;
+      mode: 'light' | 'dark';
+      app: string;
+      panel: string;
+      card: string;
+      ink: string;
+      pri: string;
+      navAct: string;
+      navActT: string;
+      okBg: string;
+      okFg: string;
+      barA: string;
+      barB: string;
+    }> = [
+      { id: 'spectrum', mode: 'light', app: '#2A0F6B', panel: '#FDFDFF', card: '#FFFFFF', ink: '#16123A', pri: '#4F46E5', navAct: '#FFFFFF', navActT: '#3B2FC4', okBg: '#DDF6EA', okFg: '#17663F', barA: '#4F46E5', barB: '#D61F69' },
+      { id: 'spectrum', mode: 'dark', app: '#0A0620', panel: '#0E0A22', card: '#171234', ink: '#F4F2FF', pri: '#8B93FF', navAct: '#FFFFFF', navActT: '#3B2FC4', okBg: '#123A2A', okFg: '#7FE0AC', barA: '#8B93FF', barB: '#FF5CA8' },
+      { id: 'aurora', mode: 'light', app: '#052B3F', panel: '#FBFEFE', card: '#FFFFFF', ink: '#0B2530', pri: '#0F766E', navAct: '#FFFFFF', navActT: '#0B5E58', okBg: '#DDF6EA', okFg: '#17663F', barA: '#0F766E', barB: '#2F6BFF' },
+      { id: 'aurora', mode: 'dark', app: '#031A28', panel: '#08161F', card: '#0F222F', ink: '#EAF8F7', pri: '#2DD4BF', navAct: '#FFFFFF', navActT: '#0B5E58', okBg: '#123A2A', okFg: '#7FE0AC', barA: '#2DD4BF', barB: '#60A5FA' },
+      { id: 'sunrise', mode: 'light', app: '#4A1048', panel: '#FFFDFB', card: '#FFFFFF', ink: '#2A1120', pri: '#C2410C', navAct: '#FFFFFF', navActT: '#9A3412', okBg: '#DDF6EA', okFg: '#17663F', barA: '#C2410C', barB: '#B0155F' },
+      { id: 'sunrise', mode: 'dark', app: '#1F0A22', panel: '#170B16', card: '#221220', ink: '#FFF1EC', pri: '#FB923C', navAct: '#FFFFFF', navActT: '#9A3412', okBg: '#123A2A', okFg: '#7FE0AC', barA: '#FB923C', barB: '#F472B6' },
+      { id: 'cotton', mode: 'light', app: '#FAF8FF', panel: '#FFFFFF', card: '#FFFFFF', ink: '#1D1740', pri: '#6D28D9', navAct: '#6D28D9', navActT: '#FFFFFF', okBg: '#DDF6EA', okFg: '#17663F', barA: '#6D28D9', barB: '#BE185D' },
+      { id: 'cotton', mode: 'dark', app: '#0F0B1C', panel: '#100C20', card: '#19142E', ink: '#F4F1FF', pri: '#A78BFA', navAct: '#FFFFFF', navActT: '#5B21B6', okBg: '#123A2A', okFg: '#7FE0AC', barA: '#A78BFA', barB: '#F472B6' },
+      { id: 'mist', mode: 'light', app: '#F6FCFB', panel: '#FFFFFF', card: '#FFFFFF', ink: '#0B2833', pri: '#0369A1', navAct: '#0369A1', navActT: '#FFFFFF', okBg: '#DDF6EA', okFg: '#17663F', barA: '#0369A1', barB: '#0F766E' },
+      { id: 'mist', mode: 'dark', app: '#08171C', panel: '#0A171B', card: '#112228', ink: '#EAF7F8', pri: '#38BDF8', navAct: '#FFFFFF', navActT: '#075985', okBg: '#123A2A', okFg: '#7FE0AC', barA: '#38BDF8', barB: '#2DD4BF' },
+      { id: 'peach', mode: 'light', app: '#FFFBF8', panel: '#FFFFFF', card: '#FFFFFF', ink: '#2B1220', pri: '#BE123C', navAct: '#BE123C', navActT: '#FFFFFF', okBg: '#DDF6EA', okFg: '#17663F', barA: '#BE123C', barB: '#B0360A' },
+      { id: 'peach', mode: 'dark', app: '#1A0E10', panel: '#150D0E', card: '#201416', ink: '#FFF1EE', pri: '#FB7185', navAct: '#FFFFFF', navActT: '#9F1239', okBg: '#123A2A', okFg: '#7FE0AC', barA: '#FB7185', barB: '#FB923C' },
+    ];
+
+    for (const spec of expectedMeshSpecs) {
+      const vars = extractMeshBlock(spec.id, spec.mode);
+      expect(vars['app']).toBe(spec.app);
+      expect(vars['panel']).toBe(spec.panel);
+      expect(vars['card']).toBe(spec.card);
+      expect(vars['ink']).toBe(spec.ink);
+      expect(vars['pri']).toBe(spec.pri);
+      expect(vars['nav-act']).toBe(spec.navAct);
+      expect(vars['nav-act-t']).toBe(spec.navActT);
+      expect(vars['ok-bg']).toBe(spec.okBg);
+      expect(vars['ok-fg']).toBe(spec.okFg);
+      expect(vars['bar']).toBe(`linear-gradient(90deg, ${spec.barA}, ${spec.barB})`);
+      expect(vars['mesh']).toContain('radial-gradient(');
+      expect(vars['mesh']).toContain(spec.app);
+      expect(vars['hero']).toContain('radial-gradient(');
+      expect(vars['hero-t']).toBe('#FFFFFF');
+      expect(vars['hero-line']).toBe('rgba(255, 255, 255, 0.28)');
+      expect(settingsSrc).toContain(`id: '${spec.id}'`);
+    }
+
+    expect(shellCss).toContain('.root[data-theme=\'spectrum\']::before');
+    expect(shellCss).toContain('.root[data-theme=\'aurora\']::before');
+    expect(shellCss).toContain('.root[data-theme=\'sunrise\']::before');
+    expect(shellCss).toContain('.root[data-theme=\'cotton\']::before');
+    expect(shellCss).toContain('.root[data-theme=\'mist\']::before');
+    expect(shellCss).toContain('.root[data-theme=\'peach\']::before');
+    expect(shellCss).toContain('@keyframes meshA');
+    expect(shellCss).toContain('meshA 30s ease-in-out infinite alternate');
+    expect(shellCss).toContain('@keyframes meshS');
+    expect(shellCss).toContain('meshS 36s ease-in-out infinite alternate');
+    expect(shellCss).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(shellCss).toContain('box-shadow: 0 1px 2px rgba(30, 20, 70, 0.06), 0 10px 32px rgba(30, 20, 70, 0.07)');
+    expect(shellCss).toContain('box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 32px rgba(0, 0, 0, 0.35)');
+    expect(shellCss).not.toContain('backdrop-filter');
+    expect(shellCss).not.toContain('mix-blend-mode');
   });
 });
 });

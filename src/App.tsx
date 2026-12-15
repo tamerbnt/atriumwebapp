@@ -23,10 +23,11 @@ import {
   shallowEqualObjects,
   getGlobalState,
   setAtriumPersistDeferred,
+  isMeshThemePalette,
 } from './services/store';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
-import { Member } from './types/index';
+import { Member, MeshThemeId } from './types/index';
 import { AppShell } from '@/atrium/core';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
@@ -714,6 +715,7 @@ export default function App() {
     document.documentElement.setAttribute('data-pal', palette);
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-atrium-theme', theme);
+    document.documentElement.setAttribute('data-mode', theme);
     document.documentElement.setAttribute('data-density', density);
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
@@ -2613,6 +2615,8 @@ export default function App() {
       ) : (
         <div className="h-dvh w-full overflow-hidden bg-[var(--color-window-bg)]">
           <AppShell
+            meshTheme={isMeshThemePalette(palette) ? (palette as MeshThemeId) : undefined}
+            colorMode={theme}
             autoHide={isTopBarAutoHide}
             barHidden={isTopBarCollapsed}
             focusMode={isFocusMode}

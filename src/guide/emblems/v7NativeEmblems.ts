@@ -70,6 +70,30 @@ export const HERO_PALETTE_COLORS: Record<AppPalette, Record<AppTheme, HeroPalett
     light: { hero: '#9C1118', heroT: '#FFFFFF', heroM: '#FAD2CF', accent: '#FFD2CE', pri: '#D01C22' },
     dark: { hero: '#A8141A', heroT: '#FFFFFF', heroM: '#FAD2CF', accent: '#FFD8D4', pri: '#FF5A52' },
   },
+  spectrum: {
+    light: { hero: '#2A1470', heroT: '#FFFFFF', heroM: '#E9E6FF', accent: '#A5ABFF', pri: '#4F46E5' },
+    dark: { hero: '#2A1470', heroT: '#FFFFFF', heroM: '#E9E6FF', accent: '#A5ABFF', pri: '#8B93FF' },
+  },
+  aurora: {
+    light: { hero: '#062F46', heroT: '#FFFFFF', heroM: '#DDF6F2', accent: '#5EEAD4', pri: '#0F766E' },
+    dark: { hero: '#062F46', heroT: '#FFFFFF', heroM: '#DDF6F2', accent: '#5EEAD4', pri: '#2DD4BF' },
+  },
+  sunrise: {
+    light: { hero: '#4A1048', heroT: '#FFFFFF', heroM: '#FFE9E3', accent: '#FDBA74', pri: '#C2410C' },
+    dark: { hero: '#4A1048', heroT: '#FFFFFF', heroM: '#FFE9E3', accent: '#FDBA74', pri: '#FB923C' },
+  },
+  cotton: {
+    light: { hero: '#3B1D8F', heroT: '#FFFFFF', heroM: '#EDE9FE', accent: '#C4B5FD', pri: '#6D28D9' },
+    dark: { hero: '#3B1D8F', heroT: '#FFFFFF', heroM: '#EDE9FE', accent: '#C4B5FD', pri: '#A78BFA' },
+  },
+  mist: {
+    light: { hero: '#0C3B5C', heroT: '#FFFFFF', heroM: '#E0F2FE', accent: '#7DD3FC', pri: '#0369A1' },
+    dark: { hero: '#0C3B5C', heroT: '#FFFFFF', heroM: '#E0F2FE', accent: '#7DD3FC', pri: '#38BDF8' },
+  },
+  peach: {
+    light: { hero: '#5B1236', heroT: '#FFFFFF', heroM: '#FFE4E6', accent: '#FDA4AF', pri: '#BE123C' },
+    dark: { hero: '#5B1236', heroT: '#FFFFFF', heroM: '#FFE4E6', accent: '#FDA4AF', pri: '#FB7185' },
+  },
 };
 
 export function hexToRgba(hex: string, alpha: number): string {

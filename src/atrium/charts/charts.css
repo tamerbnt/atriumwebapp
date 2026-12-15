@@ -82,7 +82,7 @@
   --ax-shadow-h: 0 14px 36px rgba(0, 0, 0, 0.45);
   --ax-tip-bg: var(--tip-bg);
   --ax-tip-on: var(--tip-fg);
-  --ax-tip-acc: var(--hero);
+  --ax-tip-acc: var(--hero-base, var(--hero));
   --ax-tip-ok: var(--ok-fg);
   --atr-line: var(--line);
   --atr-ink: var(--ink);
@@ -93,28 +93,28 @@
 }
 
 .ax-card[data-surface='dark'] {
-  --ax-bg: var(--hero);
-  --ax-slab: var(--hero);
+  --ax-bg: var(--hero-base, var(--hero));
+  --ax-slab: var(--hero-base, var(--hero));
   --ax-bdr: var(--hero-line);
   --ax-on: var(--hero-t);
   --ax-sub: var(--hero-m);
   --ax-mut: var(--hero-m);
-  --ax-soft: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
+  --ax-soft: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
   --ax-acc: var(--brand-on-dark, var(--logo));
   --ax-c1: var(--brand-on-dark, var(--logo));
-  --ax-tc1: var(--hero);
-  --ax-c3: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 45%, var(--hero));
+  --ax-tc1: var(--hero-base, var(--hero));
+  --ax-c3: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 45%, var(--hero-base, var(--hero)));
   --ax-c4: var(--hero-m);
-  --ax-c5: color-mix(in srgb, var(--hero-m) 45%, var(--hero));
+  --ax-c5: color-mix(in srgb, var(--hero-m) 45%, var(--hero-base, var(--hero)));
   --ax-c6: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 85%, #FFFFFF);
   --ax-ok: var(--ok-fg);
-  --ax-okbg: color-mix(in srgb, var(--hero) 84%, #FFFFFF);
+  --ax-okbg: color-mix(in srgb, var(--hero-base, var(--hero)) 84%, #FFFFFF);
   --ax-badbg: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 18%, transparent);
-  --ax-waffle-off: color-mix(in srgb, var(--hero) 82%, #FFFFFF);
-  --ax-th: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
-  --ax-tick-off: color-mix(in srgb, var(--hero) 74%, #FFFFFF);
+  --ax-waffle-off: color-mix(in srgb, var(--hero-base, var(--hero)) 82%, #FFFFFF);
+  --ax-th: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
+  --ax-tick-off: color-mix(in srgb, var(--hero-base, var(--hero)) 74%, #FFFFFF);
   --ax-es-fg: var(--hero-t);
-  --ax-es-bg: var(--hero);
+  --ax-es-bg: var(--hero-base, var(--hero));
   --ax-shadow-h: 0 14px 36px rgba(0, 0, 0, 0.45);
   --ax-tip-bg: var(--tip-bg);
   --ax-tip-on: var(--tip-fg);
@@ -123,7 +123,7 @@
   --atr-line: var(--hero-line);
   --atr-ink: var(--hero-t);
   --atr-acc: var(--brand-on-dark, var(--logo));
-  --atr-onacc: var(--hero);
+  --atr-onacc: var(--hero-base, var(--hero));
   --atr-acc-text: var(--brand-on-dark, var(--logo));
   color-scheme: dark;
 }
@@ -231,9 +231,13 @@
   transform: translate3d(0, -3px, 0);
 }
 
+.ax-card[data-surface='dark'] > .ax-card-bg {
+  background: var(--hero);
+  --sq-stroke: var(--sq-stroke-obsidian, url(#sq-spec-dark-card));
+}
+
 [data-atrium-theme='dark'] .ax-card:not([data-surface='light']) > .ax-card-bg,
 .dark .ax-card:not([data-surface='light']) > .ax-card-bg,
-.ax-card[data-surface='dark'] > .ax-card-bg,
 .ax-card[data-surface='dark'][data-inline-dark='true'] > .ax-card-bg {
   --sq-stroke: var(--sq-stroke-obsidian, url(#sq-spec-dark-card));
 }

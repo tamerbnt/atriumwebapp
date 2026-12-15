@@ -77,6 +77,8 @@ export const mapStylistPayoutFromDb = (row: any): StylistPayout => {
     retailSalesCount: Number(row.retail_sales_count || 0),
     retailSalesRevenue: Number(row.retail_sales_revenue_dzd || 0),
     retailCommissionAmount,
+    retailCommissionRate:
+      row.retail_commission_rate != null ? Number(row.retail_commission_rate) : undefined,
     manualAdjustmentDzd,
     totalPayout: row.total_payout_dzd != null ? Number(row.total_payout_dzd) : computedTotal,
     status: row.status || 'Pending',
@@ -951,7 +953,7 @@ export const appointmentService = {
     if (!client) return [];
 
     const extSelect =
-      'id, account_id, business_id, branch_id, stylist_id, stylist_name, period_label, services_count, gross_revenue_dzd, commission_rate, commission_amount_dzd, retail_sales_count, retail_sales_revenue_dzd, retail_commission_amount_dzd, manual_adjustment_dzd, total_payout_dzd, status, payment_method, paid_at, notes, payment_id, payroll_run_id, version';
+      'id, account_id, business_id, branch_id, stylist_id, stylist_name, period_label, services_count, gross_revenue_dzd, commission_rate, commission_amount_dzd, retail_sales_count, retail_sales_revenue_dzd, retail_commission_amount_dzd, retail_commission_rate, manual_adjustment_dzd, total_payout_dzd, status, payment_method, paid_at, notes, payment_id, payroll_run_id, version';
     const baseSelect =
       'id, account_id, business_id, branch_id, stylist_id, stylist_name, period_label, services_count, gross_revenue_dzd, commission_rate, commission_amount_dzd, status, payment_method, paid_at, version';
 
@@ -1004,6 +1006,9 @@ export const appointmentService = {
       retail_sales_count: payout.retailSalesCount ?? 0,
       retail_sales_revenue_dzd: payout.retailSalesRevenue ?? 0,
       retail_commission_amount_dzd: payout.retailCommissionAmount ?? 0,
+      ...(payout.retailCommissionRate !== undefined
+        ? { retail_commission_rate: payout.retailCommissionRate }
+        : {}),
       manual_adjustment_dzd: payout.manualAdjustmentDzd ?? 0,
       total_payout_dzd: payout.totalPayout,
       status: payout.status,

@@ -50,7 +50,7 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
           />
           <path
             d="M12 66 L44 52 L74 58 L106 32 L134 36"
-            stroke="var(--bar)"
+            stroke="var(--bar-solid, var(--bar))"
             strokeWidth="1.75"
             strokeOpacity="0.65"
             strokeLinecap="round"

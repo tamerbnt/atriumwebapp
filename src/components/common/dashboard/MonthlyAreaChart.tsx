@@ -19,7 +19,7 @@ export const MonthlyAreaChart: React.FC<MonthlyAreaChartProps> = ({
     35000, 42000, 38000, 45000, 49000, 44000, 52000, 58000, 54000, 61000,
     67000, 62000, 71000, 75000, 70000, 79000, 84000, 82000, 88000, 95000,
   ],
-  color = 'var(--bar)',
+  color = 'var(--bar-solid, var(--bar))',
   height = 160,
   className = '',
   currency = 'DA',

@@ -1,48 +1,45 @@
 -- =====================================================================
 -- Atrium ERP & CRM — Complete Appointment & Salon Production-Readiness Migration
 -- Reconciled against final_supabase_schema.md and
--- src/lib/supabase/services/appointmentService.ts + verticalClientsService.ts
+-- src/lib/supabase/services/appointmentService.ts + staffService.ts + verticalClientsService.ts
 --
 -- Covers:
---   1. FK Reconciliation: Repoint stylist_id FKs on salon_appointments,
---      salon_chair_stations, and salon_stylist_payouts from legacy
---      salon_staff(id) to canonical public.staff(id) ON DELETE SET NULL.
+--   1. Staff & FK Reconciliation:
+--      - Add chair_or_studio, service_commission_rate, retail_commission_rate to public.staff
+--      - Expand public.staff chk_role CHECK constraint to allow 'stylist'
+--      - Update public.get_staff_for_sync RPC to expose salon fields
+--      - Repoint stylist_id FKs on salon_appointments, salon_chair_stations,
+--        and salon_stylist_payouts from legacy salon_staff(id) to public.staff(id)
 --   2. Missing columns, constraints & optimistic version on existing salon_* tables:
---      - salon_clients (client_type, hair_type, hair_length, scalp_condition,
---        allergies, patch_test_date, preferred_stylist, preferred_drink,
---        skin_type, vip_tier, color_formulas, last_visit_date, notes,
---        lifecycle_stage, rfm_tier, crm_party_id, card_token, barcode_value,
---        nfc_uid, tags, version)
---      - salon_services (buffer_minutes, cost_price_centimes, consumables,
---        allergy_keywords, requires_consent, description, color_code, version)
---      - salon_appointments (deposit_centimes, deposit_status,
---        cancellation_cutoff_hours, refunded_deposit_centimes,
---        allergy_override_confirmed, booking_channel, consumables_deducted,
---        package_id, gift_card_code, loyalty_points_used,
---        loyalty_points_earned, is_paid, payment_method, workstation_id,
---        sale_id, version)
+--      - salon_clients (+ balance, client_type, hair/scalp/color formulas, crm_party_id, version)
+--      - salon_services (buffer_minutes, cost_price_centimes, consumables, allergy_keywords,
+--        requires_consent, description, color_code, version)
+--      - salon_appointments (+ retail_products_total, tip_amount, deposit_centimes,
+--        deposit_status CHECK ('none','held','paid','applied','forfeited','refunded'),
+--        cancellation_cutoff_hours, refunded_deposit_centimes, allergy_override_confirmed,
+--        booking_channel, consumables_deducted, package_id, gift_card_code,
+--        loyalty_points_used/earned, is_paid, payment_method, workstation_id, sale_id, version)
 --      - salon_chair_stations (current_appointment_id, service_price_centimes,
 --        stage, current_sale_id, version + stage check)
---      - salon_stylist_payouts (retail_sales_count, retail_sales_revenue_dzd,
---        retail_commission_amount_dzd, manual_adjustment_dzd, total_payout_dzd,
---        notes, payment_id, payroll_run_id, version + expanded status check
---        including 'Voided')
+--      - salon_stylist_payouts (+ retail_commission_rate, retail_sales_count,
+--        retail_sales_revenue_dzd, retail_commission_amount_dzd, manual_adjustment_dzd,
+--        total_payout_dzd, notes, payment_id, payroll_run_id, version + status check)
 --      - salon_sales & salon_sale_items (subtotal, discount_amount, tax_amount,
 --        tip_centimes, timbre_fiscal_dzd, status, source_type, stylist_id,
 --        stylist_name, hammam_session_id, void metadata, version)
 --      - salon_workstations, salon_products, salon_staff (version)
---   3. Missing Salon tables with full traceability, RLS, and audit triggers:
+--   3. Idempotent creation + schema/constraint/PK/FK/RLS/trigger hardening for the 6 salon tables:
 --      - public.salon_stylist_schedules
 --      - public.salon_prepaid_packages
---      - public.salon_gift_cards
+--      - public.salon_gift_cards (status CHECK allowing 'void' & 'voided')
 --      - public.salon_loyalty_ledger
 --      - public.salon_consent_forms
 --      - public.salon_hammam_sessions
 --   4. Optimistic row versioning helper (fn_salon_enforce_optimistic_version)
 --   5. Atomic Salon RPCs:
 --      - public.salon_checkout_appointment (idempotent, updates is_paid,
---        client stats, commission accrual, salon_sales + salon_sale_items)
---      - public.cancel_salon_appointment_with_deposit (supports explicit 0h cutoff)
+--        deposit_status='applied', client stats, commission accrual, retail/tip totals)
+--      - public.cancel_salon_appointment_with_deposit (supports 'held' & 'paid' deposits, 0h cutoff)
 --      - public.redeem_salon_package_or_gift_card
 --   6. PostgREST schema cache reload notification
 --
@@ -52,8 +49,110 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------
--- 1. Repoint stylist_id FKs from legacy salon_staff(id) to public.staff(id)
+-- 1. Staff schema reconciliation & repoint stylist_id FKs to public.staff(id)
 -- ---------------------------------------------------------------------
+
+ALTER TABLE IF EXISTS public.staff
+  ADD COLUMN IF NOT EXISTS chair_or_studio text,
+  ADD COLUMN IF NOT EXISTS service_commission_rate numeric(5,2),
+  ADD COLUMN IF NOT EXISTS retail_commission_rate numeric(5,2);
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'staff'
+  ) THEN
+    ALTER TABLE public.staff DROP CONSTRAINT IF EXISTS chk_role;
+    ALTER TABLE public.staff
+      ADD CONSTRAINT chk_role
+      CHECK (
+        role = ANY (ARRAY[
+          'owner'::text,
+          'manager'::text,
+          'cashier'::text,
+          'technician'::text,
+          'stylist'::text,
+          'waiter'::text,
+          'agency_director'::text,
+          'project_manager'::text,
+          'creative'::text,
+          'field_supervisor'::text,
+          'hr_casting'::text,
+          'accountant'::text,
+          'staff'::text
+        ])
+      );
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.get_staff_for_sync(
+  p_account_id uuid,
+  p_facility_id uuid DEFAULT NULL::uuid,
+  p_updated_after timestamp with time zone DEFAULT NULL::timestamp with time zone
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  v_result jsonb;
+  v_auth_acc uuid := COALESCE(public.get_auth_account_id(), auth.uid());
+  v_is_admin boolean := public.is_tenant_admin();
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_auth_acc IS NULL OR v_auth_acc <> p_account_id THEN
+    RETURN '[]'::jsonb;
+  END IF;
+
+  SELECT jsonb_agg(jsonb_build_object(
+    'id',                      s.id,
+    'account_id',              s.account_id,
+    'tenant_id',               s.account_id,
+    'business_id',             s.business_id,
+    'branch_id',               COALESCE(s.branch_id, sba.branch_id),
+    'primary_facility_id',     COALESCE(
+                                 s.branch_id,
+                                 sba.branch_id,
+                                 (SELECT b.id FROM public.branches b
+                                  WHERE b.account_id = s.account_id AND b.is_main_branch = true LIMIT 1)
+                               ),
+    'full_name',               s.full_name,
+    'email',                   s.email,
+    'phone',                   s.phone,
+    'role',                    s.role,
+    'salary',                  CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.salary ELSE 0 END,
+    'payment_day',             CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.payment_day ELSE 1 END,
+    'ccp_number',              CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.ccp_number ELSE NULL END,
+    'ccp_key',                 CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.ccp_key ELSE NULL END,
+    'bank_rib',                CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.bank_rib ELSE NULL END,
+    'payment_method',          s.payment_method,
+    'card_id',                 s.card_id,
+    'badge_token',             s.badge_token,
+    'chair_or_studio',         s.chair_or_studio,
+    'service_commission_rate', s.service_commission_rate,
+    'retail_commission_rate',  s.retail_commission_rate,
+    'status',                  s.status,
+    'is_owner',                (s.role IN ('owner', 'agency_director')),
+    'is_active',               s.is_active,
+    'auth_user_id',            s.auth_user_id,
+    'created_at',              s.created_at,
+    'updated_at',              s.updated_at
+  ))
+  INTO v_result
+  FROM public.staff s
+  LEFT JOIN public.staff_branch_assignments sba
+    ON sba.staff_id = s.id AND sba.deleted_at IS NULL
+  WHERE s.account_id = p_account_id
+    AND s.deleted_at IS NULL
+    AND s.is_active = true
+    AND (p_updated_after IS NULL OR s.updated_at > p_updated_after)
+    AND (p_facility_id IS NULL OR s.branch_id = p_facility_id OR sba.branch_id = p_facility_id OR (s.branch_id IS NULL AND sba.branch_id IS NULL));
+
+  RETURN COALESCE(v_result, '[]'::jsonb);
+END;
+$$;
 
 DO $$
 BEGIN
@@ -108,6 +207,7 @@ ALTER TABLE IF EXISTS public.salon_clients
   ADD COLUMN IF NOT EXISTS skin_type text,
   ADD COLUMN IF NOT EXISTS vip_tier text DEFAULT 'Standard',
   ADD COLUMN IF NOT EXISTS color_formulas jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS balance numeric(12,2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS last_visit_date date,
   ADD COLUMN IF NOT EXISTS notes text,
   ADD COLUMN IF NOT EXISTS lifecycle_stage text NOT NULL DEFAULT 'customer',
@@ -161,6 +261,8 @@ ALTER TABLE IF EXISTS public.salon_appointments
   ADD COLUMN IF NOT EXISTS payment_method text,
   ADD COLUMN IF NOT EXISTS workstation_id uuid,
   ADD COLUMN IF NOT EXISTS sale_id uuid,
+  ADD COLUMN IF NOT EXISTS retail_products_total numeric(12,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS tip_amount numeric(12,2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 
 DO $$
@@ -173,7 +275,7 @@ BEGIN
       DROP CONSTRAINT IF EXISTS salon_appointments_deposit_status_check;
     ALTER TABLE public.salon_appointments
       ADD CONSTRAINT salon_appointments_deposit_status_check
-      CHECK (deposit_status IN ('none', 'paid', 'forfeited', 'refunded'));
+      CHECK (deposit_status IN ('none', 'held', 'paid', 'applied', 'forfeited', 'refunded'));
   END IF;
 END $$;
 
@@ -204,6 +306,7 @@ ALTER TABLE IF EXISTS public.salon_stylist_payouts
   ADD COLUMN IF NOT EXISTS retail_sales_count integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS retail_sales_revenue_dzd numeric(12,2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS retail_commission_amount_dzd numeric(12,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS retail_commission_rate numeric(5,2) NOT NULL DEFAULT 10,
   ADD COLUMN IF NOT EXISTS manual_adjustment_dzd numeric(12,2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS total_payout_dzd numeric(12,2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS notes text,
@@ -333,6 +436,36 @@ CREATE TABLE IF NOT EXISTS public.salon_stylist_schedules (
   deleted_at timestamptz
 );
 
+ALTER TABLE IF EXISTS public.salon_stylist_schedules
+  ADD COLUMN IF NOT EXISTS updated_by_staff_id uuid,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS salon_closing_time text NOT NULL DEFAULT '20:00',
+  ADD COLUMN IF NOT EXISTS weekly_hours jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS time_off_ranges jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.salon_stylist_schedules'::regclass AND contype = 'p') THEN
+    ALTER TABLE public.salon_stylist_schedules ADD CONSTRAINT salon_stylist_schedules_pkey PRIMARY KEY (id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_stylist_schedules_account_id_fkey') THEN
+    ALTER TABLE public.salon_stylist_schedules ADD CONSTRAINT salon_stylist_schedules_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_stylist_schedules_business_id_fkey') THEN
+    ALTER TABLE public.salon_stylist_schedules ADD CONSTRAINT salon_stylist_schedules_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_stylist_schedules_branch_id_fkey') THEN
+    ALTER TABLE public.salon_stylist_schedules ADD CONSTRAINT salon_stylist_schedules_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_stylist_schedules_staff_id_fkey') THEN
+    ALTER TABLE public.salon_stylist_schedules ADD CONSTRAINT salon_stylist_schedules_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES public.staff(id) ON DELETE CASCADE;
+  END IF;
+END $$;
+
 ALTER TABLE public.salon_stylist_schedules ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS salon_stylist_schedules_tenant_isolated ON public.salon_stylist_schedules;
@@ -393,6 +526,48 @@ CREATE TABLE IF NOT EXISTS public.salon_prepaid_packages (
   deleted_at timestamptz
 );
 
+ALTER TABLE IF EXISTS public.salon_prepaid_packages
+  ADD COLUMN IF NOT EXISTS staff_id uuid,
+  ADD COLUMN IF NOT EXISTS updated_by_staff_id uuid,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS client_id uuid,
+  ADD COLUMN IF NOT EXISTS service_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS category_filter text,
+  ADD COLUMN IF NOT EXISTS total_sessions integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS remaining_sessions integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS price_centimes bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS expires_at date,
+  ADD COLUMN IF NOT EXISTS payment_method text,
+  ADD COLUMN IF NOT EXISTS sale_id uuid,
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.salon_prepaid_packages'::regclass AND contype = 'p') THEN
+    ALTER TABLE public.salon_prepaid_packages ADD CONSTRAINT salon_prepaid_packages_pkey PRIMARY KEY (id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_prepaid_packages_account_id_fkey') THEN
+    ALTER TABLE public.salon_prepaid_packages ADD CONSTRAINT salon_prepaid_packages_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_prepaid_packages_business_id_fkey') THEN
+    ALTER TABLE public.salon_prepaid_packages ADD CONSTRAINT salon_prepaid_packages_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_prepaid_packages_branch_id_fkey') THEN
+    ALTER TABLE public.salon_prepaid_packages ADD CONSTRAINT salon_prepaid_packages_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_prepaid_packages_client_id_fkey') THEN
+    ALTER TABLE public.salon_prepaid_packages ADD CONSTRAINT salon_prepaid_packages_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.salon_clients(id) ON DELETE SET NULL;
+  END IF;
+  ALTER TABLE public.salon_prepaid_packages DROP CONSTRAINT IF EXISTS salon_prepaid_packages_status_check;
+  ALTER TABLE public.salon_prepaid_packages
+    ADD CONSTRAINT salon_prepaid_packages_status_check
+    CHECK (status IN ('active', 'exhausted', 'expired', 'refunded'));
+END $$;
+
 ALTER TABLE public.salon_prepaid_packages ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS salon_prepaid_packages_tenant_isolated ON public.salon_prepaid_packages;
@@ -451,6 +626,58 @@ CREATE TABLE IF NOT EXISTS public.salon_gift_cards (
   deleted_at timestamptz
 );
 
+ALTER TABLE IF EXISTS public.salon_gift_cards
+  ADD COLUMN IF NOT EXISTS staff_id uuid,
+  ADD COLUMN IF NOT EXISTS updated_by_staff_id uuid,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS recipient_phone text,
+  ADD COLUMN IF NOT EXISTS purchaser_name text,
+  ADD COLUMN IF NOT EXISTS initial_centimes bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS remaining_centimes bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS expires_at date,
+  ADD COLUMN IF NOT EXISTS payment_method text,
+  ADD COLUMN IF NOT EXISTS sale_id uuid,
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+DO $$
+DECLARE
+  v_conname text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.salon_gift_cards'::regclass AND contype = 'p') THEN
+    ALTER TABLE public.salon_gift_cards ADD CONSTRAINT salon_gift_cards_pkey PRIMARY KEY (id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_gift_cards_account_id_fkey') THEN
+    ALTER TABLE public.salon_gift_cards ADD CONSTRAINT salon_gift_cards_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_gift_cards_business_id_fkey') THEN
+    ALTER TABLE public.salon_gift_cards ADD CONSTRAINT salon_gift_cards_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_gift_cards_branch_id_fkey') THEN
+    ALTER TABLE public.salon_gift_cards ADD CONSTRAINT salon_gift_cards_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+  END IF;
+
+  FOR v_conname IN
+    SELECT c.conname
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = 'salon_gift_cards'
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) ILIKE '%status%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.salon_gift_cards DROP CONSTRAINT IF EXISTS %I', v_conname);
+  END LOOP;
+
+  ALTER TABLE public.salon_gift_cards
+    ADD CONSTRAINT salon_gift_cards_status_check
+    CHECK (status IN ('active', 'redeemed', 'expired', 'void', 'voided'));
+END $$;
+
 ALTER TABLE public.salon_gift_cards ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS salon_gift_cards_tenant_isolated ON public.salon_gift_cards;
@@ -503,6 +730,42 @@ CREATE TABLE IF NOT EXISTS public.salon_loyalty_ledger (
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz
 );
+
+ALTER TABLE IF EXISTS public.salon_loyalty_ledger
+  ADD COLUMN IF NOT EXISTS staff_id uuid,
+  ADD COLUMN IF NOT EXISTS updated_by_staff_id uuid,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS client_name text,
+  ADD COLUMN IF NOT EXISTS appointment_id uuid,
+  ADD COLUMN IF NOT EXISTS points_delta integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS balance_after integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS recorded_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.salon_loyalty_ledger'::regclass AND contype = 'p') THEN
+    ALTER TABLE public.salon_loyalty_ledger ADD CONSTRAINT salon_loyalty_ledger_pkey PRIMARY KEY (id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_loyalty_ledger_account_id_fkey') THEN
+    ALTER TABLE public.salon_loyalty_ledger ADD CONSTRAINT salon_loyalty_ledger_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_loyalty_ledger_business_id_fkey') THEN
+    ALTER TABLE public.salon_loyalty_ledger ADD CONSTRAINT salon_loyalty_ledger_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_loyalty_ledger_branch_id_fkey') THEN
+    ALTER TABLE public.salon_loyalty_ledger ADD CONSTRAINT salon_loyalty_ledger_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_loyalty_ledger_client_id_fkey') THEN
+    ALTER TABLE public.salon_loyalty_ledger ADD CONSTRAINT salon_loyalty_ledger_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.salon_clients(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_loyalty_ledger_appointment_id_fkey') THEN
+    ALTER TABLE public.salon_loyalty_ledger ADD CONSTRAINT salon_loyalty_ledger_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.salon_appointments(id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 ALTER TABLE public.salon_loyalty_ledger ENABLE ROW LEVEL SECURITY;
 
@@ -561,6 +824,48 @@ CREATE TABLE IF NOT EXISTS public.salon_consent_forms (
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz
 );
+
+ALTER TABLE IF EXISTS public.salon_consent_forms
+  ADD COLUMN IF NOT EXISTS staff_id uuid,
+  ADD COLUMN IF NOT EXISTS updated_by_staff_id uuid,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS client_id uuid,
+  ADD COLUMN IF NOT EXISTS appointment_id uuid,
+  ADD COLUMN IF NOT EXISTS service_id uuid,
+  ADD COLUMN IF NOT EXISTS medical_checklist jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS allergies_acknowledged boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS before_photo_path text,
+  ADD COLUMN IF NOT EXISTS after_photo_path text,
+  ADD COLUMN IF NOT EXISTS signed_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.salon_consent_forms'::regclass AND contype = 'p') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_pkey PRIMARY KEY (id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_consent_forms_account_id_fkey') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_consent_forms_business_id_fkey') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_consent_forms_branch_id_fkey') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_consent_forms_client_id_fkey') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.salon_clients(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_consent_forms_appointment_id_fkey') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.salon_appointments(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_consent_forms_service_id_fkey') THEN
+    ALTER TABLE public.salon_consent_forms ADD CONSTRAINT salon_consent_forms_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.salon_services(id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 ALTER TABLE public.salon_consent_forms ENABLE ROW LEVEL SECURITY;
 
@@ -630,6 +935,60 @@ CREATE TABLE IF NOT EXISTS public.salon_hammam_sessions (
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz
 );
+
+ALTER TABLE IF EXISTS public.salon_hammam_sessions
+  ADD COLUMN IF NOT EXISTS staff_id uuid,
+  ADD COLUMN IF NOT EXISTS updated_by_staff_id uuid,
+  ADD COLUMN IF NOT EXISTS device_id text,
+  ADD COLUMN IF NOT EXISTS gender_block text NOT NULL DEFAULT 'women',
+  ADD COLUMN IF NOT EXISTS client_id uuid,
+  ADD COLUMN IF NOT EXISTS client_phone text,
+  ADD COLUMN IF NOT EXISTS attendant_id uuid,
+  ADD COLUMN IF NOT EXISTS attendant_name text,
+  ADD COLUMN IF NOT EXISTS session_date date NOT NULL DEFAULT CURRENT_DATE,
+  ADD COLUMN IF NOT EXISTS capacity integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS booked_count integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS addons jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS price_centimes bigint NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'Booked',
+  ADD COLUMN IF NOT EXISTS is_paid boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS payment_method text,
+  ADD COLUMN IF NOT EXISTS sale_id uuid,
+  ADD COLUMN IF NOT EXISTS notes text,
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.salon_hammam_sessions'::regclass AND contype = 'p') THEN
+    ALTER TABLE public.salon_hammam_sessions ADD CONSTRAINT salon_hammam_sessions_pkey PRIMARY KEY (id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_hammam_sessions_account_id_fkey') THEN
+    ALTER TABLE public.salon_hammam_sessions ADD CONSTRAINT salon_hammam_sessions_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_hammam_sessions_business_id_fkey') THEN
+    ALTER TABLE public.salon_hammam_sessions ADD CONSTRAINT salon_hammam_sessions_business_id_fkey FOREIGN KEY (business_id) REFERENCES public.businesses(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_hammam_sessions_branch_id_fkey') THEN
+    ALTER TABLE public.salon_hammam_sessions ADD CONSTRAINT salon_hammam_sessions_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_hammam_sessions_client_id_fkey') THEN
+    ALTER TABLE public.salon_hammam_sessions ADD CONSTRAINT salon_hammam_sessions_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.salon_clients(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salon_hammam_sessions_attendant_id_fkey') THEN
+    ALTER TABLE public.salon_hammam_sessions ADD CONSTRAINT salon_hammam_sessions_attendant_id_fkey FOREIGN KEY (attendant_id) REFERENCES public.staff(id) ON DELETE SET NULL;
+  END IF;
+  ALTER TABLE public.salon_hammam_sessions DROP CONSTRAINT IF EXISTS salon_hammam_sessions_gender_block_check;
+  ALTER TABLE public.salon_hammam_sessions
+    ADD CONSTRAINT salon_hammam_sessions_gender_block_check
+    CHECK (gender_block IN ('women', 'men', 'private'));
+  ALTER TABLE public.salon_hammam_sessions DROP CONSTRAINT IF EXISTS salon_hammam_sessions_status_check;
+  ALTER TABLE public.salon_hammam_sessions
+    ADD CONSTRAINT salon_hammam_sessions_status_check
+    CHECK (status IN ('Booked', 'InSession', 'Completed', 'Cancelled'));
+END $$;
 
 ALTER TABLE public.salon_hammam_sessions ENABLE ROW LEVEL SECURITY;
 
@@ -761,11 +1120,18 @@ AS $$
 DECLARE
   v_apt record;
   v_service record;
+  v_staff record;
+  v_cfg_default_comm numeric;
+  v_cfg_retail_comm numeric;
   v_sale_id uuid;
   v_existing_sale_id uuid;
   v_method text := COALESCE(NULLIF(btrim(p_payment_method), ''), 'Cash');
   v_commission_rate numeric := 40;
+  v_retail_comm_rate numeric := 10;
   v_commission_amount numeric := 0;
+  v_retail_total numeric := 0;
+  v_tip_amount numeric := 0;
+  v_gross_total numeric := 0;
   v_period_label text;
   v_existing_payout record;
 BEGIN
@@ -796,15 +1162,42 @@ BEGIN
     );
   END IF;
 
+  -- Resolve commission rate priority: salon_services -> staff.service_commission_rate -> business_configs -> 40%
   IF v_apt.service_id IS NOT NULL THEN
     SELECT * INTO v_service
     FROM public.salon_services
     WHERE id = v_apt.service_id AND deleted_at IS NULL
     LIMIT 1;
-    IF FOUND AND v_service.commission_percent IS NOT NULL THEN
-      v_commission_rate := v_service.commission_percent;
-    END IF;
   END IF;
+
+  IF v_apt.stylist_id IS NOT NULL THEN
+    SELECT service_commission_rate, retail_commission_rate INTO v_staff
+    FROM public.staff
+    WHERE id = v_apt.stylist_id AND deleted_at IS NULL
+    LIMIT 1;
+  END IF;
+
+  IF to_regclass('public.business_configs') IS NOT NULL THEN
+    EXECUTE 'SELECT NULLIF(bc.category_settings->>''defaultCommissionPercent'', '''')::numeric, NULLIF(bc.category_settings->>''defaultRetailCommissionPercent'', '''')::numeric FROM public.business_configs bc WHERE bc.business_id = $1 LIMIT 1'
+    INTO v_cfg_default_comm, v_cfg_retail_comm
+    USING v_apt.business_id;
+  END IF;
+
+  v_commission_rate := COALESCE(
+    v_service.commission_percent,
+    v_staff.service_commission_rate,
+    v_cfg_default_comm,
+    40
+  );
+  v_retail_comm_rate := COALESCE(
+    v_staff.retail_commission_rate,
+    v_cfg_retail_comm,
+    10
+  );
+
+  v_retail_total := GREATEST(0, COALESCE(v_apt.retail_products_total, 0));
+  v_tip_amount := GREATEST(0, COALESCE(v_apt.tip_amount, 0));
+  v_gross_total := GREATEST(0, COALESCE(v_apt.price, 0)) + v_retail_total + v_tip_amount;
 
   INSERT INTO public.salon_sales (
     account_id,
@@ -816,6 +1209,7 @@ BEGIN
     client_id,
     client_name,
     subtotal,
+    tip_centimes,
     total_amount,
     payment_method,
     status,
@@ -832,8 +1226,9 @@ BEGIN
     v_apt.id,
     v_apt.client_id,
     v_apt.client_name,
-    COALESCE(v_apt.price, 0),
-    COALESCE(v_apt.price, 0),
+    GREATEST(0, COALESCE(v_apt.price, 0)) + v_retail_total,
+    ROUND(v_tip_amount * 100)::bigint,
+    v_gross_total,
     v_method,
     'Completed',
     'appointment',
@@ -878,6 +1273,10 @@ BEGIN
       is_paid = true,
       payment_method = v_method,
       consumables_deducted = true,
+      deposit_status = CASE
+        WHEN COALESCE(deposit_centimes, 0) > 0 AND deposit_status IN ('held', 'paid') THEN 'applied'
+        ELSE deposit_status
+      END,
       sale_id = v_sale_id,
       updated_at = now(),
       updated_by_staff_id = public.get_auth_staff_id()
@@ -887,9 +1286,9 @@ BEGIN
   IF v_apt.client_id IS NOT NULL THEN
     UPDATE public.salon_clients
     SET total_visits = COALESCE(total_visits, 0) + 1,
-        total_spent = COALESCE(total_spent, 0) + COALESCE(v_apt.price, 0),
+        total_spent = COALESCE(total_spent, 0) + v_gross_total,
         last_visit_date = COALESCE(v_apt.appointment_date, CURRENT_DATE),
-        loyalty_points = COALESCE(loyalty_points, 0) + FLOOR(COALESCE(v_apt.price, 0) / 100)::integer,
+        loyalty_points = COALESCE(loyalty_points, 0) + FLOOR(v_gross_total / 1000)::integer * 10,
         updated_at = now(),
         updated_by_staff_id = public.get_auth_staff_id()
     WHERE id = v_apt.client_id
@@ -936,6 +1335,7 @@ BEGIN
         gross_revenue_dzd,
         commission_rate,
         commission_amount_dzd,
+        retail_commission_rate,
         total_payout_dzd,
         status
       ) VALUES (
@@ -951,6 +1351,7 @@ BEGIN
         COALESCE(v_apt.price, 0),
         v_commission_rate,
         v_commission_amount,
+        v_retail_comm_rate,
         v_commission_amount,
         'Pending'
       );
@@ -1002,12 +1403,12 @@ BEGIN
   v_cutoff_hours := COALESCE(v_apt.cancellation_cutoff_hours, 24);
   v_next_deposit_status := COALESCE(v_apt.deposit_status, 'none');
 
-  IF COALESCE(v_apt.deposit_centimes, 0) > 0 AND v_next_deposit_status = 'paid' THEN
+  IF COALESCE(v_apt.deposit_centimes, 0) > 0 AND v_next_deposit_status IN ('paid', 'held') THEN
     IF v_next_status = 'NoShow' THEN
       v_next_deposit_status := 'forfeited';
       v_refund_centimes := 0;
     ELSE
-      v_apt_start := (v_apt.appointment_date::text || ' ' || COALESCE(v_apt.start_time, '09:00'))::timestamptz;
+      v_apt_start := (v_apt.appointment_date::text || ' ' || COALESCE(NULLIF(btrim(v_apt.start_time), ''), '09:00'))::timestamptz;
       v_hours_before := EXTRACT(EPOCH FROM (v_apt_start - COALESCE(p_cancelled_at, now()))) / 3600.0;
       IF v_hours_before >= v_cutoff_hours THEN
         v_next_deposit_status := 'refunded';

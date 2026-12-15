@@ -76,7 +76,7 @@ export const SidebarMembershipCard: React.FC<SidebarMembershipCardProps> = React
           aria-label={`${ctx.sidebarKicker} — ${ctx.sidebarTitle}. ${ctx.sidebarSubtitle}`}
           title={`${ctx.sidebarTitle} · ${ctx.sidebarSubtitle}`}
           style={{
-            backgroundColor: 'var(--hero)',
+            background: 'var(--hero)',
             boxShadow: `0 10px 26px -12px ${ctx.accentHex}55`,
           }}
           className="group relative w-full h-[128px] overflow-hidden flex flex-col justify-end px-3 pt-2.5 pb-3 rounded-[14px] border border-[var(--hero-line)] hover:border-white/25 text-left rtl:text-right cursor-pointer transition-transform duration-150 hover:-translate-y-[1px] focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2"

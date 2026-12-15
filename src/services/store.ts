@@ -621,9 +621,16 @@ import {
   mapStockMovementFromDb,
   mapSalonServiceFromDb,
   mapSalonWorkstationFromDb,
+  mapChairStationFromDb,
   mapStylistPayoutFromDb,
   mapSalonClientFromDb,
   mapSalonSaleFromDb,
+  mapStylistScheduleFromDb,
+  mapPrepaidPackageFromDb,
+  mapGiftCardFromDb,
+  mapLoyaltyEntryFromDb,
+  mapConsentFormFromDb,
+  mapHammamSessionFromDb,
   mapFreelanceClientFromDb,
   mapFreelanceProjectFromDb,
   mapTimeLogFromDb,
@@ -1373,6 +1380,18 @@ const DEFAULT_USER: CurrentUser = {
   pinCode: '1234',
 };
 
+const MESH_THEME_IDS = new Set([
+  'spectrum',
+  'aurora',
+  'sunrise',
+  'cotton',
+  'mist',
+  'peach',
+]);
+
+export const isMeshThemePalette = (value: unknown): boolean =>
+  typeof value === 'string' && MESH_THEME_IDS.has(value);
+
 const normalizeAppPalette = (value: unknown): AppPalette => {
   if (
     value === 'calm' ||
@@ -1386,6 +1405,12 @@ const normalizeAppPalette = (value: unknown): AppPalette => {
     value === 'signal' ||
     value === 'glacier' ||
     value === 'ruby' ||
+    value === 'spectrum' ||
+    value === 'aurora' ||
+    value === 'sunrise' ||
+    value === 'cotton' ||
+    value === 'mist' ||
+    value === 'peach' ||
     value === 'default'
   ) {
     return value;
@@ -4413,6 +4438,7 @@ function applyAppearanceToDom(
   root.setAttribute('data-pal', palette);
   root.setAttribute('data-theme', theme);
   root.setAttribute('data-atrium-theme', theme);
+  root.setAttribute('data-mode', theme);
   if (theme === 'dark') {
     root.classList.add('dark');
   } else {
@@ -7979,7 +8005,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       if (shouldSyncTable('pos_products')) {
         tasks.push(async () => {
           const products = await posService.fetchProducts(branchId, updatedAfter);
-          if (products.length > 0) {
+          if (products.length > 0 || !updatedAfter) {
             const others = (globalState.products || []).filter((p) => p.facilityId !== branchId && p.branchId !== branchId);
             const cur = (globalState.products || []).filter((p) => p.facilityId === branchId || p.branchId === branchId);
             updates.products = [
@@ -7992,47 +8018,64 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       if (shouldSyncTable('pos_stock_movements')) {
         tasks.push(async () => {
           const movements = await posService.fetchStockMovements(branchId);
-          if (movements.length > 0) {
+          if (movements.length > 0 || !updatedAfter) {
             const others = (globalState.stockMovements || []).filter((m) => m.facilityId !== branchId && m.branchId !== branchId);
             const cur = (globalState.stockMovements || []).filter((m) => m.facilityId === branchId || m.branchId === branchId);
-            updates.stockMovements = [...mergeById(cur, movements), ...others];
+            updates.stockMovements = [
+              ...(updatedAfter ? mergeById(cur, movements) : movements),
+              ...others,
+            ];
           }
         });
       }
       if (shouldSyncTable('salon_appointments')) {
         tasks.push(async () => {
           const appointments = await appointmentService.fetchAppointments(branchId, updatedAfter);
-          if (appointments.length > 0) {
-            updates.appointments = updatedAfter
-              ? mergeById(globalState.appointments || [], appointments)
-              : appointments;
+          if (appointments.length > 0 || !updatedAfter) {
+            const others = (globalState.appointments || []).filter((a) => a.facilityId !== branchId && a.branchId !== branchId);
+            const cur = (globalState.appointments || []).filter((a) => a.facilityId === branchId || a.branchId === branchId);
+            updates.appointments = [
+              ...(updatedAfter ? mergeById(cur, appointments) : appointments),
+              ...others,
+            ];
           }
         });
       }
       if (shouldSyncTable('salon_services')) {
         tasks.push(async () => {
           const services = await appointmentService.fetchServices(branchId, updatedAfter);
-          if (services.length > 0) {
-            updates.servicesCatalog = mergeById(globalState.servicesCatalog || [], services);
+          if (services.length > 0 || !updatedAfter) {
+            const others = (globalState.servicesCatalog || []).filter((s) => s.facilityId !== branchId && s.branchId !== branchId);
+            const cur = (globalState.servicesCatalog || []).filter((s) => s.facilityId === branchId || s.branchId === branchId);
+            updates.servicesCatalog = [
+              ...(updatedAfter ? mergeById(cur, services) : services),
+              ...others,
+            ];
           }
         });
       }
       if (shouldSyncTable('salon_workstations')) {
         tasks.push(async () => {
           const workstations = await appointmentService.fetchWorkstations(branchId);
-          if (workstations.length > 0) updates.salonWorkstations = workstations;
+          if (workstations.length > 0 || !updatedAfter) {
+            const others = (globalState.salonWorkstations || []).filter((w) => w.branchId && w.branchId !== branchId);
+            updates.salonWorkstations = [...workstations, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_stylist_payouts')) {
         tasks.push(async () => {
           const payouts = await appointmentService.fetchStylistPayouts(branchId);
-          if (payouts.length > 0) updates.stylistPayouts = payouts;
+          if (payouts.length > 0 || !updatedAfter) {
+            const others = (globalState.stylistPayouts || []).filter((p) => p.branchId && p.branchId !== branchId);
+            updates.stylistPayouts = [...payouts, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_chair_stations')) {
         tasks.push(async () => {
           const stations = await appointmentService.fetchChairStations(branchId, updatedAfter);
-          if (stations.length > 0) {
+          if (stations.length > 0 || !updatedAfter) {
             updates.salonChairStations = updatedAfter
               ? (() => {
                   const map = new Map<string, SalonChairStation>();
@@ -8047,37 +8090,55 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       if (shouldSyncTable('salon_stylist_schedules')) {
         tasks.push(async () => {
           const rows = await appointmentService.fetchStylistSchedules(branchId);
-          if (rows.length > 0) updates.stylistSchedules = mergeById(globalState.stylistSchedules || [], rows);
+          if (rows.length > 0 || !updatedAfter) {
+            const others = (globalState.stylistSchedules || []).filter((r) => r.branchId && r.branchId !== branchId);
+            updates.stylistSchedules = [...rows, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_prepaid_packages')) {
         tasks.push(async () => {
           const rows = await appointmentService.fetchPrepaidPackages(branchId);
-          if (rows.length > 0) updates.salonPrepaidPackages = mergeById(globalState.salonPrepaidPackages || [], rows);
+          if (rows.length > 0 || !updatedAfter) {
+            const others = (globalState.salonPrepaidPackages || []).filter((r) => r.branchId && r.branchId !== branchId);
+            updates.salonPrepaidPackages = [...rows, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_gift_cards')) {
         tasks.push(async () => {
           const rows = await appointmentService.fetchGiftCards(branchId);
-          if (rows.length > 0) updates.salonGiftCards = mergeById(globalState.salonGiftCards || [], rows);
+          if (rows.length > 0 || !updatedAfter) {
+            const others = (globalState.salonGiftCards || []).filter((r) => r.branchId && r.branchId !== branchId);
+            updates.salonGiftCards = [...rows, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_loyalty_ledger')) {
         tasks.push(async () => {
           const rows = await appointmentService.fetchLoyaltyLedger(branchId);
-          if (rows.length > 0) updates.salonLoyaltyLedger = mergeById(globalState.salonLoyaltyLedger || [], rows);
+          if (rows.length > 0 || !updatedAfter) {
+            const others = (globalState.salonLoyaltyLedger || []).filter((r) => r.branchId && r.branchId !== branchId);
+            updates.salonLoyaltyLedger = [...rows, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_consent_forms')) {
         tasks.push(async () => {
           const rows = await appointmentService.fetchConsentForms(branchId);
-          if (rows.length > 0) updates.salonConsentForms = mergeById(globalState.salonConsentForms || [], rows);
+          if (rows.length > 0 || !updatedAfter) {
+            const others = (globalState.salonConsentForms || []).filter((r) => r.branchId && r.branchId !== branchId);
+            updates.salonConsentForms = [...rows, ...others];
+          }
         });
       }
       if (shouldSyncTable('salon_hammam_sessions')) {
         tasks.push(async () => {
           const rows = await appointmentService.fetchHammamSessions(branchId);
-          if (rows.length > 0) updates.salonHammamSessions = mergeById(globalState.salonHammamSessions || [], rows);
+          if (rows.length > 0 || !updatedAfter) {
+            const others = (globalState.salonHammamSessions || []).filter((r) => r.branchId && r.branchId !== branchId);
+            updates.salonHammamSessions = [...rows, ...others];
+          }
         });
       }
     } else if (activeCategory === 'pos_inventory') {
@@ -9291,8 +9352,36 @@ export function applyResolvedRowToSlice(
       return { servicesCatalog: patchList(globalState.servicesCatalog, mapSalonServiceFromDb) };
     case 'salon_workstations':
       return { salonWorkstations: patchList(globalState.salonWorkstations || [], mapSalonWorkstationFromDb) };
+    case 'salon_chair_stations': {
+      const list = globalState.salonChairStations || [];
+      let found = false;
+      const next = list.map((item) => {
+        if (item.workstationId !== recordId && toValidUuid(item.workstationId) !== recordId) return item;
+        found = true;
+        if (row) {
+          return {
+            ...mapChairStationFromDb(row),
+            version: Number(row[versionCol] ?? resolvedVersion),
+          };
+        }
+        return { ...item, version: resolvedVersion };
+      });
+      return { salonChairStations: found ? next : list };
+    }
     case 'salon_stylist_payouts':
       return { stylistPayouts: patchList(globalState.stylistPayouts, mapStylistPayoutFromDb) };
+    case 'salon_stylist_schedules':
+      return { stylistSchedules: patchList(globalState.stylistSchedules || [], mapStylistScheduleFromDb) };
+    case 'salon_prepaid_packages':
+      return { salonPrepaidPackages: patchList(globalState.salonPrepaidPackages || [], mapPrepaidPackageFromDb) };
+    case 'salon_gift_cards':
+      return { salonGiftCards: patchList(globalState.salonGiftCards || [], mapGiftCardFromDb) };
+    case 'salon_loyalty_ledger':
+      return { salonLoyaltyLedger: patchList(globalState.salonLoyaltyLedger || [], mapLoyaltyEntryFromDb) };
+    case 'salon_consent_forms':
+      return { salonConsentForms: patchList(globalState.salonConsentForms || [], mapConsentFormFromDb) };
+    case 'salon_hammam_sessions':
+      return { salonHammamSessions: patchList(globalState.salonHammamSessions || [], mapHammamSessionFromDb) };
     case 'freelance_clients':
       return { freelanceClients: patchList(globalState.freelanceClients, mapFreelanceClientFromDb) };
     case 'freelance_projects':
@@ -19375,9 +19464,11 @@ function createAtriumActions() {
           ? 'Cash'
           : normSaleMethod === 'Card'
             ? 'Card'
-            : normSaleMethod === 'BankTransfer'
-              ? 'BaridiMob'
-              : undefined,
+            : normSaleMethod === 'MemberBalance'
+              ? 'MemberBalance'
+              : normSaleMethod === 'BankTransfer'
+                ? 'BaridiMob'
+                : undefined,
       saleId,
       consumablesDeducted: apt.consumablesDeducted || depletionPlan.lines.length > 0,
       depositStatus: settlement.depositAppliedCentimes > 0 ? 'applied' : apt.depositStatus,

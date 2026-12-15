@@ -1106,8 +1106,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
   );
 
   const brandConfig = useMemo(() => ({
-    mark: <AtriumLogo variant="mark" tone="on-black" height={26} />,
-    wordmark: <AtriumLogo variant="wordmark" tone="on-black" height={20} />,
+    mark: <AtriumLogo variant="mark" tone="rail" height={26} />,
+    wordmark: <AtriumLogo variant="wordmark" tone="rail" height={20} />,
     title: 'Atrium',
   }), []);
 

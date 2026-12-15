@@ -2,8 +2,8 @@
 
 > Complete snapshot of the live Supabase `public` schema stored for permanent reference.
 
-- **Total Tables**: 193
-- **Total Functions / RPCs**: 46
+- **Total Tables**: 199
+- **Total Functions / RPCs**: 49
 
 ## Table of Contents
 
@@ -189,25 +189,25 @@
 178. [`salon_stylist_payouts`](#table-salon_stylist_payouts)
 179. [`salon_stylist_schedules`](#table-salon_stylist_schedules)
 180. [`salon_workstations`](#table-salon_workstations)
-175. [`staff`](#table-staff)
-176. [`staff_attendance_logs`](#table-staff_attendance_logs)
-177. [`staff_branch_assignments`](#table-staff_branch_assignments)
-178. [`staff_module_permissions`](#table-staff_module_permissions)
-179. [`staff_payroll_runs`](#table-staff_payroll_runs)
-180. [`staff_payroll_slips`](#table-staff_payroll_slips)
-181. [`staff_salary_advances`](#table-staff_salary_advances)
-182. [`subscription_plans`](#table-subscription_plans)
-183. [`trading_b2b_clients`](#table-trading_b2b_clients)
-184. [`trading_b2b_suppliers`](#table-trading_b2b_suppliers)
-185. [`trading_commercial_doc_items`](#table-trading_commercial_doc_items)
-186. [`trading_commercial_docs`](#table-trading_commercial_docs)
-187. [`trading_products`](#table-trading_products)
-188. [`trading_purchase_doc_items`](#table-trading_purchase_doc_items)
-189. [`trading_purchase_docs`](#table-trading_purchase_docs)
-190. [`trading_staff`](#table-trading_staff)
-191. [`trading_stock_voucher_items`](#table-trading_stock_voucher_items)
-192. [`trading_stock_vouchers`](#table-trading_stock_vouchers)
-193. [`trading_warehouses`](#table-trading_warehouses)
+181. [`staff`](#table-staff)
+182. [`staff_attendance_logs`](#table-staff_attendance_logs)
+183. [`staff_branch_assignments`](#table-staff_branch_assignments)
+184. [`staff_module_permissions`](#table-staff_module_permissions)
+185. [`staff_payroll_runs`](#table-staff_payroll_runs)
+186. [`staff_payroll_slips`](#table-staff_payroll_slips)
+187. [`staff_salary_advances`](#table-staff_salary_advances)
+188. [`subscription_plans`](#table-subscription_plans)
+189. [`trading_b2b_clients`](#table-trading_b2b_clients)
+190. [`trading_b2b_suppliers`](#table-trading_b2b_suppliers)
+191. [`trading_commercial_doc_items`](#table-trading_commercial_doc_items)
+192. [`trading_commercial_docs`](#table-trading_commercial_docs)
+193. [`trading_products`](#table-trading_products)
+194. [`trading_purchase_doc_items`](#table-trading_purchase_doc_items)
+195. [`trading_purchase_docs`](#table-trading_purchase_docs)
+196. [`trading_staff`](#table-trading_staff)
+197. [`trading_stock_voucher_items`](#table-trading_stock_voucher_items)
+198. [`trading_stock_vouchers`](#table-trading_stock_vouchers)
+199. [`trading_warehouses`](#table-trading_warehouses)
 
 ### Functions & RPCs
 
@@ -8022,7 +8022,7 @@
 ### Table: `salon_appointments`
 
 - **RLS Enabled**: `true`
-- **Columns**: 40
+- **Columns**: 42
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8062,6 +8062,8 @@
 | `payment_method` | `text` | YES | `—` |
 | `workstation_id` | `uuid` | YES | `—` |
 | `sale_id` | `uuid` | YES | `—` |
+| `retail_products_total` | `numeric(12,2)` | NO | `0` |
+| `tip_amount` | `numeric(12,2)` | NO | `0` |
 | `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
@@ -8073,7 +8075,7 @@
 - `salon_appointments_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - `salon_appointments_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
 - `salon_appointments_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE SET NULL`
-- `salon_appointments_deposit_status_check` (`c`): `CHECK ((deposit_status = ANY (ARRAY['none'::text, 'paid'::text, 'forfeited'::text, 'refunded'::text])))`
+- `salon_appointments_deposit_status_check` (`c`): `CHECK ((deposit_status = ANY (ARRAY['none'::text, 'held'::text, 'paid'::text, 'applied'::text, 'forfeited'::text, 'refunded'::text])))`
 - `salon_appointments_pkey` (`p`): `PRIMARY KEY (id)`
 - `salon_appointments_service_id_fkey` (`f`): `FOREIGN KEY (service_id) REFERENCES salon_services(id) ON DELETE SET NULL`
 - `salon_appointments_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Confirmed'::text, 'Booked'::text, 'InChair'::text, 'Completed'::text, 'Cancelled'::text, 'NoShow'::text])))`
@@ -8150,7 +8152,7 @@
 ### Table: `salon_clients`
 
 - **RLS Enabled**: `true`
-- **Columns**: 39
+- **Columns**: 40
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8177,6 +8179,7 @@
 | `hair_skin_notes` | `text` | YES | `—` |
 | `color_formula` | `text` | YES | `—` |
 | `color_formulas` | `jsonb` | NO | `'[]'::jsonb` |
+| `balance` | `numeric(12,2)` | NO | `0` |
 | `loyalty_points` | `integer` | NO | `0` |
 | `total_visits` | `integer` | NO | `0` |
 | `total_spent` | `numeric(12,2)` | NO | `0` |
@@ -8219,7 +8222,7 @@
 ### Table: `salon_consent_forms`
 
 - **RLS Enabled**: `true`
-- **Columns**: 21
+- **Columns**: 23
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8260,13 +8263,21 @@
 **RLS Policies**
 
 - `salon_consent_forms_tenant_isolated` (**ALL**, roles: `authenticated`)
+  - USING: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id) AND (deleted_at IS NULL))`
+  - WITH CHECK: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id))`
+
+**Triggers**
+
+- `trg_salon_consent_forms_audit`: `CREATE TRIGGER trg_salon_consent_forms_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_consent_forms FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
+- `trg_salon_consent_forms_trace`: `CREATE TRIGGER trg_salon_consent_forms_trace BEFORE INSERT OR UPDATE ON public.salon_consent_forms FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_consent_forms_version`: `CREATE TRIGGER trg_salon_consent_forms_version BEFORE INSERT OR UPDATE ON public.salon_consent_forms FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_gift_cards`
 
 - **RLS Enabled**: `true`
-- **Columns**: 20
+- **Columns**: 21
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8294,14 +8305,30 @@
 
 **Constraints**
 
-- `salon_gift_cards_status_check` (`c`): `CHECK ((status = ANY (ARRAY['active'::text, 'redeemed'::text, 'expired'::text, 'voided'::text])))`
+- `salon_gift_cards_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
+- `salon_gift_cards_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- `salon_gift_cards_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_gift_cards_pkey` (`p`): `PRIMARY KEY (id)`
+- `salon_gift_cards_status_check` (`c`): `CHECK ((status = ANY (ARRAY['active'::text, 'redeemed'::text, 'expired'::text, 'void'::text, 'voided'::text])))`
+
+**RLS Policies**
+
+- `salon_gift_cards_tenant_isolated` (**ALL**, roles: `authenticated`)
+  - USING: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id) AND (deleted_at IS NULL))`
+  - WITH CHECK: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id))`
+
+**Triggers**
+
+- `trg_salon_gift_cards_audit`: `CREATE TRIGGER trg_salon_gift_cards_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_gift_cards FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
+- `trg_salon_gift_cards_trace`: `CREATE TRIGGER trg_salon_gift_cards_trace BEFORE INSERT OR UPDATE ON public.salon_gift_cards FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_gift_cards_version`: `CREATE TRIGGER trg_salon_gift_cards_version BEFORE INSERT OR UPDATE ON public.salon_gift_cards FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_hammam_sessions`
 
 - **RLS Enabled**: `true`
-- **Columns**: 27
+- **Columns**: 30
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8338,16 +8365,33 @@
 
 **Constraints**
 
+- `salon_hammam_sessions_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
 - `salon_hammam_sessions_attendant_id_fkey` (`f`): `FOREIGN KEY (attendant_id) REFERENCES staff(id) ON DELETE SET NULL`
+- `salon_hammam_sessions_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- `salon_hammam_sessions_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_hammam_sessions_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE SET NULL`
 - `salon_hammam_sessions_gender_block_check` (`c`): `CHECK ((gender_block = ANY (ARRAY['women'::text, 'men'::text, 'private'::text])))`
+- `salon_hammam_sessions_pkey` (`p`): `PRIMARY KEY (id)`
 - `salon_hammam_sessions_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Booked'::text, 'InSession'::text, 'Completed'::text, 'Cancelled'::text])))`
+
+**RLS Policies**
+
+- `salon_hammam_sessions_tenant_isolated` (**ALL**, roles: `authenticated`)
+  - USING: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id) AND (deleted_at IS NULL))`
+  - WITH CHECK: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id))`
+
+**Triggers**
+
+- `trg_salon_hammam_sessions_audit`: `CREATE TRIGGER trg_salon_hammam_sessions_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_hammam_sessions FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
+- `trg_salon_hammam_sessions_trace`: `CREATE TRIGGER trg_salon_hammam_sessions_trace BEFORE INSERT OR UPDATE ON public.salon_hammam_sessions FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_hammam_sessions_version`: `CREATE TRIGGER trg_salon_hammam_sessions_version BEFORE INSERT OR UPDATE ON public.salon_hammam_sessions FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_loyalty_ledger`
 
 - **RLS Enabled**: `true`
-- **Columns**: 17
+- **Columns**: 18
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8370,12 +8414,33 @@
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
 
+**Constraints**
+
+- `salon_loyalty_ledger_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
+- `salon_loyalty_ledger_appointment_id_fkey` (`f`): `FOREIGN KEY (appointment_id) REFERENCES salon_appointments(id) ON DELETE SET NULL`
+- `salon_loyalty_ledger_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- `salon_loyalty_ledger_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_loyalty_ledger_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE CASCADE`
+- `salon_loyalty_ledger_pkey` (`p`): `PRIMARY KEY (id)`
+
+**RLS Policies**
+
+- `salon_loyalty_ledger_tenant_isolated` (**ALL**, roles: `authenticated`)
+  - USING: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id) AND (deleted_at IS NULL))`
+  - WITH CHECK: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id))`
+
+**Triggers**
+
+- `trg_salon_loyalty_ledger_audit`: `CREATE TRIGGER trg_salon_loyalty_ledger_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_loyalty_ledger FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
+- `trg_salon_loyalty_ledger_trace`: `CREATE TRIGGER trg_salon_loyalty_ledger_trace BEFORE INSERT OR UPDATE ON public.salon_loyalty_ledger FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_loyalty_ledger_version`: `CREATE TRIGGER trg_salon_loyalty_ledger_version BEFORE INSERT OR UPDATE ON public.salon_loyalty_ledger FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
+
 ---
 
 ### Table: `salon_prepaid_packages`
 
 - **RLS Enabled**: `true`
-- **Columns**: 22
+- **Columns**: 23
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8405,7 +8470,24 @@
 
 **Constraints**
 
+- `salon_prepaid_packages_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
+- `salon_prepaid_packages_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- `salon_prepaid_packages_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_prepaid_packages_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE SET NULL`
+- `salon_prepaid_packages_pkey` (`p`): `PRIMARY KEY (id)`
 - `salon_prepaid_packages_status_check` (`c`): `CHECK ((status = ANY (ARRAY['active'::text, 'exhausted'::text, 'expired'::text, 'refunded'::text])))`
+
+**RLS Policies**
+
+- `salon_prepaid_packages_tenant_isolated` (**ALL**, roles: `authenticated`)
+  - USING: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id) AND (deleted_at IS NULL))`
+  - WITH CHECK: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id))`
+
+**Triggers**
+
+- `trg_salon_prepaid_packages_audit`: `CREATE TRIGGER trg_salon_prepaid_packages_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_prepaid_packages FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
+- `trg_salon_prepaid_packages_trace`: `CREATE TRIGGER trg_salon_prepaid_packages_trace BEFORE INSERT OR UPDATE ON public.salon_prepaid_packages FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_prepaid_packages_version`: `CREATE TRIGGER trg_salon_prepaid_packages_version BEFORE INSERT OR UPDATE ON public.salon_prepaid_packages FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
@@ -8673,7 +8755,7 @@
 ### Table: `salon_stylist_payouts`
 
 - **RLS Enabled**: `true`
-- **Columns**: 29
+- **Columns**: 30
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8694,6 +8776,7 @@
 | `retail_sales_count` | `integer` | NO | `0` |
 | `retail_sales_revenue_dzd` | `numeric(12,2)` | NO | `0` |
 | `retail_commission_amount_dzd` | `numeric(12,2)` | NO | `0` |
+| `retail_commission_rate` | `numeric(5,2)` | NO | `10` |
 | `manual_adjustment_dzd` | `numeric(12,2)` | NO | `0` |
 | `total_payout_dzd` | `numeric(12,2)` | NO | `0` |
 | `status` | `text` | NO | `'Pending'::text` |
@@ -8756,7 +8839,23 @@
 
 **Constraints**
 
+- `salon_stylist_schedules_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
+- `salon_stylist_schedules_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- `salon_stylist_schedules_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_stylist_schedules_pkey` (`p`): `PRIMARY KEY (id)`
 - `salon_stylist_schedules_staff_id_fkey` (`f`): `FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE`
+
+**RLS Policies**
+
+- `salon_stylist_schedules_tenant_isolated` (**ALL**, roles: `authenticated`)
+  - USING: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id) AND (deleted_at IS NULL))`
+  - WITH CHECK: `((account_id = ( SELECT get_auth_account_id() AS get_auth_account_id)) AND can_access_branch(branch_id))`
+
+**Triggers**
+
+- `trg_salon_stylist_schedules_audit`: `CREATE TRIGGER trg_salon_stylist_schedules_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_stylist_schedules FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
+- `trg_salon_stylist_schedules_trace`: `CREATE TRIGGER trg_salon_stylist_schedules_trace BEFORE INSERT OR UPDATE ON public.salon_stylist_schedules FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_stylist_schedules_version`: `CREATE TRIGGER trg_salon_stylist_schedules_version BEFORE INSERT OR UPDATE ON public.salon_stylist_schedules FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
@@ -8807,7 +8906,7 @@
 ### Table: `staff`
 
 - **RLS Enabled**: `true`
-- **Columns**: 26
+- **Columns**: 29
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8836,11 +8935,14 @@
 | `payment_method` | `text` | NO | `'cash'::text` |
 | `card_id` | `text` | YES | `—` |
 | `badge_token` | `text` | YES | `—` |
+| `chair_or_studio` | `text` | YES | `—` |
+| `service_commission_rate` | `numeric(5,2)` | YES | `—` |
+| `retail_commission_rate` | `numeric(5,2)` | YES | `—` |
 | `status` | `text` | NO | `'active'::text` |
 
 **Constraints**
 
-- `chk_role` (`c`): `CHECK ((role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text, 'technician'::text, 'waiter'::text, 'agency_director'::text, 'project_manager'::text, 'creative'::text, 'field_supervisor'::text, 'hr_casting'::text, 'accountant'::text, 'staff'::text])))`
+- `chk_role` (`c`): `CHECK ((role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text, 'technician'::text, 'stylist'::text, 'waiter'::text, 'agency_director'::text, 'project_manager'::text, 'creative'::text, 'field_supervisor'::text, 'hr_casting'::text, 'accountant'::text, 'staff'::text])))`
 - `fk_staff_account` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
 - `fk_staff_auth_user` (`f`): `FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE SET NULL`
 - `staff_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL`
@@ -9872,6 +9974,86 @@ $function$
 
 ---
 
+### Function / RPC: `cancel_salon_appointment_with_deposit`
+
+- **Kind**: `f`
+- **Arguments**: `p_appointment_id uuid, p_cancelled_at timestamp with time zone, p_new_status text`
+- **Returns**: `jsonb`
+- **Security Definer**: `true`
+
+```sql
+CREATE OR REPLACE FUNCTION public.cancel_salon_appointment_with_deposit(
+  p_appointment_id uuid,
+  p_cancelled_at timestamptz DEFAULT now(),
+  p_new_status text DEFAULT 'Cancelled'::text
+)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_apt record;
+  v_next_status text;
+  v_cutoff_hours integer;
+  v_apt_start timestamptz;
+  v_hours_before numeric;
+  v_next_deposit_status text;
+  v_refund_centimes bigint := 0;
+BEGIN
+  v_next_status := CASE WHEN p_new_status = 'NoShow' THEN 'NoShow' ELSE 'Cancelled' END;
+
+  SELECT * INTO v_apt
+  FROM public.salon_appointments
+  WHERE id = p_appointment_id
+    AND deleted_at IS NULL
+  FOR UPDATE;
+
+  IF NOT FOUND OR NOT public.can_access_branch(v_apt.branch_id) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'APPOINTMENT_NOT_FOUND_OR_UNAUTHORIZED');
+  END IF;
+
+  v_cutoff_hours := COALESCE(v_apt.cancellation_cutoff_hours, 24);
+  v_next_deposit_status := COALESCE(v_apt.deposit_status, 'none');
+
+  IF COALESCE(v_apt.deposit_centimes, 0) > 0 AND v_next_deposit_status IN ('paid', 'held') THEN
+    IF v_next_status = 'NoShow' THEN
+      v_next_deposit_status := 'forfeited';
+      v_refund_centimes := 0;
+    ELSE
+      v_apt_start := (v_apt.appointment_date::text || ' ' || COALESCE(NULLIF(btrim(v_apt.start_time), ''), '09:00'))::timestamptz;
+      v_hours_before := EXTRACT(EPOCH FROM (v_apt_start - COALESCE(p_cancelled_at, now()))) / 3600.0;
+      IF v_hours_before >= v_cutoff_hours THEN
+        v_next_deposit_status := 'refunded';
+        v_refund_centimes := v_apt.deposit_centimes;
+      ELSE
+        v_next_deposit_status := 'forfeited';
+        v_refund_centimes := 0;
+      END IF;
+    END IF;
+  END IF;
+
+  UPDATE public.salon_appointments
+  SET status = v_next_status,
+      deposit_status = v_next_deposit_status,
+      refunded_deposit_centimes = v_refund_centimes,
+      updated_at = now(),
+      updated_by_staff_id = public.get_auth_staff_id()
+  WHERE id = v_apt.id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'appointmentId', v_apt.id,
+    'status', v_next_status,
+    'depositStatus', v_next_deposit_status,
+    'refundedDepositCentimes', v_refund_centimes
+  );
+END;
+$function$
+```
+
+---
+
 ### Function / RPC: `check_device_registration`
 
 - **Kind**: `f`
@@ -10372,6 +10554,45 @@ $function$
 
 ---
 
+### Function / RPC: `fn_salon_enforce_optimistic_version`
+
+- **Kind**: `f`
+- **Arguments**: `(none)`
+- **Returns**: `trigger`
+- **Security Definer**: `true`
+
+```sql
+CREATE OR REPLACE FUNCTION public.fn_salon_enforce_optimistic_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.version := COALESCE(NEW.version, 1);
+    RETURN NEW;
+  END IF;
+
+  IF OLD.deleted_at IS DISTINCT FROM NEW.deleted_at THEN
+    NEW.version := COALESCE(OLD.version, 1) + 1;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.version IS NOT NULL AND NEW.version IS DISTINCT FROM OLD.version THEN
+    RAISE EXCEPTION 'CONFLICT_STALE_VERSION: expected version %, current server version %',
+      NEW.version, OLD.version
+      USING ERRCODE = '40001';
+  END IF;
+
+  NEW.version := COALESCE(OLD.version, 1) + 1;
+  RETURN NEW;
+END;
+$function$
+```
+
+---
+
 ### Function / RPC: `fn_sync_resolve_branch_hierarchy`
 
 - **Kind**: `f`
@@ -10791,9 +11012,12 @@ BEGIN
     'ccp_key',             CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.ccp_key ELSE NULL END,
     'bank_rib',            CASE WHEN v_is_admin OR s.auth_user_id = v_uid THEN s.bank_rib ELSE NULL END,
     'payment_method',      s.payment_method,
-    'card_id',             s.card_id,
-    'badge_token',         s.badge_token,
-    'status',              s.status,
+    'card_id',                 s.card_id,
+    'badge_token',             s.badge_token,
+    'chair_or_studio',         s.chair_or_studio,
+    'service_commission_rate', s.service_commission_rate,
+    'retail_commission_rate',  s.retail_commission_rate,
+    'status',                  s.status,
     'is_owner',            (s.role IN ('owner', 'agency_director')),
     'is_active',           s.is_active,
     'auth_user_id',        s.auth_user_id,
@@ -11832,6 +12056,101 @@ $function$
 
 ---
 
+### Function / RPC: `redeem_salon_package_or_gift_card`
+
+- **Kind**: `f`
+- **Arguments**: `p_package_id uuid, p_gift_card_id uuid, p_amount_centimes bigint`
+- **Returns**: `jsonb`
+- **Security Definer**: `true`
+
+```sql
+CREATE OR REPLACE FUNCTION public.redeem_salon_package_or_gift_card(
+  p_package_id uuid DEFAULT NULL::uuid,
+  p_gift_card_id uuid DEFAULT NULL::uuid,
+  p_amount_centimes bigint DEFAULT 0
+)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_pkg record;
+  v_gc record;
+  v_next_sessions integer;
+  v_next_remaining bigint;
+  v_deducted bigint := 0;
+BEGIN
+  IF p_package_id IS NOT NULL THEN
+    SELECT * INTO v_pkg
+    FROM public.salon_prepaid_packages
+    WHERE id = p_package_id AND deleted_at IS NULL
+    FOR UPDATE;
+
+    IF NOT FOUND OR NOT public.can_access_branch(v_pkg.branch_id) THEN
+      RETURN jsonb_build_object('success', false, 'error', 'PACKAGE_NOT_FOUND_OR_UNAUTHORIZED');
+    END IF;
+
+    IF v_pkg.status <> 'active' OR v_pkg.remaining_sessions <= 0 THEN
+      RETURN jsonb_build_object('success', false, 'error', 'PACKAGE_UNAVAILABLE');
+    END IF;
+
+    v_next_sessions := GREATEST(0, v_pkg.remaining_sessions - 1);
+    UPDATE public.salon_prepaid_packages
+    SET remaining_sessions = v_next_sessions,
+        status = CASE WHEN v_next_sessions = 0 THEN 'exhausted' ELSE status END,
+        updated_at = now(),
+        updated_by_staff_id = public.get_auth_staff_id()
+    WHERE id = v_pkg.id;
+
+    RETURN jsonb_build_object(
+      'success', true,
+      'type', 'package',
+      'packageId', v_pkg.id,
+      'remainingSessions', v_next_sessions
+    );
+  END IF;
+
+  IF p_gift_card_id IS NOT NULL THEN
+    SELECT * INTO v_gc
+    FROM public.salon_gift_cards
+    WHERE id = p_gift_card_id AND deleted_at IS NULL
+    FOR UPDATE;
+
+    IF NOT FOUND OR NOT public.can_access_branch(v_gc.branch_id) THEN
+      RETURN jsonb_build_object('success', false, 'error', 'GIFT_CARD_NOT_FOUND_OR_UNAUTHORIZED');
+    END IF;
+
+    IF v_gc.status <> 'active' OR v_gc.remaining_centimes <= 0 THEN
+      RETURN jsonb_build_object('success', false, 'error', 'GIFT_CARD_UNAVAILABLE');
+    END IF;
+
+    v_deducted := LEAST(v_gc.remaining_centimes, GREATEST(0, COALESCE(p_amount_centimes, 0)));
+    v_next_remaining := GREATEST(0, v_gc.remaining_centimes - v_deducted);
+
+    UPDATE public.salon_gift_cards
+    SET remaining_centimes = v_next_remaining,
+        status = CASE WHEN v_next_remaining = 0 THEN 'redeemed' ELSE status END,
+        updated_at = now(),
+        updated_by_staff_id = public.get_auth_staff_id()
+    WHERE id = v_gc.id;
+
+    RETURN jsonb_build_object(
+      'success', true,
+      'type', 'gift_card',
+      'giftCardId', v_gc.id,
+      'deductedCentimes', v_deducted,
+      'remainingCentimes', v_next_remaining
+    );
+  END IF;
+
+  RETURN jsonb_build_object('success', false, 'error', 'NO_REDEMPTION_TARGET');
+END;
+$function$
+```
+
+---
+
 ### Function / RPC: `register_device`
 
 - **Kind**: `f`
@@ -11942,7 +12261,11 @@ $function$
 - **Security Definer**: `true`
 
 ```sql
-CREATE OR REPLACE FUNCTION public.salon_checkout_appointment(p_appointment_id uuid, p_payment_method text DEFAULT 'Cash'::text, p_device_id text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.salon_checkout_appointment(
+  p_appointment_id uuid,
+  p_payment_method text DEFAULT 'Cash'::text,
+  p_device_id text DEFAULT NULL::text
+)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -11950,41 +12273,177 @@ CREATE OR REPLACE FUNCTION public.salon_checkout_appointment(p_appointment_id uu
 AS $function$
 DECLARE
   v_apt record;
+  v_service record;
+  v_staff record;
+  v_cfg_default_comm numeric;
+  v_cfg_retail_comm numeric;
   v_sale_id uuid;
+  v_existing_sale_id uuid;
+  v_method text := COALESCE(NULLIF(btrim(p_payment_method), ''), 'Cash');
+  v_commission_rate numeric := 40;
+  v_retail_comm_rate numeric := 10;
+  v_commission_amount numeric := 0;
+  v_retail_total numeric := 0;
+  v_tip_amount numeric := 0;
+  v_gross_total numeric := 0;
+  v_period_label text;
+  v_existing_payout record;
 BEGIN
   SELECT * INTO v_apt
   FROM public.salon_appointments
-  WHERE id = p_appointment_id AND deleted_at IS NULL
+  WHERE id = p_appointment_id
+    AND deleted_at IS NULL
   FOR UPDATE;
 
   IF NOT FOUND OR NOT public.can_access_branch(v_apt.branch_id) THEN
     RETURN jsonb_build_object('success', false, 'error', 'APPOINTMENT_NOT_FOUND_OR_UNAUTHORIZED');
   END IF;
 
-  UPDATE public.salon_appointments
-  SET status = 'Completed',
-      updated_at = now(),
-      updated_by_staff_id = public.get_auth_staff_id()
-  WHERE id = v_apt.id;
+  SELECT id INTO v_existing_sale_id
+  FROM public.salon_sales
+  WHERE appointment_id = v_apt.id
+    AND deleted_at IS NULL
+    AND status = 'Completed'
+  LIMIT 1;
+
+  IF v_apt.is_paid AND v_existing_sale_id IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'success', true,
+      'alreadySettled', true,
+      'saleId', v_existing_sale_id,
+      'appointmentId', v_apt.id
+    );
+  END IF;
+
+  IF v_apt.service_id IS NOT NULL THEN
+    SELECT * INTO v_service
+    FROM public.salon_services
+    WHERE id = v_apt.service_id AND deleted_at IS NULL
+    LIMIT 1;
+  END IF;
+
+  IF v_apt.stylist_id IS NOT NULL THEN
+    SELECT service_commission_rate, retail_commission_rate INTO v_staff
+    FROM public.staff
+    WHERE id = v_apt.stylist_id AND deleted_at IS NULL
+    LIMIT 1;
+  END IF;
+
+  IF to_regclass('public.business_configs') IS NOT NULL THEN
+    EXECUTE 'SELECT NULLIF(bc.category_settings->>''defaultCommissionPercent'', '''')::numeric, NULLIF(bc.category_settings->>''defaultRetailCommissionPercent'', '''')::numeric FROM public.business_configs bc WHERE bc.business_id = $1 LIMIT 1'
+    INTO v_cfg_default_comm, v_cfg_retail_comm
+    USING v_apt.business_id;
+  END IF;
+
+  v_commission_rate := COALESCE(
+    v_service.commission_percent,
+    v_staff.service_commission_rate,
+    v_cfg_default_comm,
+    40
+  );
+  v_retail_comm_rate := COALESCE(
+    v_staff.retail_commission_rate,
+    v_cfg_retail_comm,
+    10
+  );
+
+  v_retail_total := GREATEST(0, COALESCE(v_apt.retail_products_total, 0));
+  v_tip_amount := GREATEST(0, COALESCE(v_apt.tip_amount, 0));
+  v_gross_total := GREATEST(0, COALESCE(v_apt.price, 0)) + v_retail_total + v_tip_amount;
 
   INSERT INTO public.salon_sales (
     account_id, business_id, branch_id, staff_id, device_id,
-    appointment_id, client_id, client_name, total_amount, payment_method, notes
+    appointment_id, client_id, client_name, subtotal, tip_centimes,
+    total_amount, payment_method, status, source_type, stylist_id, stylist_name, notes
   ) VALUES (
     v_apt.account_id, v_apt.business_id, v_apt.branch_id, public.get_auth_staff_id(), p_device_id,
-    v_apt.id, v_apt.client_id, v_apt.client_name, v_apt.price, COALESCE(p_payment_method, 'Cash'),
+    v_apt.id, v_apt.client_id, v_apt.client_name,
+    GREATEST(0, COALESCE(v_apt.price, 0)) + v_retail_total,
+    ROUND(v_tip_amount * 100)::bigint,
+    v_gross_total, v_method, 'Completed', 'appointment', v_apt.stylist_id, v_apt.staff_name,
     'Salon Checkout — Stylist: ' || v_apt.staff_name
   ) RETURNING id INTO v_sale_id;
 
   INSERT INTO public.salon_sale_items (
     account_id, business_id, branch_id, staff_id, device_id,
-    sale_id, item_type, item_ref_id, item_name, quantity, unit_price, total_price
+    sale_id, item_type, item_ref_id, item_name, quantity, unit_price, total_price, stylist_id
   ) VALUES (
     v_apt.account_id, v_apt.business_id, v_apt.branch_id, public.get_auth_staff_id(), p_device_id,
-    v_sale_id, 'service', v_apt.service_id, v_apt.service_name, 1, v_apt.price, v_apt.price
+    v_sale_id, 'service', v_apt.service_id, v_apt.service_name, 1,
+    COALESCE(v_apt.price, 0), COALESCE(v_apt.price, 0), v_apt.stylist_id
   );
 
-  RETURN jsonb_build_object('success', true, 'saleId', v_sale_id, 'appointmentId', v_apt.id);
+  UPDATE public.salon_appointments
+  SET status = 'Completed',
+      is_paid = true,
+      payment_method = v_method,
+      consumables_deducted = true,
+      deposit_status = CASE
+        WHEN COALESCE(deposit_centimes, 0) > 0 AND deposit_status IN ('held', 'paid') THEN 'applied'
+        ELSE deposit_status
+      END,
+      sale_id = v_sale_id,
+      updated_at = now(),
+      updated_by_staff_id = public.get_auth_staff_id()
+  WHERE id = v_apt.id;
+
+  IF v_apt.client_id IS NOT NULL THEN
+    UPDATE public.salon_clients
+    SET total_visits = COALESCE(total_visits, 0) + 1,
+        total_spent = COALESCE(total_spent, 0) + v_gross_total,
+        last_visit_date = COALESCE(v_apt.appointment_date, CURRENT_DATE),
+        loyalty_points = COALESCE(loyalty_points, 0) + FLOOR(v_gross_total / 1000)::integer * 10,
+        updated_at = now(),
+        updated_by_staff_id = public.get_auth_staff_id()
+    WHERE id = v_apt.client_id
+      AND deleted_at IS NULL;
+  END IF;
+
+  v_period_label := to_char(COALESCE(v_apt.appointment_date, CURRENT_DATE), 'YYYY-MM-01') || '..' ||
+                    to_char((date_trunc('month', COALESCE(v_apt.appointment_date, CURRENT_DATE)) + interval '1 month - 1 day')::date, 'YYYY-MM-DD');
+  v_commission_amount := ROUND((COALESCE(v_apt.price, 0) * v_commission_rate) / 100.0, 2);
+
+  IF v_apt.stylist_id IS NOT NULL THEN
+    SELECT * INTO v_existing_payout
+    FROM public.salon_stylist_payouts
+    WHERE branch_id = v_apt.branch_id
+      AND stylist_id = v_apt.stylist_id
+      AND period_label = v_period_label
+      AND status IN ('Pending', 'Approved')
+      AND deleted_at IS NULL
+    ORDER BY created_at DESC
+    LIMIT 1
+    FOR UPDATE;
+
+    IF FOUND THEN
+      UPDATE public.salon_stylist_payouts
+      SET services_count = COALESCE(services_count, 0) + 1,
+          gross_revenue_dzd = COALESCE(gross_revenue_dzd, 0) + COALESCE(v_apt.price, 0),
+          commission_amount_dzd = COALESCE(commission_amount_dzd, 0) + v_commission_amount,
+          total_payout_dzd = COALESCE(total_payout_dzd, COALESCE(commission_amount_dzd, 0)) + v_commission_amount,
+          updated_at = now(),
+          updated_by_staff_id = public.get_auth_staff_id()
+      WHERE id = v_existing_payout.id;
+    ELSE
+      INSERT INTO public.salon_stylist_payouts (
+        account_id, business_id, branch_id, staff_id, device_id,
+        stylist_id, stylist_name, period_label, services_count,
+        gross_revenue_dzd, commission_rate, commission_amount_dzd,
+        retail_commission_rate, total_payout_dzd, status
+      ) VALUES (
+        v_apt.account_id, v_apt.business_id, v_apt.branch_id, public.get_auth_staff_id(), p_device_id,
+        v_apt.stylist_id, v_apt.staff_name, v_period_label, 1,
+        COALESCE(v_apt.price, 0), v_commission_rate, v_commission_amount,
+        v_retail_comm_rate, v_commission_amount, 'Pending'
+      );
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'saleId', v_sale_id,
+    'appointmentId', v_apt.id
+  );
 END;
 $function$
 

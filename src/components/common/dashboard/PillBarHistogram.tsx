@@ -169,7 +169,7 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
                   <div
                     style={{
                       height: `${pct}%`,
-                      backgroundColor: isHighlighted ? primaryColor : undefined,
+                      background: isHighlighted ? primaryColor : undefined,
                     }}
                     className={`w-full rounded-full transition-all duration-200 transform ${
                       isHovered ? 'scale-x-110 shadow-md brightness-110' : ''

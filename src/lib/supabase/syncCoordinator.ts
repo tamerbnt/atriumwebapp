@@ -349,6 +349,8 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
     'salon_clients',
     'salon_services',
     'salon_products',
+    'pos_products',
+    'pos_stock_movements',
     'salon_appointments',
     'salon_sales',
     'salon_sale_items',

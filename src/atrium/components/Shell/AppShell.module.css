@@ -12,10 +12,63 @@
   column-gap: var(--gap);
   padding: var(--inset, 12px);
   overflow: hidden;
+  isolation: isolate;
   contain: style;
   background: var(--atr-bg);
   color: var(--text-1, var(--atr-ink));
   font-family: var(--font-ui, inherit);
+}
+.root[data-theme='spectrum'],
+.root[data-theme='aurora'],
+.root[data-theme='sunrise'],
+.root[data-theme='cotton'],
+.root[data-theme='mist'],
+.root[data-theme='peach'] {
+  background: var(--app);
+}
+.root[data-theme='spectrum']::before,
+.root[data-theme='aurora']::before,
+.root[data-theme='sunrise']::before,
+.root[data-theme='cotton']::before,
+.root[data-theme='mist']::before,
+.root[data-theme='peach']::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  background: var(--mesh);
+  pointer-events: none;
+}
+.root[data-theme='spectrum']::before,
+.root[data-theme='cotton']::before {
+  inset: 0;
+  animation: none;
+}
+.root[data-theme='aurora']::before,
+.root[data-theme='mist']::before {
+  animation: meshA 30s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.root[data-theme='sunrise']::before,
+.root[data-theme='peach']::before {
+  animation: meshS 36s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes meshA {
+  from { transform: translate3d(-3%, -2%, 0) scale(1); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.06); }
+}
+@keyframes meshS {
+  from { transform: translate3d(-3%, 2%, 0) rotate(-3deg) scale(1.02); }
+  to { transform: translate3d(3%, -2%, 0) rotate(3deg) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root[data-theme]::before {
+    animation: none;
+  }
+}
+:global(html[data-atr-motion='off']) .root[data-theme]::before {
+  animation: none;
 }
 .root[data-expanded] {
   --sb-w-cur: var(--atr-rail-open, 236px);
@@ -107,6 +160,28 @@
   --sq-stroke: var(--sq-stroke-app, rgba(23, 19, 15, 0.04));
   contain: layout style;
   will-change: transform;
+}
+.root[data-theme='spectrum'] .mainFrame,
+.root[data-theme='aurora'] .mainFrame,
+.root[data-theme='sunrise'] .mainFrame,
+.root[data-theme='cotton'] .mainFrame,
+.root[data-theme='mist'] .mainFrame,
+.root[data-theme='peach'] .mainFrame {
+  background: var(--panel);
+  --sq-stroke: transparent;
+}
+.root[data-theme='cotton'][data-mode='light'] .mainFrame,
+.root[data-theme='mist'][data-mode='light'] .mainFrame,
+.root[data-theme='peach'][data-mode='light'] .mainFrame {
+  box-shadow: 0 1px 2px rgba(30, 20, 70, 0.06), 0 10px 32px rgba(30, 20, 70, 0.07);
+}
+.root[data-theme='spectrum'][data-mode='dark'] .mainFrame,
+.root[data-theme='aurora'][data-mode='dark'] .mainFrame,
+.root[data-theme='sunrise'][data-mode='dark'] .mainFrame,
+.root[data-theme='cotton'][data-mode='dark'] .mainFrame,
+.root[data-theme='mist'][data-mode='dark'] .mainFrame,
+.root[data-theme='peach'][data-mode='dark'] .mainFrame {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 32px rgba(0, 0, 0, 0.35);
 }
 .mainInner {
   width: 100%;

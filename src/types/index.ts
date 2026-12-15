@@ -22,6 +22,13 @@ export type SupportedLanguage = 'en' | 'fr' | 'ar';
 export type BusinessSize = 'solo' | 'small' | 'mid' | 'large';
 export type AppTheme = 'light' | 'dark';
 export type AppThemeMode = 'auto' | 'light' | 'dark';
+export type MeshThemeId =
+  | 'spectrum'
+  | 'aurora'
+  | 'sunrise'
+  | 'cotton'
+  | 'mist'
+  | 'peach';
 export type AppPalette =
   | 'default'
   | 'calm'
@@ -34,7 +41,8 @@ export type AppPalette =
   | 'emerald'
   | 'signal'
   | 'glacier'
-  | 'ruby';
+  | 'ruby'
+  | MeshThemeId;
 export type AppDensity = 'compact' | 'default' | 'comfortable';
 export type AppMotionTier = 'full' | 'lite' | 'off';
 
@@ -758,7 +766,7 @@ export interface Appointment {
   chairName?: string;
   colorFormula?: string;
   hairDiagnostic?: string;
-  paymentMethod?: 'Cash' | 'Dahabia_CIB' | 'BaridiMob' | 'Card';
+  paymentMethod?: 'Cash' | 'Dahabia_CIB' | 'BaridiMob' | 'Card' | 'MemberBalance' | 'Package' | 'GiftCard';
   isPaid?: boolean;
   stylistCommission?: number;
   retailProductsTotal?: number;

@@ -94,6 +94,25 @@
   transform: scaleX(max(0, var(--open)));
 }
 
+/* Translucent mesh rails: remove 1px overlap so double-alpha seam never renders */
+:global([data-theme='spectrum']) .panelCapL,
+:global([data-theme='aurora']) .panelCapL,
+:global([data-theme='sunrise']) .panelCapL,
+:global([data-theme='cotton']) .panelCapL,
+:global([data-theme='mist']) .panelCapL,
+:global([data-theme='peach']) .panelCapL {
+  width: 34px;
+}
+
+:global([data-theme='spectrum']) .panelMid,
+:global([data-theme='aurora']) .panelMid,
+:global([data-theme='sunrise']) .panelMid,
+:global([data-theme='cotton']) .panelMid,
+:global([data-theme='mist']) .panelMid,
+:global([data-theme='peach']) .panelMid {
+  width: var(--span);
+}
+
 .panelCapR {
   position: absolute;
   top: 0;
@@ -270,7 +289,7 @@
 
 .activeBlob {
   z-index: 2;
-  --pill-bg: var(--pri);
+  --pill-bg: var(--nav-act, var(--pri));
 }
 
 .pillCapL {
@@ -376,18 +395,18 @@
 }
 
 .list:not([data-live]) .item[aria-current='page'] {
-  background: var(--pri);
-  color: var(--on-pri);
+  background: var(--nav-act, var(--pri));
+  color: var(--nav-act-t, var(--on-pri));
 }
 
 .list[data-live='true'] .item[aria-current='page'] {
   background: transparent;
-  color: var(--on-pri);
+  color: var(--nav-act-t, var(--on-pri));
 }
 
 .item[aria-current='page'] .lab,
 .item[aria-current='page'] .ico {
-  color: var(--on-pri);
+  color: var(--nav-act-t, var(--on-pri));
 }
 
 .ico {
@@ -423,7 +442,7 @@
 }
 
 .item[aria-current='page'] .missionDot {
-  background: var(--on-pri, #ffffff);
+  background: var(--nav-act-t, var(--on-pri, #ffffff));
   box-shadow: 0 0 0 1.5px var(--atr-side-active, var(--pri));
 }
 
@@ -522,15 +541,15 @@
 }
 
 .root[data-open] .footerInner :global(button:hover) {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.1);
-  --sq-stroke: rgba(255, 255, 255, 0.1);
+  background: var(--rail-h, rgba(255, 255, 255, 0.07));
+  border-color: var(--rail-h, rgba(255, 255, 255, 0.1));
+  --sq-stroke: var(--rail-h, rgba(255, 255, 255, 0.1));
 }
 
 .root[data-open] .footerInner :global(button[aria-expanded='true']) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
-  --sq-stroke: rgba(255, 255, 255, 0.18);
+  background: var(--rail-h, rgba(255, 255, 255, 0.1));
+  border-color: var(--line, rgba(255, 255, 255, 0.18));
+  --sq-stroke: var(--line, rgba(255, 255, 255, 0.18));
 }
 
 .footerInner :global([data-membership-card-wrap]) {

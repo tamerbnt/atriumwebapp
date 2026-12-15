@@ -14,7 +14,7 @@ interface TabUnderlineBarProps {
 }
 
 /**
- * `.k10` tab strip with animated `.atr-tab-line` underline (480ms --out).
+ * `.k10` sliding underline tab bar with `i.atr-tab-line` indicator.
  */
 export const TabUnderlineBar: React.FC<TabUnderlineBarProps> = ({
   items,
@@ -24,59 +24,48 @@ export const TabUnderlineBar: React.FC<TabUnderlineBarProps> = ({
 }) => {
   const barRef = useRef<HTMLDivElement | null>(null);
   const lineRef = useRef<HTMLElement | null>(null);
+  const currentId = activeId || items[0]?.id;
 
-  const moveUnderline = useCallback(() => {
+  const positionLine = useCallback((id?: string) => {
     const bar = barRef.current;
     const line = lineRef.current;
-    if (!bar || !line) return;
-    const btn = Array.from(bar.querySelectorAll<HTMLElement>('[data-tab-id]')).find(
-      (el) => el.dataset.tabId === activeId
-    );
+    if (!bar || !line || !id) return;
+    const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replace(/"/g, '\\"');
+    const btn = bar.querySelector<HTMLElement>(`[data-tab-id="${escaped}"]`);
     if (!btn) return;
-    const barRect = bar.getBoundingClientRect();
-    const btnRect = btn.getBoundingClientRect();
-    const width = btnRect.width || btn.offsetWidth;
-    const offsetX =
-      barRect.width > 0 ? btnRect.left - barRect.left + bar.scrollLeft : btn.offsetLeft;
-    line.style.width = `${width}px`;
-    line.style.transform = `translate3d(${offsetX}px, 0, 0)`;
-  }, [activeId]);
+    line.style.width = `${btn.offsetWidth}px`;
+    line.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+  }, []);
 
   useEffect(() => {
-    moveUnderline();
-    const rafId = window.requestAnimationFrame(() => moveUnderline());
-    return () => window.cancelAnimationFrame(rafId);
-  }, [moveUnderline, items]);
+    positionLine(currentId);
+  }, [currentId, items, positionLine]);
 
   useEffect(() => {
-    window.addEventListener('resize', moveUnderline);
-    const bar = barRef.current;
-    let ro: ResizeObserver | null = null;
-    if (bar && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(moveUnderline);
-      ro.observe(bar);
-    }
-    return () => {
-      window.removeEventListener('resize', moveUnderline);
-      ro?.disconnect();
-    };
-  }, [moveUnderline]);
+    const onResize = () => positionLine(currentId);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [currentId, positionLine]);
+
+  if (items.length === 0) return null;
 
   return (
     <div ref={barRef} className="k10" role="tablist" aria-label={ariaLabel}>
       {items.map((item) => {
-        const selected = item.id === activeId;
+        const isSelected = item.id === currentId;
         return (
           <button
             key={item.id}
             type="button"
             role="tab"
             data-tab-id={item.id}
-            aria-selected={selected}
+            aria-selected={isSelected}
             onClick={() => onSelect(item.id)}
           >
-            {item.label}
-            {typeof item.count === 'number' ? ` (${item.count})` : ''}
+            <span>{item.label}</span>
+            {typeof item.count === 'number' && (
+              <span className="ms-1.5 text-[11px] opacity-70 tabular-nums">({item.count})</span>
+            )}
           </button>
         );
       })}

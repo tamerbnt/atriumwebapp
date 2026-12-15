@@ -31,6 +31,12 @@
             p === 'signal' ||
             p === 'glacier' ||
             p === 'ruby' ||
+            p === 'spectrum' ||
+            p === 'aurora' ||
+            p === 'sunrise' ||
+            p === 'cotton' ||
+            p === 'mist' ||
+            p === 'peach' ||
             p === 'default'
               ? p
               : 'default';
@@ -45,6 +51,7 @@
           root.setAttribute('data-pal', pal);
           root.setAttribute('data-theme', theme);
           root.setAttribute('data-atrium-theme', theme);
+          root.setAttribute('data-mode', theme);
           if (theme === 'dark') {
             root.classList.add('dark');
           } else {

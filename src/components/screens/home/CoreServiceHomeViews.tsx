@@ -779,7 +779,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
       staff.slice(0, 3).map((st) => ({
         id: st.id,
         primary: st.fullName,
-        secondary: st.assignedChairOrStudio || st.role,
+        secondary: st.chairOrStudio || st.assignedChairOrStudio || st.role,
         trailing: st.isClockedInToday
           ? l3(language, 'Disponible', 'Active', 'متاح')
           : l3(language, 'Repos', 'Off', 'غائب'),

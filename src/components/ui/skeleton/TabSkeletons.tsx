@@ -43,7 +43,7 @@ const BinderCard: React.FC<{ children: React.ReactNode; className?: string }> = 
   className = '',
 }) => (
   <div
-    className={`rounded-2xl bg-[color-mix(in_srgb,var(--hero)_88%,#fff)] border border-[var(--hero-line)] p-3.5 flex flex-col gap-2.5 ${className}`}
+    className={`rounded-2xl bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_88%,#fff)] border border-[var(--hero-line)] p-3.5 flex flex-col gap-2.5 ${className}`}
   >
     {children}
   </div>

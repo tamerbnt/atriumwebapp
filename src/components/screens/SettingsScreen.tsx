@@ -1433,6 +1433,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 ? 'Glacier'
                 : palette === 'ruby'
                 ? 'Ruby'
+                : palette === 'spectrum'
+                ? 'Spectrum'
+                : palette === 'aurora'
+                ? 'Aurora'
+                : palette === 'sunrise'
+                ? 'Sunrise'
+                : palette === 'cotton'
+                ? 'Cotton'
+                : palette === 'mist'
+                ? 'Mist'
+                : palette === 'peach'
+                ? 'Peach'
                 : 'Atrium Default'
             } · ${
               themeMode === 'auto'
@@ -1751,6 +1763,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         <div
                           data-pal={pal.id}
                           data-theme={theme}
+                          data-mode={theme}
                           aria-hidden="true"
                           style={{
                             backgroundColor: 'var(--app)',
@@ -1777,7 +1790,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                               <span style={{ backgroundColor: 'var(--pri)' }} className="h-[9px] w-[16px] rounded-[4px] shrink-0" />
                             </div>
                             <div className="flex gap-[4px] flex-1 min-h-0">
-                              <div style={{ backgroundColor: 'var(--hero)' }} className="w-[38%] rounded-[6px] p-[4px] flex flex-col justify-between shrink-0">
+                              <div style={{ background: 'var(--hero)' }} className="w-[38%] rounded-[6px] p-[4px] flex flex-col justify-between shrink-0">
                                 <span style={{ backgroundColor: 'var(--hero-t)' }} className="h-[4px] w-[75%] rounded-full" />
                                 <span style={{ backgroundColor: 'var(--hero-m)' }} className="h-[3px] w-[55%] rounded-full" />
                               </div>
@@ -1812,6 +1825,174 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Mesh Themes (Spectrum, Aurora, Sunrise, Cotton, Mist, Peach) */}
+              <div className="pt-[var(--s2,8px)] flex flex-col gap-[var(--s2,8px)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="t-cap font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+                    {language === 'ar'
+                      ? 'سمات شبكية'
+                      : language === 'fr'
+                      ? 'Thèmes Mesh'
+                      : 'Mesh Themes'}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-[var(--card-gap,12px)]">
+                  {(
+                    [
+                      {
+                        id: 'spectrum' as AppPalette,
+                        name: 'Spectrum',
+                        desc:
+                          language === 'ar'
+                            ? 'تدرج شبكي نابض ثابت'
+                            : language === 'fr'
+                            ? 'Maillage vibrant statique'
+                            : 'Vibrant static mesh',
+                      },
+                      {
+                        id: 'aurora' as AppPalette,
+                        name: 'Aurora',
+                        desc:
+                          language === 'ar'
+                            ? 'تدرج شبكي حي متحرك'
+                            : language === 'fr'
+                            ? 'Maillage aurore animé'
+                            : 'Live animated mesh',
+                      },
+                      {
+                        id: 'sunrise' as AppPalette,
+                        name: 'Sunrise',
+                        desc:
+                          language === 'ar'
+                            ? 'تدرج شروق دافئ متحرك'
+                            : language === 'fr'
+                            ? 'Maillage solaire fluide'
+                            : 'Flowing warm mesh',
+                      },
+                      {
+                        id: 'cotton' as AppPalette,
+                        name: 'Cotton',
+                        desc:
+                          language === 'ar'
+                            ? 'تدرج باستيل ناعم ثابت'
+                            : language === 'fr'
+                            ? 'Maillage pastel statique'
+                            : 'Pastel static mesh',
+                      },
+                      {
+                        id: 'mist' as AppPalette,
+                        name: 'Mist',
+                        desc:
+                          language === 'ar'
+                            ? 'تدرج ضباب باستيل متحرك'
+                            : language === 'fr'
+                            ? 'Maillage brume pastel animé'
+                            : 'Pastel animated mesh',
+                      },
+                      {
+                        id: 'peach' as AppPalette,
+                        name: 'Peach',
+                        desc:
+                          language === 'ar'
+                            ? 'تدرج خوخي باستيل متحرك'
+                            : language === 'fr'
+                            ? 'Maillage pêche pastel animé'
+                            : 'Pastel flowing mesh',
+                      },
+                    ] as const
+                  ).map((pal) => {
+                    const isSelected = palette === pal.id;
+                    return (
+                      <div key={pal.id} className={isSelected ? 'sq-elev-card' : ''}>
+                        <button
+                          type="button"
+                          data-testid={`settings-palette-${pal.id}`}
+                          aria-pressed={isSelected}
+                          data-sq="card"
+                          data-sq-stroke-w={isSelected ? 2 : 1}
+                          style={{
+                            '--sq-stroke': isSelected ? 'var(--pri)' : 'var(--sq-stroke-card)',
+                          } as React.CSSProperties}
+                          onClick={(e) =>
+                            setPalette(pal.id, {
+                              origin: resolveTransitionOrigin(e),
+                              sourceElement: e.currentTarget,
+                            })
+                          }
+                          className={`w-full h-full p-[var(--s4,16px)] text-start transition-all cursor-pointer relative flex flex-col gap-[var(--s3,12px)] card-opt ${
+                            isSelected
+                              ? 'bg-[var(--card)]'
+                              : 'bg-[var(--card)]/80 hover:bg-[var(--card)]'
+                          }`}
+                        >
+                          <div
+                            data-pal={pal.id}
+                            data-theme={pal.id}
+                            data-mode={theme}
+                            aria-hidden="true"
+                            style={{
+                              background: 'var(--mesh)',
+                              borderColor: 'var(--line)',
+                            }}
+                            className="w-full h-[80px] rounded-[10px] border p-[5px] flex gap-[5px] overflow-hidden"
+                          >
+                            <div
+                              style={{ backgroundColor: 'var(--rail)' }}
+                              className="w-[18px] h-full rounded-[6px] p-[3px] flex flex-col items-center gap-[4px] shrink-0"
+                            >
+                              <span style={{ backgroundColor: 'var(--logo)' }} className="w-[8px] h-[8px] rounded-[3px] shrink-0" />
+                              <span style={{ backgroundColor: 'var(--nav-act)' }} className="w-[10px] h-[10px] rounded-[3px] shrink-0" />
+                              <span style={{ backgroundColor: 'var(--rail-ic)' }} className="w-[8px] h-[3px] rounded-full opacity-75 shrink-0" />
+                            </div>
+                            <div
+                              style={{ backgroundColor: 'var(--panel)' }}
+                              className="flex-1 h-full rounded-[7px] p-[5px] flex flex-col justify-between gap-[4px] min-w-0"
+                            >
+                              <div className="flex items-center justify-between gap-[4px]">
+                                <div style={{ backgroundColor: 'var(--chip)' }} className="h-[9px] flex-1 rounded-full px-[4px] flex items-center">
+                                  <span style={{ backgroundColor: 'var(--muted)' }} className="h-[3px] w-[55%] rounded-full opacity-70" />
+                                </div>
+                                <span style={{ backgroundColor: 'var(--pri)' }} className="h-[9px] w-[16px] rounded-[4px] shrink-0" />
+                              </div>
+                              <div className="flex gap-[4px] flex-1 min-h-0">
+                                <div style={{ background: 'var(--hero)' }} className="w-[38%] rounded-[6px] p-[4px] flex flex-col justify-between shrink-0">
+                                  <span style={{ backgroundColor: 'var(--hero-t)' }} className="h-[4px] w-[75%] rounded-full" />
+                                  <span style={{ backgroundColor: 'var(--hero-m)' }} className="h-[3px] w-[55%] rounded-full" />
+                                </div>
+                                <div
+                                  style={{ backgroundColor: 'var(--card)', borderColor: 'var(--line)' }}
+                                  className="flex-1 rounded-[6px] border p-[4px] flex flex-col justify-between min-w-0"
+                                >
+                                  <span style={{ backgroundColor: 'var(--ink)' }} className="h-[4px] w-[50%] rounded-full" />
+                                  <div className="grid grid-cols-4 gap-[3px]">
+                                    <span style={{ backgroundColor: 'var(--m1)' }} className="h-[8px] rounded-[3px]" />
+                                    <span style={{ backgroundColor: 'var(--m2)' }} className="h-[8px] rounded-[3px]" />
+                                    <span style={{ backgroundColor: 'var(--m3)' }} className="h-[8px] rounded-[3px]" />
+                                    <span style={{ backgroundColor: 'var(--m4)' }} className="h-[8px] rounded-[3px]" />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-start justify-between gap-[var(--s2,8px)] w-full">
+                            <div className="flex flex-col gap-[2px] min-w-0">
+                              <div className="t-card text-[var(--ink)]">{pal.name}</div>
+                              <p className="t-cap text-[var(--muted)]">{pal.desc}</p>
+                            </div>
+                            {isSelected && (
+                              <span className="w-[var(--s6,24px)] h-[var(--s6,24px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small shadow-xs shrink-0">
+                                <Check size={16} strokeWidth={2} aria-hidden="true" />
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </SettingsAccordionRow>

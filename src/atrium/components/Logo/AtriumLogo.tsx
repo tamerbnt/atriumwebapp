@@ -22,6 +22,7 @@ export type AtriumLogoTone =
   | 'on-orange'
   | 'mono-black'
   | 'mono-white'
+  | 'rail'
   | 'auto';
 
 export interface AtriumLogoProps
@@ -52,6 +53,8 @@ function resolveToneColors(tone: AtriumLogoTone): { fg: string; accent: string }
       return { fg: BRAND_COLORS.ink, accent: BRAND_COLORS.ink };
     case 'mono-white':
       return { fg: BRAND_COLORS.paper, accent: BRAND_COLORS.paper };
+    case 'rail':
+      return { fg: 'var(--rail-ict, #FFFFFF)', accent: 'var(--logo, #F2793F)' };
     case 'auto':
     default:
       return { fg: 'currentColor', accent: BRAND_COLORS.orange };

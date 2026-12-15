@@ -269,6 +269,11 @@ export const mapStaffFromDb = (row: any, facilityId?: string): StaffMember => {
     paymentMethod: row.payment_method || 'cash',
     cardId: row.card_id || undefined,
     badgeToken: row.badge_token || undefined,
+    chairOrStudio: row.chair_or_studio || undefined,
+    serviceCommissionRate:
+      row.service_commission_rate != null ? Number(row.service_commission_rate) : undefined,
+    retailCommissionRate:
+      row.retail_commission_rate != null ? Number(row.retail_commission_rate) : undefined,
     status: row.status || 'active',
     pinCode: '****', // Server stores bcrypt pin_hash; client never hydrates plaintext PINs
     allowedModules: ['dashboard', 'members', 'registrations', 'shop', 'scheduler'],

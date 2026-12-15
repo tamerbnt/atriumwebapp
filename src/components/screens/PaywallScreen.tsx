@@ -480,7 +480,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               data-paywall-back="true"
               data-no-liquid="true"
               onClick={onBackToProfile}
-              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full flex items-center gap-[var(--btn-sm-gap,6px)] text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[var(--hero)]/80 hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md t-btn transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
+              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full flex items-center gap-[var(--btn-sm-gap,6px)] text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_80%,transparent)] hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md t-btn transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
             >
               <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" className={isRtl ? 'rotate-180' : ''} />
               <span>
@@ -502,7 +502,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             aria-label={closeLabel}
             title={`${closeLabel} (Esc)`}
             onClick={onClose}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[var(--hero)]/80 hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_80%,transparent)] hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>

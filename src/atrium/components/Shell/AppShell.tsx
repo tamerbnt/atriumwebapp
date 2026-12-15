@@ -43,6 +43,10 @@ export interface AppShellProps {
   mainId?: string;
   /** Optional floating overlay elements anchored to the content area (e.g. scroll jump pill) */
   floatingOverlay?: ReactNode;
+  /** Active mesh theme identifier applied as data-theme on the app shell */
+  meshTheme?: 'spectrum' | 'aurora' | 'sunrise' | 'cotton' | 'mist' | 'peach';
+  /** Active colour mode applied as data-mode on the app shell */
+  colorMode?: 'light' | 'dark';
 }
 
 const HIDE_AFTER = 48; // px scrolled down before the bar goes
@@ -62,7 +66,7 @@ export function AppShell({
   barHidden: hiddenProp, defaultBarHidden, onBarHiddenChange,
   focusMode = false,
   autoHide = true, scrollRef, className, style, mainLabel = 'Page', mainId = 'main-content-scroll',
-  floatingOverlay,
+  floatingOverlay, meshTheme, colorMode,
 }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useControllable<boolean>(sidebarOpenProp, defaultSidebarOpen ?? false, onSidebarOpenChange);
   const [hidden, setHidden] = useControllable<boolean>(hiddenProp, defaultBarHidden ?? false, onBarHiddenChange);
@@ -328,6 +332,8 @@ export function AppShell({
         ref={root}
         className={cx(s.root, className)}
         style={style}
+        data-theme={meshTheme}
+        data-mode={colorMode}
         data-bar={effectiveHidden ? 'hidden' : 'shown'}
         data-focus={focusMode ? 'true' : undefined}
         data-expanded={sidebarOpen ? '' : undefined}
