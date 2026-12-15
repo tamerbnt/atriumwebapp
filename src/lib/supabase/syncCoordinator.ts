@@ -352,6 +352,12 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
     'salon_sales',
     'salon_sale_items',
     'salon_stylist_payouts',
+    'salon_stylist_schedules',
+    'salon_prepaid_packages',
+    'salon_gift_cards',
+    'salon_loyalty_ledger',
+    'salon_consent_forms',
+    'salon_hammam_sessions',
   ],
   pos_inventory: [
     'pos_staff',

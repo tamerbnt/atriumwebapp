@@ -1,4 +1,4 @@
-import type { Appointment, Branch, StylistPayout } from '../types/index';
+import type { Appointment, Sale, StylistPayout } from '../types/index';
 
 export interface AppointmentFinanceMetrics {
   totalServicesRevenue: number;
@@ -15,13 +15,15 @@ export interface AppointmentFinanceMetrics {
 }
 
 /**
- * Pure aggregator for salon commissions and live paid-appointment channel breakdown.
+ * Pure aggregator for salon commissions and live paid-channel breakdown.
+ * Excludes Voided payouts and aggregates paid appointments plus non-duplicate paid sales.
  * Always initializes payment totals at 0 with zero fabricated baseline numbers.
  */
 export function computeAppointmentFinanceMetrics(
   stylistPayouts: StylistPayout[],
   appointments: Appointment[],
-  resolveBranchName: (payout: StylistPayout) => string
+  resolveBranchName: (payout: StylistPayout) => string,
+  sales: Sale[] = []
 ): AppointmentFinanceMetrics {
   let totalServicesRevenue = 0;
   let totalRetailRevenue = 0;
@@ -33,6 +35,7 @@ export function computeAppointmentFinanceMetrics(
 
   for (let i = 0; i < stylistPayouts.length; i++) {
     const p = stylistPayouts[i];
+    if (p.status === 'Voided') continue;
     totalServicesRevenue += Number(p.totalServiceRevenue || 0);
     totalRetailRevenue += Number(p.retailSalesRevenue || 0);
     totalCommissionsDue += Number(p.totalPayout || 0);
@@ -48,16 +51,33 @@ export function computeAppointmentFinanceMetrics(
   let cash = 0;
   let baridiMob = 0;
   let cib = 0;
+  const paidAptIds = new Set<string>();
   for (let i = 0; i < appointments.length; i++) {
     const a = appointments[i];
-    if (!a.isPaid || !a.paymentMethod) continue;
-    const price = Number(a.price || 0);
+    if (!a.isPaid || a.status === 'Cancelled' || a.status === 'NoShow' || !a.paymentMethod) continue;
+    paidAptIds.add(a.id);
+    const amount = Number(a.price || 0) + Number(a.retailProductsTotal || 0);
     if (a.paymentMethod === 'Cash') {
-      cash += price;
+      cash += amount;
     } else if (a.paymentMethod === 'BaridiMob') {
-      baridiMob += price;
+      baridiMob += amount;
     } else {
-      cib += price;
+      cib += amount;
+    }
+  }
+
+  for (let i = 0; i < sales.length; i++) {
+    const s = sales[i];
+    if (s.status === 'Voided' || s.status === 'Refunded' || s.status === 'Canceled') continue;
+    if (s.appointmentId && paidAptIds.has(s.appointmentId)) continue;
+    const amount = Number(s.totalAmount || 0);
+    if (amount <= 0) continue;
+    if (s.paymentMethod === 'Cash') {
+      cash += amount;
+    } else if (s.paymentMethod === 'BaridiMob') {
+      baridiMob += amount;
+    } else {
+      cib += amount;
     }
   }
 

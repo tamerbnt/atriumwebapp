@@ -1,10 +1,13 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { mapAppointmentFromDb } from '../mappers';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, getActiveDeviceId, syncCoordinator } from '../syncCoordinator';
+import { normalizeSalonMemberRecord } from '../../../utils/appointmentDepth';
 import type {
   Appointment,
   AppointmentStatus,
+  Member,
+  Sale,
   SalonChairStation,
   SalonConsentForm,
   SalonGiftCard,
@@ -34,6 +37,8 @@ export const mapSalonServiceFromDb = (row: any): ServiceItem => ({
   consumables: Array.isArray(row.consumables) ? row.consumables : [],
   allergyKeywords: Array.isArray(row.allergy_keywords) ? row.allergy_keywords : [],
   requiresConsent: Boolean(row.requires_consent),
+  description: row.description || undefined,
+  colorCode: row.color_code || undefined,
   isActive: row.is_active ?? true,
   version: row.version != null ? Number(row.version) : undefined,
 });
@@ -50,6 +55,9 @@ export const mapSalonWorkstationFromDb = (row: any): SalonWorkstation => ({
 export const mapStylistPayoutFromDb = (row: any): StylistPayout => {
   const [periodStart = '', periodEnd = ''] = String(row.period_label || '').split('..');
   const commissionAmount = Number(row.commission_amount_dzd || 0);
+  const retailCommissionAmount = Number(row.retail_commission_amount_dzd || 0);
+  const manualAdjustmentDzd = Number(row.manual_adjustment_dzd || 0);
+  const computedTotal = Math.max(0, commissionAmount + retailCommissionAmount + manualAdjustmentDzd);
   return {
     id: row.id,
     accountId: row.account_id,
@@ -63,14 +71,139 @@ export const mapStylistPayoutFromDb = (row: any): StylistPayout => {
     totalServiceRevenue: Number(row.gross_revenue_dzd || 0),
     commissionRate: Number(row.commission_rate || 40),
     commissionAmount,
-    retailSalesCount: 0,
-    retailSalesRevenue: 0,
-    retailCommissionAmount: 0,
-    totalPayout: commissionAmount,
+    retailSalesCount: Number(row.retail_sales_count || 0),
+    retailSalesRevenue: Number(row.retail_sales_revenue_dzd || 0),
+    retailCommissionAmount,
+    manualAdjustmentDzd,
+    totalPayout: row.total_payout_dzd != null ? Number(row.total_payout_dzd) : computedTotal,
     status: row.status || 'Pending',
     paymentMethod: row.payment_method || undefined,
     paidAt: row.paid_at || undefined,
+    notes: row.notes || undefined,
+    paymentId: row.payment_id || undefined,
+    payrollRunId: row.payroll_run_id || undefined,
     version: row.version != null ? Number(row.version) : undefined,
+  };
+};
+
+export const mapSalonClientFromDb = (row: any): Member => {
+  const allergiesArr = Array.isArray(row.allergies)
+    ? row.allergies
+    : typeof row.allergies === 'string' && row.allergies.trim()
+      ? row.allergies
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean)
+      : [];
+  const rawFormulas = Array.isArray(row.color_formulas) ? row.color_formulas : [];
+  const colorFormulas =
+    rawFormulas.length > 0
+      ? rawFormulas
+      : row.color_formula
+        ? [
+            {
+              id: `legacy_${row.id}`,
+              date: (row.updated_at || row.created_at || new Date().toISOString()).slice(0, 10),
+              formula: String(row.color_formula),
+              stylist: row.preferred_stylist || '',
+            },
+          ]
+        : [];
+  const clientTypeRaw = String(row.client_type || '').toLowerCase();
+  const vipTierRaw = String(row.vip_tier || '').toLowerCase();
+  const clientType: Member['clientType'] =
+    clientTypeRaw === 'walkin'
+      ? 'walkin'
+      : clientTypeRaw === 'vip' || vipTierRaw === 'vip'
+        ? 'vip'
+        : 'regular';
+
+  return normalizeSalonMemberRecord({
+    id: row.id,
+    accountId: row.account_id,
+    businessId: row.business_id || undefined,
+    branchId: row.branch_id,
+    staffId: row.staff_id || undefined,
+    tenantId: row.account_id,
+    facilityId: row.branch_id,
+    fullName: row.full_name,
+    email: row.email || '',
+    phoneNumber: row.phone || '',
+    cardId: row.card_token || row.barcode_value || undefined,
+    nfcUid: row.nfc_uid || undefined,
+    crmPartyId: row.crm_party_id || undefined,
+    status: 'Active',
+    startDate: (row.created_at || new Date().toISOString()).split('T')[0],
+    expirationDate: '2099-12-31',
+    remainingSessions: 0,
+    gender: 'Female',
+    notes: row.notes || row.hair_skin_notes || undefined,
+    lastVisitDate: row.last_visit_date || undefined,
+    clientType,
+    segmentData: {
+      hairType: row.hair_type || '',
+      hairLength: row.hair_length || '',
+      scalpCondition: row.scalp_condition || row.skin_type || '',
+      allergies: allergiesArr,
+      patchTestDate: row.patch_test_date || '',
+      preferredStylistName: row.preferred_stylist || '',
+      preferredDrink: row.preferred_drink || '',
+      colorFormulas,
+      loyaltyPoints: Number(row.loyalty_points || 0),
+      totalVisits: Number(row.total_visits || 0),
+      lifetimeSpent: Number(row.total_spent || 0),
+      lastVisitDate: row.last_visit_date || undefined,
+      isVip: clientType === 'vip',
+      isWalkIn: clientType === 'walkin',
+      clientType,
+    },
+    version: row.version != null ? Number(row.version) : undefined,
+    deletedAt: row.deleted_at || undefined,
+    createdAt: row.created_at || new Date().toISOString(),
+    updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
+  });
+};
+
+export const mapSalonSaleFromDb = (row: any): Sale => {
+  const items = Array.isArray(row.salon_sale_items)
+    ? row.salon_sale_items.map((it: any) => ({
+        productId: it.item_ref_id || '',
+        productName: it.item_name || 'Salon Item',
+        quantity: Number(it.quantity || 1),
+        unitPrice: Number(it.unit_price || 0),
+        totalPrice: Number(it.total_price || 0),
+      }))
+    : [];
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    businessId: row.business_id || undefined,
+    branchId: row.branch_id,
+    staffId: row.stylist_id || row.staff_id || undefined,
+    tenantId: row.account_id,
+    facilityId: row.branch_id,
+    memberId: row.client_id || undefined,
+    memberName: row.client_name || undefined,
+    subtotal: row.subtotal != null ? Number(row.subtotal) : Number(row.total_amount || 0),
+    discountAmount: Number(row.discount_amount || 0),
+    taxAmount: Number(row.tax_amount || 0),
+    tipAmount: row.tip_centimes != null ? Number(row.tip_centimes) / 100 : undefined,
+    totalAmount: Number(row.total_amount || 0),
+    paymentMethod: (row.payment_method || 'Cash') as Sale['paymentMethod'],
+    status: (row.status || 'Completed') as Sale['status'],
+    cashierName: row.stylist_name || undefined,
+    items,
+    notes: row.notes || undefined,
+    source: row.source_type || 'salon_checkout',
+    stylistId: row.stylist_id || undefined,
+    stylistName: row.stylist_name || undefined,
+    appointmentId: row.appointment_id || undefined,
+    hammamSessionId: row.hammam_session_id || undefined,
+    voidReason: row.void_reason || undefined,
+    voidedAt: row.voided_at || undefined,
+    voidedByStaffId: row.voided_by_staff_id || undefined,
+    version: row.version != null ? Number(row.version) : undefined,
+    createdAt: row.sold_at || row.created_at || new Date().toISOString(),
   };
 };
 
@@ -116,7 +249,98 @@ function unpackChairMeta(raw: string | null | undefined): {
   return { clientName: raw || undefined };
 }
 
+function isMissingColumnError(err: any): boolean {
+  const msg = String(err?.message || err || '');
+  return (
+    err?.code === '42703' ||
+    err?.code === 'PGRST204' ||
+    /column .* does not exist|could not find the .* column/i.test(msg)
+  );
+}
+
 export const appointmentService = {
+  async fetchClients(branchId: string, updatedAfter?: string | null): Promise<Member[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+
+    try {
+      const rows = await fetchAllPages<any>((from, to) => {
+        let query = (client as any)
+          .from('salon_clients')
+          .select('*')
+          .eq('branch_id', toValidUuid(branchId))
+          .is('deleted_at', null)
+          .order('full_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+
+        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+        return query;
+      });
+      return rows.map(mapSalonClientFromDb);
+    } catch {
+      return [];
+    }
+  },
+
+  async upsertClient(member: Member): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: member.accountId || member.tenantId,
+      businessId: member.businessId,
+      branchId: member.branchId || member.facilityId,
+      staffId: member.staffId,
+    });
+    const seg = member.segmentData && typeof member.segmentData === 'object' ? member.segmentData : {};
+    const allergiesList = Array.isArray(seg.allergies) ? seg.allergies.filter(Boolean) : [];
+    const colorFormulas = Array.isArray(seg.colorFormulas) ? seg.colorFormulas : [];
+    const latestFormula = colorFormulas[0]?.formula || null;
+    const clientType =
+      member.clientType ||
+      (seg.isWalkIn ? 'walkin' : seg.isVip ? 'vip' : 'regular');
+
+    const payload: Record<string, any> = {
+      id: toValidUuid(member.id),
+      ...trace,
+      full_name: member.fullName,
+      phone: member.phoneNumber || null,
+      email: member.email || null,
+      client_type: clientType,
+      vip_tier: clientType === 'vip' ? 'VIP' : clientType === 'walkin' ? 'WalkIn' : 'Standard',
+      hair_type: seg.hairType || null,
+      hair_length: seg.hairLength || null,
+      scalp_condition: seg.scalpCondition || null,
+      skin_type: seg.scalpCondition || null,
+      allergies: allergiesList.length > 0 ? allergiesList.join(', ') : null,
+      patch_test_date: seg.patchTestDate || null,
+      preferred_stylist: seg.preferredStylistName || null,
+      preferred_drink: seg.preferredDrink || null,
+      hair_skin_notes: member.notes || null,
+      notes: member.notes || null,
+      color_formula: latestFormula,
+      color_formulas: colorFormulas,
+      loyalty_points: Math.round(Number(seg.loyaltyPoints || 0)),
+      total_visits: Math.max(0, Math.round(Number(seg.totalVisits || 0))),
+      total_spent: Number(seg.lifetimeSpent || 0),
+      last_visit_date: member.lastVisitDate || seg.lastVisitDate || null,
+      crm_party_id: member.crmPartyId ? toValidUuid(member.crmPartyId) : null,
+      card_token: member.cardId || null,
+      nfc_uid: member.nfcUid || null,
+    };
+
+    const res = await syncCoordinator.mutateOrQueueUpsert('salon_clients', payload, {
+      expectedVersion: member.version,
+      entityType: 'SalonClient',
+      entityLabel: member.fullName,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async deleteClient(clientId: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_clients', clientId, deletedByStaffId);
+    return res.success;
+  },
+
   async fetchAppointments(branchId: string, updatedAfter?: string | null): Promise<Appointment[]> {
     const client = getSupabaseClient();
     if (!client) return [];
@@ -218,14 +442,161 @@ export const appointmentService = {
 
   async checkoutAppointment(
     appointmentId: string,
-    paymentMethod: 'Cash' | 'Card' | 'MemberBalance' = 'Cash',
+    paymentMethod: 'Cash' | 'Card' | 'MemberBalance' | 'Dahabia_CIB' | 'BaridiMob' = 'Cash',
     deviceId?: string
   ) {
     return syncCoordinator.rpcOrQueue('salon_checkout_appointment', {
       p_appointment_id: toValidUuid(appointmentId),
       p_payment_method: paymentMethod,
-      p_device_id: deviceId || null,
+      p_device_id: deviceId || getActiveDeviceId() || null,
     });
+  },
+
+  async fetchSalonSales(branchId: string, updatedAfter?: string | null): Promise<Sale[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+
+    const runQuery = async (selectCols: string) =>
+      fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('salon_sales')
+            .select(selectCols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('sold_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
+
+    const extSelect =
+      'id, account_id, business_id, branch_id, staff_id, appointment_id, client_id, client_name, subtotal, discount_amount, tax_amount, tip_centimes, timbre_fiscal_dzd, total_amount, payment_method, status, source_type, stylist_id, stylist_name, hammam_session_id, void_reason, voided_at, voided_by_staff_id, notes, sold_at, created_at, version, salon_sale_items(item_ref_id, item_name, quantity, unit_price, total_price)';
+    const baseSelect =
+      'id, account_id, business_id, branch_id, staff_id, appointment_id, client_id, client_name, total_amount, payment_method, notes, sold_at, created_at, salon_sale_items(item_ref_id, item_name, quantity, unit_price, total_price)';
+
+    try {
+      let rows: any[];
+      try {
+        rows = await runQuery(extSelect);
+      } catch (err: any) {
+        if (isMissingColumnError(err)) {
+          rows = await runQuery(baseSelect);
+        } else {
+          throw err;
+        }
+      }
+      return rows.map(mapSalonSaleFromDb);
+    } catch {
+      return [];
+    }
+  },
+
+  async createSalonSale(
+    sale: Sale,
+    meta?: {
+      appointmentId?: string;
+      hammamSessionId?: string;
+      sourceType?: string;
+      stylistId?: string;
+      stylistName?: string;
+      timbreFiscalDzd?: number;
+      lineItemTypes?: Array<'service' | 'product' | 'package' | 'gift_card' | 'hammam'>;
+    }
+  ): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: sale.accountId || sale.tenantId,
+      businessId: sale.businessId,
+      branchId: sale.branchId || sale.facilityId,
+      staffId: sale.staffId,
+    });
+    const saleUuid = toValidUuid(sale.id);
+    const payload: Record<string, any> = {
+      id: saleUuid,
+      ...trace,
+      appointment_id: meta?.appointmentId
+        ? toValidUuid(meta.appointmentId)
+        : sale.appointmentId
+          ? toValidUuid(sale.appointmentId)
+          : null,
+      client_id: sale.memberId ? toValidUuid(sale.memberId) : null,
+      client_name: sale.memberName || 'Walk-in Client',
+      subtotal: Number(sale.subtotal ?? sale.totalAmount ?? 0),
+      discount_amount: Number(sale.discountAmount ?? sale.discount ?? 0),
+      tax_amount: Number(sale.taxAmount || 0),
+      tip_centimes: Math.round(Number(sale.tipAmount || 0) * 100),
+      timbre_fiscal_dzd: Number(meta?.timbreFiscalDzd || 0),
+      total_amount: Number(sale.totalAmount || 0),
+      payment_method: sale.paymentMethod || 'Cash',
+      status: sale.status || 'Completed',
+      source_type: meta?.sourceType || sale.source || 'checkout',
+      stylist_id: meta?.stylistId
+        ? toValidUuid(meta.stylistId)
+        : sale.stylistId
+          ? toValidUuid(sale.stylistId)
+          : null,
+      stylist_name: meta?.stylistName || sale.stylistName || sale.cashierName || null,
+      hammam_session_id: meta?.hammamSessionId
+        ? toValidUuid(meta.hammamSessionId)
+        : sale.hammamSessionId
+          ? toValidUuid(sale.hammamSessionId)
+          : null,
+      notes: sale.notes || null,
+      sold_at: sale.createdAt || new Date().toISOString(),
+    };
+
+    const res = await syncCoordinator.mutateOrQueueUpsert('salon_sales', payload, {
+      expectedVersion: sale.version,
+      entityType: 'SalonSale',
+      entityLabel: sale.memberName || `Sale #${sale.id.slice(-6)}`,
+      localData: payload,
+    });
+
+    const items = Array.isArray(sale.items) ? sale.items : [];
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx];
+      const itemType =
+        meta?.lineItemTypes?.[idx] ||
+        (it.productId && String(it.productId).startsWith('srv_')
+          ? 'service'
+          : it.productId && String(it.productId).startsWith('pkg_')
+            ? 'package'
+            : it.productId && String(it.productId).startsWith('gc_')
+              ? 'gift_card'
+              : it.productId && String(it.productId).startsWith('hammam_')
+                ? 'hammam'
+                : 'product');
+      const itemPayload = {
+        id: toValidUuid(`${sale.id}_item_${idx}`),
+        ...trace,
+        sale_id: saleUuid,
+        item_type: itemType,
+        item_ref_id: it.productId ? toValidUuid(it.productId) : null,
+        item_name: it.productName,
+        quantity: Number(it.quantity || 1),
+        unit_price: Number(it.unitPrice || 0),
+        total_price: Number(it.totalPrice || 0),
+        stylist_id: payload.stylist_id,
+      };
+      await syncCoordinator
+        .mutateOrQueueUpsert('salon_sale_items', itemPayload, {
+          entityType: 'SalonSaleItem',
+          entityLabel: it.productName,
+          localData: itemPayload,
+        })
+        .catch(() => {});
+    }
+
+    return res.success;
+  },
+
+  async deleteSalonSale(saleId: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_sales', saleId, deletedByStaffId);
+    return res.success;
   },
 
   async fetchServices(branchId: string, updatedAfter?: string | null): Promise<ServiceItem[]> {
@@ -236,7 +607,7 @@ export const appointmentService = {
       let query = (client as any)
         .from('salon_services')
         .select(
-          'id, account_id, business_id, branch_id, staff_id, name, category, duration_minutes, price_dzd, commission_percent, buffer_minutes, cost_price_centimes, consumables, allergy_keywords, requires_consent, is_active, version'
+          'id, account_id, business_id, branch_id, staff_id, name, category, duration_minutes, price_dzd, commission_percent, buffer_minutes, cost_price_centimes, consumables, allergy_keywords, requires_consent, description, color_code, is_active, version'
         )
         .eq('branch_id', toValidUuid(branchId))
         .is('deleted_at', null)
@@ -270,6 +641,8 @@ export const appointmentService = {
       consumables: Array.isArray(srv.consumables) ? srv.consumables : [],
       allergy_keywords: Array.isArray(srv.allergyKeywords) ? srv.allergyKeywords : [],
       requires_consent: Boolean(srv.requiresConsent),
+      description: srv.description || null,
+      color_code: srv.colorCode || srv.color || null,
       is_active: srv.isActive ?? true,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('salon_services', payload, {
@@ -294,7 +667,7 @@ export const appointmentService = {
       let query = (client as any)
         .from('salon_chair_stations')
         .select(
-          'id, chair_number, stylist_id, stylist_name, current_appointment_id, current_client_name, current_service_name, service_price_centimes, stage, status, started_at, version'
+          'id, chair_number, stylist_id, stylist_name, current_appointment_id, current_client_name, current_service_name, service_price_centimes, stage, current_sale_id, status, started_at, version'
         )
         .eq('branch_id', toValidUuid(branchId))
         .is('deleted_at', null)
@@ -322,6 +695,7 @@ export const appointmentService = {
         currentStylistId: row.stylist_id || undefined,
         currentStylistName: row.stylist_name || '',
         currentAppointmentId: row.current_appointment_id || undefined,
+        currentSaleId: row.current_sale_id || undefined,
         partyId: decodedClient.partyId,
         clientName: decodedClient.clientName,
         clientPhone: decodedClient.clientPhone,
@@ -363,6 +737,7 @@ export const appointmentService = {
       current_appointment_id: station.currentAppointmentId
         ? toValidUuid(station.currentAppointmentId)
         : null,
+      current_sale_id: station.currentSaleId ? toValidUuid(station.currentSaleId) : null,
       current_client_name: packChairMeta(station.clientName, {
         partyId: station.partyId,
         clientPhone: station.clientPhone,
@@ -398,23 +773,71 @@ export const appointmentService = {
     return data.map(mapSalonWorkstationFromDb);
   },
 
+  async upsertWorkstation(
+    ws: SalonWorkstation,
+    ctx: { accountId: string; businessId: string; branchId: string }
+  ): Promise<boolean> {
+    const trace = buildTraceEnvelope(ctx);
+    const payload = {
+      id: toValidUuid(ws.id),
+      ...trace,
+      name: ws.name,
+      zone: ws.type || 'StylingChair',
+      assigned_stylist_name: ws.assignedStaffName || null,
+      status: ws.isAvailable ? 'Available' : 'Occupied',
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('salon_workstations', payload, {
+      expectedVersion: ws.version,
+      entityType: 'SalonWorkstation',
+      entityLabel: ws.name,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async deleteWorkstation(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_workstations', id, deletedByStaffId);
+    return res.success;
+  },
+
   async fetchStylistPayouts(branchId: string): Promise<StylistPayout[]> {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    const data = await fetchAllPages<any>((from, to) =>
-      (client as any)
-        .from('salon_stylist_payouts')
-        .select(
-          'id, account_id, business_id, branch_id, stylist_id, stylist_name, period_label, services_count, gross_revenue_dzd, commission_rate, commission_amount_dzd, status, payment_method, paid_at, version'
-        )
-        .eq('branch_id', toValidUuid(branchId))
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to)
-    );
-    return data.map(mapStylistPayoutFromDb);
+    const extSelect =
+      'id, account_id, business_id, branch_id, stylist_id, stylist_name, period_label, services_count, gross_revenue_dzd, commission_rate, commission_amount_dzd, retail_sales_count, retail_sales_revenue_dzd, retail_commission_amount_dzd, manual_adjustment_dzd, total_payout_dzd, status, payment_method, paid_at, notes, payment_id, payroll_run_id, version';
+    const baseSelect =
+      'id, account_id, business_id, branch_id, stylist_id, stylist_name, period_label, services_count, gross_revenue_dzd, commission_rate, commission_amount_dzd, status, payment_method, paid_at, version';
+
+    const runQuery = async (cols: string) =>
+      fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('salon_stylist_payouts')
+            .select(cols)
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
+      );
+
+    try {
+      let data: any[];
+      try {
+        data = await runQuery(extSelect);
+      } catch (err: any) {
+        if (isMissingColumnError(err)) {
+          data = await runQuery(baseSelect);
+        } else {
+          throw err;
+        }
+      }
+      return data.map(mapStylistPayoutFromDb);
+    } catch {
+      return [];
+    }
   },
 
   async upsertStylistPayout(
@@ -432,9 +855,17 @@ export const appointmentService = {
       gross_revenue_dzd: payout.totalServiceRevenue,
       commission_rate: payout.commissionRate,
       commission_amount_dzd: payout.commissionAmount,
+      retail_sales_count: payout.retailSalesCount ?? 0,
+      retail_sales_revenue_dzd: payout.retailSalesRevenue ?? 0,
+      retail_commission_amount_dzd: payout.retailCommissionAmount ?? 0,
+      manual_adjustment_dzd: payout.manualAdjustmentDzd ?? 0,
+      total_payout_dzd: payout.totalPayout,
       status: payout.status,
       payment_method: payout.paymentMethod || null,
       paid_at: payout.paidAt || null,
+      notes: payout.notes || null,
+      payment_id: payout.paymentId ? toValidUuid(payout.paymentId) : null,
+      payroll_run_id: payout.payrollRunId ? toValidUuid(payout.payrollRunId) : null,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('salon_stylist_payouts', payload, {
       expectedVersion: payout.version,
@@ -442,6 +873,11 @@ export const appointmentService = {
       entityLabel: `${payout.staffName} (${payout.periodStart}..${payout.periodEnd})`,
       localData: payload,
     });
+    return res.success;
+  },
+
+  async deleteStylistPayout(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_stylist_payouts', id, deletedByStaffId);
     return res.success;
   },
 
@@ -530,7 +966,7 @@ export const appointmentService = {
       const rows = await fetchAllPages<any>((from, to) =>
         (client as any)
           .from('salon_prepaid_packages')
-          .select('id, account_id, business_id, branch_id, client_id, client_name, package_name, service_ids, category_filter, total_sessions, remaining_sessions, price_centimes, expires_at, status, version, created_at')
+          .select('id, account_id, business_id, branch_id, client_id, client_name, package_name, service_ids, category_filter, total_sessions, remaining_sessions, price_centimes, expires_at, payment_method, sale_id, status, version, created_at')
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
           .order('created_at', { ascending: false })
@@ -550,6 +986,8 @@ export const appointmentService = {
         remainingSessions: Number(r.remaining_sessions || 0),
         priceCentimes: Number(r.price_centimes || 0),
         expiresAt: r.expires_at || undefined,
+        paymentMethod: r.payment_method || undefined,
+        saleId: r.sale_id || undefined,
         status: r.status || 'active',
         createdAt: r.created_at,
         version: r.version != null ? Number(r.version) : undefined,
@@ -576,6 +1014,8 @@ export const appointmentService = {
       remaining_sessions: pkg.remainingSessions,
       price_centimes: pkg.priceCentimes,
       expires_at: pkg.expiresAt || null,
+      payment_method: pkg.paymentMethod || null,
+      sale_id: pkg.saleId ? toValidUuid(pkg.saleId) : null,
       status: pkg.status,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('salon_prepaid_packages', payload, {
@@ -587,6 +1027,11 @@ export const appointmentService = {
     return res.success;
   },
 
+  async deletePrepaidPackage(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_prepaid_packages', id, deletedByStaffId);
+    return res.success;
+  },
+
   async fetchGiftCards(branchId: string): Promise<SalonGiftCard[]> {
     const client = getSupabaseClient();
     if (!client) return [];
@@ -594,7 +1039,7 @@ export const appointmentService = {
       const rows = await fetchAllPages<any>((from, to) =>
         (client as any)
           .from('salon_gift_cards')
-          .select('id, account_id, business_id, branch_id, code, recipient_name, recipient_phone, purchaser_name, initial_centimes, remaining_centimes, expires_at, status, version, created_at')
+          .select('id, account_id, business_id, branch_id, code, recipient_name, recipient_phone, purchaser_name, initial_centimes, remaining_centimes, expires_at, payment_method, sale_id, status, version, created_at')
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
           .order('created_at', { ascending: false })
@@ -612,7 +1057,9 @@ export const appointmentService = {
         initialCentimes: Number(r.initial_centimes || 0),
         remainingCentimes: Number(r.remaining_centimes || 0),
         expiresAt: r.expires_at || undefined,
-        status: r.status || 'active',
+        paymentMethod: r.payment_method || undefined,
+        saleId: r.sale_id || undefined,
+        status: (r.status === 'voided' ? 'void' : r.status || 'active') as SalonGiftCard['status'],
         createdAt: r.created_at,
         version: r.version != null ? Number(r.version) : undefined,
       }));
@@ -636,6 +1083,8 @@ export const appointmentService = {
       initial_centimes: gc.initialCentimes,
       remaining_centimes: gc.remainingCentimes,
       expires_at: gc.expiresAt || null,
+      payment_method: gc.paymentMethod || null,
+      sale_id: gc.saleId ? toValidUuid(gc.saleId) : null,
       status: gc.status,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('salon_gift_cards', payload, {
@@ -644,6 +1093,11 @@ export const appointmentService = {
       entityLabel: gc.code,
       localData: payload,
     });
+    return res.success;
+  },
+
+  async deleteGiftCard(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_gift_cards', id, deletedByStaffId);
     return res.success;
   },
 
@@ -771,6 +1225,11 @@ export const appointmentService = {
     return res.success;
   },
 
+  async deleteConsentForm(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_consent_forms', id, deletedByStaffId);
+    return res.success;
+  },
+
   async fetchHammamSessions(branchId: string): Promise<SalonHammamSession[]> {
     const client = getSupabaseClient();
     if (!client) return [];
@@ -778,7 +1237,7 @@ export const appointmentService = {
       const rows = await fetchAllPages<any>((from, to) =>
         (client as any)
           .from('salon_hammam_sessions')
-          .select('id, account_id, business_id, branch_id, cabin_name, gender_block, client_id, client_name, client_phone, attendant_id, attendant_name, session_date, start_time, end_time, capacity, booked_count, addons, price_centimes, status, notes, created_at, version')
+          .select('id, account_id, business_id, branch_id, cabin_name, gender_block, client_id, client_name, client_phone, attendant_id, attendant_name, session_date, start_time, end_time, capacity, booked_count, addons, price_centimes, status, is_paid, payment_method, sale_id, notes, created_at, version')
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
           .order('session_date', { ascending: true })
@@ -804,6 +1263,9 @@ export const appointmentService = {
         addons: Array.isArray(r.addons) ? r.addons : [],
         priceCentimes: Number(r.price_centimes || 0),
         status: r.status || 'Booked',
+        isPaid: r.is_paid != null ? Boolean(r.is_paid) : false,
+        paymentMethod: r.payment_method || undefined,
+        saleId: r.sale_id || undefined,
         notes: r.notes || undefined,
         createdAt: r.created_at,
         version: r.version != null ? Number(r.version) : undefined,
@@ -836,6 +1298,9 @@ export const appointmentService = {
       addons: session.addons || [],
       price_centimes: session.priceCentimes,
       status: session.status,
+      is_paid: Boolean(session.isPaid),
+      payment_method: session.paymentMethod || null,
+      sale_id: session.saleId ? toValidUuid(session.saleId) : null,
       notes: session.notes || null,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('salon_hammam_sessions', payload, {
@@ -844,6 +1309,11 @@ export const appointmentService = {
       entityLabel: `${session.cabinName} — ${session.clientName}`,
       localData: payload,
     });
+    return res.success;
+  },
+
+  async deleteHammamSession(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('salon_hammam_sessions', id, deletedByStaffId);
     return res.success;
   },
 };

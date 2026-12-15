@@ -141,6 +141,9 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   // Category Specific Fields
   const [categorySpecialty, setCategorySpecialty] = useState('');
   const [regulatoryNumber, setRegulatoryNumber] = useState('');
+  const [chairOrStudio, setChairOrStudio] = useState('');
+  const [serviceCommissionRate, setServiceCommissionRate] = useState<string>('35');
+  const [retailCommissionRate, setRetailCommissionRate] = useState<string>('10');
 
   // Errors State
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -198,6 +201,11 @@ export const StaffModal: React.FC<StaffModalProps> = ({
         '';
       setRegulatoryNumber(resolvedReg);
       setCategorySpecialty(resolvedSpec);
+      const defaultSvcComm = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
+      const defaultRetailComm = currentBusinessConfig?.categorySettings?.defaultRetailCommissionPercent ?? 10;
+      setChairOrStudio(staffToEdit.chairOrStudio || '');
+      setServiceCommissionRate(String(staffToEdit.serviceCommissionRate ?? defaultSvcComm));
+      setRetailCommissionRate(String(staffToEdit.retailCommissionRate ?? defaultRetailComm));
       setShowAdvanced(
         resolveInitialDisclosureState(true, [
           staffToEdit.ccpNumber,
@@ -243,11 +251,16 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setMedicalNotes('');
       setCategorySpecialty('');
       setRegulatoryNumber('');
+      const defaultSvcComm = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
+      const defaultRetailComm = currentBusinessConfig?.categorySettings?.defaultRetailCommissionPercent ?? 10;
+      setChairOrStudio('');
+      setServiceCommissionRate(String(defaultSvcComm));
+      setRetailCommissionRate(String(defaultRetailComm));
       setShowAdvanced(false);
     }
     setShowOtherConfigWarning(false);
     setErrors({});
-  }, [staffToEdit, isOpen, canonicalCategory, businessSize, currentBranchId]);
+  }, [staffToEdit, isOpen, canonicalCategory, businessSize, currentBranchId, currentBusinessConfig?.categorySettings?.defaultCommissionPercent, currentBusinessConfig?.categorySettings?.defaultRetailCommissionPercent]);
 
   // Auto calculate CCP key on ccpNumber change
   const handleCcpNumberChange = (val: string) => {
@@ -310,6 +323,13 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       emergencyContactPhone: emergencyContactPhone.trim(),
       medicalNotes: medicalNotes.trim(),
       categoryProperties: buildCategoryProperties(canonicalCategory, regulatoryNumber, categorySpecialty),
+      ...(canonicalCategory === 'appointment_service'
+        ? {
+            chairOrStudio: chairOrStudio.trim() || undefined,
+            serviceCommissionRate: Math.max(0, Math.min(100, Number(serviceCommissionRate) || 0)),
+            retailCommissionRate: Math.max(0, Math.min(100, Number(retailCommissionRate) || 0)),
+          }
+        : {}),
     };
 
     // Run deep validation
@@ -589,6 +609,36 @@ export const StaffModal: React.FC<StaffModalProps> = ({
             {errors.cardId && <p className="t-cap text-red-500">{errors.cardId}</p>}
           </div>
         </div>
+
+        {canonicalCategory === 'appointment_service' && (
+          <div className="border-t border-[var(--atr-divider)] pt-[var(--s4)] grid grid-cols-1 md:grid-cols-3 gap-[var(--s4)]">
+            <LabelInput
+              field={isAr ? 'الكرسي / المقصورة' : isEn ? 'Chair / Cabin' : 'Fauteuil / Cabine'}
+              value={chairOrStudio}
+              onChange={(val) => setChairOrStudio(val)}
+              placeholder={isAr ? 'كرسي 1 / غرفة 2' : isEn ? 'Chair 1 / Studio' : 'Fauteuil 1 / Cabine'}
+              height={40}
+            />
+            <LabelInput
+              field={isAr ? 'عمولة الخدمات (%)' : isEn ? 'Service Commission (%)' : 'Commission Soins (%)'}
+              type="number"
+              min={0}
+              max={100}
+              value={serviceCommissionRate}
+              onChange={(val) => setServiceCommissionRate(val)}
+              height={40}
+            />
+            <LabelInput
+              field={isAr ? 'عمولة المتجر (%)' : isEn ? 'Retail Commission (%)' : 'Commission Boutique (%)'}
+              type="number"
+              min={0}
+              max={100}
+              value={retailCommissionRate}
+              onChange={(val) => setRetailCommissionRate(val)}
+              height={40}
+            />
+          </div>
+        )}
 
         {/* Collapsible Advanced Settings & Contractual Dossier */}
         <div className="border-t border-[var(--atr-divider)] pt-[var(--s4)] flex flex-col gap-[var(--s4)]">

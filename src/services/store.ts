@@ -439,7 +439,7 @@ import {
 } from './seedData';
 import { buildProjectMilestoneSeedForScope } from './pmSeedData';
 
-import { checkQuota, getCategoryTerminology, validateVoucherCode, calculateDaysRemaining, formatMoney } from '../utils/rules';
+import { checkQuota, getCategoryTerminology, validateVoucherCode, calculateDaysRemaining, formatMoney, calculateArt317Timbre } from '../utils/rules';
 import type { DesktopUpgradeReason } from '../utils/membershipUpgradeContext';
 import { numberToWordsFrench, numberToWordsArabic } from '../utils/algerianPtt';
 import {
@@ -622,6 +622,8 @@ import {
   mapSalonServiceFromDb,
   mapSalonWorkstationFromDb,
   mapStylistPayoutFromDb,
+  mapSalonClientFromDb,
+  mapSalonSaleFromDb,
   mapFreelanceClientFromDb,
   mapFreelanceProjectFromDb,
   mapTimeLogFromDb,
@@ -986,6 +988,15 @@ import {
   migrateSalonClientsWalkInVisibility,
   normalizeSalonMemberRecord,
 } from '../utils/appointmentDepth';
+import {
+  resolveSalonCommissionRate,
+  resolveSalonRetailCommissionRate,
+  recomputeStylistPayoutTotal,
+  accrueStylistServiceCommission,
+  accrueStylistRetailCommission,
+  normalizeSalonSalePaymentMethod,
+  normalizeSalonUnifiedPaymentMethod,
+} from '../utils/appointmentSettlement';
 import { cardService } from '../lib/supabase/services/cardService';
 import {
   buildCardShortUrl,
@@ -6848,6 +6859,7 @@ function pruneDeletedRecords(
     gym_trainer_commissions: 'trainerCommissions',
     gym_check_ins: 'memberCheckIns',
     gym_walk_in_tickets: 'walkInTickets',
+    salon_clients: 'members',
     salon_appointments: 'appointments',
     salon_services: 'servicesCatalog',
     salon_workstations: 'salonWorkstations',
@@ -6859,6 +6871,7 @@ function pruneDeletedRecords(
     salon_loyalty_ledger: 'salonLoyaltyLedger',
     salon_consent_forms: 'salonConsentForms',
     salon_hammam_sessions: 'salonHammamSessions',
+    salon_sales: 'sales',
     pos_products: 'products',
     pos_sales: 'sales',
     pos_parked_orders: 'parkedOrders',
@@ -7937,6 +7950,55 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       }
       registerPosCoreSyncTasks();
     } else if (activeCategory === 'appointment_service') {
+      if (shouldSyncTable('salon_clients')) {
+        tasks.push(async () => {
+          const clients = await appointmentService.fetchClients(branchId, updatedAfter);
+          if (clients.length > 0 || !updatedAfter) {
+            const otherMembers = (globalState.members || []).filter((m) => m.facilityId !== branchId && m.branchId !== branchId);
+            const curBranchMembers = (globalState.members || []).filter((m) => m.facilityId === branchId || m.branchId === branchId);
+            updates.members = [
+              ...(updatedAfter ? mergeById(curBranchMembers, clients) : clients),
+              ...otherMembers,
+            ];
+          }
+        });
+      }
+      if (shouldSyncTable('salon_sales', 'salon_sale_items')) {
+        tasks.push(async () => {
+          const salonSales = await appointmentService.fetchSalonSales(branchId, updatedAfter);
+          if (salonSales.length > 0 || !updatedAfter) {
+            const otherSales = (globalState.sales || []).filter((s) => s.facilityId !== branchId && s.branchId !== branchId);
+            const curBranchSales = (globalState.sales || []).filter((s) => s.facilityId === branchId || s.branchId === branchId);
+            updates.sales = [
+              ...(updatedAfter ? mergeById(curBranchSales, salonSales) : salonSales),
+              ...otherSales,
+            ];
+          }
+        });
+      }
+      if (shouldSyncTable('pos_products')) {
+        tasks.push(async () => {
+          const products = await posService.fetchProducts(branchId, updatedAfter);
+          if (products.length > 0) {
+            const others = (globalState.products || []).filter((p) => p.facilityId !== branchId && p.branchId !== branchId);
+            const cur = (globalState.products || []).filter((p) => p.facilityId === branchId || p.branchId === branchId);
+            updates.products = [
+              ...(updatedAfter ? mergeById(cur, products) : products),
+              ...others,
+            ];
+          }
+        });
+      }
+      if (shouldSyncTable('pos_stock_movements')) {
+        tasks.push(async () => {
+          const movements = await posService.fetchStockMovements(branchId);
+          if (movements.length > 0) {
+            const others = (globalState.stockMovements || []).filter((m) => m.facilityId !== branchId && m.branchId !== branchId);
+            const cur = (globalState.stockMovements || []).filter((m) => m.facilityId === branchId || m.branchId === branchId);
+            updates.stockMovements = [...mergeById(cur, movements), ...others];
+          }
+        });
+      }
       if (shouldSyncTable('salon_appointments')) {
         tasks.push(async () => {
           const appointments = await appointmentService.fetchAppointments(branchId, updatedAfter);
@@ -9186,6 +9248,8 @@ export function applyResolvedRowToSlice(
       return { devices: patchList(globalState.devices, mapDeviceFromDb) };
     case 'gym_members':
       return { members: patchList(globalState.members, mapMemberFromDb) };
+    case 'salon_clients':
+      return { members: patchList(globalState.members, mapSalonClientFromDb) };
     case 'gym_registration_leads':
       return { leads: patchList(globalState.leads, mapLeadFromDb) };
     case 'gym_schedule_events':
@@ -9215,6 +9279,8 @@ export function applyResolvedRowToSlice(
           return mapped;
         }),
       };
+    case 'salon_sales':
+      return { sales: patchList(globalState.sales, mapSalonSaleFromDb) };
     case 'pos_parked_orders':
       return { parkedOrders: patchList(globalState.parkedOrders, mapParkedOrderFromDb) };
     case 'pos_stock_movements':
@@ -10101,7 +10167,7 @@ registerExternalPendingPersistChecker(() => hasPendingPersist || hasPendingIdleP
 syncOfflineQueueMetrics();
 registerReconciledMutationListener((ev) => {
   if (ev.newVersion === undefined || !ev.recordId) return;
-  if (ev.table === 'gym_members') {
+  if (ev.table === 'gym_members' || ev.table === 'salon_clients') {
     const target = globalState.members.find((m) => m.id === ev.recordId);
     if (target && target.version !== ev.newVersion) {
       globalState = {
@@ -12413,6 +12479,8 @@ function createAtriumActions() {
     const branchScope = trace.branchId || globalState.currentBranchId || 'global';
     const after = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
 
+    const isSalonClientCtx = cat === 'appointment_service';
+    const memberTable = isSalonClientCtx ? 'salon_clients' : 'gym_members';
     const undoEntry = registerUndoEntry({
       opId,
       syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
@@ -12426,18 +12494,26 @@ function createAtriumActions() {
       entityLabel: member.fullName,
       toastType: isSupabaseConfigured() ? 'info' : 'success',
       toastTitle: `${terms.memberSingle} : ${t('toast_member_enrolled_title', lang)}`,
-      toastMessage: `${member.fullName} ${t('toast_member_enrolled_msg', lang)} ${member.membershipPlanName || 'Standard'}.`,
+      toastMessage: `${member.fullName} ${t('toast_member_enrolled_msg', lang)} ${isSalonClientCtx ? (member.clientType || 'client') : (member.membershipPlanName || 'Standard')}.`,
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          memberService.deleteMember(member.id, globalState.currentUser?.id).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.deleteClient(member.id, globalState.currentUser?.id).catch(() => {});
+          } else {
+            memberService.deleteMember(member.id, globalState.currentUser?.id).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('gym_members', member.id, globalState.currentUser?.id).catch(() => {});
-          memberService.createMember(member).catch(() => {});
+          syncCoordinator.restoreRow(memberTable, member.id, globalState.currentUser?.id).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.upsertClient(member).catch(() => {});
+          } else {
+            memberService.createMember(member).catch(() => {});
+          }
         }
       },
     });
@@ -12447,67 +12523,89 @@ function createAtriumActions() {
         opId,
         branchId: branchScope,
         category: cat,
-        table: 'gym_members',
+        table: memberTable,
         recordId: member.id,
         entityLabel: member.fullName,
       });
-      memberService
-        .createMemberWithResult(member, opId)
-        .then(({ result }) => {
-          if (result.newVersion !== undefined) {
-            globalState = {
-              ...globalState,
-              members: globalState.members.map((m) =>
-                m.id === member.id ? { ...m, version: result.newVersion } : m
-              ),
-            };
-            notify(false, true);
-          }
-          if (result.conflict) {
-            settleSyncOperation(opId, 'conflict', {
+      if (isSalonClientCtx) {
+        appointmentService
+          .upsertClient(member)
+          .then((ok) => {
+            settleSyncOperation(opId, ok ? 'synced' : 'error', {
               category: cat,
-              table: 'gym_members',
+              table: memberTable,
               entityLabel: member.fullName,
-              errorMessage: result.error,
+              errorMessage: ok ? undefined : 'Failed to save salon client',
             });
-          } else if (result.permanentError) {
-            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+          })
+          .catch((err) => {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
             settleSyncOperation(opId, 'error', {
               category: cat,
-              table: 'gym_members',
+              table: memberTable,
               entityLabel: member.fullName,
-              errorMessage: result.error || 'Member rejected by server',
+              errorMessage: err?.message || 'Failed to save salon client',
             });
-          } else if (result.queued) {
-            settleSyncOperation(opId, 'queued_offline', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: member.fullName,
-            });
-          } else if (!result.success) {
-            settleSyncOperation(opId, 'error', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: member.fullName,
-              errorMessage: result.error || 'Failed to save member',
-            });
-          } else {
-            settleSyncOperation(opId, 'synced', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: member.fullName,
-            });
-          }
-        })
-        .catch((err) => {
-          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
-          settleSyncOperation(opId, 'error', {
-            category: cat,
-            table: 'gym_members',
-            entityLabel: member.fullName,
-            errorMessage: err?.message || 'Failed to save member',
           });
-        });
+      } else {
+        memberService
+          .createMemberWithResult(member, opId)
+          .then(({ result }) => {
+            if (result.newVersion !== undefined) {
+              globalState = {
+                ...globalState,
+                members: globalState.members.map((m) =>
+                  m.id === member.id ? { ...m, version: result.newVersion } : m
+                ),
+              };
+              notify(false, true);
+            }
+            if (result.conflict) {
+              settleSyncOperation(opId, 'conflict', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: member.fullName,
+                errorMessage: result.error,
+              });
+            } else if (result.permanentError) {
+              if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+              settleSyncOperation(opId, 'error', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: member.fullName,
+                errorMessage: result.error || 'Member rejected by server',
+              });
+            } else if (result.queued) {
+              settleSyncOperation(opId, 'queued_offline', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: member.fullName,
+              });
+            } else if (!result.success) {
+              settleSyncOperation(opId, 'error', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: member.fullName,
+                errorMessage: result.error || 'Failed to save member',
+              });
+            } else {
+              settleSyncOperation(opId, 'synced', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: member.fullName,
+              });
+            }
+          })
+          .catch((err) => {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: member.fullName,
+              errorMessage: err?.message || 'Failed to save member',
+            });
+          });
+      }
     }
 
     return member;
@@ -12544,6 +12642,8 @@ function createAtriumActions() {
     const branchScope = nextMember.branchId || nextMember.facilityId || globalState.currentBranchId || 'global';
     const label = updates.fullName || target.fullName;
 
+    const isSalonClientCtx = cat === 'appointment_service';
+    const memberTable = isSalonClientCtx ? 'salon_clients' : 'gym_members';
     const undoEntry = registerUndoEntry({
       opId,
       syncStatus: isSupabaseConfigured() && updatedMember ? 'saving' : 'synced',
@@ -12561,13 +12661,21 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          memberService.updateMember(target).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.upsertClient(target).catch(() => {});
+          } else {
+            memberService.updateMember(target).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (updatedMember && isSupabaseConfigured()) {
-          memberService.updateMember(updatedMember).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.upsertClient(updatedMember).catch(() => {});
+          } else {
+            memberService.updateMember(updatedMember).catch(() => {});
+          }
         }
       },
     });
@@ -12577,67 +12685,89 @@ function createAtriumActions() {
         opId,
         branchId: branchScope,
         category: cat,
-        table: 'gym_members',
+        table: memberTable,
         recordId: updatedMember.id,
         entityLabel: label,
       });
-      memberService
-        .updateMemberWithResult(updatedMember, opId)
-        .then((result) => {
-          if (result.newVersion !== undefined) {
-            globalState = {
-              ...globalState,
-              members: globalState.members.map((m) =>
-                m.id === updatedMember.id ? { ...m, version: result.newVersion } : m
-              ),
-            };
-            notify(false, true);
-          }
-          if (result.conflict) {
-            settleSyncOperation(opId, 'conflict', {
+      if (isSalonClientCtx) {
+        appointmentService
+          .upsertClient(updatedMember)
+          .then((ok) => {
+            settleSyncOperation(opId, ok ? 'synced' : 'error', {
               category: cat,
-              table: 'gym_members',
+              table: memberTable,
               entityLabel: label,
-              errorMessage: result.error,
+              errorMessage: ok ? undefined : 'Failed to update salon client',
             });
-          } else if (result.permanentError) {
-            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+          })
+          .catch((err) => {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
             settleSyncOperation(opId, 'error', {
               category: cat,
-              table: 'gym_members',
+              table: memberTable,
               entityLabel: label,
-              errorMessage: result.error || 'Update rejected',
+              errorMessage: err?.message || 'Failed to update salon client',
             });
-          } else if (result.queued) {
-            settleSyncOperation(opId, 'queued_offline', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: label,
-            });
-          } else if (!result.success) {
-            settleSyncOperation(opId, 'error', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: label,
-              errorMessage: result.error || 'Failed to update member',
-            });
-          } else {
-            settleSyncOperation(opId, 'synced', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: label,
-            });
-          }
-        })
-        .catch((err) => {
-          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
-          settleSyncOperation(opId, 'error', {
-            category: cat,
-            table: 'gym_members',
-            entityLabel: label,
-            errorMessage: err?.message || 'Failed to update member',
           });
-        });
+      } else {
+        memberService
+          .updateMemberWithResult(updatedMember, opId)
+          .then((result) => {
+            if (result.newVersion !== undefined) {
+              globalState = {
+                ...globalState,
+                members: globalState.members.map((m) =>
+                  m.id === updatedMember.id ? { ...m, version: result.newVersion } : m
+                ),
+              };
+              notify(false, true);
+            }
+            if (result.conflict) {
+              settleSyncOperation(opId, 'conflict', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: label,
+                errorMessage: result.error,
+              });
+            } else if (result.permanentError) {
+              if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+              settleSyncOperation(opId, 'error', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: label,
+                errorMessage: result.error || 'Update rejected',
+              });
+            } else if (result.queued) {
+              settleSyncOperation(opId, 'queued_offline', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: label,
+              });
+            } else if (!result.success) {
+              settleSyncOperation(opId, 'error', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: label,
+                errorMessage: result.error || 'Failed to update member',
+              });
+            } else {
+              settleSyncOperation(opId, 'synced', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: label,
+              });
+            }
+          })
+          .catch((err) => {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: label,
+              errorMessage: err?.message || 'Failed to update member',
+            });
+          });
+      }
     }
   };
 
@@ -12661,6 +12791,8 @@ function createAtriumActions() {
     const branchScope = target.branchId || target.facilityId || globalState.currentBranchId || 'global';
     const after = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
 
+    const isSalonClientCtx = cat === 'appointment_service';
+    const memberTable = isSalonClientCtx ? 'salon_clients' : 'gym_members';
     const undoEntry = registerUndoEntry({
       opId,
       syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
@@ -12678,13 +12810,17 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('gym_members', id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.restoreRow(memberTable, id, globalState.currentUser?.id).catch(() => {});
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          memberService.deleteMember(id, globalState.currentUser?.id).catch(() => {});
+          if (isSalonClientCtx) {
+            appointmentService.deleteClient(id, globalState.currentUser?.id).catch(() => {});
+          } else {
+            memberService.deleteMember(id, globalState.currentUser?.id).catch(() => {});
+          }
         }
       },
     });
@@ -12694,51 +12830,73 @@ function createAtriumActions() {
         opId,
         branchId: branchScope,
         category: cat,
-        table: 'gym_members',
+        table: memberTable,
         recordId: id,
         entityLabel: target.fullName,
       });
-      memberService
-        .deleteMemberWithResult(id, globalState.currentUser?.id)
-        .then((result) => {
-          if (result.permanentError) {
-            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+      if (isSalonClientCtx) {
+        appointmentService
+          .deleteClient(id, globalState.currentUser?.id)
+          .then((ok) => {
+            settleSyncOperation(opId, ok ? 'synced' : 'error', {
+              category: cat,
+              table: memberTable,
+              entityLabel: target.fullName,
+              errorMessage: ok ? undefined : 'Failed to delete salon client',
+            });
+          })
+          .catch((err) => {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
             settleSyncOperation(opId, 'error', {
               category: cat,
-              table: 'gym_members',
+              table: memberTable,
               entityLabel: target.fullName,
-              errorMessage: result.error || 'Delete rejected',
+              errorMessage: err?.message || 'Failed to delete salon client',
             });
-          } else if (result.queued) {
-            settleSyncOperation(opId, 'queued_offline', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: target.fullName,
-            });
-          } else if (!result.success) {
-            settleSyncOperation(opId, 'error', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: target.fullName,
-              errorMessage: result.error || 'Failed to delete member',
-            });
-          } else {
-            settleSyncOperation(opId, 'synced', {
-              category: cat,
-              table: 'gym_members',
-              entityLabel: target.fullName,
-            });
-          }
-        })
-        .catch((err) => {
-          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
-          settleSyncOperation(opId, 'error', {
-            category: cat,
-            table: 'gym_members',
-            entityLabel: target.fullName,
-            errorMessage: err?.message || 'Failed to delete member',
           });
-        });
+      } else {
+        memberService
+          .deleteMemberWithResult(id, globalState.currentUser?.id)
+          .then((result) => {
+            if (result.permanentError) {
+              if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
+              settleSyncOperation(opId, 'error', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: target.fullName,
+                errorMessage: result.error || 'Delete rejected',
+              });
+            } else if (result.queued) {
+              settleSyncOperation(opId, 'queued_offline', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: target.fullName,
+              });
+            } else if (!result.success) {
+              settleSyncOperation(opId, 'error', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: target.fullName,
+                errorMessage: result.error || 'Failed to delete member',
+              });
+            } else {
+              settleSyncOperation(opId, 'synced', {
+                category: cat,
+                table: 'gym_members',
+                entityLabel: target.fullName,
+              });
+            }
+          })
+          .catch((err) => {
+            if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+            settleSyncOperation(opId, 'error', {
+              category: cat,
+              table: 'gym_members',
+              entityLabel: target.fullName,
+              errorMessage: err?.message || 'Failed to delete member',
+            });
+          });
+      }
     }
   };
 
@@ -13113,6 +13271,1095 @@ function createAtriumActions() {
     });
   };
 
+  const clearSalonChairStation = (workstationId: string) => {
+    const targetUuid = toValidUuid(workstationId);
+    const existingIdx = (globalState.salonChairStations || []).findIndex(
+      (s) => s.workstationId === workstationId || toValidUuid(s.workstationId) === targetUuid
+    );
+    if (existingIdx < 0) return;
+    const prevStation = (globalState.salonChairStations || [])[existingIdx];
+    const before = captureStoreSlices(['salonChairStations']);
+    const cleared: SalonChairStation = buildPersistedChairStation({
+      ...prevStation,
+      workstationId: prevStation.workstationId,
+      workstationName: prevStation.workstationName,
+      stage: 'waiting',
+      partyId: undefined,
+      clientName: undefined,
+      clientPhone: undefined,
+      serviceName: undefined,
+      servicePriceDzd: undefined,
+      servicePriceCentimes: undefined,
+      currentStylistId: undefined,
+      currentStylistName: undefined,
+      currentAppointmentId: undefined,
+      currentSaleId: undefined,
+      startTime: undefined,
+      elapsedMinutes: 0,
+    });
+    const nextStations = [...(globalState.salonChairStations || [])];
+    nextStations[existingIdx] = cleared;
+    globalState = { ...globalState, salonChairStations: nextStations };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertChairStation(cleared, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonChairStations']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'status',
+      summary: ul(
+        `Cleared chair: ${cleared.workstationName || workstationId}`,
+        `Poste libéré : ${cleared.workstationName || workstationId}`,
+        `إخلاء الكرسي: ${cleared.workstationName || workstationId}`
+      ),
+      entityLabel: prevStation.clientName || cleared.workstationName || workstationId,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(prevStation, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(cleared, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const checkoutSalonChairStation = (input: {
+    workstationId: string;
+    paymentMethod?: string;
+    discountDzd?: number;
+    tipAmountDzd?: number;
+    taxAmountDzd?: number;
+    timbreFiscalDzd?: number;
+    promoDiscountDzd?: number;
+    rewardDiscountDzd?: number;
+    rewardRedemptionId?: string;
+    partyId?: string;
+    retailItems?: Array<{ productId: string; quantity: number }>;
+    notes?: string;
+  }): Sale => {
+    const targetUuid = toValidUuid(input.workstationId);
+    const stationIdx = (globalState.salonChairStations || []).findIndex(
+      (s) => s.workstationId === input.workstationId || toValidUuid(s.workstationId) === targetUuid
+    );
+    const station = stationIdx >= 0 ? (globalState.salonChairStations || [])[stationIdx] : undefined;
+    if (!station) throw new Error('CHAIR_STATION_NOT_FOUND');
+
+    // If linked to an unpaid appointment, run checkoutAppointment so appointment status, deposit, and sale stay 100% unified
+    if (station.currentAppointmentId) {
+      const linkedApt = (globalState.appointments || []).find(
+        (a) => a.id === station.currentAppointmentId
+      );
+      if (linkedApt && !linkedApt.isPaid) {
+        const sale = checkoutAppointment(
+          linkedApt.id,
+          (input.paymentMethod as any) || 'Cash',
+          {
+            retailItems: input.retailItems,
+            tipAmountDzd: input.tipAmountDzd,
+            partyId: input.partyId || station.partyId,
+            rewardRedemptionId: input.rewardRedemptionId,
+            promoDiscountDzd: (input.promoDiscountDzd || 0) + (input.discountDzd || 0),
+            applyTimbreFiscal: Number(input.timbreFiscalDzd || 0) > 0,
+          }
+        );
+        const clearedStation = buildPersistedChairStation({
+          ...station,
+          stage: 'waiting',
+          partyId: undefined,
+          clientName: undefined,
+          clientPhone: undefined,
+          serviceName: undefined,
+          servicePriceDzd: undefined,
+          servicePriceCentimes: undefined,
+          currentStylistId: undefined,
+          currentStylistName: undefined,
+          currentAppointmentId: undefined,
+          currentSaleId: undefined,
+          startTime: undefined,
+          elapsedMinutes: 0,
+        });
+        globalState = {
+          ...globalState,
+          salonChairStations: (globalState.salonChairStations || []).map((s, idx) =>
+            idx === stationIdx ? clearedStation : s
+          ),
+        };
+        notify();
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(clearedStation, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+        return sale;
+      }
+    }
+
+    const before = captureStoreSlices([
+      'salonChairStations',
+      'sales',
+      'products',
+      'stockMovements',
+      'members',
+      'stylistPayouts',
+    ]);
+    const nowIso = new Date().toISOString();
+    const visitDateIso = nowIso.slice(0, 10);
+    const trace = getTraceContext();
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+
+    const servicePriceDzd =
+      station.servicePriceDzd ??
+      (station.servicePriceCentimes != null ? centimesToDzd(station.servicePriceCentimes) : 0);
+    const matchedService = station.serviceName
+      ? (globalState.servicesCatalog || []).find(
+          (s) => s.name.trim().toLowerCase() === station.serviceName!.trim().toLowerCase()
+        )
+      : undefined;
+    const matchedStylist = station.currentStylistId
+      ? (globalState.staff || []).find((s) => s.id === station.currentStylistId)
+      : station.currentStylistName
+        ? (globalState.staff || []).find(
+            (s) => s.fullName.trim().toLowerCase() === station.currentStylistName!.trim().toLowerCase()
+          )
+        : undefined;
+    const matchedClient = (globalState.members || []).find(
+      (m) =>
+        (station.clientPhone && m.phoneNumber === station.clientPhone) ||
+        (station.clientName && m.fullName.trim().toLowerCase() === station.clientName.trim().toLowerCase())
+    );
+
+    const retailLines: Array<{
+      product: Product;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }> = [];
+    if (input.retailItems && input.retailItems.length > 0) {
+      for (const ri of input.retailItems) {
+        const prod = (globalState.products || []).find((p) => p.id === ri.productId);
+        if (!prod) continue;
+        const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
+        if (qty <= 0) continue;
+        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        retailLines.push({
+          product: prod,
+          quantity: qty,
+          unitPrice,
+          totalPrice: Math.round(unitPrice * qty),
+        });
+      }
+    }
+    const retailTotalDzd = retailLines.reduce((s, r) => s + r.totalPrice, 0);
+    const discountDzd = Math.max(
+      0,
+      Math.round(Number(input.discountDzd || 0) + Number(input.promoDiscountDzd || 0) + Number(input.rewardDiscountDzd || 0))
+    );
+    const tipAmountDzd = Math.max(0, Number(input.tipAmountDzd || 0));
+    const taxAmountDzd = Math.max(0, Number(input.taxAmountDzd || 0));
+    const timbreFiscalDzd = Math.max(0, Number(input.timbreFiscalDzd || 0));
+    const netAfterDiscount = Math.max(0, servicePriceDzd + retailTotalDzd - discountDzd);
+    const totalAmountDzd = Math.max(0, netAfterDiscount + taxAmountDzd + timbreFiscalDzd + tipAmountDzd);
+    const normSaleMethod = normalizeSalonSalePaymentMethod(input.paymentMethod || 'Cash');
+
+    const saleId = generateClientUuid();
+    const sale: Sale = {
+      ...trace,
+      id: saleId,
+      tenantId: globalState.account.id,
+      facilityId: globalState.currentBranchId,
+      memberId: matchedClient?.id,
+      memberName: station.clientName || 'Walk-in Client',
+      customerPhone: station.clientPhone || matchedClient?.phoneNumber,
+      subtotal: servicePriceDzd + retailTotalDzd,
+      discountAmount: discountDzd > 0 ? discountDzd : undefined,
+      taxAmount: taxAmountDzd + timbreFiscalDzd > 0 ? taxAmountDzd + timbreFiscalDzd : undefined,
+      tipAmount: tipAmountDzd > 0 ? tipAmountDzd : undefined,
+      totalAmount: totalAmountDzd,
+      paymentMethod: normSaleMethod,
+      cashierName: globalState.currentUser?.fullName || 'Chair Kiosk',
+      stylistId: matchedStylist?.id || station.currentStylistId,
+      stylistName: matchedStylist?.fullName || station.currentStylistName,
+      source: 'salon_chair_kiosk',
+      items: [
+        {
+          productId: matchedService?.id || `chair_${station.workstationId}`,
+          productName: station.serviceName || 'Prestation Salon',
+          quantity: 1,
+          unitPrice: servicePriceDzd,
+          totalPrice: Math.max(0, servicePriceDzd - discountDzd),
+        },
+        ...retailLines.map((rl) => ({
+          productId: rl.product.id,
+          productName: rl.product.name,
+          quantity: rl.quantity,
+          unitPrice: rl.unitPrice,
+          totalPrice: rl.totalPrice,
+          costPrice: rl.product.costPrice ?? rl.product.cost?.amount,
+        })),
+      ],
+      notes:
+        input.notes ||
+        `Quick Chair Checkout (${station.workstationName || station.workstationId}) — ${station.currentStylistName || 'Stylist'}`,
+      status: 'Completed',
+      createdAt: nowIso,
+    };
+
+    const depletionPlan = evaluateConsumableDepletionPlan({
+      service: matchedService,
+      products: globalState.products || [],
+      alreadyDeducted: false,
+    });
+    const depletionMap = new Map<string, number>();
+    for (const line of depletionPlan.lines) {
+      depletionMap.set(line.productId, (depletionMap.get(line.productId) || 0) + line.deductQty);
+    }
+    for (const rl of retailLines) {
+      depletionMap.set(rl.product.id, (depletionMap.get(rl.product.id) || 0) + rl.quantity);
+    }
+
+    const modifiedProducts: Product[] = [];
+    const newStockMovements: StockMovement[] = [];
+    const nextProducts =
+      depletionMap.size > 0
+        ? (globalState.products || []).map((prod) => {
+            const deductQty = depletionMap.get(prod.id);
+            if (!deductQty) return prod;
+            const prevStock = Number(prod.stockQuantity || 0);
+            const nextStock = Math.max(0, Number((prevStock - deductQty).toFixed(4)));
+            const updatedProd = { ...prod, stockQuantity: nextStock };
+            modifiedProducts.push(updatedProd);
+            newStockMovements.push({
+              ...trace,
+              id: `stk_chr_${Date.now()}_${prod.id.slice(-6)}`,
+              tenantId: globalState.account.id,
+              facilityId: globalState.currentBranchId,
+              productId: prod.id,
+              productName: prod.name,
+              type: 'Sale',
+              quantity: -deductQty,
+              previousStock: prevStock,
+              newStock: nextStock,
+              createdBy: station.currentStylistName || globalState.currentUser?.fullName || 'Stylist',
+              reason: `Quick Chair (${station.serviceName || station.workstationName})`,
+              createdAt: nowIso,
+            });
+            return updatedProd;
+          })
+        : globalState.products;
+
+    let updatedClientRecord: Member | null = null;
+    const nextMembers = matchedClient
+      ? (globalState.members || []).map((m) => {
+          if (m.id !== matchedClient.id) return m;
+          const prevSeg = m.segmentData || {};
+          const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmountDzd;
+          updatedClientRecord = normalizeSalonMemberRecord({
+            ...m,
+            lastVisitDate: visitDateIso,
+            segmentData: {
+              ...prevSeg,
+              totalVisits: Number(prevSeg.totalVisits || 0) + 1,
+              lifetimeSpent: nextSpent,
+              lastVisitDate: visitDateIso,
+              isVip: prevSeg.isVip || nextSpent >= 50000,
+            },
+            updatedAt: nowIso,
+          });
+          return updatedClientRecord;
+        })
+      : globalState.members;
+
+    let nextPayouts = globalState.stylistPayouts || [];
+    let touchedPayout: StylistPayout | null = null;
+    const stylistId = matchedStylist?.id || station.currentStylistId;
+    const stylistName = matchedStylist?.fullName || station.currentStylistName;
+    if (stylistId && stylistName) {
+      const svcRate = resolveSalonCommissionRate({
+        service: matchedService,
+        staff: matchedStylist,
+        defaultCommissionPercent: bizCfg?.categorySettings?.defaultCommissionPercent,
+      });
+      const svcAccrual = accrueStylistServiceCommission({
+        payouts: nextPayouts,
+        accountId: globalState.account.id,
+        businessId: globalState.currentBusinessId,
+        branchId: globalState.currentBranchId,
+        staffId: stylistId,
+        staffName: stylistName,
+        serviceRevenueDzd: servicePriceDzd,
+        commissionRate: svcRate,
+        dateIso: visitDateIso,
+        generateId: () => generateClientUuid(),
+      });
+      nextPayouts = svcAccrual.nextPayouts;
+      touchedPayout = svcAccrual.touchedPayout;
+
+      if (retailTotalDzd > 0) {
+        const retRate = resolveSalonRetailCommissionRate({
+          staff: matchedStylist,
+          defaultRetailCommissionPercent: bizCfg?.categorySettings?.defaultRetailCommissionPercent,
+        });
+        const retAccrual = accrueStylistRetailCommission({
+          payouts: nextPayouts,
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          staffId: stylistId,
+          staffName: stylistName,
+          retailRevenueDzd: retailTotalDzd,
+          retailCommissionRate: retRate,
+          dateIso: visitDateIso,
+          generateId: () => generateClientUuid(),
+        });
+        nextPayouts = retAccrual.nextPayouts;
+        touchedPayout = retAccrual.touchedPayout || touchedPayout;
+      }
+    }
+
+    const clearedStation = buildPersistedChairStation({
+      ...station,
+      stage: 'waiting',
+      partyId: undefined,
+      clientName: undefined,
+      clientPhone: undefined,
+      serviceName: undefined,
+      servicePriceDzd: undefined,
+      servicePriceCentimes: undefined,
+      currentStylistId: undefined,
+      currentStylistName: undefined,
+      currentAppointmentId: undefined,
+      currentSaleId: undefined,
+      startTime: undefined,
+      elapsedMinutes: 0,
+    });
+
+    globalState = {
+      ...globalState,
+      salonChairStations: (globalState.salonChairStations || []).map((s, idx) =>
+        idx === stationIdx ? clearedStation : s
+      ),
+      sales: [sale, ...globalState.sales],
+      products: nextProducts,
+      stockMovements: [...newStockMovements, ...(globalState.stockMovements || [])],
+      members: nextMembers,
+      stylistPayouts: nextPayouts,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertChairStation(clearedStation, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+      appointmentService
+        .createSalonSale(sale, {
+          sourceType: 'chair_kiosk',
+          stylistId,
+          stylistName,
+          timbreFiscalDzd,
+          lineItemTypes: ['service', ...retailLines.map(() => 'product' as const)],
+        })
+        .catch(() => {});
+      if (modifiedProducts.length > 0) {
+        runWithConcurrency(modifiedProducts.map((p) => () => posService.upsertProduct(p)), 4).catch(() => {});
+      }
+      if (updatedClientRecord) {
+        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (touchedPayout) {
+        appointmentService
+          .upsertStylistPayout(touchedPayout, {
+            accountId: globalState.account.id,
+            businessId: globalState.currentBusinessId,
+            branchId: globalState.currentBranchId,
+          })
+          .catch(() => {});
+      }
+    }
+
+    if (totalAmountDzd > 0 && normSaleMethod !== 'MemberBalance') {
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: input.partyId || station.partyId || matchedClient?.crmPartyId,
+        partyName: station.clientName || 'Client Passage Salon',
+        method: normalizeSalonUnifiedPaymentMethod(input.paymentMethod || 'Cash'),
+        direction: 'inflow',
+        amountDzd: totalAmountDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: sale.notes,
+        idempotencyKey: `salon_chair_${sale.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+    if (totalAmountDzd > 0) {
+      try {
+        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
+        postScfDraftOrQueueFailure(scfDraft, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Keep Quick Chair resilient
+      }
+    }
+
+    if (input.rewardRedemptionId) {
+      commitRewardRedemption(input.rewardRedemptionId);
+    }
+    emitBusinessRewardEvent({
+      eventType: 'appointment_completed',
+      sourceVertical: 'appointment_service',
+      partyId: input.partyId || station.partyId,
+      customerLookup: {
+        entityType: 'member',
+        entityId: matchedClient?.id || `salon_walkin_${sale.id}`,
+        displayName: station.clientName || 'Walk-in Client',
+        phone: station.clientPhone || matchedClient?.phoneNumber,
+        email: matchedClient?.email,
+      },
+      amountCentimes: dzdToCentimes(totalAmountDzd),
+      items: [
+        {
+          itemId: matchedService?.id || `chair_${station.workstationId}`,
+          name: station.serviceName || 'Prestation Salon',
+          quantity: 1,
+          amountCentimes: dzdToCentimes(servicePriceDzd),
+        },
+      ],
+      sourceRecordType: 'salon_chair_sale',
+      sourceRecordId: sale.id,
+      idempotencyKey: `evt_chair_${sale.id}`,
+    });
+
+    const after = captureStoreSlices([
+      'salonChairStations',
+      'sales',
+      'products',
+      'stockMovements',
+      'members',
+      'stylistPayouts',
+    ]);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'status',
+      summary: ul(
+        `Chair settled: ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`,
+        `Poste encaissé : ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`,
+        `تحصيل الكرسي: ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`
+      ),
+      entityLabel: station.clientName || station.workstationName || station.workstationId,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(station, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+          syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(clearedStation, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+          syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+
+    return sale;
+  };
+
+  const clearSalonChairStation = (workstationId: string) => {
+    const targetUuid = toValidUuid(workstationId);
+    const existingIdx = (globalState.salonChairStations || []).findIndex(
+      (s) => s.workstationId === workstationId || toValidUuid(s.workstationId) === targetUuid
+    );
+    if (existingIdx < 0) return;
+    const prevStation = (globalState.salonChairStations || [])[existingIdx];
+    const before = captureStoreSlices(['salonChairStations']);
+    const cleared: SalonChairStation = buildPersistedChairStation({
+      ...prevStation,
+      workstationId: prevStation.workstationId,
+      workstationName: prevStation.workstationName,
+      stage: 'waiting',
+      partyId: undefined,
+      clientName: undefined,
+      clientPhone: undefined,
+      serviceName: undefined,
+      servicePriceDzd: undefined,
+      servicePriceCentimes: undefined,
+      currentStylistId: undefined,
+      currentStylistName: undefined,
+      currentAppointmentId: undefined,
+      currentSaleId: undefined,
+      startTime: undefined,
+      elapsedMinutes: 0,
+    });
+    const nextStations = [...(globalState.salonChairStations || [])];
+    nextStations[existingIdx] = cleared;
+    globalState = { ...globalState, salonChairStations: nextStations };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertChairStation(cleared, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonChairStations']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'status',
+      summary: ul(
+        `Cleared chair: ${cleared.workstationName || workstationId}`,
+        `Poste libéré : ${cleared.workstationName || workstationId}`,
+        `إخلاء الكرسي: ${cleared.workstationName || workstationId}`
+      ),
+      entityLabel: prevStation.clientName || cleared.workstationName || workstationId,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(prevStation, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(cleared, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const checkoutSalonChairStation = (input: {
+    workstationId: string;
+    paymentMethod?: string;
+    discountDzd?: number;
+    tipAmountDzd?: number;
+    taxAmountDzd?: number;
+    timbreFiscalDzd?: number;
+    promoDiscountDzd?: number;
+    rewardDiscountDzd?: number;
+    rewardRedemptionId?: string;
+    partyId?: string;
+    retailItems?: Array<{ productId: string; quantity: number }>;
+    notes?: string;
+  }): Sale => {
+    const targetUuid = toValidUuid(input.workstationId);
+    const stationIdx = (globalState.salonChairStations || []).findIndex(
+      (s) => s.workstationId === input.workstationId || toValidUuid(s.workstationId) === targetUuid
+    );
+    const station = stationIdx >= 0 ? (globalState.salonChairStations || [])[stationIdx] : undefined;
+    if (!station) throw new Error('CHAIR_STATION_NOT_FOUND');
+
+    // If linked to an unpaid appointment, run checkoutAppointment so appointment status, deposit, and sale stay 100% unified
+    if (station.currentAppointmentId) {
+      const linkedApt = (globalState.appointments || []).find(
+        (a) => a.id === station.currentAppointmentId
+      );
+      if (linkedApt && !linkedApt.isPaid) {
+        const sale = checkoutAppointment(
+          linkedApt.id,
+          (input.paymentMethod as any) || 'Cash',
+          {
+            retailItems: input.retailItems,
+            tipAmountDzd: input.tipAmountDzd,
+            partyId: input.partyId || station.partyId,
+            rewardRedemptionId: input.rewardRedemptionId,
+            promoDiscountDzd: (input.promoDiscountDzd || 0) + (input.discountDzd || 0),
+            applyTimbreFiscal: Number(input.timbreFiscalDzd || 0) > 0,
+          }
+        );
+        // Reset chair to free ready state for next walk-in
+        const clearedStation = buildPersistedChairStation({
+          ...station,
+          stage: 'waiting',
+          partyId: undefined,
+          clientName: undefined,
+          clientPhone: undefined,
+          serviceName: undefined,
+          servicePriceDzd: undefined,
+          servicePriceCentimes: undefined,
+          currentStylistId: undefined,
+          currentStylistName: undefined,
+          currentAppointmentId: undefined,
+          currentSaleId: undefined,
+          startTime: undefined,
+          elapsedMinutes: 0,
+        });
+        globalState = {
+          ...globalState,
+          salonChairStations: (globalState.salonChairStations || []).map((s, idx) =>
+            idx === stationIdx ? clearedStation : s
+          ),
+        };
+        notify();
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(clearedStation, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+        return sale;
+      }
+    }
+
+    const before = captureStoreSlices([
+      'salonChairStations',
+      'sales',
+      'products',
+      'stockMovements',
+      'members',
+      'stylistPayouts',
+    ]);
+    const nowIso = new Date().toISOString();
+    const visitDateIso = nowIso.slice(0, 10);
+    const trace = getTraceContext();
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+
+    const servicePriceDzd =
+      station.servicePriceDzd ??
+      (station.servicePriceCentimes != null ? centimesToDzd(station.servicePriceCentimes) : 0);
+    const matchedService = station.serviceName
+      ? (globalState.servicesCatalog || []).find(
+          (s) => s.name.trim().toLowerCase() === station.serviceName!.trim().toLowerCase()
+        )
+      : undefined;
+    const matchedStylist = station.currentStylistId
+      ? (globalState.staff || []).find((s) => s.id === station.currentStylistId)
+      : station.currentStylistName
+        ? (globalState.staff || []).find(
+            (s) => s.fullName.trim().toLowerCase() === station.currentStylistName!.trim().toLowerCase()
+          )
+        : undefined;
+    const matchedClient = (globalState.members || []).find(
+      (m) =>
+        (station.clientPhone && m.phoneNumber === station.clientPhone) ||
+        (station.clientName && m.fullName.trim().toLowerCase() === station.clientName.trim().toLowerCase())
+    );
+
+    const retailLines: Array<{
+      product: Product;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }> = [];
+    if (input.retailItems && input.retailItems.length > 0) {
+      for (const ri of input.retailItems) {
+        const prod = (globalState.products || []).find((p) => p.id === ri.productId);
+        if (!prod) continue;
+        const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
+        if (qty <= 0) continue;
+        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        retailLines.push({
+          product: prod,
+          quantity: qty,
+          unitPrice,
+          totalPrice: Math.round(unitPrice * qty),
+        });
+      }
+    }
+    const retailTotalDzd = retailLines.reduce((s, r) => s + r.totalPrice, 0);
+    const discountDzd = Math.max(
+      0,
+      Math.round(Number(input.discountDzd || 0) + Number(input.promoDiscountDzd || 0) + Number(input.rewardDiscountDzd || 0))
+    );
+    const tipAmountDzd = Math.max(0, Number(input.tipAmountDzd || 0));
+    const taxAmountDzd = Math.max(0, Number(input.taxAmountDzd || 0));
+    const timbreFiscalDzd = Math.max(0, Number(input.timbreFiscalDzd || 0));
+    const netAfterDiscount = Math.max(0, servicePriceDzd + retailTotalDzd - discountDzd);
+    const totalAmountDzd = Math.max(0, netAfterDiscount + taxAmountDzd + timbreFiscalDzd + tipAmountDzd);
+    const normSaleMethod = normalizeSalonSalePaymentMethod(input.paymentMethod || 'Cash');
+
+    const saleId = generateClientUuid();
+    const sale: Sale = {
+      ...trace,
+      id: saleId,
+      tenantId: globalState.account.id,
+      facilityId: globalState.currentBranchId,
+      memberId: matchedClient?.id,
+      memberName: station.clientName || 'Walk-in Client',
+      customerPhone: station.clientPhone || matchedClient?.phoneNumber,
+      subtotal: servicePriceDzd + retailTotalDzd,
+      discountAmount: discountDzd > 0 ? discountDzd : undefined,
+      taxAmount: taxAmountDzd + timbreFiscalDzd > 0 ? taxAmountDzd + timbreFiscalDzd : undefined,
+      tipAmount: tipAmountDzd > 0 ? tipAmountDzd : undefined,
+      totalAmount: totalAmountDzd,
+      paymentMethod: normSaleMethod,
+      cashierName: globalState.currentUser?.fullName || 'Chair Kiosk',
+      stylistId: matchedStylist?.id || station.currentStylistId,
+      stylistName: matchedStylist?.fullName || station.currentStylistName,
+      source: 'salon_chair_kiosk',
+      items: [
+        {
+          productId: matchedService?.id || `chair_${station.workstationId}`,
+          productName: station.serviceName || 'Prestation Salon',
+          quantity: 1,
+          unitPrice: servicePriceDzd,
+          totalPrice: Math.max(0, servicePriceDzd - discountDzd),
+        },
+        ...retailLines.map((rl) => ({
+          productId: rl.product.id,
+          productName: rl.product.name,
+          quantity: rl.quantity,
+          unitPrice: rl.unitPrice,
+          totalPrice: rl.totalPrice,
+          costPrice: rl.product.costPrice ?? rl.product.cost?.amount,
+        })),
+      ],
+      notes:
+        input.notes ||
+        `Quick Chair Checkout (${station.workstationName || station.workstationId}) — ${station.currentStylistName || 'Stylist'}`,
+      status: 'Completed',
+      createdAt: nowIso,
+    };
+
+    const depletionPlan = evaluateConsumableDepletionPlan({
+      service: matchedService,
+      products: globalState.products || [],
+      alreadyDeducted: false,
+    });
+    const depletionMap = new Map<string, number>();
+    for (const line of depletionPlan.lines) {
+      depletionMap.set(line.productId, (depletionMap.get(line.productId) || 0) + line.deductQty);
+    }
+    for (const rl of retailLines) {
+      depletionMap.set(rl.product.id, (depletionMap.get(rl.product.id) || 0) + rl.quantity);
+    }
+
+    const modifiedProducts: Product[] = [];
+    const newStockMovements: StockMovement[] = [];
+    const nextProducts =
+      depletionMap.size > 0
+        ? (globalState.products || []).map((prod) => {
+            const deductQty = depletionMap.get(prod.id);
+            if (!deductQty) return prod;
+            const prevStock = Number(prod.stockQuantity || 0);
+            const nextStock = Math.max(0, Number((prevStock - deductQty).toFixed(4)));
+            const updatedProd = { ...prod, stockQuantity: nextStock };
+            modifiedProducts.push(updatedProd);
+            newStockMovements.push({
+              ...trace,
+              id: `stk_chr_${Date.now()}_${prod.id.slice(-6)}`,
+              tenantId: globalState.account.id,
+              facilityId: globalState.currentBranchId,
+              productId: prod.id,
+              productName: prod.name,
+              type: 'Sale',
+              quantity: -deductQty,
+              previousStock: prevStock,
+              newStock: nextStock,
+              createdBy: station.currentStylistName || globalState.currentUser?.fullName || 'Stylist',
+              reason: `Quick Chair (${station.serviceName || station.workstationName})`,
+              createdAt: nowIso,
+            });
+            return updatedProd;
+          })
+        : globalState.products;
+
+    let updatedClientRecord: Member | null = null;
+    const nextMembers = matchedClient
+      ? (globalState.members || []).map((m) => {
+          if (m.id !== matchedClient.id) return m;
+          const prevSeg = m.segmentData || {};
+          const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmountDzd;
+          updatedClientRecord = normalizeSalonMemberRecord({
+            ...m,
+            lastVisitDate: visitDateIso,
+            segmentData: {
+              ...prevSeg,
+              totalVisits: Number(prevSeg.totalVisits || 0) + 1,
+              lifetimeSpent: nextSpent,
+              lastVisitDate: visitDateIso,
+              isVip: prevSeg.isVip || nextSpent >= 50000,
+            },
+            updatedAt: nowIso,
+          });
+          return updatedClientRecord;
+        })
+      : globalState.members;
+
+    let nextPayouts = globalState.stylistPayouts || [];
+    let touchedPayout: StylistPayout | null = null;
+    const stylistId = matchedStylist?.id || station.currentStylistId;
+    const stylistName = matchedStylist?.fullName || station.currentStylistName;
+    if (stylistId && stylistName) {
+      const svcRate = resolveSalonCommissionRate({
+        service: matchedService,
+        staff: matchedStylist,
+        defaultCommissionPercent: bizCfg?.categorySettings?.defaultCommissionPercent,
+      });
+      const svcAccrual = accrueStylistServiceCommission({
+        payouts: nextPayouts,
+        accountId: globalState.account.id,
+        businessId: globalState.currentBusinessId,
+        branchId: globalState.currentBranchId,
+        staffId: stylistId,
+        staffName: stylistName,
+        serviceRevenueDzd: servicePriceDzd,
+        commissionRate: svcRate,
+        dateIso: visitDateIso,
+        generateId: () => generateClientUuid(),
+      });
+      nextPayouts = svcAccrual.nextPayouts;
+      touchedPayout = svcAccrual.touchedPayout;
+
+      if (retailTotalDzd > 0) {
+        const retRate = resolveSalonRetailCommissionRate({
+          staff: matchedStylist,
+          defaultRetailCommissionPercent: bizCfg?.categorySettings?.defaultRetailCommissionPercent,
+        });
+        const retAccrual = accrueStylistRetailCommission({
+          payouts: nextPayouts,
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          staffId: stylistId,
+          staffName: stylistName,
+          retailRevenueDzd: retailTotalDzd,
+          retailCommissionRate: retRate,
+          dateIso: visitDateIso,
+          generateId: () => generateClientUuid(),
+        });
+        nextPayouts = retAccrual.nextPayouts;
+        touchedPayout = retAccrual.touchedPayout || touchedPayout;
+      }
+    }
+
+    const clearedStation = buildPersistedChairStation({
+      ...station,
+      stage: 'waiting',
+      partyId: undefined,
+      clientName: undefined,
+      clientPhone: undefined,
+      serviceName: undefined,
+      servicePriceDzd: undefined,
+      servicePriceCentimes: undefined,
+      currentStylistId: undefined,
+      currentStylistName: undefined,
+      currentAppointmentId: undefined,
+      currentSaleId: undefined,
+      startTime: undefined,
+      elapsedMinutes: 0,
+    });
+
+    globalState = {
+      ...globalState,
+      salonChairStations: (globalState.salonChairStations || []).map((s, idx) =>
+        idx === stationIdx ? clearedStation : s
+      ),
+      sales: [sale, ...globalState.sales],
+      products: nextProducts,
+      stockMovements: [...newStockMovements, ...(globalState.stockMovements || [])],
+      members: nextMembers,
+      stylistPayouts: nextPayouts,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertChairStation(clearedStation, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+      appointmentService
+        .createSalonSale(sale, {
+          sourceType: 'chair_kiosk',
+          stylistId,
+          stylistName,
+          timbreFiscalDzd,
+          lineItemTypes: ['service', ...retailLines.map(() => 'product' as const)],
+        })
+        .catch(() => {});
+      if (modifiedProducts.length > 0) {
+        runWithConcurrency(modifiedProducts.map((p) => () => posService.upsertProduct(p)), 4).catch(() => {});
+      }
+      if (updatedClientRecord) {
+        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (touchedPayout) {
+        appointmentService
+          .upsertStylistPayout(touchedPayout, {
+            accountId: globalState.account.id,
+            businessId: globalState.currentBusinessId,
+            branchId: globalState.currentBranchId,
+          })
+          .catch(() => {});
+      }
+    }
+
+    if (totalAmountDzd > 0 && normSaleMethod !== 'MemberBalance') {
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: input.partyId || station.partyId || matchedClient?.crmPartyId,
+        partyName: station.clientName || 'Client Passage Salon',
+        method: normalizeSalonUnifiedPaymentMethod(input.paymentMethod || 'Cash'),
+        direction: 'inflow',
+        amountDzd: totalAmountDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: sale.notes,
+        idempotencyKey: `salon_chair_${sale.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+    if (totalAmountDzd > 0) {
+      try {
+        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
+        postScfDraftOrQueueFailure(scfDraft, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Keep Quick Chair resilient
+      }
+    }
+
+    if (input.rewardRedemptionId) {
+      commitRewardRedemption(input.rewardRedemptionId);
+    }
+    emitBusinessRewardEvent({
+      eventType: 'appointment_completed',
+      sourceVertical: 'appointment_service',
+      partyId: input.partyId || station.partyId,
+      customerLookup: {
+        entityType: 'member',
+        entityId: matchedClient?.id || `salon_walkin_${sale.id}`,
+        displayName: station.clientName || 'Walk-in Client',
+        phone: station.clientPhone || matchedClient?.phoneNumber,
+        email: matchedClient?.email,
+      },
+      amountCentimes: dzdToCentimes(totalAmountDzd),
+      items: [
+        {
+          itemId: matchedService?.id || `chair_${station.workstationId}`,
+          name: station.serviceName || 'Prestation Salon',
+          quantity: 1,
+          amountCentimes: dzdToCentimes(servicePriceDzd),
+        },
+      ],
+      sourceRecordType: 'salon_chair_sale',
+      sourceRecordId: sale.id,
+      idempotencyKey: `evt_chair_${sale.id}`,
+    });
+
+    const after = captureStoreSlices([
+      'salonChairStations',
+      'sales',
+      'products',
+      'stockMovements',
+      'members',
+      'stylistPayouts',
+    ]);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'status',
+      summary: ul(
+        `Chair settled: ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`,
+        `Poste encaissé : ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`,
+        `تحصيل الكرسي: ${station.clientName || station.workstationName} (${formatMoney(totalAmountDzd)})`
+      ),
+      entityLabel: station.clientName || station.workstationName || station.workstationId,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(station, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+          syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertChairStation(clearedStation, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+          syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+
+    return sale;
+  };
+
   const updateLead = (leadId: string, updates: Partial<RegistrationLead>): boolean => {
     const existing = globalState.leads.find((l) => l.id === leadId);
     if (!existing) return false;
@@ -13404,9 +14651,13 @@ function createAtriumActions() {
       partyId?: string;
       rewardRedemptionId?: string;
       taxIncluded?: boolean;
+      stylistId?: string;
+      stylistName?: string;
+      source?: string;
     }
   ) => {
-    const before = captureStoreSlices(['products', 'sales', 'stockMovements', 'posCustomerCreditEntries']);
+    const before = captureStoreSlices(['products', 'sales', 'stockMovements', 'posCustomerCreditEntries', 'members', 'stylistPayouts']);
+    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
     const resolveItemUnitPrice = (item: (typeof items)[number]) => {
       if (item.unitPriceOverride != null) return item.unitPriceOverride;
       const modDelta =
@@ -13436,6 +14687,10 @@ function createAtriumActions() {
 
     const member = memberId ? globalState.members.find((m) => m.id === memberId) : undefined;
     const finalCustomerName = extra?.customerName || member?.fullName || (memberId ? undefined : 'Walk-in Customer');
+    const attributedStaff = extra?.stylistId
+      ? (globalState.staff || []).find((s) => s.id === extra.stylistId)
+      : undefined;
+    const resolvedStylistName = extra?.stylistName || attributedStaff?.fullName;
 
     const sale: Sale = {
       ...getTraceContext(),
@@ -13462,6 +14717,9 @@ function createAtriumActions() {
       amountTendered: extra?.amountTendered,
       changeGiven: extra?.changeGiven,
       cashierName: extra?.cashierName || globalState.currentUser?.fullName || 'Cashier Desk',
+      stylistId: extra?.stylistId || undefined,
+      stylistName: resolvedStylistName || undefined,
+      source: extra?.source || (activeCat === 'appointment_service' ? 'boutique_pos' : undefined),
       items: items.map((i) => {
         const unitP = resolveItemUnitPrice(i);
         const modDelta =
@@ -13636,6 +14894,53 @@ function createAtriumActions() {
           }
         : null;
 
+    const isSalonRetailSale = activeCat === 'appointment_service';
+    const bizCfgForSale = selectCurrentBusinessConfigFromState(globalState);
+    let nextSalonPayouts = globalState.stylistPayouts || [];
+    let touchedSalonPayout: StylistPayout | null = null;
+    if (isSalonRetailSale && extra?.stylistId && resolvedStylistName && totalAmount > 0) {
+      const retailRate = resolveSalonRetailCommissionRate({
+        staff: attributedStaff,
+        defaultRetailCommissionPercent: bizCfgForSale?.categorySettings?.defaultRetailCommissionPercent,
+      });
+      const accrued = accrueStylistRetailCommission({
+        payouts: nextSalonPayouts,
+        accountId: globalState.account.id,
+        businessId: globalState.currentBusinessId,
+        branchId: globalState.currentBranchId,
+        staffId: extra.stylistId,
+        staffName: resolvedStylistName,
+        retailRevenueDzd: totalAmount,
+        retailCommissionRate: retailRate,
+        dateIso: nowSaleIso,
+        generateId: () => generateClientUuid(),
+      });
+      nextSalonPayouts = accrued.nextPayouts;
+      touchedSalonPayout = accrued.touchedPayout;
+    }
+
+    let updatedSalonClient: Member | null = null;
+    const nextMembersAfterSale =
+      isSalonRetailSale && member
+        ? (globalState.members || []).map((m) => {
+            if (m.id !== member.id) return m;
+            const prevSeg = m.segmentData || {};
+            const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmount;
+            updatedSalonClient = normalizeSalonMemberRecord({
+              ...m,
+              lastVisitDate: saleDayIso,
+              segmentData: {
+                ...prevSeg,
+                lifetimeSpent: nextSpent,
+                lastVisitDate: saleDayIso,
+                isVip: prevSeg.isVip || nextSpent >= 50000,
+              },
+              updatedAt: nowSaleIso,
+            });
+            return updatedSalonClient;
+          })
+        : globalState.members;
+
     globalState = {
       ...globalState,
       products: updatedProducts,
@@ -13643,6 +14948,8 @@ function createAtriumActions() {
       stockMovements: [...newMovements, ...(globalState.stockMovements || [])],
       wmsStockLots: updatedLots,
       wmsCycleCounts: updatedCycleCounts,
+      members: nextMembersAfterSale,
+      stylistPayouts: nextSalonPayouts,
       posCustomerCreditEntries: carnetAutoEntry
         ? [carnetAutoEntry, ...(globalState.posCustomerCreditEntries || [])]
         : globalState.posCustomerCreditEntries,
@@ -13653,13 +14960,42 @@ function createAtriumActions() {
       posService.upsertCarnetEntry(carnetAutoEntry).catch(() => {});
     }
 
+    const touchedIds = new Set(items.map((i) => i.product.id));
     if (isSupabaseConfigured()) {
-      posService.createSale(sale).catch((err) => {
-        console.warn('[store] Failed to save sale to Supabase:', err);
-      });
+      if (isSalonRetailSale) {
+        appointmentService
+          .createSalonSale(sale, {
+            sourceType: sale.source || 'boutique_pos',
+            stylistId: extra?.stylistId,
+            stylistName: resolvedStylistName,
+          })
+          .catch((err) => {
+            console.warn('[store] Failed to save salon retail sale to Supabase:', err);
+          });
+        const modifiedProducts = updatedProducts.filter((p) => touchedIds.has(p.id) || bomById.has(p.id));
+        runWithConcurrency(
+          modifiedProducts.map((p) => () => posService.upsertProduct(p)),
+          4
+        ).catch(() => {});
+        if (updatedSalonClient) {
+          appointmentService.upsertClient(updatedSalonClient).catch(() => {});
+        }
+        if (touchedSalonPayout) {
+          appointmentService
+            .upsertStylistPayout(touchedSalonPayout, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      } else {
+        posService.createSale(sale).catch((err) => {
+          console.warn('[store] Failed to save sale to Supabase:', err);
+        });
+      }
     }
 
-    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
     try {
       const posScfDraft = buildPostingForPosSale(sale, { sourceVertical: activeCat });
       postScfDraftOrQueueFailure(posScfDraft, {
@@ -13672,8 +15008,8 @@ function createAtriumActions() {
       // Operational POS checkout stays resilient
     }
 
-    const after = captureStoreSlices(['products', 'sales', 'stockMovements']);
-    const touchedIds = new Set(items.map((i) => i.product.id));
+    const saleDbTable = isSalonRetailSale ? 'salon_sales' : 'pos_sales';
+    const after = captureStoreSlices(['products', 'sales', 'stockMovements', 'members', 'stylistPayouts']);
     registerUndoEntry({
       vertical: activeCat,
       operationType: 'create',
@@ -13687,7 +15023,7 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('pos_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.softDeleteRow(saleDbTable, sale.id, globalState.currentUser?.id).catch(() => {});
           const prevProds = before.products.filter((p) => touchedIds.has(p.id));
           runWithConcurrency(
             prevProds.map((p) => () => posService.upsertProduct(p)),
@@ -13698,7 +15034,7 @@ function createAtriumActions() {
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('pos_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.restoreRow(saleDbTable, sale.id, globalState.currentUser?.id).catch(() => {});
           const nextProds = after.products.filter((p) => touchedIds.has(p.id));
           runWithConcurrency(
             nextProds.map((p) => () => posService.upsertProduct(p)),
@@ -14261,17 +15597,25 @@ function createAtriumActions() {
     const target = globalState.sales.find((s) => s.id === saleId);
     if (!target) return;
     const before = captureStoreSlices(['sales']);
+    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const saleTable =
+      activeCat === 'appointment_service' ||
+      ['salon_checkout', 'chair_kiosk', 'hammam', 'package', 'gift_card', 'boutique_pos'].includes(
+        target.source || ''
+      )
+        ? 'salon_sales'
+        : 'pos_sales';
     globalState = {
       ...globalState,
       sales: globalState.sales.filter((s) => s.id !== saleId),
     };
     notify();
     if (isSupabaseConfigured()) {
-      syncCoordinator.softDeleteRow('pos_sales', saleId, globalState.currentUser?.id).catch(() => {});
+      syncCoordinator.softDeleteRow(saleTable, saleId, globalState.currentUser?.id).catch(() => {});
     }
     const after = captureStoreSlices(['sales']);
     registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      vertical: activeCat,
       operationType: 'delete',
       summary: ul(
         `Deleted sale #${saleId.slice(-6).toUpperCase()}`,
@@ -14283,13 +15627,13 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('pos_sales', saleId, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.restoreRow(saleTable, saleId, globalState.currentUser?.id).catch(() => {});
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('pos_sales', saleId, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.softDeleteRow(saleTable, saleId, globalState.currentUser?.id).catch(() => {});
         }
       },
     });
@@ -14299,6 +15643,8 @@ function createAtriumActions() {
     if (saleIds.length === 0) return;
     const before = captureStoreSlices(['sales']);
     const idSet = new Set(saleIds);
+    const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const saleTable = activeCat === 'appointment_service' ? 'salon_sales' : 'pos_sales';
     globalState = {
       ...globalState,
       sales: globalState.sales.filter((s) => !idSet.has(s.id)),
@@ -14307,14 +15653,14 @@ function createAtriumActions() {
     if (isSupabaseConfigured()) {
       runWithConcurrency(
         saleIds.map((id) => () =>
-          syncCoordinator.softDeleteRow('pos_sales', id, globalState.currentUser?.id)
+          syncCoordinator.softDeleteRow(saleTable, id, globalState.currentUser?.id)
         ),
         4
       ).catch(() => {});
     }
     const after = captureStoreSlices(['sales']);
     registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      vertical: activeCat,
       operationType: 'bulk',
       affectedCount: saleIds.length,
       summary: ul(
@@ -14327,7 +15673,7 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           runWithConcurrency(
-            saleIds.map((id) => () => syncCoordinator.restoreRow('pos_sales', id, globalState.currentUser?.id)),
+            saleIds.map((id) => () => syncCoordinator.restoreRow(saleTable, id, globalState.currentUser?.id)),
             4
           ).catch(() => {});
         }
@@ -14336,7 +15682,7 @@ function createAtriumActions() {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
           runWithConcurrency(
-            saleIds.map((id) => () => syncCoordinator.softDeleteRow('pos_sales', id, globalState.currentUser?.id)),
+            saleIds.map((id) => () => syncCoordinator.softDeleteRow(saleTable, id, globalState.currentUser?.id)),
             4
           ).catch(() => {});
         }
@@ -16301,11 +17647,24 @@ function createAtriumActions() {
         (sum, e) => sum + centimesToDzd(e.grossAmountCentimes),
         0
       );
+      const postedSalonPayouts = (globalState.stylistPayouts || []).filter(
+        (p) =>
+          p.staffId === member.id &&
+          p.status === 'Approved' &&
+          (!p.payrollRunId || p.payrollRunId === runId)
+      );
+      const postedSalonPayoutDzd = postedSalonPayouts.reduce(
+        (sum, p) => sum + Number(p.totalPayout || 0),
+        0
+      );
       const baseServiceComm = member.serviceCommissionRate ? (member.salary * member.serviceCommissionRate) / 100 : 0;
       const coachingCommission = baseServiceComm + postedCommissionDzd;
       const primesCotisables = [
         ...(coachingCommission > 0
           ? [{ label: 'Commissions Séances & Pass', amount: Math.round(coachingCommission) }]
+          : []),
+        ...(postedSalonPayoutDzd > 0
+          ? [{ label: 'Commissions Salon & Soins', amount: Math.round(postedSalonPayoutDzd) }]
           : []),
         ...(postedVacataireDzd > 0
           ? [{ label: 'Vacations Enseignement', amount: Math.round(postedVacataireDzd) }]
@@ -16459,6 +17818,15 @@ function createAtriumActions() {
         ? { ...e, payrollRunId: runId }
         : e;
     });
+    const newlyBoundStylistPayouts: StylistPayout[] = [];
+    const boundStylistPayouts = (globalState.stylistPayouts || []).map((p) => {
+      if (p.status === 'Approved' && !p.payrollRunId && unblockedStaffIds.has(p.staffId)) {
+        const nextPayout: StylistPayout = { ...p, payrollRunId: runId };
+        newlyBoundStylistPayouts.push(nextPayout);
+        return nextPayout;
+      }
+      return p;
+    });
 
     const updatedStaffWithMatricule =
       assignedStaffMatricules.size > 0
@@ -16480,6 +17848,7 @@ function createAtriumActions() {
       garageTechCommissions: boundGarageTechCommissions,
       realEstateAgentCommissions: boundRealEstateAgentCommissions,
       mfgPieceRateEntries: boundMfgPieceRateEntries,
+      stylistPayouts: boundStylistPayouts,
     };
     notify();
 
@@ -16526,6 +17895,9 @@ function createAtriumActions() {
           )
         )
         .catch(() => {});
+      for (const sp of newlyBoundStylistPayouts) {
+        appointmentService.upsertStylistPayout(sp, ctx).catch(() => {});
+      }
     }
 
     const after = captureStoreSlices(['staffPayrollRuns', 'staffPayrollSlips']);
@@ -16668,12 +18040,33 @@ function createAtriumActions() {
         })
       : globalState.trainerCommissions || [];
 
+    const paidSalonPayouts: StylistPayout[] = [];
+    const updatedStylistPayouts = markPaid
+      ? (globalState.stylistPayouts || []).map((p) => {
+          if (
+            p.status === 'Approved' &&
+            (p.payrollRunId === runId || (!p.payrollRunId && paidStaffIds.has(p.staffId)))
+          ) {
+            const nextPayout: StylistPayout = {
+              ...p,
+              status: 'Paid',
+              paidAt: todayIso,
+              payrollRunId: p.payrollRunId || runId,
+            };
+            paidSalonPayouts.push(nextPayout);
+            return nextPayout;
+          }
+          return p;
+        })
+      : globalState.stylistPayouts || [];
+
     globalState = {
       ...globalState,
       staffPayrollRuns: updatedRuns,
       staffPayrollSlips: updatedSlips,
       staffSalaryAdvances: updatedAdvances,
       trainerCommissions: updatedCommissions,
+      stylistPayouts: updatedStylistPayouts,
     };
     notify();
 
@@ -16688,6 +18081,15 @@ function createAtriumActions() {
         .catch(() => {});
       for (const comm of paidCommissions) {
         memberService.upsertTrainerCommission(comm).catch(() => {});
+      }
+      for (const sp of paidSalonPayouts) {
+        appointmentService
+          .upsertStylistPayout(sp, {
+            accountId: run.accountId || globalState.account.id,
+            businessId: run.businessId || globalState.currentBusinessId,
+            branchId: run.branchId || globalState.currentBranchId,
+          })
+          .catch(() => {});
       }
     }
 
@@ -17698,7 +19100,7 @@ function createAtriumActions() {
     staffId?: string,
     staffName?: string,
     durationMinutes?: number,
-    extras?: Partial<Pick<Appointment, 'serviceId' | 'serviceName' | 'price' | 'notes' | 'depositCentimes' | 'depositStatus' | 'cancellationCutoffHours' | 'bookingChannel' | 'allergyOverrideConfirmed'>>,
+    extras?: Partial<Pick<Appointment, 'clientId' | 'clientName' | 'clientPhone' | 'serviceId' | 'serviceName' | 'price' | 'notes' | 'depositCentimes' | 'depositStatus' | 'cancellationCutoffHours' | 'bookingChannel' | 'allergyOverrideConfirmed'>>,
     options?: { allowOverlap?: boolean }
   ) => {
     const apt = (globalState.appointments || []).find((a) => a.id === id);
@@ -17880,25 +19282,39 @@ function createAtriumActions() {
 
   const checkoutAppointment = (
     appointmentId: string,
-    paymentMethod: 'Cash' | 'Card' | 'MemberBalance' = 'Cash',
+    paymentMethod: 'Cash' | 'Card' | 'MemberBalance' | 'BankTransfer' | 'Dahabia_CIB' | 'BaridiMob' = 'Cash',
     options?: {
       prepaidPackageId?: string;
       giftCardCode?: string;
       loyaltyPointsToRedeem?: number;
       retailTotalDzd?: number;
+      retailItems?: Array<{ productId: string; quantity: number }>;
       tipAmountDzd?: number;
       allergyOverrideConfirmed?: boolean;
       partyId?: string;
       rewardRedemptionId?: string;
       promoDiscountDzd?: number;
       promoNote?: string;
+      applyTimbreFiscal?: boolean;
     }
   ) => {
     const apt = (globalState.appointments || []).find((a) => a.id === appointmentId);
     if (!apt) throw new Error('Appointment not found');
 
+    // Idempotency guard: prevent duplicate billing if already paid
+    if (apt.isPaid) {
+      const existingSale = (globalState.sales || []).find(
+        (s) => (apt.saleId && s.id === apt.saleId) || s.appointmentId === apt.id
+      );
+      if (existingSale) return existingSale;
+      throw new Error('APPOINTMENT_ALREADY_PAID');
+    }
+
     const service = (globalState.servicesCatalog || []).find((s) => s.id === apt.serviceId);
     const client = (globalState.members || []).find((m) => m.id === apt.clientId);
+    const stylistStaff = (globalState.staff || []).find((s) => s.id === apt.staffId);
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+
     const prepaidPackage = options?.prepaidPackageId
       ? (globalState.salonPrepaidPackages || []).find((p) => p.id === options.prepaidPackageId)
       : undefined;
@@ -17909,6 +19325,35 @@ function createAtriumActions() {
         )
       : undefined;
 
+    // Resolve optional retail items picked at checkout
+    const retailLines: Array<{
+      product: Product;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }> = [];
+    if (options?.retailItems && options.retailItems.length > 0) {
+      for (const ri of options.retailItems) {
+        const prod = (globalState.products || []).find((p) => p.id === ri.productId);
+        if (!prod) continue;
+        const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
+        if (qty <= 0) continue;
+        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        retailLines.push({
+          product: prod,
+          quantity: qty,
+          unitPrice,
+          totalPrice: Math.round(unitPrice * qty),
+        });
+      }
+    }
+    const computedRetailDzd = retailLines.reduce((s, r) => s + r.totalPrice, 0);
+    const retailTotalDzd =
+      retailLines.length > 0
+        ? computedRetailDzd
+        : Math.max(0, Number(options?.retailTotalDzd ?? apt.retailProductsTotal ?? 0));
+    const tipAmountDzd = Math.max(0, Number(options?.tipAmountDzd ?? apt.tipAmount ?? 0));
+
     const currentClientPoints = Number(client?.segmentData?.loyaltyPoints || 0);
     const requestedLoyalty = Math.min(
       currentClientPoints,
@@ -17917,8 +19362,8 @@ function createAtriumActions() {
 
     const settlement = computeSalonCheckoutSettlement({
       servicePriceDzd: apt.price,
-      retailTotalDzd: options?.retailTotalDzd ?? apt.retailProductsTotal ?? 0,
-      tipAmountDzd: options?.tipAmountDzd ?? apt.tipAmount ?? 0,
+      retailTotalDzd,
+      tipAmountDzd,
       depositCentimes: apt.depositCentimes || 0,
       depositStatus: apt.depositStatus,
       prepaidPackage,
@@ -17956,65 +19401,140 @@ function createAtriumActions() {
       'salonPrepaidPackages',
       'salonGiftCards',
       'salonLoyaltyLedger',
+      'stylistPayouts',
+      'salonChairStations',
     ]);
 
     const nowIso = new Date().toISOString();
+    const visitDateIso = apt.date || nowIso.slice(0, 10);
     const trace = getTraceContext();
     const promoDiscountDzd = Math.min(
       settlement.netPayableDzd,
       Math.max(0, Math.round(options?.promoDiscountDzd || 0))
     );
     const totalCheckoutDiscountDzd = promoDiscountDzd + rewardDiscountDzd;
-    const saleAmountDzd = Math.max(0, settlement.netPayableDzd - totalCheckoutDiscountDzd);
+    const netBeforeTimbreDzd = Math.max(0, settlement.netPayableDzd - totalCheckoutDiscountDzd);
+    const normSaleMethod = normalizeSalonSalePaymentMethod(paymentMethod);
+    const timbreFiscalDzd =
+      options?.applyTimbreFiscal && normSaleMethod === 'Cash' && netBeforeTimbreDzd > 0
+        ? calculateArt317Timbre(netBeforeTimbreDzd)
+        : 0;
+    const saleAmountDzd = netBeforeTimbreDzd + timbreFiscalDzd;
+
+    if (
+      normSaleMethod === 'MemberBalance' &&
+      saleAmountDzd > 0 &&
+      client?.balance !== undefined &&
+      Number(client.balance) > 0 &&
+      Number(client.balance) < saleAmountDzd
+    ) {
+      showToast({
+        type: 'error',
+        title: ul('Insufficient Client Balance', 'Solde client insuffisant', 'رصيد العميل غير كافٍ'),
+        message: `${apt.clientName}: ${formatMoney(Number(client.balance))} < ${formatMoney(saleAmountDzd)}`,
+      });
+      throw new Error('INSUFFICIENT_MEMBER_BALANCE');
+    }
+
+    const creditsAppliedDzd =
+      totalCheckoutDiscountDzd +
+      centimesToDzd(
+        settlement.depositAppliedCentimes +
+          settlement.packageCoveredCentimes +
+          settlement.giftCardAppliedCentimes +
+          settlement.loyaltyDiscountCentimes
+      );
+    const serviceLineNet = Math.max(0, apt.price - creditsAppliedDzd);
+
+    const saleId = generateClientUuid();
+    const saleItems = [
+      {
+        productId: apt.serviceId,
+        productName: `${apt.serviceName} (${apt.staffName})`,
+        quantity: 1,
+        unitPrice: apt.price,
+        totalPrice: serviceLineNet,
+      },
+      ...retailLines.map((rl) => ({
+        productId: rl.product.id,
+        productName: rl.product.name,
+        quantity: rl.quantity,
+        unitPrice: rl.unitPrice,
+        totalPrice: rl.totalPrice,
+        costPrice: rl.product.costPrice ?? rl.product.cost?.amount,
+      })),
+    ];
+    const lineItemTypes: Array<'service' | 'product'> = [
+      'service',
+      ...retailLines.map(() => 'product' as const),
+    ];
+
     const sale: Sale = {
       ...trace,
-      id: `sale_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      id: saleId,
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       memberId: apt.clientId,
       memberName: apt.clientName,
-      totalAmount: saleAmountDzd,
+      customerPhone: apt.clientPhone || client?.phoneNumber,
+      subtotal: apt.price + retailTotalDzd,
       discountAmount: totalCheckoutDiscountDzd > 0 ? totalCheckoutDiscountDzd : undefined,
-      paymentMethod,
-      items: [
-        {
-          productId: apt.serviceId,
-          productName: `${apt.serviceName} (${apt.staffName})`,
-          quantity: 1,
-          unitPrice: apt.price,
-          totalPrice: saleAmountDzd,
-        },
-      ],
-      notes: `Salon Appointment Checkout — Stylist: ${apt.staffName}${prepaidPackage ? ` · Pack: ${prepaidPackage.packageName}` : ''}${giftCard ? ` · GiftCard: ${giftCard.code}` : ''}${promoDiscountDzd > 0 ? ` · Promo: -${promoDiscountDzd} DZD${options?.promoNote ? ` (${options.promoNote})` : ''}` : ''}${rewardDiscountDzd > 0 ? ` · Rewards: -${rewardDiscountDzd} DZD` : ''}`,
+      taxAmount: timbreFiscalDzd > 0 ? timbreFiscalDzd : undefined,
+      tipAmount: tipAmountDzd > 0 ? tipAmountDzd : undefined,
+      totalAmount: saleAmountDzd,
+      paymentMethod: normSaleMethod,
+      cashierName: globalState.currentUser?.fullName || 'Reception Desk',
+      stylistId: apt.staffId,
+      stylistName: apt.staffName,
+      appointmentId: apt.id,
+      source: 'salon_checkout',
+      items: saleItems,
+      notes: `Salon Appointment Checkout — Stylist: ${apt.staffName}${prepaidPackage ? ` · Pack: ${prepaidPackage.packageName}` : ''}${giftCard ? ` · GiftCard: ${giftCard.code}` : ''}${promoDiscountDzd > 0 ? ` · Promo: -${promoDiscountDzd} DZD${options?.promoNote ? ` (${options.promoNote})` : ''}` : ''}${rewardDiscountDzd > 0 ? ` · Rewards: -${rewardDiscountDzd} DZD` : ''}${timbreFiscalDzd > 0 ? ` · Timbre: ${timbreFiscalDzd} DZD` : ''}`,
+      status: 'Completed',
       createdAt: nowIso,
     };
 
-    // 1. Deplete service-linked consumables from inventory
-    const depletionMap = new Map(depletionPlan.lines.map((l) => [l.productId, l]));
+    // 1. Deplete service consumables & checkout retail items from inventory
+    const depletionMap = new Map<string, number>();
+    for (const line of depletionPlan.lines) {
+      depletionMap.set(line.productId, (depletionMap.get(line.productId) || 0) + line.deductQty);
+    }
+    for (const rl of retailLines) {
+      depletionMap.set(rl.product.id, (depletionMap.get(rl.product.id) || 0) + rl.quantity);
+    }
+
+    const newStockMovements: StockMovement[] = [];
+    const modifiedProducts: Product[] = [];
     const nextProducts =
       depletionMap.size > 0
         ? (globalState.products || []).map((prod) => {
-            const line = depletionMap.get(prod.id);
-            if (!line) return prod;
-            return { ...prod, stockQuantity: line.nextStock };
+            const deductQty = depletionMap.get(prod.id);
+            if (!deductQty) return prod;
+            const prevStock = Number(prod.stockQuantity || 0);
+            const nextStock = Math.max(0, Number((prevStock - deductQty).toFixed(4)));
+            const updatedProd = { ...prod, stockQuantity: nextStock };
+            modifiedProducts.push(updatedProd);
+            const isRetail = retailLines.some((rl) => rl.product.id === prod.id);
+            newStockMovements.push({
+              ...trace,
+              id: `stk_apt_${Date.now()}_${prod.id.slice(-6)}`,
+              tenantId: globalState.account.id,
+              facilityId: globalState.currentBranchId,
+              productId: prod.id,
+              productName: prod.name,
+              type: 'Sale',
+              quantity: -deductQty,
+              previousStock: prevStock,
+              newStock: nextStock,
+              createdBy: apt.staffName || globalState.currentUser?.fullName || 'Stylist',
+              reason: isRetail
+                ? `Salon checkout retail (${apt.serviceName}) · Apt ${apt.id.slice(-6)}`
+                : `Salon service consumable (${apt.serviceName}) · Apt ${apt.id.slice(-6)}`,
+              createdAt: nowIso,
+            });
+            return updatedProd;
           })
         : globalState.products;
-
-    const newStockMovements: StockMovement[] = depletionPlan.lines.map((line, idx) => ({
-      ...trace,
-      id: `stk_cons_${Date.now()}_${idx}`,
-      tenantId: globalState.account.id,
-      facilityId: globalState.currentBranchId,
-      productId: line.productId,
-      productName: line.productName,
-      type: 'Sale',
-      quantity: -line.deductQty,
-      previousStock: line.previousStock,
-      newStock: line.nextStock,
-      createdBy: apt.staffName || globalState.currentUser?.fullName || 'Stylist',
-      reason: `Salon service consumable (${apt.serviceName}) · Apt ${apt.id}`,
-      createdAt: nowIso,
-    }));
 
     // 2. Redeem prepaid package session if applied
     const nextPackages =
@@ -18044,7 +19564,7 @@ function createAtriumActions() {
           })
         : globalState.salonGiftCards || [];
 
-    // 4. Update loyalty ledger & client profile (skipped when unified rewards handles loyalty)
+    // 4. Update loyalty ledger & client profile on salon_clients
     const newLoyaltyEntries: SalonLoyaltyEntry[] = [];
     let runningBalance = currentClientPoints;
     if (!skipLegacySalonLoyalty) {
@@ -18082,48 +19602,119 @@ function createAtriumActions() {
       }
     }
 
+    let updatedClientRecord: Member | null = null;
     const nextMembers = client
       ? (globalState.members || []).map((m) => {
           if (m.id !== client.id) return m;
           const prevSeg = m.segmentData || {};
-          const nextSpent = Number(prevSeg.lifetimeSpent || 0) + saleAmountDzd + centimesToDzd(settlement.depositAppliedCentimes);
-          return normalizeSalonMemberRecord({
+          const nextSpent =
+            Number(prevSeg.lifetimeSpent || 0) +
+            saleAmountDzd +
+            centimesToDzd(settlement.depositAppliedCentimes);
+          const nextWalletBalance =
+            normSaleMethod === 'MemberBalance' && m.balance !== undefined && Number(m.balance) > 0
+              ? Math.max(0, Number(m.balance) - saleAmountDzd)
+              : m.balance;
+          updatedClientRecord = normalizeSalonMemberRecord({
             ...m,
+            balance: nextWalletBalance,
+            lastVisitDate: visitDateIso,
             segmentData: {
               ...prevSeg,
               loyaltyPoints: skipLegacySalonLoyalty ? prevSeg.loyaltyPoints : runningBalance,
               totalVisits: Number(prevSeg.totalVisits || 0) + 1,
               lifetimeSpent: nextSpent,
+              lastVisitDate: visitDateIso,
               isVip: prevSeg.isVip || nextSpent >= 50000,
             },
             updatedAt: nowIso,
           });
+          return updatedClientRecord;
         })
       : globalState.members;
+
+    // 5. Auto-accrue stylist payout commission (service + optional retail)
+    let nextPayouts = globalState.stylistPayouts || [];
+    let touchedPayout: StylistPayout | null = null;
+    if (apt.staffId && apt.staffName) {
+      const serviceCommRate = resolveSalonCommissionRate({
+        service,
+        staff: stylistStaff,
+        defaultCommissionPercent: bizCfg?.categorySettings?.defaultCommissionPercent,
+      });
+      const svcAccrual = accrueStylistServiceCommission({
+        payouts: nextPayouts,
+        accountId: globalState.account.id,
+        businessId: globalState.currentBusinessId,
+        branchId: globalState.currentBranchId,
+        staffId: apt.staffId,
+        staffName: apt.staffName,
+        serviceRevenueDzd: apt.price,
+        commissionRate: serviceCommRate,
+        dateIso: visitDateIso,
+        generateId: () => generateClientUuid(),
+      });
+      nextPayouts = svcAccrual.nextPayouts;
+      touchedPayout = svcAccrual.touchedPayout;
+
+      if (retailTotalDzd > 0) {
+        const retailCommRate = resolveSalonRetailCommissionRate({
+          staff: stylistStaff,
+          defaultRetailCommissionPercent: bizCfg?.categorySettings?.defaultRetailCommissionPercent,
+        });
+        const retAccrual = accrueStylistRetailCommission({
+          payouts: nextPayouts,
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          staffId: apt.staffId,
+          staffName: apt.staffName,
+          retailRevenueDzd: retailTotalDzd,
+          retailCommissionRate: retailCommRate,
+          dateIso: visitDateIso,
+          generateId: () => generateClientUuid(),
+        });
+        nextPayouts = retAccrual.nextPayouts;
+        touchedPayout = retAccrual.touchedPayout || touchedPayout;
+      }
+    }
+
+    // 6. Sync linked chair station if appointment is active on the Chair Board
+    const touchedStations: SalonChairStation[] = [];
+    const nextChairStations = (globalState.salonChairStations || []).map((st) => {
+      if (st.currentAppointmentId !== apt.id) return st;
+      const updatedSt: SalonChairStation = {
+        ...st,
+        stage: 'paid',
+        currentSaleId: saleId,
+      };
+      touchedStations.push(updatedSt);
+      return updatedSt;
+    });
+
+    const updatedApt: Appointment = {
+      ...apt,
+      status: 'Completed',
+      isPaid: true,
+      paymentMethod: normSaleMethod === 'MemberBalance' ? undefined : normSaleMethod,
+      saleId,
+      consumablesDeducted: apt.consumablesDeducted || depletionPlan.lines.length > 0,
+      depositStatus: settlement.depositAppliedCentimes > 0 ? 'applied' : apt.depositStatus,
+      packageId: prepaidPackage ? prepaidPackage.id : apt.packageId,
+      giftCardCode: giftCard ? giftCard.code : apt.giftCardCode,
+      loyaltyPointsUsed: requestedLoyalty || apt.loyaltyPointsUsed,
+      loyaltyPointsEarned: skipLegacySalonLoyalty
+        ? apt.loyaltyPointsEarned
+        : settlement.loyaltyPointsEarned || apt.loyaltyPointsEarned,
+      retailProductsTotal: retailTotalDzd,
+      tipAmount: tipAmountDzd > 0 ? tipAmountDzd : apt.tipAmount,
+      allergyOverrideConfirmed: options?.allergyOverrideConfirmed ?? apt.allergyOverrideConfirmed,
+    };
 
     globalState = {
       ...globalState,
       appointments: (globalState.appointments || []).map((a) =>
-        a.id === appointmentId
-          ? {
-              ...a,
-              status: 'Completed' as AppointmentStatus,
-              isPaid: true,
-              paymentMethod: paymentMethod === 'MemberBalance' ? undefined : paymentMethod,
-              consumablesDeducted: a.consumablesDeducted || depletionPlan.lines.length > 0,
-              depositStatus:
-                settlement.depositAppliedCentimes > 0 ? 'applied' : a.depositStatus,
-              packageId: prepaidPackage ? prepaidPackage.id : a.packageId,
-              giftCardCode: giftCard ? giftCard.code : a.giftCardCode,
-              loyaltyPointsUsed: requestedLoyalty || a.loyaltyPointsUsed,
-              loyaltyPointsEarned: skipLegacySalonLoyalty
-                ? a.loyaltyPointsEarned
-                : settlement.loyaltyPointsEarned || a.loyaltyPointsEarned,
-              retailProductsTotal: options?.retailTotalDzd ?? a.retailProductsTotal,
-              tipAmount: options?.tipAmountDzd ?? a.tipAmount,
-              allergyOverrideConfirmed: options?.allergyOverrideConfirmed ?? a.allergyOverrideConfirmed,
-            }
-          : a
+        a.id === appointmentId ? updatedApt : a
       ),
       sales: [sale, ...globalState.sales],
       products: nextProducts,
@@ -18132,14 +19723,54 @@ function createAtriumActions() {
       salonPrepaidPackages: nextPackages,
       salonGiftCards: nextGiftCards,
       salonLoyaltyLedger: [...newLoyaltyEntries, ...(globalState.salonLoyaltyLedger || [])],
+      stylistPayouts: nextPayouts,
+      salonChairStations: nextChairStations,
     };
     notify();
 
     if (isSupabaseConfigured()) {
+      appointmentService.upsertAppointment(updatedApt).catch(() => {});
       appointmentService
-        .checkoutAppointment(appointmentId, paymentMethod, getActiveDeviceId())
+        .createSalonSale(sale, {
+          appointmentId: apt.id,
+          sourceType: 'appointment',
+          stylistId: apt.staffId,
+          stylistName: apt.staffName,
+          timbreFiscalDzd,
+          lineItemTypes,
+        })
         .catch(() => {});
-      if ((prepaidPackage && settlement.packageCoveredCentimes > 0) || (giftCard && settlement.giftCardAppliedCentimes > 0)) {
+      if (modifiedProducts.length > 0) {
+        runWithConcurrency(
+          modifiedProducts.map((p) => () => posService.upsertProduct(p)),
+          4
+        ).catch(() => {});
+      }
+      if (updatedClientRecord) {
+        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (touchedPayout) {
+        appointmentService
+          .upsertStylistPayout(touchedPayout, {
+            accountId: globalState.account.id,
+            businessId: globalState.currentBusinessId,
+            branchId: globalState.currentBranchId,
+          })
+          .catch(() => {});
+      }
+      for (const st of touchedStations) {
+        appointmentService
+          .upsertChairStation(st, {
+            accountId: globalState.account.id,
+            businessId: globalState.currentBusinessId,
+            branchId: globalState.currentBranchId,
+          })
+          .catch(() => {});
+      }
+      if (
+        (prepaidPackage && settlement.packageCoveredCentimes > 0) ||
+        (giftCard && settlement.giftCardAppliedCentimes > 0)
+      ) {
         appointmentService
           .redeemPackageOrGiftCard({
             packageId: prepaidPackage?.id,
@@ -18155,6 +19786,35 @@ function createAtriumActions() {
       };
       for (const entry of newLoyaltyEntries) {
         appointmentService.upsertLoyaltyEntry(entry, ctx).catch(() => {});
+      }
+    }
+
+    if (saleAmountDzd > 0 && normSaleMethod !== 'MemberBalance') {
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: options?.partyId || client?.crmPartyId,
+        partyName: apt.clientName,
+        method: normalizeSalonUnifiedPaymentMethod(paymentMethod),
+        direction: 'inflow',
+        amountDzd: saleAmountDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: sale.notes,
+        idempotencyKey: `salon_apt_${apt.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+    if (saleAmountDzd > 0) {
+      try {
+        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
+        postScfDraftOrQueueFailure(scfDraft, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Keep operational checkout resilient
       }
     }
 
@@ -18197,6 +19857,8 @@ function createAtriumActions() {
       'salonPrepaidPackages',
       'salonGiftCards',
       'salonLoyaltyLedger',
+      'stylistPayouts',
+      'salonChairStations',
     ]);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -18211,15 +19873,22 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          appointmentService.updateStatus(appointmentId, apt.status, apt.version).catch(() => {});
-          syncCoordinator.softDeleteRow('pos_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+          appointmentService.upsertAppointment(apt).catch(() => {});
+          syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+          if (modifiedProducts.length > 0) {
+            const prevProds = before.products.filter((p) => modifiedProducts.some((mp) => mp.id === p.id));
+            runWithConcurrency(prevProds.map((p) => () => posService.upsertProduct(p)), 4).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          appointmentService.updateStatus(appointmentId, 'Completed', apt.version).catch(() => {});
-          syncCoordinator.restoreRow('pos_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+          appointmentService.upsertAppointment(updatedApt).catch(() => {});
+          syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+          if (modifiedProducts.length > 0) {
+            runWithConcurrency(modifiedProducts.map((p) => () => posService.upsertProduct(p)), 4).catch(() => {});
+          }
         }
       },
     });
@@ -18279,22 +19948,60 @@ function createAtriumActions() {
     const before = captureStoreSlices(['appointments']);
     const idSet = new Set(ids);
     const prevList = (globalState.appointments || []).filter((a) => idSet.has(a.id));
-    const prevVersionMap = new Map(
-      (globalState.appointments || []).map((a) => [a.id, a.version])
-    );
+    const cancelAt = new Date().toISOString();
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+
+    const updatedMap = new Map<string, Appointment>();
+    const nextAppointments = (globalState.appointments || []).map((a) => {
+      if (!idSet.has(a.id)) return a;
+      let depositPatch: Partial<Appointment> = {};
+      if (
+        (status === 'Cancelled' || status === 'NoShow') &&
+        a.depositStatus === 'held' &&
+        Number(a.depositCentimes || 0) > 0
+      ) {
+        const configuredCutoff = a.cancellationCutoffHours ?? bizCfg?.categorySettings?.cancellationWindowHours ?? 24;
+        const decision = evaluateDepositCancellationPolicy({
+          appointment: { ...a, cancellationCutoffHours: configuredCutoff },
+          cancelledAtIso: cancelAt,
+          newStatus: status,
+        });
+        depositPatch = {
+          depositStatus: decision.depositStatus,
+          refundedDepositCentimes: decision.refundedDepositCentimes,
+        };
+      }
+      const nextApt = { ...a, status, ...depositPatch };
+      updatedMap.set(a.id, nextApt);
+      return nextApt;
+    });
+
     globalState = {
       ...globalState,
-      appointments: (globalState.appointments || []).map((a) =>
-        idSet.has(a.id) ? { ...a, status } : a
-      ),
+      appointments: nextAppointments,
     };
     notify();
+
     if (isSupabaseConfigured()) {
       runWithConcurrency(
-        ids.map((id) => () => appointmentService.updateStatus(id, status, prevVersionMap.get(id))),
+        prevList.map((prevApt) => () => {
+          if ((status === 'Cancelled' || status === 'NoShow') && prevApt.depositStatus === 'held') {
+            return appointmentService.cancelWithDeposit(prevApt.id, cancelAt, status).catch(() =>
+              appointmentService.updateStatus(prevApt.id, status, prevApt.version)
+            );
+          }
+          return appointmentService.updateStatus(prevApt.id, status, prevApt.version);
+        }),
         4
       ).catch(() => {});
     }
+
+    if (status === 'Cancelled' || status === 'NoShow') {
+      for (const prevApt of prevList) {
+        reverseRewardEventsForSource('salon_appointment', prevApt.id, `Appointment ${status}`);
+      }
+    }
+
     const after = captureStoreSlices(['appointments']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -18310,7 +20017,7 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           runWithConcurrency(
-            prevList.map((a) => () => appointmentService.updateStatus(a.id, a.status, a.version)),
+            prevList.map((a) => () => appointmentService.upsertAppointment(a)),
             4
           ).catch(() => {});
         }
@@ -18319,7 +20026,7 @@ function createAtriumActions() {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
           runWithConcurrency(
-            ids.map((id) => () => appointmentService.updateStatus(id, status, prevVersionMap.get(id))),
+            Array.from(updatedMap.values()).map((a) => () => appointmentService.upsertAppointment(a)),
             4
           ).catch(() => {});
         }
@@ -18454,17 +20161,39 @@ function createAtriumActions() {
     });
   };
 
-  const updateStylistPayoutStatus = (id: string, status: 'Pending' | 'Approved' | 'Paid', paymentMethod?: string) => {
+  const updateStylistPayoutStatus = (
+    id: string,
+    status: 'Pending' | 'Approved' | 'Paid' | 'Voided',
+    paymentMethod?: string
+  ) => {
     const prev = (globalState.stylistPayouts || []).find((p) => p.id === id);
     if (!prev) return;
     const before = captureStoreSlices(['stylistPayouts']);
+    const todayIso = new Date().toISOString().split('T')[0];
+
+    let paymentId = prev.paymentId;
+    if (status === 'Paid' && prev.status !== 'Paid' && !prev.paymentId && Number(prev.totalPayout || 0) > 0) {
+      const pay = recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyName: prev.staffName,
+        method: normalizeSalonUnifiedPaymentMethod(paymentMethod || prev.paymentMethod || 'Cash'),
+        direction: 'outflow',
+        amountDzd: Number(prev.totalPayout || 0),
+        paymentDate: todayIso,
+        notes: `Commission styliste · ${prev.staffName} (${prev.periodStart}..${prev.periodEnd})`,
+        idempotencyKey: `salon_payout_${id}`,
+        skipRewardEvent: true,
+      });
+      if (pay) paymentId = pay.id;
+    }
+
     const updatedPayouts = (globalState.stylistPayouts || []).map((p) =>
       p.id === id
         ? {
             ...p,
             status,
             ...(paymentMethod ? { paymentMethod } : {}),
-            ...(status === 'Paid' ? { paidAt: new Date().toISOString().split('T')[0] } : {}),
+            ...(status === 'Paid' ? { paidAt: todayIso, paymentId } : {}),
           }
         : p
     );
@@ -18493,7 +20222,7 @@ function createAtriumActions() {
         `عمولة المصمم: ${prev.staffName} ← ${status}`
       ),
       entityLabel: prev.staffName,
-      toastType: 'success',
+      toastType: status === 'Voided' ? 'warning' : 'success',
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
@@ -18512,6 +20241,282 @@ function createAtriumActions() {
             businessId: globalState.currentBusinessId,
             branchId: globalState.currentBranchId,
           }).catch(() => {});
+        }
+      },
+    });
+  };
+
+  const updateStylistPayout = (
+    id: string,
+    updates: {
+      commissionRate?: number;
+      retailCommissionRate?: number;
+      manualAdjustmentDzd?: number;
+      notes?: string;
+    }
+  ) => {
+    const prev = (globalState.stylistPayouts || []).find((p) => p.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['stylistPayouts']);
+    const nextRecord = recomputeStylistPayoutTotal(prev, updates);
+    globalState = {
+      ...globalState,
+      stylistPayouts: (globalState.stylistPayouts || []).map((p) => (p.id === id ? nextRecord : p)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertStylistPayout(nextRecord, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['stylistPayouts']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'edit',
+      summary: ul(
+        `Adjusted payout: ${prev.staffName}`,
+        `Commission ajustée : ${prev.staffName}`,
+        `تعديل عمولة: ${prev.staffName}`
+      ),
+      entityLabel: prev.staffName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertStylistPayout(prev, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertStylistPayout(nextRecord, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const voidStylistPayout = (id: string, reason?: string) => {
+    const prev = (globalState.stylistPayouts || []).find((p) => p.id === id);
+    if (!prev || prev.status === 'Voided') return;
+    const before = captureStoreSlices(['stylistPayouts']);
+    const nextNotes = reason?.trim()
+      ? [prev.notes, `Voided: ${reason.trim()}`].filter(Boolean).join(' · ')
+      : prev.notes;
+    const updated: StylistPayout = { ...prev, status: 'Voided', notes: nextNotes };
+    globalState = {
+      ...globalState,
+      stylistPayouts: (globalState.stylistPayouts || []).map((p) => (p.id === id ? updated : p)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertStylistPayout(updated, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['stylistPayouts']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'status',
+      summary: ul(
+        `Voided payout: ${prev.staffName}`,
+        `Commission annulée : ${prev.staffName}`,
+        `إلغاء عمولة: ${prev.staffName}`
+      ),
+      entityLabel: prev.staffName,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertStylistPayout(prev, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertStylistPayout(updated, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const addSalonWorkstation = (input: { name: string; zone?: string; isActive?: boolean }): SalonWorkstation => {
+    const before = captureStoreSlices(['salonWorkstations']);
+    const ws: SalonWorkstation = {
+      id: generateClientUuid(),
+      name: input.name.trim() || 'Poste Coiffure',
+      zone: input.zone?.trim() || 'Coiffure',
+      isActive: input.isActive !== false,
+    };
+    globalState = {
+      ...globalState,
+      salonWorkstations: [...(globalState.salonWorkstations || []), ws],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertWorkstation(ws, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonWorkstations']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'create',
+      summary: ul(`Added station: ${ws.name}`, `Poste ajouté : ${ws.name}`, `إضافة محطة: ${ws.name}`),
+      entityLabel: ws.name,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService.deleteWorkstation(ws.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_workstations', ws.id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertWorkstation(ws, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+        }
+      },
+    });
+    return ws;
+  };
+
+  const updateSalonWorkstation = (id: string, updates: Partial<SalonWorkstation>) => {
+    const prev = (globalState.salonWorkstations || []).find((w) => w.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonWorkstations']);
+    const updated: SalonWorkstation = { ...prev, ...updates };
+    globalState = {
+      ...globalState,
+      salonWorkstations: (globalState.salonWorkstations || []).map((w) => (w.id === id ? updated : w)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertWorkstation(updated, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonWorkstations']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'edit',
+      summary: ul(`Updated station: ${updated.name}`, `Poste mis à jour : ${updated.name}`, `تحديث محطة: ${updated.name}`),
+      entityLabel: updated.name,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertWorkstation(prev, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertWorkstation(updated, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const deleteSalonWorkstation = (id: string) => {
+    const prev = (globalState.salonWorkstations || []).find((w) => w.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonWorkstations', 'salonChairStations']);
+    globalState = {
+      ...globalState,
+      salonWorkstations: (globalState.salonWorkstations || []).filter((w) => w.id !== id),
+      salonChairStations: (globalState.salonChairStations || []).filter((st) => st.workstationId !== id),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService.deleteWorkstation(id, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['salonWorkstations', 'salonChairStations']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'delete',
+      summary: ul(`Removed station: ${prev.name}`, `Poste supprimé : ${prev.name}`, `حذف محطة: ${prev.name}`),
+      entityLabel: prev.name,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_workstations', id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertWorkstation(prev, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService.deleteWorkstation(id, globalState.currentUser?.id).catch(() => {});
         }
       },
     });
@@ -18640,10 +20645,25 @@ function createAtriumActions() {
     totalSessions: number;
     priceDzd: number;
     expiresAt?: string;
+    paymentMethod?: string;
+    applyTimbreFiscal?: boolean;
   }): SalonPrepaidPackage => {
+    const before = captureStoreSlices(['salonPrepaidPackages', 'sales', 'members']);
     const total = Math.max(1, Math.round(Number(input.totalSessions || 1)));
+    const priceDzd = Math.max(0, Number(input.priceDzd || 0));
+    const normSaleMethod = normalizeSalonSalePaymentMethod(input.paymentMethod || 'Cash');
+    const timbreFiscalDzd =
+      input.applyTimbreFiscal && normSaleMethod === 'Cash' && priceDzd > 0
+        ? calculateArt317Timbre(priceDzd)
+        : 0;
+    const totalBilledDzd = priceDzd + timbreFiscalDzd;
+    const nowIso = new Date().toISOString();
+    const pkgId = generateClientUuid();
+    const saleId = totalBilledDzd > 0 ? generateClientUuid() : undefined;
+    const client = (globalState.members || []).find((m) => m.id === input.clientId);
+
     const pkg: SalonPrepaidPackage = {
-      id: `pkg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: pkgId,
       accountId: globalState.account.id,
       businessId: globalState.currentBusinessId,
       branchId: globalState.currentBranchId,
@@ -18654,14 +20674,70 @@ function createAtriumActions() {
       categoryFilter: input.categoryFilter,
       totalSessions: total,
       remainingSessions: total,
-      priceCentimes: dzdToCentimes(input.priceDzd),
+      priceCentimes: dzdToCentimes(priceDzd),
       expiresAt: input.expiresAt,
+      paymentMethod: normSaleMethod,
+      saleId,
       status: 'active',
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
+
+    const sale: Sale | null =
+      saleId
+        ? {
+            ...getTraceContext(),
+            id: saleId,
+            tenantId: globalState.account.id,
+            facilityId: globalState.currentBranchId,
+            memberId: input.clientId,
+            memberName: input.clientName,
+            customerPhone: client?.phoneNumber,
+            subtotal: priceDzd,
+            taxAmount: timbreFiscalDzd > 0 ? timbreFiscalDzd : undefined,
+            totalAmount: totalBilledDzd,
+            paymentMethod: normSaleMethod,
+            cashierName: globalState.currentUser?.fullName || 'Reception Desk',
+            source: 'salon_package',
+            items: [
+              {
+                productId: pkgId,
+                productName: `${pkg.packageName} (${total} séances)`,
+                quantity: 1,
+                unitPrice: priceDzd,
+                totalPrice: totalBilledDzd,
+              },
+            ],
+            notes: `Forfait Prépayé Salon : ${pkg.packageName} · ${input.clientName}`,
+            status: 'Completed',
+            createdAt: nowIso,
+          }
+        : null;
+
+    let updatedClientRecord: Member | null = null;
+    const nextMembers =
+      client && totalBilledDzd > 0
+        ? (globalState.members || []).map((m) => {
+            if (m.id !== client.id) return m;
+            const prevSeg = m.segmentData || {};
+            const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalBilledDzd;
+            updatedClientRecord = normalizeSalonMemberRecord({
+              ...m,
+              segmentData: {
+                ...prevSeg,
+                lifetimeSpent: nextSpent,
+                isVip: prevSeg.isVip || nextSpent >= 50000,
+              },
+              updatedAt: nowIso,
+            });
+            return updatedClientRecord;
+          })
+        : globalState.members;
+
     globalState = {
       ...globalState,
       salonPrepaidPackages: [pkg, ...(globalState.salonPrepaidPackages || [])],
+      sales: sale ? [sale, ...globalState.sales] : globalState.sales,
+      members: nextMembers,
     };
     notify();
 
@@ -18673,8 +20749,199 @@ function createAtriumActions() {
           branchId: globalState.currentBranchId,
         })
         .catch(() => {});
+      if (sale) {
+        appointmentService
+          .createSalonSale(sale, {
+            sourceType: 'package',
+            timbreFiscalDzd,
+            lineItemTypes: ['package'],
+          })
+          .catch(() => {});
+      }
+      if (updatedClientRecord) {
+        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
+      }
     }
+
+    if (sale && totalBilledDzd > 0 && normSaleMethod !== 'MemberBalance') {
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: client?.crmPartyId,
+        partyName: input.clientName,
+        method: normalizeSalonUnifiedPaymentMethod(input.paymentMethod || 'Cash'),
+        direction: 'inflow',
+        amountDzd: totalBilledDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: sale.notes,
+        idempotencyKey: `salon_pkg_${pkgId}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+      try {
+        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
+        postScfDraftOrQueueFailure(scfDraft, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Resilient operational flow
+      }
+    }
+
+    const after = captureStoreSlices(['salonPrepaidPackages', 'sales', 'members']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'create',
+      summary: ul(
+        `Created package: ${pkg.packageName} (${formatMoney(totalBilledDzd)})`,
+        `Forfait créé : ${pkg.packageName} (${formatMoney(totalBilledDzd)})`,
+        `تم إنشاء باقة: ${pkg.packageName}`
+      ),
+      entityLabel: pkg.packageName,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService.deletePrepaidPackage(pkg.id, globalState.currentUser?.id).catch(() => {});
+          if (sale) syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_prepaid_packages', pkg.id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertPrepaidPackage(pkg, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+          if (sale) syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+
     return pkg;
+  };
+
+  const updateSalonPrepaidPackage = (
+    id: string,
+    updates: Partial<
+      Pick<
+        SalonPrepaidPackage,
+        'packageName' | 'remainingSessions' | 'totalSessions' | 'expiresAt' | 'status' | 'categoryFilter'
+      >
+    >
+  ) => {
+    const prev = (globalState.salonPrepaidPackages || []).find((p) => p.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonPrepaidPackages']);
+    const nextTotal = updates.totalSessions !== undefined ? Math.max(1, updates.totalSessions) : prev.totalSessions;
+    const nextRem =
+      updates.remainingSessions !== undefined
+        ? Math.max(0, Math.min(nextTotal, updates.remainingSessions))
+        : Math.min(nextTotal, prev.remainingSessions);
+    const updated: SalonPrepaidPackage = {
+      ...prev,
+      ...updates,
+      totalSessions: nextTotal,
+      remainingSessions: nextRem,
+      status: updates.status ?? (nextRem === 0 ? 'exhausted' : prev.status === 'exhausted' && nextRem > 0 ? 'active' : prev.status),
+    };
+    globalState = {
+      ...globalState,
+      salonPrepaidPackages: (globalState.salonPrepaidPackages || []).map((p) => (p.id === id ? updated : p)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertPrepaidPackage(updated, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonPrepaidPackages']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'edit',
+      summary: ul(`Updated package: ${updated.packageName}`, `Forfait modifié : ${updated.packageName}`, `تحديث باقة: ${updated.packageName}`),
+      entityLabel: updated.packageName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertPrepaidPackage(prev, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertPrepaidPackage(updated, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const deleteSalonPrepaidPackage = (id: string) => {
+    const prev = (globalState.salonPrepaidPackages || []).find((p) => p.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonPrepaidPackages']);
+    globalState = {
+      ...globalState,
+      salonPrepaidPackages: (globalState.salonPrepaidPackages || []).filter((p) => p.id !== id),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService.deletePrepaidPackage(id, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['salonPrepaidPackages']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'delete',
+      summary: ul(`Deleted package: ${prev.packageName}`, `Forfait supprimé : ${prev.packageName}`, `حذف باقة: ${prev.packageName}`),
+      entityLabel: prev.packageName,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_prepaid_packages', id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertPrepaidPackage(prev, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService.deletePrepaidPackage(id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
   };
 
   const createSalonGiftCard = (input: {
@@ -18682,15 +20949,33 @@ function createAtriumActions() {
     recipientName: string;
     recipientPhone?: string;
     purchaserName?: string;
+    clientId?: string;
     amountDzd: number;
     expiresAt?: string;
+    paymentMethod?: string;
+    applyTimbreFiscal?: boolean;
   }): SalonGiftCard => {
-    const cents = Math.max(0, dzdToCentimes(input.amountDzd));
+    const before = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
+    const amountDzd = Math.max(0, Number(input.amountDzd || 0));
+    const cents = dzdToCentimes(amountDzd);
     const generatedCode =
       (input.code || '').trim().toUpperCase() ||
       `GC-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${String(Date.now()).slice(-4)}`;
+    const normSaleMethod = normalizeSalonSalePaymentMethod(input.paymentMethod || 'Cash');
+    const timbreFiscalDzd =
+      input.applyTimbreFiscal && normSaleMethod === 'Cash' && amountDzd > 0
+        ? calculateArt317Timbre(amountDzd)
+        : 0;
+    const totalBilledDzd = amountDzd + timbreFiscalDzd;
+    const nowIso = new Date().toISOString();
+    const gcId = generateClientUuid();
+    const saleId = totalBilledDzd > 0 ? generateClientUuid() : undefined;
+    const client = input.clientId
+      ? (globalState.members || []).find((m) => m.id === input.clientId)
+      : undefined;
+
     const gc: SalonGiftCard = {
-      id: `gc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: gcId,
       accountId: globalState.account.id,
       businessId: globalState.currentBusinessId,
       branchId: globalState.currentBranchId,
@@ -18701,12 +20986,68 @@ function createAtriumActions() {
       initialCentimes: cents,
       remainingCentimes: cents,
       expiresAt: input.expiresAt,
+      paymentMethod: normSaleMethod,
+      saleId,
       status: 'active',
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
+
+    const sale: Sale | null =
+      saleId
+        ? {
+            ...getTraceContext(),
+            id: saleId,
+            tenantId: globalState.account.id,
+            facilityId: globalState.currentBranchId,
+            memberId: client?.id,
+            memberName: input.purchaserName?.trim() || input.recipientName.trim(),
+            customerPhone: input.recipientPhone?.trim() || client?.phoneNumber,
+            subtotal: amountDzd,
+            taxAmount: timbreFiscalDzd > 0 ? timbreFiscalDzd : undefined,
+            totalAmount: totalBilledDzd,
+            paymentMethod: normSaleMethod,
+            cashierName: globalState.currentUser?.fullName || 'Reception Desk',
+            source: 'salon_gift_card',
+            items: [
+              {
+                productId: gcId,
+                productName: `Carte Cadeau ${generatedCode} (${gc.recipientName})`,
+                quantity: 1,
+                unitPrice: amountDzd,
+                totalPrice: totalBilledDzd,
+              },
+            ],
+            notes: `Carte Cadeau Salon : ${generatedCode} · Pour ${gc.recipientName}`,
+            status: 'Completed',
+            createdAt: nowIso,
+          }
+        : null;
+
+    let updatedClientRecord: Member | null = null;
+    const nextMembers =
+      client && totalBilledDzd > 0
+        ? (globalState.members || []).map((m) => {
+            if (m.id !== client.id) return m;
+            const prevSeg = m.segmentData || {};
+            const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalBilledDzd;
+            updatedClientRecord = normalizeSalonMemberRecord({
+              ...m,
+              segmentData: {
+                ...prevSeg,
+                lifetimeSpent: nextSpent,
+                isVip: prevSeg.isVip || nextSpent >= 50000,
+              },
+              updatedAt: nowIso,
+            });
+            return updatedClientRecord;
+          })
+        : globalState.members;
+
     globalState = {
       ...globalState,
       salonGiftCards: [gc, ...(globalState.salonGiftCards || [])],
+      sales: sale ? [sale, ...globalState.sales] : globalState.sales,
+      members: nextMembers,
     };
     notify();
 
@@ -18718,13 +21059,198 @@ function createAtriumActions() {
           branchId: globalState.currentBranchId,
         })
         .catch(() => {});
+      if (sale) {
+        appointmentService
+          .createSalonSale(sale, {
+            sourceType: 'gift_card',
+            timbreFiscalDzd,
+            lineItemTypes: ['gift_card'],
+          })
+          .catch(() => {});
+      }
+      if (updatedClientRecord) {
+        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
+      }
     }
+
+    if (sale && totalBilledDzd > 0 && normSaleMethod !== 'MemberBalance') {
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: client?.crmPartyId,
+        partyName: input.purchaserName?.trim() || gc.recipientName,
+        method: normalizeSalonUnifiedPaymentMethod(input.paymentMethod || 'Cash'),
+        direction: 'inflow',
+        amountDzd: totalBilledDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: sale.notes,
+        idempotencyKey: `salon_gc_${gcId}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+      try {
+        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
+        postScfDraftOrQueueFailure(scfDraft, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Resilient
+      }
+    }
+
+    const after = captureStoreSlices(['salonGiftCards', 'sales', 'members']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'create',
+      summary: ul(
+        `Issued gift card: ${gc.code} (${formatMoney(totalBilledDzd)})`,
+        `Carte cadeau émise : ${gc.code} (${formatMoney(totalBilledDzd)})`,
+        `إصدار بطاقة هدية: ${gc.code}`
+      ),
+      entityLabel: gc.code,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService.deleteGiftCard(gc.id, globalState.currentUser?.id).catch(() => {});
+          if (sale) syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_gift_cards', gc.id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertGiftCard(gc, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+          if (sale) syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+
     return gc;
+  };
+
+  const updateSalonGiftCard = (
+    id: string,
+    updates: Partial<Pick<SalonGiftCard, 'recipientName' | 'recipientPhone' | 'purchaserName' | 'expiresAt' | 'remainingCentimes' | 'status'>>
+  ) => {
+    const prev = (globalState.salonGiftCards || []).find((g) => g.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonGiftCards']);
+    const nextRemaining =
+      updates.remainingCentimes !== undefined
+        ? Math.max(0, Math.min(prev.initialCentimes, updates.remainingCentimes))
+        : prev.remainingCentimes;
+    const updated: SalonGiftCard = {
+      ...prev,
+      ...updates,
+      remainingCentimes: nextRemaining,
+      status: updates.status ?? (nextRemaining === 0 ? 'redeemed' : prev.status),
+    };
+    globalState = {
+      ...globalState,
+      salonGiftCards: (globalState.salonGiftCards || []).map((g) => (g.id === id ? updated : g)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertGiftCard(updated, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonGiftCards']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'edit',
+      summary: ul(`Updated gift card: ${updated.code}`, `Carte cadeau modifiée : ${updated.code}`, `تحديث بطاقة هدية: ${updated.code}`),
+      entityLabel: updated.code,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertGiftCard(prev, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertGiftCard(updated, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const deleteSalonGiftCard = (id: string) => {
+    const prev = (globalState.salonGiftCards || []).find((g) => g.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonGiftCards']);
+    globalState = {
+      ...globalState,
+      salonGiftCards: (globalState.salonGiftCards || []).filter((g) => g.id !== id),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService.deleteGiftCard(id, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['salonGiftCards']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'delete',
+      summary: ul(`Deleted gift card: ${prev.code}`, `Carte cadeau supprimée : ${prev.code}`, `حذف بطاقة هدية: ${prev.code}`),
+      entityLabel: prev.code,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_gift_cards', id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertGiftCard(prev, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService.deleteGiftCard(id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
   };
 
   const voidSalonGiftCard = (id: string) => {
     const existing = (globalState.salonGiftCards || []).find((g) => g.id === id);
     if (!existing) return;
+    const before = captureStoreSlices(['salonGiftCards']);
     const updated: SalonGiftCard = { ...existing, status: 'void' };
     globalState = {
       ...globalState,
@@ -18740,6 +21266,38 @@ function createAtriumActions() {
         })
         .catch(() => {});
     }
+    const after = captureStoreSlices(['salonGiftCards']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'status',
+      summary: ul(`Voided gift card: ${existing.code}`, `Carte cadeau annulée : ${existing.code}`, `إبطال بطاقة هدية: ${existing.code}`),
+      entityLabel: existing.code,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertGiftCard(existing, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertGiftCard(updated, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
   };
 
   const saveSalonConsentForm = (input: {
@@ -18829,7 +21387,7 @@ function createAtriumActions() {
     }
 
     const session: SalonHammamSession = {
-      id: `ham_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateClientUuid(),
       accountId: globalState.account.id,
       businessId: globalState.currentBusinessId,
       branchId: globalState.currentBranchId,
@@ -18848,6 +21406,7 @@ function createAtriumActions() {
       addons: input.addons || [],
       priceCentimes: dzdToCentimes(input.priceDzd),
       status: 'Booked',
+      isPaid: false,
       notes: input.notes?.trim(),
       createdAt: new Date().toISOString(),
     };
@@ -18889,6 +21448,500 @@ function createAtriumActions() {
         })
         .catch(() => {});
     }
+  };
+
+  const updateHammamSession = (
+    id: string,
+    updates: Partial<
+      Pick<
+        SalonHammamSession,
+        | 'cabinName'
+        | 'genderBlock'
+        | 'clientId'
+        | 'clientName'
+        | 'clientPhone'
+        | 'attendantId'
+        | 'attendantName'
+        | 'date'
+        | 'startTime'
+        | 'endTime'
+        | 'capacity'
+        | 'bookedCount'
+        | 'addons'
+        | 'priceCentimes'
+        | 'status'
+        | 'notes'
+      >
+    >
+  ) => {
+    const prev = (globalState.salonHammamSessions || []).find((s) => s.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonHammamSessions']);
+    const updated: SalonHammamSession = { ...prev, ...updates };
+    globalState = {
+      ...globalState,
+      salonHammamSessions: (globalState.salonHammamSessions || []).map((s) => (s.id === id ? updated : s)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertHammamSession(updated, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['salonHammamSessions']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'edit',
+      summary: ul(`Updated Hammam session: ${updated.clientName}`, `Séance Hammam modifiée : ${updated.clientName}`, `تحديث جلسة حمام: ${updated.clientName}`),
+      entityLabel: updated.clientName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertHammamSession(prev, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertHammamSession(updated, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+        }
+      },
+    });
+  };
+
+  const deleteHammamSession = (id: string) => {
+    const prev = (globalState.salonHammamSessions || []).find((s) => s.id === id);
+    if (!prev) return;
+    const before = captureStoreSlices(['salonHammamSessions']);
+    globalState = {
+      ...globalState,
+      salonHammamSessions: (globalState.salonHammamSessions || []).filter((s) => s.id !== id),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      appointmentService.deleteHammamSession(id, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['salonHammamSessions']);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'delete',
+      summary: ul(`Deleted Hammam session: ${prev.clientName}`, `Séance Hammam supprimée : ${prev.clientName}`, `حذف جلسة حمام: ${prev.clientName}`),
+      entityLabel: prev.clientName,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('salon_hammam_sessions', id, globalState.currentUser?.id)
+            .then(() =>
+              appointmentService.upsertHammamSession(prev, {
+                accountId: globalState.account.id,
+                businessId: globalState.currentBusinessId,
+                branchId: globalState.currentBranchId,
+              })
+            )
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService.deleteHammamSession(id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+  };
+
+  const checkoutHammamSession = (
+    sessionId: string,
+    paymentMethod: string = 'Cash',
+    options?: {
+      retailItems?: Array<{ productId: string; quantity: number }>;
+      tipAmountDzd?: number;
+      discountDzd?: number;
+      partyId?: string;
+      applyTimbreFiscal?: boolean;
+    }
+  ): Sale => {
+    const session = (globalState.salonHammamSessions || []).find((s) => s.id === sessionId);
+    if (!session) throw new Error('HAMMAM_SESSION_NOT_FOUND');
+    if (session.isPaid && session.saleId) {
+      const existingSale = (globalState.sales || []).find((s) => s.id === session.saleId);
+      if (existingSale) return existingSale;
+    }
+
+    const before = captureStoreSlices([
+      'salonHammamSessions',
+      'sales',
+      'products',
+      'stockMovements',
+      'members',
+      'stylistPayouts',
+    ]);
+
+    const nowIso = new Date().toISOString();
+    const visitDateIso = session.date || nowIso.slice(0, 10);
+    const trace = getTraceContext();
+    const bizCfg = selectCurrentBusinessConfigFromState(globalState);
+    const baseServiceDzd = centimesToDzd(session.priceCentimes || 0);
+
+    const retailLines: Array<{
+      product: Product;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }> = [];
+    if (options?.retailItems && options.retailItems.length > 0) {
+      for (const ri of options.retailItems) {
+        const prod = (globalState.products || []).find((p) => p.id === ri.productId);
+        if (!prod) continue;
+        const qty = Math.max(0, Math.min(Number(prod.stockQuantity || 0), Math.round(Number(ri.quantity || 0))));
+        if (qty <= 0) continue;
+        const unitPrice = Number(prod.price?.amount ?? prod.sellPrice ?? 0);
+        retailLines.push({
+          product: prod,
+          quantity: qty,
+          unitPrice,
+          totalPrice: Math.round(unitPrice * qty),
+        });
+      }
+    }
+    const retailTotalDzd = retailLines.reduce((s, r) => s + r.totalPrice, 0);
+    const tipAmountDzd = Math.max(0, Number(options?.tipAmountDzd || 0));
+    const discountDzd = Math.min(
+      baseServiceDzd + retailTotalDzd,
+      Math.max(0, Math.round(Number(options?.discountDzd || 0)))
+    );
+    const netBeforeTimbreDzd = Math.max(0, baseServiceDzd + retailTotalDzd - discountDzd + tipAmountDzd);
+    const normSaleMethod = normalizeSalonSalePaymentMethod(paymentMethod);
+    const timbreFiscalDzd =
+      options?.applyTimbreFiscal && normSaleMethod === 'Cash' && netBeforeTimbreDzd > 0
+        ? calculateArt317Timbre(netBeforeTimbreDzd)
+        : 0;
+    const totalAmountDzd = netBeforeTimbreDzd + timbreFiscalDzd;
+
+    const saleId = generateClientUuid();
+    const sale: Sale = {
+      ...trace,
+      id: saleId,
+      tenantId: globalState.account.id,
+      facilityId: globalState.currentBranchId,
+      memberId: session.clientId,
+      memberName: session.clientName,
+      customerPhone: session.clientPhone,
+      subtotal: baseServiceDzd + retailTotalDzd,
+      discountAmount: discountDzd > 0 ? discountDzd : undefined,
+      taxAmount: timbreFiscalDzd > 0 ? timbreFiscalDzd : undefined,
+      tipAmount: tipAmountDzd > 0 ? tipAmountDzd : undefined,
+      totalAmount: totalAmountDzd,
+      paymentMethod: normSaleMethod,
+      cashierName: globalState.currentUser?.fullName || 'Reception Desk',
+      stylistId: session.attendantId,
+      stylistName: session.attendantName,
+      hammamSessionId: session.id,
+      source: 'salon_hammam',
+      items: [
+        {
+          productId: `hammam_${session.id}`,
+          productName: `${session.cabinName} (${session.bookedCount}p)`,
+          quantity: 1,
+          unitPrice: baseServiceDzd,
+          totalPrice: Math.max(0, baseServiceDzd - discountDzd),
+        },
+        ...retailLines.map((rl) => ({
+          productId: rl.product.id,
+          productName: rl.product.name,
+          quantity: rl.quantity,
+          unitPrice: rl.unitPrice,
+          totalPrice: rl.totalPrice,
+          costPrice: rl.product.costPrice ?? rl.product.cost?.amount,
+        })),
+      ],
+      notes: `Hammam Checkout — ${session.cabinName}${session.attendantName ? ` · Praticienne: ${session.attendantName}` : ''}`,
+      status: 'Completed',
+      createdAt: nowIso,
+    };
+
+    const deductMap = new Map(retailLines.map((rl) => [rl.product.id, rl.quantity]));
+    const modifiedProducts: Product[] = [];
+    const newStockMovements: StockMovement[] = [];
+    const nextProducts =
+      deductMap.size > 0
+        ? (globalState.products || []).map((prod) => {
+            const qty = deductMap.get(prod.id);
+            if (!qty) return prod;
+            const prevStock = Number(prod.stockQuantity || 0);
+            const nextStock = Math.max(0, Number((prevStock - qty).toFixed(4)));
+            const updatedProd = { ...prod, stockQuantity: nextStock };
+            modifiedProducts.push(updatedProd);
+            newStockMovements.push({
+              ...trace,
+              id: `stk_ham_${Date.now()}_${prod.id.slice(-6)}`,
+              tenantId: globalState.account.id,
+              facilityId: globalState.currentBranchId,
+              productId: prod.id,
+              productName: prod.name,
+              type: 'Sale',
+              quantity: -qty,
+              previousStock: prevStock,
+              newStock: nextStock,
+              createdBy: session.attendantName || globalState.currentUser?.fullName || 'Hammam',
+              reason: `Hammam checkout retail (${session.cabinName})`,
+              createdAt: nowIso,
+            });
+            return updatedProd;
+          })
+        : globalState.products;
+
+    const client = session.clientId
+      ? (globalState.members || []).find((m) => m.id === session.clientId)
+      : (globalState.members || []).find(
+          (m) =>
+            (session.clientPhone && m.phoneNumber === session.clientPhone) ||
+            m.fullName.trim().toLowerCase() === session.clientName.trim().toLowerCase()
+        );
+
+    let updatedClientRecord: Member | null = null;
+    const nextMembers = client
+      ? (globalState.members || []).map((m) => {
+          if (m.id !== client.id) return m;
+          const prevSeg = m.segmentData || {};
+          const nextSpent = Number(prevSeg.lifetimeSpent || 0) + totalAmountDzd;
+          updatedClientRecord = normalizeSalonMemberRecord({
+            ...m,
+            lastVisitDate: visitDateIso,
+            segmentData: {
+              ...prevSeg,
+              totalVisits: Number(prevSeg.totalVisits || 0) + 1,
+              lifetimeSpent: nextSpent,
+              lastVisitDate: visitDateIso,
+              isVip: prevSeg.isVip || nextSpent >= 50000,
+            },
+            updatedAt: nowIso,
+          });
+          return updatedClientRecord;
+        })
+      : globalState.members;
+
+    let nextPayouts = globalState.stylistPayouts || [];
+    let touchedPayout: StylistPayout | null = null;
+    if (session.attendantId && session.attendantName) {
+      const attendantStaff = (globalState.staff || []).find((s) => s.id === session.attendantId);
+      const commRate = resolveSalonCommissionRate({
+        staff: attendantStaff,
+        defaultCommissionPercent: bizCfg?.categorySettings?.defaultCommissionPercent,
+      });
+      const svcAccrual = accrueStylistServiceCommission({
+        payouts: nextPayouts,
+        accountId: globalState.account.id,
+        businessId: globalState.currentBusinessId,
+        branchId: globalState.currentBranchId,
+        staffId: session.attendantId,
+        staffName: session.attendantName,
+        serviceRevenueDzd: baseServiceDzd,
+        commissionRate: commRate,
+        dateIso: visitDateIso,
+        generateId: () => generateClientUuid(),
+      });
+      nextPayouts = svcAccrual.nextPayouts;
+      touchedPayout = svcAccrual.touchedPayout;
+
+      if (retailTotalDzd > 0) {
+        const retRate = resolveSalonRetailCommissionRate({
+          staff: attendantStaff,
+          defaultRetailCommissionPercent: bizCfg?.categorySettings?.defaultRetailCommissionPercent,
+        });
+        const retAccrual = accrueStylistRetailCommission({
+          payouts: nextPayouts,
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          staffId: session.attendantId,
+          staffName: session.attendantName,
+          retailRevenueDzd: retailTotalDzd,
+          retailCommissionRate: retRate,
+          dateIso: visitDateIso,
+          generateId: () => generateClientUuid(),
+        });
+        nextPayouts = retAccrual.nextPayouts;
+        touchedPayout = retAccrual.touchedPayout || touchedPayout;
+      }
+    }
+
+    const updatedSession: SalonHammamSession = {
+      ...session,
+      status: 'Completed',
+      isPaid: true,
+      paymentMethod: normSaleMethod,
+      saleId,
+    };
+
+    globalState = {
+      ...globalState,
+      salonHammamSessions: (globalState.salonHammamSessions || []).map((s) =>
+        s.id === sessionId ? updatedSession : s
+      ),
+      sales: [sale, ...globalState.sales],
+      products: nextProducts,
+      stockMovements: [...newStockMovements, ...(globalState.stockMovements || [])],
+      members: nextMembers,
+      stylistPayouts: nextPayouts,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      appointmentService
+        .upsertHammamSession(updatedSession, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+        })
+        .catch(() => {});
+      appointmentService
+        .createSalonSale(sale, {
+          hammamSessionId: session.id,
+          sourceType: 'hammam',
+          stylistId: session.attendantId,
+          stylistName: session.attendantName,
+          timbreFiscalDzd,
+          lineItemTypes: ['hammam', ...retailLines.map(() => 'product' as const)],
+        })
+        .catch(() => {});
+      if (modifiedProducts.length > 0) {
+        runWithConcurrency(modifiedProducts.map((p) => () => posService.upsertProduct(p)), 4).catch(() => {});
+      }
+      if (updatedClientRecord) {
+        appointmentService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (touchedPayout) {
+        appointmentService
+          .upsertStylistPayout(touchedPayout, {
+            accountId: globalState.account.id,
+            businessId: globalState.currentBusinessId,
+            branchId: globalState.currentBranchId,
+          })
+          .catch(() => {});
+      }
+    }
+
+    if (totalAmountDzd > 0 && normSaleMethod !== 'MemberBalance') {
+      recordUnifiedPayment({
+        sourceVertical: 'appointment_service',
+        partyId: options?.partyId || client?.crmPartyId,
+        partyName: session.clientName,
+        method: normalizeSalonUnifiedPaymentMethod(paymentMethod),
+        direction: 'inflow',
+        amountDzd: totalAmountDzd,
+        paymentDate: nowIso.slice(0, 10),
+        notes: sale.notes,
+        idempotencyKey: `salon_ham_${session.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+    if (totalAmountDzd > 0) {
+      try {
+        const scfDraft = buildPostingForPosSale(sale, { sourceVertical: 'appointment_service' });
+        postScfDraftOrQueueFailure(scfDraft, {
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Keep Hammam checkout resilient
+      }
+    }
+
+    emitBusinessRewardEvent({
+      eventType: 'appointment_completed',
+      sourceVertical: 'appointment_service',
+      partyId: options?.partyId,
+      customerLookup: {
+        entityType: 'member',
+        entityId: client?.id || `salon_ham_${session.id}`,
+        displayName: session.clientName,
+        phone: session.clientPhone,
+        email: client?.email,
+      },
+      amountCentimes: dzdToCentimes(totalAmountDzd),
+      items: [
+        {
+          itemId: `hammam_${session.id}`,
+          name: session.cabinName,
+          quantity: 1,
+          amountCentimes: dzdToCentimes(baseServiceDzd),
+        },
+      ],
+      sourceRecordType: 'salon_hammam_session',
+      sourceRecordId: session.id,
+      idempotencyKey: `evt_ham_${session.id}`,
+    });
+
+    const after = captureStoreSlices([
+      'salonHammamSessions',
+      'sales',
+      'products',
+      'stockMovements',
+      'members',
+      'stylistPayouts',
+    ]);
+    registerUndoEntry({
+      vertical: 'appointment_service',
+      operationType: 'status',
+      summary: ul(
+        `Hammam settled: ${session.clientName} (${formatMoney(totalAmountDzd)})`,
+        `Hammam encaissé : ${session.clientName} (${formatMoney(totalAmountDzd)})`,
+        `تحصيل حمام: ${session.clientName} (${formatMoney(totalAmountDzd)})`
+      ),
+      entityLabel: session.clientName,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertHammamSession(session, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+          syncCoordinator.softDeleteRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          appointmentService
+            .upsertHammamSession(updatedSession, {
+              accountId: globalState.account.id,
+              businessId: globalState.currentBusinessId,
+              branchId: globalState.currentBranchId,
+            })
+            .catch(() => {});
+          syncCoordinator.restoreRow('salon_sales', sale.id, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+
+    return sale;
   };
 
   // Phase 3 Step 3 (7.3 pos_inventory): Floor tables, KDS delta snapshots, BOM depletion, Carnet de dettes, Optical Rx, PIN voids
@@ -42925,14 +45978,28 @@ function createAtriumActions() {
     deleteServiceItem,
     batchDeleteServiceItems,
     updateStylistPayoutStatus: withGuideEmit(updateStylistPayoutStatus, 'add_finance_entry'),
+    updateStylistPayout,
+    voidStylistPayout,
+    addSalonWorkstation,
+    updateSalonWorkstation,
+    deleteSalonWorkstation,
     resetSalonMockData,
     upsertStylistSchedule,
     createSalonPrepaidPackage,
+    updateSalonPrepaidPackage,
+    deleteSalonPrepaidPackage,
     createSalonGiftCard,
+    updateSalonGiftCard,
+    deleteSalonGiftCard,
     voidSalonGiftCard,
     saveSalonConsentForm,
     createHammamSession,
     updateHammamSessionStatus,
+    updateHammamSession,
+    deleteHammamSession,
+    checkoutHammamSession: withGuideEmit(checkoutHammamSession, 'add_finance_entry'),
+    clearSalonChairStation,
+    checkoutSalonChairStation: withGuideEmit(checkoutSalonChairStation, 'add_finance_entry'),
     addStaff: withGuideEmit(addStaff, 'add_staff'),
     addBusiness,
     createBusinessInApp,

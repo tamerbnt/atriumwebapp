@@ -9,20 +9,28 @@ import {
   Wallet,
   Package,
   Gift,
+  Edit2,
+  Ban,
+  X,
 } from 'lucide-react';
 import {
   useAtriumSelector,
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentAppointmentsFromState,
+  selectCurrentSalesFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentSalonPrepaidPackagesFromState,
   selectCurrentSalonGiftCardsFromState,
 } from '../../../services/store';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { Button } from '@/atrium/core';
+import { EmptyState } from '../../../atrium/components/EmptyState';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { StylistPayout } from '../../../types/index';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -62,15 +70,19 @@ export interface AppointmentFinanceViewProps {
   embedded?: boolean;
 }
 
+type PayoutDisbursementMethod = 'BaridiMob' | 'Cash' | 'BankTransfer' | 'CIB';
+
 export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = React.memo(({ embedded = false }) => {
   const {
     appointments,
+    sales,
     stylistPayouts,
     prepaidPackages,
     giftCards,
     branches,
     currentBranch,
     currentBusinessConfig,
+    activeAppointmentRole,
     language,
     isSyncing,
     networkMode,
@@ -79,12 +91,14 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
   } = useAtriumSelector(
     (s) => ({
       appointments: selectCurrentAppointmentsFromState(s),
+      sales: selectCurrentSalesFromState(s),
       stylistPayouts: s.stylistPayouts || [],
       prepaidPackages: selectCurrentSalonPrepaidPackagesFromState(s),
       giftCards: selectCurrentSalonGiftCardsFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      activeAppointmentRole: s.activeAppointmentRole || 'owner',
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -94,14 +108,26 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
     shallowEqualObjects
   );
 
-  const { updateStylistPayoutStatus, retryCloudSync } = useAtriumActions();
+  const {
+    updateStylistPayoutStatus,
+    updateStylistPayout,
+    voidStylistPayout,
+    retryCloudSync,
+  } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const defaultCommissionPercent = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Paid'>('All');
+  const salonCaps = useMemo(
+    () => resolveCategoryCapabilities('appointment_service', activeAppointmentRole, currentBusinessConfig),
+    [activeAppointmentRole, currentBusinessConfig]
+  );
+  const commissionsEnabled = salonCaps.isModuleEnabled('commissions');
+
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Paid' | 'Voided'>('All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
@@ -115,9 +141,16 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [inspectingPayout, setInspectingPayout] = useState<StylistPayout | null>(null);
   const [printPayout, setPrintPayout] = useState<StylistPayout | null>(null);
-  const [confirmBulkAction, setConfirmBulkAction] = useState<
-    { type: 'approve'; items: StylistPayout[] } | { type: 'pay'; ids: string[] } | null
+  const [confirmApproveItems, setConfirmApproveItems] = useState<StylistPayout[] | null>(null);
+  const [settleTarget, setSettleTarget] = useState<
+    { mode: 'single'; payout: StylistPayout } | { mode: 'bulk'; ids: string[] } | null
   >(null);
+  const [settleMethod, setSettleMethod] = useState<PayoutDisbursementMethod>('BaridiMob');
+  const [editPayoutTarget, setEditPayoutTarget] = useState<StylistPayout | null>(null);
+  const [editServiceRate, setEditServiceRate] = useState('35');
+  const [editRetailRate, setEditRetailRate] = useState('10');
+  const [editManualAdj, setEditManualAdj] = useState('0');
+  const [editNotes, setEditNotes] = useState('');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -128,10 +161,21 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
       computeAppointmentFinanceMetrics(
         stylistPayouts,
         appointments,
-        (p) => resolveRecordBranch(p, branchesById, currentBranch, language).name
+        (p) => resolveRecordBranch(p, branchesById, currentBranch, language).name,
+        sales
       ),
-    [stylistPayouts, appointments, branchesById, currentBranch, language]
+    [stylistPayouts, appointments, sales, branchesById, currentBranch, language]
   );
+
+  const voidedCount = useMemo(
+    () => stylistPayouts.filter((p) => p.status === 'Voided').length,
+    [stylistPayouts]
+  );
+
+  const liveInspectingPayout = useMemo(() => {
+    if (!inspectingPayout) return null;
+    return stylistPayouts.find((p) => p.id === inspectingPayout.id) || inspectingPayout;
+  }, [inspectingPayout, stylistPayouts]);
 
   const salonDeepFinance = useMemo(() => {
     const heldDepositsDzd = appointments
@@ -175,6 +219,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
           p.periodStart.toLowerCase().includes(q) ||
           p.periodEnd.toLowerCase().includes(q) ||
           (p.paymentMethod || '').toLowerCase().includes(q) ||
+          (p.payrollRunId || '').toLowerCase().includes(q) ||
           bName.includes(q)
         );
       }
@@ -201,6 +246,30 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
     });
   }, [filteredPayouts, pinnedPayoutIds, sortBy, sortDir, branchesById, currentBranch, language]);
 
+  const openEditPayout = useCallback(
+    (payout: StylistPayout) => {
+      if (isReadOnlyAuditor) return;
+      setEditPayoutTarget(payout);
+      setEditServiceRate(String(payout.commissionRate ?? defaultCommissionPercent));
+      setEditRetailRate(String(payout.retailCommissionRate ?? 10));
+      setEditManualAdj(String(payout.manualAdjustmentDzd ?? 0));
+      setEditNotes(payout.notes || '');
+    },
+    [isReadOnlyAuditor, defaultCommissionPercent]
+  );
+
+  const handleSavePayoutAdjustment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isReadOnlyAuditor || !editPayoutTarget) return;
+    updateStylistPayout(editPayoutTarget.id, {
+      commissionRate: Math.max(0, Math.min(100, parseFloat(editServiceRate) || 0)),
+      retailCommissionRate: Math.max(0, Math.min(100, parseFloat(editRetailRate) || 0)),
+      manualAdjustmentDzd: Math.round(parseFloat(editManualAdj) || 0),
+      notes: editNotes.trim() || undefined,
+    });
+    setEditPayoutTarget(null);
+  };
+
   const handleResetFilters = useCallback(() => {
     setSelectedStatusFilter('All');
     setBranchFilter('All');
@@ -217,8 +286,11 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
       'Période',
       'Soins Réalisés',
       `Recette Soins (${businessCurrency})`,
+      'Ventes Boutique',
+      `Recette Boutique (${businessCurrency})`,
       `Net Commission (${businessCurrency})`,
       'Statut',
+      'Paie',
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
     ];
     const rows = sortedPayouts.map((p) => [
@@ -226,8 +298,11 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
       `${p.periodStart} - ${p.periodEnd}`,
       p.totalServicesCount,
       p.totalServiceRevenue,
+      p.retailSalesCount,
+      p.retailSalesRevenue,
       p.totalPayout,
       p.status,
+      p.payrollRunId || '',
       resolveRecordBranch(p, branchesById, currentBranch, language).name,
     ]);
     downloadCsvSafe(`atrium-salon-commissions-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -235,18 +310,19 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
 
   const statusOptions = useMemo(
     () => [
-      { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: stylistPayouts.length },
-      { value: 'Pending', label: isAr ? 'معلق' : isEn ? 'Pending' : 'En attente', count: metrics.pendingCount },
-      { value: 'Paid', label: isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payés', count: metrics.paidCount },
+      { value: 'All', label: L('All', 'Tous', 'الكل'), count: stylistPayouts.length },
+      { value: 'Pending', label: L('Pending', 'En attente', 'معلق'), count: metrics.pendingCount },
+      { value: 'Paid', label: L('Paid', 'Payés', 'مدفوع'), count: metrics.paidCount },
+      { value: 'Voided', label: L('Voided', 'Annulés', 'ملغى'), count: voidedCount },
     ],
-    [isAr, isEn, stylistPayouts.length, metrics.pendingCount, metrics.paidCount]
+    [stylistPayouts.length, metrics.pendingCount, metrics.paidCount, voidedCount, isAr, isEn]
   );
 
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
       {
         id: 'branch',
-        label: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
+        label: L('Branch', 'Branche', 'الفرع'),
         value: branchFilter,
         onChange: setBranchFilter,
         kind: 'tiles',
@@ -254,7 +330,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         options: [
           {
             value: 'All',
-            label: isAr ? 'كل الفروع' : isEn ? 'All Branches' : 'Toutes les branches',
+            label: L('All Branches', 'Toutes les branches', 'كل الفروع'),
             count: stylistPayouts.length,
           },
           ...metrics.branchOptionsWithCounts,
@@ -262,33 +338,33 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
       },
       {
         id: 'status',
-        label: isAr ? 'حالة الدفع' : isEn ? 'Status' : 'Statut',
+        label: L('Status', 'Statut', 'حالة الدفع'),
         value: selectedStatusFilter,
-        onChange: (val) => setSelectedStatusFilter(val as any),
+        onChange: (val) => setSelectedStatusFilter(val as typeof selectedStatusFilter),
         kind: 'segmented',
         options: [
           ...statusOptions,
-          { value: 'Approved', label: isAr ? 'معتمد' : isEn ? 'Approved' : 'Approuvés', count: metrics.approvedCount },
+          { value: 'Approved', label: L('Approved', 'Approuvés', 'معتمد'), count: metrics.approvedCount },
         ],
       },
     ],
-    [isAr, isEn, branchFilter, stylistPayouts.length, metrics.branchOptionsWithCounts, selectedStatusFilter, statusOptions, metrics.approvedCount]
+    [branchFilter, stylistPayouts.length, metrics.branchOptionsWithCounts, selectedStatusFilter, statusOptions, metrics.approvedCount, isAr, isEn]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
     if (branchFilter !== 'All') chips.push({ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') });
     if (selectedStatusFilter === 'Approved') {
-      chips.push({ key: 'status', label: 'Approuvés', onRemove: () => setSelectedStatusFilter('All') });
+      chips.push({ key: 'status', label: L('Approved', 'Approuvés', 'معتمد'), onRemove: () => setSelectedStatusFilter('All') });
     }
     return chips;
-  }, [branchFilter, selectedStatusFilter]);
+  }, [branchFilter, selectedStatusFilter, isAr, isEn]);
 
   const columns: ColumnDefinition<StylistPayout>[] = useMemo(
     () => [
       {
         key: 'staffName',
-        header: isAr ? 'المصففة والفترة' : isEn ? 'Stylist & Period' : 'Styliste & Période',
+        header: L('Stylist & Period', 'Styliste & Période', 'المصففة والفترة'),
         sortable: true,
         renderCell: (payout) => (
           <div className="flex items-center gap-3 min-w-0">
@@ -301,6 +377,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
               </span>
               <span className="t-cap tabular-nums text-[var(--muted)] block">
                 {payout.periodStart} → {payout.periodEnd}
+                {payout.payrollRunId ? ` · Payroll #${payout.payrollRunId.slice(-6).toUpperCase()}` : ''}
               </span>
             </div>
           </div>
@@ -308,26 +385,28 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
       },
       {
         key: 'totalServicesCount',
-        header: isAr ? 'الخدمات والمبيعات' : isEn ? 'Services & Retail' : 'Soins & Revente',
+        header: L('Services & Retail', 'Soins & Revente', 'الخدمات والمبيعات'),
         sortable: true,
         renderCell: (payout) => (
           <div className="tabular-nums">
             <span className="t-small font-semibold text-[var(--ink)] block">
-              {payout.totalServicesCount} soins ({payout.commissionRate}%)
+              {payout.totalServicesCount} {L('services', 'soins', 'خدمات')} ({payout.commissionRate}%)
+              {payout.retailSalesCount > 0 ? ` · ${payout.retailSalesCount} ${L('retail', 'boutique', 'مبيعات')}` : ''}
             </span>
             <span className="t-cap tabular-nums text-[var(--muted)] block">
-              CA: {formatMoney(payout.totalServiceRevenue)}
+              {formatMoney(payout.totalServiceRevenue + (payout.retailSalesRevenue || 0), businessCurrency)}
             </span>
           </div>
         ),
       },
       {
         key: 'status',
-        header: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
+        header: L('Status', 'Statut', 'الحالة'),
         sortable: true,
         renderCell: (payout) => {
           const isPaid = payout.status === 'Paid';
           const isApproved = payout.status === 'Approved';
+          const isVoided = payout.status === 'Voided';
           return (
             <span
               className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
@@ -335,37 +414,39 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
                   : isApproved
                   ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+                  : isVoided
+                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
                   : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isPaid ? 'bg-emerald-500' : isApproved ? 'bg-blue-500' : 'bg-amber-500'
+                  isPaid ? 'bg-emerald-500' : isApproved ? 'bg-blue-500' : isVoided ? 'bg-rose-500' : 'bg-amber-500'
                 }`}
               />
-              {isPaid ? 'Payé' : isApproved ? 'Approuvé' : 'En Attente'}
+              {localizeStatus(payout.status, language)}
             </span>
           );
         },
       },
       {
         key: 'totalPayout',
-        header: isAr ? 'صافي العمولة' : isEn ? 'Net Commission' : 'Net Commission',
+        header: L('Net Commission', 'Net Commission', 'صافي العمولة'),
         sortable: true,
         renderCell: (payout) => (
           <div className="tabular-nums">
             <span className="tabular-nums t-label font-semibold text-[var(--brand-text)] block">
-              {formatMoney(payout.totalPayout)}
+              {formatMoney(payout.totalPayout, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block">
-              {payout.paymentMethod ? `Via ${payout.paymentMethod}` : 'À régler'}
+              {payout.paymentMethod ? `${L('Via', 'Via', 'عبر')} ${payout.paymentMethod}` : L('Pending', 'À régler', 'للدفع')}
             </span>
           </div>
         ),
       },
       {
         key: 'branch',
-        header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
+        header: L('Branch', 'Branche', 'الفرع'),
         sortable: true,
         renderCell: (payout) => (
           <span className="t-small font-medium text-[var(--ink)] truncate block">
@@ -374,40 +455,41 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         ),
       },
     ],
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const getRowMeta = useCallback(
     (payout: StylistPayout): Partial<KineticRowData> => {
       const isPaid = payout.status === 'Paid';
-      const isApproved = payout.status === 'Approved';
+      const isVoided = payout.status === 'Voided';
       const branch = resolveRecordBranch(payout, branchesById, currentBranch, language);
+      const grossRev = Number(payout.totalServiceRevenue || 0) + Number(payout.retailSalesRevenue || 0);
       return {
         subline: `${payout.periodStart} → ${payout.periodEnd}`,
-        categoryLabel: `${payout.commissionRate}% comm.`,
-        statusLabel: isPaid ? 'Payé' : isApproved ? 'Approuvé' : 'En Attente',
-        statusVariant: isPaid ? 'active' : 'warning',
-        metricPrimary: formatMoney(payout.totalPayout),
-        metricSecondary: `${payout.totalServicesCount} soins`,
+        categoryLabel: `${payout.commissionRate}% + ${payout.retailCommissionRate ?? 10}%`,
+        statusLabel: localizeStatus(payout.status, language),
+        statusVariant: isPaid ? 'active' : isVoided ? 'danger' : 'warning',
+        metricPrimary: formatMoney(payout.totalPayout, businessCurrency),
+        metricSecondary: `${payout.totalServicesCount} soins${payout.retailSalesCount ? ` · ${payout.retailSalesCount} vente(s)` : ''}`,
         detailCol1: {
-          heading: isAr ? 'المصففة والفرع' : isEn ? 'Stylist & Branch' : 'Styliste & Agence',
+          heading: L('Stylist & Branch', 'Styliste & Agence', 'المصففة والفرع'),
           primaryText: payout.staffName,
           secondaryText: `${payout.periodStart} → ${payout.periodEnd}`,
           tertiaryText: branch.name,
         },
         detailCol2: {
-          heading: isAr ? 'إيراد الخدمات' : isEn ? 'Service Revenue' : 'Chiffre Prestations',
-          primaryText: formatMoney(payout.totalServiceRevenue),
-          secondaryText: `${payout.totalServicesCount} soins (${payout.commissionRate}%)`,
+          heading: L('Services & Retail', 'Prestations & Revente', 'الخدمات والمبيعات'),
+          primaryText: formatMoney(grossRev, businessCurrency),
+          secondaryText: `${payout.totalServicesCount} soins (${payout.commissionRate}%) · ${payout.retailSalesCount} boutique (${payout.retailCommissionRate ?? 10}%)`,
         },
         detailCol3: {
-          heading: isAr ? 'صافي العمولة' : isEn ? 'Net Commission' : 'Règlement Net',
-          primaryText: formatMoney(payout.totalPayout),
-          secondaryText: payout.paymentMethod ? `Via ${payout.paymentMethod}` : 'À régler',
+          heading: L('Net Commission', 'Règlement Net', 'صافي العمولة'),
+          primaryText: formatMoney(payout.totalPayout, businessCurrency),
+          secondaryText: payout.paymentMethod ? `Via ${payout.paymentMethod}` : L('To settle', 'À régler', 'للدفع'),
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, isAr, isEn, businessCurrency]
   );
 
   const getFanActions = useCallback(
@@ -416,7 +498,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         ? [
             {
               id: 'approve',
-              label: isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider',
+              label: L('Approve', 'Valider', 'اعتماد'),
               icon: <Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
@@ -425,15 +507,28 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         ? [
             {
               id: 'pay',
-              label: isAr ? 'دفع' : isEn ? 'Settle' : 'Régler',
+              label: L('Settle', 'Régler', 'صرف'),
               icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
-              onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
+              onClick: () => {
+                setSettleMethod((payout.paymentMethod as PayoutDisbursementMethod) || 'BaridiMob');
+                setSettleTarget({ mode: 'single', payout });
+              },
+            },
+          ]
+        : []),
+      ...(!isReadOnlyAuditor && payout.status !== 'Voided' && payout.status !== 'Paid'
+        ? [
+            {
+              id: 'edit',
+              label: L('Adjust', 'Ajuster', 'تعديل'),
+              icon: <Edit2 size={16} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openEditPayout(payout),
             },
           ]
         : []),
       {
         id: 'view',
-        label: isAr ? 'معاينة' : isEn ? 'View' : 'Bordereau',
+        label: L('View', 'Bordereau', 'معاينة'),
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => {
           setDrawerOpenerEl(e.currentTarget);
@@ -441,14 +536,14 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         },
       },
     ],
-    [isAr, isEn, isReadOnlyAuditor, updateStylistPayoutStatus]
+    [isAr, isEn, isReadOnlyAuditor, updateStylistPayoutStatus, openEditPayout]
   );
 
   const getDetailActions = useCallback(
     (payout: StylistPayout): KineticDetailAction[] => [
       {
         id: 'view',
-        label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Bordereau',
+        label: L('Inspect', 'Bordereau', 'معاينة'),
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setInspectingPayout(payout),
       },
@@ -456,7 +551,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         ? [
             {
               id: 'approve',
-              label: 'Valider',
+              label: L('Approve', 'Valider', 'اعتماد'),
               icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Check size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
@@ -465,9 +560,12 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         ? [
             {
               id: 'pay',
-              label: 'Régler',
+              label: L('Settle', 'Régler', 'صرف'),
               icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /></span>,
-              onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
+              onClick: () => {
+                setSettleMethod((payout.paymentMethod as PayoutDisbursementMethod) || 'BaridiMob');
+                setSettleTarget({ mode: 'single', payout });
+              },
             },
           ]
         : []),
@@ -504,33 +602,30 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
       {!embedded ? (
         <ScreenHeaderBar
           icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
+          title={L('Finance', 'Finances', 'المالية')}
           primaryAction={
-            !isReadOnlyAuditor
+            !isReadOnlyAuditor && commissionsEnabled
               ? {
-                  label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
+                  label: L('Approve Pending', 'Valider les Commissions', 'اعتماد العمولات'),
                   icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                   dataAction: 'finance-entry',
                   disabled: metrics.pendingCount === 0,
                   tooltip:
                     metrics.pendingCount === 0
-                      ? isAr
-                        ? 'لا توجد عمولات قيد الانتظار'
-                        : isEn
-                        ? 'No pending commissions to approve'
-                        : 'Aucune commission en attente'
+                      ? L('No pending commissions to approve', 'Aucune commission en attente', 'لا توجد عمولات قيد الانتظار')
                       : undefined,
                   onClick: () => {
                     const pending = stylistPayouts.filter((p) => p.status === 'Pending');
                     if (pending.length === 0) return;
-                    setConfirmBulkAction({ type: 'approve', items: pending });
+                    setConfirmApproveItems(pending);
                   },
                 }
               : undefined
           }
         />
       ) : (
-        !isReadOnlyAuditor && (
+        !isReadOnlyAuditor &&
+        commissionsEnabled && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
@@ -540,44 +635,44 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
               onClick={() => {
                 const pending = stylistPayouts.filter((p) => p.status === 'Pending');
                 if (pending.length === 0) return;
-                setConfirmBulkAction({ type: 'approve', items: pending });
+                setConfirmApproveItems(pending);
               }}
             >
               <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
-              {isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions'}
+              {L('Approve Pending', 'Valider les Commissions', 'اعتماد العمولات')}
             </Button>
           </div>
         )
       )}
 
       <ScreenKpiBanner
-        heading={isAr ? 'ملخص العمولات والأرباح' : isEn ? 'Commissions & Profit Split' : 'Synthèse Financière & Commissions'}
+        heading={L('Commissions & Profit Split', 'Synthèse Financière & Commissions', 'ملخص العمولات والأرباح')}
         language={language}
         primaryCard={{
-          label: isAr ? 'العمولات المدفوعة' : isEn ? 'Settled Payouts' : 'Commissions Réglées',
-          badgeText: `↗ ${stylistPayouts.length} ${isAr ? 'مصففات' : isEn ? 'stylists' : 'stylistes'} · ${defaultCommissionPercent}%`,
+          label: L('Settled Payouts', 'Commissions Réglées', 'العمولات المدفوعة'),
+          badgeText: `↗ ${stylistPayouts.filter((p) => p.status !== 'Voided').length} ${L('slips', 'bordereaux', 'كشوفات')} · ${defaultCommissionPercent}%`,
           count: metrics.paidCount,
           tone: 'emerald',
           isActive: selectedStatusFilter === 'Paid',
           onToggle: () => setSelectedStatusFilter((p) => (p === 'Paid' ? 'All' : 'Paid')),
         }}
         secondaryCard={{
-          label: isAr ? 'قيد الانتظار والاعتماد' : isEn ? 'Pending Approval' : 'Bordereaux en Attente',
-          badgeText: isAr ? 'قيد الانتظار' : isEn ? 'pending' : 'en attente',
+          label: L('Pending Approval', 'Bordereaux en Attente', 'قيد الانتظار والاعتماد'),
+          badgeText: L('pending', 'en attente', 'قيد الانتظار'),
           count: metrics.pendingCount,
           tone: 'terracotta',
           isActive: selectedStatusFilter === 'Pending',
           onToggle: () => setSelectedStatusFilter((p) => (p === 'Pending' ? 'All' : 'Pending')),
         }}
         darkCard={{
-          label: isAr ? 'مجموع العمولات المستحقة' : isEn ? 'Stylist Commissions Pool' : 'Cagnotte Commissions Stylistes',
+          label: L('Stylist Commissions Pool', 'Cagnotte Commissions Stylistes', 'مجموع العمولات المستحقة'),
           badgePrefix: 'Net Salon: ',
           badgeCount: metrics.netSalonProfit,
           badgeSuffix: ` ${businessCurrency}`,
           valuePrefix: '',
           valueCount: metrics.totalCommissionsDue,
           formatValue: (n) => formatMoney(n, businessCurrency),
-          caption: `${isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces'} ${formatMoney(metrics.cash, businessCurrency)} · BaridiMob ${formatMoney(metrics.baridiMob, businessCurrency)}`,
+          caption: `${L('Cash', 'Espèces', 'نقداً')} ${formatMoney(metrics.cash, businessCurrency)} · BaridiMob ${formatMoney(metrics.baridiMob, businessCurrency)} · CIB ${formatMoney(metrics.cib, businessCurrency)}`,
         }}
       />
 
@@ -588,169 +683,189 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         >
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
-              <span className="t-cap font-semibold">{isAr ? 'العربون المحجوز' : isEn ? 'Held Deposits' : 'Acomptes Détenus'}</span>
+              <span className="t-cap font-semibold">{L('Held Deposits', 'Acomptes Détenus', 'العربون المحجوز')}</span>
               <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(salonDeepFinance.heldDepositsDzd)}
+              {formatMoney(salonDeepFinance.heldDepositsDzd, businessCurrency)}
             </p>
           </div>
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
-              <span className="t-cap font-semibold">{isAr ? 'عربون ملغى / مصادَر' : isEn ? 'Forfeited / Refunded' : 'Acomptes Retenus / Remb.'}</span>
+              <span className="t-cap font-semibold">{L('Forfeited / Refunded', 'Acomptes Retenus / Remb.', 'عربون ملغى / مصادَر')}</span>
               <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(salonDeepFinance.forfeitedDepositsDzd)}
+              {formatMoney(salonDeepFinance.forfeitedDepositsDzd, businessCurrency)}
             </p>
             <p className="t-cap tabular-nums text-[var(--muted)]">
-              {isEn ? 'Refunded' : 'Remb.'}: {formatMoney(salonDeepFinance.refundedDepositsDzd)}
+              {L('Refunded', 'Remb.', 'مسترجع')}: {formatMoney(salonDeepFinance.refundedDepositsDzd, businessCurrency)}
             </p>
           </div>
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
-              <span className="t-cap font-semibold">{isAr ? 'إيراد الباقات المسبقة' : isEn ? 'Prepaid Packages' : 'Forfaits Prépayés'}</span>
+              <span className="t-cap font-semibold">{L('Prepaid Packages', 'Forfaits Prépayés', 'إيراد الباقات المسبقة')}</span>
               <Package size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-[var(--brand-text)]">
-              {formatMoney(salonDeepFinance.prepaidPackagesRevenueDzd)}
+              {formatMoney(salonDeepFinance.prepaidPackagesRevenueDzd, businessCurrency)}
             </p>
             <p className="t-cap tabular-nums text-[var(--muted)]">
-              {salonDeepFinance.activePackagesCount} {isEn ? 'active' : 'actifs'}
+              {salonDeepFinance.activePackagesCount} {L('active', 'actifs', 'نشطة')}
             </p>
           </div>
           <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
             <div className="flex items-center justify-between text-[var(--muted)] mb-1">
-              <span className="t-cap font-semibold">{isAr ? 'رصيد بطاقات الهدايا' : isEn ? 'Gift Card Liability' : 'Encours Cartes Cadeaux'}</span>
+              <span className="t-cap font-semibold">{L('Gift Card Liability', 'Encours Cartes Cadeaux', 'رصيد بطاقات الهدايا')}</span>
               <Gift size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="t-card font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatMoney(salonDeepFinance.giftCardLiabilityDzd)}
+              {formatMoney(salonDeepFinance.giftCardLiabilityDzd, businessCurrency)}
             </p>
             <p className="t-cap tabular-nums text-[var(--muted)]">
-              {salonDeepFinance.activeGiftCardsCount} {isEn ? 'active' : 'actives'}
+              {salonDeepFinance.activeGiftCardsCount} {L('active', 'actives', 'نشطة')}
             </p>
           </div>
         </div>
       </ScreenPod>
 
-      <ScreenPod>
-        <ScreenCollectionToolbar
-          title={isAr ? 'كشوفات عمولات المصففات' : isEn ? 'Stylist Payout Slips' : 'Bordereaux de Commissions'}
-          liveRegionText={`${sortedPayouts.length} bordereaux`}
-          language={language}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={
-            isAr ? 'بحث عن مصففة أو فرع...' : isEn ? 'Search stylist, period, branch...' : 'Rechercher styliste, période, branche...'
-          }
-          statusOptions={statusOptions}
-          statusValue={selectedStatusFilter}
-          onStatusChange={(v) => setSelectedStatusFilter(v as any)}
-          hasActiveAdvancedFilters={hasActiveAdvancedFilters}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
-          viewMode={viewMode}
-          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          onExport={handleExportCSV}
-          activeChips={activeChips}
-          onResetAllFilters={handleResetFilters}
-        />
+      {!commissionsEnabled ? (
+        <ScreenPod>
+          <EmptyState
+            icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
+            title={L('Stylist Commissions Module Disabled', 'Module Commissions désactivé', 'وحدة العمولات معطلة')}
+            description={L(
+              'Enable the commissions module in Settings → Sector Rules to manage stylist payout slips.',
+              'Activez le module commissions dans Paramètres → Règles métier pour gérer les bordereaux.',
+              'فعّل وحدة العمولات من الإعدادات لإدارة كشوفات المصففات.'
+            )}
+          />
+        </ScreenPod>
+      ) : (
+        <ScreenPod>
+          <ScreenCollectionToolbar
+            title={L('Stylist Payout Slips', 'Bordereaux de Commissions', 'كشوفات عمولات المصففات')}
+            liveRegionText={`${sortedPayouts.length} bordereaux`}
+            language={language}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={L(
+              'Search stylist, period, branch...',
+              'Rechercher styliste, période, branche...',
+              'بحث عن مصففة أو فرع...'
+            )}
+            statusOptions={statusOptions}
+            statusValue={selectedStatusFilter}
+            onStatusChange={(v) => setSelectedStatusFilter(v as typeof selectedStatusFilter)}
+            hasActiveAdvancedFilters={hasActiveAdvancedFilters}
+            activeFiltersCount={activeFiltersCount}
+            isFilterModalOpen={isFilterModalOpen}
+            filterButtonRef={filterButtonRef}
+            onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
+            viewMode={viewMode}
+            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
+            onExport={handleExportCSV}
+            activeChips={activeChips}
+            onResetAllFilters={handleResetFilters}
+          />
 
-        <TabTransitionPanel
-          isSwitching={viewTransition.isSwitching}
-          revealKey={viewTransition.revealKey}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
+            <UniversalDataCollection<StylistPayout>
+              items={sortedPayouts}
+              columns={columns}
+              getRowMeta={getRowMeta}
+              getFanActions={getFanActions}
+              getDetailActions={getDetailActions}
+              keyExtractor={(p) => p.id}
+              viewMode={displayViewMode}
+              hideToolbar
+              openItemId={liveInspectingPayout?.id ?? null}
+              bulkSecondaryAction={
+                !isReadOnlyAuditor
+                  ? {
+                      label: L('Mark Paid', 'Régler Sélection', 'دفع الكل'),
+                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: (ids) => {
+                        if (ids.size === 0) return;
+                        setSettleMethod('BaridiMob');
+                        setSettleTarget({ mode: 'bulk', ids: Array.from(ids) });
+                      },
+                      variant: 'primary',
+                    }
+                  : undefined
+              }
+              isLoading={isSyncing || networkMode === 'force_skeleton'}
+              isOffline={networkMode === 'offline'}
+              isTimedOut={isSyncTimeout}
+              lastSyncedAt={lastSyncedAt}
+              onRetrySync={retryCloudSync}
+              sortBy={sortBy}
+              sortDirection={sortDir}
+              onSortChange={(key, dir) => {
+                setSortBy(key);
+                setSortDir(dir);
+              }}
+              selectedIds={isReadOnlyAuditor ? undefined : selectedPayoutIds}
+              onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedPayoutIds}
+              pinnedIds={pinnedPayoutIds}
+              onPinToggle={(p: StylistPayout | string) => {
+                const id = typeof p === 'string' ? p : p.id;
+                setPinnedPayoutIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                });
+              }}
+              onItemClick={(payout, opener) => {
+                setDrawerOpenerEl(opener || null);
+                setInspectingPayout(payout);
+              }}
+              onViewDetails={(payout, opener) => {
+                setDrawerOpenerEl(opener || null);
+                setInspectingPayout(payout);
+              }}
+              customActions={(payout) =>
+                !isReadOnlyAuditor && payout.status === 'Pending'
+                  ? [
+                      {
+                        id: 'approve',
+                        label: L('Approve', 'Valider', 'اعتماد'),
+                        icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
+                      },
+                    ]
+                  : !isReadOnlyAuditor && payout.status === 'Approved'
+                  ? [
+                      {
+                        id: 'pay',
+                        label: L('Settle', 'Régler', 'صرف'),
+                        icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          setSettleMethod((payout.paymentMethod as PayoutDisbursementMethod) || 'BaridiMob');
+                          setSettleTarget({ mode: 'single', payout });
+                        },
+                      },
+                    ]
+                  : []
+              }
+              emptyTitle={L('No payout slips found', 'Aucun bordereau trouvé', 'لا توجد كشوفات')}
+              emptyDescription={L('Generated stylist commissions will appear here.', 'Les commissions générées apparaîtront ici.', 'ستظهر العمولات هنا')}
+              onResetFilters={handleResetFilters}
+              hasActiveFilters={hasActiveAdvancedFilters || selectedStatusFilter !== 'All' || searchQuery.trim().length > 0}
             />
-          }
-        >
-        <UniversalDataCollection<StylistPayout>
-          items={sortedPayouts}
-          columns={columns}
-          getRowMeta={getRowMeta}
-          getFanActions={getFanActions}
-          getDetailActions={getDetailActions}
-          keyExtractor={(p) => p.id}
-          viewMode={displayViewMode}
-          hideToolbar
-          openItemId={inspectingPayout?.id ?? null}
-          bulkSecondaryAction={
-            !isReadOnlyAuditor
-              ? {
-                  label: isAr ? 'دفع الكل' : isEn ? 'Mark Paid' : 'Régler Sélection',
-                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: (ids) => {
-                    if (ids.size === 0) return;
-                    setConfirmBulkAction({ type: 'pay', ids: Array.from(ids) });
-                  },
-                  variant: 'primary',
-                }
-              : undefined
-          }
-          isLoading={isSyncing || networkMode === 'force_skeleton'}
-          isOffline={networkMode === 'offline'}
-          isTimedOut={isSyncTimeout}
-          lastSyncedAt={lastSyncedAt}
-          onRetrySync={retryCloudSync}
-          sortBy={sortBy}
-          sortDirection={sortDir}
-          onSortChange={(key, dir) => {
-            setSortBy(key);
-            setSortDir(dir);
-          }}
-          selectedIds={isReadOnlyAuditor ? undefined : selectedPayoutIds}
-          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedPayoutIds}
-          pinnedIds={pinnedPayoutIds}
-          onPinToggle={(p: any) => {
-            const id = typeof p === 'string' ? p : p.id;
-            setPinnedPayoutIds((prev) => {
-              const next = new Set(prev);
-              if (next.has(id)) next.delete(id);
-              else next.add(id);
-              return next;
-            });
-          }}
-          onItemClick={(payout, opener) => {
-            setDrawerOpenerEl(opener || null);
-            setInspectingPayout(payout);
-          }}
-          onViewDetails={(payout, opener) => {
-            setDrawerOpenerEl(opener || null);
-            setInspectingPayout(payout);
-          }}
-          customActions={(payout) =>
-            !isReadOnlyAuditor && payout.status === 'Pending'
-              ? [
-                  {
-                    id: 'approve',
-                    label: 'Valider',
-                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
-                  },
-                ]
-              : !isReadOnlyAuditor && payout.status === 'Approved'
-              ? [
-                  {
-                    id: 'pay',
-                    label: isAr ? 'صرف' : isEn ? 'Settle' : 'Régler',
-                    icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
-                  },
-                ]
-              : []
-          }
-          emptyTitle={isAr ? 'لا توجد كشوفات' : isEn ? 'No payout slips found' : 'Aucun bordereau trouvé'}
-          emptyDescription={isAr ? 'ستظهر العمولات هنا' : isEn ? 'Generated stylist commissions will appear here.' : 'Les commissions générées apparaîtront ici.'}
-          onResetFilters={handleResetFilters}
-          hasActiveFilters={hasActiveAdvancedFilters || selectedStatusFilter !== 'All' || searchQuery.trim().length > 0}
-        />
-        </TabTransitionPanel>
-      </ScreenPod>
+          </TabTransitionPanel>
+        </ScreenPod>
+      )}
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
@@ -758,40 +873,42 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         triggerRef={filterButtonRef}
         language={language}
         displayCount={sortedPayouts.length}
-        entityPluralLabel={isAr ? 'كشوفات' : isEn ? 'slips' : 'bordereaux'}
+        entityPluralLabel={L('slips', 'bordereaux', 'كشوفات')}
         hasActiveFilters={hasActiveAdvancedFilters}
         onResetFilters={handleResetFilters}
         sections={filterSections}
       />
 
       <KineticSlideOverInspector<StylistPayout>
-        isOpen={inspectingPayout !== null}
-        item={inspectingPayout}
+        isOpen={liveInspectingPayout !== null}
+        item={liveInspectingPayout}
         allItems={sortedPayouts}
         keyExtractor={(p) => p.id}
         openerElement={drawerOpenerEl}
         language={language}
-        title={inspectingPayout?.staffName || ''}
-        subtitle={inspectingPayout ? `${inspectingPayout.periodStart} → ${inspectingPayout.periodEnd}` : undefined}
-        avatarText={inspectingPayout ? inspectingPayout.staffName.slice(0, 2).toUpperCase() : undefined}
-        categoryLabel={inspectingPayout ? `${inspectingPayout.commissionRate}% soins` : undefined}
+        title={liveInspectingPayout?.staffName || ''}
+        subtitle={liveInspectingPayout ? `${liveInspectingPayout.periodStart} → ${liveInspectingPayout.periodEnd}` : undefined}
+        avatarText={liveInspectingPayout ? liveInspectingPayout.staffName.slice(0, 2).toUpperCase() : undefined}
+        categoryLabel={liveInspectingPayout ? `${liveInspectingPayout.commissionRate}% soins` : undefined}
         branchName={
-          inspectingPayout
-            ? resolveRecordBranch(inspectingPayout, branchesById, currentBranch, language).name
+          liveInspectingPayout
+            ? resolveRecordBranch(liveInspectingPayout, branchesById, currentBranch, language).name
             : undefined
         }
-        statusLabel={inspectingPayout ? localizeStatus(inspectingPayout.status, language) : undefined}
+        statusLabel={liveInspectingPayout ? localizeStatus(liveInspectingPayout.status, language) : undefined}
         statusClassName={
-          inspectingPayout?.status === 'Paid'
+          liveInspectingPayout?.status === 'Paid'
             ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-            : inspectingPayout?.status === 'Approved'
+            : liveInspectingPayout?.status === 'Approved'
             ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : liveInspectingPayout?.status === 'Voided'
+            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
             : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
-          { id: 'overview', label: isAr ? 'العمولة' : isEn ? 'Overview' : 'Bordereau Net' },
-          { id: 'breakdown', label: isAr ? 'التفاصيل' : isEn ? 'Breakdown' : 'Ventilation Soins' },
-          { id: 'register', label: isAr ? 'الصندوق' : isEn ? 'Register' : 'Caisse Salon' },
+          { id: 'overview', label: L('Overview', 'Bordereau Net', 'العمولة') },
+          { id: 'breakdown', label: L('Breakdown', 'Ventilation Soins', 'التفاصيل') },
+          { id: 'register', label: L('Register', 'Caisse Salon', 'الصندوق') },
         ]}
         onClose={() => setInspectingPayout(null)}
         onSelectItem={(p) => setInspectingPayout(p)}
@@ -800,12 +917,14 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
 
           if (activeTab === 'breakdown') {
             return (
-              <InspectorSection index={0} title="Calcul des commissions">
+              <InspectorSection index={0} title={L('Commission Calculation', 'Calcul des commissions', 'حساب العمولات')}>
                 <InspectorCard>
-                  <InspectorKeyValue label="Soins réalisés" value={`${payout.totalServicesCount} soins`} />
-                  <InspectorKeyValue label="Recette prestations" value={formatMoney(payout.totalServiceRevenue)} />
-                  <InspectorKeyValue label={`Part Soins (${payout.commissionRate}%)`} value={`+${formatMoney(payout.commissionAmount)}`} tone="ok" />
-                  <InspectorKeyValue label={`Part Revente (${payout.retailCommissionRate}%)`} value={`+${formatMoney(payout.retailCommissionAmount)}`} tone="ok" isLast />
+                  <InspectorKeyValue label={L('Services Count', 'Soins réalisés', 'الخدمات')} value={`${payout.totalServicesCount} soins`} />
+                  <InspectorKeyValue label={L('Service Revenue', 'Recette prestations', 'إيراد الخدمات')} value={formatMoney(payout.totalServiceRevenue, businessCurrency)} />
+                  <InspectorKeyValue label={`${L('Service Share', 'Part Soins', 'حصة الخدمات')} (${payout.commissionRate}%)`} value={`+${formatMoney(payout.commissionAmount, businessCurrency)}`} tone="ok" />
+                  <InspectorKeyValue label={L('Retail Sales', 'Ventes boutique', 'مبيعات المتجر')} value={`${payout.retailSalesCount || 0} · ${formatMoney(payout.retailSalesRevenue || 0, businessCurrency)}`} />
+                  <InspectorKeyValue label={`${L('Retail Share', 'Part Revente', 'حصة المبيعات')} (${payout.retailCommissionRate ?? 10}%)`} value={`+${formatMoney(payout.retailCommissionAmount || 0, businessCurrency)}`} tone="ok" />
+                  <InspectorKeyValue label={L('Manual Adjustment', 'Ajustement manuel', 'تعديل يدوي')} value={formatMoney(payout.manualAdjustmentDzd || 0, businessCurrency)} isLast />
                 </InspectorCard>
               </InspectorSection>
             );
@@ -814,16 +933,16 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
           if (activeTab === 'register') {
             return (
               <>
-                <InspectorSection index={0} title="Ventilation Caisse Salon">
+                <InspectorSection index={0} title={L('Salon Register Split', 'Ventilation Caisse Salon', 'توزيع صندوق الصالون')}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Espèces" value={formatMoney(metrics.cash)} />
-                    <InspectorKeyValue label="BaridiMob" value={formatMoney(metrics.baridiMob)} />
-                    <InspectorKeyValue label="CIB / Edahabia" value={formatMoney(metrics.cib)} isLast />
+                    <InspectorKeyValue label={L('Cash', 'Espèces', 'نقداً')} value={formatMoney(metrics.cash, businessCurrency)} />
+                    <InspectorKeyValue label="BaridiMob" value={formatMoney(metrics.baridiMob, businessCurrency)} />
+                    <InspectorKeyValue label="CIB / Edahabia" value={formatMoney(metrics.cib, businessCurrency)} isLast />
                   </InspectorCard>
                 </InspectorSection>
                 <InspectorSection index={1}>
                   <InspectorWideButton
-                    label="Imprimer le bordereau"
+                    label={L('Print Payout Slip', 'Imprimer le bordereau', 'طباعة الكشف')}
                     icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="dark"
                     onClick={() => setPrintPayout(payout)}
@@ -835,39 +954,52 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
 
           return (
             <>
-              <InspectorSection index={0} title="Actions rapides">
+              <InspectorSection index={0} title={L('Quick Actions', 'Actions rapides', 'إجراءات سريعة')}>
                 <InspectorQuickActions
                   actions={[
                     ...(!isReadOnlyAuditor && payout.status === 'Pending'
                       ? [
                           {
                             id: 'approve',
-                            label: 'Approuver',
+                            label: L('Approve', 'Approuver', 'اعتماد'),
                             icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
-                            onClick: () => {
-                              updateStylistPayoutStatus(payout.id, 'Approved');
-                              setInspectingPayout({ ...payout, status: 'Approved' });
-                            },
+                            onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
                           },
                         ]
                       : !isReadOnlyAuditor && payout.status === 'Approved'
                       ? [
                           {
                             id: 'pay',
-                            label: 'Régler BaridiMob',
+                            label: L('Settle Payout', 'Régler', 'صرف المستحق'),
                             icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                             primary: true,
                             onClick: () => {
-                              updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob');
-                              setInspectingPayout({ ...payout, status: 'Paid', paymentMethod: 'BaridiMob' });
+                              setSettleMethod((payout.paymentMethod as PayoutDisbursementMethod) || 'BaridiMob');
+                              setSettleTarget({ mode: 'single', payout });
                             },
+                          },
+                        ]
+                      : []),
+                    ...(!isReadOnlyAuditor && payout.status !== 'Voided' && payout.status !== 'Paid'
+                      ? [
+                          {
+                            id: 'edit',
+                            label: L('Adjust', 'Ajuster', 'تعديل'),
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openEditPayout(payout),
+                          },
+                          {
+                            id: 'void',
+                            label: L('Void', 'Annuler', 'إلغاء'),
+                            icon: <Ban size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => voidStylistPayout(payout.id, 'Cancelled in Salon Finance'),
                           },
                         ]
                       : []),
                     {
                       id: 'print',
-                      label: 'Imprimer',
+                      label: L('Print', 'Imprimer', 'طباعة'),
                       icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setPrintPayout(payout),
                     },
@@ -875,25 +1007,22 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
                 />
               </InspectorSection>
 
-              <InspectorSection index={1} title="Net à reverser">
+              <InspectorSection index={1} title={L('Net Payable', 'Net à reverser', 'الصافي للدفع')}>
                 <InspectorBigStat
                   value={formatMoney(payout.totalPayout, businessCurrency)}
-                  tone={payout.status === 'Paid' ? 'ok' : 'accent'}
+                  tone={payout.status === 'Paid' ? 'ok' : payout.status === 'Voided' ? 'danger' : 'accent'}
                   action={
                     !isReadOnlyAuditor && payout.status === 'Pending'
                       ? {
-                          label: 'Approuver le bordereau',
-                          onClick: () => {
-                            updateStylistPayoutStatus(payout.id, 'Approved');
-                            setInspectingPayout({ ...payout, status: 'Approved' });
-                          },
+                          label: L('Approve Slip', 'Approuver le bordereau', 'اعتماد الكشف'),
+                          onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
                         }
                       : !isReadOnlyAuditor && payout.status === 'Approved'
                       ? {
-                          label: 'Régler via BaridiMob',
+                          label: L('Disburse Payment', 'Régler la commission', 'صرف العمولة'),
                           onClick: () => {
-                            updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob');
-                            setInspectingPayout({ ...payout, status: 'Paid', paymentMethod: 'BaridiMob' });
+                            setSettleMethod((payout.paymentMethod as PayoutDisbursementMethod) || 'BaridiMob');
+                            setSettleTarget({ mode: 'single', payout });
                           },
                         }
                       : undefined
@@ -901,12 +1030,14 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
                 />
               </InspectorSection>
 
-              <InspectorSection index={2} title="Récapitulatif">
+              <InspectorSection index={2} title={L('Summary', 'Récapitulatif', 'ملخص')}>
                 <InspectorCard>
-                  <InspectorKeyValue label="Période" value={`${payout.periodStart} → ${payout.periodEnd}`} />
-                  <InspectorKeyValue label="Recette brute" value={formatMoney(payout.totalServiceRevenue, businessCurrency)} />
-                  <InspectorKeyValue label="Mode" value={payout.paymentMethod || 'À définir'} mono={false} />
-                  <InspectorKeyValue label="Branche" icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />} value={branchName} mono={false} isLast />
+                  <InspectorKeyValue label={L('Period', 'Période', 'الفترة')} value={`${payout.periodStart} → ${payout.periodEnd}`} />
+                  <InspectorKeyValue label={L('Gross Service Revenue', 'Recette soins', 'إيراد الخدمات')} value={formatMoney(payout.totalServiceRevenue, businessCurrency)} />
+                  <InspectorKeyValue label={L('Retail Revenue', 'Recette boutique', 'إيراد المتجر')} value={formatMoney(payout.retailSalesRevenue || 0, businessCurrency)} />
+                  <InspectorKeyValue label={L('Method', 'Mode', 'الطريقة')} value={payout.paymentMethod || L('Pending', 'À définir', 'غير محدد')} mono={false} />
+                  <InspectorKeyValue label={L('Payroll Run', 'Lot Paie', 'مسير الرواتب')} value={payout.payrollRunId ? `#${payout.payrollRunId.slice(-6).toUpperCase()}` : L('Not linked', 'Hors lot', 'غير مرتبط')} mono={Boolean(payout.payrollRunId)} />
+                  <InspectorKeyValue label={L('Branch', 'Branche', 'الفرع')} icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />} value={branchName} mono={false} isLast />
                 </InspectorCard>
               </InspectorSection>
             </>
@@ -914,14 +1045,15 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         }}
       />
 
+      {/* Bulk Approve Modal */}
       <KineticModalShell
-        isOpen={Boolean(confirmBulkAction)}
-        onClose={() => setConfirmBulkAction(null)}
+        isOpen={Boolean(confirmApproveItems)}
+        onClose={() => setConfirmApproveItems(null)}
         maxWidthClass="max-w-sm"
         zIndexClass="z-50"
         scrimClassName="bg-black/45"
       >
-        {confirmBulkAction && (
+        {confirmApproveItems && (
           <div
             data-sq="panel"
             data-sq-border="solid"
@@ -930,86 +1062,237 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
               <h3 className="t-card font-semibold text-[var(--ink)] text-start">
-                {confirmBulkAction.type === 'approve'
-                  ? isAr
-                    ? 'تأكيد اعتماد العمولات'
-                    : isEn
-                    ? 'Confirm Commission Approval'
-                    : 'Confirmer la Validation'
-                  : isAr
-                  ? 'تأكيد صرف المستحقات'
-                  : isEn
-                  ? 'Confirm Payout Settlement'
-                  : 'Confirmer le Règlement'}
+                {L('Confirm Commission Approval', 'Confirmer la Validation', 'تأكيد اعتماد العمولات')}
               </h3>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-6">
               <p className="t-small text-[var(--atr-ink-2)] text-start">
-                {confirmBulkAction.type === 'approve'
-                  ? isAr
-                    ? `سيتم اعتماد ${confirmBulkAction.items.length} كشوفات عمولات معلقة.`
-                    : isEn
-                    ? `This will approve ${confirmBulkAction.items.length} pending commission slip(s).`
-                    : `Vous êtes sur le point de valider ${confirmBulkAction.items.length} bordereau(x) en attente.`
-                  : isAr
-                  ? `سيتم تسجيل دفع ${confirmBulkAction.ids.length} كشوفات عبر BaridiMob.`
-                  : isEn
-                  ? `This will mark ${confirmBulkAction.ids.length} selected slip(s) as Paid via BaridiMob.`
-                  : `Vous êtes sur le point de régler ${confirmBulkAction.ids.length} bordereau(x) via BaridiMob.`}
+                {L(
+                  `This will approve ${confirmApproveItems.length} pending commission slip(s).`,
+                  `Vous êtes sur le point de valider ${confirmApproveItems.length} bordereau(x) en attente.`,
+                  `سيتم اعتماد ${confirmApproveItems.length} كشوفات عمولات معلقة.`
+                )}
               </p>
             </div>
             <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
-              <Button type="button" tone="soft" size={40} onClick={() => setConfirmBulkAction(null)}>
-                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+              <Button type="button" tone="soft" size={40} onClick={() => setConfirmApproveItems(null)}>
+                {L('Cancel', 'Annuler', 'إلغاء')}
               </Button>
               <Button
                 type="button"
                 tone="accent"
                 size={40}
                 onClick={() => {
-                  if (confirmBulkAction.type === 'approve') {
-                    const pending = confirmBulkAction.items;
-                    runUndoBatch(
-                      {
-                        vertical: 'appointment_service',
-                        operationType: 'bulk',
-                        affectedCount: pending.length,
-                        summary: isAr
-                          ? `اعتماد العمولات (${pending.length})`
-                          : isEn
-                          ? `Approve commissions (${pending.length})`
-                          : `Validation commissions (${pending.length})`,
-                      },
-                      () => {
-                        pending.forEach((p) => updateStylistPayoutStatus(p.id, 'Approved'));
-                      }
-                    );
+                  const pending = confirmApproveItems;
+                  runUndoBatch(
+                    {
+                      vertical: 'appointment_service',
+                      operationType: 'bulk',
+                      affectedCount: pending.length,
+                      summary: L(
+                        `Approve commissions (${pending.length})`,
+                        `Validation commissions (${pending.length})`,
+                        `اعتماد العمولات (${pending.length})`
+                      ),
+                    },
+                    () => {
+                      pending.forEach((p) => updateStylistPayoutStatus(p.id, 'Approved'));
+                    }
+                  );
+                  setConfirmApproveItems(null);
+                }}
+              >
+                {L('Confirm', 'Confirmer', 'تأكيد')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </KineticModalShell>
+
+      {/* Disbursement Method Picker Modal (Single & Bulk Settle) */}
+      <KineticModalShell
+        isOpen={Boolean(settleTarget)}
+        onClose={() => setSettleTarget(null)}
+        maxWidthClass="max-w-sm"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/45"
+      >
+        {settleTarget && (
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
+          >
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)] text-start">
+                {L('Disburse Stylist Payout', 'Régler les Commissions', 'صرف مستحقات المصففة')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSettleTarget(null)}
+                className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+              <p className="t-small text-[var(--atr-ink-2)] text-start">
+                {settleTarget.mode === 'single'
+                  ? L(
+                      `Disburse ${formatMoney(settleTarget.payout.totalPayout, businessCurrency)} to ${settleTarget.payout.staffName}.`,
+                      `Régler ${formatMoney(settleTarget.payout.totalPayout, businessCurrency)} à ${settleTarget.payout.staffName}.`,
+                      `صرف ${formatMoney(settleTarget.payout.totalPayout, businessCurrency)} لـ ${settleTarget.payout.staffName}.`
+                    )
+                  : L(
+                      `Settle ${settleTarget.ids.length} selected commission slip(s).`,
+                      `Régler ${settleTarget.ids.length} bordereau(x) sélectionné(s).`,
+                      `صرف ${settleTarget.ids.length} كشوفات محددة.`
+                    )}
+              </p>
+              <LabelSelect
+                field="PayoutDisbursementMethod"
+                label={L('Disbursement Channel', 'Mode de versement', 'طريقة الصرف')}
+                value={settleMethod}
+                onChange={(v) => setSettleMethod(v as PayoutDisbursementMethod)}
+                options={[
+                  { value: 'BaridiMob', label: 'BaridiMob' },
+                  { value: 'Cash', label: L('Cash Drawer', 'Espèces Caisse', 'نقداً') },
+                  { value: 'BankTransfer', label: L('Bank / CCP Transfer', 'Virement Bancaire / CCP', 'تحويل بنكي') },
+                  { value: 'CIB', label: 'CIB / Edahabia' },
+                ]}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+            <div className="px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-2 shrink-0">
+              <Button type="button" tone="soft" size={40} onClick={() => setSettleTarget(null)}>
+                {L('Cancel', 'Annuler', 'إلغاء')}
+              </Button>
+              <Button
+                type="button"
+                tone="accent"
+                size={40}
+                onClick={() => {
+                  if (settleTarget.mode === 'single') {
+                    updateStylistPayoutStatus(settleTarget.payout.id, 'Paid', settleMethod);
                   } else {
-                    const ids = confirmBulkAction.ids;
+                    const ids = settleTarget.ids;
                     runUndoBatch(
                       {
                         vertical: 'appointment_service',
                         operationType: 'bulk',
                         affectedCount: ids.length,
-                        summary: isAr
-                          ? `دفع الكشوفات (${ids.length})`
-                          : isEn
-                          ? `Mark payouts paid (${ids.length})`
-                          : `Règlement bordereaux (${ids.length})`,
+                        summary: L(
+                          `Mark payouts paid (${ids.length})`,
+                          `Règlement bordereaux (${ids.length})`,
+                          `دفع الكشوفات (${ids.length})`
+                        ),
                       },
                       () => {
-                        ids.forEach((id) => updateStylistPayoutStatus(id, 'Paid', 'BaridiMob'));
+                        ids.forEach((id) => updateStylistPayoutStatus(id, 'Paid', settleMethod));
                       }
                     );
                     setSelectedPayoutIds(new Set());
                   }
-                  setConfirmBulkAction(null);
+                  setSettleTarget(null);
                 }}
               >
-                {isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Confirmer'}
+                {L('Confirm Payout', 'Valider le Paiement', 'تأكيد الصرف')}
               </Button>
             </div>
           </div>
+        )}
+      </KineticModalShell>
+
+      {/* Edit / Adjust Commission Modal */}
+      <KineticModalShell
+        isOpen={Boolean(editPayoutTarget)}
+        onClose={() => setEditPayoutTarget(null)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/45"
+      >
+        {editPayoutTarget && (
+          <form
+            onSubmit={handleSavePayoutAdjustment}
+            data-sq="panel"
+            data-sq-border="solid"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
+          >
+            <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
+                {L('Adjust Commission Slip', 'Ajuster le Bordereau', 'تعديل كشف العمولة')} · {editPayoutTarget.staffName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditPayoutTarget(null)}
+                className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 overflow-y-auto">
+              <div className="grid grid-cols-2 gap-3">
+                <LabelInput
+                  field="EditServiceCommRate"
+                  label={L('Service Commission (%)', 'Taux Soins (%)', 'نسبة الخدمات (%)')}
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  value={editServiceRate}
+                  onChange={setEditServiceRate}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                <LabelInput
+                  field="EditRetailCommRate"
+                  label={L('Retail Commission (%)', 'Taux Revente (%)', 'نسبة المبيعات (%)')}
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  value={editRetailRate}
+                  onChange={setEditRetailRate}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+              <LabelInput
+                field="EditManualAdj"
+                label={L(`Manual Adjustment (${businessCurrency})`, `Ajustement (${businessCurrency})`, `تعديل يدوي (${businessCurrency})`)}
+                type="number"
+                step="50"
+                value={editManualAdj}
+                onChange={setEditManualAdj}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field="EditPayoutNotes"
+                label={L('Audit Note', 'Note justificative', 'ملاحظة')}
+                value={editNotes}
+                onChange={setEditNotes}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+            <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex justify-end gap-2 shrink-0">
+              <Button type="button" tone="soft" onClick={() => setEditPayoutTarget(null)}>
+                {L('Cancel', 'Annuler', 'إلغاء')}
+              </Button>
+              <Button type="submit" tone="accent">
+                {L('Recalculate & Save', 'Recalculer & Enregistrer', 'حفظ')}
+              </Button>
+            </div>
+          </form>
         )}
       </KineticModalShell>
 
@@ -1019,7 +1302,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         language={language}
         format="a4"
         docTypeKey="salary_slip"
-        title={isAr ? 'كشف عمولة المصففة' : isEn ? 'Stylist Commission Slip' : 'Bordereau de Commission Styliste'}
+        title={L('Stylist Commission Slip', 'Bordereau de Commission Styliste', 'كشف عمولة المصففة')}
         subtitle={printPayout ? `${printPayout.staffName} · ${printPayout.periodStart} → ${printPayout.periodEnd}` : undefined}
         onExportCsv={handleExportCSV}
         pages={
@@ -1032,13 +1315,15 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
                   badgeText: localizeStatus(printPayout.status, language),
                   sections: [
                     {
-                      heading: isAr ? 'التفاصيل' : isEn ? 'Breakdown' : 'Ventilation Soins & Revente',
+                      heading: L('Breakdown', 'Ventilation Soins & Revente', 'التفاصيل'),
                       rows: [
-                        { label: isAr ? 'الخدمات' : isEn ? 'Services Count' : 'Soins réalisés', value: `${printPayout.totalServicesCount}` },
-                        { label: isAr ? 'إيراد الخدمات' : isEn ? 'Service Revenue' : 'Recette prestations', value: formatMoney(printPayout.totalServiceRevenue, businessCurrency) },
-                        { label: `${isEn ? 'Service Commission' : 'Part Soins'} (${printPayout.commissionRate}%)`, value: formatMoney(printPayout.commissionAmount, businessCurrency) },
-                        { label: `${isEn ? 'Retail Commission' : 'Part Revente'} (${printPayout.retailCommissionRate}%)`, value: formatMoney(printPayout.retailCommissionAmount, businessCurrency) },
-                        { label: isAr ? 'صافي العمولة' : isEn ? 'Net Payout' : 'Net à reverser', value: formatMoney(printPayout.totalPayout, businessCurrency) },
+                        { label: L('Services Count', 'Soins réalisés', 'الخدمات'), value: `${printPayout.totalServicesCount}` },
+                        { label: L('Service Revenue', 'Recette prestations', 'إيراد الخدمات'), value: formatMoney(printPayout.totalServiceRevenue, businessCurrency) },
+                        { label: `${L('Service Commission', 'Part Soins', 'عمولة الخدمات')} (${printPayout.commissionRate}%)`, value: formatMoney(printPayout.commissionAmount, businessCurrency) },
+                        { label: L('Retail Revenue', 'Recette boutique', 'مبيعات المتجر'), value: formatMoney(printPayout.retailSalesRevenue || 0, businessCurrency) },
+                        { label: `${L('Retail Commission', 'Part Revente', 'عمولة المبيعات')} (${printPayout.retailCommissionRate ?? 10}%)`, value: formatMoney(printPayout.retailCommissionAmount || 0, businessCurrency) },
+                        { label: L('Manual Adjustment', 'Ajustement', 'تعديل يدوي'), value: formatMoney(printPayout.manualAdjustmentDzd || 0, businessCurrency) },
+                        { label: L('Net Payout', 'Net à reverser', 'صافي العمولة'), value: formatMoney(printPayout.totalPayout, businessCurrency) },
                       ],
                     },
                   ],

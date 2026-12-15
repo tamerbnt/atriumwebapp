@@ -5,12 +5,15 @@ import {
   useAtriumSelector,
   selectCurrentPlansFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentCrmPartiesFromState,
+  selectCurrentStaffFromState,
   selectTerminologyFromState,
   addMemberAction,
   updateMemberAction,
 } from '../../services/store';
+import { normalizeBusinessCategory } from '../../utils/businessConfig';
 import { WhatsAppReadyBadge } from '../common/messaging/ClientContactMenu';
 import { Member, Gender } from '../../types/index';
 import {
@@ -48,16 +51,19 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   originElement,
 }) => {
   const plans = useAtriumSelector(selectCurrentPlansFromState);
+  const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
   const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
   const currency = currentBusinessConfig?.currency || 'DZD';
   const crmParties = useAtriumSelector(selectCurrentCrmPartiesFromState);
+  const staff = useAtriumSelector(selectCurrentStaffFromState);
   const terminology = useAtriumSelector(selectTerminologyFromState);
   const { ensurePartyForEntity, upsertCrmParty } = useAtriumActions();
   const addMember = addMemberAction;
   const updateMember = updateMemberAction;
   const language = useAtriumSelector((s) => s.language);
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const isAppointmentCategory = normalizeBusinessCategory(currentBusiness?.category) === 'appointment_service';
   const hiddenFieldSet = useMemo(
     () => new Set(currentBusinessConfig?.activeFieldSets?.hiddenFields || []),
     [currentBusinessConfig?.activeFieldSets?.hiddenFields]
@@ -116,6 +122,16 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const [editRemainingSessions, setEditRemainingSessions] = useState('');
   const [manualScheduleOverride, setManualScheduleOverride] = useState(false);
 
+  // Salon-native client fields (used exclusively when isAppointmentCategory === true)
+  const [salonClientType, setSalonClientType] = useState<'regular' | 'vip' | 'walkin'>('regular');
+  const [hairType, setHairType] = useState('');
+  const [hairLength, setHairLength] = useState('');
+  const [scalpCondition, setScalpCondition] = useState('');
+  const [allergiesText, setAllergiesText] = useState('');
+  const [patchTestDate, setPatchTestDate] = useState('');
+  const [preferredStylistName, setPreferredStylistName] = useState('');
+  const [preferredDrink, setPreferredDrink] = useState('');
+
   // Validation errors
   const [errors, setErrors] = useState<{ fullName?: string; email?: string }>({});
 
@@ -164,13 +180,28 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         setManualScheduleOverride(false);
         setBillingMode('paid');
         setPaymentMethod('cash');
+        const seg = target.segmentData || {};
+        const derivedType: 'regular' | 'vip' | 'walkin' =
+          target.clientType === 'vip' || seg.isVip || target.membershipPlanName === 'VIP'
+            ? 'vip'
+            : target.clientType === 'walkin' || seg.isWalkIn
+            ? 'walkin'
+            : 'regular';
+        setSalonClientType(derivedType);
+        setHairType(seg.hairType || '');
+        setHairLength(seg.hairLength || '');
+        setScalpCondition(seg.scalpCondition || '');
+        setAllergiesText(Array.isArray(seg.allergies) ? seg.allergies.join(', ') : '');
+        setPatchTestDate(seg.patchTestDate || '');
+        setPreferredStylistName(seg.preferredStylistName || '');
+        setPreferredDrink(seg.preferredDrink || '');
       } else {
         setFullName(initialFullName || '');
         setEmail('');
         setPhoneNumber('');
         setPlanId(plans[0]?.id || '');
         setCardId(getDefaultCardId());
-        setGender('Male');
+        setGender(isAppointmentCategory ? 'Female' : 'Male');
         setDateOfBirth('1995-01-01');
         setStartDate(getTodayIso());
         setEmergencyName('');
@@ -184,12 +215,20 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         setManualScheduleOverride(false);
         setBillingMode('paid');
         setPaymentMethod('cash');
+        setSalonClientType('regular');
+        setHairType('');
+        setHairLength('');
+        setScalpCondition('');
+        setAllergiesText('');
+        setPatchTestDate('');
+        setPreferredStylistName('');
+        setPreferredDrink('');
       }
       formDirtyRef.current = false;
       setErrors({});
       setIsSubmitting(false);
     },
-    [plans, crmParties]
+    [plans, crmParties, isAppointmentCategory]
   );
 
   // Sync form only when opening or switching member target
@@ -314,8 +353,113 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
     formDirtyRef.current = true;
     setIsSubmitting(true);
 
-    const expirationDate = computedExpirationDate;
     const targetEdit = effectiveMember || displayedEdit;
+    const parsedAllergies = allergiesText
+      .split(/[,;\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (isAppointmentCategory) {
+      const salonPlanLabel =
+        salonClientType === 'vip' ? 'VIP' : salonClientType === 'walkin' ? 'Walk-in' : 'Standard';
+      const nextSegmentData = {
+        ...(targetEdit?.segmentData || {}),
+        clientType: salonClientType,
+        isVip: salonClientType === 'vip',
+        isWalkIn: salonClientType === 'walkin',
+        hairType: hairType.trim() || undefined,
+        hairLength: hairLength.trim() || undefined,
+        scalpCondition: scalpCondition.trim() || undefined,
+        allergies: parsedAllergies,
+        patchTestDate: patchTestDate || undefined,
+        preferredStylistName: preferredStylistName.trim() || undefined,
+        preferredDrink: preferredDrink.trim() || undefined,
+      };
+      if (targetEdit) {
+        updateMember(targetEdit.id, {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phoneNumber: phoneNumber.trim(),
+          gender,
+          dateOfBirth,
+          emergencyContactName: emergencyName.trim(),
+          emergencyContactPhone: emergencyPhone.trim(),
+          source,
+          notes: notes.trim(),
+          clientType: salonClientType,
+          membershipPlanName: salonPlanLabel,
+          segmentData: nextSegmentData,
+        });
+        const { party } = ensurePartyForEntity({
+          businessId: currentBranch?.businessId,
+          branchId: currentBranch?.id,
+          sourceVertical: 'appointment_service',
+          entityType: 'appointment_client',
+          entityId: targetEdit.id,
+          partyKind: 'person',
+          displayName: fullName.trim(),
+          phone: phoneNumber.trim() || undefined,
+          email: email.trim(),
+          preferredLanguage: language,
+        });
+        upsertCrmParty({
+          id: party.id,
+          displayName: party.displayName,
+          consentWhatsapp: consentContact,
+          consentEmail: consentContact,
+        });
+        requestClose();
+      } else {
+        const todayIso = getTodayIso();
+        const newClient = addMember({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phoneNumber: phoneNumber.trim(),
+          status: 'Active',
+          startDate: todayIso,
+          expirationDate: todayIso,
+          remainingSessions: 0,
+          membershipPlanName: salonPlanLabel,
+          clientType: salonClientType,
+          gender,
+          dateOfBirth,
+          source,
+          emergencyContactName: emergencyName.trim(),
+          emergencyContactPhone: emergencyPhone.trim(),
+          notes: notes.trim(),
+          segmentData: {
+            ...nextSegmentData,
+            loyaltyPoints: 0,
+            totalVisits: 0,
+            lifetimeSpent: 0,
+          },
+        });
+        const { party } = ensurePartyForEntity({
+          businessId: currentBranch?.businessId,
+          branchId: currentBranch?.id,
+          sourceVertical: 'appointment_service',
+          entityType: 'appointment_client',
+          entityId: newClient.id,
+          partyKind: 'person',
+          displayName: newClient.fullName,
+          phone: newClient.phoneNumber,
+          email: newClient.email,
+          preferredLanguage: language,
+        });
+        upsertCrmParty({
+          id: party.id,
+          displayName: party.displayName,
+          consentWhatsapp: consentContact,
+          consentEmail: consentContact,
+        });
+        window.dispatchEvent(new CustomEvent('atrium-member-created', { detail: newClient }));
+        onCreatedSuccess?.(newClient);
+        requestClose();
+      }
+      return;
+    }
+
+    const expirationDate = computedExpirationDate;
     if (targetEdit) {
       const planChanged = Boolean(selectedPlan?.id && selectedPlan.id !== targetEdit.membershipPlanId);
       const startChanged = Boolean(startDate && startDate !== (targetEdit.startDate || '').slice(0, 10));
@@ -589,7 +733,159 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
               </div>
             </div>
 
-            {/* Section 2: Membership Plan */}
+            {/* Section 2: Salon Morpho-Diagnostic OR Gym Membership Plan */}
+            {isAppointmentCategory ? (
+              <div className="flex flex-col gap-[var(--s3)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
+                <h4 className="t-small font-semibold text-[var(--brand-text)]">
+                  {language === 'ar'
+                    ? 'الملف الجمالي والتفضيلات'
+                    : language === 'en'
+                    ? 'Salon Profile, Hair & Preferences'
+                    : 'Profil Salon, Diagnostic & Préférences'}
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)] items-end">
+                  <div className="flex flex-col gap-[var(--s1)]">
+                    <label className="t-small font-medium text-[var(--text-2)]">
+                      {language === 'ar' ? 'تصنيف الزبون' : language === 'en' ? 'Client Segment' : 'Statut cliente'}
+                    </label>
+                    <LiveSegmentedControl
+                      fullWidth
+                      size="md"
+                      value={salonClientType}
+                      onValueChange={(val) => {
+                        formDirtyRef.current = true;
+                        setSalonClientType(val as 'regular' | 'vip' | 'walkin');
+                      }}
+                      options={[
+                        { value: 'regular', label: language === 'en' ? 'Regular' : 'Régulière' },
+                        { value: 'vip', label: 'VIP' },
+                        { value: 'walkin', label: language === 'en' ? 'Walk-in' : 'Sans RDV' },
+                      ]}
+                      aria-label={language === 'en' ? 'Client Segment' : 'Statut cliente'}
+                    />
+                  </div>
+                  <LabelSelect
+                    field="PreferredStylist"
+                    label={language === 'ar' ? 'المصففة المفضلة' : language === 'en' ? 'Preferred Stylist' : 'Styliste attitrée'}
+                    value={preferredStylistName}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setPreferredStylistName(val);
+                    }}
+                    options={[
+                      { value: '', label: language === 'en' ? 'No preference' : 'Aucune préférence' },
+                      ...staff.map((st) => ({ value: st.fullName, label: st.fullName, sublabel: st.role })),
+                    ]}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)]">
+                  <LabelSelect
+                    field="HairType"
+                    label={language === 'ar' ? 'نوع الشعر' : language === 'en' ? 'Hair Type' : 'Nature cheveux'}
+                    value={hairType}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setHairType(val);
+                    }}
+                    options={[
+                      { value: '', label: '—' },
+                      { value: 'Lisse', label: language === 'en' ? 'Straight' : 'Lisse' },
+                      { value: 'Ondulé', label: language === 'en' ? 'Wavy' : 'Ondulé' },
+                      { value: 'Bouclé', label: language === 'en' ? 'Curly' : 'Bouclé' },
+                      { value: 'Frisé', label: language === 'en' ? 'Coily' : 'Frisé' },
+                    ]}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelSelect
+                    field="HairLength"
+                    label={language === 'ar' ? 'الطول' : language === 'en' ? 'Hair Length' : 'Longueur'}
+                    value={hairLength}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setHairLength(val);
+                    }}
+                    options={[
+                      { value: '', label: '—' },
+                      { value: 'Court', label: language === 'en' ? 'Short' : 'Court' },
+                      { value: 'Mi-long', label: language === 'en' ? 'Medium' : 'Mi-long' },
+                      { value: 'Long', label: language === 'en' ? 'Long' : 'Long' },
+                      { value: 'Très long', label: language === 'en' ? 'Extra Long' : 'Très long' },
+                    ]}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelSelect
+                    field="ScalpCondition"
+                    label={language === 'ar' ? 'فروة الرأس' : language === 'en' ? 'Scalp' : 'Cuir chevelu'}
+                    value={scalpCondition}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setScalpCondition(val);
+                    }}
+                    options={[
+                      { value: '', label: '—' },
+                      { value: 'Normal', label: 'Normal' },
+                      { value: 'Sec', label: language === 'en' ? 'Dry' : 'Sec' },
+                      { value: 'Gras', label: language === 'en' ? 'Oily' : 'Gras' },
+                      { value: 'Sensible', label: language === 'en' ? 'Sensitive' : 'Sensible' },
+                    ]}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)]">
+                  <LabelInput
+                    field="Allergies"
+                    label={language === 'ar' ? 'الحساسية (مفصولة بفاصلة)' : language === 'en' ? 'Allergies (comma separated)' : 'Allergies (séparées par virgule)'}
+                    value={allergiesText}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setAllergiesText(val);
+                    }}
+                    placeholder={language === 'en' ? 'Ammonia, Henna...' : 'Ammoniaque, Henné...'}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="PatchTestDate"
+                    label={language === 'ar' ? 'تاريخ اختبار الحساسية' : language === 'en' ? 'Patch Test Date' : 'Date Patch Test'}
+                    type="date"
+                    value={patchTestDate}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setPatchTestDate(val);
+                    }}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  <LabelInput
+                    field="PreferredDrink"
+                    label={language === 'ar' ? 'المشروب المفضل' : language === 'en' ? 'Preferred Drink' : 'Boisson d’accueil'}
+                    value={preferredDrink}
+                    onChange={(val) => {
+                      formDirtyRef.current = true;
+                      setPreferredDrink(val);
+                    }}
+                    placeholder={language === 'en' ? 'Mint tea, Espresso...' : 'Thé menthe, Café...'}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                </div>
+              </div>
+            ) : (
             <div className="flex flex-col gap-[var(--s3)] pt-[var(--s4)] border-t border-[var(--atr-divider)]">
               <h4 className="t-small font-semibold text-[var(--brand-text)]">
                 {t('member_section_membership', language)}
@@ -789,6 +1085,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                 )
               )}
             </div>
+            )}
 
             {/* Section 3: Collapsible Demographics, NFC Badge, Emergency & Notes */}
             {!allSecondaryFieldsHidden && (
@@ -811,14 +1108,18 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                       {language === 'ar'
                         ? 'البيانات الإضافية، الشارة والطوارئ'
                         : language === 'en'
-                        ? 'Profile, Access Card, Emergency & Notes'
+                        ? isAppointmentCategory
+                          ? 'Demographics, Emergency Contact & Notes'
+                          : 'Profile, Access Card, Emergency & Notes'
+                        : isAppointmentCategory
+                        ? 'Démographie, Urgences & Notes'
                         : 'Profil, Badge NFC, Urgences & Notes'}
                     </span>
                     {!showSecondaryDetails && (
                       <span className="t-cap text-[var(--text-2)] truncate tabular-nums">
                         {formatDisclosureSummary(
                           [
-                            { label: 'NFC', value: !isFieldHidden('cardId') ? (cardId || undefined) : undefined },
+                            { label: 'NFC', value: !isAppointmentCategory && !isFieldHidden('cardId') ? (cardId || undefined) : undefined },
                             { label: t('member_field_acquisition', language), value: !isFieldHidden('source') && source !== 'Walk-in' ? source : undefined },
                             { label: t('member_section_emergency', language), value: !isFieldHidden('emergencyContact') ? (emergencyName || undefined) : undefined },
                           ],
@@ -879,9 +1180,9 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                   </div>
                   )}
 
-                  {(!isFieldHidden('cardId') || !isFieldHidden('source')) && (
+                  {((!isAppointmentCategory && !isFieldHidden('cardId')) || !isFieldHidden('source')) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
-                    {!isFieldHidden('cardId') && (
+                    {!isAppointmentCategory && !isFieldHidden('cardId') && (
                     <LabelInput
                       field="CardId"
                       label={t('member_field_rfid_card', language)}

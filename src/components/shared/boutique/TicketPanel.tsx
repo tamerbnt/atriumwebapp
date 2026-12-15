@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { BoutiqueModalFrame } from './BoutiqueModals';
 import type {
   BoutiqueCustomerOption,
@@ -34,6 +35,7 @@ interface TicketLineRowProps {
   onToggleFree: (lineKey: string) => void;
   onRemove: (lineKey: string) => void;
   strings: BoutiqueStrings;
+  currency: string;
 }
 
 const TicketLineRow = React.memo<TicketLineRowProps>(
@@ -46,6 +48,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
     onToggleFree,
     onRemove,
     strings,
+    currency,
   }) => {
     const unitPrice =
       line.unitPriceOverride ??
@@ -60,7 +63,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
     const tagText = isFree
       ? strings.freeItem
       : fixedDisc > 0
-      ? `−${fixedDisc.toLocaleString('fr-FR')} DZD`
+      ? `−${fixedDisc.toLocaleString('fr-FR')} ${currency}`
       : `−${line.lineDiscountPct} %`;
 
     return (
@@ -199,6 +202,11 @@ export interface TicketPanelProps {
   extraTicketHeaderSlot?: React.ReactNode;
   promotionsSlot?: React.ReactNode;
   rewardsSlot?: React.ReactNode;
+  stylistOptions?: Array<{ id: string; name: string }>;
+  selectedStylistId?: string;
+  onSelectStylist?: (stylistId: string) => void;
+  stylistLabel?: string;
+  stylistPlaceholder?: string;
   strings: BoutiqueStrings;
 }
 
@@ -224,8 +232,14 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
     extraTicketHeaderSlot,
     promotionsSlot,
     rewardsSlot,
+    stylistOptions,
+    selectedStylistId = '',
+    onSelectStylist,
+    stylistLabel = 'Styliste',
+    stylistPlaceholder = 'Sans attribution',
     strings,
   }) => {
+    const businessCurrency = useBusinessCurrency();
     const [customerModalOpen, setCustomerModalOpen] = useState(false);
     const [customerQuery, setCustomerQuery] = useState('');
 
@@ -317,6 +331,30 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           </span>
         </button>
 
+        {stylistOptions && stylistOptions.length > 0 && onSelectStylist && (
+          <div className="shrink-0 mx-3 mb-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--atr-bg)] border border-[var(--atr-line)] flex items-center justify-between gap-2">
+            <label
+              htmlFor="ticket-stylist-select"
+              className="text-[12px] font-medium text-[var(--text-2)] shrink-0"
+            >
+              {stylistLabel}
+            </label>
+            <select
+              id="ticket-stylist-select"
+              value={selectedStylistId}
+              onChange={(e) => onSelectStylist(e.target.value)}
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[12.5px] font-semibold text-[var(--text-1)] text-end cursor-pointer"
+            >
+              <option value="">{stylistPlaceholder}</option>
+              {stylistOptions.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {ticketNote && ticketNote.trim() && (
           <div className="mx-3 mb-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--atr-soft)] text-[12px] text-[var(--text-2)] truncate">
             {ticketNote}
@@ -356,6 +394,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
                 onToggleFree={onToggleLineFree}
                 onRemove={onRemoveLine}
                 strings={strings}
+                currency={businessCurrency}
               />
             ))
           )}
@@ -374,7 +413,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           <div className="flex justify-between text-[13px] text-[var(--text-2)]">
             <span>{strings.subtotal}</span>
             <span className="font-mono tabular-nums">
-              {grossSubtotal.toLocaleString('fr-FR')} DZD
+              {grossSubtotal.toLocaleString('fr-FR')} {businessCurrency}
             </span>
           </div>
 
@@ -382,7 +421,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
             <div className="flex justify-between text-[13px] text-[var(--ok-fg)]">
               <span>{strings.discounts}</span>
               <span className="font-mono tabular-nums">
-                −{allDiscountAmount.toLocaleString('fr-FR')} DZD
+                −{allDiscountAmount.toLocaleString('fr-FR')} {businessCurrency}
               </span>
             </div>
           )}
@@ -391,7 +430,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
             <div className="flex justify-between text-[12px] text-[var(--text-2)]">
               <span>{strings.taxLabel}</span>
               <span className="font-mono tabular-nums">
-                {taxAmount.toLocaleString('fr-FR')} DZD
+                {taxAmount.toLocaleString('fr-FR')} {businessCurrency}
               </span>
             </div>
           )}
@@ -403,7 +442,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
             <span className="font-condensed font-bold text-[clamp(32px,3.1vw,52px)] leading-none tabular-nums text-[var(--text-1)] truncate">
               {totalToPay.toLocaleString('fr-FR')}
               <small className="ms-1.5 text-[clamp(14px,1.2vw,18px)] font-semibold text-[var(--text-2)]">
-                DZD
+                {businessCurrency}
               </small>
             </span>
           </div>

@@ -385,6 +385,9 @@ export const mapAppointmentFromDb = (row: any): Appointment => ({
   loyaltyPointsEarned: row.loyalty_points_earned != null ? Number(row.loyalty_points_earned) : undefined,
   isPaid: row.is_paid !== undefined ? Boolean(row.is_paid) : undefined,
   paymentMethod: row.payment_method || undefined,
+  saleId: row.sale_id || undefined,
+  retailProductsTotal: row.retail_products_total != null ? Number(row.retail_products_total) : undefined,
+  tipAmount: row.tip_amount != null ? Number(row.tip_amount) : undefined,
   version: row.version != null ? Number(row.version) : undefined,
   createdAt: row.created_at,
 });

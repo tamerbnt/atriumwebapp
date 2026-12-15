@@ -91,7 +91,7 @@ export function normalizeSalonMemberRecord(member: Member): Member {
     ...member,
     clientType,
     segmentData: {
-      hairType: typeof seg.hairType === 'string' && seg.hairType ? seg.hairType : 'Standard',
+      hairType: typeof seg.hairType === 'string' ? seg.hairType : '',
       allergies: Array.isArray(seg.allergies) ? seg.allergies : [],
       colorFormulas: Array.isArray(seg.colorFormulas) ? seg.colorFormulas : [],
       loyaltyPoints: Number(seg.loyaltyPoints || 0),

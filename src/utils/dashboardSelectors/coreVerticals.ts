@@ -495,14 +495,22 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
     return ms !== null && ms >= revRange.startMs && ms <= revRange.endMs;
   });
 
+  const isRealizedPaidApt = (a: Appointment) =>
+    Boolean(a.isPaid) && a.status !== 'Cancelled' && a.status !== 'NoShow';
+
   const revenueOfApts = (list: Appointment[]) =>
     list
-      .filter((a) => a.status !== 'Cancelled' && a.status !== 'NoShow')
+      .filter(isRealizedPaidApt)
       .reduce((sum, a) => sum + (a.price || 0) + (a.retailProductsTotal || 0), 0);
 
-  const activeApts = appointments.filter((a) => a.status !== 'Cancelled' && a.status !== 'NoShow');
+  const scheduledPipelineRevenue = revApts
+    .filter((a) => !a.isPaid && a.status !== 'Cancelled' && a.status !== 'NoShow')
+    .reduce((sum, a) => sum + (a.price || 0) + (a.retailProductsTotal || 0), 0);
+
+  const paidApts = appointments.filter(isRealizedPaidApt);
+  const countedPaidAptIds = new Set(paidApts.map((a) => a.id));
   const aptSeries = buildDailySparkSeries(
-    activeApts,
+    paidApts,
     (a) => a.date || a.createdAt,
     (a) => (a.price || 0) + (a.retailProductsTotal || 0),
     revPeriod,
@@ -582,12 +590,11 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
     })
     .filter((b) => b.endHour > timelineStartHour && b.startHour < timelineEndHour);
 
-  // Service category donut from booked appointments joined with services
-  const donutApts = filterByPeriod(appointments, (a) => a.date || a.createdAt, donutPeriod, anchorDate);
+  // Service category donut from paid realized appointments joined with services
+  const donutApts = filterByPeriod(paidApts, (a) => a.date || a.createdAt, donutPeriod, anchorDate);
   const serviceMap = new Map(services.map((s) => [s.id, s]));
   const catTotals = new Map<string, number>();
   for (const a of donutApts) {
-    if (a.status === 'Cancelled') continue;
     const cat = serviceMap.get(a.serviceId)?.category || a.serviceName || 'General';
     catTotals.set(cat, (catTotals.get(cat) || 0) + (a.price || 0));
   }
@@ -598,13 +605,19 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
     color: PALETTE[i % PALETTE.length],
   }));
 
-  // Stacked service vs retail revenue
-  const validRetailSales = sales.filter((s) => s.status !== 'Voided' && s.status !== 'Refunded');
+  // Stacked service vs retail/walk-in/package revenue (deduplicated against paid appointment settlements)
+  const validRetailSales = sales.filter(
+    (s) =>
+      s.status !== 'Voided' &&
+      s.status !== 'Refunded' &&
+      s.status !== 'Canceled' &&
+      (!s.appointmentId || !countedPaidAptIds.has(s.appointmentId))
+  );
   const retailSeries = buildDailySparkSeries(validRetailSales, (s) => s.createdAt, (s) => s.totalAmount || 0, revPeriod, language, anchorDate);
   const mixAptSeries =
     mixPeriod === revPeriod
       ? aptSeries
-      : buildDailySparkSeries(activeApts, (a) => a.date || a.createdAt, (a) => (a.price || 0) + (a.retailProductsTotal || 0), mixPeriod, language, anchorDate);
+      : buildDailySparkSeries(paidApts, (a) => a.date || a.createdAt, (a) => (a.price || 0) + (a.retailProductsTotal || 0), mixPeriod, language, anchorDate);
   const mixRetailSeries =
     mixPeriod === revPeriod
       ? retailSeries
@@ -629,16 +642,25 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
   const totalRevenue = revenueOfApts(revApts) + retailSeries.currentTotal;
   const combinedPrevTotal = aptSeries.previousTotal + retailSeries.previousTotal;
 
-  // Ranked stylists
-  const rankedApts = filterByPeriod(appointments, (a) => a.date || a.createdAt, rankedPeriod, anchorDate);
+  // Ranked stylists (paid appointments + attributed non-duplicate sales)
+  const rankedApts = filterByPeriod(paidApts, (a) => a.date || a.createdAt, rankedPeriod, anchorDate);
+  const rankedSales = filterByPeriod(validRetailSales, (s) => s.createdAt, rankedPeriod, anchorDate);
   const stylistAgg = new Map<string, { label: string; revenue: number; count: number; tips: number }>();
   for (const a of rankedApts) {
-    if (a.status === 'Cancelled' || a.status === 'NoShow') continue;
     const key = a.staffId || a.staffName;
+    if (!key) continue;
     const cur = stylistAgg.get(key) || { label: a.staffName, revenue: 0, count: 0, tips: 0 };
-    cur.revenue += a.price || 0;
+    cur.revenue += (a.price || 0) + (a.retailProductsTotal || 0);
     cur.count += 1;
     cur.tips += a.tipAmount || 0;
+    stylistAgg.set(key, cur);
+  }
+  for (const s of rankedSales) {
+    const key = s.stylistId || s.stylistName;
+    if (!key) continue;
+    const cur = stylistAgg.get(key) || { label: s.stylistName || key, revenue: 0, count: 0, tips: 0 };
+    cur.revenue += s.totalAmount || 0;
+    cur.count += 1;
     stylistAgg.set(key, cur);
   }
   const rankedStylists: RankedItem[] = Array.from(stylistAgg.entries()).map(([id, item]) => ({
@@ -649,6 +671,7 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
 
   return {
     totalRevenue,
+    scheduledPipelineRevenue,
     revenueDelta: computeDeltaPercent(totalRevenue, combinedPrevTotal),
     revenueSpark: combinedRevenueSpark,
     noShowRate,
@@ -664,7 +687,7 @@ export function selectAppointmentDashboard(input: AppointmentDashboardInput) {
     donutSegments,
     stackedBuckets,
     rankedStylists,
-    hasData: appointments.length > 0 || services.length > 0,
+    hasData: appointments.length > 0 || services.length > 0 || validRetailSales.length > 0,
   };
 }
 

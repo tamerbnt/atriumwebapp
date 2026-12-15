@@ -11,6 +11,7 @@ export const AppointmentStaffView: React.FC = () => {
   const { isAr, isEn, language } = foundation;
   const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
   const defaultCommissionPercent = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
+  const defaultRetailCommissionPercent = currentBusinessConfig?.categorySettings?.defaultRetailCommissionPercent ?? 10;
 
   const columns: ColumnDefinition<StaffMember>[] = [
     {
@@ -112,15 +113,19 @@ export const AppointmentStaffView: React.FC = () => {
     },
     {
       id: 'serviceCommissionRate',
-      header: isAr ? 'نسبة العمولة' : isEn ? 'Commission %' : 'Commission Prestations',
+      header: isAr ? 'نسبة العمولة' : isEn ? 'Commissions %' : 'Commissions Soins / Boutique',
       accessorKey: 'serviceCommissionRate',
-      cell: (member) => (
-        <span className="t-small font-semibold text-[var(--brand-text)]">
-          {member.serviceCommissionRate !== undefined
-            ? `${member.serviceCommissionRate}%`
-            : `${defaultCommissionPercent}%`}
-        </span>
-      ),
+      cell: (member) => {
+        const svcRate = member.serviceCommissionRate ?? defaultCommissionPercent;
+        const retRate = member.retailCommissionRate ?? defaultRetailCommissionPercent;
+        return (
+          <div className="tabular-nums">
+            <span className="t-small font-semibold text-[var(--brand-text)]">
+              {isAr ? `خدمات ${svcRate}% · متجر ${retRate}%` : isEn ? `Services ${svcRate}% · Retail ${retRate}%` : `Soins ${svcRate}% · Boutique ${retRate}%`}
+            </span>
+          </div>
+        );
+      },
     },
     {
       id: 'phoneNumber',

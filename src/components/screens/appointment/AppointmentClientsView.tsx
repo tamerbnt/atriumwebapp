@@ -26,6 +26,8 @@ import {
   shallowEqualObjects,
   selectCurrentMembersFromState,
   selectCurrentAppointmentsFromState,
+  selectCurrentSalesFromState,
+  selectCurrentSalonHammamSessionsFromState,
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
   selectCurrentSalonLoyaltyLedgerFromState,
@@ -43,7 +45,6 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { formatMoney } from '../../../utils/rules';
-import { centimesToDzd } from '../../../utils/money';
 import { buildWhatsappBookingUrl, normalizeSalonMemberRecord } from '../../../utils/appointmentDepth';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
@@ -52,6 +53,7 @@ import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsP
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -93,6 +95,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     const {
       members,
       appointments,
+      sales,
+      hammamSessions,
       staff,
       loyaltyLedger,
       prepaidPackages,
@@ -109,6 +113,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
       (s) => ({
         members: selectCurrentMembersFromState(s),
         appointments: selectCurrentAppointmentsFromState(s),
+        sales: selectCurrentSalesFromState(s),
+        hammamSessions: selectCurrentSalonHammamSessionsFromState(s),
         staff: selectCurrentStaffFromState(s),
         loyaltyLedger: selectCurrentSalonLoyaltyLedgerFromState(s),
         prepaidPackages: selectCurrentSalonPrepaidPackagesFromState(s),
@@ -126,6 +132,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     );
 
     const { updateMember, deleteMember, retryCloudSync, upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
+    const businessCurrency = useBusinessCurrency();
+    const isReadOnlyAuditor = useIsReadOnlyAuditor();
     const isAr = language === 'ar';
     const isEn = language === 'en';
 
@@ -149,6 +157,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     const [pinnedClientIds, setPinnedClientIds] = useState<Set<string>>(() => new Set());
     const [inspectingClient, setInspectingClient] = useState<Member | null>(null);
     const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
+    const [editingFormulaId, setEditingFormulaId] = useState<string | null>(null);
     const [newFormulaText, setNewFormulaText] = useState('');
     const [newFormulaStylist, setNewFormulaStylist] = useState(() => staff[0]?.fullName || '');
     const [newFormulaNotes, setNewFormulaNotes] = useState('');
@@ -341,6 +350,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     }, []);
 
     const handleBatchSetVIP = useCallback(() => {
+      if (isReadOnlyAuditor) return;
       const count = selectedClientIds.size;
       if (count === 0) return;
       runUndoBatch(
@@ -360,6 +370,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             if (client) {
               updateMember(id, {
                 membershipPlanName: 'VIP',
+                clientType: 'vip',
                 segmentData: { ...client.segmentData, isVip: true },
               });
             }
@@ -367,9 +378,10 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         }
       );
       setSelectedClientIds(new Set());
-    }, [selectedClientIds, salonClients, updateMember, isAr, isEn]);
+    }, [isReadOnlyAuditor, selectedClientIds, salonClients, updateMember, isAr, isEn]);
 
     const handleBatchDelete = useCallback(() => {
+      if (isReadOnlyAuditor) return;
       const count = selectedClientIds.size;
       if (count === 0) return;
       runUndoBatch(
@@ -388,29 +400,60 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         }
       );
       setSelectedClientIds(new Set());
-    }, [selectedClientIds, deleteMember, isAr, isEn]);
+    }, [isReadOnlyAuditor, selectedClientIds, deleteMember, isAr, isEn]);
 
-    const handleAddFormula = useCallback(
+    const handleAddOrUpdateFormula = useCallback(
       (e: React.FormEvent) => {
         e.preventDefault();
-        if (!inspectingClient || !newFormulaText.trim()) return;
-        const updatedFormulas = [
-          {
-            id: `form_${Date.now()}`,
-            date: new Date().toISOString().split('T')[0],
-            formula: newFormulaText.trim(),
-            stylist: newFormulaStylist,
-            notes: newFormulaNotes.trim() || undefined,
-          },
-          ...(inspectingClient.segmentData?.colorFormulas || []),
-        ];
+        if (isReadOnlyAuditor || !inspectingClient || !newFormulaText.trim()) return;
+        const existingFormulas = inspectingClient.segmentData?.colorFormulas || [];
+        const updatedFormulas = editingFormulaId
+          ? existingFormulas.map((f: any) =>
+              f.id === editingFormulaId
+                ? {
+                    ...f,
+                    formula: newFormulaText.trim(),
+                    stylist: newFormulaStylist,
+                    notes: newFormulaNotes.trim() || undefined,
+                  }
+                : f
+            )
+          : [
+              {
+                id: `form_${Date.now()}`,
+                date: new Date().toISOString().split('T')[0],
+                formula: newFormulaText.trim(),
+                stylist: newFormulaStylist,
+                notes: newFormulaNotes.trim() || undefined,
+              },
+              ...existingFormulas,
+            ];
         const nextSeg = { ...inspectingClient.segmentData, colorFormulas: updatedFormulas };
         updateMember(inspectingClient.id, { segmentData: nextSeg });
         setInspectingClient({ ...inspectingClient, segmentData: nextSeg });
+        setEditingFormulaId(null);
         setNewFormulaText('');
         setNewFormulaNotes('');
       },
-      [inspectingClient, newFormulaText, newFormulaStylist, newFormulaNotes, updateMember]
+      [isReadOnlyAuditor, inspectingClient, editingFormulaId, newFormulaText, newFormulaStylist, newFormulaNotes, updateMember]
+    );
+
+    const handleDeleteFormula = useCallback(
+      (formulaId: string) => {
+        if (isReadOnlyAuditor || !inspectingClient) return;
+        const updatedFormulas = (inspectingClient.segmentData?.colorFormulas || []).filter(
+          (f: any) => f.id !== formulaId
+        );
+        const nextSeg = { ...inspectingClient.segmentData, colorFormulas: updatedFormulas };
+        updateMember(inspectingClient.id, { segmentData: nextSeg });
+        setInspectingClient({ ...inspectingClient, segmentData: nextSeg });
+        if (editingFormulaId === formulaId) {
+          setEditingFormulaId(null);
+          setNewFormulaText('');
+          setNewFormulaNotes('');
+        }
+      },
+      [isReadOnlyAuditor, inspectingClient, editingFormulaId, updateMember]
     );
 
     const handleExportCSV = useCallback(() => {
@@ -421,7 +464,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         isAr ? 'نوع الشعر' : 'Type Cheveux',
         isAr ? 'المصففة' : 'Styliste Attitré',
         isAr ? 'الزيارات' : 'Visites',
-        isAr ? 'الإجمالي' : 'Total Dépensé (DZD)',
+        isAr ? 'الإجمالي' : 'Total Dépensé',
         isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         'QR Token',
         'Barcode EAN-13',
@@ -436,7 +479,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           c.fullName,
           c.phoneNumber || '',
           c.email || '',
-          c.segmentData?.hairType || 'Ondulé',
+          c.segmentData?.hairType || '—',
           c.segmentData?.preferredStylistName || defaultStylistFallback,
           c.segmentData?.totalVisits || 1,
           c.segmentData?.lifetimeSpent || 0,
@@ -590,13 +633,14 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           renderCell: (client) => {
             const seg = client.segmentData;
             const lastFormula = seg?.colorFormulas?.[0]?.formula;
+            const hairSummary = [seg?.hairType, seg?.hairLength].filter(Boolean).join(' · ') || '—';
             return (
               <div className="min-w-0">
                 <span className="t-small font-semibold text-[var(--ink)] block truncate">
-                  {seg?.hairType || 'Ondulé'} · {seg?.hairLength || 'Mi-long'}
+                  {hairSummary}
                 </span>
                 <span className="t-cap tabular-nums text-[var(--muted)] truncate block">
-                  {lastFormula || (seg?.scalpCondition || 'Normal')}
+                  {lastFormula || seg?.scalpCondition || '—'}
                 </span>
               </div>
             );
@@ -622,10 +666,10 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           renderCell: (client) => (
             <div className="tabular-nums">
               <span className="t-small font-semibold tabular-nums text-[var(--brand-text)] block">
-                {formatMoney(client.segmentData?.lifetimeSpent || 0)}
+                {formatMoney(client.segmentData?.lifetimeSpent || 0, businessCurrency)}
               </span>
               <span className="t-cap text-[var(--muted)] block">
-                {client.segmentData?.totalVisits || client.remainingSessions || 1} visites
+                {client.segmentData?.totalVisits || client.remainingSessions || 0} visites
               </span>
             </div>
           ),
@@ -641,7 +685,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           ),
         },
       ],
-      [isAr, isEn, branchesById, currentBranch, language, defaultStylistFallback]
+      [isAr, isEn, branchesById, currentBranch, language, defaultStylistFallback, businessCurrency]
     );
 
     const getRowMeta = useCallback(
@@ -650,6 +694,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         const hasAllergies = Boolean(client.segmentData?.allergies && client.segmentData.allergies.length > 0);
         const branch = resolveRecordBranch(client, branchesById, currentBranch, language);
         const lastFormula = client.segmentData?.colorFormulas?.[0]?.formula;
+        const hairSummary = [client.segmentData?.hairType, client.segmentData?.hairLength].filter(Boolean).join(' · ') || '—';
         return {
           subline: `${client.phoneNumber || '—'} · ${client.segmentData?.preferredStylistName || defaultStylistFallback}`,
           categoryLabel: isVip ? 'VIP LOUNGE' : client.segmentData?.hairType || 'Standard',
@@ -659,8 +704,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             ? 'VIP'
             : isAr ? 'نشطة' : isEn ? 'Active' : 'Active',
           statusVariant: hasAllergies ? 'blocked' : isVip ? 'warning' : 'active',
-          metricPrimary: formatMoney(client.segmentData?.lifetimeSpent || 0),
-          metricSecondary: `${client.segmentData?.totalVisits || 1} ${isAr ? 'زيارات' : 'visites'}`,
+          metricPrimary: formatMoney(client.segmentData?.lifetimeSpent || 0, businessCurrency),
+          metricSecondary: `${client.segmentData?.totalVisits || 0} ${isAr ? 'زيارات' : 'visites'}`,
           detailCol1: {
             heading: isAr ? 'بيانات الاتصال' : isEn ? 'Contact & Branch' : 'Contact & Salon',
             primaryText: client.phoneNumber || '—',
@@ -669,8 +714,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           },
           detailCol2: {
             heading: isAr ? 'التشخيص والوصفة' : isEn ? 'Diagnostic & Formula' : 'Diagnostic Capillaire',
-            primaryText: `${client.segmentData?.hairType || 'Ondulé'} · ${client.segmentData?.hairLength || 'Mi-long'}`,
-            secondaryText: lastFormula || client.segmentData?.scalpCondition || 'Cuir chevelu normal',
+            primaryText: hairSummary,
+            secondaryText: lastFormula || client.segmentData?.scalpCondition || '—',
           },
           detailCol3: {
             heading: isAr ? 'المصففة والتنبيهات' : isEn ? 'Stylist & Alerts' : 'Styliste & Préférences',
@@ -681,20 +726,24 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           },
         };
       },
-      [branchesById, currentBranch, language, isAr, isEn, defaultStylistFallback]
+      [branchesById, currentBranch, language, isAr, isEn, defaultStylistFallback, businessCurrency]
     );
 
     const getFanActions = useCallback(
       (client: Member): KineticRowFanAction[] => [
-        {
-          id: 'book',
-          label: isAr ? 'حجز موعد' : isEn ? 'Book' : 'Prendre RDV',
-          icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-          onClick: () => {
-            setBookingClientId(client.id);
-            setIsNewBookingModalOpen(true);
-          },
-        },
+        ...(!isReadOnlyAuditor
+          ? [
+              {
+                id: 'book',
+                label: isAr ? 'حجز موعد' : isEn ? 'Book' : 'Prendre RDV',
+                icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => {
+                  setBookingClientId(client.id);
+                  setIsNewBookingModalOpen(true);
+                },
+              },
+            ]
+          : []),
         {
           id: 'view',
           label: isAr ? 'معاينة' : isEn ? 'Inspect' : 'Dossier',
@@ -704,18 +753,22 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             setInspectingClient(client);
           },
         },
-        {
-          id: 'del',
-          label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          isDanger: true,
-          onClick: () => {
-            deleteMember(client.id);
-            if (inspectingClient?.id === client.id) setInspectingClient(null);
-          },
-        },
+        ...(!isReadOnlyAuditor
+          ? [
+              {
+                id: 'del',
+                label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+                isDanger: true,
+                onClick: () => {
+                  deleteMember(client.id);
+                  if (inspectingClient?.id === client.id) setInspectingClient(null);
+                },
+              },
+            ]
+          : []),
       ],
-      [isAr, isEn, deleteMember, inspectingClient?.id]
+      [isReadOnlyAuditor, isAr, isEn, deleteMember, inspectingClient?.id]
     );
 
     const getDetailActions = useCallback(
@@ -726,17 +779,21 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
           onClick: () => setInspectingClient(client),
         },
-        {
-          id: 'book',
-          label: isAr ? 'حجز جديد' : isEn ? 'New Booking' : 'Nouveau RDV',
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-          onClick: () => {
-            setBookingClientId(client.id);
-            setIsNewBookingModalOpen(true);
-          },
-        },
+        ...(!isReadOnlyAuditor
+          ? [
+              {
+                id: 'book',
+                label: isAr ? 'حجز جديد' : isEn ? 'New Booking' : 'Nouveau RDV',
+                icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+                onClick: () => {
+                  setBookingClientId(client.id);
+                  setIsNewBookingModalOpen(true);
+                },
+              },
+            ]
+          : []),
       ],
-      [isAr, isEn]
+      [isReadOnlyAuditor, isAr, isEn]
     );
 
     const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -769,7 +826,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           icon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'العملاء' : 'Clients'}
           secondaryActions={
-            onAddMember ? (
+            !isReadOnlyAuditor && onAddMember ? (
               <AtriumButton
                 variant="secondary"
                 size="md"
@@ -781,15 +838,19 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
               </AtriumButton>
             ) : undefined
           }
-          primaryAction={{
-            label: isAr ? 'حجز موعد' : isEn ? 'Book Appointment' : 'Prendre RDV',
-            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-            dataAction: 'book-appointment',
-            onClick: () => {
-              setBookingClientId(undefined);
-              setIsNewBookingModalOpen(true);
-            },
-          }}
+          primaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'حجز موعد' : isEn ? 'Book Appointment' : 'Prendre RDV',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 'book-appointment',
+                  onClick: () => {
+                    setBookingClientId(undefined);
+                    setIsNewBookingModalOpen(true);
+                  },
+                }
+              : undefined
+          }
         />
 
         <ScreenKpiBanner
@@ -818,7 +879,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             badgeSuffix: isAr ? 'ملفات' : 'fiches',
             valuePrefix: '',
             valueCount: metrics.totalLifetimeSpend,
-            formatValue: (n) => formatMoney(n),
+            formatValue: (n) => formatMoney(n, businessCurrency),
             caption: `${currentBranch?.name || 'Luxe Spa'} · ${isAr ? 'سجل الصالون' : 'Dossiers Salon'}`,
           }}
         />
@@ -895,23 +956,35 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
               setDrawerOpenerEl(opener || null);
               setInspectingClient(client);
             }}
-            onEdit={(client, opener) => {
-              if (onEditMember) onEditMember(client);
-              else {
-                setDrawerOpenerEl(opener || null);
-                setInspectingClient(client);
-              }
-            }}
-            onDelete={(client) => {
-              deleteMember(client.id);
-              if (inspectingClient?.id === client.id) setInspectingClient(null);
-            }}
-            bulkSecondaryAction={{
-              label: isAr ? 'ترقية VIP' : 'Promouvoir VIP',
-              icon: <Star size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: handleBatchSetVIP,
-              variant: 'warning',
-            }}
+            onEdit={
+              !isReadOnlyAuditor
+                ? (client, opener) => {
+                    if (onEditMember) onEditMember(client);
+                    else {
+                      setDrawerOpenerEl(opener || null);
+                      setInspectingClient(client);
+                    }
+                  }
+                : undefined
+            }
+            onDelete={
+              !isReadOnlyAuditor
+                ? (client) => {
+                    deleteMember(client.id);
+                    if (inspectingClient?.id === client.id) setInspectingClient(null);
+                  }
+                : undefined
+            }
+            bulkSecondaryAction={
+              !isReadOnlyAuditor
+                ? {
+                    label: isAr ? 'ترقية VIP' : 'Promouvoir VIP',
+                    icon: <Star size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: handleBatchSetVIP,
+                    variant: 'warning',
+                  }
+                : undefined
+            }
             bulkCustomActions={[
               {
                 id: 'cr80_badges',
@@ -923,7 +996,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                 },
               },
             ]}
-            onBulkDelete={handleBatchDelete}
+            onBulkDelete={!isReadOnlyAuditor ? handleBatchDelete : undefined}
             emptyTitle={isAr ? 'لا توجد زبونات' : 'Aucun dossier cliente trouvé'}
             emptyDescription={isAr ? 'جرب تعديل الفلاتر' : 'Ajustez vos critères de recherche ou filtres.'}
             onResetFilters={handleResetFilters}
@@ -972,16 +1045,63 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             { id: 'history', label: isAr ? 'الزيارات' : isEn ? 'Visits' : 'Visites & Notes' },
             ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
           ]}
-          onClose={() => setInspectingClient(null)}
-          onSelectItem={(c) => setInspectingClient(c)}
-          holdToDelete
-          deleteLabel={isAr ? 'حذف' : 'Supprimer'}
-          onDelete={(c) => {
-            deleteMember(c.id);
+          onClose={() => {
             setInspectingClient(null);
+            setEditingFormulaId(null);
+            setNewFormulaText('');
+            setNewFormulaNotes('');
           }}
+          onSelectItem={(c) => {
+            setInspectingClient(c);
+            setEditingFormulaId(null);
+          }}
+          holdToDelete={!isReadOnlyAuditor}
+          deleteLabel={isAr ? 'حذف' : 'Supprimer'}
+          onDelete={
+            !isReadOnlyAuditor
+              ? (c) => {
+                  deleteMember(c.id);
+                  setInspectingClient(null);
+                }
+              : undefined
+          }
           renderBody={(client, activeTab) => {
-            const clientAppointments = appointments.filter((a) => a.clientName === client.fullName);
+            const nameLower = client.fullName.trim().toLowerCase();
+            const clientAppointments = appointments.filter(
+              (a) => a.clientId === client.id || (a.clientName && a.clientName.trim().toLowerCase() === nameLower)
+            );
+            const clientSales = sales.filter(
+              (s) => s.memberId === client.id || (s.memberName && s.memberName.trim().toLowerCase() === nameLower)
+            );
+            const clientHammams = hammamSessions.filter(
+              (h) => h.clientId === client.id || (h.clientName && h.clientName.trim().toLowerCase() === nameLower)
+            );
+            const unifiedHistory = [
+              ...clientAppointments.map((apt) => ({
+                id: `apt_${apt.id}`,
+                date: apt.date,
+                title: apt.serviceName,
+                subtitle: `${apt.date} à ${apt.startTime} · ${apt.staffName || 'RDV'} (${apt.status})`,
+                amount: apt.price || 0,
+              })),
+              ...clientSales
+                .filter((s) => !s.sourceAppointmentId && s.status !== 'Voided')
+                .map((s) => ({
+                  id: `sale_${s.id}`,
+                  date: (s.createdAt || '').slice(0, 10),
+                  title: s.items?.[0]?.productName || s.notes || 'Ticket Caisse',
+                  subtitle: `${(s.createdAt || '').slice(0, 10)} · ${s.source || 'Boutique'} (${s.paymentMethod})`,
+                  amount: s.totalAmount || 0,
+                })),
+              ...clientHammams.map((h) => ({
+                id: `ham_${h.id}`,
+                date: h.date,
+                title: `${h.cabinName} (Hammam)`,
+                subtitle: `${h.date} ${h.startTime} · ${h.attendantName || 'Spa'} (${h.status})`,
+                amount: Math.round((h.priceCentimes || 0) / 100),
+              })),
+            ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
             const allergies = client.segmentData?.allergies || [];
             const formulas = client.segmentData?.colorFormulas || [];
             const branchName = resolveRecordBranch(client, branchesById, currentBranch, language).name;
@@ -1004,46 +1124,73 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             if (activeTab === 'formulas') {
               return (
                 <>
-                  <InspectorSection index={0} title={isAr ? 'إضافة وصفة صبغة' : isEn ? 'Add Color Formula' : 'Nouvelle formulation'}>
-                    <InspectorCard className="py-4">
-                      <form onSubmit={handleAddFormula} className="space-y-3 py-1">
-                        <LabelInput
-                          field="Formula"
-                          label="Formule exacte (dosages, oxydant, patine)"
-                          value={newFormulaText}
-                          onChange={setNewFormulaText}
-                          placeholder="Ex: Base 6.1 (40g) + Oxy 20vol"
-                          width="100%"
-                          height={40}
-                          corner={12}
-                        />
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <LabelSelect
-                            field="Stylist"
-                            label="Styliste"
-                            value={newFormulaStylist}
-                            onChange={setNewFormulaStylist}
-                            options={salonStylists.map((s) => ({ value: s.fullName, label: s.fullName }))}
-                            height={40}
-                            corner={12}
-                          />
+                  {!isReadOnlyAuditor && (
+                    <InspectorSection
+                      index={0}
+                      title={
+                        editingFormulaId
+                          ? isAr ? 'تعديل الوصفة' : isEn ? 'Edit Color Formula' : 'Modifier la formulation'
+                          : isAr ? 'إضافة وصفة صبغة' : isEn ? 'Add Color Formula' : 'Nouvelle formulation'
+                      }
+                    >
+                      <InspectorCard className="py-4">
+                        <form onSubmit={handleAddOrUpdateFormula} className="space-y-3 py-1">
                           <LabelInput
-                            field="Notes"
-                            label="Temps de pose"
-                            value={newFormulaNotes}
-                            onChange={setNewFormulaNotes}
-                            placeholder="Pose: 35 min"
+                            field="Formula"
+                            label="Formule exacte (dosages, oxydant, patine)"
+                            value={newFormulaText}
+                            onChange={setNewFormulaText}
+                            placeholder="Ex: Base 6.1 (40g) + Oxy 20vol"
                             width="100%"
                             height={40}
                             corner={12}
                           />
-                        </div>
-                        <AtriumButton type="submit" variant="primary" size="sm">
-                          Enregistrer la Formule
-                        </AtriumButton>
-                      </form>
-                    </InspectorCard>
-                  </InspectorSection>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <LabelSelect
+                              field="Stylist"
+                              label="Styliste"
+                              value={newFormulaStylist}
+                              onChange={setNewFormulaStylist}
+                              options={salonStylists.map((s) => ({ value: s.fullName, label: s.fullName }))}
+                              height={40}
+                              corner={12}
+                            />
+                            <LabelInput
+                              field="Notes"
+                              label="Temps de pose"
+                              value={newFormulaNotes}
+                              onChange={setNewFormulaNotes}
+                              placeholder="Pose: 35 min"
+                              width="100%"
+                              height={40}
+                              corner={12}
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <AtriumButton type="submit" variant="primary" size="sm">
+                              {editingFormulaId
+                                ? isAr ? 'تحديث الوصفة' : isEn ? 'Update Formula' : 'Mettre à jour'
+                                : isAr ? 'حفظ الوصفة' : isEn ? 'Save Formula' : 'Enregistrer la Formule'}
+                            </AtriumButton>
+                            {editingFormulaId && (
+                              <AtriumButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingFormulaId(null);
+                                  setNewFormulaText('');
+                                  setNewFormulaNotes('');
+                                }}
+                              >
+                                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+                              </AtriumButton>
+                            )}
+                          </div>
+                        </form>
+                      </InspectorCard>
+                    </InspectorSection>
+                  )}
 
                   <InspectorSection index={1} title={`Historique formules (${formulas.length})`}>
                     {formulas.length === 0 ? (
@@ -1052,19 +1199,47 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                           variant="compact"
                           icon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
                           title="Aucune formulation enregistrée"
-                          description="Ajoutez le dosage couleur ci-dessus"
+                          description={isReadOnlyAuditor ? 'Aucune formule enregistrée' : 'Ajoutez le dosage couleur ci-dessus'}
                         />
                       </KineticEmptyStateMotion>
                     ) : (
                       <InspectorCard>
                         {formulas.map((f: any, idx: number, arr: any[]) => (
-                          <InspectorListItem
-                            key={f.id}
-                            title={f.formula}
-                            subtitle={`${f.date} · Styliste: ${f.stylist}${f.notes ? ` · ${f.notes}` : ''}`}
-                            badge={{ label: 'Tech', tone: 'warn' }}
-                            isLast={idx === arr.length - 1}
-                          />
+                          <div key={f.id} className="relative flex items-center justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <InspectorListItem
+                                title={f.formula}
+                                subtitle={`${f.date} · Styliste: ${f.stylist || '—'}${f.notes ? ` · ${f.notes}` : ''}`}
+                                badge={{ label: 'Tech', tone: 'warn' }}
+                                isLast={idx === arr.length - 1}
+                              />
+                            </div>
+                            {!isReadOnlyAuditor && (
+                              <div className="flex items-center gap-1 pr-2 shrink-0">
+                                <button
+                                  type="button"
+                                  aria-label="Modifier formule"
+                                  onClick={() => {
+                                    setEditingFormulaId(f.id);
+                                    setNewFormulaText(f.formula || '');
+                                    setNewFormulaStylist(f.stylist || salonStylists[0]?.fullName || '');
+                                    setNewFormulaNotes(f.notes || '');
+                                  }}
+                                  className="p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+                                >
+                                  <Edit2 size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Supprimer formule"
+                                  onClick={() => handleDeleteFormula(f.id)}
+                                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         ))}
                       </InspectorCard>
                     )}
@@ -1078,21 +1253,25 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                 <>
                   <InspectorSection index={0} title="Cumul Dépenses">
                     <InspectorBigStat
-                      value={formatMoney(client.segmentData?.lifetimeSpent || 0)}
+                      value={formatMoney(client.segmentData?.lifetimeSpent || 0, businessCurrency)}
                       tone="accent"
-                      action={{
-                        label: isAr ? 'برمجة موعد' : isEn ? 'Schedule Visit' : 'Programmer un Soin',
-                        onClick: () => {
-                          setBookingClientId(client.id);
-                          setInspectingClient(null);
-                          setIsNewBookingModalOpen(true);
-                        },
-                      }}
+                      action={
+                        !isReadOnlyAuditor
+                          ? {
+                              label: isAr ? 'برمجة موعد' : isEn ? 'Schedule Visit' : 'Programmer un Soin',
+                              onClick: () => {
+                                setBookingClientId(client.id);
+                                setInspectingClient(null);
+                                setIsNewBookingModalOpen(true);
+                              },
+                            }
+                          : undefined
+                      }
                     />
                   </InspectorSection>
 
-                  <InspectorSection index={1} title={`Historique prestations (${clientAppointments.length})`}>
-                    {clientAppointments.length === 0 ? (
+                  <InspectorSection index={1} title={`Historique prestations (${unifiedHistory.length})`}>
+                    {unifiedHistory.length === 0 ? (
                       <KineticEmptyStateMotion motionKey={`apt-hist-${client.id}`}>
                         <EmptyState
                           variant="compact"
@@ -1103,12 +1282,12 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       </KineticEmptyStateMotion>
                     ) : (
                       <InspectorCard>
-                        {clientAppointments.slice(0, 6).map((apt, idx, arr) => (
+                        {unifiedHistory.slice(0, 10).map((item, idx, arr) => (
                           <InspectorListItem
-                            key={apt.id}
-                            title={apt.serviceName}
-                            subtitle={`${apt.date} à ${apt.startTime} · ${apt.staffName}`}
-                            metaRight={formatMoney(apt.price)}
+                            key={item.id}
+                            title={item.title}
+                            subtitle={item.subtitle}
+                            metaRight={formatMoney(item.amount, businessCurrency)}
                             isLast={idx === arr.length - 1}
                           />
                         ))}
@@ -1120,9 +1299,13 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                     <InspectorNotesField
                       value={client.notes || ''}
                       placeholder="Ajouter une préférence boisson, protocole cuir chevelu..."
-                      onSave={(txt) => {
-                        updateMember(client.id, { notes: txt });
-                      }}
+                      onSave={
+                        !isReadOnlyAuditor
+                          ? (txt) => {
+                              updateMember(client.id, { notes: txt });
+                            }
+                          : undefined
+                      }
                     />
                   </InspectorSection>
                 </>
@@ -1138,44 +1321,54 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                 <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                   <InspectorQuickActions
                     actions={[
-                      {
-                        id: 'book',
-                        label: isAr ? 'حجز موعد' : isEn ? 'Book Care' : 'Nouveau Soin',
-                        icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
-                        primary: true,
-                        onClick: () => {
-                          setBookingClientId(client.id);
-                          setInspectingClient(null);
-                          setIsNewBookingModalOpen(true);
-                        },
-                      },
-                      ...(onEditMember
+                      ...(!isReadOnlyAuditor
                         ? [
                             {
-                              id: 'edit',
-                              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                              id: 'book',
+                              label: isAr ? 'حجز موعد' : isEn ? 'Book Care' : 'Nouveau Soin',
+                              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
+                              primary: true,
                               onClick: () => {
+                                setBookingClientId(client.id);
                                 setInspectingClient(null);
-                                onEditMember(client);
+                                setIsNewBookingModalOpen(true);
+                              },
+                            },
+                            ...(onEditMember
+                              ? [
+                                  {
+                                    id: 'edit',
+                                    label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                                    onClick: () => {
+                                      setInspectingClient(null);
+                                      onEditMember(client);
+                                    },
+                                  },
+                                ]
+                              : []),
+                            {
+                              id: 'vip',
+                              label: client.segmentData?.isVip ? 'Retirer VIP' : 'Passer VIP',
+                              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Star size={16} strokeWidth={2} aria-hidden="true" /></span>,
+                              onClick: () => {
+                                const nextVip = !client.segmentData?.isVip;
+                                const nextSeg = { ...client.segmentData, isVip: nextVip };
+                                updateMember(client.id, {
+                                  membershipPlanName: nextVip ? 'VIP' : 'Standard',
+                                  clientType: nextVip ? 'vip' : 'regular',
+                                  segmentData: nextSeg,
+                                });
+                                setInspectingClient({
+                                  ...client,
+                                  membershipPlanName: nextVip ? 'VIP' : 'Standard',
+                                  clientType: nextVip ? 'vip' : 'regular',
+                                  segmentData: nextSeg,
+                                });
                               },
                             },
                           ]
                         : []),
-                      {
-                        id: 'vip',
-                        label: client.segmentData?.isVip ? 'Retirer VIP' : 'Passer VIP',
-                        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Star size={16} strokeWidth={2} aria-hidden="true" /></span>,
-                        onClick: () => {
-                          const nextVip = !client.segmentData?.isVip;
-                          const nextSeg = { ...client.segmentData, isVip: nextVip };
-                          updateMember(client.id, {
-                            membershipPlanName: nextVip ? 'VIP' : 'Standard',
-                            segmentData: nextSeg,
-                          });
-                          setInspectingClient({ ...client, segmentData: nextSeg });
-                        },
-                      },
                       {
                         id: 'call',
                         label: isAr ? 'نسخ الهاتف' : isEn ? 'Copy Phone' : 'Copier Tél.',
@@ -1197,10 +1390,10 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
 
                 <InspectorSection index={1} title="Fiche Morpho-Capillaire">
                   <InspectorCard>
-                    <InspectorKeyValue label="Nature cheveux" value={client.segmentData?.hairType || 'Ondulé'} mono={false} />
-                    <InspectorKeyValue label="Longueur" value={client.segmentData?.hairLength || 'Long'} mono={false} />
-                    <InspectorKeyValue label="Cuir chevelu" value={client.segmentData?.scalpCondition || 'Sensible'} mono={false} />
-                    <InspectorKeyValue label="Patch Test" value={client.segmentData?.patchTestDate || '2026-09-15'} tone="ok" isLast />
+                    <InspectorKeyValue label="Nature cheveux" value={client.segmentData?.hairType || '—'} mono={false} />
+                    <InspectorKeyValue label="Longueur" value={client.segmentData?.hairLength || '—'} mono={false} />
+                    <InspectorKeyValue label="Cuir chevelu" value={client.segmentData?.scalpCondition || '—'} mono={false} />
+                    <InspectorKeyValue label="Patch Test" value={client.segmentData?.patchTestDate || '—'} tone={client.segmentData?.patchTestDate ? 'ok' : undefined} isLast />
                   </InspectorCard>
                 </InspectorSection>
 

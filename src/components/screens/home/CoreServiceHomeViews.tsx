@@ -706,6 +706,14 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
 // ============================================================================
 export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canAccessHistory = useCanAccessScreen('history');
+
   const { role, currency, branchName, appointments, members, services, staff, sales } = useAtriumSelector(
     (s) => ({
       role: s.activeAppointmentRole || 'owner',
@@ -796,35 +804,48 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
   );
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'open-agenda',
-      label: l3(language, 'Nouveau rendez-vous', 'Book appointment', 'موعد جديد'),
-      icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'scheduler',
-      onClick: () => setScreenAction('scheduler'),
-    },
-    {
-      id: 'add-client',
-      label: l3(language, 'Nouvelle fiche client', 'New client', 'عميل جديد'),
-      icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'members',
-      onClick: () => (onAddMember ? onAddMember() : setScreenAction('members')),
-    },
-    {
-      id: 'open-services',
-      label: l3(language, 'Carte des soins', 'Service menu', 'قائمة الخدمات'),
-      icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'shop',
-      onClick: () => setScreenAction('shop'),
-    },
+    ...(canAccessScheduler && !isReadOnlyAuditor
+      ? [
+          {
+            id: 'open-agenda',
+            label: l3(language, 'Nouveau rendez-vous', 'Book appointment', 'موعد جديد'),
+            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'scheduler',
+            onClick: () => setScreenAction('scheduler'),
+          },
+        ]
+      : []),
+    ...(canAccessMembers && !isReadOnlyAuditor
+      ? [
+          {
+            id: 'add-client',
+            label: l3(language, 'Nouvelle fiche client', 'New client', 'عميل جديد'),
+            icon: <UserPlus size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'members',
+            onClick: () => (onAddMember ? onAddMember() : setScreenAction('members')),
+          },
+        ]
+      : []),
+    ...(canAccessShop
+      ? [
+          {
+            id: 'open-services',
+            label: l3(language, 'Carte des soins', 'Service menu', 'قائمة الخدمات'),
+            icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'shop',
+            onClick: () => setScreenAction('shop'),
+          },
+        ]
+      : []),
   ];
 
   if (role === 'staff' || role === 'stylist') {
+    const stylistTarget = canAccessScheduler ? 'scheduler' : canAccessMembers ? 'members' : 'home';
     return (
       <HomeShell
         roleKey={role}
-        quickActions={quickActions.slice(0, 2)}
-        dashboardTarget="dashboard"
+        quickActions={quickActions}
+        dashboardTarget={stylistTarget}
         dashboardLabel={l3(language, 'Poste Fauteuils', 'Chair Station', 'محطة الفوتوي')}
         testId="home-appointment-staff"
       >
@@ -863,7 +884,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
                 { value: appointments.length, label: l3(language, 'Rendez-vous', 'Bookings', 'المواعيد') },
                 { value: services.length, label: l3(language, 'Prestations', 'Services', 'الخدمات') },
               ]}
-              targetScreen="dashboard"
+              targetScreen={stylistTarget}
             />
           }
           priorityChildren={
@@ -887,34 +908,38 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
 
         <HomeOperationalRow title={l3(language, 'Agenda & Fichier Clients', 'Salon Spaces', 'أقسام الصالون')}>
-          <HomeKioskCard
-            config={{
-              id: 'salon-chair-kiosk',
-              eyebrow: l3(language, 'Poste Praticien', 'Stylist Station', 'محطة المختص'),
-              title: l3(language, 'Fauteuils & Encaissement Rapide', 'Quick Chair & Walk-ins', 'إدارة الكراسي والزبائن'),
-              ctaLabel: l3(language, 'Ouvrir les Fauteuils', 'Open Chair Desk', 'فتح محطة الكراسي'),
-              icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
-              metricValue: inChairCount,
-              metricLabel: l3(language, 'En fauteuil', 'In chair', 'قيد الخدمة'),
-              items: apptRows.slice(0, 3),
-              targetScreen: 'dashboard',
-            }}
-          />
-          <HomePreviewCard
-            config={{
-              id: 'salon-clients-staff',
-              tone: 'lavender',
-              title: l3(language, 'Clientèle', 'Clients', 'الزبائن'),
-              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: members.length,
-              countLabel: `${members.length} ${l3(language, 'fiches', 'profiles', 'ملف')}`,
-              items: clientRows,
-              targetScreen: 'members',
-              emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients registered.', 'لا يوجد زبائن بعد.'),
-              emptyCtaLabel: l3(language, 'Ajouter client', 'Add client', 'إضافة زبون'),
-              onEmptyAction: onAddMember,
-            }}
-          />
+          {canAccessScheduler && (
+            <HomeKioskCard
+              config={{
+                id: 'salon-chair-kiosk',
+                eyebrow: l3(language, 'Poste Praticien', 'Stylist Station', 'محطة المختص'),
+                title: l3(language, 'Fauteuils & Encaissement Rapide', 'Quick Chair & Walk-ins', 'إدارة الكراسي والزبائن'),
+                ctaLabel: l3(language, 'Ouvrir les Fauteuils', 'Open Chair Desk', 'فتح محطة الكراسي'),
+                icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
+                metricValue: inChairCount,
+                metricLabel: l3(language, 'En fauteuil', 'In chair', 'قيد الخدمة'),
+                items: apptRows.slice(0, 3),
+                targetScreen: 'scheduler',
+              }}
+            />
+          )}
+          {canAccessMembers && (
+            <HomePreviewCard
+              config={{
+                id: 'salon-clients-staff',
+                tone: 'lavender',
+                title: l3(language, 'Clientèle', 'Clients', 'الزبائن'),
+                icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+                count: members.length,
+                countLabel: `${members.length} ${l3(language, 'fiches', 'profiles', 'ملف')}`,
+                items: clientRows,
+                targetScreen: 'members',
+                emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients registered.', 'لا يوجد زبائن بعد.'),
+                emptyCtaLabel: l3(language, 'Ajouter client', 'Add client', 'إضافة زبون'),
+                onEmptyAction: isReadOnlyAuditor ? undefined : onAddMember,
+              }}
+            />
+          )}
           <HomePreviewCard
             config={{
               id: 'salon-services-staff',
@@ -924,7 +949,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               count: services.length,
               countLabel: `${services.length} ${l3(language, 'soins', 'services', 'خدمة')}`,
               items: serviceRows,
-              targetScreen: 'scheduler',
+              targetScreen: canAccessShop ? 'shop' : stylistTarget,
               emptyTitle: l3(language, 'Aucune prestation configurée.', 'No services configured.', 'لا توجد خدمات مضافة.'),
               emptyCtaLabel: l3(language, 'Voir la carte', 'View menu', 'عرض القائمة'),
             }}
@@ -934,7 +959,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
     );
   }
 
-  const ownerPriorityCard = (
+  const ownerPriorityCard = canAccessShop ? (
     <HomePreviewCard
       config={{
         id: 'salon-services',
@@ -949,13 +974,21 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         emptyCtaLabel: l3(language, 'Configurer la carte', 'Manage menu', 'إدارة الخدمات'),
       }}
     />
-  );
+  ) : null;
+
+  const ownerDashboardTarget = canAccessDashboard
+    ? 'dashboard'
+    : canAccessScheduler
+    ? 'scheduler'
+    : canAccessShop
+    ? 'shop'
+    : 'home';
 
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget="dashboard"
+      dashboardTarget={ownerDashboardTarget}
       testId="home-appointment-owner"
     >
       <HomeHeroRow
@@ -992,7 +1025,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               { value: members.length, label: l3(language, 'Clients', 'Clients', 'الزبائن') },
               { value: staff.length, label: l3(language, 'Équipe', 'Team', 'الفريق') },
             ]}
-            targetScreen="dashboard"
+            targetScreen={ownerDashboardTarget}
           />
         }
         priorityTitle={l3(language, 'Carte & Prestations Phares', 'Featured Service Menu', 'الخدمات والأسعار')}
@@ -1005,84 +1038,92 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         title={l3(language, 'Espaces du Salon', 'Salon Workspaces', 'أقسام الصالون')}
         displacedPriorityCard={ownerPriorityCard}
       >
-        <HomePreviewCard
-          config={{
-            id: 'salon-scheduler',
-            tone: 'terracotta',
-            title: l3(language, 'Agenda & Rendez-vous', 'Agenda & Schedule', 'جدول المواعيد'),
-            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: appointments.length,
-            countLabel: `${appointments.length} ${l3(language, 'créneaux', 'slots', 'مواعيد')}`,
-            items: apptRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucun rendez-vous.', 'No appointments yet.', 'لا توجد مواعيد.'),
-            emptyCtaLabel: l3(language, 'Ouvrir agenda', 'Open agenda', 'فتح المواعيد'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'salon-scheduler',
+              tone: 'terracotta',
+              title: l3(language, 'Agenda & Rendez-vous', 'Agenda & Schedule', 'جدول المواعيد'),
+              icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: appointments.length,
+              countLabel: `${appointments.length} ${l3(language, 'créneaux', 'slots', 'مواعيد')}`,
+              items: apptRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucun rendez-vous.', 'No appointments yet.', 'لا توجد مواعيد.'),
+              emptyCtaLabel: l3(language, 'Ouvrir agenda', 'Open agenda', 'فتح المواعيد'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'salon-clients',
-            tone: 'lavender',
-            title: l3(language, 'Fichier Clientèle', 'Client Directory', 'دليل الزبائن'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: members.length,
-            countLabel: `${members.length} ${l3(language, 'clients', 'clients', 'زبون')}`,
-            items: clientRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients yet.', 'لا يوجد زبائن بعد.'),
-            emptyCtaLabel: l3(language, 'Nouveau client', 'Add client', 'إضافة زبون'),
-            onEmptyAction: onAddMember,
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'salon-clients',
+              tone: 'lavender',
+              title: l3(language, 'Fichier Clientèle', 'Client Directory', 'دليل الزبائن'),
+              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: members.length,
+              countLabel: `${members.length} ${l3(language, 'clients', 'clients', 'زبون')}`,
+              items: clientRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients yet.', 'لا يوجد زبائن بعد.'),
+              emptyCtaLabel: l3(language, 'Nouveau client', 'Add client', 'إضافة زبون'),
+              onEmptyAction: isReadOnlyAuditor ? undefined : onAddMember,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'salon-finance',
-            tone: 'brown',
-            title: l3(language, 'Commissions & Trésorerie', 'Payouts & Finance', 'العمولات والمالية'),
-            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: appointments.filter((a) => a.isPaid).length,
-            countLabel: l3(language, 'Encaissements', 'Settled slots', 'مدفوعة'),
-            items: appointments
-              .filter((a) => a.isPaid || a.status === 'Completed')
-              .slice(0, 3)
-              .map((a) => ({
-                id: `fin-${a.id}`,
-                primary: a.clientName,
-                secondary: `${a.staffName} · ${a.serviceName}`,
-                trailing: formatMoney(a.price, currency),
-                statusTone: 'positive',
-              })),
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucune transaction finalisée.', 'No settled tickets yet.', 'لا توجد معاملات مسددة.'),
-            emptyCtaLabel: l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'salon-finance',
+              tone: 'brown',
+              title: l3(language, 'Commissions & Trésorerie', 'Payouts & Finance', 'العمولات والمالية'),
+              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: appointments.filter((a) => a.isPaid).length,
+              countLabel: l3(language, 'Encaissements', 'Settled slots', 'مدفوعة'),
+              items: appointments
+                .filter((a) => a.isPaid)
+                .slice(0, 3)
+                .map((a) => ({
+                  id: `fin-${a.id}`,
+                  primary: a.clientName,
+                  secondary: `${a.staffName} · ${a.serviceName}`,
+                  trailing: formatMoney((a.price || 0) + (a.retailProductsTotal || 0), currency),
+                  statusTone: 'positive',
+                })),
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucune transaction finalisée.', 'No settled tickets yet.', 'لا توجد معاملات مسددة.'),
+              emptyCtaLabel: l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'salon-history',
-            tone: 'lavender',
-            title: l3(language, 'Historique des Soins', 'Visit History', 'سجل الزيارات'),
-            icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: appointments.filter((a) => a.status === 'Completed').length,
-            countLabel: l3(language, 'Terminées', 'Completed', 'مكتملة'),
-            items: appointments
-              .filter((a) => a.status === 'Completed')
-              .slice(0, 3)
-              .map((a) => ({
-                id: `hist-${a.id}`,
-                primary: a.serviceName,
-                secondary: `${a.clientName} · ${a.date}`,
-                trailing: a.staffName,
-                statusTone: 'neutral',
-              })),
-            targetScreen: 'history',
-            emptyTitle: l3(language, 'Aucune visite clôturée.', 'No completed visits yet.', 'لا توجد زيارات منتهية.'),
-            emptyCtaLabel: l3(language, 'Voir historique', 'View history', 'عرض السجل'),
-          }}
-        />
+        {canAccessHistory && (
+          <HomePreviewCard
+            config={{
+              id: 'salon-history',
+              tone: 'lavender',
+              title: l3(language, 'Historique des Soins', 'Visit History', 'سجل الزيارات'),
+              icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: appointments.filter((a) => a.status === 'Completed').length,
+              countLabel: l3(language, 'Terminées', 'Completed', 'مكتملة'),
+              items: appointments
+                .filter((a) => a.status === 'Completed')
+                .slice(0, 3)
+                .map((a) => ({
+                  id: `hist-${a.id}`,
+                  primary: a.serviceName,
+                  secondary: `${a.clientName} · ${a.date}`,
+                  trailing: a.staffName,
+                  statusTone: 'neutral',
+                })),
+              targetScreen: 'history',
+              emptyTitle: l3(language, 'Aucune visite clôturée.', 'No completed visits yet.', 'لا توجد زيارات منتهية.'),
+              emptyCtaLabel: l3(language, 'Voir historique', 'View history', 'عرض السجل'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );

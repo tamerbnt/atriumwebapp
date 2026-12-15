@@ -176,13 +176,19 @@
 165. [`salon_appointments`](#table-salon_appointments)
 166. [`salon_chair_stations`](#table-salon_chair_stations)
 167. [`salon_clients`](#table-salon_clients)
-168. [`salon_products`](#table-salon_products)
-169. [`salon_sale_items`](#table-salon_sale_items)
-170. [`salon_sales`](#table-salon_sales)
-171. [`salon_services`](#table-salon_services)
-172. [`salon_staff`](#table-salon_staff)
-173. [`salon_stylist_payouts`](#table-salon_stylist_payouts)
-174. [`salon_workstations`](#table-salon_workstations)
+168. [`salon_consent_forms`](#table-salon_consent_forms)
+169. [`salon_gift_cards`](#table-salon_gift_cards)
+170. [`salon_hammam_sessions`](#table-salon_hammam_sessions)
+171. [`salon_loyalty_ledger`](#table-salon_loyalty_ledger)
+172. [`salon_prepaid_packages`](#table-salon_prepaid_packages)
+173. [`salon_products`](#table-salon_products)
+174. [`salon_sale_items`](#table-salon_sale_items)
+175. [`salon_sales`](#table-salon_sales)
+176. [`salon_services`](#table-salon_services)
+177. [`salon_staff`](#table-salon_staff)
+178. [`salon_stylist_payouts`](#table-salon_stylist_payouts)
+179. [`salon_stylist_schedules`](#table-salon_stylist_schedules)
+180. [`salon_workstations`](#table-salon_workstations)
 175. [`staff`](#table-staff)
 176. [`staff_attendance_logs`](#table-staff_attendance_logs)
 177. [`staff_branch_assignments`](#table-staff_branch_assignments)
@@ -207,50 +213,53 @@
 
 1. `admin_activate_account(p_email text, p_tier_rank integer, p_admin_secret text, p_notes text)` -> `jsonb`
 2. `can_access_branch(p_branch_id uuid)` -> `boolean`
-3. `check_device_registration(p_hardware_id text)` -> `jsonb`
-4. `check_subscription_status(p_hardware_id text)` -> `jsonb`
-5. `create_branch(p_account_id uuid, p_business_id uuid, p_name text, p_address text, p_phone text)` -> `jsonb`
-6. `create_business(p_account_id uuid, p_name text, p_category text, p_address text, p_phone text)` -> `jsonb`
-7. `fn_agri_validate_harvest_dar()` -> `trigger`
-8. `fn_agri_validate_milking_withholding()` -> `trigger`
-9. `fn_agri_validate_treatment()` -> `trigger`
-10. `fn_audit_log_mutation()` -> `trigger`
-11. `fn_enforce_traceability_envelope()` -> `trigger`
-12. `fn_rental_check_booking_overlap()` -> `trigger`
-13. `fn_sync_resolve_branch_hierarchy()` -> `trigger`
-14. `garage_assign_bay(p_bay_id uuid, p_work_order_id uuid, p_mechanic_name text)` -> `jsonb`
-15. `garage_release_bay(p_bay_id uuid)` -> `jsonb`
-16. `garage_requisition_part(p_work_order_id uuid, p_part_id uuid, p_quantity numeric)` -> `jsonb`
-17. `generate_license_vouchers(p_tier_rank integer, p_count integer, p_admin_secret text, p_notes text)` -> `jsonb`
-18. `get_auth_account_id()` -> `uuid`
-19. `get_auth_staff_id()` -> `uuid`
-20. `get_staff_context(p_account_id uuid, p_staff_id uuid)` -> `jsonb`
-21. `get_staff_for_sync(p_account_id uuid, p_facility_id uuid, p_updated_after timestamp with time zone)` -> `jsonb`
-22. `get_staff_profiles(p_email text)` -> `TABLE(id uuid, full_name text, email text, role text, role_rank integer, has_pin boolean, account_id uuid, branch_id uuid)`
-23. `get_tenant_facilities(p_tenant_id uuid)` -> `jsonb`
-24. `gym_record_check_in(p_branch_id uuid, p_member_id uuid, p_method text, p_device_id text)` -> `jsonb`
-25. `is_tenant_admin()` -> `boolean`
-26. `is_tenant_owner()` -> `boolean`
-27. `legal_escrow_movement(p_client_id uuid, p_matter_id uuid, p_movement_type text, p_amount_dzd numeric, p_reference text, p_notes text)` -> `jsonb`
-28. `logistics_seal_bag(p_bag_id uuid, p_seal_number text, p_parcel_ids uuid[])` -> `jsonb`
-29. `mfg_process_material_voucher(p_branch_id uuid, p_voucher_number text, p_order_id uuid, p_material_id uuid, p_voucher_type text, p_quantity numeric, p_operator_name text, p_notes text)` -> `jsonb`
-30. `onboard_owner_account(p_owner_id uuid, p_full_name text, p_email text, p_business_name text, p_branch_name text, p_category text, p_hardware_id text, p_device_label text, p_address text, p_phone text, p_voucher_code text, p_modules text[])` -> `jsonb`
-31. `onboard_owner_account(p_owner_id uuid, p_full_name text, p_email text, p_business_name text, p_branch_name text, p_category text, p_device_label text, p_voucher_code text, p_modules jsonb)` -> `jsonb`
-32. `pm_approve_disbursement(p_type text, p_id uuid, p_approver_id text, p_notes text)` -> `jsonb`
-33. `pm_approve_disbursement(p_type text, p_id uuid, p_approver_id uuid, p_notes text)` -> `jsonb`
-34. `pm_check_budget_burn(p_project_id uuid)` -> `jsonb`
-35. `pm_close_roll_call(p_mission_id uuid, p_supervisor_id text, p_attendances jsonb)` -> `jsonb`
-36. `pos_process_sale(p_branch_id uuid, p_receipt_number text, p_payment_method text, p_items jsonb, p_customer_id uuid, p_customer_name text, p_discount_amount numeric, p_notes text, p_device_id text)` -> `jsonb`
-37. `redeem_license_voucher(p_account_id uuid, p_voucher_code text)` -> `jsonb`
-38. `register_device(p_account_id uuid, p_branch_id uuid, p_hardware_id text, p_label text)` -> `jsonb`
-39. `revoke_device(p_device_id uuid, p_account_id uuid)` -> `jsonb`
-40. `salon_checkout_appointment(p_appointment_id uuid, p_payment_method text, p_device_id text)` -> `jsonb`
-41. `set_staff_pin(p_staff_id uuid, p_new_pin text)` -> `jsonb`
-42. `set_updated_at()` -> `trigger`
-43. `trading_convert_commercial_doc(p_source_doc_id uuid, p_target_type text, p_new_doc_number text)` -> `jsonb`
-44. `verify_license_key(p_lookup_key text, p_hardware_id text, p_label text)` -> `jsonb`
-45. `verify_staff_pin(p_branch_id uuid, p_pin text)` -> `jsonb`
-46. `verify_voucher_code(p_voucher_code text)` -> `jsonb`
+3. `cancel_salon_appointment_with_deposit(p_appointment_id uuid, p_cancelled_at timestamp with time zone, p_new_status text)` -> `jsonb`
+4. `check_device_registration(p_hardware_id text)` -> `jsonb`
+5. `check_subscription_status(p_hardware_id text)` -> `jsonb`
+6. `create_branch(p_account_id uuid, p_business_id uuid, p_name text, p_address text, p_phone text)` -> `jsonb`
+7. `create_business(p_account_id uuid, p_name text, p_category text, p_address text, p_phone text)` -> `jsonb`
+8. `fn_agri_validate_harvest_dar()` -> `trigger`
+9. `fn_agri_validate_milking_withholding()` -> `trigger`
+10. `fn_agri_validate_treatment()` -> `trigger`
+11. `fn_audit_log_mutation()` -> `trigger`
+12. `fn_enforce_traceability_envelope()` -> `trigger`
+13. `fn_rental_check_booking_overlap()` -> `trigger`
+14. `fn_salon_enforce_optimistic_version()` -> `trigger`
+15. `fn_sync_resolve_branch_hierarchy()` -> `trigger`
+16. `garage_assign_bay(p_bay_id uuid, p_work_order_id uuid, p_mechanic_name text)` -> `jsonb`
+17. `garage_release_bay(p_bay_id uuid)` -> `jsonb`
+18. `garage_requisition_part(p_work_order_id uuid, p_part_id uuid, p_quantity numeric)` -> `jsonb`
+19. `generate_license_vouchers(p_tier_rank integer, p_count integer, p_admin_secret text, p_notes text)` -> `jsonb`
+20. `get_auth_account_id()` -> `uuid`
+21. `get_auth_staff_id()` -> `uuid`
+22. `get_staff_context(p_account_id uuid, p_staff_id uuid)` -> `jsonb`
+23. `get_staff_for_sync(p_account_id uuid, p_facility_id uuid, p_updated_after timestamp with time zone)` -> `jsonb`
+24. `get_staff_profiles(p_email text)` -> `TABLE(id uuid, full_name text, email text, role text, role_rank integer, has_pin boolean, account_id uuid, branch_id uuid)`
+25. `get_tenant_facilities(p_tenant_id uuid)` -> `jsonb`
+26. `gym_record_check_in(p_branch_id uuid, p_member_id uuid, p_method text, p_device_id text)` -> `jsonb`
+27. `is_tenant_admin()` -> `boolean`
+28. `is_tenant_owner()` -> `boolean`
+29. `legal_escrow_movement(p_client_id uuid, p_matter_id uuid, p_movement_type text, p_amount_dzd numeric, p_reference text, p_notes text)` -> `jsonb`
+30. `logistics_seal_bag(p_bag_id uuid, p_seal_number text, p_parcel_ids uuid[])` -> `jsonb`
+31. `mfg_process_material_voucher(p_branch_id uuid, p_voucher_number text, p_order_id uuid, p_material_id uuid, p_voucher_type text, p_quantity numeric, p_operator_name text, p_notes text)` -> `jsonb`
+32. `onboard_owner_account(p_owner_id uuid, p_full_name text, p_email text, p_business_name text, p_branch_name text, p_category text, p_hardware_id text, p_device_label text, p_address text, p_phone text, p_voucher_code text, p_modules text[])` -> `jsonb`
+33. `onboard_owner_account(p_owner_id uuid, p_full_name text, p_email text, p_business_name text, p_branch_name text, p_category text, p_device_label text, p_voucher_code text, p_modules jsonb)` -> `jsonb`
+34. `pm_approve_disbursement(p_type text, p_id uuid, p_approver_id text, p_notes text)` -> `jsonb`
+35. `pm_approve_disbursement(p_type text, p_id uuid, p_approver_id uuid, p_notes text)` -> `jsonb`
+36. `pm_check_budget_burn(p_project_id uuid)` -> `jsonb`
+37. `pm_close_roll_call(p_mission_id uuid, p_supervisor_id text, p_attendances jsonb)` -> `jsonb`
+38. `pos_process_sale(p_branch_id uuid, p_receipt_number text, p_payment_method text, p_items jsonb, p_customer_id uuid, p_customer_name text, p_discount_amount numeric, p_notes text, p_device_id text)` -> `jsonb`
+39. `redeem_license_voucher(p_account_id uuid, p_voucher_code text)` -> `jsonb`
+40. `redeem_salon_package_or_gift_card(p_package_id uuid, p_gift_card_id uuid, p_amount_centimes bigint)` -> `jsonb`
+41. `register_device(p_account_id uuid, p_branch_id uuid, p_hardware_id text, p_label text)` -> `jsonb`
+42. `revoke_device(p_device_id uuid, p_account_id uuid)` -> `jsonb`
+43. `salon_checkout_appointment(p_appointment_id uuid, p_payment_method text, p_device_id text)` -> `jsonb`
+44. `set_staff_pin(p_staff_id uuid, p_new_pin text)` -> `jsonb`
+45. `set_updated_at()` -> `trigger`
+46. `trading_convert_commercial_doc(p_source_doc_id uuid, p_target_type text, p_new_doc_number text)` -> `jsonb`
+47. `verify_license_key(p_lookup_key text, p_hardware_id text, p_label text)` -> `jsonb`
+48. `verify_staff_pin(p_branch_id uuid, p_pin text)` -> `jsonb`
+49. `verify_voucher_code(p_voucher_code text)` -> `jsonb`
 
 ---
 
@@ -8013,7 +8022,7 @@
 ### Table: `salon_appointments`
 
 - **RLS Enabled**: `true`
-- **Columns**: 24
+- **Columns**: 40
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8038,6 +8047,22 @@
 | `price` | `numeric(12,2)` | NO | `0` |
 | `status` | `text` | NO | `'Confirmed'::text` |
 | `notes` | `text` | YES | `—` |
+| `deposit_centimes` | `bigint` | NO | `0` |
+| `deposit_status` | `text` | NO | `'none'::text` |
+| `cancellation_cutoff_hours` | `integer` | NO | `24` |
+| `refunded_deposit_centimes` | `bigint` | NO | `0` |
+| `allergy_override_confirmed` | `boolean` | NO | `false` |
+| `booking_channel` | `text` | NO | `'desk'::text` |
+| `consumables_deducted` | `boolean` | NO | `false` |
+| `package_id` | `uuid` | YES | `—` |
+| `gift_card_code` | `text` | YES | `—` |
+| `loyalty_points_used` | `integer` | NO | `0` |
+| `loyalty_points_earned` | `integer` | NO | `0` |
+| `is_paid` | `boolean` | NO | `false` |
+| `payment_method` | `text` | YES | `—` |
+| `workstation_id` | `uuid` | YES | `—` |
+| `sale_id` | `uuid` | YES | `—` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8048,10 +8073,11 @@
 - `salon_appointments_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - `salon_appointments_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
 - `salon_appointments_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE SET NULL`
+- `salon_appointments_deposit_status_check` (`c`): `CHECK ((deposit_status = ANY (ARRAY['none'::text, 'paid'::text, 'forfeited'::text, 'refunded'::text])))`
 - `salon_appointments_pkey` (`p`): `PRIMARY KEY (id)`
 - `salon_appointments_service_id_fkey` (`f`): `FOREIGN KEY (service_id) REFERENCES salon_services(id) ON DELETE SET NULL`
 - `salon_appointments_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Confirmed'::text, 'Booked'::text, 'InChair'::text, 'Completed'::text, 'Cancelled'::text, 'NoShow'::text])))`
-- `salon_appointments_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES salon_staff(id) ON DELETE SET NULL`
+- `salon_appointments_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES staff(id) ON DELETE SET NULL`
 
 **RLS Policies**
 
@@ -8063,13 +8089,14 @@
 
 - `trg_salon_appointments_audit`: `CREATE TRIGGER trg_salon_appointments_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_appointments FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_appointments_trace`: `CREATE TRIGGER trg_salon_appointments_trace BEFORE INSERT OR UPDATE ON public.salon_appointments FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_appointments_version`: `CREATE TRIGGER trg_salon_appointments_version BEFORE INSERT OR UPDATE ON public.salon_appointments FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_chair_stations`
 
 - **RLS Enabled**: `true`
-- **Columns**: 17
+- **Columns**: 22
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8083,10 +8110,15 @@
 | `chair_number` | `text` | NO | `—` |
 | `stylist_id` | `uuid` | YES | `—` |
 | `stylist_name` | `text` | YES | `—` |
+| `current_appointment_id` | `uuid` | YES | `—` |
 | `current_client_name` | `text` | YES | `—` |
 | `current_service_name` | `text` | YES | `—` |
+| `service_price_centimes` | `bigint` | YES | `—` |
+| `stage` | `text` | NO | `'waiting'::text` |
+| `current_sale_id` | `uuid` | YES | `—` |
 | `status` | `text` | NO | `'Free'::text` |
 | `started_at` | `timestamp with time zone` | YES | `—` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8097,8 +8129,9 @@
 - `salon_chair_stations_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - `salon_chair_stations_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
 - `salon_chair_stations_pkey` (`p`): `PRIMARY KEY (id)`
+- `salon_chair_stations_stage_check` (`c`): `CHECK ((stage = ANY (ARRAY['waiting'::text, 'in_progress'::text, 'completed'::text, 'paid'::text])))`
 - `salon_chair_stations_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Free'::text, 'Occupied'::text, 'Cleaning'::text, 'Break'::text])))`
-- `salon_chair_stations_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES salon_staff(id) ON DELETE SET NULL`
+- `salon_chair_stations_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES staff(id) ON DELETE SET NULL`
 
 **RLS Policies**
 
@@ -8110,13 +8143,14 @@
 
 - `trg_salon_chair_stations_audit`: `CREATE TRIGGER trg_salon_chair_stations_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_chair_stations FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_chair_stations_trace`: `CREATE TRIGGER trg_salon_chair_stations_trace BEFORE INSERT OR UPDATE ON public.salon_chair_stations FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_chair_stations_version`: `CREATE TRIGGER trg_salon_chair_stations_version BEFORE INSERT OR UPDATE ON public.salon_chair_stations FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_clients`
 
 - **RLS Enabled**: `true`
-- **Columns**: 18
+- **Columns**: 39
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8130,11 +8164,32 @@
 | `full_name` | `text` | NO | `—` |
 | `phone` | `text` | YES | `—` |
 | `email` | `text` | YES | `—` |
+| `client_type` | `text` | NO | `'regular'::text` |
+| `hair_type` | `text` | YES | `—` |
+| `hair_length` | `text` | YES | `—` |
+| `scalp_condition` | `text` | YES | `—` |
+| `allergies` | `text` | YES | `—` |
+| `patch_test_date` | `date` | YES | `—` |
+| `preferred_stylist` | `text` | YES | `—` |
+| `preferred_drink` | `text` | YES | `—` |
+| `skin_type` | `text` | YES | `—` |
+| `vip_tier` | `text` | YES | `'Standard'::text` |
 | `hair_skin_notes` | `text` | YES | `—` |
 | `color_formula` | `text` | YES | `—` |
+| `color_formulas` | `jsonb` | NO | `'[]'::jsonb` |
 | `loyalty_points` | `integer` | NO | `0` |
 | `total_visits` | `integer` | NO | `0` |
 | `total_spent` | `numeric(12,2)` | NO | `0` |
+| `last_visit_date` | `date` | YES | `—` |
+| `notes` | `text` | YES | `—` |
+| `lifecycle_stage` | `text` | NO | `'customer'::text` |
+| `rfm_tier` | `text` | NO | `'new'::text` |
+| `crm_party_id` | `uuid` | YES | `—` |
+| `card_token` | `text` | YES | `—` |
+| `barcode_value` | `text` | YES | `—` |
+| `nfc_uid` | `text` | YES | `—` |
+| `tags` | `text[]` | NO | `'{}'::text[]` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8144,6 +8199,7 @@
 - `salon_clients_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
 - `salon_clients_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - `salon_clients_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_clients_client_type_check` (`c`): `CHECK ((client_type = ANY (ARRAY['regular'::text, 'vip'::text, 'walkin'::text])))`
 - `salon_clients_pkey` (`p`): `PRIMARY KEY (id)`
 
 **RLS Policies**
@@ -8156,13 +8212,207 @@
 
 - `trg_salon_clients_audit`: `CREATE TRIGGER trg_salon_clients_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_clients FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_clients_trace`: `CREATE TRIGGER trg_salon_clients_trace BEFORE INSERT OR UPDATE ON public.salon_clients FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_clients_version`: `CREATE TRIGGER trg_salon_clients_version BEFORE INSERT OR UPDATE ON public.salon_clients FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
+
+---
+
+### Table: `salon_consent_forms`
+
+- **RLS Enabled**: `true`
+- **Columns**: 21
+
+| Column | Type | Nullable | Default |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NO | `gen_random_uuid()` |
+| `account_id` | `uuid` | NO | `—` |
+| `business_id` | `uuid` | NO | `—` |
+| `branch_id` | `uuid` | NO | `—` |
+| `staff_id` | `uuid` | YES | `—` |
+| `updated_by_staff_id` | `uuid` | YES | `—` |
+| `device_id` | `text` | YES | `—` |
+| `client_id` | `uuid` | YES | `—` |
+| `client_name` | `text` | NO | `—` |
+| `appointment_id` | `uuid` | YES | `—` |
+| `service_id` | `uuid` | YES | `—` |
+| `service_name` | `text` | NO | `—` |
+| `protocol_type` | `text` | NO | `—` |
+| `medical_checklist` | `jsonb` | NO | `'{}'::jsonb` |
+| `allergies_acknowledged` | `boolean` | NO | `false` |
+| `signature_data_url` | `text` | NO | `—` |
+| `before_photo_path` | `text` | YES | `—` |
+| `after_photo_path` | `text` | YES | `—` |
+| `signed_at` | `timestamp with time zone` | NO | `now()` |
+| `version` | `integer` | NO | `1` |
+| `created_at` | `timestamp with time zone` | NO | `now()` |
+| `updated_at` | `timestamp with time zone` | NO | `now()` |
+| `deleted_at` | `timestamp with time zone` | YES | `—` |
+
+**Constraints**
+
+- `salon_consent_forms_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
+- `salon_consent_forms_appointment_id_fkey` (`f`): `FOREIGN KEY (appointment_id) REFERENCES salon_appointments(id) ON DELETE SET NULL`
+- `salon_consent_forms_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- `salon_consent_forms_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_consent_forms_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE SET NULL`
+- `salon_consent_forms_pkey` (`p`): `PRIMARY KEY (id)`
+- `salon_consent_forms_service_id_fkey` (`f`): `FOREIGN KEY (service_id) REFERENCES salon_services(id) ON DELETE SET NULL`
+
+**RLS Policies**
+
+- `salon_consent_forms_tenant_isolated` (**ALL**, roles: `authenticated`)
+
+---
+
+### Table: `salon_gift_cards`
+
+- **RLS Enabled**: `true`
+- **Columns**: 20
+
+| Column | Type | Nullable | Default |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NO | `gen_random_uuid()` |
+| `account_id` | `uuid` | NO | `—` |
+| `business_id` | `uuid` | NO | `—` |
+| `branch_id` | `uuid` | NO | `—` |
+| `staff_id` | `uuid` | YES | `—` |
+| `updated_by_staff_id` | `uuid` | YES | `—` |
+| `device_id` | `text` | YES | `—` |
+| `code` | `text` | NO | `—` |
+| `recipient_name` | `text` | NO | `—` |
+| `recipient_phone` | `text` | YES | `—` |
+| `purchaser_name` | `text` | YES | `—` |
+| `initial_centimes` | `bigint` | NO | `0` |
+| `remaining_centimes` | `bigint` | NO | `0` |
+| `expires_at` | `date` | YES | `—` |
+| `payment_method` | `text` | YES | `—` |
+| `sale_id` | `uuid` | YES | `—` |
+| `status` | `text` | NO | `'active'::text` |
+| `version` | `integer` | NO | `1` |
+| `created_at` | `timestamp with time zone` | NO | `now()` |
+| `updated_at` | `timestamp with time zone` | NO | `now()` |
+| `deleted_at` | `timestamp with time zone` | YES | `—` |
+
+**Constraints**
+
+- `salon_gift_cards_status_check` (`c`): `CHECK ((status = ANY (ARRAY['active'::text, 'redeemed'::text, 'expired'::text, 'voided'::text])))`
+
+---
+
+### Table: `salon_hammam_sessions`
+
+- **RLS Enabled**: `true`
+- **Columns**: 27
+
+| Column | Type | Nullable | Default |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NO | `gen_random_uuid()` |
+| `account_id` | `uuid` | NO | `—` |
+| `business_id` | `uuid` | NO | `—` |
+| `branch_id` | `uuid` | NO | `—` |
+| `staff_id` | `uuid` | YES | `—` |
+| `updated_by_staff_id` | `uuid` | YES | `—` |
+| `device_id` | `text` | YES | `—` |
+| `cabin_name` | `text` | NO | `—` |
+| `gender_block` | `text` | NO | `'women'::text` |
+| `client_id` | `uuid` | YES | `—` |
+| `client_name` | `text` | NO | `—` |
+| `client_phone` | `text` | YES | `—` |
+| `attendant_id` | `uuid` | YES | `—` |
+| `attendant_name` | `text` | YES | `—` |
+| `session_date` | `date` | NO | `CURRENT_DATE` |
+| `start_time` | `text` | NO | `—` |
+| `end_time` | `text` | NO | `—` |
+| `capacity` | `integer` | NO | `1` |
+| `booked_count` | `integer` | NO | `1` |
+| `addons` | `jsonb` | NO | `'[]'::jsonb` |
+| `price_centimes` | `bigint` | NO | `0` |
+| `status` | `text` | NO | `'Booked'::text` |
+| `is_paid` | `boolean` | NO | `false` |
+| `payment_method` | `text` | YES | `—` |
+| `sale_id` | `uuid` | YES | `—` |
+| `notes` | `text` | YES | `—` |
+| `version` | `integer` | NO | `1` |
+| `created_at` | `timestamp with time zone` | NO | `now()` |
+| `updated_at` | `timestamp with time zone` | NO | `now()` |
+| `deleted_at` | `timestamp with time zone` | YES | `—` |
+
+**Constraints**
+
+- `salon_hammam_sessions_attendant_id_fkey` (`f`): `FOREIGN KEY (attendant_id) REFERENCES staff(id) ON DELETE SET NULL`
+- `salon_hammam_sessions_gender_block_check` (`c`): `CHECK ((gender_block = ANY (ARRAY['women'::text, 'men'::text, 'private'::text])))`
+- `salon_hammam_sessions_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Booked'::text, 'InSession'::text, 'Completed'::text, 'Cancelled'::text])))`
+
+---
+
+### Table: `salon_loyalty_ledger`
+
+- **RLS Enabled**: `true`
+- **Columns**: 17
+
+| Column | Type | Nullable | Default |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NO | `gen_random_uuid()` |
+| `account_id` | `uuid` | NO | `—` |
+| `business_id` | `uuid` | NO | `—` |
+| `branch_id` | `uuid` | NO | `—` |
+| `staff_id` | `uuid` | YES | `—` |
+| `updated_by_staff_id` | `uuid` | YES | `—` |
+| `device_id` | `text` | YES | `—` |
+| `client_id` | `uuid` | NO | `—` |
+| `client_name` | `text` | YES | `—` |
+| `appointment_id` | `uuid` | YES | `—` |
+| `points_delta` | `integer` | NO | `0` |
+| `balance_after` | `integer` | NO | `0` |
+| `reason` | `text` | NO | `—` |
+| `recorded_at` | `timestamp with time zone` | NO | `now()` |
+| `version` | `integer` | NO | `1` |
+| `created_at` | `timestamp with time zone` | NO | `now()` |
+| `updated_at` | `timestamp with time zone` | NO | `now()` |
+| `deleted_at` | `timestamp with time zone` | YES | `—` |
+
+---
+
+### Table: `salon_prepaid_packages`
+
+- **RLS Enabled**: `true`
+- **Columns**: 22
+
+| Column | Type | Nullable | Default |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NO | `gen_random_uuid()` |
+| `account_id` | `uuid` | NO | `—` |
+| `business_id` | `uuid` | NO | `—` |
+| `branch_id` | `uuid` | NO | `—` |
+| `staff_id` | `uuid` | YES | `—` |
+| `updated_by_staff_id` | `uuid` | YES | `—` |
+| `device_id` | `text` | YES | `—` |
+| `client_id` | `uuid` | YES | `—` |
+| `client_name` | `text` | NO | `—` |
+| `package_name` | `text` | NO | `—` |
+| `service_ids` | `jsonb` | NO | `'[]'::jsonb` |
+| `category_filter` | `text` | YES | `—` |
+| `total_sessions` | `integer` | NO | `1` |
+| `remaining_sessions` | `integer` | NO | `1` |
+| `price_centimes` | `bigint` | NO | `0` |
+| `expires_at` | `date` | YES | `—` |
+| `payment_method` | `text` | YES | `—` |
+| `sale_id` | `uuid` | YES | `—` |
+| `status` | `text` | NO | `'active'::text` |
+| `version` | `integer` | NO | `1` |
+| `created_at` | `timestamp with time zone` | NO | `now()` |
+| `updated_at` | `timestamp with time zone` | NO | `now()` |
+| `deleted_at` | `timestamp with time zone` | YES | `—` |
+
+**Constraints**
+
+- `salon_prepaid_packages_status_check` (`c`): `CHECK ((status = ANY (ARRAY['active'::text, 'exhausted'::text, 'expired'::text, 'refunded'::text])))`
 
 ---
 
 ### Table: `salon_products`
 
 - **RLS Enabled**: `true`
-- **Columns**: 18
+- **Columns**: 19
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8181,6 +8431,7 @@
 | `stock_quantity` | `numeric(12,2)` | NO | `0` |
 | `reorder_level` | `numeric(12,2)` | NO | `5` |
 | `is_active` | `boolean` | NO | `true` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8202,13 +8453,14 @@
 
 - `trg_salon_products_audit`: `CREATE TRIGGER trg_salon_products_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_products FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_products_trace`: `CREATE TRIGGER trg_salon_products_trace BEFORE INSERT OR UPDATE ON public.salon_products FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_products_version`: `CREATE TRIGGER trg_salon_products_version BEFORE INSERT OR UPDATE ON public.salon_products FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_sale_items`
 
 - **RLS Enabled**: `true`
-- **Columns**: 17
+- **Columns**: 19
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8226,6 +8478,8 @@
 | `quantity` | `numeric(12,2)` | NO | `1` |
 | `unit_price` | `numeric(12,2)` | NO | `0` |
 | `total_price` | `numeric(12,2)` | NO | `0` |
+| `stylist_id` | `uuid` | YES | `—` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8235,7 +8489,7 @@
 - `salon_sale_items_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
 - `salon_sale_items_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - `salon_sale_items_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
-- `salon_sale_items_item_type_check` (`c`): `CHECK ((item_type = ANY (ARRAY['service'::text, 'product'::text])))`
+- `salon_sale_items_item_type_check` (`c`): `CHECK ((item_type = ANY (ARRAY['service'::text, 'product'::text, 'package'::text, 'gift_card'::text, 'hammam'::text])))`
 - `salon_sale_items_pkey` (`p`): `PRIMARY KEY (id)`
 - `salon_sale_items_sale_id_fkey` (`f`): `FOREIGN KEY (sale_id) REFERENCES salon_sales(id) ON DELETE CASCADE`
 
@@ -8249,13 +8503,14 @@
 
 - `trg_salon_sale_items_audit`: `CREATE TRIGGER trg_salon_sale_items_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_sale_items FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_sale_items_trace`: `CREATE TRIGGER trg_salon_sale_items_trace BEFORE INSERT OR UPDATE ON public.salon_sale_items FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_sale_items_version`: `CREATE TRIGGER trg_salon_sale_items_version BEFORE INSERT OR UPDATE ON public.salon_sale_items FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_sales`
 
 - **RLS Enabled**: `true`
-- **Columns**: 17
+- **Columns**: 31
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8269,10 +8524,24 @@
 | `appointment_id` | `uuid` | YES | `—` |
 | `client_id` | `uuid` | YES | `—` |
 | `client_name` | `text` | YES | `—` |
+| `subtotal` | `numeric(12,2)` | NO | `0` |
+| `discount_amount` | `numeric(12,2)` | NO | `0` |
+| `tax_amount` | `numeric(12,2)` | NO | `0` |
+| `tip_centimes` | `bigint` | NO | `0` |
+| `timbre_fiscal_dzd` | `numeric(12,2)` | NO | `0` |
 | `total_amount` | `numeric(12,2)` | NO | `0` |
 | `payment_method` | `text` | NO | `'Cash'::text` |
+| `status` | `text` | NO | `'Completed'::text` |
+| `source_type` | `text` | NO | `'checkout'::text` |
+| `stylist_id` | `uuid` | YES | `—` |
+| `stylist_name` | `text` | YES | `—` |
+| `hammam_session_id` | `uuid` | YES | `—` |
+| `void_reason` | `text` | YES | `—` |
+| `voided_at` | `timestamp with time zone` | YES | `—` |
+| `voided_by_staff_id` | `uuid` | YES | `—` |
 | `notes` | `text` | YES | `—` |
 | `sold_at` | `timestamp with time zone` | NO | `now()` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8285,6 +8554,8 @@
 - `salon_sales_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
 - `salon_sales_client_id_fkey` (`f`): `FOREIGN KEY (client_id) REFERENCES salon_clients(id) ON DELETE SET NULL`
 - `salon_sales_pkey` (`p`): `PRIMARY KEY (id)`
+- `salon_sales_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Completed'::text, 'Refunded'::text, 'Voided'::text])))`
+- `salon_sales_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES staff(id) ON DELETE SET NULL`
 
 **RLS Policies**
 
@@ -8296,13 +8567,14 @@
 
 - `trg_salon_sales_audit`: `CREATE TRIGGER trg_salon_sales_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_sales FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_sales_trace`: `CREATE TRIGGER trg_salon_sales_trace BEFORE INSERT OR UPDATE ON public.salon_sales FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_sales_version`: `CREATE TRIGGER trg_salon_sales_version BEFORE INSERT OR UPDATE ON public.salon_sales FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_services`
 
 - **RLS Enabled**: `true`
-- **Columns**: 16
+- **Columns**: 24
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8318,7 +8590,15 @@
 | `duration_minutes` | `integer` | NO | `45` |
 | `price_dzd` | `numeric(12,2)` | NO | `0` |
 | `commission_percent` | `numeric(5,2)` | NO | `40` |
+| `buffer_minutes` | `integer` | NO | `0` |
+| `cost_price_centimes` | `bigint` | NO | `0` |
+| `consumables` | `jsonb` | NO | `'[]'::jsonb` |
+| `allergy_keywords` | `text[]` | NO | `'{}'::text[]` |
+| `requires_consent` | `boolean` | NO | `false` |
+| `description` | `text` | YES | `—` |
+| `color_code` | `text` | YES | `—` |
 | `is_active` | `boolean` | NO | `true` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8340,13 +8620,14 @@
 
 - `trg_salon_services_audit`: `CREATE TRIGGER trg_salon_services_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_services FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_services_trace`: `CREATE TRIGGER trg_salon_services_trace BEFORE INSERT OR UPDATE ON public.salon_services FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_services_version`: `CREATE TRIGGER trg_salon_services_version BEFORE INSERT OR UPDATE ON public.salon_services FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_staff`
 
 - **RLS Enabled**: `true`
-- **Columns**: 15
+- **Columns**: 16
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8362,6 +8643,7 @@
 | `commission_rate` | `numeric(5,2)` | NO | `40` |
 | `color_hex` | `text` | YES | `—` |
 | `is_active` | `boolean` | NO | `true` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8384,13 +8666,14 @@
 
 - `trg_salon_staff_audit`: `CREATE TRIGGER trg_salon_staff_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_staff FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_staff_trace`: `CREATE TRIGGER trg_salon_staff_trace BEFORE INSERT OR UPDATE ON public.salon_staff FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_staff_version`: `CREATE TRIGGER trg_salon_staff_version BEFORE INSERT OR UPDATE ON public.salon_staff FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 
 ### Table: `salon_stylist_payouts`
 
 - **RLS Enabled**: `true`
-- **Columns**: 20
+- **Columns**: 29
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8408,9 +8691,18 @@
 | `gross_revenue_dzd` | `numeric(12,2)` | NO | `0` |
 | `commission_rate` | `numeric(5,2)` | NO | `40` |
 | `commission_amount_dzd` | `numeric(12,2)` | NO | `0` |
+| `retail_sales_count` | `integer` | NO | `0` |
+| `retail_sales_revenue_dzd` | `numeric(12,2)` | NO | `0` |
+| `retail_commission_amount_dzd` | `numeric(12,2)` | NO | `0` |
+| `manual_adjustment_dzd` | `numeric(12,2)` | NO | `0` |
+| `total_payout_dzd` | `numeric(12,2)` | NO | `0` |
 | `status` | `text` | NO | `'Pending'::text` |
 | `payment_method` | `text` | YES | `—` |
 | `paid_at` | `date` | YES | `—` |
+| `notes` | `text` | YES | `—` |
+| `payment_id` | `uuid` | YES | `—` |
+| `payroll_run_id` | `uuid` | YES | `—` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8420,9 +8712,10 @@
 - `salon_stylist_payouts_account_id_fkey` (`f`): `FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`
 - `salon_stylist_payouts_branch_id_fkey` (`f`): `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - `salon_stylist_payouts_business_id_fkey` (`f`): `FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE`
+- `salon_stylist_payouts_payroll_run_id_fkey` (`f`): `FOREIGN KEY (payroll_run_id) REFERENCES staff_payroll_runs(id) ON DELETE SET NULL`
 - `salon_stylist_payouts_pkey` (`p`): `PRIMARY KEY (id)`
-- `salon_stylist_payouts_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Pending'::text, 'Approved'::text, 'Paid'::text])))`
-- `salon_stylist_payouts_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES salon_staff(id) ON DELETE SET NULL`
+- `salon_stylist_payouts_status_check` (`c`): `CHECK ((status = ANY (ARRAY['Pending'::text, 'Approved'::text, 'Paid'::text, 'Voided'::text])))`
+- `salon_stylist_payouts_stylist_id_fkey` (`f`): `FOREIGN KEY (stylist_id) REFERENCES staff(id) ON DELETE SET NULL`
 
 **RLS Policies**
 
@@ -8434,13 +8727,43 @@
 
 - `trg_salon_stylist_payouts_audit`: `CREATE TRIGGER trg_salon_stylist_payouts_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_stylist_payouts FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_stylist_payouts_trace`: `CREATE TRIGGER trg_salon_stylist_payouts_trace BEFORE INSERT OR UPDATE ON public.salon_stylist_payouts FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_stylist_payouts_version`: `CREATE TRIGGER trg_salon_stylist_payouts_version BEFORE INSERT OR UPDATE ON public.salon_stylist_payouts FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
+
+---
+
+### Table: `salon_stylist_schedules`
+
+- **RLS Enabled**: `true`
+- **Columns**: 15
+
+| Column | Type | Nullable | Default |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NO | `gen_random_uuid()` |
+| `account_id` | `uuid` | NO | `—` |
+| `business_id` | `uuid` | NO | `—` |
+| `branch_id` | `uuid` | NO | `—` |
+| `staff_id` | `uuid` | NO | `—` |
+| `updated_by_staff_id` | `uuid` | YES | `—` |
+| `device_id` | `text` | YES | `—` |
+| `staff_name` | `text` | NO | `—` |
+| `salon_closing_time` | `text` | NO | `'20:00'::text` |
+| `weekly_hours` | `jsonb` | NO | `'{}'::jsonb` |
+| `time_off_ranges` | `jsonb` | NO | `'[]'::jsonb` |
+| `version` | `integer` | NO | `1` |
+| `created_at` | `timestamp with time zone` | NO | `now()` |
+| `updated_at` | `timestamp with time zone` | NO | `now()` |
+| `deleted_at` | `timestamp with time zone` | YES | `—` |
+
+**Constraints**
+
+- `salon_stylist_schedules_staff_id_fkey` (`f`): `FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE`
 
 ---
 
 ### Table: `salon_workstations`
 
 - **RLS Enabled**: `true`
-- **Columns**: 14
+- **Columns**: 15
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |
@@ -8455,6 +8778,7 @@
 | `zone` | `text` | NO | `'Main Floor'::text` |
 | `status` | `text` | NO | `'Available'::text` |
 | `assigned_stylist_name` | `text` | YES | `—` |
+| `version` | `integer` | NO | `1` |
 | `created_at` | `timestamp with time zone` | NO | `now()` |
 | `updated_at` | `timestamp with time zone` | NO | `now()` |
 | `deleted_at` | `timestamp with time zone` | YES | `—` |
@@ -8476,6 +8800,7 @@
 
 - `trg_salon_workstations_audit`: `CREATE TRIGGER trg_salon_workstations_audit AFTER INSERT OR DELETE OR UPDATE ON public.salon_workstations FOR EACH ROW EXECUTE FUNCTION fn_audit_log_mutation()`
 - `trg_salon_workstations_trace`: `CREATE TRIGGER trg_salon_workstations_trace BEFORE INSERT OR UPDATE ON public.salon_workstations FOR EACH ROW EXECUTE FUNCTION fn_enforce_traceability_envelope()`
+- `trg_salon_workstations_version`: `CREATE TRIGGER trg_salon_workstations_version BEFORE INSERT OR UPDATE ON public.salon_workstations FOR EACH ROW EXECUTE FUNCTION fn_salon_enforce_optimistic_version()`
 
 ---
 

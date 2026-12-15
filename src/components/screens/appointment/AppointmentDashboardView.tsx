@@ -1,5 +1,4 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarPlus } from 'lucide-react';
+import React, { useMemo } from 'react';
 import {
   CapacityWaffle,
   DonutChart,
@@ -20,12 +19,11 @@ import {
 } from '../../../services/store';
 import { INITIAL_SALON_WORKSTATIONS } from '../../../services/seedData';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
 import { SkeletonDashboardSalon } from '../../ui/skeleton/StructuralSkeletons';
-import { AppointmentModal } from '../../modals/AppointmentModal';
-import { AtriumButton } from '../../ui/AtriumButton';
+import { formatMoney } from '../../../utils/rules';
 import {
   DashboardBentoFrame,
   DashboardHeader,
@@ -48,7 +46,6 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 
 export const AppointmentDashboardView: React.FC = () => {
   const { language, isRtl } = useTranslation();
-  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const {
     theme,
@@ -81,7 +78,6 @@ export const AppointmentDashboardView: React.FC = () => {
     timeline: 'all',
     donut: '30d',
   });
-  const [isNewAptModalOpen, setIsNewAptModalOpen] = useState(false);
 
   const locale = toChartLocale(language);
   const featuredSurface = getSurfaceProps(theme, true);
@@ -169,12 +165,26 @@ export const AppointmentDashboardView: React.FC = () => {
           <KpiSparkCard
             className={POD_SPAN.half}
             title={localizeText(language, 'Recette prestations & revente', 'Services & Retail Revenue', 'إيرادات الخدمات والمبيعات')}
-            subtitle={localizeText(
-              language,
-              'Services terminés et achats boutique',
-              'Completed appointments and retail checkout',
-              'الخدمات المنجزة ومبيعات التجزئة'
-            )}
+            subtitle={
+              data.scheduledPipelineRevenue > 0
+                ? `${localizeText(
+                    language,
+                    'Encaissés',
+                    'Paid receipts',
+                    'المحصّلة'
+                  )} · ${formatMoney(data.scheduledPipelineRevenue, businessCurrency)} ${localizeText(
+                    language,
+                    'à encaisser',
+                    'scheduled',
+                    'مجدول'
+                  )}`
+                : localizeText(
+                    language,
+                    'Prestations encaissées et boutique',
+                    'Paid appointments and retail checkout',
+                    'الخدمات المدفوعة ومبيعات التجزئة'
+                  )
+            }
             helpText={getDashboardHelpText('appointment', 'revenue', language)}
             locale={locale}
             {...standardSurface}
@@ -357,12 +367,6 @@ export const AppointmentDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      {!isReadOnlyAuditor && (
-        <AppointmentModal
-          isOpen={isNewAptModalOpen}
-          onClose={() => setIsNewAptModalOpen(false)}
-        />
-      )}
     </DashboardBentoFrame>
   );
 };

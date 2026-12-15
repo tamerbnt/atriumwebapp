@@ -52,8 +52,10 @@ import {
   evaluateConsumableDepletionPlan,
   evaluateDepositCancellationPolicy,
   evaluateStylistAvailability,
+  timeStringToMinutes,
 } from '../../utils/appointmentDepth';
 import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../utils/modalDisclosure';
+import { useIsReadOnlyAuditor } from '../../hooks/useIsReadOnlyAuditor';
 
 interface AppointmentModalProps {
   isOpen: boolean;
@@ -119,8 +121,11 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const slotIntervalMinutes =
     currentBusinessConfig?.categorySettings?.slotIntervalMinutes ?? 30;
   const defaultCancellationWindowHours =
-    currentBusinessConfig?.categorySettings?.cancellationWindowHours ?? 12;
+    currentBusinessConfig?.categorySettings?.cancellationWindowHours ?? 24;
+  const salonClosingTime =
+    currentBusinessConfig?.categorySettings?.salonClosingTime || '20:00';
   const currency = currentBusinessConfig?.currency || 'DZD';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -152,6 +157,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const [giftCardCode, setGiftCardCode] = useState('');
   const [loyaltyRedeem, setLoyaltyRedeem] = useState('0');
   const [retailTotalDzd, setRetailTotalDzd] = useState('0');
+  const [selectedRetailItems, setSelectedRetailItems] = useState<Array<{ productId: string; quantity: number }>>([]);
+  const [retailPickId, setRetailPickId] = useState('');
   const [tipAmountDzd, setTipAmountDzd] = useState('0');
 
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
@@ -210,6 +217,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setGiftCardCode('');
     setLoyaltyRedeem('0');
     setRetailTotalDzd('0');
+    setSelectedRetailItems([]);
+    setRetailPickId('');
     setTipAmountDzd('0');
     setActionSuccessMessage(null);
     setConfirmingDelete(false);
@@ -224,8 +233,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const startTimeOptions = useMemo(() => {
     const step = Math.max(15, Number(slotIntervalMinutes) || 30);
+    const closingMins = Math.max(10 * 60, timeStringToMinutes(salonClosingTime));
     const list: string[] = [];
-    for (let mins = 9 * 60; mins <= 19 * 60 + 45; mins += step) {
+    for (let mins = 9 * 60; mins <= closingMins; mins += step) {
       const hh = String(Math.floor(mins / 60)).padStart(2, '0');
       const mm = String(mins % 60).padStart(2, '0');
       list.push(`${hh}:${mm}`);
@@ -235,7 +245,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       list.sort();
     }
     return list;
-  }, [slotIntervalMinutes, startTime]);
+  }, [slotIntervalMinutes, salonClosingTime, startTime]);
 
   const handleServiceChange = (serviceId: string) => {
     setSelectedServiceId(serviceId);
@@ -276,8 +286,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         startTime,
         durationMinutes,
         excludeAppointmentId: appointment?.id,
+        defaultClosingTime: salonClosingTime,
       }),
-    [stylistSchedule, appointments, selectedStaffId, date, startTime, durationMinutes, appointment?.id]
+    [stylistSchedule, appointments, selectedStaffId, date, startTime, durationMinutes, appointment?.id, salonClosingTime]
   );
 
   const allergyConflict = useMemo(
@@ -317,6 +328,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     return giftCards.find((g) => g.code.trim().toUpperCase() === norm && g.status === 'active') || null;
   }, [giftCards, giftCardCode]);
 
+  const effectiveRetailTotalDzd = useMemo(() => {
+    if (selectedRetailItems.length > 0) {
+      return selectedRetailItems.reduce((sum, ri) => {
+        const prod = products.find((p) => p.id === ri.productId);
+        const unit = Number(prod?.price?.amount ?? prod?.sellPrice ?? 0);
+        return sum + Math.round(unit * ri.quantity);
+      }, 0);
+    }
+    return Math.max(0, Number(retailTotalDzd || 0));
+  }, [selectedRetailItems, products, retailTotalDzd]);
+
   const checkoutSettlement = useMemo(() => {
     const basePrice = displayAppointment?.price ?? (parseFloat(price) || 0);
     const pkg = clientActivePackages.find((p) => p.id === selectedPackageId) || null;
@@ -324,7 +346,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     const reqPts = Math.min(maxPts, Math.max(0, Math.round(Number(loyaltyRedeem || 0))));
     return computeSalonCheckoutSettlement({
       servicePriceDzd: basePrice,
-      retailTotalDzd: Number(retailTotalDzd || 0),
+      retailTotalDzd: effectiveRetailTotalDzd,
       tipAmountDzd: Number(tipAmountDzd || 0),
       depositCentimes: displayAppointment?.depositCentimes || 0,
       depositStatus: displayAppointment?.depositStatus,
@@ -339,7 +361,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     selectedPackageId,
     activeClient,
     loyaltyRedeem,
-    retailTotalDzd,
+    effectiveRetailTotalDzd,
     tipAmountDzd,
     matchedGiftCard,
   ]);
@@ -402,6 +424,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
 
     const parsedPrice = parseFloat(price);
     if (price.trim() === '' || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
@@ -496,7 +519,11 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     }
 
     const depositCentimesVal = dzdToCentimes(Math.max(0, parseFloat(depositDzd) || 0));
-    const cutoffVal = Math.max(0, parseInt(cutoffHours, 10) || 24);
+    const parsedCutoff = parseInt(cutoffHours, 10);
+    const cutoffVal =
+      cutoffHours.trim() === '' || !Number.isFinite(parsedCutoff)
+        ? defaultCancellationWindowHours
+        : Math.max(0, parsedCutoff);
     const effectiveChannel = bookingMode === 'walkin' ? 'walkin' : bookingChannel;
 
     try {
@@ -510,6 +537,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           assignedStaff?.fullName,
           durationMinutes,
           {
+            clientId: finalClientId || appointment.clientId,
+            clientName: finalClientName || appointment.clientName,
+            clientPhone: finalClientPhone || appointment.clientPhone,
             serviceId: service.id,
             serviceName: service.name,
             price: parsedPrice,
@@ -559,7 +589,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   const handleStartService = () => {
-    if (!appointment) return;
+    if (!appointment || isReadOnlyAuditor) return;
     updateAppointmentStatus(appointment.id, 'InChair');
     setStatus('InChair');
     setActionSuccessMessage(t('toast_apt_seated_title', language));
@@ -569,16 +599,18 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   const handleConfirmCheckout = () => {
-    if (!appointment) return;
+    if (!appointment || isReadOnlyAuditor) return;
     const maxPts = Number(activeClient?.segmentData?.loyaltyPoints || 0);
     const reqPts = Math.min(maxPts, Math.max(0, Math.round(Number(loyaltyRedeem || 0))));
     checkoutAppointment(appointment.id, checkoutMethod, {
       prepaidPackageId: selectedPackageId || undefined,
       giftCardCode: matchedGiftCard?.code,
       loyaltyPointsToRedeem: reqPts,
-      retailTotalDzd: Math.max(0, Number(retailTotalDzd || 0)),
+      retailTotalDzd: selectedRetailItems.length === 0 ? Math.max(0, Number(retailTotalDzd || 0)) : undefined,
+      retailItems: selectedRetailItems.length > 0 ? selectedRetailItems : undefined,
       tipAmountDzd: Math.max(0, Number(tipAmountDzd || 0)),
       allergyOverrideConfirmed,
+      applyTimbreFiscal: currentBusinessConfig?.applyTimbreFiscal ?? true,
     });
     setActionSuccessMessage(t('toast_apt_checkout_title', language));
     setTimeout(() => {
@@ -587,14 +619,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   const handleCancelBooking = () => {
-    if (!appointment) return;
+    if (!appointment || isReadOnlyAuditor) return;
     updateAppointmentStatus(appointment.id, 'Cancelled');
     setStatus('Cancelled');
     onClose();
   };
 
   const handleDelete = () => {
-    if (!appointment) return;
+    if (!appointment || isReadOnlyAuditor) return;
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
@@ -649,6 +681,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               </span>
             </div>
 
+            {!isReadOnlyAuditor && (
             <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
               {status !== 'InChair' && status !== 'Completed' && (
                 <Button
@@ -715,6 +748,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 </button>
               )}
             </div>
+            )}
           </div>
         )}
 
@@ -733,6 +767,72 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               </span>
             </div>
 
+            {products.some((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false) && (
+              <div className="space-y-2">
+                <LabelSelect
+                  field="CheckoutRetailProduct"
+                  label={isEn ? 'Add Retail Product (Deducts Stock)' : 'Ajouter produit boutique (déstocke)'}
+                  value={retailPickId}
+                  onChange={(pid) => {
+                    setRetailPickId('');
+                    if (!pid) return;
+                    setSelectedRetailItems((prev) => {
+                      const existing = prev.find((i) => i.productId === pid);
+                      const prod = products.find((p) => p.id === pid);
+                      const maxQty = Math.max(1, Number(prod?.stockQuantity || 1));
+                      if (existing) {
+                        return prev.map((i) =>
+                          i.productId === pid ? { ...i, quantity: Math.min(maxQty, i.quantity + 1) } : i
+                        );
+                      }
+                      return [...prev, { productId: pid, quantity: 1 }];
+                    });
+                  }}
+                  searchable
+                  options={[
+                    { value: '', label: isEn ? 'Pick a product to add...' : 'Sélectionner un produit...' },
+                    ...products
+                      .filter((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false)
+                      .map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        sublabel: `${formatMoney(Number(p.price?.amount ?? p.sellPrice ?? 0), currency)} · ${p.stockQuantity} disp.`,
+                      })),
+                  ]}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                {selectedRetailItems.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRetailItems.map((ri) => {
+                      const prod = products.find((p) => p.id === ri.productId);
+                      if (!prod) return null;
+                      return (
+                        <span
+                          key={ri.productId}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] t-cap tabular-nums"
+                        >
+                          <span className="font-medium text-[var(--ink)]">{prod.name}</span>
+                          <span className="text-[var(--muted)]">×{ri.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedRetailItems((prev) => prev.filter((x) => x.productId !== ri.productId))
+                            }
+                            aria-label={t('action_cancel', language)}
+                            className="text-[var(--muted)] hover:text-rose-600 cursor-pointer"
+                          >
+                            <X size={12} strokeWidth={2} />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <LabelSelect
                 field="CheckoutMethod"
@@ -750,10 +850,11 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               />
               <LabelInput
                 field="RetailTotal"
-                label={isEn ? 'Retail Add-on (DZD)' : 'Boutique (DZD)'}
+                label={isEn ? `Retail Add-on (${currency})` : `Boutique (${currency})`}
                 type="number"
                 min={0}
-                value={retailTotalDzd}
+                disabled={selectedRetailItems.length > 0}
+                value={selectedRetailItems.length > 0 ? String(effectiveRetailTotalDzd) : retailTotalDzd}
                 onChange={setRetailTotalDzd}
                 width="100%"
                 height={38}
@@ -761,7 +862,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               />
               <LabelInput
                 field="TipAmount"
-                label={isEn ? 'Tip (DZD)' : 'Pourboire (DZD)'}
+                label={isEn ? `Tip (${currency})` : `Pourboire (${currency})`}
                 type="number"
                 min={0}
                 value={tipAmountDzd}
@@ -830,19 +931,21 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 <span>
                   {isEn ? 'Net Payable:' : 'Net à encaisser :'}{' '}
                   <strong className="text-[var(--brand-text)]">
-                    {formatMoney(checkoutSettlement.netPayableDzd)}
+                    {formatMoney(checkoutSettlement.netPayableDzd, currency)}
                   </strong>
                 </span>
                 {checkoutSettlement.depositAppliedCentimes > 0 && (
                   <span className="text-[var(--ok-fg)]">
                     ({isEn ? 'Deposit applied:' : 'Acompte déduit :'}{' '}
-                    {formatMoney(centimesToDzd(checkoutSettlement.depositAppliedCentimes))})
+                    {formatMoney(centimesToDzd(checkoutSettlement.depositAppliedCentimes), currency)})
                   </span>
                 )}
               </div>
-              <Button type="button" tone="accent" size={36} onClick={handleConfirmCheckout}>
-                {isEn ? 'Confirm Settlement' : 'Encaisser maintenant'}
-              </Button>
+              {!isReadOnlyAuditor && (
+                <Button type="button" tone="accent" size={36} onClick={handleConfirmCheckout}>
+                  {isEn ? 'Confirm Settlement' : 'Encaisser maintenant'}
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -917,19 +1020,43 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           {isEditing && (
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-[var(--hover)] flex items-center justify-between gap-[var(--s3,12px)]"
+              className="p-[var(--s3,12px)] bg-[var(--hover)] flex flex-col gap-[var(--s3,12px)]"
             >
-              <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
-                <p className="t-small text-[var(--muted)]">
-                  {t('apt_booked_client', language)}
-                </p>
-                <p className="t-card font-semibold text-[var(--ink)]">
-                  {displayAppointment?.clientName}
-                </p>
+              <div className="flex items-center justify-between gap-[var(--s3,12px)]">
+                <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
+                  <p className="t-small text-[var(--muted)]">
+                    {t('apt_booked_client', language)}
+                  </p>
+                  <p className="t-card font-semibold text-[var(--ink)]">
+                    {activeClient?.fullName || displayAppointment?.clientName}
+                  </p>
+                </div>
+                <span className="t-cap text-[var(--muted)] flex items-center gap-[var(--s1,4px)] tabular-nums">
+                  <Phone size={20} strokeWidth={1.8} aria-hidden="true" /> {activeClient?.phoneNumber || displayAppointment?.clientPhone}
+                </span>
               </div>
-              <span className="t-cap text-[var(--muted)] flex items-center gap-[var(--s1,4px)] tabular-nums">
-                <Phone size={20} strokeWidth={1.8} aria-hidden="true" /> {displayAppointment?.clientPhone}
-              </span>
+              {!isReadOnlyAuditor && members.length > 0 && (
+                <LabelSelect
+                  field="EditSelectClient"
+                  label={t('apt_field_registered_client', language)}
+                  value={selectedClientId}
+                  onChange={setSelectedClientId}
+                  searchable
+                  options={[
+                    ...(!members.some((m) => m.id === selectedClientId) && displayAppointment
+                      ? [{ value: displayAppointment.clientId, label: displayAppointment.clientName, sublabel: displayAppointment.clientPhone }]
+                      : []),
+                    ...members.map((client) => ({
+                      value: client.id,
+                      label: client.fullName,
+                      sublabel: `${client.phoneNumber} · ${client.membershipPlanName || 'Standard'}`,
+                    })),
+                  ]}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+              )}
             </div>
           )}
 
@@ -945,7 +1072,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 return {
                   value: service.id,
                   label: loc.name,
-                  sublabel: `[${getLocalizedServiceCategory(service.category, language)}] ${service.durationMinutes} mins · ${formatMoney(service.price)}`,
+                  sublabel: `[${getLocalizedServiceCategory(service.category, language)}] ${service.durationMinutes} mins · ${formatMoney(service.price, currency)}`,
                 };
               })}
               searchable
@@ -1220,11 +1347,11 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   <div className="p-2.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)]">
                     {cancellationPolicyPreview.depositStatus === 'refunded'
                       ? isEn
-                        ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} will be refunded (outside cutoff window).`
-                        : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} sera remboursé (hors délai).`
+                        ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes), currency)} will be refunded (outside cutoff window).`
+                        : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes), currency)} sera remboursé (hors délai).`
                       : isEn
-                      ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes))} will be forfeited.`
-                      : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes))} sera retenu.`}
+                      ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes), currency)} will be forfeited.`
+                      : `L'acompte de ${formatMoney(centimesToDzd(cancellationPolicyPreview.forfeitedDepositCentimes), currency)} sera retenu.`}
                   </div>
                 )}
 
@@ -1265,9 +1392,11 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               <Button type="button" tone="soft" onClick={onClose}>
                 {t('action_cancel', language)}
               </Button>
-              <Button type="submit" tone="accent">
-                {isEditing ? t('action_save', language) : t('apt_btn_confirm', language)}
-              </Button>
+              {!isReadOnlyAuditor && (
+                <Button type="submit" tone="accent">
+                  {isEditing ? t('action_save', language) : t('apt_btn_confirm', language)}
+                </Button>
+              )}
             </div>
           </div>
         </form>

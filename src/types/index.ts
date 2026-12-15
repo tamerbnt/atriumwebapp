@@ -401,6 +401,7 @@ export interface StaffMember {
   chairOrStudio?: string;
   assignedChairOrStudio?: string;
   serviceCommissionRate?: number;
+  retailCommissionRate?: number;
   assignedRegisterId?: string;
   maxCashFloatLimit?: number;
   assignedBayId?: string;
@@ -546,6 +547,10 @@ export interface Sale {
   voidedAt?: string;
   source?: string;
   siteSubmissionId?: string;
+  stylistId?: string;
+  stylistName?: string;
+  appointmentId?: string;
+  hammamSessionId?: string;
   version?: number;
   createdAt: string;
 }
@@ -771,6 +776,7 @@ export interface Appointment {
   loyaltyPointsEarned?: number;
   source?: string;
   siteSubmissionId?: string;
+  saleId?: string;
   version?: number;
 }
 
@@ -817,6 +823,8 @@ export interface SalonPrepaidPackage {
   remainingSessions: number;
   priceCentimes: number;
   expiresAt?: string;
+  paymentMethod?: string;
+  saleId?: string;
   status: 'active' | 'exhausted' | 'expired' | 'refunded';
   createdAt: string;
   version?: number;
@@ -834,6 +842,8 @@ export interface SalonGiftCard {
   initialCentimes: number;
   remainingCentimes: number;
   expiresAt?: string;
+  paymentMethod?: string;
+  saleId?: string;
   status: 'active' | 'redeemed' | 'expired' | 'void';
   createdAt: string;
   version?: number;
@@ -899,6 +909,9 @@ export interface SalonHammamSession {
   addons: string[]; // e.g. ['Savon Noir', 'Gommage Kessa', 'Argile Ghassoul']
   priceCentimes: number;
   status: HammamSessionStatus;
+  isPaid?: boolean;
+  paymentMethod?: string;
+  saleId?: string;
   notes?: string;
   createdAt: string;
   version?: number;
@@ -921,10 +934,14 @@ export interface StylistPayout {
   retailSalesRevenue: number;
   retailCommissionAmount: number;
   retailCommissionRate?: number;
+  manualAdjustmentDzd?: number;
   totalPayout: number;
-  status: 'Pending' | 'Approved' | 'Paid';
+  status: 'Pending' | 'Approved' | 'Paid' | 'Voided';
   paidAt?: string;
   paymentMethod?: string;
+  notes?: string;
+  paymentId?: string;
+  payrollRunId?: string;
   version?: number;
 }
 
@@ -6263,6 +6280,7 @@ export interface SalonChairStation {
   currentStylistId?: string;
   currentStylistName?: string;
   currentAppointmentId?: string;
+  currentSaleId?: string;
   partyId?: string;
   clientName?: string;
   clientPhone?: string;
@@ -6668,8 +6686,12 @@ export interface CategorySpecificSettings {
   studioCapacity?: number;
   // 2. appointment_service
   defaultCommissionPercent?: number;
+  defaultRetailCommissionPercent?: number;
   slotIntervalMinutes?: 15 | 30 | 45 | 60;
   cancellationWindowHours?: number;
+  salonClosingTime?: string;
+  hammamCabins?: string[];
+  hammamAddons?: Array<{ name: string; priceDzd: number }>;
   // 3. pos_inventory
   openingCashFloatDzd?: number;
   lowStockThreshold?: number;

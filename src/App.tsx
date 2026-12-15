@@ -2086,15 +2086,12 @@ export default function App() {
           );
         case 'scheduler':
         case 'registrations':
-          if (semanticTabHint === 'kiosk') {
-            return <SalonQuickChairKiosk />;
-          }
           return (
             <AppointmentScheduleView
               initialTab={
                 semanticTabHint === 'deposits'
                   ? 'deposits'
-                  : semanticTabHint === 'walkins'
+                  : semanticTabHint === 'walkins' || semanticTabHint === 'kiosk'
                   ? 'walkins'
                   : undefined
               }

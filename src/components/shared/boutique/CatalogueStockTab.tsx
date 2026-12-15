@@ -65,6 +65,7 @@ export interface CatalogueStockTabProps {
   onAddCustomItem?: () => void;
   onEditCustomItem?: (item: BoutiqueCatalogItem) => boolean | void;
   onDeleteCustomItem?: (item: BoutiqueCatalogItem) => void;
+  onBulkDeleteCustomItems?: (items: BoutiqueCatalogItem[]) => void;
 }
 
 export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
@@ -81,6 +82,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
     onAddCustomItem,
     onEditCustomItem,
     onDeleteCustomItem,
+    onBulkDeleteCustomItems,
   }) => {
     const isAr = language === 'ar';
     const isEn = language === 'en';
@@ -692,8 +694,21 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             onBulkDelete={
               canManageCatalogue
                 ? (ids) => {
-                    const prodIds = Array.from(ids);
+                    const selectedList = items.filter((it) => ids.has(it.id));
+                    const prodIds = selectedList
+                      .filter((it) => it.kind === 'product' || Boolean(it.rawProduct))
+                      .map((it) => it.id);
+                    const customItems = selectedList.filter(
+                      (it) => it.kind !== 'product' && !it.rawProduct
+                    );
                     if (prodIds.length > 0) batchDeleteProducts(prodIds);
+                    if (customItems.length > 0) {
+                      if (onBulkDeleteCustomItems) {
+                        onBulkDeleteCustomItems(customItems);
+                      } else if (onDeleteCustomItem) {
+                        customItems.forEach((it) => onDeleteCustomItem(it));
+                      }
+                    }
                     setSelectedIds(new Set());
                   }
                 : undefined

@@ -29,6 +29,7 @@ import {
   resolveInitialDisclosureState,
   formatDisclosureSummary,
 } from '../../../utils/modalDisclosure';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
 import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
 import type {
@@ -75,6 +76,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     addServiceItem,
     updateServiceItem,
     deleteServiceItem,
+    batchDeleteServiceItems,
   } = useAtriumActions();
 
   const isAr = language === 'ar';
@@ -156,6 +158,8 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     return [...svcItems, ...prodItems];
   }, [servicesCatalog, products]);
 
+  const defaultCommissionPercent = currentBusinessConfig?.categorySettings?.defaultCommissionPercent ?? 35;
+
   const handleOpenCreateModal = useCallback(() => {
     setEditingService(null);
     setFormName('');
@@ -163,7 +167,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     setFormDuration('45');
     setFormPrice('');
     setFormCostPrice('');
-    setFormCommission('40');
+    setFormCommission(String(defaultCommissionPercent));
     setFormBuffer('10');
     setFormColor('#d4522f');
     setFormDescription('');
@@ -174,7 +178,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     setConsumableQty('1');
     setShowServiceExtras(false);
     setIsServiceModalOpen(true);
-  }, [products]);
+  }, [products, defaultCommissionPercent]);
 
   const handleOpenEditModal = useCallback(
     (service: ServiceItem) => {
@@ -330,24 +334,36 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     ]
   );
 
+  const appointmentCapabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'appointment_service',
+        activeAppointmentRole,
+        currentBusinessConfig
+      ),
+    [activeAppointmentRole, currentBusinessConfig]
+  );
+
   // Specialized Salon Vertical Tabs (Forfaits & Consentement)
   const verticalTabs: BoutiqueVerticalTabSpec[] = useMemo(() => {
-    if (perms.isReadOnlyAuditor) return [];
-    return [
+    const tabs: BoutiqueVerticalTabSpec[] = [
       {
         id: 'packages',
         label: L('Packages & Gift Cards', 'Forfaits & Cartes Cadeaux', 'الباقات والهدايا'),
         icon: <Gift size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => <SalonPackagesConsentPanel mode="packages" />,
       },
-      {
+    ];
+    if (appointmentCapabilities.isModuleEnabled('consent_signatures')) {
+      tabs.push({
         id: 'consent',
         label: L('Tattoo & Laser Consent', 'Consentement & Photos', 'الموافقة الطبية'),
         icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         renderContent: () => <SalonPackagesConsentPanel mode="consent" />,
-      },
-    ];
-  }, [perms.isReadOnlyAuditor, isAr, isEn]);
+      });
+    }
+    return tabs;
+  }, [appointmentCapabilities, isAr, isEn]);
 
   const extraCatalogueToolbarActions = perms.canManageCatalogue ? (
     <AtriumButton
@@ -389,6 +405,16 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
                 if (it.rawService) {
                   deleteServiceItem(it.rawService.id);
                 }
+              }
+            : undefined
+        }
+        onBulkDeleteCustomCatalogItems={
+          perms.canManageCatalogue
+            ? (items) => {
+                const svcIds = items
+                  .map((it) => it.rawService?.id)
+                  .filter((id): id is string => Boolean(id));
+                if (svcIds.length > 0) batchDeleteServiceItems(svcIds);
               }
             : undefined
         }

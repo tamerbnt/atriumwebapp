@@ -16,6 +16,7 @@ import {
   Copy,
   MessageCircle,
   XCircle,
+  X,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -27,23 +28,28 @@ import {
   selectCurrentBusinessConfigFromState,
   selectCurrentStylistSchedulesFromState,
   selectCurrentMembersFromState,
+  selectCurrentProductsFromState,
   selectCurrentCrmPartiesFromState,
   selectCurrentCrmPartyLinksFromState,
   selectCurrentRewardWalletsFromState,
   showToast,
 } from '../../../services/store';
+import { INITIAL_SALON_WORKSTATIONS } from '../../../services/seedData';
 import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { getEffectiveUserRole } from '../../../utils/staffRules';
 import { normalizeCategoryRoleKey } from '../../../utils/roleCatalog';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { Appointment } from '../../../types/index';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { StylistScheduleModal } from './StylistScheduleModal';
 import { SalonHammamPanel } from './SalonHammamPanel';
+import { SalonQuickChairKiosk } from './SalonQuickChairKiosk';
 import { AppointmentFinanceView } from './AppointmentFinanceView';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
-import { formatMoney, localizeStatus } from '../../../utils/rules';
+import { calculateArt317Timbre, formatMoney, localizeStatus } from '../../../utils/rules';
 import { t, getLocalizedServiceName } from '../../../utils/i18n';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
@@ -63,6 +69,7 @@ import {
   evaluateDepositCancellationPolicy,
   evaluateStylistAvailability,
   minutesToTimeString,
+  timeStringToMinutes,
 } from '../../../utils/appointmentDepth';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -97,7 +104,6 @@ import {
 } from '../../ui/kinetic';
 
 const SCHEDULE_START_MINUTES = 9 * 60;
-const SCHEDULE_END_MINUTES = 19 * 60 + 45;
 
 export interface AppointmentScheduleViewProps {
   initialTab?: 'appointments' | 'hammam' | 'walkins' | 'deposits';
@@ -113,6 +119,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     appointments,
     staff,
     stylistSchedules,
+    salonWorkstations,
+    products,
     branches,
     currentBranch,
     members,
@@ -134,6 +142,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       appointments: selectCurrentAppointmentsFromState(s),
       staff: selectCurrentStaffFromState(s),
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
+      salonWorkstations: s.salonWorkstations || INITIAL_SALON_WORKSTATIONS,
+      products: selectCurrentProductsFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       members: selectCurrentMembersFromState(s),
@@ -168,18 +178,20 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     return Math.min(60, Math.max(15, Number.isFinite(raw) ? raw : 30));
   }, [currentBusinessConfig?.categorySettings?.slotIntervalMinutes]);
 
+  const salonClosingTime = currentBusinessConfig?.categorySettings?.salonClosingTime || '20:00';
   const cancellationWindowHours = useMemo(() => {
     const raw = Number(currentBusinessConfig?.categorySettings?.cancellationWindowHours ?? 24);
     return Math.max(0, Number.isFinite(raw) ? raw : 24);
   }, [currentBusinessConfig?.categorySettings?.cancellationWindowHours]);
 
   const timeSlots = useMemo(() => {
+    const closingMinutes = Math.max(SCHEDULE_START_MINUTES + 60, timeStringToMinutes(salonClosingTime));
     const slots: string[] = [];
-    for (let m = SCHEDULE_START_MINUTES; m <= SCHEDULE_END_MINUTES; m += slotIntervalMinutes) {
+    for (let m = SCHEDULE_START_MINUTES; m <= closingMinutes; m += slotIntervalMinutes) {
       slots.push(minutesToTimeString(m));
     }
     return slots;
-  }, [slotIntervalMinutes]);
+  }, [slotIntervalMinutes, salonClosingTime]);
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -192,18 +204,32 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     'appointment_service',
     effectiveAppointmentRole
   );
-  const canViewDepositsTab = canAccessFinance && normalizedAppointmentRole !== 'stylist';
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'appointment_service',
+        effectiveAppointmentRole || 'owner',
+        currentBusinessConfig
+      ),
+    [effectiveAppointmentRole, currentBusinessConfig]
+  );
+  const isChairBoardEnabled = capabilities.isModuleEnabled('chair_board');
+  const isHammamEnabled = capabilities.isModuleEnabled('hammam_room_flow');
+  const isCommissionsEnabled = capabilities.isModuleEnabled('commissions');
+  const canViewDepositsTab =
+    canAccessFinance && normalizedAppointmentRole !== 'stylist' && isCommissionsEnabled;
 
   const resolveScheduleTab = useCallback(
-    (tab?: 'appointments' | 'hammam' | 'walkins' | 'deposits'): 'appointments' | 'hammam' | 'deposits' => {
+    (tab?: 'appointments' | 'hammam' | 'walkins' | 'deposits'): 'appointments' | 'walkins' | 'hammam' | 'deposits' => {
       if (tab === 'deposits' && canViewDepositsTab) return 'deposits';
-      if (tab === 'hammam') return 'hammam';
+      if (tab === 'walkins' && isChairBoardEnabled) return 'walkins';
+      if (tab === 'hammam' && isHammamEnabled) return 'hammam';
       return 'appointments';
     },
-    [canViewDepositsTab]
+    [canViewDepositsTab, isChairBoardEnabled, isHammamEnabled]
   );
 
-  const [scheduleTab, setScheduleTab] = useState<'appointments' | 'hammam' | 'deposits'>(() =>
+  const [scheduleTab, setScheduleTab] = useState<'appointments' | 'walkins' | 'hammam' | 'deposits'>(() =>
     resolveScheduleTab(initialTab)
   );
   useEffect(() => {
@@ -214,8 +240,12 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   useEffect(() => {
     if (scheduleTab === 'deposits' && !canViewDepositsTab) {
       setScheduleTab('appointments');
+    } else if (scheduleTab === 'walkins' && !isChairBoardEnabled) {
+      setScheduleTab('appointments');
+    } else if (scheduleTab === 'hammam' && !isHammamEnabled) {
+      setScheduleTab('appointments');
     }
-  }, [scheduleTab, canViewDepositsTab]);
+  }, [scheduleTab, canViewDepositsTab, isChairBoardEnabled, isHammamEnabled]);
   const scheduleTabTransition = useTabTransition(scheduleTab, { kind: 'bead' });
   const displayScheduleTab = scheduleTabTransition.settledTab;
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -227,6 +257,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'calendar' | 'list' | 'grid'>('calendar');
+  const [calendarGroupBy, setCalendarGroupBy] = useState<'stylist' | 'workstation'>('stylist');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -246,6 +277,10 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
   const salonStylists = useMemo(() => staff.filter((s) => s.isActive), [staff]);
+  const activeWorkstations = useMemo(
+    () => salonWorkstations.filter((w) => w.isActive !== false),
+    [salonWorkstations]
+  );
   const onlineBookingLink = useMemo(
     () =>
       buildOnlineBookingLink({
@@ -353,6 +388,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
   const [checkoutPromoCode, setCheckoutPromoCode] = useState<string>('');
+  const [checkoutRetailItems, setCheckoutRetailItems] = useState<Array<{ productId: string; quantity: number }>>([]);
+  const [checkoutRetailPickId, setCheckoutRetailPickId] = useState<string>('');
   const retainedCheckoutApt = useRetainedModalValue(checkoutModalApt);
 
   const resolveAppointmentPartyAndWallet = useCallback(
@@ -389,14 +426,23 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     () => (activeCheckoutForPromo ? resolveAppointmentPartyAndWallet(activeCheckoutForPromo) : null),
     [activeCheckoutForPromo, resolveAppointmentPartyAndWallet]
   );
+  const checkoutRetailTotalDzd = useMemo(
+    () =>
+      checkoutRetailItems.reduce((sum, ri) => {
+        const prod = products.find((p) => p.id === ri.productId);
+        const unit = Number(prod?.price?.amount ?? prod?.sellPrice ?? 0);
+        return sum + Math.round(unit * ri.quantity);
+      }, 0),
+    [checkoutRetailItems, products]
+  );
   const activeCheckoutBaseAfterDeposit = useMemo(() => {
     if (!activeCheckoutForPromo) return 0;
     const depositApplied =
       activeCheckoutForPromo.depositStatus === 'held'
         ? centimesToDzd(activeCheckoutForPromo.depositCentimes || 0)
         : 0;
-    return Math.max(0, activeCheckoutForPromo.price - depositApplied);
-  }, [activeCheckoutForPromo]);
+    return Math.max(0, activeCheckoutForPromo.price + checkoutRetailTotalDzd - depositApplied);
+  }, [activeCheckoutForPromo, checkoutRetailTotalDzd]);
   const activeCheckoutItemIds = useMemo(
     () => (activeCheckoutForPromo?.serviceId ? [activeCheckoutForPromo.serviceId] : []),
     [activeCheckoutForPromo?.serviceId]
@@ -415,15 +461,21 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     Math.max(0, Math.round(checkoutPromoEval.totalDiscountHtDzd || 0))
   );
 
-  const handleOneClickCheckout = useCallback((apt: Appointment) => {
-    setCheckoutModalApt(apt);
-    setCheckoutPaymentMethod('Cash');
-    setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
-    setCheckoutPromoCode('');
-  }, []);
+  const handleOneClickCheckout = useCallback(
+    (apt: Appointment) => {
+      if (isReadOnlyAuditor) return;
+      setCheckoutModalApt(apt);
+      setCheckoutPaymentMethod('Cash');
+      setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+      setCheckoutPromoCode('');
+      setCheckoutRetailItems([]);
+      setCheckoutRetailPickId('');
+    },
+    [isReadOnlyAuditor]
+  );
 
   const handleConfirmAppointmentCheckout = useCallback(() => {
-    if (!checkoutModalApt) return;
+    if (!checkoutModalApt || isReadOnlyAuditor) return;
     const { party, member } = resolveAppointmentPartyAndWallet(checkoutModalApt);
     let targetPartyId = checkoutRewardsDraft.resolvedPartyId || party?.id;
     let reservedRedemptionId: string | undefined;
@@ -467,6 +519,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       rewardRedemptionId: reservedRedemptionId,
       promoDiscountDzd: checkoutPromoDiscountDzd > 0 ? checkoutPromoDiscountDzd : undefined,
       promoNote: promoLabel || undefined,
+      retailItems: checkoutRetailItems.length > 0 ? checkoutRetailItems : undefined,
+      applyTimbreFiscal: currentBusinessConfig?.applyTimbreFiscal ?? true,
     });
     if (checkoutPromoEval.appliedPromotions.length > 0) {
       recordPromotionRedemptions({
@@ -485,8 +539,11 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     setCheckoutModalApt(null);
     setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setCheckoutPromoCode('');
+    setCheckoutRetailItems([]);
+    setCheckoutRetailPickId('');
   }, [
     checkoutModalApt,
+    isReadOnlyAuditor,
     checkoutPaymentMethod,
     checkoutRewardsDraft,
     checkoutAppointment,
@@ -496,13 +553,16 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     isAr,
     checkoutPromoEval.appliedPromotions,
     checkoutPromoDiscountDzd,
+    checkoutRetailItems,
     recordPromotionRedemptions,
     activeCheckoutBaseAfterDeposit,
     currentBusinessConfig?.defaultTvaRate,
+    currentBusinessConfig?.applyTimbreFiscal,
   ]);
 
   const handleOpenAddModal = useCallback(
     (time?: string, staffId?: string) => {
+      if (isReadOnlyAuditor) return;
       setActiveAppointment(null);
       setSlotPrefill({
         date: selectedDate,
@@ -511,14 +571,21 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       });
       setIsModalOpen(true);
     },
-    [selectedDate, salonStylists]
+    [selectedDate, salonStylists, isReadOnlyAuditor]
   );
 
-  const handleOpenEditModal = useCallback((apt: Appointment) => {
-    setActiveAppointment(apt);
-    setSlotPrefill(null);
-    setIsModalOpen(true);
-  }, []);
+  const handleOpenEditModal = useCallback(
+    (apt: Appointment) => {
+      if (isReadOnlyAuditor) {
+        setInspectingApt(apt);
+        return;
+      }
+      setActiveAppointment(apt);
+      setSlotPrefill(null);
+      setIsModalOpen(true);
+    },
+    [isReadOnlyAuditor]
+  );
 
   const handleResetFilters = useCallback(() => {
     setSelectedStylistId('All');
@@ -753,50 +820,52 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   );
 
   const getFanActions = useCallback(
-    (apt: Appointment): KineticRowFanAction[] => [
-      ...(apt.status !== 'Completed' && apt.status !== 'Cancelled'
-        ? [
-            {
-              id: 'checkout',
-              label: t('salon_quick_checkout', language) || 'Checkout',
-              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-              onClick: () => handleOneClickCheckout(apt),
-            },
-          ]
-        : [
-            {
-              id: 'view',
-              label: 'Fiche',
-              icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
-              onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
-                setDrawerOpenerEl(e.currentTarget);
-                setInspectingApt(apt);
-              },
-            },
-          ]),
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditModal(apt),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => {
-          deleteAppointment(apt.id);
-          if (inspectingApt?.id === apt.id) setInspectingApt(null);
+    (apt: Appointment): KineticRowFanAction[] => {
+      const viewAction: KineticRowFanAction = {
+        id: 'view',
+        label: 'Fiche',
+        icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
+        onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+          setDrawerOpenerEl(e.currentTarget);
+          setInspectingApt(apt);
         },
-      },
-    ],
-    [language, handleOneClickCheckout, handleOpenEditModal, deleteAppointment, inspectingApt?.id, isAr]
+      };
+      if (isReadOnlyAuditor) return [viewAction];
+      return [
+        ...(apt.status !== 'Completed' && apt.status !== 'Cancelled'
+          ? [
+              {
+                id: 'checkout',
+                label: t('salon_quick_checkout', language) || 'Checkout',
+                icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => handleOneClickCheckout(apt),
+              },
+            ]
+          : [viewAction]),
+        {
+          id: 'edit',
+          label: isAr ? 'تعديل' : 'Modifier',
+          icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => handleOpenEditModal(apt),
+        },
+        {
+          id: 'del',
+          label: isAr ? 'حذف' : 'Supprimer',
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          isDanger: true,
+          onClick: () => {
+            deleteAppointment(apt.id);
+            if (inspectingApt?.id === apt.id) setInspectingApt(null);
+          },
+        },
+      ];
+    },
+    [isReadOnlyAuditor, language, handleOneClickCheckout, handleOpenEditModal, deleteAppointment, inspectingApt?.id, isAr]
   );
 
   const getDetailActions = useCallback(
     (apt: Appointment): KineticDetailAction[] => [
-      ...(apt.status === 'Confirmed'
+      ...(!isReadOnlyAuditor && apt.status === 'Confirmed'
         ? [
             {
               id: 'start',
@@ -806,7 +875,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
             },
           ]
         : []),
-      ...(apt.status !== 'Completed' && apt.status !== 'Cancelled'
+      ...(!isReadOnlyAuditor && apt.status !== 'Completed' && apt.status !== 'Cancelled'
         ? [
             {
               id: 'checkout',
@@ -823,7 +892,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         onClick: () => setInspectingApt(apt),
       },
     ],
-    [updateAppointmentStatus, handleOneClickCheckout, language]
+    [isReadOnlyAuditor, updateAppointmentStatus, handleOneClickCheckout, language]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -842,15 +911,17 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         title={t('salon_schedule_title', language)}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              tone="soft"
-              size={36}
-              onClick={() => setIsScheduleModalOpen(true)}
-            >
-              <Clock size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
-              {isAr ? 'ساعات المصففين' : isEn ? 'Stylist Hours' : 'Horaires Stylistes'}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button
+                type="button"
+                tone="soft"
+                size={36}
+                onClick={() => setIsScheduleModalOpen(true)}
+              >
+                <Clock size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
+                {isAr ? 'ساعات المصففين' : isEn ? 'Stylist Hours' : 'Horaires Stylistes'}
+              </Button>
+            )}
             <Button
               type="button"
               tone="soft"
@@ -876,12 +947,27 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
 
       <BeadTabs
         value={scheduleTab}
-        onValueChange={(v) => setScheduleTab(v as 'appointments' | 'hammam' | 'deposits')}
+        onValueChange={(v) => setScheduleTab(v as 'appointments' | 'walkins' | 'hammam' | 'deposits')}
         onTransitionSettle={scheduleTabTransition.notifySettled}
         aria-label={isEn ? 'Schedule Mode' : 'Mode planning'}
         options={[
           { value: 'appointments', label: isAr ? 'المواعيد' : isEn ? 'Appointments' : 'Rendez-vous' },
-          { value: 'hammam', label: isAr ? 'كبائن الحمام' : isEn ? 'Hammam Cabins' : 'Hammam & Spa' },
+          ...(isChairBoardEnabled
+            ? [
+                {
+                  value: 'walkins',
+                  label: isAr ? 'الاستقبال السريع' : isEn ? 'Quick Chair' : 'Sans RDV & Caisse',
+                },
+              ]
+            : []),
+          ...(isHammamEnabled
+            ? [
+                {
+                  value: 'hammam',
+                  label: isAr ? 'كبائن الحمام' : isEn ? 'Hammam Cabins' : 'Hammam & Spa',
+                },
+              ]
+            : []),
           ...(canViewDepositsTab
             ? [
                 {
@@ -937,6 +1023,8 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                 ? 'finance_ledger'
                 : scheduleTab === 'hammam'
                 ? 'split_workspace'
+                : scheduleTab === 'walkins'
+                ? 'kiosk'
                 : 'timeline'
             }
           />
@@ -944,7 +1032,9 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       >
       {displayScheduleTab === 'deposits' && canViewDepositsTab ? (
         <AppointmentFinanceView embedded />
-      ) : displayScheduleTab === 'hammam' ? (
+      ) : displayScheduleTab === 'walkins' && isChairBoardEnabled ? (
+        <SalonQuickChairKiosk />
+      ) : displayScheduleTab === 'hammam' && isHammamEnabled ? (
         <SalonHammamPanel />
       ) : (
       <div className="space-y-6">
@@ -1084,7 +1174,52 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
           isTimedOut={isSyncTimeout}
           lastSyncedAt={lastSyncedAt}
           onRetrySync={retryCloudSync}
-          renderCalendarView={() => (
+          renderCalendarView={() => {
+            const useWorkstations = calendarGroupBy === 'workstation' && isChairBoardEnabled && activeWorkstations.length > 0;
+            const columnsList = useWorkstations
+              ? activeWorkstations.map((ws, idx) => ({
+                  id: ws.id,
+                  title: ws.name,
+                  subtitle: ws.zone || `Poste ${idx + 1}`,
+                  avatar: `P${idx + 1}`,
+                  isWorkstation: true,
+                  colIndex: idx,
+                }))
+              : salonStylists.map((st, idx) => ({
+                  id: st.id,
+                  title: st.fullName,
+                  subtitle: `${st.role} · Post ${idx + 1}`,
+                  avatar: st.fullName
+                    .split(' ')
+                    .map((n) => n[0])
+                    .join(''),
+                  isWorkstation: false,
+                  colIndex: idx,
+                }));
+
+            const matchesColumn = (apt: Appointment, col: (typeof columnsList)[number]) => {
+              if (!col.isWorkstation) return apt.staffId === col.id;
+              if (apt.workstationId) return apt.workstationId === col.id;
+              const staffIdx = salonStylists.findIndex((s) => s.id === apt.staffId);
+              return (staffIdx >= 0 ? staffIdx % columnsList.length : 0) === col.colIndex;
+            };
+
+            return (
+            <div className="space-y-3">
+              {isChairBoardEnabled && activeWorkstations.length > 0 && (
+                <div className="flex items-center justify-end">
+                  <LiveSegmentedControl
+                    size="sm"
+                    value={calendarGroupBy}
+                    onValueChange={(v) => setCalendarGroupBy(v as 'stylist' | 'workstation')}
+                    aria-label={isEn ? 'Calendar Columns' : 'Colonnes planning'}
+                    options={[
+                      { value: 'stylist', label: isAr ? 'المصففون' : isEn ? 'By Stylist' : 'Par Styliste' },
+                      { value: 'workstation', label: isAr ? 'المحطات' : isEn ? 'By Chair' : 'Par Fauteuil' },
+                    ]}
+                  />
+                </div>
+              )}
             <div className="sq-elev-card">
               <div
                 data-sq="table"
@@ -1098,31 +1233,28 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                       <Clock size={20} strokeWidth={1.8} aria-hidden="true" className="mr-1" />
                       {t('salon_timeline', language)}
                     </div>
-                    {salonStylists.map((stylist, index) => {
-                      const count = dayAppointments.filter((a) => a.staffId === stylist.id).length;
+                    {columnsList.map((col, index) => {
+                      const count = dayAppointments.filter((a) => matchesColumn(a, col)).length;
                       return (
                         <div
-                          key={stylist.id}
+                          key={col.id}
                           className={`p-4 ${
-                            index < salonStylists.length - 1 ? 'border-r border-[var(--atr-divider)]' : ''
+                            index < columnsList.length - 1 ? 'border-r border-[var(--atr-divider)]' : ''
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)] font-semibold t-small flex items-center justify-center">
-                                {stylist.fullName
-                                  .split(' ')
-                                  .map((n) => n[0])
-                                  .join('')}
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="w-8 h-8 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
+                                {col.avatar}
                               </div>
-                              <div>
-                                <p className="t-small font-semibold text-[var(--ink)]">{stylist.fullName}</p>
-                                <p className="t-cap text-[var(--muted)]">
-                                  {stylist.role} · Post {index + 1}
+                              <div className="min-w-0">
+                                <p className="t-small font-semibold text-[var(--ink)] truncate">{col.title}</p>
+                                <p className="t-cap text-[var(--muted)] truncate">
+                                  {col.subtitle}
                                 </p>
                               </div>
                             </div>
-                            <span className="px-2 py-1 t-small font-semibold rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)]">
+                            <span className="px-2 py-1 t-small font-semibold rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)] shrink-0">
                               {count} RDV
                             </span>
                           </div>
@@ -1131,7 +1263,10 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                     })}
                   </div>
                   <div className="divide-y divide-[var(--atr-divider)]">
-                    {timeSlots.map((time) => (
+                    {timeSlots.map((time) => {
+                      const slotStartMin = timeStringToMinutes(time);
+                      const slotEndMin = slotStartMin + slotIntervalMinutes;
+                      return (
                       <div
                         key={time}
                         className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] min-h-[68px]"
@@ -1139,27 +1274,47 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                         <div className="sticky start-0 z-10 bg-[var(--card)] p-3 t-small tabular-nums font-semibold text-[var(--muted)] text-center border-e border-[var(--atr-divider)] pt-3">
                           {time}
                         </div>
-                        {salonStylists.map((stylist, index) => {
-                          const apt = dayAppointments.find((a) => a.staffId === stylist.id && a.startTime === time);
-                          const schedule = stylistSchedules.find((sc) => sc.staffId === stylist.id) || null;
-                          const slotAvail = !apt
-                            ? evaluateStylistAvailability({
-                                schedule,
-                                appointments,
-                                staffId: stylist.id,
-                                date: selectedDate,
-                                startTime: time,
-                                durationMinutes: slotIntervalMinutes,
+                        {columnsList.map((col, index) => {
+                          const apt = dayAppointments.find((a) => {
+                            if (!matchesColumn(a, col)) return false;
+                            const sMin = timeStringToMinutes(a.startTime);
+                            return sMin >= slotStartMin && sMin < slotEndMin;
+                          });
+                          const ongoingApt = !apt
+                            ? dayAppointments.find((a) => {
+                                if (!matchesColumn(a, col)) return false;
+                                if (a.status === 'Cancelled' || a.status === 'NoShow') return false;
+                                const sMin = timeStringToMinutes(a.startTime);
+                                const eMin = a.endTime
+                                  ? timeStringToMinutes(a.endTime)
+                                  : sMin + Math.max(5, Number(a.durationMinutes || 30));
+                                return sMin < slotStartMin && eMin > slotStartMin;
                               })
+                            : undefined;
+                          const targetStaffId = col.isWorkstation ? salonStylists[0]?.id || '' : col.id;
+                          const schedule = !col.isWorkstation
+                            ? stylistSchedules.find((sc) => sc.staffId === col.id) || null
                             : null;
+                          const slotAvail =
+                            !apt && !ongoingApt
+                              ? evaluateStylistAvailability({
+                                  schedule,
+                                  appointments,
+                                  staffId: targetStaffId,
+                                  date: selectedDate,
+                                  startTime: time,
+                                  durationMinutes: slotIntervalMinutes,
+                                  defaultClosingTime: salonClosingTime,
+                                })
+                              : null;
                           const closedReason = slotAvail?.issues.find((iss) =>
                             iss === 'TIME_OFF' || iss === 'DAY_OFF' || iss === 'IN_BREAK_WINDOW' || iss === 'EXCEEDS_CLOSING_TIME' || iss === 'OUTSIDE_WORKING_HOURS'
                           );
                           return (
                             <div
-                              key={stylist.id}
+                              key={col.id}
                               className={`p-2 relative group ${
-                                index < salonStylists.length - 1
+                                index < columnsList.length - 1
                                   ? 'border-r border-[var(--atr-divider)]'
                                   : ''
                               } ${closedReason ? 'bg-[var(--panel)]/75' : ''}`}
@@ -1194,18 +1349,46 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                                   </p>
                                   <div className="flex items-center justify-between t-cap text-[var(--muted)] mt-1 tabular-nums">
                                     <span>
-                                      {apt.startTime}-{apt.endTime}
+                                      {apt.startTime}-{apt.endTime} · {apt.durationMinutes}m
                                       {apt.depositStatus === 'held' && apt.depositCentimes ? ' · Acompte' : ''}
                                     </span>
                                     <span className="font-semibold text-[var(--brand-text)]">{formatMoney(apt.price, businessCurrency)}</span>
                                   </div>
                                 </button>
+                              ) : ongoingApt ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    setDrawerOpenerEl(e.currentTarget);
+                                    setInspectingApt(ongoingApt);
+                                  }}
+                                  className="w-full h-full min-h-[50px] px-3 py-2 rounded-lg border-s-2 border-[var(--pri)] bg-[var(--pri)]/6 hover:bg-[var(--pri)]/12 text-start transition-colors cursor-pointer flex items-center justify-between gap-2"
+                                >
+                                  <span className="t-cap font-medium text-[var(--brand-text)] truncate">
+                                    ↳ {ongoingApt.clientName} · {getLocalizedServiceName(ongoingApt.serviceId, ongoingApt.serviceName, language)}
+                                  </span>
+                                  <span className="t-cap tabular-nums text-[var(--muted)] shrink-0">
+                                    → {ongoingApt.endTime}
+                                  </span>
+                                </button>
+                              ) : isReadOnlyAuditor ? (
+                                <div className="w-full h-full min-h-[50px] flex items-center justify-center">
+                                  {closedReason && (
+                                    <span className="t-cap text-black/45 dark:text-white/45">
+                                      {closedReason === 'IN_BREAK_WINDOW'
+                                        ? isAr ? 'استراحة' : isEn ? 'Break' : 'Pause'
+                                        : closedReason === 'TIME_OFF' || closedReason === 'DAY_OFF'
+                                        ? isAr ? 'عطلة' : isEn ? 'Off' : 'Repos'
+                                        : isAr ? 'مغلق' : isEn ? 'Closed' : 'Fermé'}
+                                    </span>
+                                  )}
+                                </div>
                               ) : (
                                 <button
                                   type="button"
                                   data-sq="ctl"
                                   data-sq-border="dashed"
-                                  onClick={() => handleOpenAddModal(time, stylist.id)}
+                                  onClick={() => handleOpenAddModal(time, targetStaffId)}
                                   className={`w-full h-full min-h-[50px] border-0 [--sq-stroke:var(--sq-stroke-dashed)] flex items-center justify-center text-black/55 hover:text-[var(--brand-text)] transition-all cursor-pointer ${
                                     closedReason ? 'opacity-70' : 'opacity-0 group-hover:opacity-100'
                                   }`}
@@ -1227,13 +1410,16 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                           );
                         })}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
               </div>
             </div>
-          )}
+            </div>
+            );
+          }}
           sortBy={aptSortBy}
           sortDirection={aptSortDir}
           onSortChange={(key, dir) => {
@@ -1252,19 +1438,27 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               return next;
             });
           }}
-          bulkSecondaryAction={{
-            label: isAr ? 'تأكيد المواعيد' : 'Confirmer RDV',
-            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: (ids) => {
-              batchUpdateAppointmentStatus(Array.from(ids), 'Confirmed');
-              setSelectedAptIds(new Set());
-            },
-            variant: 'primary',
-          }}
-          onBulkDelete={(ids) => {
-            batchDeleteAppointments(Array.from(ids));
-            setSelectedAptIds(new Set());
-          }}
+          bulkSecondaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: isAr ? 'تأكيد المواعيد' : 'Confirmer RDV',
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids) => {
+                    batchUpdateAppointmentStatus(Array.from(ids), 'Confirmed');
+                    setSelectedAptIds(new Set());
+                  },
+                  variant: 'primary',
+                }
+          }
+          onBulkDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (ids) => {
+                  batchDeleteAppointments(Array.from(ids));
+                  setSelectedAptIds(new Set());
+                }
+          }
           onItemClick={(apt, opener) => {
             setDrawerOpenerEl(opener || null);
             setInspectingApt(apt);
@@ -1273,37 +1467,45 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
             setDrawerOpenerEl(opener || null);
             setInspectingApt(apt);
           }}
-          onEdit={(apt) => handleOpenEditModal(apt)}
-          onDelete={(apt) => {
-            deleteAppointment(apt.id);
-            if (inspectingApt?.id === apt.id) setInspectingApt(null);
-          }}
-          customActions={(apt) => [
-            ...(apt.status !== 'Completed' && apt.status !== 'Cancelled'
-              ? [
-                  {
-                    id: 'checkout',
-                    label: t('salon_quick_checkout', language) || 'Checkout',
-                    icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleOneClickCheckout(apt),
-                  },
+          onEdit={isReadOnlyAuditor ? undefined : (apt) => handleOpenEditModal(apt)}
+          onDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (apt) => {
+                  deleteAppointment(apt.id);
+                  if (inspectingApt?.id === apt.id) setInspectingApt(null);
+                }
+          }
+          customActions={
+            isReadOnlyAuditor
+              ? undefined
+              : (apt) => [
+                  ...(apt.status !== 'Completed' && apt.status !== 'Cancelled'
+                    ? [
+                        {
+                          id: 'checkout',
+                          label: t('salon_quick_checkout', language) || 'Checkout',
+                          icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => handleOneClickCheckout(apt),
+                        },
+                      ]
+                    : []),
+                  ...(apt.status === 'Confirmed'
+                    ? [
+                        {
+                          id: 'start',
+                          label: 'Démarrer',
+                          icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => updateAppointmentStatus(apt.id, 'InChair'),
+                        },
+                      ]
+                    : []),
                 ]
-              : []),
-            ...(apt.status === 'Confirmed'
-              ? [
-                  {
-                    id: 'start',
-                    label: 'Démarrer',
-                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => updateAppointmentStatus(apt.id, 'InChair'),
-                  },
-                ]
-              : []),
-          ]}
+          }
           emptyTitle={t('salon_empty_appointments', language)}
           emptyDescription={t('salon_empty_appointments_sub', language)}
-          primaryActionLabel={t('salon_new_booking', language)}
-          onAddFirstItem={() => handleOpenAddModal('10:00')}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('salon_new_booking', language)}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : () => handleOpenAddModal('10:00')}
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
         />
@@ -1357,10 +1559,14 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         holdToDelete
         onClose={() => setInspectingApt(null)}
         onSelectItem={(a) => setInspectingApt(a)}
-        onDelete={(a) => {
-          deleteAppointment(a.id);
-          setInspectingApt(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (a) => {
+                deleteAppointment(a.id);
+                setInspectingApt(null);
+              }
+        }
         renderBody={(apt, activeTab) => {
           const branchName = resolveRecordBranch(apt, branchesById, currentBranch, language).name;
 
@@ -1518,15 +1724,17 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
 
               <InspectorSection index={2}>
                 <div className="space-y-2">
-                  <InspectorWideButton
-                    label={isAr ? 'تعديل الموعد' : isEn ? 'Edit Appointment' : 'Modifier le Rendez-Vous'}
-                    icon={<Edit2 size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="dark"
-                    onClick={() => {
-                      setInspectingApt(null);
-                      handleOpenEditModal(apt);
-                    }}
-                  />
+                  {!isReadOnlyAuditor && (
+                    <InspectorWideButton
+                      label={isAr ? 'تعديل الموعد' : isEn ? 'Edit Appointment' : 'Modifier le Rendez-Vous'}
+                      icon={<Edit2 size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="dark"
+                      onClick={() => {
+                        setInspectingApt(null);
+                        handleOpenEditModal(apt);
+                      }}
+                    />
+                  )}
                   {apt.clientPhone && (
                     <a
                       href={buildWhatsappBookingUrl({
@@ -1580,12 +1788,18 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
               retainedCheckoutApt.depositStatus === 'held'
                 ? centimesToDzd(retainedCheckoutApt.depositCentimes || 0)
                 : 0;
-            const grossAfterDeposit = Math.max(0, retainedCheckoutApt.price - depositAppliedDzd);
+            const grossAfterDeposit = Math.max(0, retainedCheckoutApt.price + checkoutRetailTotalDzd - depositAppliedDzd);
             const grossAfterPromo = Math.max(0, grossAfterDeposit - checkoutPromoDiscountDzd);
             const netAfterRewards = Math.max(
               0,
               grossAfterPromo - checkoutRewardsDraft.totalDiscountDzd
             );
+            const applyTimbre = currentBusinessConfig?.applyTimbreFiscal ?? true;
+            const timbreAmt =
+              applyTimbre && checkoutPaymentMethod === 'Cash' && netAfterRewards > 0
+                ? calculateArt317Timbre(netAfterRewards)
+                : 0;
+            const totalWithTimbre = netAfterRewards + timbreAmt;
             const { party, member, walletDzd } =
               resolveAppointmentPartyAndWallet(retainedCheckoutApt);
             return (
@@ -1613,20 +1827,28 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                     <div className="flex justify-between">
                       <span>{isAr ? 'السعر' : 'Prestation'}</span>
                       <span className="tabular-nums font-semibold">
-                        {formatMoney(retainedCheckoutApt.price)}
+                        {formatMoney(retainedCheckoutApt.price, businessCurrency)}
                       </span>
                     </div>
+                    {checkoutRetailTotalDzd > 0 && (
+                      <div className="flex justify-between">
+                        <span>{isAr ? 'المنتجات' : isEn ? 'Retail Add-ons' : 'Produits boutique'}</span>
+                        <span className="tabular-nums font-semibold">
+                          +{formatMoney(checkoutRetailTotalDzd, businessCurrency)}
+                        </span>
+                      </div>
+                    )}
                     {depositAppliedDzd > 0 && (
                       <div className="flex justify-between text-[var(--ok-fg)]">
                         <span>{isAr ? 'عربون مدفوع' : 'Acompte déduit'}</span>
-                        <span className="tabular-nums">-{formatMoney(depositAppliedDzd)}</span>
+                        <span className="tabular-nums">-{formatMoney(depositAppliedDzd, businessCurrency)}</span>
                       </div>
                     )}
                     {checkoutPromoDiscountDzd > 0 && (
                       <div className="flex justify-between text-[var(--ok-fg)] font-medium">
                         <span>{isAr ? 'تخفيض العرض' : isEn ? 'Promotion' : 'Remise Promotion'}</span>
                         <span className="tabular-nums">
-                          -{formatMoney(checkoutPromoDiscountDzd)}
+                          -{formatMoney(checkoutPromoDiscountDzd, businessCurrency)}
                         </span>
                       </div>
                     )}
@@ -1634,17 +1856,89 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                       <div className="flex justify-between text-[var(--ok-fg)] font-medium">
                         <span>{isAr ? 'خصم المكافآت' : 'Déduction Fidélité / Avoir'}</span>
                         <span className="tabular-nums">
-                          -{formatMoney(checkoutRewardsDraft.totalDiscountDzd)}
+                          -{formatMoney(checkoutRewardsDraft.totalDiscountDzd, businessCurrency)}
                         </span>
+                      </div>
+                    )}
+                    {timbreAmt > 0 && (
+                      <div className="flex justify-between text-amber-600 font-medium tabular-nums">
+                        <span>{isAr ? 'طابع المادة 317' : 'Timbre Art. 317'}</span>
+                        <span>+{formatMoney(timbreAmt, businessCurrency)}</span>
                       </div>
                     )}
                     <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
                       <span>{isAr ? 'الصافي للدفع' : 'Net à encaisser'}</span>
                       <span className="text-[var(--brand-text)] tabular-nums">
-                        {formatMoney(netAfterRewards)}
+                        {formatMoney(totalWithTimbre, businessCurrency)}
                       </span>
                     </div>
                   </div>
+
+                  {products.some((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false) && (
+                    <div className="space-y-2">
+                      <LabelSelect
+                        field="ScheduleCheckoutRetail"
+                        label={isEn ? 'Add Retail Product' : 'Ajouter un produit boutique'}
+                        value={checkoutRetailPickId}
+                        onChange={(pid) => {
+                          setCheckoutRetailPickId('');
+                          if (!pid) return;
+                          setCheckoutRetailItems((prev) => {
+                            const existing = prev.find((i) => i.productId === pid);
+                            const prod = products.find((p) => p.id === pid);
+                            const maxQty = Math.max(1, Number(prod?.stockQuantity || 1));
+                            if (existing) {
+                              return prev.map((i) =>
+                                i.productId === pid ? { ...i, quantity: Math.min(maxQty, i.quantity + 1) } : i
+                              );
+                            }
+                            return [...prev, { productId: pid, quantity: 1 }];
+                          });
+                        }}
+                        searchable
+                        options={[
+                          { value: '', label: isEn ? 'Optional product upsell...' : 'Produit optionnel...' },
+                          ...products
+                            .filter((p) => Number(p.stockQuantity || 0) > 0 && p.isActive !== false)
+                            .map((p) => ({
+                              value: p.id,
+                              label: p.name,
+                              sublabel: `${formatMoney(Number(p.price?.amount ?? p.sellPrice ?? 0), businessCurrency)} · ${p.stockQuantity} disp.`,
+                            })),
+                        ]}
+                        width="100%"
+                        height={38}
+                        corner={10}
+                      />
+                      {checkoutRetailItems.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {checkoutRetailItems.map((ri) => {
+                            const prod = products.find((p) => p.id === ri.productId);
+                            if (!prod) return null;
+                            return (
+                              <span
+                                key={ri.productId}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--chip)] t-cap tabular-nums"
+                              >
+                                <span className="font-medium text-[var(--ink)]">{prod.name}</span>
+                                <span className="text-[var(--muted)]">×{ri.quantity}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCheckoutRetailItems((prev) => prev.filter((x) => x.productId !== ri.productId))
+                                  }
+                                  className="text-[var(--muted)] hover:text-rose-600 cursor-pointer"
+                                  aria-label="Remove product"
+                                >
+                                  <X size={12} strokeWidth={2} />
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <CheckoutPromotionsWidget
                     branchId={currentBranch?.id}
@@ -1694,14 +1988,16 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                   >
                     {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
                   </Button>
-                  <Button
-                    type="button"
-                    tone="accent"
-                    size={40}
-                    onClick={handleConfirmAppointmentCheckout}
-                  >
-                    {isAr ? 'تأكيد التحصيل' : isEn ? 'Confirm' : 'Valider'}
-                  </Button>
+                  {!isReadOnlyAuditor && (
+                    <Button
+                      type="button"
+                      tone="accent"
+                      size={40}
+                      onClick={handleConfirmAppointmentCheckout}
+                    >
+                      {isAr ? 'تأكيد التحصيل' : isEn ? 'Confirm' : 'Valider'}
+                    </Button>
+                  )}
                 </div>
               </div>
             );

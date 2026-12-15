@@ -22,6 +22,7 @@ import {
   selectCurrentCrmPartiesFromState,
   selectCurrentCrmPartyLinksFromState,
   selectCurrentMembersFromState,
+  selectCurrentStaffFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCashSessionsFromState,
   selectCurrentRewardWalletsFromState,
@@ -155,6 +156,7 @@ export interface BoutiqueWorkspaceProps {
   onAddCustomCatalogItem?: () => void;
   onEditCustomCatalogItem?: (item: BoutiqueCatalogItem) => boolean | void;
   onDeleteCustomCatalogItem?: (item: BoutiqueCatalogItem) => void;
+  onBulkDeleteCustomCatalogItems?: (items: BoutiqueCatalogItem[]) => void;
   hideHeader?: boolean;
 }
 
@@ -187,6 +189,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
   onAddCustomCatalogItem,
   onEditCustomCatalogItem,
   onDeleteCustomCatalogItem,
+  onBulkDeleteCustomCatalogItems,
   hideHeader = false,
 }) => {
   const {
@@ -197,6 +200,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     currentBranch,
     branches,
     members,
+    staff,
     parkedOrders,
     pendingShopMemberId,
     posCashSessions,
@@ -224,6 +228,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       members: selectCurrentMembersFromState(s),
+      staff: selectCurrentStaffFromState(s),
       parkedOrders: selectCurrentParkedOrdersFromState(s),
       pendingShopMemberId: s.pendingShopMemberId || null,
       posCashSessions: selectCurrentPosCashSessionsFromState(s),
@@ -262,6 +267,20 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     useDashboardShellState();
 
   const strings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const [selectedStylistId, setSelectedStylistId] = useState<string>('');
+  const stylistOptions = useMemo(
+    () =>
+      category === 'appointment_service'
+        ? staff
+            .filter((st) => st.status === 'active')
+            .map((st) => ({ id: st.id, name: st.fullName }))
+        : [],
+    [category, staff]
+  );
+  const selectedStylist = useMemo(
+    () => stylistOptions.find((st) => st.id === selectedStylistId) || null,
+    [stylistOptions, selectedStylistId]
+  );
 
   const perms = useMemo(
     () =>
@@ -1289,6 +1308,12 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
           tableLabel,
           partyId: targetPartyId,
           rewardRedemptionId: reservedRedemptionId,
+          ...(category === 'appointment_service' && selectedStylist
+            ? {
+                stylistId: selectedStylist.id,
+                stylistName: selectedStylist.name,
+              }
+            : {}),
         }
       );
 
@@ -1556,6 +1581,11 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                       />
                     ) : undefined
                   }
+                  stylistOptions={stylistOptions.length > 0 ? stylistOptions : undefined}
+                  selectedStylistId={selectedStylistId}
+                  onSelectStylist={setSelectedStylistId}
+                  stylistLabel={language === 'ar' ? 'المصفف (عمولة)' : language === 'en' ? 'Stylist (Commission)' : 'Styliste (Commission)'}
+                  stylistPlaceholder={language === 'ar' ? 'بدون تحديد' : language === 'en' ? 'No attribution' : 'Sans attribution'}
                   strings={strings}
                 />
 
@@ -1692,6 +1722,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
               onAddCustomItem={onAddCustomCatalogItem}
               onEditCustomItem={onEditCustomCatalogItem}
               onDeleteCustomItem={onDeleteCustomCatalogItem}
+              onBulkDeleteCustomItems={onBulkDeleteCustomCatalogItems}
             />
           )}
 

@@ -94,6 +94,14 @@ function mapDbRowToVerticalClient(
 
   const meta: Record<string, string | number | boolean | undefined> = {};
   const metaKeys = [
+    'client_type',
+    'hair_type',
+    'hair_length',
+    'scalp_condition',
+    'patch_test_date',
+    'preferred_drink',
+    'color_formulas',
+    'last_visit_date',
     'hair_skin_notes',
     'color_formula',
     'total_visits',
@@ -250,15 +258,30 @@ function buildDbPayloadForVerticalClient(
     case 'salon_clients':
       return {
         ...common,
+        client_type:
+          rec.meta.client_type ||
+          (rec.clientRole?.toLowerCase() === 'vip'
+            ? 'vip'
+            : rec.clientRole?.toLowerCase() === 'walkin'
+              ? 'walkin'
+              : 'regular'),
+        hair_type: rec.meta.hair_type || null,
+        hair_length: rec.meta.hair_length || null,
+        scalp_condition: rec.meta.scalp_condition || null,
+        allergies: rec.meta.allergies || null,
+        patch_test_date: rec.meta.patch_test_date || null,
+        preferred_stylist: rec.meta.preferred_stylist || null,
+        preferred_drink: rec.meta.preferred_drink || null,
+        skin_type: rec.meta.skin_type || null,
+        vip_tier: rec.clientRole || 'Standard',
         hair_skin_notes: rec.meta.hair_skin_notes || null,
         color_formula: rec.meta.color_formula || null,
+        color_formulas: Array.isArray(rec.meta.color_formulas) ? rec.meta.color_formulas : [],
         loyalty_points: Math.round(rec.loyaltyPoints || 0),
         total_visits: Number(rec.meta.total_visits || 0),
         total_spent: Number((rec.balanceCentimes / 100).toFixed(2)),
-        allergies: rec.meta.allergies || null,
-        skin_type: rec.meta.skin_type || null,
-        preferred_stylist: rec.meta.preferred_stylist || null,
-        vip_tier: rec.clientRole || 'Standard',
+        last_visit_date: rec.meta.last_visit_date || null,
+        notes: rec.notes || null,
       };
     case 're_clients':
       return {
