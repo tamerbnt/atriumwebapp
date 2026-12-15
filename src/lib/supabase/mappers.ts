@@ -54,6 +54,12 @@ export const mapStaffRoleToDb = (role: StaffRole): StaffRoleEnum => {
       return 'project_manager';
     case 'Creative':
       return 'creative';
+    case 'FieldSupervisor':
+      return 'field_supervisor';
+    case 'HrCasting':
+      return 'hr_casting';
+    case 'Accountant':
+      return 'accountant';
     default: {
       const normalized = String(role || '').toLowerCase().trim();
       if (
@@ -79,12 +85,37 @@ export const mapStaffRoleToDb = (role: StaffRole): StaffRoleEnum => {
         return 'creative';
       }
       if (
+        normalized === 'accountant' ||
+        normalized.includes('comptab') ||
+        normalized === 'daf' ||
+        normalized.includes('auditor') ||
+        normalized.includes('auditeur') ||
+        normalized.includes('credit_controller') ||
+        normalized === 'cac'
+      ) {
+        return 'accountant';
+      }
+      if (
+        normalized === 'hr_casting' ||
+        normalized === 'hrcasting' ||
+        normalized === 'rh' ||
+        normalized === 'drh'
+      ) {
+        return 'hr_casting';
+      }
+      if (
+        normalized === 'field_supervisor' ||
+        normalized === 'fieldsupervisor' ||
+        normalized === 'superviseur' ||
+        normalized === 'supervisor' ||
+        normalized.includes('conducteur') ||
+        normalized.includes('regisseur')
+      ) {
+        return 'field_supervisor';
+      }
+      if (
         normalized.includes('cashier') ||
         normalized.includes('caisse') ||
-        normalized.includes('comptab') ||
-        normalized.includes('daf') ||
-        normalized.includes('auditor') ||
-        normalized.includes('credit_controller') ||
         normalized.includes('scolarite')
       ) {
         return 'cashier';
@@ -95,14 +126,11 @@ export const mapStaffRoleToDb = (role: StaffRole): StaffRoleEnum => {
         normalized.includes('directeur') ||
         normalized.includes('chef') ||
         normalized.includes('supervis') ||
-        normalized.includes('conducteur') ||
         normalized.includes('gestionnaire') ||
         normalized.includes('dispatcher') ||
-        normalized.includes('regisseur') ||
         normalized.includes('coordinator') ||
         normalized.includes('cadre') ||
-        normalized === 'doctor' ||
-        normalized === 'rh'
+        normalized === 'doctor'
       ) {
         return 'manager';
       }
@@ -149,6 +177,12 @@ export const mapDbRoleToStaffRole = (dbRole: string): StaffRole => {
       return 'ProjectManager';
     case 'creative':
       return 'Creative';
+    case 'field_supervisor':
+      return 'FieldSupervisor';
+    case 'hr_casting':
+      return 'HrCasting';
+    case 'accountant':
+      return 'Accountant';
     default:
       return 'Staff';
   }

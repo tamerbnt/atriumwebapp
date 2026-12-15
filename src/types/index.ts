@@ -345,6 +345,9 @@ export type StaffRole =
   | 'AgencyDirector'
   | 'ProjectManager'
   | 'Creative'
+  | 'FieldSupervisor'
+  | 'HrCasting'
+  | 'Accountant'
   | string;
 
 export interface StaffMember {

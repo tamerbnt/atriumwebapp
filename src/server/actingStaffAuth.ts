@@ -36,11 +36,21 @@ function normalizeLockoutSeconds(lockoutSeconds?: number): number {
 
 const lockoutMap = new Map<string, PinLockoutRecord>();
 const EPHEMERAL_ACTING_KEY = crypto.randomBytes(32).toString('hex');
+let warnedMissingActingSecret = false;
 
 function getActingStaffSecret(): string {
   const configured =
     process.env.ACTING_STAFF_SECRET?.trim() || process.env.AUTOID_SIGNING_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_ACTING_KEY;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production' && !warnedMissingActingSecret) {
+    warnedMissingActingSecret = true;
+    console.warn(
+      '[actingStaffAuth] ACTING_STAFF_SECRET or AUTOID_SIGNING_SECRET not set; using ephemeral in-memory secret.'
+    );
+  }
+  return EPHEMERAL_ACTING_KEY;
 }
 
 function getLockKey(businessId: string, terminalId: string): string {

@@ -99,7 +99,8 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   greetingSubtext,
   isLaunching = false,
 }) => {
-  const { redeemVoucher } = useAtriumActions();
+  const { redeemVoucherVerified } = useAtriumActions();
+  const [isRedeeming, setIsRedeeming] = useState(false);
   const {
     subscription,
     businesses,
@@ -284,8 +285,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     setOpenDropdownTier((prev) => (prev === tierKey ? null : tierKey));
   };
 
-  const handleVoucherSubmit = (tierKey: PaidTierKey, e: React.FormEvent) => {
+  const handleVoucherSubmit = async (tierKey: PaidTierKey, e: React.FormEvent) => {
     e.preventDefault();
+    if (isRedeeming) return;
     const raw = (voucherCodesByTier[tierKey] || '').trim().toUpperCase();
     const precheck = validateVoucherCode(raw);
 
@@ -316,10 +318,10 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
           success: true,
           text:
             language === 'ar'
-              ? `تم التحقق من مفتاح ${spec.name} بنجاح! جارٍ تشغيل مساحتك...`
+              ? `تم التحقق من صيغة مفتاح ${spec.name}. جارٍ تشغيل المساحة والتحقق من الخادم...`
               : language === 'fr'
-              ? `Clé ${spec.name} validée ! Lancement de votre espace...`
-              : `${spec.name} key validated! Launching your workspace...`,
+              ? `Format ${spec.name} valide. Lancement et vérification serveur...`
+              : `${spec.name} key accepted. Launching and verifying with server...`,
         },
       }));
       onLaunchOnboardingPlan?.({
@@ -331,30 +333,35 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       return;
     }
 
-    const res = redeemVoucher(raw);
-    if (res.success) {
-      setVoucherStatusByTier((prev) => ({
-        ...prev,
-        [tierKey]: {
-          success: true,
-          text:
-            language === 'ar'
-              ? `تم تفعيل باقة ${res.plan?.name || ''} بنجاح! يمكنك إغلاق هذه الشاشة والعودة للعمل.`
-              : language === 'fr'
-              ? `Licence ${res.plan?.name || ''} activée avec succès ! Vos nouveaux quotas sont actifs.`
-              : `${res.plan?.name || 'Plan'} license activated! Your expanded quotas are live.`,
-        },
-      }));
-      setVoucherCodesByTier((prev) => ({ ...prev, [tierKey]: '' }));
-    } else {
-      notifyModalValidationError();
-      setVoucherStatusByTier((prev) => ({
-        ...prev,
-        [tierKey]: {
-          success: false,
-          text: res.message,
-        },
-      }));
+    setIsRedeeming(true);
+    try {
+      const res = await redeemVoucherVerified(raw);
+      if (res.success) {
+        setVoucherStatusByTier((prev) => ({
+          ...prev,
+          [tierKey]: {
+            success: true,
+            text:
+              language === 'ar'
+                ? `تم تفعيل باقة ${res.plan?.name || ''} بنجاح! يمكنك إغلاق هذه الشاشة والعودة للعمل.`
+                : language === 'fr'
+                ? `Licence ${res.plan?.name || ''} activée avec succès ! Vos nouveaux quotas sont actifs.`
+                : `${res.plan?.name || 'Plan'} license activated! Your expanded quotas are live.`,
+          },
+        }));
+        setVoucherCodesByTier((prev) => ({ ...prev, [tierKey]: '' }));
+      } else {
+        notifyModalValidationError();
+        setVoucherStatusByTier((prev) => ({
+          ...prev,
+          [tierKey]: {
+            success: false,
+            text: res.message,
+          },
+        }));
+      }
+    } finally {
+      setIsRedeeming(false);
     }
   };
 
@@ -1015,26 +1022,28 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                               }));
                             }
                           }}
-                          placeholder={sampleKey}
+                          placeholder={isDemoModeEnabled() ? sampleKey : 'ATR-GROWTH-YR-XXXX-XXXX'}
                           autoComplete="off"
                           width="100%"
                           height={40}
                           corner={12}
                         />
 
-                        <span
-                          dir="ltr"
-                          className="t-cap text-[var(--muted)] font-mono px-[var(--s1,4px)] tabular-nums"
-                        >
-                          {sampleKey}
-                        </span>
+                        {isDemoModeEnabled() && (
+                          <span
+                            dir="ltr"
+                            className="t-cap text-[var(--muted)] font-mono px-[var(--s1,4px)] tabular-nums"
+                          >
+                            {sampleKey}
+                          </span>
+                        )}
 
                         <AtriumButton
                           type="submit"
                           variant="primary"
                           size="md"
                           morph={false}
-                          disabled={!voucherValue.trim()}
+                          disabled={!voucherValue.trim() || isRedeeming}
                           className="w-full"
                         >
                           {language === 'ar'

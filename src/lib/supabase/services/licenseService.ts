@@ -183,7 +183,11 @@ export function evaluateLicenseEntitlement(
 }
 
 export const licenseService = {
-  async redeemVoucher(accountId: string, voucherCode: string) {
+  async redeemVoucher(accountId: string, voucherCode: string): Promise<{
+    success: boolean;
+    message?: string;
+    plan?: { name?: string; tier_rank?: number; is_lifetime?: boolean } | null;
+  }> {
     const client = getSupabaseClient();
     if (!client) {
       throw new Error('Supabase is not configured');
@@ -197,7 +201,23 @@ export const licenseService = {
     if (error) {
       throw new Error(error.message);
     }
-    return data;
+    const parsed = (data && typeof data === 'object' ? data : null) as {
+      success?: boolean;
+      message?: string;
+      plan?: { name?: string; tier_rank?: number; is_lifetime?: boolean } | null;
+    } | null;
+    if (!parsed || parsed.success !== true) {
+      return {
+        success: false,
+        message: parsed?.message || 'Invalid or already redeemed voucher code.',
+        plan: parsed?.plan ?? null,
+      };
+    }
+    return {
+      success: true,
+      message: parsed.message,
+      plan: parsed.plan ?? null,
+    };
   },
 
   async fetchSubscription(accountId: string) {

@@ -14,7 +14,7 @@ interface VoucherModalProps {
 }
 
 export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) => {
-  const { redeemVoucher } = useAtriumActions();
+  const { redeemVoucherVerified } = useAtriumActions();
   const { subscription, language, networkMode } = useAtriumSelector(
     (s) => ({
       subscription: s.subscription,
@@ -24,6 +24,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
     shallowEqualObjects
   );
   const [code, setCode] = useState('');
+  const [isRedeeming, setIsRedeeming] = useState(false);
   const [resultMessage, setResultMessage] = useState<{
     success: boolean;
     text: string;
@@ -48,21 +49,27 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
     },
   ];
 
-  const handleRedeem = (e: React.FormEvent) => {
+  const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isRedeeming) return;
     setResultMessage(null);
+    setIsRedeeming(true);
 
-    const res = redeemVoucher(code);
-    if (res.success) {
-      setResultMessage({ success: true, text: res.message });
-      setCode('');
-    } else {
-      setResultMessage({ success: false, text: res.message });
-      showToast({
-        type: 'error',
-        title: t('voucher_invalid_title', language),
-        message: res.message || t('voucher_invalid_msg', language),
-      });
+    try {
+      const res = await redeemVoucherVerified(code);
+      if (res.success) {
+        setResultMessage({ success: true, text: res.message });
+        setCode('');
+      } else {
+        setResultMessage({ success: false, text: res.message });
+        showToast({
+          type: 'error',
+          title: t('voucher_invalid_title', language),
+          message: res.message || t('voucher_invalid_msg', language),
+        });
+      }
+    } finally {
+      setIsRedeeming(false);
     }
   };
 
@@ -142,6 +149,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
             type="submit"
             variant="primary"
             size="md"
+            disabled={isRedeeming}
             icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
             className="w-full"
           >

@@ -15,6 +15,7 @@ import {
 import {
   checkCgnatRateLimit,
   createPublicSiteSubmission,
+  getPublicSiteById,
   hydratePublicSitesFromSupabase,
   listAllPublicSites,
   listSubmissionsForSite,
@@ -83,9 +84,19 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 // Ephemeral fallback avoids committing or leaking any static signing secret.
 const EPHEMERAL_SIGNING_KEY = crypto.randomBytes(32).toString('hex');
+let warnedMissingAutoIdSecret = false;
 function getSigningKey(): string {
   const configured = process.env.AUTOID_SIGNING_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_SIGNING_KEY;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (IS_PROD && !warnedMissingAutoIdSecret) {
+    warnedMissingAutoIdSecret = true;
+    console.warn(
+      '[Atrium Server] AUTOID_SIGNING_SECRET is missing or <16 chars in production; using ephemeral key.'
+    );
+  }
+  return EPHEMERAL_SIGNING_KEY;
 }
 
 function getSupabaseAuthVerifier() {
@@ -95,27 +106,90 @@ function getSupabaseAuthVerifier() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+function isBlockedPrivateOrLoopbackHost(rawHost: string): boolean {
+  const host = rawHost.replace(/^\[|\]$/g, '').toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.') ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    host.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('fe80') ||
+    host === 'metadata.google.internal' ||
+    host.endsWith('.internal') ||
+    host.endsWith('.local')
+  );
+}
+
 function isSafeHttpsUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
+    return !isBlockedPrivateOrLoopbackHost(parsed.hostname);
   } catch {
     return false;
   }
+}
+
+function isSafeWebhookUrl(rawUrl: string): { ok: boolean; reason?: string } {
+  try {
+    const parsed = new URL(rawUrl);
+    if (IS_PROD) {
+      if (parsed.protocol !== 'https:') {
+        return { ok: false, reason: 'HTTPS webhook URL required in production' };
+      }
+      if (isBlockedPrivateOrLoopbackHost(parsed.hostname)) {
+        return { ok: false, reason: 'Private or loopback webhook targets are blocked in production' };
+      }
+      return { ok: true };
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, reason: 'Unsupported webhook protocol' };
+    }
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    const isLocalDevLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    if (!isLocalDevLoopback && isBlockedPrivateOrLoopbackHost(host)) {
+      return { ok: false, reason: 'Private network or metadata webhook targets are blocked' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: 'Invalid webhook endpoint URL' };
+  }
+}
+
+async function resolveSiteBusinessId(
+  siteId: string,
+  hintBusinessId?: unknown
+): Promise<string | null> {
+  const cleanSiteId = String(siteId || '').trim();
+  if (!cleanSiteId) return null;
+  const cached = getPublicSiteById(cleanSiteId);
+  if (cached?.businessId) {
+    return cached.businessId;
+  }
+  const admin = getAdminSupabase();
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (admin && UUID_RE.test(cleanSiteId)) {
+    const { data: siteRow } = await admin
+      .from('sites')
+      .select('business_id')
+      .eq('id', cleanSiteId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (siteRow?.business_id) {
+      return String(siteRow.business_id);
+    }
+  }
+  if (typeof hintBusinessId === 'string' && hintBusinessId.trim()) {
+    return hintBusinessId.trim();
+  }
+  return null;
 }
 
 function getProviderConfiguration() {
@@ -353,13 +427,24 @@ async function resolveBusinessAuthorization(params: {
       }
       if (authedReq.authUserId && authedReq.authUserId !== ownerUserId) {
         // Check active staff membership for logged-in staff user
-        const { data: memberRow } = await admin
+        const { data: memberRow, error: memberErr } = await admin
           .from('staff')
           .select('id, role, status, is_active, branch_id')
           .eq('business_id', params.businessId)
-          .eq('user_id', authedReq.authUserId)
+          .eq('auth_user_id', authedReq.authUserId)
           .is('deleted_at', null)
           .maybeSingle();
+        if (memberErr) {
+          return {
+            allowed: false,
+            statusCode: 500,
+            errorCode: 'staff_lookup_failed',
+            error: 'Failed to verify staff membership.',
+            ownerUserId,
+            businessName,
+            staffId: null,
+          };
+        }
         if (!memberRow || memberRow.is_active === false || memberRow.status === 'frozen' || memberRow.status === 'terminated') {
           return {
             allowed: false,
@@ -638,35 +723,56 @@ async function createApp() {
     const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
     const branchId = typeof req.query.branchId === 'string' ? req.query.branchId.trim() : null;
     if (businessId) {
-      try {
-        const authz = await resolveBusinessAuthorization({ req, businessId });
-        if (authz.allowed && authz.ownerUserId) {
-          const avail = await getBusinessEmailAvailability({
-            ownerUserId: authz.ownerUserId,
-            businessId,
-            branchId,
-          });
-          res.json({
-            ok: true,
-            ...base,
-            emailConfigured: avail.connected,
-            channels: {
-              ...base.channels,
-              email: {
-                configured: avail.connected,
-                needsAttention: avail.needsAttention,
-                status: avail.status,
-                sentTodayCount: avail.sentTodayCount,
-                dailyLimit: avail.dailyLimit,
-                provider: 'brevo_byo_api',
-              },
-            },
-          });
+      const verifier = getSupabaseAuthVerifier();
+      if (verifier && !(req as AuthedRequest).authUserId) {
+        const authHeader = req.headers.authorization || '';
+        const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+        if (token) {
+          try {
+            const { data } = await verifier.auth.getUser(token);
+            if (data?.user?.id) {
+              (req as AuthedRequest).authUserId = data.user.id;
+            }
+          } catch {
+            res.status(401).json({ ok: false, error: 'Failed to validate session token' });
+            return;
+          }
+        } else if (!(!IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true')) {
+          res.status(401).json({ ok: false, error: 'Authentication required for business provider status' });
           return;
         }
-      } catch {
-        // Fall through to default unauthenticated readiness summary
       }
+      const authz = await resolveBusinessAuthorization({ req, businessId, branchId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({
+          ok: false,
+          errorCode: authz.errorCode || 'permission_denied',
+          error: authz.error || 'Business authorization failed',
+        });
+        return;
+      }
+      const avail = await getBusinessEmailAvailability({
+        ownerUserId: authz.ownerUserId,
+        businessId,
+        branchId,
+      });
+      res.json({
+        ok: true,
+        ...base,
+        emailConfigured: avail.connected,
+        channels: {
+          ...base.channels,
+          email: {
+            configured: avail.connected,
+            needsAttention: avail.needsAttention,
+            status: avail.status,
+            sentTodayCount: avail.sentTodayCount,
+            dailyLimit: avail.dailyLimit,
+            provider: 'brevo_byo_api',
+          },
+        },
+      });
+      return;
     }
     res.json({ ok: true, ...base });
   });
@@ -888,7 +994,7 @@ async function createApp() {
     });
   });
 
-  app.post('/api/autoid/sign', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/autoid/sign', requireValidUserIfConfigured, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const allowedTypes = new Set([
       'client',
@@ -913,6 +1019,12 @@ async function createApp() {
 
     if (!allowedTypes.has(tokenType) || !businessId || !entityId) {
       res.status(400).json({ ok: false, error: 'Invalid Auto-ID signing payload' });
+      return;
+    }
+
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
       return;
     }
 
@@ -1176,10 +1288,25 @@ async function createApp() {
   // =========================================================================
   // PUBLIC BUSINESS WEBSITES — ORIGIN-ISOLATED SSR + CATALOG/SUBMIT/TRACK APIS
   // =========================================================================
-  app.post('/api/sites/sync-public', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/sites/sync-public', requireValidUserIfConfigured, async (req, res) => {
     const site = (req.body || {}) as { site?: BusinessSiteRecord; customDomain?: string };
-    if (!site?.site?.id || !site?.site?.slug) {
+    const businessId = typeof site?.site?.businessId === 'string' ? site.site.businessId.trim() : '';
+    if (!site?.site?.id || !site?.site?.slug || !businessId) {
       res.status(400).json({ ok: false, error: 'Invalid site payload' });
+      return;
+    }
+    const existing = getPublicSiteById(site.site.id);
+    if (existing && existing.businessId !== businessId) {
+      res.status(403).json({ ok: false, error: 'Site belongs to another business' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({
+      req,
+      businessId,
+      branchId: site.site.branchId || null,
+    });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
       return;
     }
     const saved = syncPublicSiteSnapshotToServer(site.site);
@@ -1189,24 +1316,64 @@ async function createApp() {
     res.json({ ok: true, siteId: saved.id, slug: saved.slug, status: saved.status });
   });
 
-  app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, async (req, res) => {
+    const siteId = String(req.params.siteId || '').trim();
     const body = (req.body || {}) as { businessId?: string; vouchers?: any[] };
-    if (!body.businessId || !Array.isArray(body.vouchers)) {
-      res.status(400).json({ ok: false, error: 'Missing businessId or vouchers array' });
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    if (!siteId || !businessId || !Array.isArray(body.vouchers)) {
+      res.status(400).json({ ok: false, error: 'Missing siteId, businessId, or vouchers array' });
       return;
     }
-    const syncedCount = syncPublicVouchersForBusiness(String(body.businessId), body.vouchers);
-    res.json({ ok: true, siteId: String(req.params.siteId || ''), syncedCount });
+    const resolvedSiteBiz = await resolveSiteBusinessId(siteId, businessId);
+    if (resolvedSiteBiz && resolvedSiteBiz !== businessId) {
+      res.status(403).json({ ok: false, error: 'Site business mismatch' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const syncedCount = syncPublicVouchersForBusiness(businessId, body.vouchers);
+    res.json({ ok: true, siteId, syncedCount });
   });
 
-  app.get('/api/sites/:siteId/submissions', requireValidUserIfConfigured, (req, res) => {
-    res.json({ ok: true, submissions: listSubmissionsForSite(String(req.params.siteId || '')) });
+  app.get('/api/sites/:siteId/submissions', requireValidUserIfConfigured, async (req, res) => {
+    const siteId = String(req.params.siteId || '').trim();
+    const businessId = await resolveSiteBusinessId(siteId, req.query.businessId);
+    if (!businessId) {
+      res.status(404).json({ ok: false, error: 'Site not found or missing business context' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    res.json({ ok: true, submissions: listSubmissionsForSite(siteId) });
   });
 
-  app.patch('/api/sites/:siteId/submissions/:submissionId', requireValidUserIfConfigured, (req, res) => {
-    const body = (req.body || {}) as { status?: any; stockDeductedAt?: string | null; convertedLinkType?: any; convertedLinkId?: string };
+  app.patch('/api/sites/:siteId/submissions/:submissionId', requireValidUserIfConfigured, async (req, res) => {
+    const siteId = String(req.params.siteId || '').trim();
+    const body = (req.body || {}) as {
+      businessId?: string;
+      status?: any;
+      stockDeductedAt?: string | null;
+      convertedLinkType?: any;
+      convertedLinkId?: string;
+    };
+    const businessId = await resolveSiteBusinessId(siteId, body.businessId);
+    if (!businessId) {
+      res.status(404).json({ ok: false, error: 'Site not found or missing business context' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
     const updated = updateSiteSubmissionStatus(
-      String(req.params.siteId || ''),
+      siteId,
       String(req.params.submissionId || ''),
       body.status,
       {
@@ -1224,15 +1391,39 @@ async function createApp() {
 
   app.delete('/api/sites/:siteId/assets', requireValidUserIfConfigured, async (req, res) => {
     const siteId = String(req.params.siteId || '').trim();
-    const body = (req.body || {}) as { storagePaths?: unknown };
+    const body = (req.body || {}) as { businessId?: string; storagePaths?: unknown };
+    if (!siteId || !/^[a-zA-Z0-9_-]{3,96}$/.test(siteId)) {
+      res.status(400).json({ ok: false, error: 'Invalid siteId' });
+      return;
+    }
+    const businessId = await resolveSiteBusinessId(siteId, body.businessId);
+    if (!businessId) {
+      res.status(403).json({ ok: false, error: 'Unable to verify site ownership' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+
     const rawPaths = Array.isArray(body.storagePaths) ? body.storagePaths : [];
+    const requiredPrefix = `${siteId}/`;
     const safePaths = rawPaths
       .filter((p): p is string => typeof p === 'string')
       .map((p) => p.trim())
-      .filter((p) => p.length > 0 && !p.includes('..') && !p.startsWith('/') && !p.startsWith('data:'))
+      .filter(
+        (p) =>
+          p.length > requiredPrefix.length &&
+          p.startsWith(requiredPrefix) &&
+          !p.includes('..') &&
+          !p.includes('\\') &&
+          !p.startsWith('/') &&
+          !p.startsWith('data:')
+      )
       .slice(0, 20);
 
-    if (!siteId || safePaths.length === 0) {
+    if (safePaths.length === 0) {
       res.json({ ok: true, deleted: 0 });
       return;
     }
@@ -1777,13 +1968,25 @@ async function createApp() {
       res.status(400).json({ ok: false, error: 'Unsupported funnel event' });
       return;
     }
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    let ownerAccountId: string | null = null;
+    let authorizedStaffId: string | null = null;
+    if (businessId) {
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+        return;
+      }
+      ownerAccountId = authz.ownerUserId || null;
+      authorizedStaffId = authz.staffId;
+    }
     const acting = extractActingStaffClaims(req);
     const authed = req as AuthedRequest;
     await recordFunnelEvent({
-      accountId: authed.authUserId || (typeof body.accountId === 'string' ? body.accountId : null),
-      businessId: typeof body.businessId === 'string' ? body.businessId : null,
+      accountId: authed.authUserId || ownerAccountId || (typeof body.accountId === 'string' ? body.accountId : null),
+      businessId: businessId || null,
       userId: authed.authUserId || null,
-      staffId: acting.claims?.staffId || null,
+      staffId: authorizedStaffId || acting.claims?.staffId || null,
       eventName,
       metadata: body.metadata && typeof body.metadata === 'object' ? (body.metadata as Record<string, unknown>) : {},
     });
@@ -2251,20 +2454,27 @@ async function createApp() {
   app.post('/api/webhooks/dispatch', requireValidUserIfConfigured, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const endpointUrl = typeof body.endpointUrl === 'string' ? body.endpointUrl.trim() : '';
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
     const eventType = typeof body.eventType === 'string' ? body.eventType.trim() : 'invoice.issued';
     const signatureHeader = typeof body.signatureHeader === 'string' ? body.signatureHeader.trim() : '';
     const payload = body.payload && typeof body.payload === 'object' ? body.payload : { event: eventType };
-    if (!endpointUrl || !/^https?:\/\//i.test(endpointUrl)) {
-      res.status(400).json({ ok: false, httpStatus: 400, snippet: 'Invalid webhook endpoint URL' });
+    if (businessId) {
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({
+          ok: false,
+          httpStatus: authz.statusCode || 403,
+          snippet: authz.error || 'Access denied',
+        });
+        return;
+      }
+    }
+    const urlCheck = endpointUrl ? isSafeWebhookUrl(endpointUrl) : { ok: false, reason: 'Invalid webhook endpoint URL' };
+    if (!urlCheck.ok) {
+      res.status(400).json({ ok: false, httpStatus: 400, snippet: urlCheck.reason || 'Unsafe webhook URL' });
       return;
     }
     try {
-      const parsed = new URL(endpointUrl);
-      const host = parsed.hostname.toLowerCase();
-      if (IS_PROD && (host === 'localhost' || host === '127.0.0.1' || host === '::1')) {
-        res.status(400).json({ ok: false, httpStatus: 400, snippet: 'Localhost webhook target blocked in production' });
-        return;
-      }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 8000);
       try {
@@ -2409,6 +2619,22 @@ async function createApp() {
       console.warn('[Atrium Server] Initial Supabase bridge hydration skipped:', err);
     }
   );
+
+  if (IS_PROD) {
+    const missingSecrets = [
+      ['AUTOID_SIGNING_SECRET', process.env.AUTOID_SIGNING_SECRET],
+      ['ACTING_STAFF_SECRET', process.env.ACTING_STAFF_SECRET || process.env.AUTOID_SIGNING_SECRET],
+      ['CARD_TOKEN_SECRET', process.env.CARD_TOKEN_SECRET || process.env.AUTOID_SIGNING_SECRET],
+      ['EMAIL_SECRET_ENCRYPTION_KEY', process.env.EMAIL_SECRET_ENCRYPTION_KEY],
+    ]
+      .filter(([, val]) => !val || val.trim().length < 16)
+      .map(([name]) => name);
+    if (missingSecrets.length > 0) {
+      console.warn(
+        `[Atrium Server] Production startup warning: persistent signing/encryption env vars unset or <16 chars (${missingSecrets.join(', ')}); ephemeral keys will reset across restarts.`
+      );
+    }
+  }
 
   app.listen(PORT, HOST, () => {
     console.log(`[Atrium Server] Listening on http://${HOST}:${PORT} (${IS_PROD ? 'prod' : 'dev'})`);

@@ -517,6 +517,12 @@ export function resolveSiteBySlugOrHost(slug?: string, hostHeader?: string): Bus
   return null;
 }
 
+export function getPublicSiteById(siteId: string): BusinessSiteRecord | null {
+  const clean = String(siteId || '').trim();
+  if (!clean) return null;
+  return publicSiteStore.get(clean) || null;
+}
+
 export function listAllPublicSites(): BusinessSiteRecord[] {
   return Array.from(publicSiteStore.values());
 }

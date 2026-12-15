@@ -24229,18 +24229,11 @@ function createAtriumActions() {
     });
   };
 
-  const redeemVoucher = (code: string) => {
-    const res = validateVoucherCode(code);
-    if (!res.isValid || !res.tierRank) {
-      return { success: false, message: res.error || 'Invalid voucher code.' };
-    }
-
-    const matchingPlan = INITIAL_PLANS.find((p) => p.tierRank === res.tierRank);
-    if (!matchingPlan) {
-      return { success: false, message: 'Tier not configured in catalog.' };
-    }
-
-    const billingCycle = res.billingCycle || 'lifetime';
+  const applyActivatedVoucherSubscription = (
+    code: string,
+    matchingPlan: (typeof INITIAL_PLANS)[number],
+    billingCycle: AccountSubscription['billingCycle']
+  ) => {
     const isLifetime = billingCycle === 'lifetime';
     let currentPeriodEnd: string | undefined = undefined;
     if (!isLifetime) {
@@ -24287,18 +24280,92 @@ function createAtriumActions() {
       },
     });
 
-    if (isSupabaseConfigured()) {
-      licenseService.redeemVoucher(globalState.account.id, code).catch((err) => {
-        console.warn('[store] Supabase redeem_license_voucher notice:', err);
-      });
-    }
-
     return {
       success: true,
       message: `Activated Atrium ${matchingPlan.name} (${cycleText}) License.`,
       plan: matchingPlan,
       billingCycle,
     };
+  };
+
+  const redeemVoucherVerified = async (code: string): Promise<{
+    success: boolean;
+    message: string;
+    plan?: (typeof INITIAL_PLANS)[number];
+    billingCycle?: AccountSubscription['billingCycle'];
+  }> => {
+    const res = validateVoucherCode(code);
+    if (!res.isValid || !res.tierRank) {
+      return { success: false, message: res.error || 'Invalid voucher code.' };
+    }
+
+    const matchingPlan = INITIAL_PLANS.find((p) => p.tierRank === res.tierRank);
+    if (!matchingPlan) {
+      return { success: false, message: 'Tier not configured in catalog.' };
+    }
+
+    const billingCycle = res.billingCycle || 'lifetime';
+
+    if (!isSupabaseConfigured()) {
+      return applyActivatedVoucherSubscription(code, matchingPlan, billingCycle);
+    }
+
+    try {
+      const rpcRes = await licenseService.redeemVoucher(globalState.account.id, code);
+      if (!rpcRes || rpcRes.success !== true) {
+        return {
+          success: false,
+          message: rpcRes?.message || 'Invalid or already redeemed voucher code.',
+        };
+      }
+      const verifiedTierRank = Number(rpcRes.plan?.tier_rank ?? res.tierRank);
+      const verifiedPlan =
+        INITIAL_PLANS.find((p) => p.tierRank === verifiedTierRank) || matchingPlan;
+      const verifiedCycle: AccountSubscription['billingCycle'] = rpcRes.plan?.is_lifetime
+        ? 'lifetime'
+        : billingCycle === 'lifetime'
+        ? 'yearly'
+        : billingCycle;
+      return applyActivatedVoucherSubscription(code, verifiedPlan, verifiedCycle);
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to verify voucher with licensing server.';
+      return { success: false, message };
+    }
+  };
+
+  const redeemVoucher = (code: string) => {
+    const res = validateVoucherCode(code);
+    if (!res.isValid || !res.tierRank) {
+      return { success: false, message: res.error || 'Invalid voucher code.' };
+    }
+
+    const matchingPlan = INITIAL_PLANS.find((p) => p.tierRank === res.tierRank);
+    if (!matchingPlan) {
+      return { success: false, message: 'Tier not configured in catalog.' };
+    }
+
+    if (isSupabaseConfigured()) {
+      void redeemVoucherVerified(code).then((verified) => {
+        if (!verified.success) {
+          showToast({
+            type: 'error',
+            title: 'License Verification Failed',
+            message: verified.message,
+          });
+        }
+      });
+      return {
+        success: false,
+        pendingVerification: true,
+        message: 'Verifying license key with server...',
+      };
+    }
+
+    const billingCycle = res.billingCycle || 'lifetime';
+    return applyActivatedVoucherSubscription(code, matchingPlan, billingCycle);
   };
 
   const addProduct = (productData: Omit<Product, 'id' | 'tenantId' | 'facilityId'>) => {
@@ -24906,7 +24973,7 @@ function createAtriumActions() {
     let expiresAt: string | undefined = undefined;
     let periodEnd: string | undefined = undefined;
 
-    if (params.voucherCode) {
+    if (params.voucherCode && !isSupabaseConfigured()) {
       const vRes = validateVoucherCode(params.voucherCode);
       if (vRes.isValid && vRes.tierRank) {
         const matching = INITIAL_PLANS.find((p) => p.tierRank === vRes.tierRank);
@@ -24922,6 +24989,15 @@ function createAtriumActions() {
           }
         }
       }
+    } else if (params.voucherCode && isSupabaseConfigured()) {
+      // Defer paid tier activation until Supabase onboard_owner_account confirms redeem_license_voucher
+      chosenPlan = INITIAL_PLANS[0];
+      isLifetime = false;
+      billingCycle = 'trial';
+      activatedVoucher = 'TRIAL-PENDING-VOUCHER';
+      const trialExpiry = new Date();
+      trialExpiry.setDate(trialExpiry.getDate() + 14);
+      expiresAt = trialExpiry.toISOString();
     } else if (params.planTier && params.planTier !== 'free') {
       const tierMap: Record<string, number> = {
         essential: 1,
@@ -25074,7 +25150,26 @@ function createAtriumActions() {
             category: params.category,
             voucherCode: params.voucherCode,
           })
-          .then(() => {
+          .then((onboardRes) => {
+            if (params.voucherCode) {
+              const verifiedRank = Number(onboardRes?.tier_rank ?? 0);
+              const verifiedActive = onboardRes?.plan_status === 'active' && verifiedRank > 0;
+              if (verifiedActive) {
+                const verifiedPlan = INITIAL_PLANS.find((p) => p.tierRank === verifiedRank);
+                if (verifiedPlan) {
+                  const verifiedCycle: AccountSubscription['billingCycle'] = onboardRes?.is_lifetime
+                    ? 'lifetime'
+                    : params.billingCycle || 'yearly';
+                  applyActivatedVoucherSubscription(params.voucherCode, verifiedPlan, verifiedCycle);
+                }
+              } else {
+                showToast({
+                  type: 'error',
+                  title: 'License Verification Failed',
+                  message: 'The supplied license voucher could not be verified. Workspace remains on Free Trial.',
+                });
+              }
+            }
             configService.upsertBusinessConfig(newBusinessConfig).catch(() => {});
             starterFormules.forEach((frm) => {
               configService
@@ -46206,6 +46301,7 @@ function createAtriumActions() {
     registerDevice,
     revokeDevice,
     redeemVoucher,
+    redeemVoucherVerified,
     addProduct: withGuideEmit(addProduct, 'add_product'),
     resolveSubRolesForUser,
     login,
