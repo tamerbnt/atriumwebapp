@@ -1698,10 +1698,17 @@ const TopBarInner: React.FC<TopBarProps> = ({
       {!isProjectMilestone && <TopBarTimerWidget isFreelance={isFreelance} language={language} />}
 
       {/* Right Controls */}
-      <div className="flex items-center gap-[var(--top-gap,8px)] min-w-0 shrink relative z-[2]">
+      <div className={`flex items-center gap-[var(--top-gap,8px)] min-w-0 ${searchOpen ? 'shrink' : 'shrink-0'} relative z-[2]`}>
         {/* Expanding Search Lens / Inline Contextual Dropdown & Command Palette Trigger */}
         {onOpenCommandPalette && (
-          <div data-guide-target="topbar-search" className="relative flex items-center min-w-0 max-w-[min(260px,32vw)] lg:max-w-none shrink">
+          <div
+            data-guide-target="topbar-search"
+            className={`relative flex items-center ${
+              searchOpen
+                ? 'min-w-[40px] max-w-[min(260px,42vw)] lg:max-w-none shrink'
+                : 'min-w-[40px] shrink-0'
+            }`}
+          >
             <Seek
               value={topBarSearch}
               onChange={(val) => {
@@ -2116,7 +2123,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 >
                   {(actingStaffSession?.staffName || currentUser.fullName).charAt(0).toUpperCase()}
                 </div>
-                <div className="flex flex-col text-left rtl:text-right min-w-0">
+                <div className="hidden sm:flex flex-col text-left rtl:text-right min-w-0">
                   <span className="t-small font-semibold text-[var(--ink)] truncate max-w-[120px]">
                     {(actingStaffSession?.staffName || currentUser.fullName).split(' ')[0]}
                   </span>
