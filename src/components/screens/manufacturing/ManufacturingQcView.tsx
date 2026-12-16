@@ -141,17 +141,21 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
   const [scrapSeverity, setScrapSeverity] = useState<'Minor' | 'Major' | 'Critical'>('Major');
   const retainedScrapOrder = useRetainedModalValue(scrapModalOrder);
 
-  const openScrapModal = useCallback((order: ManufacturingOrder) => {
-    setScrapModalOrder(order);
-    setScrapQty('1');
-    setScrapReason('');
-    setScrapSeverity('Major');
-  }, []);
+  const openScrapModal = useCallback(
+    (order: ManufacturingOrder) => {
+      if (isReadOnlyAuditor) return;
+      setScrapModalOrder(order);
+      setScrapQty('1');
+      setScrapReason('');
+      setScrapSeverity('Major');
+    },
+    [isReadOnlyAuditor]
+  );
 
   const handleSubmitScrapNcr = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
-      if (!scrapModalOrder) return;
+      if (isReadOnlyAuditor || !scrapModalOrder) return;
       const qty = Math.max(1, parseInt(scrapQty, 10) || 1);
       const reasonText =
         scrapReason.trim() || (isAr ? 'عدم مطابقة أثناء الفحص' : 'Non-conformité contrôle qualité');
@@ -167,7 +171,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
       });
       setScrapModalOrder(null);
     },
-    [scrapModalOrder, scrapQty, scrapReason, scrapSeverity, recordScrapWithNcr, currentUser?.fullName, isAr]
+    [isReadOnlyAuditor, scrapModalOrder, scrapQty, scrapReason, scrapSeverity, recordScrapWithNcr, currentUser?.fullName, isAr]
   );
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -267,6 +271,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
 
   const handleReleaseLot = useCallback(
     (order: ManufacturingOrder) => {
+      if (isReadOnlyAuditor) return;
       const updated: ManufacturingOrder = { ...order, status: 'Completed' };
       updateOrder(updated);
       if (selectedOrder?.id === order.id) setSelectedOrder(updated);
@@ -298,6 +303,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
       }
     },
     [
+      isReadOnlyAuditor,
       updateOrder,
       selectedOrder?.id,
       currentUser?.fullName,
@@ -316,7 +322,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
   }, []);
 
   const handleExportCsv = useCallback(() => {
-    const headers = ['N° OF', 'Article Fabriqué', 'Lot', 'Branche', 'Quantité', 'Coût Unitaire (DZD)', 'Décision CQ', 'Verification Link'];
+    const headers = ['N° OF', 'Article Fabriqué', 'Lot', 'Branche', 'Quantité', `Coût Unitaire (${businessCurrency})`, 'Décision CQ', 'Verification Link'];
     const rows = sortedOrders.map((o) => {
       const qty = o.actualQuantityProduced || o.targetQuantity || 1;
       const b = resolveRecordBranch(o, branchesById, currentBranch, language);
@@ -333,7 +339,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
     });
     downloadCsvSafe(`manufacturing_qc_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير سجل مراقبة الجودة' : 'Export QC terminé', 'info');
-  }, [sortedOrders, branchesById, currentBranch, language, isAr]);
+  }, [sortedOrders, branchesById, currentBranch, language, businessCurrency, isAr]);
 
   const activeFiltersCount = branchFilter !== 'All' ? 1 : 0;
   const hasAnyFilters = qcStatusFilter !== 'All' || branchFilter !== 'All' || searchQuery.trim().length > 0;

@@ -25,6 +25,7 @@ import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { validateBoqQuantityRevision } from '../../../utils/contractorDepth';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -72,6 +73,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     currentBranch,
     branches,
     currentUser,
+    activeContractorRole,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -84,6 +86,7 @@ export const ContractorBoqView: React.FC<any> = () => {
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
+      activeContractorRole: s.activeContractorRole,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -91,6 +94,11 @@ export const ContractorBoqView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const canEditBoq =
+    !isReadOnlyAuditor &&
+    !['hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const defaultBoqUnit = (currentBusinessConfig.categorySettings?.defaultSituationsUnit || 'm2') as ContractorBoqItem['unit'];
@@ -175,6 +183,7 @@ export const ContractorBoqView: React.FC<any> = () => {
   }, [branches, branchCounts, currentBranch, boqItems.length, isAr, isEn]);
 
   const openCreateModal = useCallback(() => {
+    if (!canEditBoq) return;
     setItemToEdit(null);
     setItemCode(`0${Math.floor(1 + Math.random() * 9)}.01`);
     setDesignation('');
@@ -185,9 +194,10 @@ export const ContractorBoqView: React.FC<any> = () => {
     setShowAvenantField(false);
     setTargetProjectId(projects[0]?.id || selectedProjectId);
     setIsModalOpen(true);
-  }, [projects, selectedProjectId, defaultBoqUnit]);
+  }, [canEditBoq, projects, selectedProjectId, defaultBoqUnit]);
 
   const openEditModal = useCallback((item: ContractorBoqItem) => {
+    if (!canEditBoq) return;
     setItemToEdit(item);
     setItemCode(item.itemCode);
     setDesignation(item.designation);
@@ -198,10 +208,11 @@ export const ContractorBoqView: React.FC<any> = () => {
     setShowAvenantField(resolveInitialDisclosureState(true, [item.avenantReference]));
     setTargetProjectId(item.projectId);
     setIsModalOpen(true);
-  }, []);
+  }, [canEditBoq]);
 
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditBoq) return;
     if (!designation.trim()) {
       showToast(
         isAr ? 'يرجى إدخال توصيف البند' : 'Veuillez saisir la désignation du poste',
@@ -378,14 +389,16 @@ export const ContractorBoqView: React.FC<any> = () => {
 
   const handleDelete = useCallback(
     (item: ContractorBoqItem) => {
+      if (!canEditBoq) return;
       deleteBoqItem(item.id);
       if (selectedItem?.id === item.id) setSelectedItem(null);
     },
-    [deleteBoqItem, selectedItem]
+    [canEditBoq, deleteBoqItem, selectedItem]
   );
 
   const handleAdvanceExecution = useCallback(
     (item: ContractorBoqItem) => {
+      if (!canEditBoq) return;
       const additional = Math.max(1, Math.round(item.plannedQty * 0.1));
       const nextExecuted = Math.min(item.plannedQty, item.executedQty + additional);
       const updated: ContractorBoqItem = {
@@ -396,7 +409,7 @@ export const ContractorBoqView: React.FC<any> = () => {
       updateBoqItem(updated);
       if (selectedItem?.id === item.id) setSelectedItem(updated);
     },
-    [updateBoqItem, selectedItem]
+    [canEditBoq, updateBoqItem, selectedItem]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -407,9 +420,9 @@ export const ContractorBoqView: React.FC<any> = () => {
       'Unité',
       'Quantité Prévue',
       'Quantité Exécutée',
-      'Prix Unitaire DZD',
-      'Total Prévu DZD',
-      'Total Exécuté DZD',
+      `Prix Unitaire ${businessCurrency}`,
+      `Total Prévu ${businessCurrency}`,
+      `Total Exécuté ${businessCurrency}`,
     ];
     const rows = sortedItems.map((item) => {
       const b = resolveRecordBranch(item, branchesById, currentBranch, language);
@@ -431,18 +444,18 @@ export const ContractorBoqView: React.FC<any> = () => {
       rows
     );
     showToast(isAr ? 'تم تصدير ملف BOQ CSV' : 'Export CSV du bordereau généré', 'info');
-  }, [sortedItems, branchesById, currentBranch, language, isAr]);
+  }, [sortedItems, branchesById, currentBranch, language, isAr, businessCurrency]);
 
   const handleSaveNotes = useCallback(
     (next: string) => {
-      if (!activeItem) return;
+      if (!canEditBoq || !activeItem) return;
       setInspectorNotes(next);
       const updated: ContractorBoqItem = { ...activeItem, boqNotes: next };
       updateBoqItem(updated);
       setSelectedItem(updated);
       showToast(isAr ? 'تم حفظ ملاحظات البند' : 'Notes de métré enregistrées', 'success');
     },
-    [activeItem, isAr, updateBoqItem]
+    [canEditBoq, activeItem, isAr, updateBoqItem]
   );
 
   const handleSelectItem = useCallback(
@@ -564,7 +577,7 @@ export const ContractorBoqView: React.FC<any> = () => {
         categoryLabel: `Poste ${item.itemCode}`,
         statusLabel: isOverrun ? `+${pct - 100}% Avenant` : isDone ? 'Achevé' : `${pct}% exécuté`,
         statusVariant: isOverrun ? 'blocked' : isDone ? 'active' : 'warning',
-        metricPrimary: formatMoney(item.totalExecutedDzd, language),
+        metricPrimary: formatMoney(item.totalExecutedDzd, businessCurrency),
         metricSecondary: `${item.executedQty}/${item.plannedQty} ${item.unit}`,
         detailCol1: {
           heading: isAr ? 'البند والفرع' : isEn ? 'Item & Branch' : 'Article & Agence',
@@ -575,33 +588,37 @@ export const ContractorBoqView: React.FC<any> = () => {
         detailCol2: {
           heading: isAr ? 'الكميات والتسعير' : isEn ? 'Quantities & Unit Price' : 'Métrés & PU',
           primaryText: `${item.executedQty} / ${item.plannedQty} ${item.unit} (${pct}%)`,
-          secondaryText: `PU: ${formatMoney(item.unitPriceDzd, language)}`,
-          tertiaryText: `Prévu: ${formatMoney(item.totalPlannedDzd, language)}`,
+          secondaryText: `PU: ${formatMoney(item.unitPriceDzd, businessCurrency)}`,
+          tertiaryText: `Prévu: ${formatMoney(item.totalPlannedDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'المبلغ المنجز' : isEn ? 'Executed Value' : 'Valeur Exécutée',
-          primaryText: formatMoney(item.totalExecutedDzd, language),
+          primaryText: formatMoney(item.totalExecutedDzd, businessCurrency),
           secondaryText: isOverrun ? 'Dépassement (Art. 136)' : 'Attachement conforme',
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn]
+    [branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const getFanActions = useCallback(
     (item: ContractorBoqItem): KineticRowFanAction[] => [
-      {
-        id: 'advance',
-        label: '+10%',
-        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleAdvanceExecution(item),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openEditModal(item),
-      },
+      ...(canEditBoq
+        ? [
+            {
+              id: 'advance',
+              label: '+10%',
+              icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleAdvanceExecution(item),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openEditModal(item),
+            },
+          ]
+        : []),
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
@@ -609,7 +626,7 @@ export const ContractorBoqView: React.FC<any> = () => {
         onClick: (e) => handleSelectItem(item, e.currentTarget),
       },
     ],
-    [handleAdvanceExecution, openEditModal, handleSelectItem, isAr, isEn]
+    [canEditBoq, handleAdvanceExecution, openEditModal, handleSelectItem, isAr, isEn]
   );
 
   const getDetailActions = useCallback(
@@ -620,20 +637,24 @@ export const ContractorBoqView: React.FC<any> = () => {
         icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectItem(item),
       },
-      {
-        id: 'advance',
-        label: isAr ? '+10% إنجاز' : '+10% Métré',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => handleAdvanceExecution(item),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openEditModal(item),
-      },
+      ...(canEditBoq
+        ? [
+            {
+              id: 'advance',
+              label: isAr ? '+10% إنجاز' : '+10% Métré',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => handleAdvanceExecution(item),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openEditModal(item),
+            },
+          ]
+        : []),
     ],
-    [handleSelectItem, handleAdvanceExecution, openEditModal, isAr, isEn]
+    [canEditBoq, handleSelectItem, handleAdvanceExecution, openEditModal, isAr, isEn]
   );
 
   const columns: ColumnDefinition<ContractorBoqItem>[] = useMemo(
@@ -670,7 +691,7 @@ export const ContractorBoqView: React.FC<any> = () => {
               {item.designation}
             </div>
             <div className="t-cap text-[var(--muted)]">
-              Unité: {item.unit} • PU: {formatMoney(item.unitPriceDzd, language)}
+              Unité: {item.unit} • PU: {formatMoney(item.unitPriceDzd, businessCurrency)}
             </div>
           </div>
         ),
@@ -738,16 +759,16 @@ export const ContractorBoqView: React.FC<any> = () => {
         renderCell: (item) => (
           <div>
             <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-              {formatMoney(item.totalPlannedDzd, language)}
+              {formatMoney(item.totalPlannedDzd, businessCurrency)}
             </div>
             <div className="t-cap text-emerald-600 dark:text-emerald-400 tabular-nums">
-              Exécuté: {formatMoney(item.totalExecutedDzd, language)}
+              Exécuté: {formatMoney(item.totalExecutedDzd, businessCurrency)}
             </div>
           </div>
         ),
       },
     ],
-    [pinnedIds, isAr, isEn, branchesById, currentBranch, language]
+    [pinnedIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -779,11 +800,15 @@ export const ContractorBoqView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الكميات' : isEn ? 'Quantities' : 'Devis'}
-        primaryAction={{
-          label: isAr ? 'إضافة بند' : isEn ? 'New Item' : 'Nouveau Poste',
-          onClick: openCreateModal,
-          dataAction: 'add-boq-item',
-        }}
+        primaryAction={
+          canEditBoq
+            ? {
+                label: isAr ? 'إضافة بند' : isEn ? 'New Item' : 'Nouveau Poste',
+                onClick: openCreateModal,
+                dataAction: 'add-boq-item',
+              }
+            : undefined
+        }
         secondaryActions={
           <AtriumButton
             variant="secondary"
@@ -825,10 +850,10 @@ export const ContractorBoqView: React.FC<any> = () => {
           label: isAr ? 'المتبقي للإنجاز (رصيد الصفقة)' : isEn ? 'Remaining BTP Balance' : 'Reste à Exécuter',
           badgeCount: totalExecutedValue,
           badgePrefix: 'Réalisé ',
-          badgeSuffix: ' DZD',
+          badgeSuffix: ` ${businessCurrency}`,
           formatBadgeValue: (v) => Math.round(v).toLocaleString(),
           valueCount: Math.max(0, totalPlannedValue - totalExecutedValue),
-          formatValue: (v) => formatMoney(Math.round(v), language),
+          formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
           caption: isAr ? 'مطابق لدفتر الشروط' : 'Contrôlé au métré (Attachements)',
         }}
       />
@@ -889,14 +914,14 @@ export const ContractorBoqView: React.FC<any> = () => {
           keyExtractor={(item) => item.id}
           viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           defaultViewMode={displayViewMode}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          selectedIds={canEditBoq ? selectedIds : undefined}
+          onSelectionChange={canEditBoq ? setSelectedIds : undefined}
           bulkSecondaryAction={{
             label: isAr ? 'تصدير جدول المقايسة' : 'Exporter Postes BOQ',
             icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: () => handleExportCsv(),
           }}
-          onBulkDelete={(ids) => {
+          onBulkDelete={canEditBoq ? (ids) => {
             const count = ids.size;
             runUndoBatch(
               {
@@ -920,7 +945,7 @@ export const ContractorBoqView: React.FC<any> = () => {
             );
             setSelectedIds(new Set<string>());
             if (selectedItem && ids.has(selectedItem.id)) setSelectedItem(null);
-          }}
+          } : undefined}
           isPinned={(item) => pinnedIds.has(item.id)}
           onTogglePin={handleTogglePin}
           sortBy={sortBy}
@@ -935,26 +960,30 @@ export const ContractorBoqView: React.FC<any> = () => {
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          onEdit={openEditModal}
-          onDelete={handleDelete}
+          onEdit={canEditBoq ? openEditModal : undefined}
+          onDelete={canEditBoq ? handleDelete : undefined}
           emptyTitle={isAr ? 'لا توجد بنود' : 'Aucun poste BOQ trouvé'}
           emptyDescription={
             searchQuery
               ? isAr ? 'لا توجد نتائج مطابقة لبحثك' : 'Aucun article ne correspond à votre recherche'
               : isAr ? 'قم بإضافة أول بند إلى المقايسة' : 'Créez votre premier poste au bordereau'
           }
-          primaryActionLabel={isAr ? 'إضافة بند' : 'Nouveau Poste'}
-          onAddFirstItem={openCreateModal}
+          primaryActionLabel={canEditBoq ? (isAr ? 'إضافة بند' : 'Nouveau Poste') : undefined}
+          onAddFirstItem={canEditBoq ? openCreateModal : undefined}
           onResetFilters={resetAllFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
-          customActions={(item) => [
-            {
-              id: 'advance',
-              label: isAr ? 'قيد إنجاز (+10%)' : 'Métré (+10%)',
-              icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleAdvanceExecution(item),
-            },
-          ]}
+          customActions={(item) =>
+            canEditBoq
+              ? [
+                  {
+                    id: 'advance',
+                    label: isAr ? 'قيد إنجاز (+10%)' : 'Métré (+10%)',
+                    icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleAdvanceExecution(item),
+                  },
+                ]
+              : []
+          }
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1008,7 +1037,7 @@ export const ContractorBoqView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => handleSelectItem(item)}
         onClose={() => setSelectedItem(null)}
-        onDelete={handleDelete}
+        onDelete={canEditBoq ? handleDelete : undefined}
         holdToDelete
         renderBody={(item, tab) => {
           const pct = item.plannedQty > 0 ? Math.round((item.executedQty / item.plannedQty) * 100) : 0;
@@ -1019,13 +1048,13 @@ export const ContractorBoqView: React.FC<any> = () => {
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(item.totalExecutedDzd, language)}
+                    value={formatMoney(item.totalExecutedDzd, businessCurrency)}
                     tone={isOverrun ? 'danger' : pct >= 100 ? 'ok' : 'accent'}
-                    caption={`Prévu contractuel: ${formatMoney(item.totalPlannedDzd, language)}`}
-                    action={{
+                    caption={`Prévu contractuel: ${formatMoney(item.totalPlannedDzd, businessCurrency)}`}
+                    action={canEditBoq ? {
                       label: isAr ? 'قيد إنجاز (+10%)' : 'Enregistrer +10% métré',
                       onClick: () => handleAdvanceExecution(item),
-                    }}
+                    } : undefined}
                   />
                 </InspectorSection>
 
@@ -1063,7 +1092,7 @@ export const ContractorBoqView: React.FC<any> = () => {
               <InspectorSection index={0} title={isAr ? 'ملاحظات المتر' : 'Observations & Relevés Géomètre'}>
                 <InspectorNotesField
                   value={inspectorNotes}
-                  onSave={handleSaveNotes}
+                  onSave={canEditBoq ? handleSaveNotes : undefined}
                   placeholder="Noter les relevés géomètre, tolérances d'épaisseur, validation maître d'œuvre..."
                 />
               </InspectorSection>
@@ -1075,19 +1104,23 @@ export const ContractorBoqView: React.FC<any> = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'advance',
-                      label: '+10% Métré',
-                      icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleAdvanceExecution(item),
-                    },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => openEditModal(item),
-                    },
+                    ...(canEditBoq
+                      ? [
+                          {
+                            id: 'advance',
+                            label: '+10% Métré',
+                            icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleAdvanceExecution(item),
+                          },
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openEditModal(item),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(item.id) ? 'Désépingler' : 'Épingler',
@@ -1109,7 +1142,7 @@ export const ContractorBoqView: React.FC<any> = () => {
                   <InspectorKeyValue label="Numéro d’article" value={item.itemCode} copyText={item.itemCode} />
                   <InspectorKeyValue label="Désignation" value={item.designation} mono={false} />
                   <InspectorKeyValue label="Unité de mesure" value={item.unit} />
-                  <InspectorKeyValue label="Prix unitaire bordereau" value={formatMoney(item.unitPriceDzd, language)} tone="accent" isLast />
+                  <InspectorKeyValue label="Prix unitaire bordereau" value={formatMoney(item.unitPriceDzd, businessCurrency)} tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
             </>
@@ -1222,7 +1255,7 @@ export const ContractorBoqView: React.FC<any> = () => {
                   width="100%"
                   height={40}
                   corner={12}
-                  label={isAr ? 'السعر الأحادي (دج)' : 'Prix Unitaire (DZD)'}
+                  label={isAr ? `السعر الأحادي (${businessCurrency})` : `Prix Unitaire (${businessCurrency})`}
                   type="number"
                   placeholder="3500"
                   value={unitPrice}

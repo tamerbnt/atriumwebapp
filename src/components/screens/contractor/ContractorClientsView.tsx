@@ -6,9 +6,11 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import type { ContractorDgp, ContractorProject, SubcontractorAgreement } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const ContractorClientsView: React.FC = () => {
   const { projects, dgps, subcontractors } = useContractorData();
+  const businessCurrency = useBusinessCurrency();
 
   const safeProjects: ContractorProject[] = Array.isArray(projects) ? projects : [];
   const safeDgps: ContractorDgp[] = Array.isArray(dgps) ? dgps : [];
@@ -40,7 +42,7 @@ export const ContractorClientsView: React.FC = () => {
       primaryKpiLabel="Maîtres d'ouvrage actifs"
       secondaryKpiLabel="Retenues & Décomptes ouverts"
       darkKpiLabel="Encours Marchés & Situations"
-      balanceLabel="Solde Décomptes / Retenue (DZD)"
+      balanceLabel={`Solde Décomptes / Retenue (${businessCurrency})`}
       domainTabLabel="Chantiers & Situations"
       extraFields={[
         {
@@ -72,7 +74,9 @@ export const ContractorClientsView: React.FC = () => {
         onTrigger: (client) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const linked = safeProjects.filter(
-            (p) => nameLower && p.clientName?.trim().toLowerCase() === nameLower
+            (p) =>
+              (p.crmPartyId && (p.crmPartyId === client.crmPartyId || p.crmPartyId === client.id)) ||
+              (nameLower && p.clientName?.trim().toLowerCase() === nameLower)
           );
           showToast({
             type: 'info',
@@ -97,7 +101,9 @@ export const ContractorClientsView: React.FC = () => {
       renderDomainTab={(client) => {
         const nameLower = client.fullName.trim().toLowerCase();
         const linkedSites = safeProjects.filter(
-          (p) => nameLower && p.clientName?.trim().toLowerCase() === nameLower
+          (p) =>
+            (p.crmPartyId && (p.crmPartyId === client.crmPartyId || p.crmPartyId === client.id)) ||
+            (nameLower && p.clientName?.trim().toLowerCase() === nameLower)
         );
         const siteIds = new Set(linkedSites.map((s) => s.id));
         const linkedDgps = safeDgps.filter((d) => siteIds.has(d.projectId));
@@ -107,7 +113,7 @@ export const ContractorClientsView: React.FC = () => {
           <>
             <InspectorSection index={0} title="Volume Marchés & Situations">
               <InspectorBigStat
-                value={formatMoney(linkedSites.reduce((sum, s) => sum + Number(s.contractAmountDzd || 0), 0))}
+                value={formatMoney(linkedSites.reduce((sum, s) => sum + Number(s.contractAmountDzd || 0), 0), businessCurrency)}
                 tone="accent"
                 caption={`${linkedSites.length} chantier(s) · ${linkedDgps.length} décompte(s) DGP`}
               />
@@ -117,7 +123,7 @@ export const ContractorClientsView: React.FC = () => {
               <InspectorSection index={0} title="Fiche Sous-traitant">
                 <InspectorCard>
                   <InspectorKeyValue label="Corps d'état" value={subMatch.tradeType || 'Gros Œuvre'} />
-                  <InspectorKeyValue label="Contrat" value={formatMoney(subMatch.contractAmountDzd || 0)} isLast />
+                  <InspectorKeyValue label="Contrat" value={formatMoney(subMatch.contractAmountDzd || 0, businessCurrency)} isLast />
                 </InspectorCard>
               </InspectorSection>
             )}
@@ -130,7 +136,7 @@ export const ContractorClientsView: React.FC = () => {
                       key={site.id}
                       title={`${site.projectCode || ''} · ${site.projectName}`}
                       subtitle={`${site.siteLocation || (site.wilayaNumber ? `Wilaya ${site.wilayaNumber}` : '')} · ${site.progressPercent || 0}% avancement`}
-                      metaRight={formatMoney(site.contractAmountDzd || 0)}
+                      metaRight={formatMoney(site.contractAmountDzd || 0, businessCurrency)}
                       badge={{ label: site.status, tone: site.status === 'DefinitiveHandover' ? 'ok' : 'accent' }}
                       isLast={idx === linkedSites.length - 1}
                     />

@@ -248,7 +248,7 @@ const FINANCE_TAB_ROLES_BY_CATEGORY: Record<string, Set<string>> = {
     'wilaya_hub_manager',
     'hq_cod_treasurer',
   ]),
-  construction_contractor: new Set(['metreur', 'comptable', 'directeur_travaux']),
+  construction_contractor: new Set(['metreur', 'comptable', 'directeur_travaux', 'auditeur_btp']),
   agriculture_farming: new Set(['comptable_agricole', 'regisseur_domaine', 'hq_agro_finance']),
 };
 

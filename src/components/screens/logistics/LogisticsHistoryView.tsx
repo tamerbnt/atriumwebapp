@@ -333,7 +333,7 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-logistics-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Code', 'Recipient/Actor', 'Route/Channel', 'COD DZD', 'Status', 'Date'],
+          ['Type', 'Code', 'Recipient/Actor', 'Route/Channel', `COD (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.code, i.primaryTitle, i.routeOrDetail, i.amountDzd, i.status, i.dateStr])
         )
       }

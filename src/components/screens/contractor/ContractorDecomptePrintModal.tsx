@@ -21,6 +21,7 @@ import {
   renderCardOrLabelPngBlob,
   signAutoIdWithServer,
 } from '../../../utils/autoIdEngine';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface ContractorDecomptePrintModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ interface ContractorDecomptePrintModalProps {
 
 export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModalProps> = ({ isOpen, onClose, dgp: rawDgp, project }) => {
 	const language = useAtriumSelector((s) => s.language);
+	const businessCurrency = useBusinessCurrency();
 	const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
 	const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
 	const taxContext = useTaxRegimeContext();
@@ -83,7 +85,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 	const buildCardParams = () => ({
 		title: `Décompte N° ${dgp?.dgpNumber || ""}`,
 		subtitle: project?.projectName || "Décompte Provisoire (Décret 15-247)",
-		badgeText: dgp ? formatMoney(dgp.netPayableDzd) : undefined,
+		badgeText: dgp ? formatMoney(dgp.netPayableDzd, businessCurrency) : undefined,
 		metaLines: dgp
 			? [
 				`Marché: ${project?.projectCode || dgp.projectId}`,
@@ -187,7 +189,7 @@ className="w-[62px] h-[62px]"
 </div>
 <div className="text-black/75 tabular-nums">
 {"Montant Initial Marché: "}
-{formatMoney(project?.contractAmountDzd || 0)}
+{formatMoney(project?.contractAmountDzd || 0, businessCurrency)}
 </div>
 </div>
 <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] border border-black/[0.09] space-y-1">
@@ -213,33 +215,33 @@ className="w-[62px] h-[62px]"
 </div>
 </div>
 <div className="space-y-2 font-sans">
-<h4 className="font-semibold t-small tracking-wide text-black/75">Décompte Financier Contradictoire (Dinar Algérien)</h4>
+<h4 className="font-semibold t-small tracking-wide text-black/75">Décompte Financier Contradictoire ({businessCurrency === 'DZD' ? 'Dinar Algérien' : businessCurrency})</h4>
 <table className="w-full border-collapse border border-black/[0.16] t-cap">
 <thead>
 <tr className="bg-neutral-100 text-black font-semibold">
 <th className="border border-black/[0.16] p-2 text-left">Désignation des Éléments de Calcul</th>
 <th className="border border-black/[0.16] p-2 text-center w-28">Référence</th>
-<th className="border border-black/[0.16] p-2 text-right w-44">Montant (DZD)</th>
+<th className="border border-black/[0.16] p-2 text-right w-44">Montant ({businessCurrency})</th>
 </tr>
 </thead>
 <tbody className="divide-y divide-black/[0.10]">
 <tr>
 <td className="border border-black/[0.16] p-2 font-medium">Cumul général des travaux exécutés à ce jour HT</td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">Total Attachements</td>
-<td className="border border-black/[0.16] p-2 text-right tabular-nums font-semibold">{formatMoney((dgp.previousCumulDzd || 0) + (dgp.periodGrossDzd || 0))}</td>
+<td className="border border-black/[0.16] p-2 text-right tabular-nums font-semibold">{formatMoney((dgp.previousCumulDzd || 0) + (dgp.periodGrossDzd || 0), businessCurrency)}</td>
 </tr>
 <tr>
 <td className="border border-black/[0.16] p-2 font-medium text-black/75">À déduire: Situations antérieures déjà certifiées HT</td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">Précédent Cumul</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-black/75">
 -
-{formatMoney(dgp.previousCumulDzd || 0)}
+{formatMoney(dgp.previousCumulDzd || 0, businessCurrency)}
 </td>
 </tr>
 <tr className="bg-neutral-50 font-semibold">
 <td className="border border-black/[0.16] p-2 text-black">Montant Brut de la présente situation HT</td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">[A]</td>
-<td className="border border-black/[0.16] p-2 text-right tabular-nums text-black">{formatMoney(dgp.periodGrossDzd)}</td>
+<td className="border border-black/[0.16] p-2 text-right tabular-nums text-black">{formatMoney(dgp.periodGrossDzd, businessCurrency)}</td>
 </tr>
 {template.showRetenueGarantie !== false && (
 <tr>
@@ -253,7 +255,7 @@ className="w-[62px] h-[62px]"
 </td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">Art. 99</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-amber-700">
-{project?.hasBankCautionReplacement ? "0,00 DZD" : `-${formatMoney(dgp.retentionGuaranteeDzd)}`}
+{project?.hasBankCautionReplacement ? formatMoney(0, businessCurrency) : `-${formatMoney(dgp.retentionGuaranteeDzd, businessCurrency)}`}
 </td>
 </tr>
 )}
@@ -265,7 +267,7 @@ className="w-[62px] h-[62px]"
 <td className="border border-black/[0.16] p-2 text-center text-black/55">Art. 109</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-black/75">
 -
-{formatMoney(dgp.advanceAmortizationDzd || 0)}
+{formatMoney(dgp.advanceAmortizationDzd || 0, businessCurrency)}
 </td>
 </tr>
 {dgp.penaltiesDeductedDzd && dgp.penaltiesDeductedDzd > 0 ? /* @__PURE__ */ <tr>
@@ -276,13 +278,13 @@ className="w-[62px] h-[62px]"
 <td className="border border-black/[0.16] p-2 text-center text-black/55">Art. 116</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-rose-700">
 -
-{formatMoney(dgp.penaltiesDeductedDzd)}
+{formatMoney(dgp.penaltiesDeductedDzd, businessCurrency)}
 </td>
 </tr> : null}
 <tr className="bg-neutral-50 font-semibold">
 <td className="border border-black/[0.16] p-2">Total Net HT à mandater</td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">[B]</td>
-<td className="border border-black/[0.16] p-2 text-right tabular-nums text-black">{formatMoney(dgp.netPayableDzd - (dgp.tvaAmountDzd || 0))}</td>
+<td className="border border-black/[0.16] p-2 text-right tabular-nums text-black">{formatMoney(dgp.netPayableDzd - (dgp.tvaAmountDzd || 0), businessCurrency)}</td>
 </tr>
 <tr>
 <td className="border border-black/[0.16] p-2 font-medium">
@@ -296,13 +298,13 @@ TVA (
 <td className="border border-black/[0.16] p-2 text-center text-black/55">CIDTA</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-blue-700">
 +
-{formatMoney(dgp.tvaAmountDzd || 0)}
+{formatMoney(dgp.tvaAmountDzd || 0, businessCurrency)}
 </td>
 </tr>
 <tr className="bg-[#1F1D1B] text-white font-semibold t-small">
 <td className="border border-black/50 p-3 tracking-wide">Montant Total Net à Mandater TTC</td>
 <td className="border border-black/50 p-3 text-center text-white/60">NET TTC</td>
-<td className="border border-black/50 p-3 text-right tabular-nums t-body text-[#FB923C]">{formatMoney(dgp.netPayableDzd)}</td>
+<td className="border border-black/50 p-3 text-right tabular-nums t-body text-[#FB923C]">{formatMoney(dgp.netPayableDzd, businessCurrency)}</td>
 </tr>
 </tbody>
 </table>
@@ -354,7 +356,7 @@ onClose={() => setShareOpen(false)}
 language={language as "fr" | "en" | "ar"}
 title={`Décompte N° ${dgp.dgpNumber}`}
 subtitle={`${project?.projectName || "BTP"} · ${dgp.periodLabel}`}
-shareText={`Situation de Travaux N° ${dgp.dgpNumber}\nProjet: ${project?.projectName || "—"} (${project?.projectCode || dgp.projectId})\nPériode: ${dgp.periodLabel}\nNet à mandater TTC: ${formatMoney(dgp.netPayableDzd)}`}
+shareText={`Situation de Travaux N° ${dgp.dgpNumber}\nProjet: ${project?.projectName || "—"} (${project?.projectCode || dgp.projectId})\nPériode: ${dgp.periodLabel}\nNet à mandater TTC: ${formatMoney(dgp.netPayableDzd, businessCurrency)}`}
 verifyUrl={verifyUrl}
 qrValue={verifyUrl}
 pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}

@@ -17456,6 +17456,20 @@ function createAtriumActions() {
     notify();
   };
 
+  const syncMfgPieceRateEntriesFromRemote = (
+    rows: MfgPieceRateEntry[],
+    branchId: string
+  ) => {
+    const others = (globalState.mfgPieceRateEntries || []).filter(
+      (e) => (e.branchId || '') !== branchId
+    );
+    globalState = {
+      ...globalState,
+      mfgPieceRateEntries: [...rows, ...others],
+    };
+    notify();
+  };
+
   const updateTrainerCommission = (
     commissionId: string,
     updates: {
@@ -48862,6 +48876,7 @@ function createAtriumActions() {
     syncRealEstateAgentCommissionsFromRemote,
     recordMfgPieceRateEntry,
     postMfgPieceRateToPayroll,
+    syncMfgPieceRateEntriesFromRemote,
     setActingStaffSession: setActingStaffSessionAction,
     clearActingStaffSession: clearActingStaffSessionAction,
     extendActingStaffActivity: extendActingStaffActivityAction,

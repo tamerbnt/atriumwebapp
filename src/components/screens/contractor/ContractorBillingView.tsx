@@ -25,6 +25,9 @@ import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { formatMoney } from '../../../utils/rules';
+import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -85,6 +88,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     currentBranch,
     branches,
     currentUser,
+    activeContractorRole,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -97,6 +101,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
+      activeContractorRole: s.activeContractorRole,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -104,6 +109,16 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     shallowEqualObjects
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('construction_contractor', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const hasCacobatphModule = capabilities.isModuleEnabled('daily_workers_cacobatph');
+  const canEditBilling =
+    !isReadOnlyAuditor &&
+    !['chef_chantier', 'hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
   const taxContext = useTaxRegimeContext();
   const defaultRetPct = currentBusinessConfig.categorySettings?.retenueGarantiePercent ?? 5;
   const defaultAvancePct = currentBusinessConfig.categorySettings?.avanceForfaitairePercent ?? 15;
@@ -120,7 +135,8 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     setSelectedProjectId,
     addDgp,
     updateDgpStatus,
-    updateProject,
+    deleteDgp,
+    releaseProjectRetention,
     addSubcontractorStatement,
     updateSubcontractorStatementStatus,
   } = useContractorData();
@@ -317,8 +333,18 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     setActiveInspectorTab('decompte');
   }, []);
 
+  const handleDeleteDgp = useCallback(
+    (d: ContractorDgp) => {
+      if (!canEditBilling) return;
+      deleteDgp(d.id);
+      if (selectedDgp?.id === d.id) setSelectedDgp(null);
+    },
+    [canEditBilling, deleteDgp, selectedDgp]
+  );
+
   const handleCreateDgp = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditBilling) return;
     const activeAccountId = (selectedProject?.accountId || currentBranch?.accountId || account?.id || '').trim();
     const activeBranchId = (selectedProject?.branchId || currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {
@@ -394,7 +420,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
 
   const handleReleaseRetention = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProject) return;
+    if (!canEditBilling || !selectedProject) return;
     const requested = parseFloat(releaseAmountDzd);
     const check = computeRetentionReleaseEligibility({
       totalRetentionHeldDzd: totalRetention,
@@ -406,10 +432,10 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       showToast(check.message, 'error');
       return;
     }
-    updateProject({
-      ...selectedProject,
+    releaseProjectRetention({
+      project: selectedProject,
+      requestedReleaseDzd: Math.round(requested),
       handoverStage: releaseHandoverStage,
-      retentionReleasedDzd: (selectedProject.retentionReleasedDzd || 0) + Math.round(requested),
     });
     setIsReleaseModalOpen(false);
     setReleaseAmountDzd('');
@@ -418,6 +444,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
 
   const handleCreateSubStatement = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditBilling) return;
     const sub = subcontractors.find((s) => s.id === subClaimSubId) || subcontractors[0];
     const gross = parseFloat(subClaimGross);
     if (!sub || !Number.isFinite(gross) || gross <= 0) {
@@ -436,6 +463,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
       return;
     }
+    const todayIso = new Date().toISOString().split('T')[0];
     addSubcontractorStatement({
       id: `st_${Date.now()}`,
       accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
@@ -444,7 +472,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       staffId: currentUser.id,
       projectId: selectedProject?.id || selectedProjectId,
       subcontractorId: sub.id,
-      claimNumber: `ST-${String(subStatements.length + 1).padStart(3, '0')}`,
+      claimNumber: allocateDocumentNumber('btp_sub_stmt', todayIso, 'ST').formattedNumber,
       grossWorkDzd: gross,
       previousCumulDzd: prevCumul,
       periodGrossDzd: calc.periodGrossDzd,
@@ -559,8 +587,8 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         categoryLabel: isPaid ? (isAr ? 'مدفوع' : 'Réglé') : 'BET Validé',
         statusLabel: isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Réglé') : isAr ? 'معتمد BET' : 'Approuvé BET',
         statusVariant: isPaid ? 'active' : 'warning',
-        metricPrimary: formatMoney(d.netPayableDzd, language),
-        metricSecondary: `Ret. ${d.retentionGuaranteePercent ?? defaultRetPct}%: ${formatMoney(d.retentionGuaranteeDzd, language)}`,
+        metricPrimary: formatMoney(d.netPayableDzd, businessCurrency),
+        metricSecondary: `Ret. ${d.retentionGuaranteePercent ?? defaultRetPct}%: ${formatMoney(d.retentionGuaranteeDzd, businessCurrency)}`,
         detailCol1: {
           heading: isAr ? 'الوضعية والفرع' : isEn ? 'Situation & Branch' : 'Situation & Agence',
           primaryText: d.dgpNumber,
@@ -569,18 +597,18 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         },
         detailCol2: {
           heading: isAr ? 'التقييم المالي' : isEn ? 'Valuation' : 'Montants HT / Retenue',
-          primaryText: formatMoney(d.periodGrossDzd, language),
-          secondaryText: `Retenue ${d.retentionGuaranteePercent ?? defaultRetPct}%: -${formatMoney(d.retentionGuaranteeDzd, language)}`,
-          tertiaryText: `TVA ${d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)}%: +${formatMoney(d.tvaAmountDzd || 0, language)}`,
+          primaryText: formatMoney(d.periodGrossDzd, businessCurrency),
+          secondaryText: `Retenue ${d.retentionGuaranteePercent ?? defaultRetPct}%: -${formatMoney(d.retentionGuaranteeDzd, businessCurrency)}`,
+          tertiaryText: `TVA ${d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)}%: +${formatMoney(d.tvaAmountDzd || 0, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'الصافي للدفع' : isEn ? 'Net Payable' : 'Mandatement TTC',
-          primaryText: formatMoney(d.netPayableDzd, language),
+          primaryText: formatMoney(d.netPayableDzd, businessCurrency),
           secondaryText: `${isAr ? 'بتاريخ' : 'Émis le'} ${d.issuedDate || '—'}`,
         },
       };
     },
-    [branchesById, currentBranch, language, isAr, isEn, defaultRetPct, taxContext.isZeroTva, defaultTvaPct]
+    [branchesById, currentBranch, language, businessCurrency, isAr, isEn, defaultRetPct, taxContext.isZeroTva, defaultTvaPct]
   );
 
   const getFanActions = useCallback(
@@ -591,7 +619,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handlePrintDgp(d),
       },
-      ...(d.status !== 'Paid'
+      ...(canEditBilling && d.status !== 'Paid'
         ? [
             {
               id: 'mark-paid',
@@ -610,7 +638,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         onClick: (e) => handleSelectDgp(d, e.currentTarget),
       },
     ],
-    [handlePrintDgp, updateDgpStatus, handleSelectDgp, isAr, isEn]
+    [handlePrintDgp, updateDgpStatus, handleSelectDgp, canEditBilling, isAr, isEn]
   );
 
   const getDetailActions = useCallback(
@@ -627,7 +655,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handlePrintDgp(d),
       },
-      ...(d.status !== 'Paid'
+      ...(canEditBilling && d.status !== 'Paid'
         ? [
             {
               id: 'settle',
@@ -640,7 +668,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
           ]
         : []),
     ],
-    [handleSelectDgp, handlePrintDgp, updateDgpStatus, isAr, isEn]
+    [handleSelectDgp, handlePrintDgp, updateDgpStatus, canEditBilling, isAr, isEn]
   );
 
   const columns: ColumnDefinition<ContractorDgp>[] = useMemo(
@@ -696,7 +724,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         sortable: true,
         renderCell: (d) => (
           <div className="tabular-nums t-cap text-[var(--ink)]">
-            {formatMoney(d.periodGrossDzd, language)}
+            {formatMoney(d.periodGrossDzd, businessCurrency)}
           </div>
         ),
       },
@@ -706,7 +734,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         width: '1.3*',
         renderCell: (d) => (
           <div className="tabular-nums t-cap text-amber-600 dark:text-amber-400">
-            {formatMoney(d.retentionGuaranteeDzd, language)}
+            {formatMoney(d.retentionGuaranteeDzd, businessCurrency)}
           </div>
         ),
       },
@@ -717,7 +745,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         sortable: true,
         renderCell: (d) => (
           <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">
-            {formatMoney(d.netPayableDzd, language)}
+            {formatMoney(d.netPayableDzd, businessCurrency)}
           </div>
         ),
       },
@@ -738,7 +766,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         ),
       },
     ],
-    [pinnedIds, isAr, isEn, branchesById, currentBranch, language]
+    [pinnedIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency, defaultRetPct]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -772,13 +800,50 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         <ScreenHeaderBar
           icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الفواتير' : isEn ? 'Billings' : 'Décomptes'}
-          primaryAction={{
-            label: isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP',
-            onClick: () => setIsModalOpen(true),
-            dataAction: 'add-dgp',
-          }}
+          primaryAction={
+            canEditBilling
+              ? {
+                  label: isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP',
+                  onClick: () => setIsModalOpen(true),
+                  dataAction: 'add-dgp',
+                }
+              : undefined
+          }
           secondaryActions={
-            <div className="flex items-center gap-2">
+            canEditBilling || hasCacobatphModule ? (
+              <div className="flex items-center gap-2">
+                {canEditBilling && (
+                  <AtriumButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const avail = Math.max(0, totalRetention - (selectedProject?.retentionReleasedDzd || 0));
+                      setReleaseAmountDzd(avail > 0 ? String(avail) : '');
+                      setIsReleaseModalOpen(true);
+                    }}
+                    icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+                  >
+                    {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
+                  </AtriumButton>
+                )}
+                {hasCacobatphModule && (
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsCacobatphModalOpen(true)}
+                    icon={<Cloud size={16} strokeWidth={2} aria-hidden="true" />}
+                  >
+                    {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
+                  </AtriumButton>
+                )}
+              </div>
+            ) : undefined
+          }
+        />
+      ) : (
+        (canEditBilling || hasCacobatphModule) && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canEditBilling && (
               <AtriumButton
                 variant="secondary"
                 size="sm"
@@ -791,6 +856,8 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
               >
                 {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
               </AtriumButton>
+            )}
+            {hasCacobatphModule && (
               <AtriumButton
                 variant="outline"
                 size="sm"
@@ -799,40 +866,19 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
               >
                 {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
               </AtriumButton>
-            </div>
-          }
-        />
-      ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <AtriumButton
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              const avail = Math.max(0, totalRetention - (selectedProject?.retentionReleasedDzd || 0));
-              setReleaseAmountDzd(avail > 0 ? String(avail) : '');
-              setIsReleaseModalOpen(true);
-            }}
-            icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
-          </AtriumButton>
-          <AtriumButton
-            variant="outline"
-            size="sm"
-            onClick={() => setIsCacobatphModalOpen(true)}
-            icon={<Cloud size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
-          </AtriumButton>
-          <AtriumButton
-            variant="primary"
-            size="sm"
-            onClick={() => setIsModalOpen(true)}
-            data-action="add-dgp"
-          >
-            {isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP'}
-          </AtriumButton>
-        </div>
+            )}
+            {canEditBilling && (
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                onClick={() => setIsModalOpen(true)}
+                data-action="add-dgp"
+              >
+                {isAr ? 'كشف جديد (DGP)' : isEn ? 'New DGP' : 'Nouvelle Situation DGP'}
+              </AtriumButton>
+            )}
+          </div>
+        )
       )}
 
       <ScreenKpiBanner
@@ -860,10 +906,10 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
           label: isAr ? 'إجمالي الصافي المستحق' : isEn ? 'Net Situations TTC' : 'Net des Situations Travaux',
           badgeCount: totalRetention,
           badgePrefix: `Ret. ${defaultRetPct}% `,
-          badgeSuffix: ' DZD',
+          badgeSuffix: ` ${businessCurrency}`,
           formatBadgeValue: (v) => Math.round(v).toLocaleString(),
           valueCount: totalNetPayable,
-          formatValue: (v) => formatMoney(Math.round(v), language),
+          formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
           caption: isAr ? `بعد خصم التسبيق واقتطاع الضمان (TVA ${defaultTvaPct}%)` : `Déduction avances & TVA ${defaultTvaPct}% incluse`,
         }}
       />
@@ -913,26 +959,28 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
             <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'وضعيات المقاولين الفرعيين والضمان' : 'Situations Sous-traitants & Retenues de Garantie'}
             </h2>
-            <form onSubmit={handleCreateSubStatement} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-              <LabelSelect
-                field="subClaimSubId"
-                label={isAr ? 'المقاول الفرعي' : 'Sous-traitant'}
-                value={subClaimSubId}
-                onChange={setSubClaimSubId}
-                options={subcontractors.map((s) => ({ value: s.id, label: `${s.subcontractorName} (${s.tradeType})` }))}
-              />
-              <LabelInput
-                field="subClaimGross"
-                label={isAr ? 'إجمالي التراكم المنجز (دج)' : 'Cumul travaux brut (DZD)'}
-                type="number"
-                value={subClaimGross}
-                onChange={setSubClaimGross}
-                placeholder="3800000"
-              />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'تحرير كشف فرعي' : 'Établir Décompte ST'}
-              </Button>
-            </form>
+            {canEditBilling && (
+              <form onSubmit={handleCreateSubStatement} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <LabelSelect
+                  field="subClaimSubId"
+                  label={isAr ? 'المقاول الفرعي' : 'Sous-traitant'}
+                  value={subClaimSubId}
+                  onChange={setSubClaimSubId}
+                  options={subcontractors.map((s) => ({ value: s.id, label: `${s.subcontractorName} (${s.tradeType})` }))}
+                />
+                <LabelInput
+                  field="subClaimGross"
+                  label={isAr ? `إجمالي التراكم المنجز (${businessCurrency})` : `Cumul travaux brut (${businessCurrency})`}
+                  type="number"
+                  value={subClaimGross}
+                  onChange={setSubClaimGross}
+                  placeholder="3800000"
+                />
+                <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'تحرير كشف فرعي' : 'Établir Décompte ST'}
+                </Button>
+              </form>
+            )}
             <div className="space-y-2">
               {subStatements
                 .filter((st) => st.projectId === (selectedProject?.id || selectedProjectId))
@@ -945,19 +993,19 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                           {st.claimNumber} · {sub?.subcontractorName || st.subcontractorId}
                         </div>
                         <div className="t-cap text-[var(--muted)]">
-                          Période: {formatMoney(st.periodGrossDzd, language)} · Retenue {st.retentionPct}%: -{formatMoney(st.retentionHeldDzd, language)}
+                          Période: {formatMoney(st.periodGrossDzd, businessCurrency)} · Retenue {st.retentionPct}%: -{formatMoney(st.retentionHeldDzd, businessCurrency)}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="tabular-nums font-semibold t-small text-emerald-700 dark:text-emerald-400">
-                          Net: {formatMoney(st.netPayableDzd, language)}
+                          Net: {formatMoney(st.netPayableDzd, businessCurrency)}
                         </span>
-                        {st.status === 'Submitted' && (
+                        {canEditBilling && st.status === 'Submitted' && (
                           <Button size={32} tone="soft" onClick={() => updateSubcontractorStatementStatus(st.id, 'Verified')}>
                             {isAr ? 'تدقيق' : 'Vérifier'}
                           </Button>
                         )}
-                        {st.status === 'Verified' && (
+                        {canEditBilling && st.status === 'Verified' && (
                           <Button size={32} tone="accent" onClick={() => updateSubcontractorStatementStatus(st.id, 'Paid')}>
                             {isAr ? 'تسديد' : 'Payer'}
                           </Button>
@@ -1046,8 +1094,33 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
             setSortBy(key);
             setSortDir(dir);
           }}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          selectedIds={canEditBilling ? selectedIds : undefined}
+          onSelectionChange={canEditBilling ? setSelectedIds : undefined}
+          onDelete={canEditBilling ? handleDeleteDgp : undefined}
+          onBulkDelete={
+            canEditBilling
+              ? (ids) => {
+                  const targets = sortedDgps.filter((d) => ids.has(d.id));
+                  if (targets.length === 0) return;
+                  runUndoBatch(
+                    {
+                      operationType: 'bulk',
+                      vertical: 'construction_contractor',
+                      affectedCount: targets.length,
+                      summary: pickLocalizedText(language, {
+                        fr: `${targets.length} situation(s) DGP supprimée(s)`,
+                        en: `${targets.length} DGP billing(s) deleted`,
+                        ar: `تم حذف ${targets.length} كشوف حساب`,
+                      }),
+                    },
+                    () => {
+                      targets.forEach((d) => deleteDgp(d.id));
+                      setSelectedIds(new Set());
+                    }
+                  );
+                }
+              : undefined
+          }
           isPinned={(d) => pinnedIds.has(d.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeDgp?.id || null}
@@ -1075,8 +1148,8 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
           emptyDescription={
             isAr ? 'قم بتحرير أول كشف أشغال للمشروع' : 'Créez votre première situation de travaux'
           }
-          primaryActionLabel={isAr ? 'كشف جديد (DGP)' : 'Nouvelle Situation DGP'}
-          onAddFirstItem={() => setIsModalOpen(true)}
+          primaryActionLabel={canEditBilling ? (isAr ? 'كشف جديد (DGP)' : 'Nouvelle Situation DGP') : undefined}
+          onAddFirstItem={canEditBilling ? () => setIsModalOpen(true) : undefined}
           onResetFilters={resetAllFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
@@ -1129,6 +1202,8 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         onTabChange={setActiveInspectorTab}
         onSelectItem={(d) => handleSelectDgp(d)}
         onClose={() => setSelectedDgp(null)}
+        onDelete={canEditBilling ? handleDeleteDgp : undefined}
+        holdToDelete={canEditBilling}
         renderBody={(d, tab) => {
           if (tab === 'certificat') {
             return (
@@ -1143,7 +1218,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'اقتطاع الضمان' : 'Libération de la caution'}>
                   <InspectorBigStat
-                    value={formatMoney(totalRetention, language)}
+                    value={formatMoney(totalRetention, businessCurrency)}
                     tone="default"
                     caption="Retenue de garantie cumulée (déblocable 12 mois après réception provisoire)"
                   />
@@ -1164,7 +1239,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                   <InspectorListItem
                     title={d.status === 'Paid' ? 'Virement Trésorerie exécuté' : 'En attente de mandatement'}
                     subtitle={`${d.dgpNumber} · TVA ${d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)}%`}
-                    metaRight={formatMoney(d.netPayableDzd, language)}
+                    metaRight={formatMoney(d.netPayableDzd, businessCurrency)}
                     badge={{ label: d.status === 'Paid' ? 'Réglé' : 'BET OK', tone: d.status === 'Paid' ? 'ok' : 'warn' }}
                     isLast
                   />
@@ -1185,7 +1260,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                       primary: true,
                       onClick: () => handlePrintDgp(d),
                     },
-                    ...(d.status !== 'Paid'
+                    ...(canEditBilling && d.status !== 'Paid'
                       ? [
                           {
                             id: 'settle',
@@ -1204,23 +1279,27 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                       icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => handleTogglePin(d),
                     },
-                    {
-                      id: 'cacobatph',
-                      label: 'CACOBATPH',
-                      icon: <Cloud size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => setIsCacobatphModalOpen(true),
-                    },
+                    ...(hasCacobatphModule
+                      ? [
+                          {
+                            id: 'cacobatph',
+                            label: 'CACOBATPH',
+                            icon: <Cloud size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => setIsCacobatphModalOpen(true),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </InspectorSection>
 
               <InspectorSection index={1}>
                 <InspectorBigStat
-                  value={formatMoney(d.netPayableDzd, language)}
+                  value={formatMoney(d.netPayableDzd, businessCurrency)}
                   tone={d.status === 'Paid' ? 'ok' : 'accent'}
                   caption={`${d.periodLabel} · TVA ${d.tvaPercent ?? defaultTvaPct}% incluse`}
                   action={
-                    d.status !== 'Paid'
+                    canEditBilling && d.status !== 'Paid'
                       ? {
                           label: isAr ? 'تأكيد التسديد' : 'Marquer comme réglée',
                           onClick: () => {
@@ -1235,11 +1314,11 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
 
               <InspectorSection index={2} title={isAr ? 'تفاصيل الكشف' : isEn ? 'Calculation Details' : 'Détail du décompte'}>
                 <InspectorCard>
-                  <InspectorKeyValue label="Cumul précédent" value={formatMoney(d.previousCumulDzd || 0, language)} />
-                  <InspectorKeyValue label="Montant du mois HT" value={formatMoney(d.periodGrossDzd, language)} />
-                  <InspectorKeyValue label={`Retenue garantie (${d.retentionGuaranteePercent ?? defaultRetPct}%)`} value={`-${formatMoney(d.retentionGuaranteeDzd, language)}`} tone="warn" />
-                  <InspectorKeyValue label="Amortissement avances" value={`-${formatMoney(d.advanceAmortizationDzd || 0, language)}`} />
-                  <InspectorKeyValue label={`TVA (${d.tvaPercent ?? defaultTvaPct}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, language)}`} tone="accent" isLast />
+                  <InspectorKeyValue label="Cumul précédent" value={formatMoney(d.previousCumulDzd || 0, businessCurrency)} />
+                  <InspectorKeyValue label="Montant du mois HT" value={formatMoney(d.periodGrossDzd, businessCurrency)} />
+                  <InspectorKeyValue label={`Retenue garantie (${d.retentionGuaranteePercent ?? defaultRetPct}%)`} value={`-${formatMoney(d.retentionGuaranteeDzd, businessCurrency)}`} tone="warn" />
+                  <InspectorKeyValue label="Amortissement avances" value={`-${formatMoney(d.advanceAmortizationDzd || 0, businessCurrency)}`} />
+                  <InspectorKeyValue label={`TVA (${d.tvaPercent ?? defaultTvaPct}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, businessCurrency)}`} tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
 
@@ -1257,7 +1336,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       />
 
       <KineticModalShell
-        isOpen={isModalOpen}
+        isOpen={canEditBilling && isModalOpen}
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
@@ -1310,7 +1389,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                   width="100%"
                   height={40}
                   corner={12}
-                  label="Montant brut du mois (HT DZD)"
+                  label={`Montant brut du mois (HT ${businessCurrency})`}
                   type="number"
                   placeholder="0"
                   value={periodGross}
@@ -1345,7 +1424,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                   width="100%"
                   height={40}
                   corner={12}
-                  label={`Amortissement avances (${defaultAvancePct}% défaut DZD)`}
+                  label={`Amortissement avances (${defaultAvancePct}% défaut ${businessCurrency})`}
                   type="number"
                   placeholder="0"
                   value={advanceAmort}
@@ -1359,7 +1438,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
                   width="100%"
                   height={40}
                   corner={12}
-                  label="Pénalités éventuelles déduites (DZD)"
+                  label={`Pénalités éventuelles déduites (${businessCurrency})`}
                   type="number"
                   value={penaltiesDzd}
                   onChange={setPenaltiesDzd}
@@ -1444,13 +1523,13 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         project={selectedProject}
       />
       <CacobatphDossierModal
-        isOpen={isCacobatphModalOpen}
+        isOpen={hasCacobatphModule && isCacobatphModalOpen}
         onClose={() => setIsCacobatphModalOpen(false)}
         project={selectedProject}
       />
 
       <KineticModalShell
-        isOpen={isReleaseModalOpen}
+        isOpen={canEditBilling && isReleaseModalOpen}
         onClose={() => setIsReleaseModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -1480,11 +1559,11 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
             <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] t-cap space-y-1">
               <div className="flex justify-between">
                 <span>Retenue totale retenue (DGP)</span>
-                <span className="font-semibold tabular-nums">{formatMoney(totalRetention, language)}</span>
+                <span className="font-semibold tabular-nums">{formatMoney(totalRetention, businessCurrency)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Déjà libérée</span>
-                <span className="font-semibold tabular-nums">{formatMoney(selectedProject?.retentionReleasedDzd || 0, language)}</span>
+                <span className="font-semibold tabular-nums">{formatMoney(selectedProject?.retentionReleasedDzd || 0, businessCurrency)}</span>
               </div>
             </div>
             <LabelSelect
@@ -1500,7 +1579,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
             />
             <LabelInput
               field="releaseAmountDzd"
-              label={isAr ? 'المبلغ المراد تحريره (دج)' : 'Montant à libérer (DZD)'}
+              label={isAr ? `المبلغ المراد تحريره (${businessCurrency})` : `Montant à libérer (${businessCurrency})`}
               type="number"
               value={releaseAmountDzd}
               onChange={setReleaseAmountDzd}

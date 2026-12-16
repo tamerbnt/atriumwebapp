@@ -21,6 +21,7 @@ import {
   formatDisclosureSummary,
   resolveInitialDisclosureState,
 } from '../../../utils/modalDisclosure';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface ContractorProjectModalProps {
   isOpen: boolean;
@@ -46,7 +47,9 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
     }),
     shallowEqualObjects
   );
-  const { allocateDocumentNumber } = useAtriumActions();
+  const { allocateDocumentNumber, ensurePartyForEntity } = useAtriumActions();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const defaultRetPct = currentBusinessConfig.categorySettings?.retenueGarantiePercent ?? 5;
 
@@ -98,6 +101,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!projectName.trim() || !clientName.trim()) {
       showToast(isAr ? 'يرجى إدخال اسم المشروع والعميل' : 'Veuillez saisir le nom du projet et client', 'error');
       return;
@@ -123,8 +127,26 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
     const parsedRetPct = parseFloat(retentionPercent);
     const retPct = Number.isFinite(parsedRetPct) ? Math.max(0, parsedRetPct) : defaultRetPct;
 
+    const projectId = initialData?.id || `proj_${Date.now()}`;
+    let resolvedPartyId = initialData?.crmPartyId;
+    if (!resolvedPartyId) {
+      try {
+        const party = ensurePartyForEntity({
+          businessId: currentBusiness?.id || currentBranch?.businessId,
+          branchId: activeBranchId,
+          sourceVertical: 'construction_contractor',
+          entityType: 'contractor_client',
+          entityId: projectId,
+          displayName: clientName.trim(),
+        });
+        resolvedPartyId = party?.party?.id;
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+
     const payload: ContractorProject = {
-      id: initialData?.id || `proj_${Date.now()}`,
+      id: projectId,
       accountId: activeAccountId,
       businessId: currentBusiness?.id || currentBranch?.businessId || '',
       branchId: activeBranchId,
@@ -134,6 +156,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
         allocateDocumentNumber('btp_project', startDate || new Date().toISOString().split('T')[0], 'CH').formattedNumber,
       projectName: projectName.trim(),
       clientName: clientName.trim(),
+      crmPartyId: resolvedPartyId,
       siteLocation: siteLocation.trim() || 'Alger, Algérie',
       contractAmountDzd: amount,
       retentionGuaranteePercent: retPct,
@@ -232,7 +255,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
-                  label={isAr ? 'مبلغ الصفقة الإجمالي (دج)' : 'Montant du Marché (DZD)'}
+                  label={isAr ? `مبلغ الصفقة الإجمالي (${businessCurrency})` : `Montant du Marché (${businessCurrency})`}
                   type="number"
                   placeholder="45000000"
                   value={contractAmount}

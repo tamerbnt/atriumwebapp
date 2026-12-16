@@ -9,7 +9,7 @@ import {
   StackedBarChart,
   WaterfallChart,
 } from '@/atrium';
-import { useDashboardShellState } from '../../../services/store';
+import { useDashboardShellState, useAtriumSelector } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useLogisticsData } from './logisticsData';
@@ -42,6 +42,10 @@ export const LogisticsDashboardView: React.FC = () => {
   const { language, isRtl } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const activeLogisticsRole = useAtriumSelector((s) => s.activeLogisticsRole);
+  const canManageTariffs =
+    !isReadOnlyAuditor &&
+    ['', 'gerant', 'wilaya_hub_manager', 'dispatcher', 'dispatcher_desk', 'comptable_cod'].includes(activeLogisticsRole || '');
   const {
     theme,
     isSyncing,
@@ -126,7 +130,32 @@ export const LogisticsDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="logistics-dashboard"
     >
-      <DashboardHeader />
+      <DashboardHeader
+        extraActions={
+          !isReadOnlyAuditor ? (
+            <div className="flex items-center gap-2">
+              {canManageTariffs && (
+                <AtriumButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<MapPin size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setIsTariffModalOpen(true)}
+                >
+                  {localizeText(language, 'Tarifs Wilayas', 'Wilaya Tariffs', 'تسعيرات الولايات')}
+                </AtriumButton>
+              )}
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => setIsShipModalOpen(true)}
+              >
+                {localizeText(language, 'Nouveau Colis', 'New Shipment', 'طرد جديد')}
+              </AtriumButton>
+            </div>
+          ) : undefined
+        }
+      />
 
       <DashboardPod title={getDashboardPodTitle('logistics', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

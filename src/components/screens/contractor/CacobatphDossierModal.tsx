@@ -17,6 +17,7 @@ import {
   exportCompositeCardSvgMarkup,
   renderCardOrLabelPngBlob,
 } from '../../../utils/autoIdEngine';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface CacobatphDossierModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	const language = useAtriumSelector((s) => s.language);
 	const accountId = useAtriumSelector((s) => s.account?.id || '');
 	const currentUserId = useAtriumSelector((s) => s.currentUser?.id || '');
+	const isReadOnlyAuditor = useIsReadOnlyAuditor();
 	const isAr = language === "ar";
 	const { cacobatphDossiers, addCacobatphDossier } = useContractorData();
 	const { facilityStaff } = useStaffFoundation({ category: 'construction_contractor' });
@@ -58,6 +60,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	};
 
 	const handleValidateDossier = () => {
+		if (isReadOnlyAuditor) return;
 		setFormError(null);
 		if (!onmBulletin.trim() || !weatherCondition.trim() || !cacobatphCenter.trim()) {
 			const msg = isAr
@@ -302,7 +305,9 @@ siteWorkers.slice(0, 8).map((member) => (
 </div>
 <div className="shrink-0 flex justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إلغاء" : "Fermer"}</Button>
+{!isReadOnlyAuditor && (
 <Button tone="accent" size={40} onClick={handleValidateDossier} leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "اعتماد وإرسال إلى CACOBATPH" : "Valider & Enregistrer Dossier"}</Button>
+)}
 </div>
 </div>
 {shareOpen && (

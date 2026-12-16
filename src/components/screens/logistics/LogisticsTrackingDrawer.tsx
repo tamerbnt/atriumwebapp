@@ -5,6 +5,8 @@ import { LogisticsParcelEvent, LogisticsShipment } from '../../../types';
 import { buildPublicTrackingTimeline } from '../../../utils/logisticsDepth';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { showToast } from '../../../services/store';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import {
@@ -40,6 +42,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const businessCurrency = useBusinessCurrency();
   const [channel, setChannel] = useState<'whatsapp' | 'email'>('whatsapp');
   const [customMessage, setCustomMessage] = useState('');
   const [copied, setCopied] = useState(false);
@@ -105,7 +108,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
     metaLines: [
       `Share Code: ${shareCode}`,
       `Destinataire: ${shipment.recipientName}`,
-      `COD: ${shipment.codAmountDzd.toLocaleString('fr-DZ')} DA`,
+      `COD: ${formatMoney(shipment.codAmountDzd, businessCurrency)}`,
       `Tracking: ${shareUrl}`,
     ],
     qrValue: verifyUrl,

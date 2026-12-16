@@ -319,7 +319,7 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-manufacturing-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Doc #', 'Product/Staff', 'Details', 'Cost DZD', 'Status', 'Date'],
+          ['Type', 'Doc #', 'Product/Staff', 'Details', `Cost (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.docNumber, i.productOrActor, i.detailText, i.amountDzd, i.status, i.dateStr])
         )
       }

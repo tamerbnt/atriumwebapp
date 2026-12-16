@@ -1,14 +1,38 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ColumnDefinition } from '../../ui/collection';
 import { useStaffFoundation } from '../../common/staff/useStaffFoundation';
 import { StandardStaffScreen } from '../../common/staff/StandardStaffScreen';
 import { StaffMember } from '../../../types/index';
 import { ManufacturingPieceRatePanel } from './ManufacturingPieceRatePanel';
 import { Factory, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import {
+  useAtriumSelector,
+  shallowEqualObjects,
+  selectCurrentBusinessConfigFromState,
+} from '../../../services/store';
 
 export const ManufacturingStaffView: React.FC = () => {
   const foundation = useStaffFoundation({ category: 'manufacturing_production' });
   const { isAr, isEn, language } = foundation;
+  const { activeManufacturingRole, businessConfig } = useAtriumSelector(
+    (s) => ({
+      activeManufacturingRole: s.activeManufacturingRole,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
+    shallowEqualObjects
+  );
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('manufacturing_production', activeManufacturingRole, businessConfig),
+    [activeManufacturingRole, businessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    businessConfig?.tradePresetId ||
+      (Array.isArray(businessConfig?.enabledModules) && businessConfig.enabledModules.length > 0)
+  );
+  const isPieceRateEnabled =
+    (categoryCaps.isModuleEnabled('piece_rate_payroll') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('piece_rate_payroll');
 
   const columns: ColumnDefinition<StaffMember>[] = [
     {
@@ -148,11 +172,13 @@ export const ManufacturingStaffView: React.FC = () => {
         categoryTitle={isAr ? 'مشغلو الورشة والإنتاج' : isEn ? 'Workshop Operators & Staff' : 'Opérateurs & Équipe Atelier'}
         newStaffButtonLabel={isAr ? 'إضافة مشغل آلة' : isEn ? 'Add Operator' : 'Nouvel Opérateur'}
       />
-      <ManufacturingPieceRatePanel
-        staffList={foundation.facilityStaff}
-        payrollRuns={foundation.staffPayrollRuns}
-        language={language}
-      />
+      {foundation.isOwnerViewer && isPieceRateEnabled && (
+        <ManufacturingPieceRatePanel
+          staffList={foundation.facilityStaff}
+          payrollRuns={foundation.staffPayrollRuns}
+          language={language}
+        />
+      )}
     </div>
   );
 };

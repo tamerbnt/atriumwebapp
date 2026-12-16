@@ -159,8 +159,8 @@ export const LogisticsClientsView: React.FC<LogisticsClientsViewProps> = ({ init
           const delivered = safeShipments.filter(
             (s) =>
               s.status === 'Delivered' &&
-              nameLower &&
-              s.merchantName?.trim().toLowerCase() === nameLower
+              ((s.crmPartyId && (s.crmPartyId === client.crmPartyId || s.crmPartyId === client.id)) ||
+                (nameLower && s.merchantName?.trim().toLowerCase() === nameLower))
           );
           const totalCod = delivered.reduce((sum, s) => sum + Number(s.codAmountDzd || 0), 0);
           if (!isReadOnlyAuditor && totalCod > 0 && (client.balanceCentimes || 0) === 0) {
@@ -177,9 +177,10 @@ export const LogisticsClientsView: React.FC<LogisticsClientsViewProps> = ({ init
         const nameLower = client.fullName.trim().toLowerCase();
         const parcelCount = safeShipments.filter(
           (s) =>
-            nameLower &&
-            (s.merchantName?.trim().toLowerCase() === nameLower ||
-              s.recipientName?.trim().toLowerCase() === nameLower)
+            (s.crmPartyId && (s.crmPartyId === client.crmPartyId || s.crmPartyId === client.id)) ||
+            (nameLower &&
+              (s.merchantName?.trim().toLowerCase() === nameLower ||
+                s.recipientName?.trim().toLowerCase() === nameLower))
         ).length;
         return {
           metricSecondary: `${parcelCount} colis · Fee ${client.meta?.cod_fee_percent ?? defaultCodFeePercent}%`,
@@ -199,9 +200,10 @@ export const LogisticsClientsView: React.FC<LogisticsClientsViewProps> = ({ init
         const nameLower = client.fullName.trim().toLowerCase();
         const linkedParcels = safeShipments.filter(
           (s) =>
-            nameLower &&
-            (s.merchantName?.trim().toLowerCase() === nameLower ||
-              s.recipientName?.trim().toLowerCase() === nameLower)
+            (s.crmPartyId && (s.crmPartyId === client.crmPartyId || s.crmPartyId === client.id)) ||
+            (nameLower &&
+              (s.merchantName?.trim().toLowerCase() === nameLower ||
+                s.recipientName?.trim().toLowerCase() === nameLower))
         );
         const codHeldDzd =
           linkedParcels

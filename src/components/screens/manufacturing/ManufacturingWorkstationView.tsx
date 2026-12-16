@@ -24,7 +24,8 @@ import {
   shallowEqualObjects,
   useAtriumActions,
 } from '../../../services/store';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { computeScrapYield } from '../../../utils/manufacturingRules';
 import {
   validateWorkstationStartPrerequisites,
@@ -108,6 +109,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
     lastSyncedAt,
     isSyncTimeout,
     currentBusinessConfig,
+    activeManufacturingRole,
   } = useAtriumSelector(
     (s) => ({
       branches: s.branches,
@@ -121,11 +123,24 @@ export const ManufacturingWorkstationView: React.FC = () => {
       lastSyncedAt: s.lastSyncedAt,
       isSyncTimeout: s.isSyncTimeout || false,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      activeManufacturingRole: s.activeManufacturingRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('manufacturing_production', activeManufacturingRole, currentBusinessConfig),
+    [activeManufacturingRole, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      (Array.isArray(currentBusinessConfig?.enabledModules) && currentBusinessConfig.enabledModules.length > 0)
+  );
+  const isAndonAlertsEnabled =
+    (categoryCaps.isModuleEnabled('andon_alerts') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('andon_alerts');
   const scrapTolerancePercent = currentBusinessConfig?.categorySettings?.scrapTolerancePercent ?? 3;
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -275,6 +290,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
   };
 
   const handleStartTimer = () => {
+    if (isReadOnlyAuditor) return;
     if (!startPrereq.pinValid) {
       showToast(
         isAr
@@ -326,6 +342,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
   };
 
   const handlePauseTimer = () => {
+    if (isReadOnlyAuditor) return;
     setIsRunning(false);
     showToast(
       isAr
@@ -338,6 +355,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
   };
 
   const handleTriggerAndon = (alertType: 'AndonStop' | 'MaterialShortage' = 'AndonStop') => {
+    if (isReadOnlyAuditor || !isAndonAlertsEnabled) return;
     const isShortage = alertType === 'MaterialShortage';
     triggerAndonAlert({
       alertType,
@@ -363,6 +381,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
   };
 
   const handleCancelAndon = () => {
+    if (isReadOnlyAuditor || !isAndonAlertsEnabled) return;
     const actor = activeOperator?.fullName || currentUser?.fullName || 'Chef Atelier';
     openAlerts.forEach((a) => {
       resolveAndonAlert(a.id, 'resolve', actor, 'Résolu depuis le terminal atelier');
@@ -378,6 +397,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
   };
 
   const handleOpenFinishModal = () => {
+    if (isReadOnlyAuditor) return;
     setIsRunning(false);
     setGoodQuantityInput('1');
     setScrapQuantityInput('0');
@@ -397,7 +417,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
   };
 
   const handleConfirmFinish = () => {
-    if (!currentOrder) return;
+    if (isReadOnlyAuditor || !currentOrder) return;
     const goodQty = parseInt(goodQuantityInput, 10) || 0;
     const scrapQty = parseInt(scrapQuantityInput, 10) || 0;
     const nowIso = new Date().toISOString();
@@ -552,29 +572,33 @@ export const ManufacturingWorkstationView: React.FC = () => {
             }))}
           />
         }
-        primaryAction={{
-          label: andonActive
-            ? isAr
-              ? 'إلغاء نداء أندون العاجل'
-              : isEn
-              ? 'Resolve Andon Alert'
-              : `Résoudre Andon (${openAlerts.length})`
-            : isAr
-            ? 'نداء الطوارئ / أندون'
-            : isEn
-            ? 'Workshop Andon Alert'
-            : "Appel Chef d'Atelier (Andon)",
-          icon: andonActive ? (
-            <BellRing size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />
-          ) : (
-            <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
-          ),
-          onClick: () => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop')),
-          dataAction: 'andon-alert',
-        }}
+        primaryAction={
+          isReadOnlyAuditor || !isAndonAlertsEnabled
+            ? undefined
+            : {
+                label: andonActive
+                  ? isAr
+                    ? 'إلغاء نداء أندون العاجل'
+                    : isEn
+                    ? 'Resolve Andon Alert'
+                    : `Résoudre Andon (${openAlerts.length})`
+                  : isAr
+                  ? 'نداء الطوارئ / أندون'
+                  : isEn
+                  ? 'Workshop Andon Alert'
+                  : "Appel Chef d'Atelier (Andon)",
+                icon: andonActive ? (
+                  <BellRing size={16} strokeWidth={2} aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />
+                ),
+                onClick: () => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop')),
+                dataAction: 'andon-alert',
+              }
+        }
       />
 
-      {andonActive && (
+      {andonActive && isAndonAlertsEnabled && (
         <div className="sq-elev-card">
           <div
             role="alert"
@@ -594,16 +618,18 @@ export const ManufacturingWorkstationView: React.FC = () => {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              onClick={handleCancelAndon}
-              className="px-4 py-2 bg-white text-red-700 t-small font-semibold hover:bg-red-50 transition-colors cursor-pointer shrink-0"
-            >
-              {isAr ? 'إغلاق النداء' : isEn ? 'Close Alert' : 'Clôturer Andon'}
-            </button>
+            {!isReadOnlyAuditor && (
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                onClick={handleCancelAndon}
+                className="px-4 py-2 bg-white text-red-700 t-small font-semibold hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+              >
+                {isAr ? 'إغلاق النداء' : isEn ? 'Close Alert' : 'Clôturer Andon'}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -821,13 +847,15 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     <span>
                       {isAr ? 'تنبيه نفاد مادة:' : 'Alerte stock matière:'} {startPrereq.shortageMaterials.join(', ')}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleTriggerAndon('MaterialShortage')}
-                      className="underline font-semibold cursor-pointer shrink-0"
-                    >
-                      {isAr ? 'إرسال تنبيه' : 'Alerter'}
-                    </button>
+                    {!isReadOnlyAuditor && isAndonAlertsEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => handleTriggerAndon('MaterialShortage')}
+                        className="underline font-semibold cursor-pointer shrink-0"
+                      >
+                        {isAr ? 'إرسال تنبيه' : 'Alerter'}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -903,8 +931,11 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     data-sq="ctl"
                     data-sq-border="none"
                     aria-pressed={epi.active}
-                    onClick={epi.toggle}
-                    className={`p-4 text-left rtl:text-right flex items-center gap-3 transition-all cursor-pointer ${
+                    disabled={isReadOnlyAuditor}
+                    onClick={isReadOnlyAuditor ? undefined : epi.toggle}
+                    className={`p-4 text-left rtl:text-right flex items-center gap-3 transition-all ${
+                      isReadOnlyAuditor ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                    } ${
                       epi.active
                         ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold ring-2 ring-emerald-500/40'
                         : 'bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)]'
@@ -963,63 +994,65 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     : 'Poste en pause / attente'}
                 </span>
               </div>
-              <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--atr-divider)]">
-                {!isRunning ? (
+              {!isReadOnlyAuditor && (
+                <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--atr-divider)]">
+                  {!isRunning ? (
+                    <div className="sq-elev-card w-full">
+                      <button
+                        type="button"
+                        data-no-liquid="true"
+                        data-sq="ctl"
+                        data-sq-border="none"
+                        onClick={handleStartTimer}
+                        className="w-full h-16 bg-[var(--pri)] hover:bg-[var(--pri-h)] active:scale-[0.98] text-[var(--on-pri)] font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
+                      >
+                        <Play size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {isAr ? 'بدء تشغيل الدورة' : isEn ? 'Start Cycle' : 'Démarrer Cycle'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="sq-elev-card w-full">
+                      <button
+                        type="button"
+                        data-no-liquid="true"
+                        data-sq="ctl"
+                        data-sq-border="none"
+                        onClick={handlePauseTimer}
+                        className="w-full h-16 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
+                      >
+                        <Pause size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>{isAr ? 'إيقاف مؤقت' : isEn ? 'Pause Cycle' : 'Mettre en Pause'}</span>
+                      </button>
+                    </div>
+                  )}
                   <div className="sq-elev-card w-full">
                     <button
                       type="button"
                       data-no-liquid="true"
                       data-sq="ctl"
                       data-sq-border="none"
-                      onClick={handleStartTimer}
-                      className="w-full h-16 bg-[var(--pri)] hover:bg-[var(--pri-h)] active:scale-[0.98] text-[var(--on-pri)] font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
+                      onClick={handleOpenFinishModal}
+                      disabled={elapsedSeconds === 0 && !isRunning}
+                      className={`w-full h-16 font-semibold t-card flex items-center justify-center gap-3 transition-all ${
+                        elapsedSeconds > 0 || isRunning
+                          ? 'bg-[var(--hero)] hover:opacity-90 text-[var(--hero-t)] active:scale-[0.98] cursor-pointer'
+                          : 'bg-[var(--chip)] text-black/45 dark:text-white/40 cursor-not-allowed'
+                      }`}
                     >
-                      <Play size={16} strokeWidth={2} aria-hidden="true" />
+                      <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                       <span>
-                        {isAr ? 'بدء تشغيل الدورة' : isEn ? 'Start Cycle' : 'Démarrer Cycle'}
+                        {isAr
+                          ? 'إنهاء وتسجيل القطع'
+                          : isEn
+                          ? 'Declare Units'
+                          : 'Déclarer Pièces'}
                       </span>
                     </button>
                   </div>
-                ) : (
-                  <div className="sq-elev-card w-full">
-                    <button
-                      type="button"
-                      data-no-liquid="true"
-                      data-sq="ctl"
-                      data-sq-border="none"
-                      onClick={handlePauseTimer}
-                      className="w-full h-16 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
-                    >
-                      <Pause size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>{isAr ? 'إيقاف مؤقت' : isEn ? 'Pause Cycle' : 'Mettre en Pause'}</span>
-                    </button>
-                  </div>
-                )}
-                <div className="sq-elev-card w-full">
-                  <button
-                    type="button"
-                    data-no-liquid="true"
-                    data-sq="ctl"
-                    data-sq-border="none"
-                    onClick={handleOpenFinishModal}
-                    disabled={elapsedSeconds === 0 && !isRunning}
-                    className={`w-full h-16 font-semibold t-card flex items-center justify-center gap-3 transition-all ${
-                      elapsedSeconds > 0 || isRunning
-                        ? 'bg-[var(--hero)] hover:opacity-90 text-[var(--hero-t)] active:scale-[0.98] cursor-pointer'
-                        : 'bg-[var(--chip)] text-black/45 dark:text-white/40 cursor-not-allowed'
-                    }`}
-                  >
-                    <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>
-                      {isAr
-                        ? 'إنهاء وتسجيل القطع'
-                        : isEn
-                        ? 'Declare Units'
-                        : 'Déclarer Pièces'}
-                    </span>
-                  </button>
                 </div>
-              </div>
+              )}
             </div>
             </div>
 
@@ -1056,17 +1089,19 @@ export const ManufacturingWorkstationView: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <AtriumButton
-                type="button"
-                variant="outline"
-                size="sm"
-                icon={<PackageX size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => handleTriggerAndon('MaterialShortage')}
-              >
-                {isAr ? 'إبلاغ عن نقص مادة أولية' : isEn ? 'Report Material Shortage' : 'Signaler Rupture Matière'}
-              </AtriumButton>
-            </div>
+            {!isReadOnlyAuditor && isAndonAlertsEnabled && (
+              <div className="flex justify-end">
+                <AtriumButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<PackageX size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => handleTriggerAndon('MaterialShortage')}
+                >
+                  {isAr ? 'إبلاغ عن نقص مادة أولية' : isEn ? 'Report Material Shortage' : 'Signaler Rupture Matière'}
+                </AtriumButton>
+              </div>
+            )}
           </div>
         </div>
       </ScreenPod>
@@ -1126,54 +1161,56 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     <div className="truncate">{openTicket.triggerReason}</div>
                   </div>
                 )}
-                <div className="flex items-center gap-2 pt-1">
-                  {openTicket ? (
-                    <AtriumButton
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
-                      className="w-full justify-center"
-                      onClick={() => {
-                        completeMaintenanceTicket({
-                          maintenanceId: openTicket.id,
-                          technicianName: activeOperator?.fullName || currentUser?.fullName || 'Technicien GMAO',
-                        });
-                        showToast(
-                          isAr ? `تم إتمام الصيانة ${openTicket.ticketNumber}` : `Maintenance ${openTicket.ticketNumber} clôturée`,
-                          'success'
-                        );
-                      }}
-                    >
-                      {isAr ? 'إتمام الصيانة' : isEn ? 'Complete PM' : 'Clôturer PM'}
-                    </AtriumButton>
-                  ) : (
-                    <AtriumButton
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      icon={<CalendarClock size={16} strokeWidth={2} aria-hidden="true" />}
-                      className="w-full justify-center"
-                      onClick={() => {
-                        const ticket = scheduleMaintenanceTicket({
-                          machine,
-                          maintenanceType: 'Preventive',
-                          triggerReason: evalRow?.isOverdue
-                            ? `Intervalle ${machine.maintenanceIntervalHours}h dépassé`
-                            : 'Visite préventive planifiée',
-                          scheduledDate: new Date().toISOString().split('T')[0],
-                          technicianName: currentUser?.fullName || 'Équipe GMAO',
-                        });
-                        showToast(
-                          isAr ? `تمت جدولة الصيانة ${ticket.ticketNumber}` : `Ticket ${ticket.ticketNumber} planifié`,
-                          'info'
-                        );
-                      }}
-                    >
-                      {isAr ? 'جدولة صيانة' : isEn ? 'Schedule PM' : 'Planifier PM'}
-                    </AtriumButton>
-                  )}
-                </div>
+                {!isReadOnlyAuditor && (
+                  <div className="flex items-center gap-2 pt-1">
+                    {openTicket ? (
+                      <AtriumButton
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
+                        className="w-full justify-center"
+                        onClick={() => {
+                          completeMaintenanceTicket({
+                            maintenanceId: openTicket.id,
+                            technicianName: activeOperator?.fullName || currentUser?.fullName || 'Technicien GMAO',
+                          });
+                          showToast(
+                            isAr ? `تم إتمام الصيانة ${openTicket.ticketNumber}` : `Maintenance ${openTicket.ticketNumber} clôturée`,
+                            'success'
+                          );
+                        }}
+                      >
+                        {isAr ? 'إتمام الصيانة' : isEn ? 'Complete PM' : 'Clôturer PM'}
+                      </AtriumButton>
+                    ) : (
+                      <AtriumButton
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        icon={<CalendarClock size={16} strokeWidth={2} aria-hidden="true" />}
+                        className="w-full justify-center"
+                        onClick={() => {
+                          const ticket = scheduleMaintenanceTicket({
+                            machine,
+                            maintenanceType: 'Preventive',
+                            triggerReason: evalRow?.isOverdue
+                              ? `Intervalle ${machine.maintenanceIntervalHours}h dépassé`
+                              : 'Visite préventive planifiée',
+                            scheduledDate: new Date().toISOString().split('T')[0],
+                            technicianName: currentUser?.fullName || 'Équipe GMAO',
+                          });
+                          showToast(
+                            isAr ? `تمت جدولة الصيانة ${ticket.ticketNumber}` : `Ticket ${ticket.ticketNumber} planifié`,
+                            'info'
+                          );
+                        }}
+                      >
+                        {isAr ? 'جدولة صيانة' : isEn ? 'Schedule PM' : 'Planifier PM'}
+                      </AtriumButton>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1181,7 +1218,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
       </ScreenPod>
 
       <KineticModalShell
-        isOpen={isFinishModalOpen}
+        isOpen={!isReadOnlyAuditor && isFinishModalOpen}
         onClose={() => setIsFinishModalOpen(false)}
         maxWidthClass="max-w-xl"
         zIndexClass="z-50"
@@ -1440,18 +1477,20 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     <InspectorKeyValue label={isAr ? 'خوذة / واقي أذن' : isEn ? 'Helmet / Ear Protection' : 'Casque / Anti-bruit'} value={epiHelmet ? '✓ OK' : 'En attente'} tone={epiHelmet ? 'ok' : 'warn'} isLast />
                   </InspectorCard>
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={
-                      andonActive
-                        ? isAr ? 'إلغاء نداء أندون' : isEn ? 'Resolve Andon Alert' : 'Résoudre Alerte Andon'
-                        : isAr ? 'إرسال نداء أندون' : isEn ? 'Trigger Andon Alert' : 'Déclencher Appel Andon'
-                    }
-                    icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone={andonActive ? 'dark' : 'accent'}
-                    onClick={() => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop'))}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && isAndonAlertsEnabled && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label={
+                        andonActive
+                          ? isAr ? 'إلغاء نداء أندون' : isEn ? 'Resolve Andon Alert' : 'Résoudre Alerte Andon'
+                          : isAr ? 'إرسال نداء أندون' : isEn ? 'Trigger Andon Alert' : 'Déclencher Appel Andon'
+                      }
+                      icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone={andonActive ? 'dark' : 'accent'}
+                      onClick={() => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop'))}
+                    />
+                  </InspectorSection>
+                )}
               </div>
             );
           }
@@ -1471,51 +1510,59 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     <InspectorKeyValue label={isAr ? 'التكلفة الإجمالية' : isEn ? 'Total Cost' : 'Coût Engagé'} value={formatMoney(ord.totalCostDzd, businessCurrency)} mono isLast />
                   </InspectorCard>
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={isAr ? 'تصريح الإنتاج والخردة' : isEn ? 'Declare Output & Scrap' : 'Déclarer Pièces & Rebuts'}
-                    icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="accent"
-                    onClick={handleOpenFinishModal}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label={isAr ? 'تصريح الإنتاج والخردة' : isEn ? 'Declare Output & Scrap' : 'Déclarer Pièces & Rebuts'}
+                      icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="accent"
+                      onClick={handleOpenFinishModal}
+                    />
+                  </InspectorSection>
+                )}
               </div>
             );
           }
           return (
             <div className="space-y-4">
-              <InspectorSection index={0} title={isAr ? 'التحكم السريع بالمحطة' : isEn ? 'Quick Workstation Actions' : 'Pilotage Rapide Poste'}>
-                <InspectorQuickActions
-                  actions={[
-                    isRunning
-                      ? {
-                          id: 'pause',
-                          label: isAr ? 'إيقاف مؤقت' : isEn ? 'Pause' : 'Pause',
-                          icon: <Pause size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: handlePauseTimer,
-                        }
-                      : {
-                          id: 'start',
-                          label: isAr ? 'تشغيل' : isEn ? 'Start' : 'Démarrer',
-                          icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                          primary: true,
-                          onClick: handleStartTimer,
-                        },
-                    {
-                      id: 'declare',
-                      label: isAr ? 'تسجيل' : isEn ? 'Declare' : 'Déclarer',
-                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: handleOpenFinishModal,
-                    },
-                    {
-                      id: 'andon',
-                      label: andonActive ? 'Clôturer' : 'Andon',
-                      icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop')),
-                    },
-                  ]}
-                />
-              </InspectorSection>
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={0} title={isAr ? 'التحكم السريع بالمحطة' : isEn ? 'Quick Workstation Actions' : 'Pilotage Rapide Poste'}>
+                  <InspectorQuickActions
+                    actions={[
+                      isRunning
+                        ? {
+                            id: 'pause',
+                            label: isAr ? 'إيقاف مؤقت' : isEn ? 'Pause' : 'Pause',
+                            icon: <Pause size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: handlePauseTimer,
+                          }
+                        : {
+                            id: 'start',
+                            label: isAr ? 'تشغيل' : isEn ? 'Start' : 'Démarrer',
+                            icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: handleStartTimer,
+                          },
+                      {
+                        id: 'declare',
+                        label: isAr ? 'تسجيل' : isEn ? 'Declare' : 'Déclarer',
+                        icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: handleOpenFinishModal,
+                      },
+                      ...(isAndonAlertsEnabled
+                        ? [
+                            {
+                              id: 'andon',
+                              label: andonActive ? 'Clôturer' : 'Andon',
+                              icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
+                              onClick: () => (andonActive ? handleCancelAndon() : handleTriggerAndon('AndonStop')),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                </InspectorSection>
+              )}
               <InspectorSection index={1} title={isAr ? 'مواصفات أمر التصنيع' : isEn ? 'MO Specifications' : 'Spécifications OF'}>
                 <InspectorCard>
                   <InspectorKeyValue label="N° OF" value={ord.orderNumber} mono />

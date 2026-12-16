@@ -1987,6 +1987,20 @@ const CONTRACTOR_ROLES: RoleDefinition[] = [
     label: { en: 'Site Logistics & Equipment', fr: 'Magasinier Matériel Chantier', ar: 'أمين مخزن وعتاد الورشة' },
     description: { en: 'Materials dispatch, heavy equipment & inter-site transfers', fr: 'Sorties matériaux, parc engins et transferts entre chantiers', ar: 'إدارة مواد البناء والمعدات بين الورشات' },
   },
+  {
+    key: 'auditeur_btp',
+    category: 'construction_contractor',
+    tier: 'large',
+    rank: 2,
+    isReadOnlyAuditor: true,
+    biReportsDefault: true,
+    settingsScope: 'none',
+    switcherRole: 'auditeur_btp',
+    staffRoleValue: 'auditeur_btp',
+    allowedScreens: ['home', 'dashboard', 'clients', 'members', 'shop', 'scheduler', 'history', 'bi_reports', 'preferences'],
+    label: { en: 'BTP Technical & Financial Auditor', fr: 'Auditeur Technique & Financier BTP', ar: 'مدقق فني ومالي للمقاولات' },
+    description: { en: 'Read-only audit of sites, DQE/BOQ, DGP situations & BI reports', fr: 'Audit lecture seule des chantiers, DQE/BOQ, situations DGP et BI', ar: 'مراجعة للقراءة فقط للورشات والمقايسات والوضعيات المالية' },
+  },
 ];
 
 const AGRI_ROLES: RoleDefinition[] = [

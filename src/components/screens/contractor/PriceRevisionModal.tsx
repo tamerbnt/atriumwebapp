@@ -7,6 +7,7 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { ContractorProject } from '../../../types';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface PriceRevisionModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ interface PriceRevisionModalProps {
 
 export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, onClose, project: rawProject }) => {
 	const language = useAtriumSelector((s) => s.language);
+	const businessCurrency = useBusinessCurrency();
 	const isAr = language === "ar";
 	const project = useRetainedModalValue(isOpen ? rawProject ?? null : null);
 	const [baseLaborS0, setBaseLaborS0] = React.useState("120.0");
@@ -102,13 +104,13 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.12]">
 <div>
 <span className="t-cap text-white/75 block">Montant Initial HT</span>
-<span className="t-card font-semibold tabular-nums">{formatMoney(parseFloat(contractBaseAmount) || 0)}</span>
+<span className="t-card font-semibold tabular-nums">{formatMoney(parseFloat(contractBaseAmount) || 0, businessCurrency)}</span>
 </div>
 <div>
 <span className="t-cap text-white/75 block">Plus-value Révision</span>
 <span className="t-card font-semibold tabular-nums text-emerald-400">
 +
-{formatMoney(calculation.revisionAllowanceDzd)}
+{formatMoney(calculation.revisionAllowanceDzd, businessCurrency)}
 </span>
 <span className="t-cap text-emerald-500 block">
 (+
@@ -118,7 +120,7 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 </div>
 <div>
 <span className="t-cap text-white/75 block">Nouveau Montant Révisé HT</span>
-<span className="t-card font-semibold tabular-nums text-[#FB923C]">{formatMoney(calculation.revisedTotalDzd)}</span>
+<span className="t-card font-semibold tabular-nums text-[#FB923C]">{formatMoney(calculation.revisedTotalDzd, businessCurrency)}</span>
 </div>
 </div>
 </div>
@@ -169,7 +171,7 @@ M/M0: {calculation.materialRatio} (+{Math.round((calculation.materialRatio - 1) 
 <LabelInput field="coeffB" width="100%" height={40} corner={12} label="Part M.O. (b)" type="number" value={coeffB} onChange={setCoeffB} />
 <LabelInput field="coeffC" width="100%" height={40} corner={12} label="Part Matériaux (c)" type="number" value={coeffC} onChange={setCoeffC} />
 </div>
-<LabelInput field="contractBaseAmount" width="100%" height={40} corner={12} label="Montant Initial des Travaux HT (DZD)" type="number" value={contractBaseAmount} onChange={setContractBaseAmount} />
+<LabelInput field="contractBaseAmount" width="100%" height={40} corner={12} label={`Montant Initial des Travaux HT (${businessCurrency})`} type="number" value={contractBaseAmount} onChange={setContractBaseAmount} />
 </div>
 </div>
 <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] print:hidden">

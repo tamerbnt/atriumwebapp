@@ -30,9 +30,9 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
-import { runUndoBatch } from '../../../services/undoEngine';
+import { runUndoBatch, pickLocalizedText } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { centimesToDzd } from '../../../utils/money';
 import { calculateCmupWeightedAverage } from '../../../utils/manufacturingRules';
@@ -111,6 +111,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const taxContext = useTaxRegimeContext();
   const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 19);
@@ -127,6 +128,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     finishedGoods,
     addMaterial,
     updateMaterial,
+    deleteMaterial,
     addVoucher,
     releaseFinishedGoodsLot,
   } = useManufacturingData();
@@ -393,6 +395,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
   }, [filteredVouchers, sortBy, sortDir, branchesById, currentBranch, language]);
 
   const handleOpenAdd = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     setMaterialToEdit(null);
     setSku(`RAW-ALG-${Math.floor(100 + Math.random() * 900)}`);
     setName('');
@@ -403,9 +406,10 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     setUnitCostDzd('');
     setWarehouseLocation('');
     setIsMaterialModalOpen(true);
-  }, []);
+  }, [isReadOnlyAuditor]);
 
   const handleOpenEdit = useCallback((m: RawMaterialStockItem) => {
+    if (isReadOnlyAuditor) return;
     setMaterialToEdit(m);
     setSku(m.sku);
     setName(m.name);
@@ -416,10 +420,55 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     setUnitCostDzd(String(m.unitCostPmpDzd));
     setWarehouseLocation(m.warehouseLocation || '');
     setIsMaterialModalOpen(true);
-  }, []);
+  }, [isReadOnlyAuditor]);
+
+  const handleDeleteMaterial = useCallback(
+    (m: RawMaterialStockItem) => {
+      if (isReadOnlyAuditor) return;
+      deleteMaterial(m.id);
+      if (selectedMaterial?.id === m.id) setSelectedMaterial(null);
+      setSelectedIds((prev) => {
+        if (!prev.has(m.id)) return prev;
+        const next = new Set(prev);
+        next.delete(m.id);
+        return next;
+      });
+    },
+    [isReadOnlyAuditor, deleteMaterial, selectedMaterial]
+  );
+
+  const handleBulkDeleteMaterials = useCallback(
+    (ids: Set<string>) => {
+      if (isReadOnlyAuditor || ids.size === 0) return;
+      const count = ids.size;
+      runUndoBatch(
+        {
+          vertical: 'manufacturing_production',
+          affectedCount: count,
+          summary: pickLocalizedText(language, {
+            fr: `${count} matières premières supprimées`,
+            en: `${count} raw materials deleted`,
+            ar: `تم حذف ${count} مواد أولية`,
+          }),
+          toastTitle: pickLocalizedText(language, {
+            fr: 'Matières Premières',
+            en: 'Raw Materials',
+            ar: 'المواد الأولية',
+          }),
+        },
+        () => {
+          ids.forEach((id) => deleteMaterial(id));
+        }
+      );
+      if (selectedMaterial && ids.has(selectedMaterial.id)) setSelectedMaterial(null);
+      setSelectedIds(new Set());
+    },
+    [isReadOnlyAuditor, deleteMaterial, selectedMaterial, language]
+  );
 
   const handleSaveMaterial = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const trimmedName = name.trim();
     const trimmedSku = sku.trim();
     const stockNum = stock.trim() === '' ? 0 : parseFloat(stock);
@@ -491,6 +540,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
   const handleCreateVoucher = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const mat = materials.find((m) => m.id === voucherMaterialId) || materials[0];
     if (!mat) return;
     const qty = parseFloat(voucherQty);
@@ -586,6 +636,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
   const handleRestockFromSuggestion = useCallback(
     (s: MfgPurchaseSuggestion) => {
+      if (isReadOnlyAuditor) return;
       const mat = materials.find((m) => m.id === s.materialId);
       if (!mat) return;
       const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
@@ -654,11 +705,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       );
       setPrintableVoucher(newVoucher);
     },
-    [materials, currentBranch, account?.id, currentBusiness?.id, currentUser?.id, currentUser?.fullName, language, isAr, isEn, updateMaterial, addVoucher]
+    [isReadOnlyAuditor, materials, currentBranch, account?.id, currentBusiness?.id, currentUser?.id, currentUser?.fullName, language, isAr, isEn, updateMaterial, addVoucher]
   );
 
   const handleOpenFgInvoice = useCallback(
     (lot: MfgFinishedGoodsLot, docType: 'bl' | 'facture') => {
+      if (isReadOnlyAuditor) return;
       const unitPriceHt = Math.max(100, Math.round(centimesToDzd(lot.unitCmupCentimes) * 1.25));
       const remainingQty = Math.max(1, lot.qtyProduced - lot.qtyDelivered);
       const linkedOrder = orders.find((o) => o.id === lot.orderId);
@@ -685,7 +737,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         },
       });
     },
-    [orders, configuredTvaRate]
+    [isReadOnlyAuditor, orders, configuredTvaRate]
   );
 
   const handleTogglePin = useCallback((m: RawMaterialStockItem) => {
@@ -710,7 +762,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
   const handleExportCSV = useCallback(() => {
     if (activeSubTab === 'inventory') {
-      const headers = ['SKU', 'Matière', 'Catégorie', 'Branche', 'Dispo', 'Total', 'Unité', 'PMP (DZD)', 'Valeur (DZD)', 'Emplacement', 'Verification Link'];
+      const headers = ['SKU', 'Matière', 'Catégorie', 'Branche', 'Dispo', 'Total', 'Unité', `PMP (${businessCurrency})`, `Valeur (${businessCurrency})`, 'Emplacement', 'Verification Link'];
       const rows = sortedMaterials.map((m) => {
         const b = resolveRecordBranch(m, branchesById, currentBranch, language);
         return [
@@ -729,7 +781,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       });
       downloadCsvSafe(`manufacturing_materials_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     } else {
-      const headers = ['N° Bon', 'Type', 'Branche', 'Matière', 'Quantité', 'Bénéficiaire', 'Date', 'Valeur (DZD)', 'Verification Link'];
+      const headers = ['N° Bon', 'Type', 'Branche', 'Matière', 'Quantité', 'Bénéficiaire', 'Date', `Valeur (${businessCurrency})`, 'Verification Link'];
       const rows = sortedVouchers.map((v) => {
         const b = resolveRecordBranch(v, branchesById, currentBranch, language);
         return [
@@ -747,7 +799,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       downloadCsvSafe(`manufacturing_vouchers_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     }
     showToast(isAr ? 'تم تصدير البيانات بنجاح' : 'Export CSV terminé', 'info');
-  }, [activeSubTab, sortedMaterials, sortedVouchers, branchesById, currentBranch, language, isAr]);
+  }, [activeSubTab, sortedMaterials, sortedVouchers, branchesById, currentBranch, language, businessCurrency, isAr]);
 
   const activeFiltersCount = useMemo(() => {
     let c = 0;
@@ -1083,16 +1135,22 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         icon={<Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواد' : isEn ? 'Materials' : 'Matières'}
         secondaryActions={
-          <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsVoucherModalOpen(true)}>
-            <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>
-          </AtriumButton>
+          !isReadOnlyAuditor ? (
+            <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsVoucherModalOpen(true)}>
+              <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>
+            </AtriumButton>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'مادة أولية جديدة' : 'Nouvelle Matière',
-          onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'mfg-material',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'مادة أولية جديدة' : 'Nouvelle Matière',
+                onClick: handleOpenAdd,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'mfg-material',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -1239,8 +1297,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               setSortBy(key);
               setSortDir(dir);
             }}
-            selectedIds={selectedIds}
-            onSelectionChange={setSelectedIds}
+            selectedIds={isReadOnlyAuditor ? undefined : selectedIds}
+            onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedIds}
+            onBulkDelete={isReadOnlyAuditor ? undefined : handleBulkDeleteMaterials}
             bulkCustomActions={[
               {
                 id: 'bulk-mat-labels',
@@ -1257,7 +1316,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             openItemId={activeMaterial?.id}
             onItemClick={handleSelectMaterial}
             onViewDetails={handleSelectMaterial}
-            onEdit={handleOpenEdit}
+            onEdit={isReadOnlyAuditor ? undefined : handleOpenEdit}
+            onDelete={isReadOnlyAuditor ? undefined : handleDeleteMaterial}
             getRowMeta={(m): Partial<KineticRowData> => {
               const bInfo = resolveRecordBranch(m, branchesById, currentBranch, language);
               const isLow = m.currentStock <= m.reorderThreshold;
@@ -1304,25 +1364,29 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   handleSelectMaterial(m, e.currentTarget);
                 },
               },
-              {
-                id: 'edit',
-                label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  handleOpenEdit(m);
-                },
-              },
-              {
-                id: 'bsm',
-                label: 'Bon BSM',
-                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  setVoucherMaterialId(m.id);
-                  setIsVoucherModalOpen(true);
-                },
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'edit',
+                      label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: (e: React.MouseEvent) => {
+                        e.stopPropagation();
+                        handleOpenEdit(m);
+                      },
+                    },
+                    {
+                      id: 'bsm',
+                      label: 'Bon BSM',
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: (e: React.MouseEvent) => {
+                        e.stopPropagation();
+                        setVoucherMaterialId(m.id);
+                        setIsVoucherModalOpen(true);
+                      },
+                    },
+                  ]
+                : []),
             ]}
             getDetailActions={(m): KineticDetailAction[] => [
               {
@@ -1331,21 +1395,25 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleSelectMaterial(m),
               },
-              {
-                id: 'bsm',
-                label: 'Bon BSM',
-                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setVoucherMaterialId(m.id);
-                  setIsVoucherModalOpen(true);
-                },
-              },
-              {
-                id: 'edit',
-                label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleOpenEdit(m),
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'bsm',
+                      label: 'Bon BSM',
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setVoucherMaterialId(m.id);
+                        setIsVoucherModalOpen(true);
+                      },
+                    },
+                    {
+                      id: 'edit',
+                      label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleOpenEdit(m),
+                    },
+                  ]
+                : []),
               {
                 id: 'label',
                 label: isAr ? 'ملصق' : 'Étiquette',
@@ -1361,16 +1429,20 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 variant: 'outline',
                 onClick: () => setLabelTargets([materialToLabelTarget(m)]),
               },
-              {
-                id: 'bsm',
-                label: 'Bon BSM',
-                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                variant: 'primary',
-                onClick: () => {
-                  setVoucherMaterialId(m.id);
-                  setIsVoucherModalOpen(true);
-                },
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'bsm',
+                      label: 'Bon BSM',
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                      variant: 'primary' as const,
+                      onClick: () => {
+                        setVoucherMaterialId(m.id);
+                        setIsVoucherModalOpen(true);
+                      },
+                    },
+                  ]
+                : []),
             ]}
             renderCard={(m) => (
               <div className="flex flex-col items-center justify-center w-full">
@@ -1389,8 +1461,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             )}
             emptyTitle={isAr ? 'لا توجد مواد مطابقة' : 'Aucune matière trouvée'}
             emptyDescription={isAr ? 'أضف أول مادة أولية للمخزن' : 'Enregistrez votre première matière première'}
-            primaryActionLabel={isAr ? 'مادة جديدة' : 'Nouvelle Matière'}
-            onAddFirstItem={handleOpenAdd}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : (isAr ? 'مادة جديدة' : 'Nouvelle Matière')}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenAdd}
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasAnyFilters}
           />
@@ -1512,8 +1584,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             )}
             emptyTitle={isAr ? 'لا توجد سندات مطابقة' : 'Aucun bon trouvé'}
             emptyDescription={isAr ? 'أصدر أول سند حركة مخزون' : 'Émettez un premier bon BSM, BR ou BT'}
-            primaryActionLabel={isAr ? 'إصدار سند جديد' : 'Nouveau Bon'}
-            onAddFirstItem={() => setIsVoucherModalOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : (isAr ? 'إصدار سند جديد' : 'Nouveau Bon')}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsVoucherModalOpen(true)}
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasAnyFilters}
           />
@@ -1592,7 +1664,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                             >
                               {isAr ? 'ملصق' : 'Étiquette'}
                             </AtriumButton>
-                            {lot.releaseStatus === 'Quarantine' ? (
+                            {!isReadOnlyAuditor && lot.releaseStatus === 'Quarantine' ? (
                               <AtriumButton
                                 type="button"
                                 size="sm"
@@ -1608,7 +1680,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                               >
                                 {isAr ? 'تحرير CQ' : isEn ? 'Release QC' : 'Libérer CQ'}
                               </AtriumButton>
-                            ) : isPhase2_5Enabled() ? (
+                            ) : !isReadOnlyAuditor && isPhase2_5Enabled() ? (
                               <>
                                 <AtriumButton
                                   type="button"
@@ -1714,15 +1786,17 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                           {formatMoney(centimesToDzd(s.estimatedOrderTotalCentimes), businessCurrency)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <AtriumButton
-                            type="button"
-                            size="sm"
-                            variant="primary"
-                            icon={<ShoppingCart size={16} strokeWidth={2} aria-hidden="true" />}
-                            onClick={() => handleRestockFromSuggestion(s)}
-                          >
-                            {isAr ? 'استلام BR' : isEn ? 'Restock BR' : 'Réappro BR'}
-                          </AtriumButton>
+                          {!isReadOnlyAuditor && (
+                            <AtriumButton
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              icon={<ShoppingCart size={16} strokeWidth={2} aria-hidden="true" />}
+                              onClick={() => handleRestockFromSuggestion(s)}
+                            >
+                              {isAr ? 'استلام BR' : isEn ? 'Restock BR' : 'Réappro BR'}
+                            </AtriumButton>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1901,28 +1975,33 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           activeTab={activeDrawerTab}
           onTabChange={setActiveDrawerTab}
           onSelectItem={(m) => handleSelectMaterial(m)}
+          onDelete={isReadOnlyAuditor ? undefined : handleDeleteMaterial}
           onClose={() => setSelectedMaterial(null)}
           renderBody={(mat, tab) => (
             <div className="space-y-4 t-cap">
               <div className="flex items-center gap-2 flex-wrap">
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => {
-                    setVoucherMaterialId(mat.id);
-                    setIsVoucherModalOpen(true);
-                  }}
-                >
-                  {isAr ? 'إصدار سند BSM' : 'Émettre Bon BSM'}
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => {
+                      setVoucherMaterialId(mat.id);
+                      setIsVoucherModalOpen(true);
+                    }}
+                  >
+                    {isAr ? 'إصدار سند BSM' : 'Émettre Bon BSM'}
+                  </AtriumButton>
+                )}
                 <AtriumButton type="button" variant="outline" size="sm" icon={<Tag size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setLabelTargets([materialToLabelTarget(mat)])}>
                   {isAr ? 'طباعة ملصق' : 'Étiquette 50×30'}
                 </AtriumButton>
-                <AtriumButton type="button" variant="outline" size="sm" onClick={() => handleOpenEdit(mat)}>
-                  {isAr ? 'تعديل البطاقة' : 'Modifier Fiche'}
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton type="button" variant="outline" size="sm" onClick={() => handleOpenEdit(mat)}>
+                    {isAr ? 'تعديل البطاقة' : 'Modifier Fiche'}
+                  </AtriumButton>
+                )}
               </div>
 
               {tab === 'fiche' && (
@@ -2049,7 +2128,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       )}
 
       <KineticModalShell
-        isOpen={isMaterialModalOpen}
+        isOpen={!isReadOnlyAuditor && isMaterialModalOpen}
         onClose={() => setIsMaterialModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
@@ -2161,7 +2240,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   field="matUnitCost"
-                  label={isAr ? 'سعر الوحدة PMP (دج) *' : 'Coût Unitaire PMP (DZD) *'}
+                  label={isAr ? `سعر الوحدة PMP (${businessCurrency}) *` : `Coût Unitaire PMP (${businessCurrency}) *`}
                   type="number"
                   placeholder="15000"
                   value={unitCostDzd}
@@ -2197,7 +2276,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       </KineticModalShell>
 
       <KineticModalShell
-        isOpen={isVoucherModalOpen}
+        isOpen={!isReadOnlyAuditor && isVoucherModalOpen}
         onClose={() => setIsVoucherModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
@@ -2310,7 +2389,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 {voucherType === 'BonDeReception' && (
                   <LabelInput
                     field="voucherIncomingUnitCost"
-                    label={isAr ? 'سعر الشراء الجديد (دج)' : 'Prix Réception Unitaire (DZD)'}
+                    label={isAr ? `سعر الشراء الجديد (${businessCurrency})` : `Prix Réception Unitaire (${businessCurrency})`}
                     type="number"
                     step="any"
                     placeholder={String(materials.find((m) => m.id === voucherMaterialId)?.unitCostPmpDzd || 0)}
@@ -2468,7 +2547,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                     <th className="p-2 text-start">Désignation Matière</th>
                     <th className="p-2 text-center w-24">Quantité</th>
                     <th className="p-2 text-end w-28">Prix PMP</th>
-                    <th className="p-2 text-end w-28">Total DZD</th>
+                    <th className="p-2 text-end w-28">Total {businessCurrency}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.10]">
@@ -2508,7 +2587,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
       {isPhase2_5Enabled() && (
         <UnifiedInvoiceComposerModal
-          isOpen={Boolean(fgDeliveryPrefill)}
+          isOpen={!isReadOnlyAuditor && Boolean(fgDeliveryPrefill)}
           onClose={() => setFgDeliveryPrefill(null)}
           prefill={fgDeliveryPrefill?.prefill || null}
           onSaved={() => {

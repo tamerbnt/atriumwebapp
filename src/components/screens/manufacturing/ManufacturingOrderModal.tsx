@@ -21,6 +21,7 @@ import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
 import { useManufacturingData } from './manufacturingData';
 import { KineticModalShell } from '../../ui/kinetic';
 import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface ManufacturingOrderModalProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const businessCurrency = useBusinessCurrency();
   const overheadPercent = currentBusinessConfig?.categorySettings?.overheadPercent ?? 12;
   const batchCodePrefix = (currentBusinessConfig?.categorySettings?.batchCodePrefix || 'LOT-').replace(/-+$/, '') || 'LOT';
   const { allocateDocumentNumber } = useAtriumActions();
@@ -356,7 +358,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
                     {formatDisclosureSummary(
                       [
                         clientName.trim(),
-                        unitPieceRateDzd ? `${unitPieceRateDzd} DZD/u` : '',
+                        unitPieceRateDzd ? `${unitPieceRateDzd} ${businessCurrency}/u` : '',
                         notes.trim(),
                       ],
                       isAr ? 'غير محدد' : 'Optionnel'
@@ -381,7 +383,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
                 />
                 <LabelInput
                   field="ofPieceRateDzd"
-                  label={isAr ? 'أجر القطعة (دج/وحدة)' : 'Tarif Pièce (DZD/u)'}
+                  label={isAr ? `أجر القطعة (${businessCurrency}/وحدة)` : `Tarif Pièce (${businessCurrency}/u)`}
                   type="number"
                   step="any"
                   value={unitPieceRateDzd}

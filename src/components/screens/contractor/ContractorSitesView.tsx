@@ -28,7 +28,7 @@ import {
 } from '../../../services/store';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
-import { useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { useCanAccessScreen, useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
@@ -118,11 +118,17 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
     () => resolveCategoryCapabilities('construction_contractor', currentUser?.role, currentBusinessConfig),
     [currentUser?.role, currentBusinessConfig]
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber, ensurePartyForEntity } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const canAccessFinance = useCanAccessScreen('finance');
   const canViewDgpTab =
     canAccessFinance &&
     !['chef_chantier', 'hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
+  const hasFullBoqTenders = capabilities.isModuleEnabled('full_boq_tenders');
+  const canEditSites =
+    !isReadOnlyAuditor &&
+    !['hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
   const taxContext = useTaxRegimeContext();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -159,20 +165,26 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
   } = useContractorData();
 
   const [siteWorkspaceTab, setSiteWorkspaceTab] = useState<'sites' | 'tenders' | 'guarantees' | 'quick_trades' | 'dgp'>(
-    initialTab === 'dgp' && !canViewDgpTab ? 'sites' : initialTab || 'sites'
+    initialTab === 'dgp' && !canViewDgpTab
+      ? 'sites'
+      : initialTab === 'tenders' && !hasFullBoqTenders
+      ? 'sites'
+      : initialTab || 'sites'
   );
   useEffect(() => {
     if (initialTab === 'dgp') {
       setSiteWorkspaceTab(canViewDgpTab ? 'dgp' : 'sites');
+    } else if (initialTab === 'tenders') {
+      setSiteWorkspaceTab(hasFullBoqTenders ? 'tenders' : 'sites');
     } else if (initialTab) {
       setSiteWorkspaceTab(initialTab);
     }
-  }, [initialTab, canViewDgpTab]);
+  }, [initialTab, canViewDgpTab, hasFullBoqTenders]);
   useEffect(() => {
-    if (!canViewDgpTab && siteWorkspaceTab === 'dgp') {
+    if ((!canViewDgpTab && siteWorkspaceTab === 'dgp') || (!hasFullBoqTenders && siteWorkspaceTab === 'tenders')) {
       setSiteWorkspaceTab('sites');
     }
-  }, [canViewDgpTab, siteWorkspaceTab]);
+  }, [canViewDgpTab, hasFullBoqTenders, siteWorkspaceTab]);
   const siteTabTransition = useTabTransition(siteWorkspaceTab, { kind: 'bead' });
   const displaySiteTab = siteTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
@@ -360,25 +372,29 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
   );
 
   const handleOpenAdd = useCallback(() => {
+    if (!canEditSites) return;
     setProjectToEdit(null);
     setIsProjectModalOpen(true);
-  }, []);
+  }, [canEditSites]);
 
   const handleEdit = useCallback((p: ContractorProject) => {
+    if (!canEditSites) return;
     setProjectToEdit(p);
     setIsProjectModalOpen(true);
-  }, []);
+  }, [canEditSites]);
 
   const handleDelete = useCallback(
     (p: ContractorProject) => {
+      if (!canEditSites) return;
       deleteProject(p.id);
       if (selectedProject?.id === p.id) setSelectedProject(null);
     },
-    [deleteProject, selectedProject]
+    [canEditSites, deleteProject, selectedProject]
   );
 
   const handleQuickProgress = useCallback(
     (p: ContractorProject) => {
+      if (!canEditSites) return;
       const nextProgress = Math.min(100, (p.progressPercent || 0) + 5);
       const updated: ContractorProject = {
         ...p,
@@ -388,11 +404,12 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       updateProject(updated);
       if (selectedProject?.id === p.id) setSelectedProject(updated);
     },
-    [updateProject, selectedProject]
+    [canEditSites, updateProject, selectedProject]
   );
 
   const handleCreateDailyLogQuick = useCallback(
     (p: ContractorProject) => {
+      if (!canEditSites) return;
       const activeAccountId = (p.accountId || currentBranch?.accountId || account?.id || '').trim();
       const activeBranchId = (p.branchId || currentBranch?.id || '').trim();
       if (!activeAccountId || !activeBranchId) {
@@ -428,7 +445,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       addDailyLog(newLog);
       if (selectedProject?.id === p.id) setActiveTab('logs');
     },
-    [account?.id, addDailyLog, currentBranch, language, selectedProject]
+    [canEditSites, account?.id, addDailyLog, currentBranch, language, selectedProject]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -438,7 +455,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       'Client',
       'Agence / Direction',
       'Localisation',
-      'Montant DZD',
+      `Montant ${businessCurrency}`,
       'Retenue de Garantie',
       'Avancement %',
       'Statut',
@@ -467,18 +484,18 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       rows
     );
     showToast(isAr ? 'تم تصدير ملف الورشات CSV' : 'Export CSV des chantiers généré', 'info');
-  }, [sortedProjects, branchesById, currentBranch, language, isAr]);
+  }, [sortedProjects, branchesById, currentBranch, language, isAr, businessCurrency]);
 
   const handleSaveNotes = useCallback(
     (next: string) => {
-      if (!activeProject) return;
+      if (!canEditSites || !activeProject) return;
       setInspectorNotes(next);
       const updated: ContractorProject = { ...activeProject, siteNotes: next };
       updateProject(updated);
       setSelectedProject(updated);
       showToast(isAr ? 'تم حفظ توجيهات الورشة' : 'Consignes de chantier enregistrées', 'success');
     },
-    [activeProject, isAr, updateProject]
+    [canEditSites, activeProject, isAr, updateProject]
   );
 
   const guaranteeExposure = useMemo(
@@ -489,6 +506,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
   const handleCreateTender = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
+      if (!canEditSites) return;
       const dry = parseFloat(newTenderDryCost);
       const marginPct = parseFloat(newTenderMarginPct) || 15;
       if (!newTenderTitle.trim() || !newTenderClient.trim() || !Number.isFinite(dry) || dry <= 0) {
@@ -506,13 +524,14 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         return;
       }
       const actorStaffId = requireActorStaffId(currentUser.id);
+      const todayIso = new Date().toISOString().slice(0, 10);
       addTender({
         id: `ao_${Date.now()}`,
         accountId: currentBranch?.accountId || account?.id || '',
         businessId: currentBranch?.businessId || 'biz_contractor',
         branchId: currentBranch?.id || 'branch_contractor_main',
         staffId: actorStaffId,
-        tenderNumber: `AO-${new Date().getFullYear()}-${String(tenders.length + 1).padStart(3, '0')}`,
+        tenderNumber: allocateDocumentNumber('btp_tender', todayIso, 'AO').formattedNumber,
         clientAuthority: newTenderClient.trim(),
         title: newTenderTitle.trim(),
         wilayaCode: '16',
@@ -530,12 +549,13 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       setNewTenderDryCost('');
       showToast(isAr ? 'تم تسجيل دراسة السعر والمناقصة' : 'Appel d’offres et étude de prix enregistrés', 'success');
     },
-    [newTenderDryCost, newTenderMarginPct, newTenderTitle, newTenderClient, isAr, addTender, currentBranch, account?.id, currentUser?.id, tenders.length]
+    [canEditSites, newTenderDryCost, newTenderMarginPct, newTenderTitle, newTenderClient, isAr, addTender, currentBranch, account?.id, currentUser?.id, allocateDocumentNumber]
   );
 
   const handleCreateQuickQuote = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
+      if (!canEditSites) return;
       const parts = parseFloat(newQuoteParts) || 0;
       const hours = parseFloat(newQuoteHours) || 1;
       if (!newQuoteClient.trim() || parts < 0 || hours <= 0) {
@@ -553,14 +573,30 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         return;
       }
       const actorStaffId = requireActorStaffId(currentUser.id);
+      const quoteId = `qq_${Date.now()}`;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      let resolvedCrmPartyId: string | undefined;
+      try {
+        const party = ensurePartyForEntity?.({
+          entityType: 'contractor_client',
+          entityId: quoteId,
+          displayName: newQuoteClient.trim(),
+          sourceVertical: 'construction_contractor',
+          partyKind: 'company',
+        });
+        resolvedCrmPartyId = party?.party?.id;
+      } catch {
+        // Non-blocking fallback
+      }
       addQuickQuote({
-        id: `qq_${Date.now()}`,
+        id: quoteId,
         accountId: currentBranch?.accountId || account?.id || '',
         businessId: currentBranch?.businessId || 'biz_contractor',
         branchId: currentBranch?.id || 'branch_contractor_main',
         staffId: actorStaffId,
         projectId: activeProject?.id || projects[0]?.id,
-        quoteNumber: `DEV-${String(quickQuotes.length + 1).padStart(3, '0')}`,
+        crmPartyId: resolvedCrmPartyId,
+        quoteNumber: allocateDocumentNumber('btp_quick_quote', todayIso, 'DEV').formattedNumber,
         tradeDomain: newQuoteDomain,
         clientName: newQuoteClient.trim(),
         siteAddress: activeProject?.siteLocation || currentBranch?.address || '',
@@ -572,19 +608,20 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         tvaPercent: taxContext.defaultTvaRate,
         totalTtcDzd: calc.totalTtcDzd,
         status: 'Quote',
-        scheduledDate: new Date().toISOString().slice(0, 10),
+        scheduledDate: todayIso,
         createdAt: new Date().toISOString(),
       });
       setNewQuoteClient('');
       setNewQuoteParts('');
       showToast(isAr ? 'تم إنشاء عرض السعر السريع' : 'Devis intervention rapide créé', 'success');
     },
-    [newQuoteParts, newQuoteHours, newQuoteClient, newQuoteDomain, isAr, addQuickQuote, currentBranch, account?.id, currentUser?.id, activeProject, projects, quickQuotes.length, taxContext.defaultTvaRate]
+    [canEditSites, newQuoteParts, newQuoteHours, newQuoteClient, newQuoteDomain, isAr, addQuickQuote, currentBranch, account?.id, currentUser?.id, activeProject, projects, allocateDocumentNumber, ensurePartyForEntity, taxContext.defaultTvaRate]
   );
 
   const handleCreateAvenant = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
+      if (!canEditSites) return;
       const delta = parseFloat(newAvenantAmount);
       const targetProj = activeProject || projects[0];
       if (!targetProj || !newAvenantTitle.trim() || !Number.isFinite(delta) || delta === 0) {
@@ -596,6 +633,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         return;
       }
       const actorStaffId = requireActorStaffId(currentUser.id);
+      const todayIso = new Date().toISOString().slice(0, 10);
       addAvenant({
         id: `avn_${Date.now()}`,
         accountId: targetProj.accountId || currentBranch?.accountId || account?.id || '',
@@ -603,7 +641,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         branchId: targetProj.branchId || currentBranch?.id || 'branch_contractor_main',
         staffId: actorStaffId,
         projectId: targetProj.id,
-        avenantNumber: `AVN-${String(avenants.length + 1).padStart(2, '0')}`,
+        avenantNumber: allocateDocumentNumber('btp_avenant', todayIso, 'AVN').formattedNumber,
         title: newAvenantTitle.trim(),
         reason: 'AdditionalWork',
         amountDeltaDzd: delta,
@@ -615,12 +653,13 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       setNewAvenantAmount('');
       showToast(isAr ? 'تم تسجيل الملحق التعاقدي' : 'Avenant soumis pour approbation', 'success');
     },
-    [newAvenantAmount, newAvenantTitle, activeProject, projects, isAr, addAvenant, currentBranch, account?.id, currentUser?.id, avenants.length]
+    [canEditSites, newAvenantAmount, newAvenantTitle, activeProject, projects, isAr, addAvenant, currentBranch, account?.id, currentUser?.id, allocateDocumentNumber]
   );
 
   const handleCreateGuarantee = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
+      if (!canEditSites) return;
       const amt = parseFloat(newGuaranteeAmount);
       const targetProj = activeProject || projects[0];
       if (!targetProj || !newGuaranteeBank.trim() || !Number.isFinite(amt) || amt <= 0) {
@@ -632,6 +671,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         return;
       }
       const actorStaffId = requireActorStaffId(currentUser.id);
+      const todayIso = new Date().toISOString().slice(0, 10);
       addBankGuarantee({
         id: `caut_${Date.now()}`,
         accountId: targetProj.accountId || currentBranch?.accountId || account?.id || '',
@@ -639,11 +679,11 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         branchId: targetProj.branchId || currentBranch?.id || 'branch_contractor_main',
         staffId: actorStaffId,
         projectId: targetProj.id,
-        guaranteeNumber: `CAUT-${new Date().getFullYear()}-${String(bankGuarantees.length + 1).padStart(3, '0')}`,
+        guaranteeNumber: allocateDocumentNumber('btp_guarantee', todayIso, 'CAUT').formattedNumber,
         guaranteeType: newGuaranteeType,
         bankName: newGuaranteeBank.trim(),
         amountDzd: amt,
-        issueDate: new Date().toISOString().slice(0, 10),
+        issueDate: todayIso,
         expiryDate: new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10),
         status: 'Active',
         createdAt: new Date().toISOString(),
@@ -651,10 +691,11 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       setNewGuaranteeAmount('');
       showToast(isAr ? 'تم تسجيل الكفالة البنكية' : 'Caution bancaire enregistrée', 'success');
     },
-    [newGuaranteeAmount, newGuaranteeBank, newGuaranteeType, activeProject, projects, isAr, addBankGuarantee, currentBranch, account?.id, currentUser?.id, bankGuarantees.length]
+    [canEditSites, newGuaranteeAmount, newGuaranteeBank, newGuaranteeType, activeProject, projects, isAr, addBankGuarantee, currentBranch, account?.id, currentUser?.id, allocateDocumentNumber]
   );
 
   const handleCreatePlanningMilestone = useCallback(() => {
+    if (!canEditSites) return;
     const targetProj = activeProject || projects[0];
     if (!targetProj) return;
     if (!currentUser?.id) {
@@ -679,7 +720,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       createdAt: new Date().toISOString(),
     });
     showToast(isAr ? 'تمت إضافة مرحلة للتخطيط' : 'Jalon ajouté au planning chantier', 'success');
-  }, [activeProject, projects, addPlanningTask, currentBranch, account?.id, currentUser?.id, planningTasks.length, isAr]);
+  }, [canEditSites, activeProject, projects, addPlanningTask, currentBranch, account?.id, currentUser?.id, planningTasks.length, isAr]);
 
   const handleSelectProject = useCallback(
     (p: ContractorProject, originEl?: HTMLElement | null) => {
@@ -856,7 +897,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         categoryLabel: p.clientName,
         statusLabel,
         statusVariant,
-        metricPrimary: formatMoney(p.contractAmountDzd, language),
+        metricPrimary: formatMoney(p.contractAmountDzd, businessCurrency),
         metricSecondary: `${p.progressPercent}%`,
         branchName: br.name,
         branchCode: br.code,
@@ -873,54 +914,60 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         },
         detailCol3: {
           heading: isAr ? 'قيمة الصفقة' : isEn ? 'Contract Value' : 'Montant Marché',
-          primaryText: formatMoney(p.contractAmountDzd, language),
+          primaryText: formatMoney(p.contractAmountDzd, businessCurrency),
           secondaryText: statusLabel,
         },
       };
     },
-    [branchesById, currentBranch, language, isAr]
+    [branchesById, currentBranch, language, businessCurrency, isAr, isEn]
   );
 
   const getFanActions = useCallback(
-    (p: ContractorProject): KineticRowFanAction[] => [
-      {
-        id: 'progress',
-        label: '+5%',
-        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleQuickProgress(p),
-      },
-      {
-        id: 'dailyLog',
-        label: isAr ? 'يومية' : 'Journal',
-        icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleCreateDailyLogQuick(p),
-      },
-    ],
-    [handleQuickProgress, handleCreateDailyLogQuick, isAr]
+    (p: ContractorProject): KineticRowFanAction[] =>
+      canEditSites
+        ? [
+            {
+              id: 'progress',
+              label: '+5%',
+              icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleQuickProgress(p),
+            },
+            {
+              id: 'dailyLog',
+              label: isAr ? 'يومية' : 'Journal',
+              icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleCreateDailyLogQuick(p),
+            },
+          ]
+        : [],
+    [canEditSites, handleQuickProgress, handleCreateDailyLogQuick, isAr]
   );
 
   const getDetailActions = useCallback(
-    (p: ContractorProject): KineticDetailAction[] => [
-      {
-        id: 'progress',
-        label: isAr ? 'تقديم +5%' : 'Avancer +5%',
-        icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleQuickProgress(p),
-      },
-      {
-        id: 'dailyLog',
-        label: isAr ? 'تقرير يومي' : 'Journal Chantier',
-        icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleCreateDailyLogQuick(p),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleEdit(p),
-      },
-    ],
-    [handleQuickProgress, handleCreateDailyLogQuick, handleEdit, isAr]
+    (p: ContractorProject): KineticDetailAction[] =>
+      canEditSites
+        ? [
+            {
+              id: 'progress',
+              label: isAr ? 'تقديم +5%' : 'Avancer +5%',
+              icon: <TrendingUp size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleQuickProgress(p),
+            },
+            {
+              id: 'dailyLog',
+              label: isAr ? 'تقرير يومي' : 'Journal Chantier',
+              icon: <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleCreateDailyLogQuick(p),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleEdit(p),
+            },
+          ]
+        : [],
+    [canEditSites, handleQuickProgress, handleCreateDailyLogQuick, handleEdit, isAr]
   );
 
   const columns: ColumnDefinition<ContractorProject>[] = useMemo(
@@ -1015,10 +1062,10 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         renderCell: (p) => (
           <div>
             <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
-              {formatMoney(p.contractAmountDzd, language)}
+              {formatMoney(p.contractAmountDzd, businessCurrency)}
             </div>
             <div className="t-cap text-emerald-600 dark:text-emerald-400">
-              Ret. 5%: {formatMoney(p.retentionAmountDzd, language)}
+              Ret. 5%: {formatMoney(p.retentionAmountDzd, businessCurrency)}
             </div>
           </div>
         ),
@@ -1050,7 +1097,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         },
       },
     ],
-    [pinnedIds, isAr, isEn, branchesById, currentBranch, language]
+    [pinnedIds, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -1110,7 +1157,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
           ) : undefined
         }
         primaryAction={
-          siteWorkspaceTab !== 'dgp'
+          siteWorkspaceTab !== 'dgp' && canEditSites
             ? {
                 label: isAr ? 'ورشة جديدة' : isEn ? 'New Site' : 'Nouveau Chantier',
                 onClick: handleOpenAdd,
@@ -1127,7 +1174,9 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         aria-label={isAr ? 'أقسام المشاريع' : isEn ? 'Sites Sections' : 'Sections Chantiers'}
         options={[
           { value: 'sites', label: isAr ? 'الورشات والتكاليف' : isEn ? 'Sites & Costing' : 'Chantiers & Coûts', count: projects.length },
-          { value: 'tenders', label: isAr ? 'المناقصات والملحقات' : isEn ? 'Tenders & Avenants' : 'Appels d’Offres & Avenants', count: tenders.length + avenants.length },
+          ...(hasFullBoqTenders
+            ? [{ value: 'tenders', label: isAr ? 'المناقصات والملحقات' : isEn ? 'Tenders & Avenants' : 'Appels d’Offres & Avenants', count: tenders.length + avenants.length }]
+            : []),
           { value: 'guarantees', label: isAr ? 'الكفالات والتخطيط' : isEn ? 'Guarantees & Planning' : 'Cautions & Planning', count: bankGuarantees.length + planningTasks.length },
           { value: 'quick_trades', label: isAr ? 'السباكة والكهرباء السريعة' : isEn ? 'Elec / Plumbing Light' : 'Devis Rapides Élec/Plomberie', count: quickQuotes.length },
           ...(canViewDgpTab
@@ -1159,7 +1208,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       {displaySiteTab === 'dgp' && canViewDgpTab && (
         <ContractorBillingView embedded />
       )}
-      {displaySiteTab === 'tenders' && (
+      {displaySiteTab === 'tenders' && hasFullBoqTenders && (
         <ScreenPod>
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
@@ -1174,15 +1223,17 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               </span>
             </div>
 
-            <form onSubmit={handleCreateTender} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-              <LabelInput field="tenderClient" label={isAr ? 'صاحب المشروع' : 'Maître d’Ouvrage'} value={newTenderClient} onChange={setNewTenderClient} placeholder="OPGI / DLEP" />
-              <LabelInput field="tenderTitle" label={isAr ? 'عنوان المناقصة' : 'Objet du Marché'} value={newTenderTitle} onChange={setNewTenderTitle} placeholder="Lot Gros Œuvre" />
-              <LabelInput field="tenderDry" label={isAr ? 'التكلفة المباشرة (دج)' : 'Déboursé Sec (DZD)'} type="number" value={newTenderDryCost} onChange={setNewTenderDryCost} placeholder="42000000" />
-              <LabelInput field="tenderMargin" label={isAr ? 'الهامش %' : 'Marge %'} type="number" value={newTenderMarginPct} onChange={setNewTenderMarginPct} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'حفظ المناقصة' : 'Soumettre AO'}
-              </Button>
-            </form>
+            {canEditSites && (
+              <form onSubmit={handleCreateTender} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                <LabelInput field="tenderClient" label={isAr ? 'صاحب المشروع' : 'Maître d’Ouvrage'} value={newTenderClient} onChange={setNewTenderClient} placeholder="OPGI / DLEP" />
+                <LabelInput field="tenderTitle" label={isAr ? 'عنوان المناقصة' : 'Objet du Marché'} value={newTenderTitle} onChange={setNewTenderTitle} placeholder="Lot Gros Œuvre" />
+                <LabelInput field="tenderDry" label={isAr ? `التكلفة المباشرة (${businessCurrency})` : `Déboursé Sec (${businessCurrency})`} type="number" value={newTenderDryCost} onChange={setNewTenderDryCost} placeholder="42000000" />
+                <LabelInput field="tenderMargin" label={isAr ? 'الهامش %' : 'Marge %'} type="number" value={newTenderMarginPct} onChange={setNewTenderMarginPct} />
+                <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'حفظ المناقصة' : 'Soumettre AO'}
+                </Button>
+              </form>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -1193,11 +1244,11 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                   <div key={td.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-semibold t-small text-[var(--ink)] truncate">{td.tenderNumber} · {td.title}</div>
-                      <div className="t-cap text-[var(--muted)] truncate">{td.clientAuthority} · Caution soum. {formatMoney(td.bidBondDzd, language)}</div>
+                      <div className="t-cap text-[var(--muted)] truncate">{td.clientAuthority} · Caution soum. {formatMoney(td.bidBondDzd, businessCurrency)}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="tabular-nums font-semibold t-small">{formatMoney(td.bidAmountDzd, language)}</span>
-                      {td.status !== 'Awarded' && (
+                      <span className="tabular-nums font-semibold t-small">{formatMoney(td.bidAmountDzd, businessCurrency)}</span>
+                      {canEditSites && td.status !== 'Awarded' && (
                         <Button size={32} tone="soft" onClick={() => updateTenderStatus(td.id, 'Awarded')}>
                           {isAr ? 'ترسية' : 'Attribuer'}
                         </Button>
@@ -1210,13 +1261,15 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                 <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
                   {isAr ? 'الملاحق التعاقدية' : 'Avenants Marchés (Décret 15-247)'}
                 </h3>
-                <form onSubmit={handleCreateAvenant} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
-                  <LabelInput field="avnTitle" label={isAr ? 'موضوع الملحق' : 'Objet avenant'} value={newAvenantTitle} onChange={setNewAvenantTitle} placeholder="Fondations spéciales" />
-                  <LabelInput field="avnAmt" label={isAr ? 'الأثر المالي (دج)' : 'Delta (DZD)'} type="number" value={newAvenantAmount} onChange={setNewAvenantAmount} placeholder="2500000" />
-                  <Button tone="soft" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                    {isAr ? 'إضافة ملحق' : 'Ajouter Avenant'}
-                  </Button>
-                </form>
+                {canEditSites && (
+                  <form onSubmit={handleCreateAvenant} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                    <LabelInput field="avnTitle" label={isAr ? 'موضوع الملحق' : 'Objet avenant'} value={newAvenantTitle} onChange={setNewAvenantTitle} placeholder="Fondations spéciales" />
+                    <LabelInput field="avnAmt" label={isAr ? `الأثر المالي (${businessCurrency})` : `Delta (${businessCurrency})`} type="number" value={newAvenantAmount} onChange={setNewAvenantAmount} placeholder="2500000" />
+                    <Button tone="soft" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                      {isAr ? 'إضافة ملحق' : 'Ajouter Avenant'}
+                    </Button>
+                  </form>
+                )}
                 {avenants.map((av) => (
                   <div key={av.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -1224,8 +1277,8 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                       <div className="t-cap text-[var(--muted)]">+{av.timeExtensionDays}j · {av.status}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="tabular-nums font-semibold t-small text-emerald-700 dark:text-emerald-400">+{formatMoney(av.amountDeltaDzd, language)}</span>
-                      {av.status !== 'Approved' && (
+                      <span className="tabular-nums font-semibold t-small text-emerald-700 dark:text-emerald-400">+{formatMoney(av.amountDeltaDzd, businessCurrency)}</span>
+                      {canEditSites && av.status !== 'Approved' && (
                         <Button size={32} tone="accent" onClick={() => approveAvenant(av.id, 'Direction Générale')} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                           {isAr ? 'اعتماد' : 'Approuver'}
                         </Button>
@@ -1250,29 +1303,31 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                 </h2>
               </div>
               <div className="t-small font-semibold tabular-nums text-amber-700 dark:text-amber-300">
-                {isAr ? 'إجمالي التعهد النشط' : 'Engagement actif'}: {formatMoney(guaranteeExposure.totalActiveExposureDzd, language)} · {guaranteeExposure.expiringSoonCount} échéance(s) &le; 30j
+                {isAr ? 'إجمالي التعهد النشط' : 'Engagement actif'}: {formatMoney(guaranteeExposure.totalActiveExposureDzd, businessCurrency)} · {guaranteeExposure.expiringSoonCount} échéance(s) &le; 30j
               </div>
             </div>
 
-            <form onSubmit={handleCreateGuarantee} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <LabelInput field="bgBank" label={isAr ? 'البنك' : 'Banque émettrice'} value={newGuaranteeBank} onChange={setNewGuaranteeBank} placeholder="BNA / CPA / BEA" />
-              <LabelSelect
-                field="bgType"
-                label={isAr ? 'النوع' : 'Type de caution'}
-                value={newGuaranteeType}
-                onChange={(v) => setNewGuaranteeType(v as 'soumission' | 'bonne_execution' | 'avance' | 'retenue_substitution')}
-                options={[
-                  { value: 'soumission', label: 'Soumission (1%)' },
-                  { value: 'bonne_execution', label: 'Bonne exécution (5%)' },
-                  { value: 'avance', label: 'Restitution avance' },
-                  { value: 'retenue_substitution', label: 'Substitution retenue' },
-                ]}
-              />
-              <LabelInput field="bgAmt" label={isAr ? 'المبلغ (دج)' : 'Montant (DZD)'} type="number" value={newGuaranteeAmount} onChange={setNewGuaranteeAmount} placeholder="4250000" />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'تسجيل كفالة' : 'Ajouter Caution'}
-              </Button>
-            </form>
+            {canEditSites && (
+              <form onSubmit={handleCreateGuarantee} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <LabelInput field="bgBank" label={isAr ? 'البنك' : 'Banque émettrice'} value={newGuaranteeBank} onChange={setNewGuaranteeBank} placeholder="BNA / CPA / BEA" />
+                <LabelSelect
+                  field="bgType"
+                  label={isAr ? 'النوع' : 'Type de caution'}
+                  value={newGuaranteeType}
+                  onChange={(v) => setNewGuaranteeType(v as 'soumission' | 'bonne_execution' | 'avance' | 'retenue_substitution')}
+                  options={[
+                    { value: 'soumission', label: 'Soumission (1%)' },
+                    { value: 'bonne_execution', label: 'Bonne exécution (5%)' },
+                    { value: 'avance', label: 'Restitution avance' },
+                    { value: 'retenue_substitution', label: 'Substitution retenue' },
+                  ]}
+                />
+                <LabelInput field="bgAmt" label={isAr ? `المبلغ (${businessCurrency})` : `Montant (${businessCurrency})`} type="number" value={newGuaranteeAmount} onChange={setNewGuaranteeAmount} placeholder="4250000" />
+                <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'تسجيل كفالة' : 'Ajouter Caution'}
+                </Button>
+              </form>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -1284,8 +1339,8 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                       <div className="t-cap text-[var(--muted)]">{bg.guaranteeType} · Éch: {bg.expiryDate} · {bg.status}</div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="tabular-nums font-semibold t-small">{formatMoney(bg.amountDzd, language)}</span>
-                      {bg.status === 'Active' && (
+                      <span className="tabular-nums font-semibold t-small">{formatMoney(bg.amountDzd, businessCurrency)}</span>
+                      {canEditSites && bg.status === 'Active' && (
                         <Button size={32} tone="soft" onClick={() => releaseBankGuarantee(bg.id)}>
                           {isAr ? 'رفع اليد' : 'Mainlevée'}
                         </Button>
@@ -1297,9 +1352,11 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'مراحل الإنجاز' : 'Planning Gantt & Jalons Critiques'}</h3>
-                  <Button size={32} tone="soft" onClick={handleCreatePlanningMilestone} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                    {isAr ? 'مرحلة +' : 'Jalon +'}
-                  </Button>
+                  {canEditSites && (
+                    <Button size={32} tone="soft" onClick={handleCreatePlanningMilestone} leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                      {isAr ? 'مرحلة +' : 'Jalon +'}
+                    </Button>
+                  )}
                 </div>
                 {planningTasks.map((pt) => (
                   <div key={pt.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
@@ -1307,7 +1364,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                       <div className="font-semibold t-small text-[var(--ink)] truncate">{pt.lotCode} · {pt.taskName}</div>
                       <div className="t-cap text-[var(--muted)]">{pt.startDate} → {pt.endDate} · {pt.progressPercent}%</div>
                     </div>
-                    {pt.progressPercent < 100 && (
+                    {canEditSites && pt.progressPercent < 100 && (
                       <Button size={32} tone="soft" onClick={() => updatePlanningTaskProgress(pt.id, Math.min(100, pt.progressPercent + 25))}>
                         +25%
                       </Button>
@@ -1331,25 +1388,27 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                 </h2>
               </div>
             </div>
-            <form onSubmit={handleCreateQuickQuote} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-              <LabelInput field="qqClient" label={isAr ? 'العميل' : 'Client'} value={newQuoteClient} onChange={setNewQuoteClient} placeholder="Clinique / Promotion" />
-              <LabelSelect
-                field="qqDomain"
-                label={isAr ? 'التخصص' : 'Corps d’état'}
-                value={newQuoteDomain}
-                onChange={(v) => setNewQuoteDomain(v as 'electrical' | 'plumbing' | 'hvac')}
-                options={[
-                  { value: 'electrical', label: 'Électricité BT/HT' },
-                  { value: 'plumbing', label: 'Plomberie & Sanitaire' },
-                  { value: 'hvac', label: 'CVC / Climatisation' },
-                ]}
-              />
-              <LabelInput field="qqParts" label={isAr ? 'قطع الغيار (دج)' : 'Fournitures (DZD)'} type="number" value={newQuoteParts} onChange={setNewQuoteParts} placeholder="45000" />
-              <LabelInput field="qqHours" label={isAr ? 'ساعات العمل' : 'Heures MO'} type="number" value={newQuoteHours} onChange={setNewQuoteHours} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'إضافة عرض' : 'Nouveau Devis'}
-              </Button>
-            </form>
+            {canEditSites && (
+              <form onSubmit={handleCreateQuickQuote} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                <LabelInput field="qqClient" label={isAr ? 'العميل' : 'Client'} value={newQuoteClient} onChange={setNewQuoteClient} placeholder="Clinique / Promotion" />
+                <LabelSelect
+                  field="qqDomain"
+                  label={isAr ? 'التخصص' : 'Corps d’état'}
+                  value={newQuoteDomain}
+                  onChange={(v) => setNewQuoteDomain(v as 'electrical' | 'plumbing' | 'hvac')}
+                  options={[
+                    { value: 'electrical', label: 'Électricité BT/HT' },
+                    { value: 'plumbing', label: 'Plomberie & Sanitaire' },
+                    { value: 'hvac', label: 'CVC / Climatisation' },
+                  ]}
+                />
+                <LabelInput field="qqParts" label={isAr ? `قطع الغيار (${businessCurrency})` : `Fournitures (${businessCurrency})`} type="number" value={newQuoteParts} onChange={setNewQuoteParts} placeholder="45000" />
+                <LabelInput field="qqHours" label={isAr ? 'ساعات العمل' : 'Heures MO'} type="number" value={newQuoteHours} onChange={setNewQuoteHours} />
+                <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'إضافة عرض' : 'Nouveau Devis'}
+                </Button>
+              </form>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {quickQuotes.map((qq) => (
                 <div key={qq.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
@@ -1358,13 +1417,13 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                     <div className="t-cap text-[var(--muted)] truncate">{qq.tradeDomain} · {qq.interventionSummary} · {qq.scheduledDate}</div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="tabular-nums font-semibold t-small">{formatMoney(qq.totalTtcDzd, language)}</span>
-                    {qq.status === 'Quote' && (
+                    <span className="tabular-nums font-semibold t-small">{formatMoney(qq.totalTtcDzd, businessCurrency)}</span>
+                    {canEditSites && qq.status === 'Quote' && (
                       <Button size={32} tone="soft" onClick={() => updateQuickQuoteStatus(qq.id, 'Dispatched')}>
                         {isAr ? 'إرسال' : 'Dispatcher'}
                       </Button>
                     )}
-                    {qq.status === 'Dispatched' && (
+                    {canEditSites && qq.status === 'Dispatched' && (
                       <Button size={32} tone="accent" onClick={() => updateQuickQuoteStatus(qq.id, 'Completed')}>
                         {isAr ? 'إنهاء' : 'Clôturer'}
                       </Button>
@@ -1416,10 +1475,10 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
             label: isAr ? 'إجمالي محفظة الصفقات' : isEn ? 'Contract Portfolio' : 'Montant Total Engagé',
             badgeCount: totalRetentionDzd,
             badgePrefix: 'Ret. ',
-            badgeSuffix: ' DZD',
+            badgeSuffix: ` ${businessCurrency}`,
             formatBadgeValue: (v) => Math.round(v).toLocaleString(),
             valueCount: totalContractDzd,
-            formatValue: (v) => formatMoney(Math.round(v), language),
+            formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
             caption: isAr ? 'ضمان مالي محتجز 5%' : 'Marchés BTP & retenues de garantie',
           }}
         />
@@ -1479,14 +1538,14 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
           keyExtractor={(p) => p.id}
           viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           defaultViewMode={displayViewMode}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          selectedIds={canEditSites ? selectedIds : undefined}
+          onSelectionChange={canEditSites ? setSelectedIds : undefined}
           bulkSecondaryAction={{
             label: isAr ? 'تصدير المشاريع' : 'Exporter Chantiers',
             icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
             onClick: () => handleExportCsv(),
           }}
-          onBulkDelete={(ids) => {
+          onBulkDelete={canEditSites ? (ids) => {
             const count = ids.size;
             runUndoBatch(
               {
@@ -1510,7 +1569,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
             );
             setSelectedIds(new Set<string>());
             if (selectedProject && ids.has(selectedProject.id)) setSelectedProject(null);
-          }}
+          } : undefined}
           isPinned={(p) => pinnedIds.has(p.id)}
           onTogglePin={handleTogglePin}
           sortBy={sortBy}
@@ -1525,34 +1584,38 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
+          onEdit={canEditSites ? handleEdit : undefined}
+          onDelete={canEditSites ? handleDelete : undefined}
           emptyTitle={isAr ? 'لا توجد ورشات' : 'Aucun chantier trouvé'}
           emptyDescription={
             searchQuery
               ? isAr ? 'لا توجد نتائج مطابقة لبحثك' : 'Aucun résultat ne correspond à votre recherche'
               : isAr ? 'قم بإضافة ورشة جديدة للبدء' : 'Créez votre première fiche de chantier'
           }
-          primaryActionLabel={isAr ? 'ورشة جديدة' : 'Nouveau Chantier'}
-          onAddFirstItem={handleOpenAdd}
+          primaryActionLabel={canEditSites ? (isAr ? 'ورشة جديدة' : 'Nouveau Chantier') : undefined}
+          onAddFirstItem={canEditSites ? handleOpenAdd : undefined}
           onResetFilters={resetAllFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           totalCount={projects.length}
           customActions={(p) => [
-            {
-              id: 'dailyLog',
-              label: isAr ? 'تقرير يومي سريع' : 'Journal de Chantier',
-              icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleCreateDailyLogQuick(p),
-            },
-            {
-              id: 'progress',
-              label: isAr ? 'تقديم الإنجاز (+5%)' : 'Avancer (+5%)',
-              icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleQuickProgress(p),
-            },
+            ...(canEditSites
+              ? [
+                  {
+                    id: 'dailyLog',
+                    label: isAr ? 'تقرير يومي سريع' : 'Journal de Chantier',
+                    icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleCreateDailyLogQuick(p),
+                  },
+                  {
+                    id: 'progress',
+                    label: isAr ? 'تقديم الإنجاز (+5%)' : 'Avancer (+5%)',
+                    icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleQuickProgress(p),
+                  },
+                ]
+              : []),
             ...(capabilities.supportsStaffBadgeCard
               ? [
                   {
@@ -1635,7 +1698,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         onTabChange={setActiveTab}
         onSelectItem={(p) => handleSelectProject(p)}
         onClose={() => setSelectedProject(null)}
-        onDelete={handleDelete}
+        onDelete={canEditSites ? handleDelete : undefined}
         holdToDelete
         renderBody={(p, tab) => {
           const currentBoqItems = boqItems.filter((b) => b.projectId === p.id);
@@ -1667,39 +1730,41 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(costing.grossMarginDzd, language)}
+                    value={formatMoney(costing.grossMarginDzd, businessCurrency)}
                     tone={costing.isOverBudget ? 'danger' : 'ok'}
-                    caption={`Marge chantier: ${costing.marginPercent}% · Budget révisé: ${formatMoney(costing.revisedContractBudgetDzd, language)}`}
+                    caption={`Marge chantier: ${costing.marginPercent}% · Budget révisé: ${formatMoney(costing.revisedContractBudgetDzd, businessCurrency)}`}
                   />
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'تحليل التكاليف' : 'Analytique Coûts Chantier'}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Travaux exécutés BOQ" value={formatMoney(costing.boqExecutedDzd, language)} />
-                    <InspectorKeyValue label="Matériaux & Réquisitions" value={formatMoney(costing.materialsAndCaisseCostDzd, language)} />
-                    <InspectorKeyValue label="Sous-traitance" value={formatMoney(costing.subcontractorCostDzd, language)} />
-                    <InspectorKeyValue label="Parc engins & Main d’œuvre" value={formatMoney(costing.equipmentCostDzd + costing.laborPayrollCostDzd, language)} />
-                    <InspectorKeyValue label="Coût total engagé" value={formatMoney(costing.totalActualCostDzd, language)} tone={costing.isOverBudget ? 'danger' : 'accent'} isLast />
+                    <InspectorKeyValue label="Travaux exécutés BOQ" value={formatMoney(costing.boqExecutedDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Matériaux & Réquisitions" value={formatMoney(costing.materialsAndCaisseCostDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Sous-traitance" value={formatMoney(costing.subcontractorCostDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Parc engins & Main d’œuvre" value={formatMoney(costing.equipmentCostDzd + costing.laborPayrollCostDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Coût total engagé" value={formatMoney(costing.totalActualCostDzd, businessCurrency)} tone={costing.isOverBudget ? 'danger' : 'accent'} isLast />
                   </InspectorCard>
                 </InspectorSection>
                 <InspectorSection index={2} title={isAr ? 'الملحقات والكفالات' : `Avenants (${projAvenants.length}) & Cautions (${projGuarantees.length})`}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Avenants approuvés" value={formatMoney(p.approvedAvenantsDzd || 0, language)} tone="ok" />
-                    <InspectorKeyValue label="Retenue libérée" value={formatMoney(p.retentionReleasedDzd || 0, language)} />
+                    <InspectorKeyValue label="Avenants approuvés" value={formatMoney(p.approvedAvenantsDzd || 0, businessCurrency)} tone="ok" />
+                    <InspectorKeyValue label="Retenue libérée" value={formatMoney(p.retentionReleasedDzd || 0, businessCurrency)} />
                     <InspectorKeyValue label="Jalons planning" value={`${projPlanning.filter((t) => t.status === 'Completed').length}/${projPlanning.length} achevés`} isLast />
                   </InspectorCard>
-                  <div className="pt-2 flex gap-2">
-                    <Button
-                      size={32}
-                      tone="soft"
-                      onClick={() => {
-                        const nextMode = p.tradePresetMode === 'electrical_plumbing' ? 'standard_btp' : 'electrical_plumbing';
-                        updateProject({ ...p, tradePresetMode: nextMode });
-                        showToast(`Mode chantier: ${nextMode}`, 'info');
-                      }}
-                    >
-                      {p.tradePresetMode === 'electrical_plumbing' ? 'Basculer Mode BTP Complet' : 'Basculer Mode Élec/Plomberie'}
-                    </Button>
-                  </div>
+                  {canEditSites && (
+                    <div className="pt-2 flex gap-2">
+                      <Button
+                        size={32}
+                        tone="soft"
+                        onClick={() => {
+                          const nextMode = p.tradePresetMode === 'electrical_plumbing' ? 'standard_btp' : 'electrical_plumbing';
+                          updateProject({ ...p, tradePresetMode: nextMode });
+                          showToast(`Mode chantier: ${nextMode}`, 'info');
+                        }}
+                      >
+                        {p.tradePresetMode === 'electrical_plumbing' ? 'Basculer Mode BTP Complet' : 'Basculer Mode Élec/Plomberie'}
+                      </Button>
+                    </div>
+                  )}
                 </InspectorSection>
               </>
             );
@@ -1723,7 +1788,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                         key={item.id}
                         title={item.designation}
                         subtitle={`${item.itemCode} · ${item.executedQty}/${item.plannedQty} ${item.unit}`}
-                        metaRight={formatMoney(item.totalPlannedDzd, language)}
+                        metaRight={formatMoney(item.totalPlannedDzd, businessCurrency)}
                         isLast={idx === currentBoqItems.length - 1}
                       />
                     ))}
@@ -1743,10 +1808,10 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                         variant="compact"
                         icon={<BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد تقارير مسجلة' : 'Aucun journal quotidien consigné'}
-                        secondaryAction={{
+                        secondaryAction={canEditSites ? {
                           label: isAr ? 'إضافة تقرير يومي' : 'Nouveau journal',
                           onClick: () => handleCreateDailyLogQuick(p),
-                        }}
+                        } : undefined}
                       />
                     </KineticEmptyStateMotion>
                   ) : (
@@ -1763,12 +1828,14 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                     </InspectorCard>
                   )}
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={isAr ? '+ إنشاء تقرير يومي' : '+ Consigner un journal quotidien'}
-                    onClick={() => handleCreateDailyLogQuick(p)}
-                  />
-                </InspectorSection>
+                {canEditSites && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label={isAr ? '+ إنشاء تقرير يومي' : '+ Consigner un journal quotidien'}
+                      onClick={() => handleCreateDailyLogQuick(p)}
+                    />
+                  </InspectorSection>
+                )}
               </>
             );
           }
@@ -1778,25 +1845,29 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'progress',
-                      label: '+5% Avancement',
-                      icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleQuickProgress(p),
-                    },
-                    {
-                      id: 'journal',
-                      label: 'Journal +',
-                      icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleCreateDailyLogQuick(p),
-                    },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleEdit(p),
-                    },
+                    ...(canEditSites
+                      ? [
+                          {
+                            id: 'progress',
+                            label: '+5% Avancement',
+                            icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleQuickProgress(p),
+                          },
+                          {
+                            id: 'journal',
+                            label: 'Journal +',
+                            icon: <BookOpen size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleCreateDailyLogQuick(p),
+                          },
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleEdit(p),
+                          },
+                        ]
+                      : []),
                     ...(capabilities.supportsStaffBadgeCard
                       ? [
                           {
@@ -1829,12 +1900,12 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
 
               <InspectorSection index={1}>
                 <InspectorBigStat
-                  value={formatMoney(p.contractAmountDzd, language)}
+                  value={formatMoney(p.contractAmountDzd, businessCurrency)}
                   tone="accent"
                   caption={
                     p.hasBankCautionReplacement
                       ? `Caution bancaire (${p.bankCautionReference || 'Active'})`
-                      : `Retenue garantie 5%: ${formatMoney(p.retentionAmountDzd, language)}`
+                      : `Retenue garantie 5%: ${formatMoney(p.retentionAmountDzd, businessCurrency)}`
                   }
                 />
               </InspectorSection>
@@ -1853,7 +1924,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               <InspectorSection index={3} title={isAr ? 'التوجيهات' : 'Consignes de chantier'}>
                 <InspectorNotesField
                   value={inspectorNotes}
-                  onSave={handleSaveNotes}
+                  onSave={canEditSites ? handleSaveNotes : undefined}
                   placeholder={
                     isAr
                       ? 'سجل ملاحظات الورشة...'
@@ -1873,6 +1944,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
           setProjectToEdit(null);
         }}
         onSave={(proj) => {
+          if (!canEditSites) return;
           if (projectToEdit) {
             updateProject(proj);
             if (selectedProject?.id === proj.id) setSelectedProject(proj);

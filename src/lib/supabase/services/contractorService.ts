@@ -1,6 +1,7 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
 import type {
   ContractorProject,
   ContractorBoqItem,
@@ -463,6 +464,88 @@ export const contractorService = {
       localData: payload,
     });
     return res.success;
+  },
+
+  async createDecompteGuarded(dgp: ContractorDgp): Promise<boolean> {
+    if (!isPhase2_5RpcQuarantined('btp_create_decompte_guarded')) {
+      const trace = buildTraceEnvelope({
+        accountId: dgp.accountId,
+        businessId: dgp.businessId,
+        branchId: dgp.branchId,
+        staffId: dgp.staffId,
+      });
+      const numMatch = String(dgp.dgpNumber || '').match(/(\d+)/);
+      const res = await syncCoordinator.rpcOrQueue('btp_create_decompte_guarded', {
+        p_id: toValidUuid(dgp.id),
+        p_account_id: trace.account_id,
+        p_business_id: trace.business_id,
+        p_branch_id: trace.branch_id,
+        p_staff_id: trace.staff_id,
+        p_crm_party_id: dgp.crmPartyId ? toValidUuid(dgp.crmPartyId) : null,
+        p_project_id: toValidUuid(dgp.projectId),
+        p_situation_number: numMatch ? Number(numMatch[1]) : 1,
+        p_period_label: packMeta(dgp.periodLabel, { dgp }),
+        p_gross_cumulative_dzd: Number(dgp.grossCompletedDzd || 0),
+        p_previous_cumulative_dzd: Number(dgp.previousCumulDzd || 0),
+        p_period_gross_dzd: Number(dgp.periodGrossDzd || 0),
+        p_retention_deducted_dzd: Number(dgp.retentionGuaranteeDzd || 0),
+        p_net_payable_ttc_dzd: Number(dgp.netPayableDzd || 0),
+        p_avenant_ref: dgp.avenantRef || null,
+        p_verified_by: dgp.verifiedBy || null,
+        p_status: toDbDecompteStatus(dgp.status),
+      });
+      if (res.success) return true;
+    }
+    return this.upsertDgp(dgp);
+  },
+
+  async releaseRetentionGuarded(params: {
+    project: ContractorProject;
+    requestedReleaseDzd: number;
+    handoverStage: 'Provisional' | 'Definitive' | 'BankCaution';
+  }): Promise<boolean> {
+    const { project, requestedReleaseDzd, handoverStage } = params;
+    if (!isPhase2_5RpcQuarantined('btp_release_retention_guarded')) {
+      const trace = buildTraceEnvelope({
+        accountId: project.accountId,
+        businessId: project.businessId,
+        branchId: project.branchId,
+        staffId: project.staffId,
+      });
+      const res = await syncCoordinator.rpcOrQueue('btp_release_retention_guarded', {
+        p_project_id: toValidUuid(project.id),
+        p_business_id: trace.business_id,
+        p_branch_id: trace.branch_id,
+        p_staff_id: trace.staff_id,
+        p_requested_release_dzd: Number(requestedReleaseDzd || 0),
+        p_handover_stage: handoverStage,
+      });
+      if (res.success) return true;
+    }
+    return this.upsertProject(project);
+  },
+
+  async signoffConcretePourGuarded(pour: ConcretePourRecord): Promise<boolean> {
+    if (!isPhase2_5RpcQuarantined('btp_signoff_concrete_pour_guarded')) {
+      const trace = buildTraceEnvelope({
+        accountId: pour.accountId,
+        businessId: pour.businessId,
+        branchId: pour.branchId,
+        staffId: pour.staffId,
+      });
+      const res = await syncCoordinator.rpcOrQueue('btp_signoff_concrete_pour_guarded', {
+        p_pour_id: toValidUuid(pour.id),
+        p_project_id: toValidUuid(pour.projectId),
+        p_business_id: trace.business_id,
+        p_branch_id: trace.branch_id,
+        p_concrete_grade: pour.concreteGrade,
+        p_strength_28_days_mpa: Number(pour.strength28DaysMpa || 0),
+        p_signed_by: pour.signedBy || null,
+        p_signed_at: pour.signedAt || new Date().toISOString(),
+      });
+      if (res.success) return true;
+    }
+    return this.upsertConcretePour(pour);
   },
 
   async fetchServiceOrders(branchId: string, updatedAfter?: string | null): Promise<ContractorServiceOrder[]> {

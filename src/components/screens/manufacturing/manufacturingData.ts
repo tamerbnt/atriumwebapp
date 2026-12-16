@@ -25,11 +25,12 @@ import {
   computeLateReceiptCmupAdjustment,
   optimizeLinearBarCutting1D,
 } from '../../../utils/manufacturingDepth';
-import { dzdToCentimes, roundHalfAwayFromZero } from '../../../utils/money';
+import { dzdToCentimes, centimesToDzd, roundHalfAwayFromZero } from '../../../utils/money';
 import {
   useAtriumSelector,
   getAtriumActions,
   getGlobalState,
+  selectCurrentBusinessConfigFromState,
   addNotification,
   showToast,
 } from '../../../services/store';
@@ -914,7 +915,7 @@ registerUnifiedCategoryHydrator('manufacturing_production', ({ branchId, updated
       }
     });
   }
-  if (should('mfg_ncr_records')) {
+  if (should('mfg_ncr_records') && !isPhase2_5TableQuarantined('mfg_ncr_records')) {
     tier2Tasks.push(async () => {
       const rows = await manufacturingService.fetchNcrRecords(branchId, updatedAfter);
       if (Array.isArray(rows) && rows.length > 0) {
@@ -981,6 +982,14 @@ registerUnifiedCategoryHydrator('manufacturing_production', ({ branchId, updated
         hydrateUnifiedSliceFromRemote(branchId, 'mfg_cutting_plans', rows as MfgCuttingPlan[], {
           legacyLocalStorageKey: 'atrium_mfg_cutting_plans_v2',
         });
+      }
+    });
+  }
+  if (should('mfg_piece_rate_entries') && !isPhase2_5TableQuarantined('mfg_piece_rate_entries')) {
+    tier2Tasks.push(async () => {
+      const rows = await manufacturingService.fetchPieceRateEntries(branchId, updatedAfter);
+      if (Array.isArray(rows) && rows.length > 0) {
+        getAtriumActions().syncMfgPieceRateEntriesFromRemote(rows, branchId);
       }
     });
   }
@@ -1135,6 +1144,7 @@ export const useManufacturingData = () => {
       'mfg_machine_maintenance',
       'mfg_workstation_logs',
       'mfg_cutting_plans',
+      'mfg_piece_rate_entries',
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
@@ -1253,6 +1263,14 @@ export const useManufacturingData = () => {
           const rows = await manufacturingService.fetchCuttingPlans(activeBranchId);
           if (!cancelled && Array.isArray(rows) && rows.length > 0) {
             hydrateUnifiedSliceFromRemote(activeBranchId, 'mfg_cutting_plans', rows as MfgCuttingPlan[]);
+          }
+        });
+      }
+      if (changedSet.has('mfg_piece_rate_entries')) {
+        tasks.push(async () => {
+          const rows = await manufacturingService.fetchPieceRateEntries(activeBranchId);
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            getAtriumActions().syncMfgPieceRateEntriesFromRemote(rows, activeBranchId);
           }
         });
       }
@@ -1446,12 +1464,64 @@ export const useManufacturingData = () => {
     );
   };
 
+  const postManufacturingScfEntry = (params: {
+    id: string;
+    orderNumber: string;
+    productName: string;
+    totalCostDzd: number;
+    entryDate?: string;
+    idempotencyKey?: string;
+  }) => {
+    const amountCentimes = dzdToCentimes(Number(params.totalCostDzd || 0));
+    if (!Number.isFinite(amountCentimes) || amountCentimes <= 0) return;
+    const rawCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency;
+    const currency = (rawCurrency === 'EUR' || rawCurrency === 'USD' ? rawCurrency : 'DZD') as 'DZD' | 'EUR' | 'USD';
+    const entryDate = (params.entryDate || new Date().toISOString()).slice(0, 10);
+    getAtriumActions().postManualJournalEntry({
+      journalCode: 'OD',
+      entryDate,
+      pieceRef: params.orderNumber,
+      libelle: `Entrée stock produits finis ${params.orderNumber} (${params.productName})`,
+      currency,
+      sourceVertical: 'manufacturing_production',
+      sourceEventType: 'manual',
+      sourceDocId: params.id,
+      idempotencyKey: params.idempotencyKey || `mfg_fg_${params.id}`,
+      silentSuccessToast: true,
+      lines: [
+        {
+          accountCode: '355000',
+          accountLabel: `Produits finis — ${params.productName}`,
+          debitCentimes: amountCentimes,
+          creditCentimes: 0,
+        },
+        {
+          accountCode: '724000',
+          accountLabel: `Variation de stocks produits — ${params.orderNumber}`,
+          debitCentimes: 0,
+          creditCentimes: amountCentimes,
+        },
+      ],
+    });
+  };
+
   const updateOrder = (order: ManufacturingOrder) => {
     const scoped = withBranch(order);
     const existing = latestRef.current.orders.find((o) => o.id === order.id);
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setOrders((prev) => prev.map((o) => (o.id === order.id ? scoped : o)));
+
+    if (existing?.status !== 'Completed' && scoped.status === 'Completed') {
+      postManufacturingScfEntry({
+        id: scoped.id,
+        orderNumber: scoped.orderNumber,
+        productName: scoped.productName,
+        totalCostDzd: Number(scoped.totalCostDzd || 0),
+        entryDate: new Date().toISOString().slice(0, 10),
+        idempotencyKey: `mfg_fg_${scoped.id}`,
+      });
+    }
 
     const opId = generateIdempotencyKey('mfg');
     let undoEntryId: string | undefined;
@@ -1549,6 +1619,16 @@ export const useManufacturingData = () => {
     setOrders((prev) => prev.map((o) => (o.id === id ? next : o)));
 
     const rewardAmt = dzdToCentimes(Number(existing.totalCostDzd || 0));
+    if (status === 'Completed' && existing.status !== 'Completed') {
+      postManufacturingScfEntry({
+        id: existing.id,
+        orderNumber: existing.orderNumber,
+        productName: existing.productName,
+        totalCostDzd: Number(existing.totalCostDzd || 0),
+        entryDate: new Date().toISOString().slice(0, 10),
+        idempotencyKey: `mfg_fg_${existing.id}`,
+      });
+    }
     if (status === 'Completed' && existing.status !== 'Completed' && rewardAmt > 0 && (existing.crmPartyId || existing.clientName)) {
       getAtriumActions().emitBusinessRewardEvent({
         eventType: 'production_order_delivered',
@@ -1807,6 +1887,7 @@ export const useManufacturingData = () => {
         },
         remote: {
           upsert: (entry) => manufacturingService.upsertRawMaterial(entry),
+          softDelete: (id, staffId) => manufacturingService.deleteRawMaterial(id, staffId),
         },
       }),
     [activeBusinessId, activeBranchId, currentStaffId, language]
@@ -1831,6 +1912,18 @@ export const useManufacturingData = () => {
         fr: `Matière ${mat.name} mise à jour`,
         en: `Raw material ${mat.name} updated`,
         ar: `تم تحديث المادة الخام ${mat.name}`,
+      },
+    });
+  };
+
+  const deleteMaterial = (id: string) => {
+    const existing = latestRef.current.materials.find((m) => m.id === id);
+    void materialsContract.delete(id, {
+      entityLabel: existing?.name || id,
+      summary: {
+        fr: `Matière première ${existing?.name || id} supprimée`,
+        en: `Raw material ${existing?.name || id} deleted`,
+        ar: `تم حذف المادة الخام ${existing?.name || id}`,
       },
     });
   };
@@ -2016,6 +2109,52 @@ export const useManufacturingData = () => {
     trackMfgWrite('mfg_qc_inspections', scoped.id, scoped.inspectionNumber, () =>
       manufacturingService.upsertQcInspection(scoped),
       prevSnap ? { opId, undoEntryId } : { emitPillToast: true }
+    );
+  };
+
+  const deleteQcRecord = (id: string) => {
+    const idx = latestRef.current.qcRecords.findIndex((q) => q.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.qcRecords[idx]) : null;
+    setQcRecords((prev) => prev.filter((q) => q.id !== id));
+
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'manufacturing_production',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.inspectionNumber,
+        summary: pickLocalizedText(language, {
+          fr: `Contrôle qualité ${existing.inspectionNumber} supprimé`,
+          en: `QC inspection ${existing.inspectionNumber} deleted`,
+          ar: `تم حذف فحص الجودة ${existing.inspectionNumber}`,
+        }),
+        undo: () => {
+          restoreAt(setQcRecords, existing, idx);
+          trackMfgWrite('mfg_qc_inspections', existing.id, existing.inspectionNumber, () =>
+            syncCoordinator
+              .restoreRow('mfg_qc_inspections', existing.id, currentStaffId)
+              .then(() => manufacturingService.upsertQcInspection(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setQcRecords((prev) => prev.filter((q) => q.id !== existing.id));
+          trackMfgWrite('mfg_qc_inspections', existing.id, existing.inspectionNumber, () =>
+            manufacturingService.deleteQcInspection(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackMfgWrite('mfg_qc_inspections', id, existing?.inspectionNumber || id, () =>
+      manufacturingService.deleteQcInspection(id, currentStaffId),
+      existing ? { opId, undoEntryId } : { emitPillToast: true }
     );
   };
 
@@ -2363,6 +2502,20 @@ export const useManufacturingData = () => {
           : lot
       )
     );
+    if (existingLot && existingLot.releaseStatus !== 'Released') {
+      const linkedOrder = latestRef.current.orders.find((o) => o.id === existingLot.orderId);
+      const lotCostDzd =
+        linkedOrder?.totalCostDzd ||
+        Math.round(Number(existingLot.qtyProduced || 1) * centimesToDzd(existingLot.unitCmupCentimes || 0));
+      postManufacturingScfEntry({
+        id: linkedOrder?.id || existingLot.id,
+        orderNumber: linkedOrder?.orderNumber || existingLot.orderNumber || existingLot.lotNumber,
+        productName: existingLot.productName,
+        totalCostDzd: lotCostDzd,
+        entryDate: nowIso.slice(0, 10),
+        idempotencyKey: `mfg_fg_${existingLot.orderId || existingLot.id}`,
+      });
+    }
     trackMfgWrite('mfg_finished_goods', params.fgId, existingLot?.lotNumber || params.fgId, () =>
       manufacturingService.releaseFinishedGoodsLot(params),
       { emitPillToast: true }
@@ -2597,9 +2750,11 @@ export const useManufacturingData = () => {
       deleteBom,
       addMaterial,
       updateMaterial,
+      deleteMaterial,
       addVoucher,
       addQcRecord,
       updateQcRecord,
+      deleteQcRecord,
       recordScrapWithNcr,
       logWorkstationSession,
       triggerAndonAlert,

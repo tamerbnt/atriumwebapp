@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Layers,
   Plus,
@@ -22,9 +22,11 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
@@ -75,14 +77,16 @@ import {
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const ManufacturingBomView: React.FC<any> = () => {
-  const { account, language, currentBusiness, currentBranch, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
+  const { account, language, currentBusiness, currentBusinessConfig, currentBranch, branches, currentUser, activeManufacturingRole, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
+      activeManufacturingRole: s.activeManufacturingRole,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
@@ -94,11 +98,28 @@ export const ManufacturingBomView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('manufacturing_production', activeManufacturingRole, currentBusinessConfig),
+    [activeManufacturingRole, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      (Array.isArray(currentBusinessConfig?.enabledModules) && currentBusinessConfig.enabledModules.length > 0)
+  );
+  const isCuttingOptimizerEnabled =
+    (categoryCaps.isModuleEnabled('dimension_cutting_optimizer') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('dimension_cutting_optimizer');
+
   const { boms, orders, cuttingPlans, addBom, updateBom, forkBom, deleteBom, saveCuttingPlan } =
     useManufacturingData();
 
   const [bomSubTab, setBomSubTab] = useState<'boms' | 'cutting'>('boms');
   useGuideEnsureTab(['shop'], ['boms', 'cutting'], setBomSubTab);
+  useEffect(() => {
+    if (!isCuttingOptimizerEnabled && bomSubTab === 'cutting') {
+      setBomSubTab('boms');
+    }
+  }, [isCuttingOptimizerEnabled, bomSubTab]);
   const bomSubTabTransition = useTabTransition(bomSubTab, { kind: 'bead' });
   const displayBomSubTab = bomSubTabTransition.settledTab;
   const [cutTitle, setCutTitle] = useState('Débit Aluminium / Panneaux Client');
@@ -428,7 +449,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
   }, []);
 
   const handleExportCsv = useCallback(() => {
-    const headers = ['Code BOM', 'Produit Fini', 'Branche', 'Rendement Lot', 'Unité', 'Heures MO', 'Coût Estimé DZD', 'Statut Actif'];
+    const headers = ['Code BOM', 'Produit Fini', 'Branche', 'Rendement Lot', 'Unité', 'Heures MO', `Coût Estimé ${businessCurrency}`, 'Statut Actif'];
     const rows = sortedBoms.map((bom) => {
       const b = resolveRecordBranch(bom, branchesById, currentBranch, language);
       return [
@@ -444,7 +465,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
     });
     downloadCsvSafe(`nomenclatures_bom_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير ملف BOM CSV' : 'Export CSV des BOM généré', 'info');
-  }, [sortedBoms, branchesById, currentBranch, language, isAr]);
+  }, [sortedBoms, branchesById, currentBranch, language, businessCurrency, isAr]);
 
   const handleSaveNotes = () => {
     if (!activeBom) return;
@@ -577,7 +598,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
       },
       {
         key: 'estimatedCost',
-        header: isAr ? 'التكلفة المعيارية' : 'Coût Standard DZD',
+        header: isAr ? 'التكلفة المعيارية' : `Coût Standard ${businessCurrency}`,
         width: '1.6*',
         sortable: true,
         renderCell: (b) => (
@@ -657,7 +678,9 @@ export const ManufacturingBomView: React.FC<any> = () => {
         aria-label="BOM and Cutting Optimizer Switcher"
         options={[
           { value: 'boms', label: isAr ? 'التركيبات BOM' : 'Nomenclatures BOM', count: boms.length },
-          { value: 'cutting', label: isAr ? 'تقطيع m²/ml' : 'Découpe 1D/2D & Devis', count: cuttingPlans.length },
+          ...(isCuttingOptimizerEnabled
+            ? [{ value: 'cutting', label: isAr ? 'تقطيع m²/ml' : 'Découpe 1D/2D & Devis', count: cuttingPlans.length }]
+            : []),
         ]}
       />
 
@@ -676,7 +699,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
           />
         }
       >
-      {displayBomSubTab === 'cutting' && (
+      {displayBomSubTab === 'cutting' && isCuttingOptimizerEnabled && (
         <ScreenPod>
           <div className="space-y-4" data-testid="mfg-cutting-optimizer-pod">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -780,7 +803,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               )}
               <LabelInput
                 field="cutUnitPrice"
-                label={cutMode === '1d_linear' ? 'Tarif HT / ml (DZD)' : 'Tarif HT / m² (DZD)'}
+                label={cutMode === '1d_linear' ? `Tarif HT / ml (${businessCurrency})` : `Tarif HT / m² (${businessCurrency})`}
                 type="number"
                 value={cutUnitPriceDzd}
                 onChange={setCutUnitPriceDzd}
@@ -1486,7 +1509,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 />
                 <LabelInput
                   field="bomEstimatedCost"
-                  label={isAr ? 'التكلفة المعيارية' : 'Coût Total DZD'}
+                  label={isAr ? 'التكلفة المعيارية' : `Coût Total ${businessCurrency}`}
                   type="number"
                   placeholder="80000"
                   value={estimatedCost}

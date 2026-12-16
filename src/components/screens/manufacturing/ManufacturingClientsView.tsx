@@ -3,11 +3,13 @@ import { Factory, PackageCheck, ShieldCheck } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useManufacturingData } from './manufacturingData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import type { ManufacturingBom, ManufacturingOrder, MfgFinishedGoodsLot } from '../../../types/index';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 
 export const ManufacturingClientsView: React.FC = () => {
   const { orders, boms, finishedGoods } = useManufacturingData();
+  const businessCurrency = useBusinessCurrency();
 
   const safeOrders: ManufacturingOrder[] = Array.isArray(orders) ? orders : [];
   const safeBoms: ManufacturingBom[] = Array.isArray(boms) ? boms : [];
@@ -41,7 +43,7 @@ export const ManufacturingClientsView: React.FC = () => {
       darkKpiLabel="Encours Production B2B"
       showFiscalFields
       showBalanceField
-      balanceLabel="En-cours B2B (DZD)"
+      balanceLabel={`En-cours B2B (${businessCurrency})`}
       defaultInvoiceItemLabel="Lot Production B2B / Commande Usine"
       defaultInvoiceUnitPrice={0}
       domainTabLabel="Ordres & Lots"
@@ -97,7 +99,9 @@ export const ManufacturingClientsView: React.FC = () => {
       renderDomainTab={(client) => {
         const nameLower = client.fullName.trim().toLowerCase();
         const clientOrders = safeOrders.filter(
-          (o) => nameLower && o.clientName?.trim().toLowerCase() === nameLower
+          (o) =>
+            (client.crmPartyId && o.crmPartyId === client.crmPartyId) ||
+            (nameLower && o.clientName?.trim().toLowerCase() === nameLower)
         );
         return (
           <>

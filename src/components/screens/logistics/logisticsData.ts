@@ -70,6 +70,17 @@ export function nextLogisticsSequentialCode(docKey: string, prefix: string, pad 
   return `${prefix}-${year}-${String(current).padStart(pad, '0')}`;
 }
 
+function allocLogisticsDocNumber(docKey: string, prefix: string): string {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const allocated = atriumActions.allocateDocumentNumber(docKey, today, prefix);
+    if (allocated?.formattedNumber) return allocated.formattedNumber;
+  } catch {
+    // Store org context may be absent in isolated hook unit tests
+  }
+  return nextLogisticsSequentialCode(docKey, prefix);
+}
+
 const daysAgoDate = (daysAgo: number): string => {
   const d = new Date(Date.now() - daysAgo * 86_400_000);
   return d.toISOString().slice(0, 10);
@@ -1309,20 +1320,59 @@ export const useLogisticsData = () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setBags((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
         trackLogisticsWrite('logistics_courier_bags', nextCopy.id, nextCopy.bagCode, () =>
-          logisticsService.sealBag(nextCopy.id, nextCopy.securitySealNumber, nextCopy.shipmentIds || []),
+          logisticsService.upsertBag(nextCopy),
           { emitPillToast: true }
-        );
-        trackLogisticsWrite('logistics_courier_bags', nextCopy.id, nextCopy.bagCode, () =>
-          logisticsService.upsertBag(nextCopy)
         );
       },
     });
-    trackLogisticsWrite('logistics_courier_bags', bagId, targetBag.bagCode, () =>
-      logisticsService.sealBag(bagId, securitySealNumber, targetBag.shipmentIds || []),
+    trackLogisticsWrite('logistics_courier_bags', sealedBag.id, sealedBag.bagCode, () =>
+      logisticsService.upsertBag(sealedBag),
       { opId, undoEntryId: undoEntry?.id }
     );
-    trackLogisticsWrite('logistics_courier_bags', sealedBag.id, sealedBag.bagCode, () =>
-      logisticsService.upsertBag(sealedBag)
+  };
+
+  const deleteBag = (id: string) => {
+    const idx = latestRef.current.bags.findIndex((b) => b.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.bags[idx]) : null;
+    setBags((prev) => prev.filter((b) => b.id !== id));
+    const opId = generateIdempotencyKey('log');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'logistics_delivery',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.bagCode,
+        summary: pickLocalizedText(language, {
+          fr: `Sac navette ${existing.bagCode} supprimé`,
+          en: `Shuttle bag ${existing.bagCode} deleted`,
+          ar: `تم حذف حقيبة النقل ${existing.bagCode}`,
+        }),
+        undo: () => {
+          restoreAt(setBags, existing, idx);
+          trackLogisticsWrite('logistics_courier_bags', existing.id, existing.bagCode, () =>
+            syncCoordinator
+              .restoreRow('logistics_courier_bags', existing.id, currentStaffId)
+              .then(() => logisticsService.upsertBag(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setBags((prev) => prev.filter((b) => b.id !== existing.id));
+          trackLogisticsWrite('logistics_courier_bags', existing.id, existing.bagCode, () =>
+            logisticsService.deleteBag(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackLogisticsWrite('logistics_courier_bags', id, existing?.bagCode || id, () =>
+      logisticsService.deleteBag(id, currentStaffId),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
     );
   };
 
@@ -1506,6 +1556,92 @@ export const useLogisticsData = () => {
       logisticsService.upsertDischarge(scoped),
       { opId, undoEntryId: undoEntry?.id }
     );
+
+    const cashIn = Math.max(0, Number(scoped.actualCashTurnedInDzd || 0));
+    if (cashIn > 0) {
+      const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+      const today = new Date().toISOString().slice(0, 10);
+      const cashC = dzdToCentimes(cashIn);
+      try {
+        atriumActions.recordUnifiedPayment({
+          sourceVertical: 'logistics_delivery',
+          partyName: scoped.courierStaffId || 'Livreur Hub',
+          method: 'cash',
+          direction: 'inflow',
+          amountDzd: cashIn,
+          currency: activeCurrency,
+          paymentDate: today,
+          notes: `Décharge COD ${scoped.dischargeNumber}`,
+          idempotencyKey: `log_dch_pay_${scoped.id}`,
+          skipRewardEvent: true,
+          skipScfPosting: true,
+        });
+        atriumActions.postManualJournalEntry({
+          journalCode: 'CA',
+          entryDate: today,
+          pieceRef: scoped.dischargeNumber,
+          libelle: `Décharge COD chauffeur — ${scoped.dischargeNumber}`,
+          sourceVertical: 'logistics_delivery',
+          sourceEventType: 'payment',
+          sourceDocId: scoped.id,
+          idempotencyKey: `log_dch_scf_${scoped.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines: [
+            { accountCode: '531000', accountLabel: `Caisse Hub — ${scoped.dischargeNumber}`, debitCentimes: cashC, creditCentimes: 0 },
+            { accountCode: '467000', accountLabel: `Remise COD livreur — ${scoped.courierStaffId}`, debitCentimes: 0, creditCentimes: cashC },
+          ],
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+  };
+
+  const deleteDischarge = (id: string) => {
+    const idx = latestRef.current.discharges.findIndex((d) => d.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.discharges[idx]) : null;
+    setDischarges((prev) => prev.filter((d) => d.id !== id));
+    const opId = generateIdempotencyKey('log');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'logistics_delivery',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.dischargeNumber,
+        summary: pickLocalizedText(language, {
+          fr: `Décharge COD ${existing.dischargeNumber} supprimée`,
+          en: `COD discharge ${existing.dischargeNumber} deleted`,
+          ar: `تم حذف محضر التبرئة ${existing.dischargeNumber}`,
+        }),
+        undo: () => {
+          restoreAt(setDischarges, existing, idx);
+          trackLogisticsWrite('logistics_discharges', existing.id, existing.dischargeNumber, () =>
+            syncCoordinator
+              .restoreRow('logistics_discharges', existing.id, currentStaffId)
+              .then(() => logisticsService.upsertDischarge(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setDischarges((prev) => prev.filter((d) => d.id !== existing.id));
+          trackLogisticsWrite('logistics_discharges', existing.id, existing.dischargeNumber, () =>
+            logisticsService.deleteDischarge(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackLogisticsWrite('logistics_discharges', id, existing?.dischargeNumber || id, () =>
+      logisticsService.deleteDischarge(id, currentStaffId),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
   };
 
   const addRemittance = (remittance: MerchantRemittanceBatch) => {
@@ -1552,6 +1688,51 @@ export const useLogisticsData = () => {
     );
   };
 
+  const deleteRemittance = (id: string) => {
+    const idx = latestRef.current.remittances.findIndex((r) => r.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.remittances[idx]) : null;
+    setRemittances((prev) => prev.filter((r) => r.id !== id));
+    const opId = generateIdempotencyKey('log');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'logistics_delivery',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.batchNumber,
+        summary: pickLocalizedText(language, {
+          fr: `Lot virement ${existing.batchNumber} supprimé`,
+          en: `Remittance batch ${existing.batchNumber} deleted`,
+          ar: `تم حذف دفعة التحويل ${existing.batchNumber}`,
+        }),
+        undo: () => {
+          restoreAt(setRemittances, existing, idx);
+          trackLogisticsWrite('logistics_remittances', existing.id, existing.batchNumber, () =>
+            syncCoordinator
+              .restoreRow('logistics_remittances', existing.id, currentStaffId)
+              .then(() => logisticsService.upsertRemittance(withBranch(cloneSnapshot(existing)))),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setRemittances((prev) => prev.filter((r) => r.id !== existing.id));
+          trackLogisticsWrite('logistics_remittances', existing.id, existing.batchNumber, () =>
+            logisticsService.deleteRemittance(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackLogisticsWrite('logistics_remittances', id, existing?.batchNumber || id, () =>
+      logisticsService.deleteRemittance(id, currentStaffId),
+      undoEntryId ? { opId, undoEntryId } : { emitPillToast: true }
+    );
+  };
+
   const executeRemittance = (batchId: string): { ok: boolean; error?: string } => {
     const existing = latestRef.current.remittances.find((r) => r.id === batchId);
     if (!existing) return { ok: false, error: 'Remittance batch not found' };
@@ -1571,6 +1752,48 @@ export const useLogisticsData = () => {
     });
     const nextSnap = cloneSnapshot(executed);
     setRemittances((prev) => prev.map((r) => (r.id === batchId ? executed : r)));
+
+    const netPayout = Math.max(0, Number(executed.netPayoutDzd || 0));
+    if (netPayout > 0) {
+      const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+      const today = new Date().toISOString().slice(0, 10);
+      const netC = dzdToCentimes(netPayout);
+      try {
+        atriumActions.recordUnifiedPayment({
+          sourceVertical: 'logistics_delivery',
+          partyId: executed.crmPartyId,
+          partyName: executed.merchantName,
+          method: 'bank_transfer',
+          direction: 'outflow',
+          amountDzd: netPayout,
+          currency: activeCurrency,
+          paymentDate: today,
+          notes: `Virement CCP/SFP01 ${executed.batchNumber}`,
+          idempotencyKey: `log_rem_pay_${executed.id}`,
+          skipRewardEvent: true,
+          skipScfPosting: true,
+        });
+        atriumActions.postManualJournalEntry({
+          journalCode: 'BQ',
+          entryDate: today,
+          pieceRef: executed.batchNumber,
+          libelle: `Reversement COD marchand — ${executed.merchantName} (${executed.batchNumber})`,
+          sourceVertical: 'logistics_delivery',
+          sourceEventType: 'payment',
+          sourceDocId: executed.id,
+          idempotencyKey: `log_rem_scf_${executed.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines: [
+            { accountCode: '467000', accountLabel: `COD dû marchand ${executed.merchantName}`, debitCentimes: netC, creditCentimes: 0 },
+            { accountCode: '512000', accountLabel: `Banque / CCP — ${executed.batchNumber}`, debitCentimes: 0, creditCentimes: netC },
+          ],
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Non-blocking fallback
+      }
+    }
 
     const opId = generateIdempotencyKey('log');
     const undoEntry = registerUndoEntry({
@@ -1604,10 +1827,7 @@ export const useLogisticsData = () => {
       },
     });
     trackLogisticsWrite('logistics_remittances', executed.id, existing.batchNumber, () =>
-      logisticsService.upsertRemittance(executed)
-    );
-    trackLogisticsWrite('logistics_remittances', batchId, existing.batchNumber, () =>
-      logisticsService.executeRemittanceValidated(batchId, true),
+      logisticsService.upsertRemittance(executed),
       { opId, undoEntryId: undoEntry?.id }
     );
     return { ok: true };
@@ -1731,14 +1951,76 @@ export const useLogisticsData = () => {
     const payout: LogisticsDriverPayout = withBranch({
       ...p,
       id: `lpay_${Date.now()}_${driverPayouts.length}`,
-      payoutNumber: nextLogisticsSequentialCode('log_driver_pay', 'LPAY'),
+      payoutNumber: allocLogisticsDocNumber('log_driver_pay', 'LPAY'),
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(payout);
     setDriverPayouts((prev) => [payout, ...prev]);
     emitGuideAction('log_settle_payout');
+    const netPay = Math.max(0, Number(payout.netPayableDzd || 0));
+    if (netPay > 0) {
+      const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+      const today = new Date().toISOString().slice(0, 10);
+      const netC = dzdToCentimes(netPay);
+      try {
+        atriumActions.recordUnifiedPayment({
+          sourceVertical: 'logistics_delivery',
+          partyName: payout.driverName,
+          method: 'cash',
+          direction: 'outflow',
+          amountDzd: netPay,
+          currency: activeCurrency,
+          paymentDate: today,
+          notes: `Paie chauffeur ${payout.payoutNumber}`,
+          idempotencyKey: `log_dpay_${payout.id}`,
+          skipRewardEvent: true,
+          skipScfPosting: true,
+        });
+        atriumActions.postManualJournalEntry({
+          journalCode: 'CA',
+          entryDate: today,
+          pieceRef: payout.payoutNumber,
+          libelle: `Règlement livreur ${payout.driverName} — ${payout.payoutNumber}`,
+          sourceVertical: 'logistics_delivery',
+          sourceEventType: 'payroll_run',
+          sourceDocId: payout.id,
+          idempotencyKey: `log_dpay_scf_${payout.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines: [
+            { accountCode: '631000', accountLabel: `Rémunération livreur ${payout.driverName}`, debitCentimes: netC, creditCentimes: 0 },
+            { accountCode: '531000', accountLabel: `Caisse — ${payout.payoutNumber}`, debitCentimes: 0, creditCentimes: netC },
+          ],
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: payout.payoutNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Paie chauffeur ${payout.payoutNumber} enregistrée`,
+        en: `Driver payout ${payout.payoutNumber} recorded`,
+        ar: `تم تسجيل مستحقات السائق ${payout.payoutNumber}`,
+      }),
+      undo: () => {
+        setDriverPayouts((prev) => prev.filter((item) => item.id !== snap.id));
+      },
+      redo: () => {
+        setDriverPayouts((prev) => (prev.some((item) => item.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_driver_payouts', payout.id, payout.payoutNumber, () =>
       logisticsService.upsertDriverPayout(payout, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return payout;
   };
@@ -1748,10 +2030,59 @@ export const useLogisticsData = () => {
       ...logInput,
       id: `vlog_${Date.now()}_${vehicleLogs.length}`,
     });
+    const snap = cloneSnapshot(log);
     setVehicleLogs((prev) => [log, ...prev]);
+    const cost = Math.max(0, Number(log.costDzd || 0));
+    if (cost > 0) {
+      const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+      const today = (log.loggedAt || new Date().toISOString()).slice(0, 10);
+      const costC = dzdToCentimes(cost);
+      try {
+        atriumActions.postManualJournalEntry({
+          journalCode: 'CA',
+          entryDate: today,
+          pieceRef: `FLT-${log.vehiclePlate}`,
+          libelle: `Charge flotte (${log.logKind}) — ${log.vehiclePlate}`,
+          sourceVertical: 'logistics_delivery',
+          sourceEventType: 'purchase_receipt',
+          sourceDocId: log.id,
+          idempotencyKey: `log_vlog_scf_${log.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines: [
+            { accountCode: log.logKind === 'Fuel' ? '606200' : '615000', accountLabel: `${log.logKind} ${log.vehiclePlate}`, debitCentimes: costC, creditCentimes: 0 },
+            { accountCode: '531000', accountLabel: `Caisse flotte ${log.vehiclePlate}`, debitCentimes: 0, creditCentimes: costC },
+          ],
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: log.vehiclePlate,
+      summary: pickLocalizedText(language, {
+        fr: `Journal flotte ${log.vehiclePlate} ajouté`,
+        en: `Vehicle log ${log.vehiclePlate} added`,
+        ar: `تم إضافة سجل المركبة ${log.vehiclePlate}`,
+      }),
+      undo: () => {
+        setVehicleLogs((prev) => prev.filter((item) => item.id !== snap.id));
+      },
+      redo: () => {
+        setVehicleLogs((prev) => (prev.some((item) => item.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_vehicle_logs', log.id, log.vehiclePlate, () =>
       logisticsService.upsertVehicleLog(log, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return log;
   };
@@ -1768,7 +2099,7 @@ export const useLogisticsData = () => {
     });
     const inv: LogisticsMerchantFeeInvoice = withBranch({
       id: `mfi_${Date.now()}_${merchantFeeInvoices.length}`,
-      invoiceNumber: nextLogisticsSequentialCode('invoice', 'FAC'),
+      invoiceNumber: allocLogisticsDocNumber('invoice', 'FAC'),
       merchantName: summary.merchantName,
       periodLabel: summary.periodLabel,
       deliveredCount: summary.deliveredCount,
@@ -1780,10 +2111,89 @@ export const useLogisticsData = () => {
       status: 'Issued',
       issuedAt: new Date().toISOString().slice(0, 10),
     });
+    const snap = cloneSnapshot(inv);
     setMerchantFeeInvoices((prev) => [inv, ...prev]);
+
+    const ttcAmount = Math.max(0, Number(inv.totalFeesTtcDzd || 0));
+    if (ttcAmount > 0) {
+      const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+      const htAmount = Math.round((ttcAmount / (1 + Math.max(0, tvaRatePercent) / 100)) * 100) / 100;
+      const tvaAmount = Math.max(0, Math.round((ttcAmount - htAmount) * 100) / 100);
+      const ttcC = dzdToCentimes(ttcAmount);
+      const htC = dzdToCentimes(htAmount);
+      const tvaC = Math.max(0, ttcC - htC);
+      try {
+        atriumActions.createUnifiedDocument({
+          docType: 'facture',
+          sourceVertical: 'logistics_delivery',
+          partyName: inv.merchantName,
+          docDate: inv.issuedAt,
+          paymentMethod: 'bank_transfer',
+          currency: activeCurrency,
+          fxRate: 1,
+          sourceEntityType: 'logistics_merchant_fee_invoice',
+          sourceEntityId: inv.id,
+          items: [
+            {
+              description: `Prestations livraison & COD ${inv.periodLabel} — ${inv.merchantName}`,
+              isService: true,
+              quantity: 1,
+              unitPriceHt: htAmount,
+              tvaPercent: tvaRatePercent,
+            },
+          ],
+          issueImmediately: true,
+        });
+        const scfLines = [
+          { accountCode: '411000', accountLabel: `Marchand ${inv.merchantName}`, debitCentimes: ttcC, creditCentimes: 0 },
+          { accountCode: '706000', accountLabel: `Prestations transport ${inv.invoiceNumber}`, debitCentimes: 0, creditCentimes: htC },
+        ];
+        if (tvaC > 0) {
+          scfLines.push({ accountCode: '445710', accountLabel: `TVA collectée ${inv.invoiceNumber}`, debitCentimes: 0, creditCentimes: tvaC });
+        }
+        atriumActions.postManualJournalEntry({
+          journalCode: 'VE',
+          entryDate: inv.issuedAt,
+          pieceRef: inv.invoiceNumber,
+          libelle: `Facture frais transport marchand ${inv.merchantName} (${inv.invoiceNumber})`,
+          sourceVertical: 'logistics_delivery',
+          sourceEventType: 'sale_invoice',
+          sourceDocId: inv.id,
+          idempotencyKey: `log_mfi_scf_${inv.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines: scfLines,
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Non-blocking fallback
+      }
+    }
+
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: inv.invoiceNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Facture marchand ${inv.invoiceNumber} émise`,
+        en: `Merchant fee invoice ${inv.invoiceNumber} issued`,
+        ar: `تم إصدار فاتورة التاجر ${inv.invoiceNumber}`,
+      }),
+      undo: () => {
+        setMerchantFeeInvoices((prev) => prev.filter((item) => item.id !== snap.id));
+      },
+      redo: () => {
+        setMerchantFeeInvoices((prev) => (prev.some((item) => item.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_merchant_fee_invoices', inv.id, inv.invoiceNumber, () =>
       logisticsService.upsertMerchantFeeInvoice(inv, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return inv;
   };
@@ -1817,13 +2227,35 @@ export const useLogisticsData = () => {
     const item: LogisticsFreightWaybill = withBranch({
       ...input,
       id: `frt_${Date.now()}_${freightWaybills.length}`,
-      waybillNumber: nextLogisticsSequentialCode('log_waybill', 'FRT'),
+      waybillNumber: allocLogisticsDocNumber('log_waybill', 'FRT'),
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(item);
     setFreightWaybills((prev) => [item, ...prev]);
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.waybillNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Lettre de voiture ${item.waybillNumber} créée`,
+        en: `Freight waybill ${item.waybillNumber} created`,
+        ar: `تم إنشاء بوليصة الشحن ${item.waybillNumber}`,
+      }),
+      undo: () => {
+        setFreightWaybills((prev) => prev.filter((x) => x.id !== snap.id));
+      },
+      redo: () => {
+        setFreightWaybills((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_freight_waybills', item.id, item.waybillNumber, () =>
       logisticsService.upsertFreightWaybill(item, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return item;
   };
@@ -1832,13 +2264,35 @@ export const useLogisticsData = () => {
     const item: LogisticsMovingQuote = withBranch({
       ...input,
       id: `mov_${Date.now()}_${movingQuotes.length}`,
-      quoteNumber: nextLogisticsSequentialCode('quote', 'DEV'),
+      quoteNumber: allocLogisticsDocNumber('quote', 'DEV'),
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(item);
     setMovingQuotes((prev) => [item, ...prev]);
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.quoteNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Devis déménagement ${item.quoteNumber} créé`,
+        en: `Moving quote ${item.quoteNumber} created`,
+        ar: `تم إنشاء عرض النقل ${item.quoteNumber}`,
+      }),
+      undo: () => {
+        setMovingQuotes((prev) => prev.filter((x) => x.id !== snap.id));
+      },
+      redo: () => {
+        setMovingQuotes((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_moving_quotes', item.id, item.quoteNumber, () =>
       logisticsService.upsertMovingQuote(item, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return item;
   };
@@ -1849,10 +2303,32 @@ export const useLogisticsData = () => {
       id: `cold_${Date.now()}_${coldChainLogs.length}`,
       recordedAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(item);
     setColdChainLogs((prev) => [item, ...prev]);
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.vehiclePlate,
+      summary: pickLocalizedText(language, {
+        fr: `Relevé chaîne du froid ${item.vehiclePlate} enregistré`,
+        en: `Cold chain log ${item.vehiclePlate} recorded`,
+        ar: `تم تسجيل قياس التبريد ${item.vehiclePlate}`,
+      }),
+      undo: () => {
+        setColdChainLogs((prev) => prev.filter((x) => x.id !== snap.id));
+      },
+      redo: () => {
+        setColdChainLogs((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_cold_chain_logs', item.id, item.vehiclePlate, () =>
       logisticsService.upsertColdChainLog(item, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return item;
   };
@@ -1861,13 +2337,35 @@ export const useLogisticsData = () => {
     const item: LogisticsCustomsDossier = withBranch({
       ...input,
       id: `cust_${Date.now()}_${customsDossiers.length}`,
-      dossierNumber: nextLogisticsSequentialCode('log_customs', 'D10'),
+      dossierNumber: allocLogisticsDocNumber('log_customs', 'D10'),
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(item);
     setCustomsDossiers((prev) => [item, ...prev]);
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.dossierNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Dossier D10 ${item.dossierNumber} créé`,
+        en: `Customs dossier ${item.dossierNumber} created`,
+        ar: `تم فتح الملف الجمركي ${item.dossierNumber}`,
+      }),
+      undo: () => {
+        setCustomsDossiers((prev) => prev.filter((x) => x.id !== snap.id));
+      },
+      redo: () => {
+        setCustomsDossiers((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_customs_dossiers', item.id, item.dossierNumber, () =>
       logisticsService.upsertCustomsDossier(item, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return item;
   };
@@ -1876,13 +2374,35 @@ export const useLogisticsData = () => {
     const item: LogisticsTowingDispatch = withBranch({
       ...input,
       id: `tow_${Date.now()}_${towingDispatches.length}`,
-      dispatchNumber: nextLogisticsSequentialCode('log_towing', 'TOW'),
+      dispatchNumber: allocLogisticsDocNumber('log_towing', 'TOW'),
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(item);
     setTowingDispatches((prev) => [item, ...prev]);
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.dispatchNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Dépannage ${item.dispatchNumber} enregistré`,
+        en: `Towing dispatch ${item.dispatchNumber} recorded`,
+        ar: `تم تسجيل طلب القطر ${item.dispatchNumber}`,
+      }),
+      undo: () => {
+        setTowingDispatches((prev) => prev.filter((x) => x.id !== snap.id));
+      },
+      redo: () => {
+        setTowingDispatches((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+      },
+    });
     trackLogisticsWrite('logistics_towing_dispatches', item.id, item.dispatchNumber, () =>
       logisticsService.upsertTowingDispatch(item, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return item;
   };
@@ -1965,11 +2485,14 @@ export const useLogisticsData = () => {
       updateShipmentStatus,
       addBag,
       sealBag,
+      deleteBag,
       addManifest,
       updateManifest,
       deleteManifest,
       addDischarge,
+      deleteDischarge,
       addRemittance,
+      deleteRemittance,
       executeRemittance,
       toggleSettledId,
       setSettledIds,

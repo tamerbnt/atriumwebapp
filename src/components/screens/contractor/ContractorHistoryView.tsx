@@ -338,7 +338,7 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-contractor-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Ref', 'Project', 'Details', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Ref', 'Project', 'Details', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.refCode, i.projectTitle, i.detailText, i.amountDzd, i.status, i.dateStr])
         )
       }

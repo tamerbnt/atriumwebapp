@@ -134,6 +134,9 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
     canAccessScheduler &&
     activeManufacturingRole !== 'operateur' &&
     activeManufacturingRole !== 'magasinier';
+  const canDeleteOrders =
+    !isReadOnlyAuditor &&
+    !['operateur', 'qualite', 'commercial_devis'].includes(activeManufacturingRole || '');
   const businessCurrency = useBusinessCurrency();
   const taxContext = useTaxRegimeContext();
   const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig?.defaultTvaRate ?? 19);
@@ -589,7 +592,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
       'Lot Number',
       'Status',
       'Due Date',
-      'Total Cost (DZD)',
+      `Total Cost (${businessCurrency})`,
       'Auto-ID Token',
       'Verification Link',
     ];
@@ -613,7 +616,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
     });
     downloadCsvSafe(`manufacturing_orders_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير أوامر التصنيع' : 'Export des ordres de fabrication terminé', 'info');
-  }, [sortedOrders, branchesById, currentBranch, language, isAr, getOfToken]);
+  }, [sortedOrders, branchesById, currentBranch, language, businessCurrency, isAr, getOfToken]);
 
   const activeFiltersCount = useMemo(() => {
     let c = 0;
@@ -970,14 +973,14 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
               },
             },
           ]}
-          onBulkDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
+          onBulkDelete={canDeleteOrders ? handleBulkDelete : undefined}
           isPinned={(o) => pinnedIds.has(o.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeOrder?.id}
           onItemClick={handleSelectOrder}
           onViewDetails={handleSelectOrder}
           onEdit={isReadOnlyAuditor ? undefined : handleOpenEdit}
-          onDelete={isReadOnlyAuditor ? undefined : handleDelete}
+          onDelete={canDeleteOrders ? handleDelete : undefined}
           getRowMeta={(o): Partial<KineticRowData> => {
             const bInfo = resolveRecordBranch(o, branchesById, currentBranch, language);
             const target = o.targetQuantity || o.quantityOrdered || 1;
@@ -1038,16 +1041,20 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
                       handleOpenEdit(o);
                     },
                   },
-                  {
-                    id: 'del',
-                    label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-                    icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
-                    isDanger: true,
-                    onClick: (e) => {
-                      e.stopPropagation();
-                      handleDelete(o);
-                    },
-                  },
+                  ...(canDeleteOrders
+                    ? [
+                        {
+                          id: 'del',
+                          label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                          icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                          isDanger: true,
+                          onClick: (e: React.MouseEvent) => {
+                            e.stopPropagation();
+                            handleDelete(o);
+                          },
+                        },
+                      ]
+                    : []),
                 ]
           }
           getDetailActions={(o): KineticDetailAction[] => [
@@ -1226,7 +1233,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
         onTabChange={setActiveTab}
         onSelectItem={(o) => handleSelectOrder(o)}
         onClose={() => setSelectedOrder(null)}
-        onDelete={isReadOnlyAuditor ? undefined : handleDelete}
+        onDelete={canDeleteOrders ? handleDelete : undefined}
         holdToDelete
         renderBody={(ord, tab) => {
           const bom = ord.bomId ? bomMap.get(ord.bomId) : undefined;

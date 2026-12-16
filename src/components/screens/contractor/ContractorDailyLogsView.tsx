@@ -32,9 +32,14 @@ import {
   shallowEqualObjects,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { formatMoney } from '../../../utils/rules';
+import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -94,9 +99,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     account,
     language,
     currentBusiness,
+    currentBusinessConfig,
     currentBranch,
     branches,
     currentUser,
+    activeContractorRole,
     isSyncing,
     networkMode,
     lastSyncedAt,
@@ -105,16 +112,37 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       account: s.account,
       language: s.language,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
+      activeContractorRole: s.activeContractorRole,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('construction_contractor', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const hasHseModule = capabilities.isModuleEnabled('safety_hse');
+  const hasCacobatphModule = capabilities.isModuleEnabled('daily_workers_cacobatph');
+  const canEditLogs = !isReadOnlyAuditor && activeContractorRole !== 'magasinier_chantier';
+  const canEditConcrete = !isReadOnlyAuditor && activeContractorRole !== 'magasinier_chantier';
+  const canEditHse = !isReadOnlyAuditor && activeContractorRole !== 'magasinier_chantier';
+  const canEditMaterials = !isReadOnlyAuditor && activeContractorRole !== 'hse_qualite';
+  const canReceiveRequisitions =
+    !isReadOnlyAuditor && !['chef_chantier', 'hse_qualite'].includes(activeContractorRole || '');
+  const canCreatePayroll =
+    !isReadOnlyAuditor && !['hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
+  const canSettlePayroll =
+    !isReadOnlyAuditor &&
+    !['chef_chantier', 'hse_qualite', 'magasinier_chantier'].includes(activeContractorRole || '');
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -124,9 +152,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     selectedProjectId,
     setSelectedProjectId,
     addDailyLog,
+    deleteDailyLog,
     concretePours,
     addConcretePour,
     updateConcretePour,
+    signoffConcretePour,
     equipmentLogs,
     addEquipmentLog,
     siteMaterials,
@@ -144,6 +174,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const [activeSection, setActiveSection] = useState<'logs' | 'concrete' | 'equipment' | 'hse' | 'materials' | 'payroll'>('logs');
   useGuideEnsureTab(['scheduler'], ['logs', 'concrete', 'equipment', 'hse', 'materials', 'payroll'], setActiveSection);
+  useEffect(() => {
+    if ((activeSection === 'hse' && !hasHseModule) || (activeSection === 'payroll' && !hasCacobatphModule)) {
+      setActiveSection('logs');
+    }
+  }, [activeSection, hasHseModule, hasCacobatphModule]);
   const sectionTransition = useTabTransition(activeSection, { kind: 'bead' });
   const displaySection = sectionTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
@@ -511,8 +546,18 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     label: `${p.projectCode} - ${p.projectName.substring(0, 24)}...`,
   }));
 
+  const handleDeleteLog = useCallback(
+    (log: ContractorDailyLog) => {
+      if (!canEditLogs) return;
+      deleteDailyLog(log.id);
+      if (selectedLog?.id === log.id) setSelectedLog(null);
+    },
+    [canEditLogs, deleteDailyLog, selectedLog]
+  );
+
   const handleCreateLog = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditLogs) return;
     if (!tasks.trim()) {
       showToast(
         isAr ? 'يرجى تدوين الأعمال المنجزة' : 'Veuillez saisir les tâches accomplies',
@@ -557,6 +602,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const handleCreateConcretePour = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditConcrete) return;
     const volNum = parseFloat(pourVolume);
     const slumpNum = pourSlump.trim() === '' ? 0 : parseFloat(pourSlump);
     const cylNum = pourCylinders.trim() === '' ? 0 : parseInt(pourCylinders, 10);
@@ -632,14 +678,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   };
 
   const handleOpenHseAudit = useCallback((log?: ContractorDailyLog) => {
+    if (!canEditHse || !hasHseModule) return;
     if (log) {
       setHseZone(`${log.date} · ${selectedProject?.projectCode || 'Chantier'}`);
     }
     setIsHseModalOpen(true);
-  }, [selectedProject?.projectCode]);
+  }, [canEditHse, hasHseModule, selectedProject?.projectCode]);
 
   const handleCreateHseIncident = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditHse || !hasHseModule) return;
     if (!hseDescription.trim()) {
       showToast(isAr ? 'يرجى وصف الحادث أو الملاحظة' : 'Veuillez décrire le constat ou incident HSE', 'error');
       return;
@@ -672,6 +720,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const handleCreateRequisition = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditMaterials) return;
     const qty = parseFloat(reqQty);
     const unitCost = parseFloat(reqUnitCost) || 0;
     if (!reqMatName.trim() || !Number.isFinite(qty) || qty <= 0) {
@@ -682,6 +731,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
       return;
     }
+    const todayIso = new Date().toISOString().split('T')[0];
     const matchedMat = projectSiteMaterials.find((m) => m.name.toLowerCase() === reqMatName.trim().toLowerCase());
     addMaterialRequisition({
       id: `req_${Date.now()}`,
@@ -691,7 +741,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       staffId: currentUser.id,
       projectId: selectedProject?.id || selectedProjectId,
       materialId: matchedMat?.id,
-      reqNumber: `BSM-${String(projectRequisitions.length + 1).padStart(3, '0')}`,
+      reqNumber: allocateDocumentNumber('btp_req', todayIso, 'BSM').formattedNumber,
       materialName: reqMatName.trim(),
       unit: matchedMat?.unit || 'Tonne',
       qtyRequested: qty,
@@ -706,6 +756,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const handleCreateDailyPayroll = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canCreatePayroll || !hasCacobatphModule) return;
     const days = parseFloat(payrollDays) || 1;
     const rate = parseFloat(payrollRate) || 0;
     if (!payrollWorkerName.trim() || days <= 0 || rate <= 0) {
@@ -741,6 +792,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const handleUpdateConcrete28dMpa = useCallback(
     (pour: (typeof projectConcretePours)[number], rawValue: string, targetMpa: number) => {
+      if (!canEditConcrete) return;
       const val = parseFloat(rawValue);
       if (!Number.isFinite(val) || val <= 0) {
         showToast('Saisir une résistance 28j valide (MPa)', 'error');
@@ -760,11 +812,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         showToast(`Écrasement 28j validé (${val} MPa ≥ ${targetMpa} MPa)`, 'success');
       }
     },
-    [updateConcretePour]
+    [canEditConcrete, updateConcretePour]
   );
 
   const handleCreateEquipmentLog = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditLogs) return;
     const h = parseFloat(eqHours);
     const liters = eqFuelLiters.trim() === '' ? 0 : parseFloat(eqFuelLiters);
     const theoreticalRate = eqTheoreticalBurnRate.trim() === '' ? 0 : parseFloat(eqTheoreticalBurnRate);
@@ -946,12 +999,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPvLogToPrint(log),
       },
-      {
-        id: 'hse',
-        label: 'HSE',
-        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenHseAudit(log),
-      },
+      ...(canEditHse && hasHseModule
+        ? [
+            {
+              id: 'hse',
+              label: 'HSE',
+              icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenHseAudit(log),
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedLogIds.has(log.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -959,7 +1016,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         onClick: () => handleTogglePinLog(log.id),
       },
     ],
-    [isAr, pinnedLogIds, handleTogglePinLog, handleOpenHseAudit]
+    [isAr, canEditHse, hasHseModule, pinnedLogIds, handleTogglePinLog, handleOpenHseAudit]
   );
 
   const getDetailActions = useCallback(
@@ -970,21 +1027,25 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setPvLogToPrint(log),
       },
-      {
-        id: 'duplicate',
-        label: isAr ? 'تكرار' : 'Dupliquer',
-        icon: <Copy size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          const dup: ContractorDailyLog = {
-            ...log,
-            id: `log_${Date.now()}`,
-            date: new Date().toISOString().split('T')[0],
-            createdAt: new Date().toISOString(),
-          };
-          addDailyLog(dup);
-          setSelectedLog(dup);
-        },
-      },
+      ...(canEditLogs
+        ? [
+            {
+              id: 'duplicate',
+              label: isAr ? 'تكرار' : 'Dupliquer',
+              icon: <Copy size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                const dup: ContractorDailyLog = {
+                  ...log,
+                  id: `log_${Date.now()}`,
+                  date: new Date().toISOString().split('T')[0],
+                  createdAt: new Date().toISOString(),
+                };
+                addDailyLog(dup);
+                setSelectedLog(dup);
+              },
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedLogIds.has(log.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -992,7 +1053,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         onClick: () => handleTogglePinLog(log.id),
       },
     ],
-    [isAr, addDailyLog, pinnedLogIds, handleTogglePinLog]
+    [isAr, canEditLogs, addDailyLog, pinnedLogIds, handleTogglePinLog]
   );
 
   const columns: ColumnDefinition<ContractorDailyLog>[] = useMemo(
@@ -1102,20 +1163,26 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'اليومية' : isEn ? 'Site Log' : 'Journal'}
-        primaryAction={{
-          label:
-            activeSection === 'logs'
-              ? isAr ? 'محضر يومي جديد' : 'Nouveau Rapport'
-              : activeSection === 'concrete'
-              ? isAr ? 'تسجيل صبة خرسانة' : 'Enregistrer Coulée'
-              : isAr ? 'تسجيل ساعات ووقود' : 'Pointer Engin & Gasoil',
-          onClick: () => {
-            if (activeSection === 'logs') setIsLogModalOpen(true);
-            else if (activeSection === 'concrete') setIsConcreteModalOpen(true);
-            else setIsEquipmentModalOpen(true);
-          },
-          dataAction: 'add-daily-log-entry',
-        }}
+        primaryAction={
+          (activeSection === 'logs' && canEditLogs) ||
+          (activeSection === 'concrete' && canEditConcrete) ||
+          (activeSection !== 'logs' && activeSection !== 'concrete' && canEditLogs)
+            ? {
+                label:
+                  activeSection === 'logs'
+                    ? isAr ? 'محضر يومي جديد' : 'Nouveau Rapport'
+                    : activeSection === 'concrete'
+                    ? isAr ? 'تسجيل صبة خرسانة' : 'Enregistrer Coulée'
+                    : isAr ? 'تسجيل ساعات ووقود' : 'Pointer Engin & Gasoil',
+                onClick: () => {
+                  if (activeSection === 'logs') setIsLogModalOpen(true);
+                  else if (activeSection === 'concrete') setIsConcreteModalOpen(true);
+                  else setIsEquipmentModalOpen(true);
+                },
+                dataAction: 'add-daily-log-entry',
+              }
+            : undefined
+        }
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
             <Button
@@ -1162,24 +1229,32 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             label: isAr ? 'ساعات العتاد والوقود' : 'Parc Engins & Gasoil',
             count: projectEquipmentLogs.length,
           },
-          {
-            value: 'hse',
-            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-            label: isAr ? 'حوادث السلامة HSE' : 'Incidents & Audits HSE',
-            count: projectSafetyIncidents.length,
-          },
+          ...(hasHseModule
+            ? [
+                {
+                  value: 'hse',
+                  icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                  label: isAr ? 'حوادث السلامة HSE' : 'Incidents & Audits HSE',
+                  count: projectSafetyIncidents.length,
+                },
+              ]
+            : []),
           {
             value: 'materials',
             icon: <PackageCheck size={16} strokeWidth={2} aria-hidden="true" />,
             label: isAr ? 'مخزون المواد والطلبات' : 'Matériaux & Réquisitions',
             count: projectRequisitions.length,
           },
-          {
-            value: 'payroll',
-            icon: <HardHat size={16} strokeWidth={2} aria-hidden="true" />,
-            label: isAr ? 'العمال اليوميون' : 'Paie Journaliers',
-            count: projectDailyPayrolls.length,
-          },
+          ...(hasCacobatphModule
+            ? [
+                {
+                  value: 'payroll',
+                  icon: <HardHat size={16} strokeWidth={2} aria-hidden="true" />,
+                  label: isAr ? 'العمال اليوميون' : 'Paie Journaliers',
+                  count: projectDailyPayrolls.length,
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -1301,8 +1376,33 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               setSortBy(k);
               setSortDir(d);
             }}
-            selectedIds={selectedIds}
-            onSelectionChange={setSelectedIds}
+            selectedIds={canEditLogs ? selectedIds : undefined}
+            onSelectionChange={canEditLogs ? setSelectedIds : undefined}
+            onDelete={canEditLogs ? handleDeleteLog : undefined}
+            onBulkDelete={
+              canEditLogs
+                ? (ids) => {
+                    const targets = sortedLogs.filter((l) => ids.has(l.id));
+                    if (targets.length === 0) return;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'construction_contractor',
+                        affectedCount: targets.length,
+                        summary: pickLocalizedText(language, {
+                          fr: `${targets.length} journal(aux) supprimé(s)`,
+                          en: `${targets.length} daily log(s) deleted`,
+                          ar: `تم حذف ${targets.length} تقارير يومية`,
+                        }),
+                      },
+                      () => {
+                        targets.forEach((l) => deleteDailyLog(l.id));
+                        setSelectedIds(new Set());
+                      }
+                    );
+                  }
+                : undefined
+            }
             isPinned={(log) => pinnedLogIds.has(log.id)}
             onTogglePin={(log) => handleTogglePinLog(log.id)}
             openItemId={activeLog?.id || null}
@@ -1326,32 +1426,40 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setPvLogToPrint(log),
               },
-              {
-                id: 'hse',
-                label: isAr ? 'تأكيد السلامة' : 'Audit HSE',
-                icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleOpenHseAudit(log),
-              },
-              {
-                id: 'duplicate',
-                label: isAr ? 'تكرار المحضر' : 'Dupliquer Log',
-                icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  const dup: ContractorDailyLog = {
-                    ...log,
-                    id: `log_${Date.now()}`,
-                    date: new Date().toISOString().split('T')[0],
-                    createdAt: new Date().toISOString(),
-                  };
-                  addDailyLog(dup);
-                  setSelectedLog(dup);
-                },
-              },
+              ...(canEditHse && hasHseModule
+                ? [
+                    {
+                      id: 'hse',
+                      label: isAr ? 'تأكيد السلامة' : 'Audit HSE',
+                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleOpenHseAudit(log),
+                    },
+                  ]
+                : []),
+              ...(canEditLogs
+                ? [
+                    {
+                      id: 'duplicate',
+                      label: isAr ? 'تكرار المحضر' : 'Dupliquer Log',
+                      icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        const dup: ContractorDailyLog = {
+                          ...log,
+                          id: `log_${Date.now()}`,
+                          date: new Date().toISOString().split('T')[0],
+                          createdAt: new Date().toISOString(),
+                        };
+                        addDailyLog(dup);
+                        setSelectedLog(dup);
+                      },
+                    },
+                  ]
+                : []),
             ]}
             emptyTitle={isAr ? 'لا توجد تقارير يومية' : 'Aucun journal de chantier'}
             emptyDescription={isAr ? 'سجل أول تقرير يومي للورشة' : 'Créez votre premier rapport journalier'}
-            primaryActionLabel={isAr ? 'محضر يومي جديد' : 'Nouveau Rapport'}
-            onAddFirstItem={() => setIsLogModalOpen(true)}
+            primaryActionLabel={canEditLogs ? (isAr ? 'محضر يومي جديد' : 'Nouveau Rapport') : undefined}
+            onAddFirstItem={canEditLogs ? () => setIsLogModalOpen(true) : undefined}
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
@@ -1371,13 +1479,15 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 ? 'سجل صبات الخرسانة ومطابقة المخابر المعتمدة CTC'
                 : 'Contrôle des Bétons & Écrasement d’Éprouvettes (CBA 93 / CTC)'}
             </h2>
-            <AtriumButton
-              variant="primary"
-              onClick={() => setIsConcreteModalOpen(true)}
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-            >
-              {isAr ? 'صبة خرسانة جديدة' : 'Nouvelle Coulée'}
-            </AtriumButton>
+            {canEditConcrete && (
+              <AtriumButton
+                variant="primary"
+                onClick={() => setIsConcreteModalOpen(true)}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              >
+                {isAr ? 'صبة خرسانة جديدة' : 'Nouvelle Coulée'}
+              </AtriumButton>
+            )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {projectConcretePours.map((pour) => {
@@ -1452,42 +1562,44 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                         {targetMpa} MPa
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="MPa 28j"
-                        value={draft28}
-                        onChange={(e) => setStrength28Inputs((prev) => ({ ...prev, [pour.id]: e.target.value }))}
-                        className="w-24 px-2 py-1 text-xs rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-[var(--ink)] tabular-nums"
-                      />
-                      <Button
-                        size={28}
-                        tone="soft"
-                        onClick={() => handleUpdateConcrete28dMpa(pour, draft28, targetMpa)}
-                      >
-                        MàJ 28j
-                      </Button>
-                      <Button
-                        size={28}
-                        tone="accent"
-                        disabled={!eval28.canSignOffPour || pour.signoffStatus === 'SignedOff'}
-                        onClick={() => {
-                          if (!eval28.canSignOffPour) return;
-                          updateConcretePour({
-                            ...pour,
-                            ctcClearanceObtained: true,
-                            signoffStatus: 'SignedOff',
-                            signedBy: currentUser?.fullName || 'Ingénieur CTC',
-                            signedAt: new Date().toISOString(),
-                            status: 'Passed28D',
-                          });
-                          showToast('Lot béton signé & validé CTC', 'success');
-                        }}
-                      >
-                        {pour.signoffStatus === 'SignedOff' ? 'Signé CTC' : 'Signer Lot'}
-                      </Button>
-                    </div>
+                    {canEditConcrete && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="MPa 28j"
+                          value={draft28}
+                          onChange={(e) => setStrength28Inputs((prev) => ({ ...prev, [pour.id]: e.target.value }))}
+                          className="w-24 px-2 py-1 text-xs rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-[var(--ink)] tabular-nums"
+                        />
+                        <Button
+                          size={28}
+                          tone="soft"
+                          onClick={() => handleUpdateConcrete28dMpa(pour, draft28, targetMpa)}
+                        >
+                          MàJ 28j
+                        </Button>
+                        <Button
+                          size={28}
+                          tone="accent"
+                          disabled={!eval28.canSignOffPour || pour.signoffStatus === 'SignedOff'}
+                          onClick={() => {
+                            if (!canEditConcrete || !eval28.canSignOffPour) return;
+                            signoffConcretePour({
+                              ...pour,
+                              ctcClearanceObtained: true,
+                              signoffStatus: 'SignedOff',
+                              signedBy: currentUser?.fullName || 'Ingénieur CTC',
+                              signedAt: new Date().toISOString(),
+                              status: 'Passed28D',
+                            });
+                            showToast('Lot béton signé & validé CTC', 'success');
+                          }}
+                        >
+                          {pour.signoffStatus === 'SignedOff' ? 'Signé CTC' : 'Signer Lot'}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                   {isCritical28 ? (
                     <div
@@ -1536,16 +1648,18 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         </div>
       )}
 
-      {displaySection === 'hse' && (
+      {hasHseModule && displaySection === 'hse' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="t-label font-semibold text-[var(--ink)]">
                 {isAr ? 'سجل حوادث السلامة والتفتيش HSE' : 'Registre Incidents & Audits Sécurité HSE'}
               </h2>
-              <AtriumButton variant="primary" size="sm" onClick={() => setIsHseModalOpen(true)} icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'تصريح حادث HSE' : 'Déclarer Incident / Audit HSE'}
-              </AtriumButton>
+              {canEditHse && (
+                <AtriumButton variant="primary" size="sm" onClick={() => setIsHseModalOpen(true)} icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'تصريح حادث HSE' : 'Déclarer Incident / Audit HSE'}
+                </AtriumButton>
+              )}
             </div>
             <div className="space-y-2">
               {projectSafetyIncidents.map((inc) => (
@@ -1561,7 +1675,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                     <span className={`px-2 py-0.5 rounded-full t-cap font-semibold ${inc.status === 'Resolved' || inc.status === 'Closed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
                       {inc.status}
                     </span>
-                    {inc.status !== 'Resolved' && inc.status !== 'Closed' && (
+                    {canEditHse && inc.status !== 'Resolved' && inc.status !== 'Closed' && (
                       <Button size={32} tone="soft" onClick={() => resolveSafetyIncident(inc.id, 'Action corrective vérifiée sur site')}>
                         {isAr ? 'معالجة' : 'Clôturer HSE'}
                       </Button>
@@ -1580,14 +1694,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'مخزون الورشة وطلبات التموين BSM' : 'Stock Matériaux Chantier & Bons de Réquisition'}
             </h2>
-            <form onSubmit={handleCreateRequisition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <LabelInput field="reqMatName" label={isAr ? 'المادة' : 'Matériau'} value={reqMatName} onChange={setReqMatName} />
-              <LabelInput field="reqQty" label={isAr ? 'الكمية' : 'Quantité'} type="number" value={reqQty} onChange={setReqQty} />
-              <LabelInput field="reqCost" label={isAr ? 'التكلفة الأحادية (دج)' : 'Prix unitaire (DZD)'} type="number" value={reqUnitCost} onChange={setReqUnitCost} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'طلب تموين BSM' : 'Émettre Réquisition'}
-              </Button>
-            </form>
+            {canEditMaterials && (
+              <form onSubmit={handleCreateRequisition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <LabelInput field="reqMatName" label={isAr ? 'المادة' : 'Matériau'} value={reqMatName} onChange={setReqMatName} />
+                <LabelInput field="reqQty" label={isAr ? 'الكمية' : 'Quantité'} type="number" value={reqQty} onChange={setReqQty} />
+                <LabelInput field="reqCost" label={isAr ? `التكلفة الأحادية (${businessCurrency})` : `Prix unitaire (${businessCurrency})`} type="number" value={reqUnitCost} onChange={setReqUnitCost} />
+                <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'طلب تموين BSM' : 'Émettre Réquisition'}
+                </Button>
+              </form>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'المخزون المتاح بالورشة' : 'Stock Disponible sur Site'}</h3>
@@ -1602,9 +1718,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                             {st.currentStockQty} {mat.unit} {st.isLowStock ? '· Stock bas' : ''}
                           </div>
                         </div>
-                        <Button size={32} tone="soft" onClick={() => adjustSiteMaterialStock(mat.id, -1)}>
-                          -1 {mat.unit}
-                        </Button>
+                        {canEditMaterials && (
+                          <Button size={32} tone="soft" onClick={() => adjustSiteMaterialStock(mat.id, -1)}>
+                            -1 {mat.unit}
+                          </Button>
+                        )}
                       </div>
                       <div className="w-40 pt-1">
                         <StandardBarcodeSvg value={mat.id.toUpperCase()} format="code128" height={20} className="w-full h-5" />
@@ -1621,7 +1739,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       <div className="font-semibold t-small text-[var(--ink)]">{req.reqNumber} · {req.materialName}</div>
                       <div className="t-cap text-[var(--muted)]">{req.qtyRequested} {req.unit} · {req.status}</div>
                     </div>
-                    {req.status !== 'Delivered' && (
+                    {canReceiveRequisitions && req.status !== 'Delivered' && (
                       <Button size={32} tone="accent" onClick={() => deliverMaterialRequisition(req.id)}>
                         {isAr ? 'تأكيد التسليم' : 'Réceptionner'}
                       </Button>
@@ -1634,36 +1752,40 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {displaySection === 'payroll' && (
+      {hasCacobatphModule && displaySection === 'payroll' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
             <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'نقاط الحضور وأجور العمال اليوميين' : 'Pointage & Paie des Ouvriers Journaliers (Chantier)'}
             </h2>
-            <form onSubmit={handleCreateDailyPayroll} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-              <LabelInput field="pwWorker" label={isAr ? 'الاسم الكامل' : 'Ouvrier'} value={payrollWorkerName} onChange={setPayrollWorkerName} placeholder="Belkacem Nabil" />
-              <LabelInput field="pwRole" label={isAr ? 'المهنة' : 'Qualification'} value={payrollRole} onChange={setPayrollRole} />
-              <LabelInput field="pwDays" label={isAr ? 'الأيام' : 'Jours'} type="number" value={payrollDays} onChange={setPayrollDays} />
-              <LabelInput field="pwRate" label={isAr ? 'الأجر اليومي' : 'Tarif/j (DZD)'} type="number" value={payrollRate} onChange={setPayrollRate} />
-              <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {isAr ? 'تسجيل الأجر' : 'Enregistrer Paie'}
-              </Button>
-            </form>
+            {canCreatePayroll && (
+              <form onSubmit={handleCreateDailyPayroll} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                <LabelInput field="pwWorker" label={isAr ? 'الاسم الكامل' : 'Ouvrier'} value={payrollWorkerName} onChange={setPayrollWorkerName} placeholder="Belkacem Nabil" />
+                <LabelInput field="pwRole" label={isAr ? 'المهنة' : 'Qualification'} value={payrollRole} onChange={setPayrollRole} />
+                <LabelInput field="pwDays" label={isAr ? 'الأيام' : 'Jours'} type="number" value={payrollDays} onChange={setPayrollDays} />
+                <LabelInput field="pwRate" label={isAr ? `الأجر اليومي (${businessCurrency})` : `Tarif/j (${businessCurrency})`} type="number" value={payrollRate} onChange={setPayrollRate} />
+                <Button tone="accent" size={40} type="submit" leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {isAr ? 'تسجيل الأجر' : 'Enregistrer Paie'}
+                </Button>
+              </form>
+            )}
             <div className="space-y-2">
               {projectDailyPayrolls.map((pw) => (
                 <div key={pw.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                   <div>
                     <div className="font-semibold t-small text-[var(--ink)]">{pw.workerName} · {pw.tradeRole}</div>
-                    <div className="t-cap text-[var(--muted)]">{pw.workDate} · {pw.daysWorked}j × {pw.dailyRateDzd} DZD</div>
+                    <div className="t-cap text-[var(--muted)]">{pw.workDate} · {pw.daysWorked}j × {formatMoney(pw.dailyRateDzd, businessCurrency)}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums font-semibold t-small">{pw.totalGrossDzd.toLocaleString()} DZD</span>
-                    {pw.paidStatus === 'Pending' ? (
+                    <span className="tabular-nums font-semibold t-small">{formatMoney(pw.totalGrossDzd, businessCurrency)}</span>
+                    {canSettlePayroll && pw.paidStatus === 'Pending' ? (
                       <Button size={32} tone="accent" onClick={() => markDailyWorkerPayrollPaid(pw.id)}>
                         {isAr ? 'دفع' : 'Payer'}
                       </Button>
-                    ) : (
+                    ) : pw.paidStatus !== 'Pending' ? (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 t-cap font-semibold">Payé</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 t-cap font-semibold">En attente</span>
                     )}
                   </div>
                 </div>
@@ -1694,14 +1816,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             showViewToggle
             onExport={handleExportEquipment}
             extraTrailingControls={
-              <AtriumButton
-                variant="primary"
-                size="sm"
-                onClick={() => setIsEquipmentModalOpen(true)}
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              >
-                {isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé'}
-              </AtriumButton>
+              canEditLogs ? (
+                <AtriumButton
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsEquipmentModalOpen(true)}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                >
+                  {isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé'}
+                </AtriumButton>
+              ) : undefined
             }
             onResetAllFilters={() => setEqSearchQuery('')}
           />
@@ -1857,12 +1981,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               },
             ]}
             getDetailActions={(log): KineticDetailAction[] => [
-              {
-                id: 'new-log',
-                label: isAr ? 'إضافة' : 'Nouveau Relevé',
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setIsEquipmentModalOpen(true),
-              },
+              ...(canEditLogs
+                ? [
+                    {
+                      id: 'new-log',
+                      label: isAr ? 'إضافة' : 'Nouveau Relevé',
+                      icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => setIsEquipmentModalOpen(true),
+                    },
+                  ]
+                : []),
               {
                 id: 'pin',
                 label: pinnedEquipmentIds.has(log.id) ? 'Détacher' : 'Épingler',
@@ -1872,8 +2000,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             ]}
             emptyTitle={isAr ? 'لا توجد سجلات للآليات' : 'Aucun relevé engin'}
             emptyDescription={isAr ? 'أضف أول سجل ساعات ووقود' : 'Enregistrez le premier relevé horaire & gasoil'}
-            primaryActionLabel={isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé'}
-            onAddFirstItem={() => setIsEquipmentModalOpen(true)}
+            primaryActionLabel={canEditLogs ? (isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé') : undefined}
+            onAddFirstItem={canEditLogs ? () => setIsEquipmentModalOpen(true) : undefined}
             onResetFilters={() => setEqSearchQuery('')}
             hasActiveFilters={eqSearchQuery.trim().length > 0}
           />
@@ -1934,6 +2062,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         onTabChange={setInspectorTab}
         onSelectItem={(log) => setSelectedLog(log)}
         onClose={() => setSelectedLog(null)}
+        onDelete={canEditLogs ? handleDeleteLog : undefined}
+        holdToDelete={canEditLogs}
         renderBody={(log, tab) => {
           if (tab === 'rollcall') {
             return (
@@ -2005,27 +2135,35 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       primary: true,
                       onClick: () => setPvLogToPrint(log),
                     },
-                    {
-                      id: 'duplicate',
-                      label: isAr ? 'تكرار' : 'Dupliquer',
-                      icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        const dup: ContractorDailyLog = {
-                          ...log,
-                          id: `log_${Date.now()}`,
-                          date: new Date().toISOString().split('T')[0],
-                          createdAt: new Date().toISOString(),
-                        };
-                        addDailyLog(dup);
-                        setSelectedLog(dup);
-                      },
-                    },
-                    {
-                      id: 'hse',
-                      label: 'Audit HSE',
-                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleOpenHseAudit(log),
-                    },
+                    ...(canEditLogs
+                      ? [
+                          {
+                            id: 'duplicate',
+                            label: isAr ? 'تكرار' : 'Dupliquer',
+                            icon: <Copy size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              const dup: ContractorDailyLog = {
+                                ...log,
+                                id: `log_${Date.now()}`,
+                                date: new Date().toISOString().split('T')[0],
+                                createdAt: new Date().toISOString(),
+                              };
+                              addDailyLog(dup);
+                              setSelectedLog(dup);
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(canEditHse && hasHseModule
+                      ? [
+                          {
+                            id: 'hse',
+                            label: 'Audit HSE',
+                            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenHseAudit(log),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </InspectorSection>
@@ -2050,7 +2188,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       />
 
       <KineticModalShell
-        isOpen={isLogModalOpen}
+        isOpen={canEditLogs && isLogModalOpen}
         onClose={() => setIsLogModalOpen(false)}
         maxWidthClass="max-w-xl"
         zIndexClass="z-50"
@@ -2258,7 +2396,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       </KineticModalShell>
 
       <KineticModalShell
-        isOpen={isConcreteModalOpen}
+        isOpen={canEditConcrete && isConcreteModalOpen}
         onClose={() => setIsConcreteModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
@@ -2462,7 +2600,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       </KineticModalShell>
 
       <KineticModalShell
-        isOpen={isEquipmentModalOpen}
+        isOpen={canEditLogs && isEquipmentModalOpen}
         onClose={() => setIsEquipmentModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
@@ -2756,7 +2894,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         })()}
       </KineticModalShell>
       <KineticModalShell
-        isOpen={isHseModalOpen}
+        isOpen={canEditHse && hasHseModule && isHseModalOpen}
         onClose={() => setIsHseModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"

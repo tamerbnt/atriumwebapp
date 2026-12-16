@@ -11,6 +11,7 @@ import type { MfgPieceRateEntry, StaffMember, StaffPayrollRunRecord } from '../.
 import { computePieceRateEarnings } from '../../../utils/manufacturingDepth';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useManufacturingData } from './manufacturingData';
 import { ScreenPod } from '../../ui/kinetic/ScreenPod';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
@@ -32,6 +33,8 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const { pieceRateEntries, account, currentBusinessId, currentBranchId } = useAtriumSelector(
     (s) => ({
@@ -91,6 +94,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
 
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const operator = staffList.find((s) => s.id === operatorStaffId) || staffList[0];
     if (!operator) {
       showToast({
@@ -141,7 +145,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
   };
 
   const handlePostAllAccrued = () => {
-    if (accruedEntries.length === 0) return;
+    if (isReadOnlyAuditor || accruedEntries.length === 0) return;
     postMfgPieceRateToPayroll(
       accruedEntries.map((c) => c.id),
       activeDraftRun?.id
@@ -171,35 +175,37 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
               )}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
-              {L('Record Piece Bonus', 'Saisir Prime Pièce', 'تسجيل مكافأة قطعة')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handlePostAllAccrued}
-              disabled={accruedEntries.length === 0}
-            >
-              {L(
-                `Post to Payroll (${accruedEntries.length})`,
-                `Envoyer en Paie (${accruedEntries.length})`,
-                `ترحيل للرواتب (${accruedEntries.length})`
-              )}
-            </AtriumButton>
-          </div>
+          {!isReadOnlyAuditor && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
+                {L('Record Piece Bonus', 'Saisir Prime Pièce', 'تسجيل مكافأة قطعة')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePostAllAccrued}
+                disabled={accruedEntries.length === 0}
+              >
+                {L(
+                  `Post to Payroll (${accruedEntries.length})`,
+                  `Envoyer en Paie (${accruedEntries.length})`,
+                  `ترحيل للرواتب (${accruedEntries.length})`
+                )}
+              </AtriumButton>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Accrued Piece Earnings', 'Primes Accomplies (En Attente)', 'مستحقات معلقة')}</span>
-            <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{formatMoney(accruedTotalDzd, language)}</span>
+            <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{formatMoney(accruedTotalDzd, businessCurrency)}</span>
             <span className="t-cap text-[var(--muted)] block mt-0.5">{accruedEntries.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}</span>
-            <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(postedTotalDzd, language)}</span>
+            <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(postedTotalDzd, businessCurrency)}</span>
             <span className="t-cap text-[var(--muted)] block mt-0.5">{postedEntries.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
@@ -244,9 +250,9 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{entry.orderNumber}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{entry.periodMonth}</td>
                     <td className="py-2 px-3 text-right font-medium text-[var(--ink)]">{entry.goodUnits} u</td>
-                    <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(entry.ratePerPieceCentimes), language)}</td>
+                    <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(entry.ratePerPieceCentimes), businessCurrency)}</td>
                     <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">
-                      {formatMoney(centimesToDzd(entry.grossAmountCentimes), language)}
+                      {formatMoney(centimesToDzd(entry.grossAmountCentimes), businessCurrency)}
                     </td>
                     <td className="py-2 px-3">
                       <span
@@ -272,7 +278,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
         )}
       </div>
 
-      <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
+      <KineticModalShell isOpen={!isReadOnlyAuditor && isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
         <div
           data-sq="panel"
           data-sq-border="solid"
@@ -316,7 +322,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
             <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput type="number" label={L('Conforming Units *', 'Pièces Conformes *', 'القطع السليمة *')} value={goodUnits} onChange={setGoodUnits} required />
-                <LabelInput type="number" step="any" label={L('Piece Rate (DZD/u) *', 'Tarif Pièce (DA/u) *', 'الأجر للقطعة (دج) *')} value={ratePerPieceDzd} onChange={setRatePerPieceDzd} required />
+                <LabelInput type="number" step="any" label={L(`Piece Rate (${businessCurrency}/u) *`, `Tarif Pièce (${businessCurrency}/u) *`, `الأجر للقطعة (${businessCurrency}) *`)} value={ratePerPieceDzd} onChange={setRatePerPieceDzd} required />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
@@ -325,7 +331,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
               <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
                 <span className="text-[var(--muted)]">{L('Calculated Gross Bonus', 'Prime Brute Calculée', 'المكافأة الإجمالية')}</span>
                 <span className="t-label font-semibold text-[var(--brand-text)]">
-                  {formatMoney(centimesToDzd(previewGrossCentimes), language)}
+                  {formatMoney(centimesToDzd(previewGrossCentimes), businessCurrency)}
                 </span>
               </div>
             </div>
