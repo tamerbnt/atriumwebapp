@@ -11,6 +11,7 @@ import {
   showToast,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic';
 import { notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -47,6 +48,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   onRecorded,
 }) => {
   const { language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const {
@@ -161,7 +163,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
 
     const rewardNote =
       rewardsDraft.totalDiscountDzd > 0
-        ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DZD${
+        ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} ${businessCurrency}${
             rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''
           }`
         : '';
@@ -189,7 +191,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
       showToast({
         type: 'success',
         title: isAr ? 'تمت التسوية بالمكافآت / الرصيد' : isEn ? 'Settled via Rewards / Avoir' : 'Réglé par Fidélité / Avoir',
-        message: `${partyName} · -${rewardsDraft.totalDiscountDzd.toLocaleString('en-US')} DZD`,
+        message: `${partyName} · -${formatMoney(rewardsDraft.totalDiscountDzd, businessCurrency)}`,
       });
       onClose();
     }
@@ -236,7 +238,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
           </div>
           <div className="text-end shrink-0 tabular-nums">
             <span className="t-cap text-[var(--muted)] block">{isAr ? 'صافي التحصيل' : isEn ? 'Net to Collect' : 'Net à encaisser'}</span>
-            <span className="t-card font-semibold text-[var(--brand-text)]">{formatMoney(netCashToCollectDzd)}</span>
+            <span className="t-card font-semibold text-[var(--brand-text)]">{formatMoney(netCashToCollectDzd, businessCurrency)}</span>
           </div>
         </div>
 
@@ -244,7 +246,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
           <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
-                label={isAr ? 'المبلغ المستحق (DZD) *' : isEn ? 'Amount Due (DZD) *' : 'Montant dû (DZD) *'}
+                label={isAr ? `المبلغ المستحق (${businessCurrency}) *` : isEn ? `Amount Due (${businessCurrency}) *` : `Montant dû (${businessCurrency}) *`}
                 type="number"
                 value={String(amountDzd)}
                 onChange={(v) => setAmountDzd(Math.max(0, Number(v) || 0))}
@@ -380,7 +382,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
                                 <span className="text-[var(--muted)]">{doc.docDate}</span>
                               </span>
                               <span className="tabular-nums font-semibold shrink-0">
-                                {formatMoney(centimesToDzd(doc.balanceDueCentimes))}
+                                {formatMoney(centimesToDzd(doc.balanceDueCentimes), doc.currency || businessCurrency)}
                               </span>
                             </label>
                           );

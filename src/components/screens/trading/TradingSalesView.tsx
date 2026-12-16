@@ -94,6 +94,7 @@ import {
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { TradingFinanceView } from './TradingFinanceView';
 
 const STATUS_PILL_OK =
@@ -169,10 +170,16 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
     retryCloudSync,
     issueUnifiedDocument,
     createCreditNoteForDocument,
+    allocateDocumentNumber,
     setScreen,
   } = useAtriumActions();
 
-  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language, businessCurrency), [language, businessCurrency]);
+  const tradingCapabilities = useMemo(
+    () => resolveCategoryCapabilities('trading_commercial', activeTradingRole || currentUser?.role, currentBusinessConfig),
+    [activeTradingRole, currentUser?.role, currentBusinessConfig]
+  );
+  const driverRoundsEnabled = tradingCapabilities.isModuleEnabled('driver_rounds');
   const perms = useMemo(
     () =>
       resolveBoutiquePermissions('trading_commercial', {
@@ -196,7 +203,8 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
   const [salesMode, setSalesMode] = useState<'caisse' | 'documents' | 'rounds' | 'receivables'>(
     () => {
       if (initialTab === 'receivables' && canViewReceivables) return 'receivables';
-      if (initialTab === 'documents' || initialTab === 'rounds') return initialTab;
+      if (initialTab === 'rounds' && driverRoundsEnabled) return 'rounds';
+      if (initialTab === 'documents') return 'documents';
       if (initialTab === 'caisse' && perms.canUseCaisse) return 'caisse';
       return perms.canUseCaisse ? 'caisse' : 'documents';
     }
@@ -206,10 +214,12 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       setSalesMode('receivables');
     } else if (initialTab === 'caisse' && perms.canUseCaisse) {
       setSalesMode('caisse');
-    } else if (initialTab === 'documents' || initialTab === 'rounds') {
-      setSalesMode(initialTab);
+    } else if (initialTab === 'rounds') {
+      setSalesMode(driverRoundsEnabled ? 'rounds' : 'documents');
+    } else if (initialTab === 'documents') {
+      setSalesMode('documents');
     }
-  }, [initialTab, canViewReceivables, perms.canUseCaisse]);
+  }, [initialTab, canViewReceivables, perms.canUseCaisse, driverRoundsEnabled]);
   useGuideEnsureTab(['trading_sales', 'registrations'], ['caisse', 'documents', 'rounds', 'receivables'], setSalesMode);
   const salesTabOptions = useMemo(() => {
     const opts: Array<{
@@ -225,19 +235,19 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
-    opts.push(
-      {
-        value: 'documents',
-        label: isAr ? 'المستندات التجارية' : isEn ? 'Commercial Documents' : 'Documents Commerciaux',
-        count: commercialDocs.length,
-      },
-      {
+    opts.push({
+      value: 'documents',
+      label: isAr ? 'المستندات التجارية' : isEn ? 'Commercial Documents' : 'Documents Commerciaux',
+      count: commercialDocs.length,
+    });
+    if (driverRoundsEnabled) {
+      opts.push({
         value: 'rounds',
         label: isAr ? 'جولات التوصيل والتحصيل' : isEn ? 'Delivery Rounds & Cash' : 'Tournées & Encaissements',
         icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: tradingDeliveryRounds.length,
-      }
-    );
+      });
+    }
     if (canViewReceivables) {
       opts.push({
         value: 'receivables',
@@ -246,7 +256,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       });
     }
     return opts;
-  }, [perms.canUseCaisse, canViewReceivables, boutiqueStrings.tabCaisse, isAr, isEn, commercialDocs.length, tradingDeliveryRounds.length]);
+  }, [perms.canUseCaisse, canViewReceivables, driverRoundsEnabled, boutiqueStrings.tabCaisse, isAr, isEn, commercialDocs.length, tradingDeliveryRounds.length]);
 
   useEffect(() => {
     if (!salesTabOptions.some((o) => o.value === salesMode)) {
@@ -511,9 +521,9 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
 
   const handleCreateRound = (e: React.FormEvent) => {
     e.preventDefault();
+    if (perms.isReadOnlyAuditor) return;
     const rep = staffList.find((s) => s.id === roundRepId) || staffList[0];
-    const year = new Date().getFullYear();
-    const num = `TRN-${year}-${(tradingDeliveryRounds.length + 1).toString().padStart(4, '0')}`;
+    const num = allocateDocumentNumber('delivery_round', roundDate, 'TRN').formattedNumber;
     createTradingDeliveryRound({
       roundNumber: num,
       repStaffId: rep?.id,
@@ -981,7 +991,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
             perms.canViewCatalogue ? () => setScreen('trading_catalog') : undefined
           }
         />
-      ) : salesTabTransition.settledTab === 'rounds' ? (
+      ) : driverRoundsEnabled && salesTabTransition.settledTab === 'rounds' ? (
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="t-pod font-semibold text-[var(--ink)]">
@@ -1572,23 +1582,25 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                   onClick={() => handleConvert(doc)}
                 />
               )}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setEmailCommercialDoc(doc)}
-                  className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
-                >
-                  <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
-                  <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
-                </button>
-                <ClickToWhatsAppButton
-                  compact
-                  phone={b2bClients.find((c) => c.id === doc.clientId || c.companyName === doc.clientName)?.phone}
-                  recipientName={doc.clientName}
-                  defaultMessage={`Document ${doc.docNumber} — ${doc.clientName} (${formatMoney(doc.netToPay, businessCurrency)})`}
-                  onOpenEmailFallback={() => setEmailCommercialDoc(doc)}
-                />
-              </div>
+              {!perms.isReadOnlyAuditor && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEmailCommercialDoc(doc)}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
+                  >
+                    <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
+                    <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
+                  </button>
+                  <ClickToWhatsAppButton
+                    compact
+                    phone={b2bClients.find((c) => c.id === doc.clientId || c.companyName === doc.clientName)?.phone}
+                    recipientName={doc.clientName}
+                    defaultMessage={`Document ${doc.docNumber} — ${doc.clientName} (${formatMoney(doc.netToPay, businessCurrency)})`}
+                    onOpenEmailFallback={() => setEmailCommercialDoc(doc)}
+                  />
+                </div>
+              )}
             </div>
           );
         }}
@@ -1828,7 +1840,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                       <LabelInput
                         type="number"
                         min={0}
-                        label="Attendu à encaisser (DA)"
+                        label={`Attendu à encaisser (${businessCurrency})`}
                         value={stop.expectedAmountDzd}
                         onChange={(val) =>
                           setRoundDraftStops((prev) =>
@@ -1898,6 +1910,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                         min={0}
                         label={`Encaissé (${businessCurrency})`}
                         value={stop.collectedAmountDzd}
+                        disabled={perms.isReadOnlyAuditor}
                         onChange={(val) =>
                           setReconcileStops((prev) =>
                             prev.map((s, i) => (i === idx ? { ...s, collectedAmountDzd: Math.max(0, parseFloat(val) || 0) } : s))
@@ -1909,6 +1922,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                       <LabelSelect
                         label="Statut arrêt"
                         value={stop.status}
+                        disabled={perms.isReadOnlyAuditor}
                         onChange={(val) =>
                           setReconcileStops((prev) =>
                             prev.map((s, i) => (i === idx ? { ...s, status: val as TradingDeliveryStop['status'] } : s))
@@ -1925,7 +1939,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                   </div>
                 ))}
               </div>
-              {reconcilingRound.status !== 'completed' && (
+              {reconcilingRound.status !== 'completed' && !perms.isReadOnlyAuditor && (
                 <div className="pt-3 border-t border-[var(--atr-divider)]">
                   <LabelInput
                     type="number"

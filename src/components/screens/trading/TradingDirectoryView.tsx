@@ -34,6 +34,7 @@ import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency, useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -75,6 +76,10 @@ type DrawerTab = 'fiche' | 'credit' | 'docs' | 'crm360';
 
 export const TradingDirectoryView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const dirAccessMode = useScreenAccessMode('trading_directory');
+  const canMutateDirectory = !isReadOnlyAuditor && dirAccessMode === 'full';
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { b2bClients, b2bSuppliers, commercialDocs, currentBranch, branches, crmCredentials, currentBusinessConfig, currentUser, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
@@ -411,54 +416,58 @@ export const TradingDirectoryView: React.FC = () => {
           return (
             <div className="t-cap tabular-nums">
               <span className={`font-semibold block ${isOver ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ink)]'}`}>
-                {formatMoney(c.outstandingBalance || 0)}
+                {formatMoney(c.outstandingBalance || 0, businessCurrency)}
               </span>
               <span className="t-cap text-[var(--muted)]">
-                Plafond: {formatMoney(c.creditLimit || 0)}
+                Plafond: {formatMoney(c.creditLimit || 0, businessCurrency)}
               </span>
             </div>
           );
         },
       },
-      {
-        key: 'actions',
-        header: '',
-        width: '90px',
-        renderCell: (c) => (
-          <div className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditingEntity(c);
-                setEntityModalOpen(true);
-              }}
-              aria-label={t('action_edit', 'Modifier')}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              <Edit size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                deleteB2bClient(c.id);
-                if (selectedEntity?.id === c.id) setSelectedEntity(null);
-              }}
-              aria-label={t('action_delete', 'Supprimer')}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-            >
-              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
-        ),
-      },
+      ...(canMutateDirectory
+        ? [
+            {
+              key: 'actions',
+              header: '',
+              width: '90px',
+              renderCell: (c: B2bClient) => (
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingEntity(c);
+                      setEntityModalOpen(true);
+                    }}
+                    aria-label={t('action_edit', 'Modifier')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                  >
+                    <Edit size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteB2bClient(c.id);
+                      if (selectedEntity?.id === c.id) setSelectedEntity(null);
+                    }}
+                    aria-label={t('action_delete', 'Supprimer')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, deleteB2bClient, selectedEntity?.id]
+    [t, isAr, isEn, branchesById, currentBranch, language, deleteB2bClient, selectedEntity?.id, businessCurrency, canMutateDirectory]
   );
 
   const supplierColumns: ColumnDefinition<B2bSupplier>[] = useMemo(
@@ -523,49 +532,53 @@ export const TradingDirectoryView: React.FC = () => {
         width: '145px',
         renderCell: (s) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(s.outstandingPayable || 0)}
+            {formatMoney(s.outstandingPayable || 0, businessCurrency)}
           </span>
         ),
       },
-      {
-        key: 'actions',
-        header: '',
-        width: '90px',
-        renderCell: (s) => (
-          <div className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditingEntity(s);
-                setEntityModalOpen(true);
-              }}
-              aria-label={t('action_edit', 'Modifier')}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-            >
-              <Edit size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                deleteB2bSupplier(s.id);
-                if (selectedEntity?.id === s.id) setSelectedEntity(null);
-              }}
-              aria-label={t('action_delete', 'Supprimer')}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-            >
-              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
-        ),
-      },
+      ...(canMutateDirectory
+        ? [
+            {
+              key: 'actions',
+              header: '',
+              width: '90px',
+              renderCell: (s: B2bSupplier) => (
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingEntity(s);
+                      setEntityModalOpen(true);
+                    }}
+                    aria-label={t('action_edit', 'Modifier')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                  >
+                    <Edit size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteB2bSupplier(s.id);
+                      if (selectedEntity?.id === s.id) setSelectedEntity(null);
+                    }}
+                    aria-label={t('action_delete', 'Supprimer')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, deleteB2bSupplier, selectedEntity?.id]
+    [t, isAr, isEn, branchesById, currentBranch, language, deleteB2bSupplier, selectedEntity?.id, businessCurrency, canMutateDirectory]
   );
 
   const entityHistory = useMemo(() => {
@@ -606,22 +619,26 @@ export const TradingDirectoryView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_directory_title', 'Partenaires')}
-        primaryAction={{
-          label:
-            mode === 'clients'
-              ? isAr
-                ? 'عميل تجاري جديد'
-                : 'Nouveau Client B2B'
-              : isAr
-              ? 'مورد جديد'
-              : 'Nouveau Fournisseur',
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => {
-            setEditingEntity(null);
-            setEntityModalOpen(true);
-          },
-          dataAction: 'trading-partner',
-        }}
+        primaryAction={
+          canMutateDirectory
+            ? {
+                label:
+                  mode === 'clients'
+                    ? isAr
+                      ? 'عميل تجاري جديد'
+                      : 'Nouveau Client B2B'
+                    : isAr
+                    ? 'مورد جديد'
+                    : 'Nouveau Fournisseur',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  setEditingEntity(null);
+                  setEntityModalOpen(true);
+                },
+                dataAction: 'trading-partner',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -653,7 +670,7 @@ export const TradingDirectoryView: React.FC = () => {
             count: b2bClients.length,
             badgeText: `${b2bClients.length} comptes`,
             tone: 'emerald',
-            title: `Plafond global: ${formatMoney(metrics.totalCreditLimit)}`,
+            title: `Plafond global: ${formatMoney(metrics.totalCreditLimit, businessCurrency)}`,
             isActive: displayMode === 'clients',
             onToggle: () => {
               setMode('clients');
@@ -664,7 +681,7 @@ export const TradingDirectoryView: React.FC = () => {
           secondaryCard={{
             label: isAr ? 'الموردون والمستحقات' : 'Fournisseurs & Dettes Achats',
             count: metrics.totalSupplierDebt,
-            formatValue: (v) => formatMoney(v),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             badgeText: `(${b2bSuppliers.length} fournisseurs)`,
             tone: 'terracotta',
             title: 'Dettes fournisseurs exigibles sous 30/60j',
@@ -685,7 +702,7 @@ export const TradingDirectoryView: React.FC = () => {
                     : 'Dettes Fournisseurs & Échéances',
                   valueCount: metrics.totalSupplierDebt,
                   valuePrefix: '',
-                  formatValue: (v) => formatMoney(v),
+                  formatValue: (v) => formatMoney(v, businessCurrency),
                   badgeCount: b2bSuppliers.length,
                   badgePrefix: '',
                   badgeSuffix: isAr ? ' مورد' : isEn ? ' suppliers' : ' fourn.',
@@ -699,7 +716,7 @@ export const TradingDirectoryView: React.FC = () => {
                   label: isAr ? 'إجمالي الديون التجارية للعملاء' : 'Encours B2B & Risque Crédit',
                   valueCount: metrics.totalClientDebt,
                   valuePrefix: '',
-                  formatValue: (v) => formatMoney(v),
+                  formatValue: (v) => formatMoney(v, businessCurrency),
                   badgeCount: Math.round(metrics.creditUtilization),
                   badgePrefix: '',
                   badgeSuffix: '% Plafond',
@@ -837,26 +854,30 @@ export const TradingDirectoryView: React.FC = () => {
                   ]
                 : undefined
             }
-            onBulkDelete={(ids) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'trading_commercial',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `حذف عملاء (${ids.size})`
-                    : isEn
-                    ? `Delete clients (${ids.size})`
-                    : `Suppression clients (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => deleteB2bClient(id));
-                }
-              );
-              setSelectedEntityIds(new Set<string>());
-              if (selectedEntity && ids.has(selectedEntity.id)) setSelectedEntity(null);
-            }}
+            onBulkDelete={
+              canMutateDirectory
+                ? (ids) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'trading_commercial',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `حذف عملاء (${ids.size})`
+                          : isEn
+                          ? `Delete clients (${ids.size})`
+                          : `Suppression clients (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => deleteB2bClient(id));
+                      }
+                    );
+                    setSelectedEntityIds(new Set<string>());
+                    if (selectedEntity && ids.has(selectedEntity.id)) setSelectedEntity(null);
+                  }
+                : undefined
+            }
             onItemClick={(c, el) => {
               setDrawerOpenerEl(el || null);
               setSelectedEntity(c);
@@ -865,14 +886,22 @@ export const TradingDirectoryView: React.FC = () => {
               setDrawerOpenerEl(el || null);
               setSelectedEntity(c);
             }}
-            onEdit={(c) => {
-              setEditingEntity(c);
-              setEntityModalOpen(true);
-            }}
-            onDelete={(c) => {
-              deleteB2bClient(c.id);
-              if (selectedEntity?.id === c.id) setSelectedEntity(null);
-            }}
+            onEdit={
+              canMutateDirectory
+                ? (c) => {
+                    setEditingEntity(c);
+                    setEntityModalOpen(true);
+                  }
+                : undefined
+            }
+            onDelete={
+              canMutateDirectory
+                ? (c) => {
+                    deleteB2bClient(c.id);
+                    if (selectedEntity?.id === c.id) setSelectedEntity(null);
+                  }
+                : undefined
+            }
             getRowMeta={(c) => {
               const isOver = (c.outstandingBalance || 0) > (c.creditLimit || 0);
               const branchInfo = resolveRecordBranch(c, branchesById, currentBranch, language);
@@ -884,8 +913,8 @@ export const TradingDirectoryView: React.FC = () => {
                 categoryLabel: c.sector || 'Client B2B',
                 statusLabel: isOver ? 'Hors plafond' : 'Sous plafond',
                 statusVariant: isOver ? 'blocked' : 'active',
-                metricPrimary: formatMoney(c.outstandingBalance || 0),
-                metricSecondary: `Plafond ${formatMoney(c.creditLimit || 0)}`,
+                metricPrimary: formatMoney(c.outstandingBalance || 0, businessCurrency),
+                metricSecondary: `Plafond ${formatMoney(c.creditLimit || 0, businessCurrency)}`,
                 branchName: branchInfo.name,
                 isPinned: pinnedIds.has(c.id),
                 detailCol1: { heading: 'Interlocuteur', primaryText: c.contactName || 'Standard' },
@@ -893,56 +922,64 @@ export const TradingDirectoryView: React.FC = () => {
                 detailCol3: { heading: 'Wilaya', primaryText: c.city || '—' },
               };
             }}
-            getFanActions={(c) => [
-              {
-                id: 'doc',
-                label: isAr ? 'إنشاء مستند' : 'Nouveau Document',
-                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setSelectedEntity(c);
-                  setComposerOpen(true);
-                },
-              },
-              {
-                id: 'edit',
-                label: t('action_edit', 'Modifier'),
-                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setEditingEntity(c);
-                  setEntityModalOpen(true);
-                },
-              },
-              {
-                id: 'delete',
-                label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
-                isDanger: true,
-                onClick: () => {
-                  deleteB2bClient(c.id);
-                  if (selectedEntity?.id === c.id) setSelectedEntity(null);
-                },
-              },
-            ]}
-            getDetailActions={(c) => [
-              {
-                id: 'doc',
-                label: '+ Facture/BL',
-                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setSelectedEntity(c);
-                  setComposerOpen(true);
-                },
-              },
-              {
-                id: 'edit',
-                label: t('action_edit', 'Modifier'),
-                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setEditingEntity(c);
-                  setEntityModalOpen(true);
-                },
-              },
-            ]}
+            getFanActions={
+              canMutateDirectory
+                ? (c) => [
+                    {
+                      id: 'doc',
+                      label: isAr ? 'إنشاء مستند' : 'Nouveau Document',
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setSelectedEntity(c);
+                        setComposerOpen(true);
+                      },
+                    },
+                    {
+                      id: 'edit',
+                      label: t('action_edit', 'Modifier'),
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setEditingEntity(c);
+                        setEntityModalOpen(true);
+                      },
+                    },
+                    {
+                      id: 'delete',
+                      label: t('action_delete', 'Supprimer'),
+                      icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                      isDanger: true,
+                      onClick: () => {
+                        deleteB2bClient(c.id);
+                        if (selectedEntity?.id === c.id) setSelectedEntity(null);
+                      },
+                    },
+                  ]
+                : undefined
+            }
+            getDetailActions={
+              canMutateDirectory
+                ? (c) => [
+                    {
+                      id: 'doc',
+                      label: '+ Facture/BL',
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setSelectedEntity(c);
+                        setComposerOpen(true);
+                      },
+                    },
+                    {
+                      id: 'edit',
+                      label: t('action_edit', 'Modifier'),
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setEditingEntity(c);
+                        setEntityModalOpen(true);
+                      },
+                    },
+                  ]
+                : undefined
+            }
             emptyTitle={isAr ? 'لم يتم العثور على عملاء' : 'Aucun client B2B trouvé'}
             emptyDescription={
               isAr ? 'أضف أول عميل تجاري.' : 'Ajoutez votre premier client commercial en cliquant sur Nouveau Client B2B.'
@@ -1021,26 +1058,30 @@ export const TradingDirectoryView: React.FC = () => {
                   ]
                 : undefined
             }
-            onBulkDelete={(ids) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'trading_commercial',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `حذف موردين (${ids.size})`
-                    : isEn
-                    ? `Delete suppliers (${ids.size})`
-                    : `Suppression fournisseurs (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => deleteB2bSupplier(id));
-                }
-              );
-              setSelectedEntityIds(new Set<string>());
-              if (selectedEntity && ids.has(selectedEntity.id)) setSelectedEntity(null);
-            }}
+            onBulkDelete={
+              canMutateDirectory
+                ? (ids) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'trading_commercial',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `حذف موردين (${ids.size})`
+                          : isEn
+                          ? `Delete suppliers (${ids.size})`
+                          : `Suppression fournisseurs (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => deleteB2bSupplier(id));
+                      }
+                    );
+                    setSelectedEntityIds(new Set<string>());
+                    if (selectedEntity && ids.has(selectedEntity.id)) setSelectedEntity(null);
+                  }
+                : undefined
+            }
             onItemClick={(s, el) => {
               setDrawerOpenerEl(el || null);
               setSelectedEntity(s);
@@ -1049,14 +1090,22 @@ export const TradingDirectoryView: React.FC = () => {
               setDrawerOpenerEl(el || null);
               setSelectedEntity(s);
             }}
-            onEdit={(s) => {
-              setEditingEntity(s);
-              setEntityModalOpen(true);
-            }}
-            onDelete={(s) => {
-              deleteB2bSupplier(s.id);
-              if (selectedEntity?.id === s.id) setSelectedEntity(null);
-            }}
+            onEdit={
+              canMutateDirectory
+                ? (s) => {
+                    setEditingEntity(s);
+                    setEntityModalOpen(true);
+                  }
+                : undefined
+            }
+            onDelete={
+              canMutateDirectory
+                ? (s) => {
+                    deleteB2bSupplier(s.id);
+                    if (selectedEntity?.id === s.id) setSelectedEntity(null);
+                  }
+                : undefined
+            }
             getRowMeta={(s) => {
               const branchInfo = resolveRecordBranch(s, branchesById, currentBranch, language);
               return {
@@ -1067,7 +1116,7 @@ export const TradingDirectoryView: React.FC = () => {
                 categoryLabel: s.sector || 'Fournisseur',
                 statusLabel: 'Agréé',
                 statusVariant: 'info',
-                metricPrimary: formatMoney(s.outstandingPayable || 0),
+                metricPrimary: formatMoney(s.outstandingPayable || 0, businessCurrency),
                 metricSecondary: 'Dette fournisseur',
                 branchName: branchInfo.name,
                 isPinned: pinnedIds.has(s.id),
@@ -1076,47 +1125,55 @@ export const TradingDirectoryView: React.FC = () => {
                 detailCol3: { heading: 'Ville', primaryText: s.city || '—' },
               };
             }}
-            getFanActions={(s) => [
-              {
-                id: 'edit',
-                label: t('action_edit', 'Modifier'),
-                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setEditingEntity(s);
-                  setEntityModalOpen(true);
-                },
-              },
-              {
-                id: 'delete',
-                label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
-                isDanger: true,
-                onClick: () => {
-                  deleteB2bSupplier(s.id);
-                  if (selectedEntity?.id === s.id) setSelectedEntity(null);
-                },
-              },
-            ]}
-            getDetailActions={(s) => [
-              {
-                id: 'edit',
-                label: t('action_edit', 'Modifier'),
-                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setEditingEntity(s);
-                  setEntityModalOpen(true);
-                },
-              },
-              {
-                id: 'delete',
-                label: t('action_delete', 'Supprimer'),
-                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  deleteB2bSupplier(s.id);
-                  if (selectedEntity?.id === s.id) setSelectedEntity(null);
-                },
-              },
-            ]}
+            getFanActions={
+              canMutateDirectory
+                ? (s) => [
+                    {
+                      id: 'edit',
+                      label: t('action_edit', 'Modifier'),
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setEditingEntity(s);
+                        setEntityModalOpen(true);
+                      },
+                    },
+                    {
+                      id: 'delete',
+                      label: t('action_delete', 'Supprimer'),
+                      icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                      isDanger: true,
+                      onClick: () => {
+                        deleteB2bSupplier(s.id);
+                        if (selectedEntity?.id === s.id) setSelectedEntity(null);
+                      },
+                    },
+                  ]
+                : undefined
+            }
+            getDetailActions={
+              canMutateDirectory
+                ? (s) => [
+                    {
+                      id: 'edit',
+                      label: t('action_edit', 'Modifier'),
+                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setEditingEntity(s);
+                        setEntityModalOpen(true);
+                      },
+                    },
+                    {
+                      id: 'delete',
+                      label: t('action_delete', 'Supprimer'),
+                      icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        deleteB2bSupplier(s.id);
+                        if (selectedEntity?.id === s.id) setSelectedEntity(null);
+                      },
+                    },
+                  ]
+                : undefined
+            }
             emptyTitle={isAr ? 'لم يتم العثور على موردين' : 'Aucun fournisseur trouvé'}
             emptyDescription={isAr ? 'أضف أول مورد.' : 'Ajoutez votre premier fournisseur.'}
           />
@@ -1191,12 +1248,16 @@ export const TradingDirectoryView: React.FC = () => {
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
         onClose={() => setSelectedEntity(null)}
         onSelectItem={(e) => setSelectedEntity(e)}
-        onDelete={(e) => {
-          if (mode === 'clients') deleteB2bClient(e.id);
-          else deleteB2bSupplier(e.id);
-          setSelectedEntity(null);
-        }}
-        holdToDelete
+        onDelete={
+          canMutateDirectory
+            ? (e) => {
+                if (mode === 'clients') deleteB2bClient(e.id);
+                else deleteB2bSupplier(e.id);
+                setSelectedEntity(null);
+              }
+            : undefined
+        }
+        holdToDelete={canMutateDirectory}
         renderBody={(ent, tab) => {
           const isClient = 'outstandingBalance' in ent;
           const balance = isClient ? ent.outstandingBalance || 0 : ent.outstandingPayable || 0;
@@ -1226,9 +1287,9 @@ export const TradingDirectoryView: React.FC = () => {
               <div className="space-y-4">
                 <InspectorSection index={0} title={isClient ? 'Position Crédit B2B' : 'Dette Fournisseur'}>
                   <InspectorBigStat
-                    value={formatMoney(balance)}
+                    value={formatMoney(balance, businessCurrency)}
                     tone={isClient && limit > 0 && balance > limit ? 'danger' : 'accent'}
-                    caption={isClient ? `Plafond autorisé : ${formatMoney(limit)}` : 'Solde exigible fournisseur'}
+                    caption={isClient ? `Plafond autorisé : ${formatMoney(limit, businessCurrency)}` : 'Solde exigible fournisseur'}
                   />
                   {isClient && (
                     <InspectorCard>
@@ -1252,7 +1313,7 @@ export const TradingDirectoryView: React.FC = () => {
                   index={0}
                   title={`Historique Pièces (${entityHistory.length})`}
                   action={
-                    mode === 'clients' ? (
+                    canMutateDirectory && mode === 'clients' ? (
                       <button
                         type="button"
                         onClick={() => setComposerOpen(true)}
@@ -1278,7 +1339,7 @@ export const TradingDirectoryView: React.FC = () => {
                             : 'Les devis, BL et factures de ce tiers apparaîtront ici.'
                         }
                         secondaryAction={
-                          mode === 'clients'
+                          canMutateDirectory && mode === 'clients'
                             ? {
                                 label: isAr ? 'إنشاء مستند' : isEn ? 'Create document' : 'Créer document',
                                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
@@ -1295,7 +1356,7 @@ export const TradingDirectoryView: React.FC = () => {
                           key={d.id}
                           title={d.docNumber}
                           subtitle={d.date}
-                          metaRight={formatMoney(d.netToPay)}
+                          metaRight={formatMoney(d.netToPay, businessCurrency)}
                           isLast={idx === Math.min(entityHistory.length, 8) - 1}
                         />
                       ))}
@@ -1308,40 +1369,46 @@ export const TradingDirectoryView: React.FC = () => {
 
           return (
             <div className="space-y-4">
-              <InspectorQuickActions
-                actions={[
-                  ...(mode === 'clients'
-                    ? [
-                        {
-                          id: 'doc',
-                          label: '+ Facture/BL',
-                          icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                          primary: true,
-                          onClick: () => setComposerOpen(true),
-                        },
-                      ]
-                    : []),
-                  {
-                    id: 'edit',
-                    label: t('action_edit', 'Modifier'),
-                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      setEditingEntity(ent);
-                      setEntityModalOpen(true);
-                    },
-                  },
-                  ...(capabilities.supportsClientCardStudio
-                    ? [
-                        {
-                          id: 'smartpass',
-                          label: isAr ? 'بطاقة B2B' : isEn ? 'Smart Pass' : 'Carte B2B / QR',
-                          icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => setSmartPassEntity(ent),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
+              {(canMutateDirectory || capabilities.supportsClientCardStudio) && (
+                <InspectorQuickActions
+                  actions={[
+                    ...(canMutateDirectory && mode === 'clients'
+                      ? [
+                          {
+                            id: 'doc',
+                            label: '+ Facture/BL',
+                            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => setComposerOpen(true),
+                          },
+                        ]
+                      : []),
+                    ...(canMutateDirectory
+                      ? [
+                          {
+                            id: 'edit',
+                            label: t('action_edit', 'Modifier'),
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              setEditingEntity(ent);
+                              setEntityModalOpen(true);
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(capabilities.supportsClientCardStudio
+                      ? [
+                          {
+                            id: 'smartpass',
+                            label: isAr ? 'بطاقة B2B' : isEn ? 'Smart Pass' : 'Carte B2B / QR',
+                            icon: <QrCode size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => setSmartPassEntity(ent),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              )}
               <InspectorSection index={0} title="Identifiants Fiscaux Certifiés">
                 <InspectorCard>
                   <InspectorKeyValue label="N.I.F." value={ent.nif || 'Non renseigné'} mono copyText={ent.nif} />
@@ -1362,27 +1429,33 @@ export const TradingDirectoryView: React.FC = () => {
                   <InspectorKeyValue label="Wilaya" value={ent.city || 'Non renseignée'} isLast />
                 </InspectorCard>
               </InspectorSection>
-              <InspectorWideButton
-                label={t('action_edit', 'Modifier la fiche')}
-                icon={<Edit size={16} strokeWidth={2} aria-hidden="true" />}
-                tone="neutral"
-                onClick={() => {
-                  setEditingEntity(ent);
-                  setEntityModalOpen(true);
-                }}
-              />
+              {canMutateDirectory && (
+                <InspectorWideButton
+                  label={t('action_edit', 'Modifier la fiche')}
+                  icon={<Edit size={16} strokeWidth={2} aria-hidden="true" />}
+                  tone="neutral"
+                  onClick={() => {
+                    setEditingEntity(ent);
+                    setEntityModalOpen(true);
+                  }}
+                />
+              )}
             </div>
           );
         }}
       />
 
-      <B2bEntityModal
-        isOpen={entityModalOpen}
-        onClose={() => setEntityModalOpen(false)}
-        entityType={mode === 'clients' ? 'client' : 'supplier'}
-        editingEntity={editingEntity as any}
-      />
-      <CommercialDocComposerModal isOpen={composerOpen} onClose={() => setComposerOpen(false)} />
+      {canMutateDirectory && (
+        <>
+          <B2bEntityModal
+            isOpen={entityModalOpen}
+            onClose={() => setEntityModalOpen(false)}
+            entityType={mode === 'clients' ? 'client' : 'supplier'}
+            editingEntity={editingEntity as any}
+          />
+          <CommercialDocComposerModal isOpen={composerOpen} onClose={() => setComposerOpen(false)} />
+        </>
+      )}
       {capabilities.supportsClientCardStudio && (smartPassEntity || (bulkSmartPassEntities && bulkSmartPassEntities.length > 0)) && (() => {
         const toSubject = (ent: B2bClient | B2bSupplier): ClientSmartPassSubject => {
           const activeCreds = crmCredentials.filter((c) => c.entityId === ent.id && c.status === 'active');

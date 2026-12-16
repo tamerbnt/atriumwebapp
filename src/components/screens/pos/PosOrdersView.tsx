@@ -1682,10 +1682,10 @@ export const PosOrdersView: React.FC = () => {
                     recipientName={sale.memberName || t('shop_receipt_walkin')}
                     defaultMessage={
                       isAr
-                        ? `مرحباً ${sale.memberName || ''}، تفاصيل طلبك #${sale.id.slice(-8).toUpperCase()} بمبلغ ${formatMoney(sale.totalAmount)}.`
+                        ? `مرحباً ${sale.memberName || ''}، تفاصيل طلبك #${sale.id.slice(-8).toUpperCase()} بمبلغ ${formatMoney(sale.totalAmount, businessCurrency)}.`
                         : isEn
-                        ? `Hello ${sale.memberName || ''}, receipt for order #${sale.id.slice(-8).toUpperCase()} totaling ${formatMoney(sale.totalAmount)}.`
-                        : `Bonjour ${sale.memberName || ''}, voici le récapitulatif de votre commande #${sale.id.slice(-8).toUpperCase()} (${formatMoney(sale.totalAmount)}).`
+                        ? `Hello ${sale.memberName || ''}, receipt for order #${sale.id.slice(-8).toUpperCase()} totaling ${formatMoney(sale.totalAmount, businessCurrency)}.`
+                        : `Bonjour ${sale.memberName || ''}, voici le récapitulatif de votre commande #${sale.id.slice(-8).toUpperCase()} (${formatMoney(sale.totalAmount, businessCurrency)}).`
                     }
                     onOpenEmailFallback={() => setEmailSaleTarget(sale)}
                   />
@@ -1883,7 +1883,7 @@ export const PosOrdersView: React.FC = () => {
                     {retainedSaleForReceipt.items.map((it, idx) => (
                       <div key={idx} className="flex justify-between">
                         <span>{it.quantity}x {it.productName}</span>
-                        <span className="font-semibold">{formatMoney(it.totalPrice)}</span>
+                        <span className="font-semibold">{formatMoney(it.totalPrice, businessCurrency)}</span>
                       </div>
                     ))}
                   </div>
@@ -1891,7 +1891,7 @@ export const PosOrdersView: React.FC = () => {
                   <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22]">
                     <div className="flex justify-between t-label font-semibold pt-1">
                       <span>TOTAL PAYÉ</span>
-                      <span>{formatMoney(retainedSaleForReceipt.totalAmount)}</span>
+                      <span>{formatMoney(retainedSaleForReceipt.totalAmount, businessCurrency)}</span>
                     </div>
                     <div className="flex justify-between t-cap text-black/75 pt-0.5">
                       <span>MODE DE PAIEMENT :</span>
@@ -1930,7 +1930,7 @@ export const PosOrdersView: React.FC = () => {
                   onClick={async () => {
                     const blob = await renderCardOrLabelPngBlob({
                       title: `${receiptConfig.headerTitle || currentBranch.name} · #${receiptCode}`,
-                      subtitle: `Total ${formatMoney(retainedSaleForReceipt.totalAmount)}`,
+                      subtitle: `Total ${formatMoney(retainedSaleForReceipt.totalAmount, businessCurrency)}`,
                       codeLabel: receiptCode,
                       qrValue: receiptQr,
                       barcodeValue: receiptCode,
@@ -1949,7 +1949,7 @@ export const PosOrdersView: React.FC = () => {
                   onClick={() => {
                     const svg = exportCompositeCardSvgMarkup({
                       title: `${receiptConfig.headerTitle || currentBranch.name} · #${receiptCode}`,
-                      subtitle: `Total ${formatMoney(retainedSaleForReceipt.totalAmount)}`,
+                      subtitle: `Total ${formatMoney(retainedSaleForReceipt.totalAmount, businessCurrency)}`,
                       codeLabel: receiptCode,
                       qrValue: receiptQr,
                       barcodeValue: receiptCode,
@@ -1990,15 +1990,15 @@ export const PosOrdersView: React.FC = () => {
           onClose={() => setShareSaleForReceipt(null)}
           language={language}
           title={`${receiptConfig.headerTitle || currentBranch.name} · #${shareSaleForReceipt.id.slice(-8).toUpperCase()}`}
-          subtitle={formatMoney(shareSaleForReceipt.totalAmount)}
-          shareText={`Ticket POS #${shareSaleForReceipt.id.slice(-8).toUpperCase()} — Total: ${formatMoney(shareSaleForReceipt.totalAmount)}`}
+          subtitle={formatMoney(shareSaleForReceipt.totalAmount, businessCurrency)}
+          shareText={`Ticket POS #${shareSaleForReceipt.id.slice(-8).toUpperCase()} — Total: ${formatMoney(shareSaleForReceipt.totalAmount, businessCurrency)}`}
           verifyUrl={buildVerificationUrl(`ATRIUM:INV:${shareSaleForReceipt.id}`)}
           qrValue={buildVerificationUrl(`ATRIUM:INV:${shareSaleForReceipt.id}`)}
           filenameBase={`ticket_${shareSaleForReceipt.id.slice(-8).toUpperCase()}`}
           pngBlobFactory={() =>
             renderCardOrLabelPngBlob({
               title: `${receiptConfig.headerTitle || currentBranch.name} · #${shareSaleForReceipt.id.slice(-8).toUpperCase()}`,
-              subtitle: formatMoney(shareSaleForReceipt.totalAmount),
+              subtitle: formatMoney(shareSaleForReceipt.totalAmount, businessCurrency),
               codeLabel: shareSaleForReceipt.id.slice(-8).toUpperCase(),
               qrValue: buildVerificationUrl(`ATRIUM:INV:${shareSaleForReceipt.id}`),
               barcodeValue: shareSaleForReceipt.id.slice(-8).toUpperCase(),
@@ -2007,7 +2007,7 @@ export const PosOrdersView: React.FC = () => {
           }
           svgMarkup={exportCompositeCardSvgMarkup({
             title: `${receiptConfig.headerTitle || currentBranch.name} · #${shareSaleForReceipt.id.slice(-8).toUpperCase()}`,
-            subtitle: formatMoney(shareSaleForReceipt.totalAmount),
+            subtitle: formatMoney(shareSaleForReceipt.totalAmount, businessCurrency),
             codeLabel: shareSaleForReceipt.id.slice(-8).toUpperCase(),
             qrValue: buildVerificationUrl(`ATRIUM:INV:${shareSaleForReceipt.id}`),
             barcodeValue: shareSaleForReceipt.id.slice(-8).toUpperCase(),
@@ -2078,7 +2078,7 @@ export const PosOrdersView: React.FC = () => {
                       <div className="font-semibold text-[var(--ink)] truncate">{line.productName}</div>
                       <div className="text-[var(--muted)] tabular-nums">
                         {isAr ? 'المتاح:' : isEn ? 'Remaining:' : 'Restant:'} {line.remainingRefundableQuantity}/{line.soldQuantity}
-                        {unitPrice > 0 ? ` · ${formatMoney(unitPrice)}` : ''}
+                        {unitPrice > 0 ? ` · ${formatMoney(unitPrice, businessCurrency)}` : ''}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
@@ -2279,7 +2279,7 @@ export const PosOrdersView: React.FC = () => {
             ? `${isAr ? 'وصل الطلب' : isEn ? 'Order Receipt' : 'Reçu commande'} #${emailSaleTarget.id.slice(-8).toUpperCase()}`
             : ''
         }
-        initialAmount={emailSaleTarget ? formatMoney(emailSaleTarget.totalAmount) : ''}
+        initialAmount={emailSaleTarget ? formatMoney(emailSaleTarget.totalAmount, businessCurrency) : ''}
         initialBody={
           emailSaleTarget
             ? isAr

@@ -18,6 +18,7 @@ import {
   selectCurrentMembersFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCashSessionsFromState,
+  selectCurrentPosCreditEntriesFromState,
   selectCurrentRewardWalletsFromState,
   selectCurrentRewardsPolicyFromState,
   selectCurrentWmsNegativeStockPolicyFromState,
@@ -30,7 +31,11 @@ import {
 import type { RefundLineRequest } from '../../../utils/step6Persistence';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { extractAutoIdTokenFromInput } from '../../../utils/autoIdEngine';
-import { buildPosLineKey, parseScaleBarcodeOrPlu } from '../../../utils/posDepth';
+import {
+  buildPosLineKey,
+  parseScaleBarcodeOrPlu,
+  summarizeCustomerCarnetBalance,
+} from '../../../utils/posDepth';
 import {
   computeTicketTotalsWithRewards,
   computeWalletAvailableBalances,
@@ -180,6 +185,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     pendingShopMemberId,
     pendingRecalledPosOrder,
     posCashSessions,
+    posCreditEntries,
     crmParties,
     crmPartyLinks,
     rewardWallets,
@@ -200,6 +206,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
       pendingShopMemberId: s.pendingShopMemberId || null,
       pendingRecalledPosOrder: s.pendingRecalledPosOrder || null,
       posCashSessions: selectCurrentPosCashSessionsFromState(s),
+      posCreditEntries: selectCurrentPosCreditEntriesFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
       crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
       rewardWallets: selectCurrentRewardWalletsFromState(s),
@@ -227,8 +234,11 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
 
-  const strings = useMemo(() => getBoutiqueStrings(language), [language]);
   const businessCurrency = useBusinessCurrency();
+  const strings = useMemo(
+    () => getBoutiqueStrings(language, businessCurrency),
+    [language, businessCurrency]
+  );
   const allowNegativeStock =
     currentBusinessConfig?.categorySettings?.allowNegativeStock !== undefined
       ? Boolean(currentBusinessConfig.categorySettings.allowNegativeStock)
@@ -1048,6 +1058,27 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     (tenderedDzd: number, changeDueDzd: number) => {
       if (ticketLines.length === 0) return;
       const cust = customerOptions.find((c) => c.id === selectedCustomerId);
+      if (paymentMode === 'Credit' && totalToPay > 0) {
+        const defaultLimit =
+          currentBusinessConfig?.categorySettings?.defaultCarnetCreditLimitDzd ?? 50_000;
+        const summaries = summarizeCustomerCarnetBalance(posCreditEntries);
+        const custLower = (cust?.name || '').trim().toLowerCase();
+        const existing = summaries.find(
+          (c) =>
+            (cust?.id && c.customerId === cust.id) ||
+            (custLower && c.customerName.trim().toLowerCase() === custLower)
+        );
+        const limitDzd = existing?.creditLimitDzd || defaultLimit;
+        const projected = (existing?.currentBalanceDzd || 0) + totalToPay;
+        if (limitDzd > 0 && projected > limitDzd) {
+          showToast({
+            type: 'warning',
+            title: language === 'ar' ? 'تم تجاوز سقف الائتمان' : 'Plafond crédit Carnet dépassé',
+            message: `${projected.toLocaleString('fr-FR')} ${businessCurrency} > ${limitDzd.toLocaleString('fr-FR')} ${businessCurrency}`,
+          });
+          return;
+        }
+      }
       const soldSnapshotLines = [...ticketLines];
 
       const saleItems = ticketLines.map((l) => {
@@ -1132,12 +1163,12 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
         [
           ticketNote?.trim(),
           promoTtcDiscountDzd > 0
-            ? `Promotions: -${promoTtcDiscountDzd} DA (${promoEval.appliedPromotions
+            ? `Promotions: -${promoTtcDiscountDzd} ${businessCurrency} (${promoEval.appliedPromotions
                 .map((p) => p.promotion.code || p.promotion.name)
                 .join(', ')})`
             : '',
           rewardsDraft.totalDiscountDzd > 0
-            ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DA${rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''}`
+            ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} ${businessCurrency}${rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''}`
             : '',
         ]
           .filter(Boolean)
@@ -1224,6 +1255,8 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
       beforePromoHtDzd,
       defaultTvaRate,
       businessCurrency,
+      posCreditEntries,
+      currentBusinessConfig?.categorySettings?.defaultCarnetCreditLimitDzd,
     ]
   );
 
@@ -1403,7 +1436,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
                       promoApplied: promoEval.appliedPromotions.map((a) => ({
                         promotionId: a.promotion.id,
                         discountDzd: a.discountDzd,
-                        label: `${a.promotion.name}${a.promotion.code ? ` (${a.promotion.code})` : ''}: -${a.discountDzd.toLocaleString('en-US')} DA`,
+                        label: `${a.promotion.name}${a.promotion.code ? ` (${a.promotion.code})` : ''}: -${a.discountDzd.toLocaleString('en-US')} ${businessCurrency}`,
                       })),
                       promoSubtotalHtDzd: beforePromoHtDzd,
                       promoTvaRate: defaultTvaRate,

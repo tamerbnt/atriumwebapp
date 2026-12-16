@@ -87,7 +87,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
 
   const [voidTargetOrder, setVoidTargetOrder] = useState<PosKitchenOrder | null>(null);
   const [isVoidReasonOpen, setIsVoidReasonOpen] = useState(false);
-  const [voidReasonInput, setVoidReasonInput] = useState('Customer cancelled before prep');
+  const [voidReasonInput, setVoidReasonInput] = useState('');
   const [isVoidPinOpen, setIsVoidPinOpen] = useState(false);
 
   const activeKdsOrders = useMemo(
@@ -113,6 +113,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
 
   const handleSaveTable = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!tableCode.trim() && !tableLabel.trim()) {
       notifyModalValidationError();
       return;
@@ -131,7 +132,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
 
   const handleConfirmTransfer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!transferOrder || !targetTableId) return;
+    if (isViewOnly || !transferOrder || !targetTableId) return;
     const res = onTransferTable(transferOrder.id, targetTableId);
     if (!res.success) {
       showToast({
@@ -485,7 +486,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         type="button"
                         onClick={() => {
                           setVoidTargetOrder(order);
-                          setVoidReasonInput(L('Customer cancelled before prep', 'Annulé par le client', 'إلغاء من الزبون'));
+                          setVoidReasonInput('');
                           setIsVoidReasonOpen(true);
                         }}
                         title={L('Void Ticket (Manager PIN)', 'Annuler ticket (Code PIN)', 'إلغاء الطلب (PIN)')}
@@ -655,6 +656,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
             label={L('Void Reason', 'Motif d’annulation', 'سبب الإلغاء')}
             value={voidReasonInput}
             onChange={setVoidReasonInput}
+            placeholder={L('Customer cancelled before prep', 'Annulé par le client', 'إلغاء من الزبون')}
             required
             width="100%"
             height={40}

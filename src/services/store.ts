@@ -35275,7 +35275,14 @@ function createAtriumActions() {
       }
     }
 
-    // 2. Enforce Credit Limit with Manager PIN Override
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
+    const creditControlEnabled = resolveCategoryCapabilities(
+      'trading_commercial',
+      'owner',
+      cfg
+    ).isModuleEnabled('b2b_credit_control');
+
+    // 2. Enforce Credit Limit with Manager PIN Override (when b2b_credit_control pack enabled)
     const creditEval = evaluateClientCreditExposure({
       client: targetClient,
       docType: doc.type,
@@ -35286,7 +35293,7 @@ function createAtriumActions() {
       managerPin: overrideAuth?.managerPin,
       overrideReason: overrideAuth?.overrideReason,
     });
-    if (creditEval.blocked) {
+    if (creditControlEnabled && creditEval.blocked) {
       const msg =
         creditEval.errorCode === 'MISSING_REASON'
           ? ul('An override reason is required.', 'Un motif de dérogation est obligatoire.', 'سبب التجاوز مطلوب.')
@@ -35305,7 +35312,60 @@ function createAtriumActions() {
       return null;
     }
 
-    const before = captureStoreSlices(['commercialDocs']);
+    const branchWarehouses = (globalState.warehouses || []).filter(
+      (w) => (w.branchId || w.facilityId) === branchId
+    );
+    const defaultDepotId = branchWarehouses.find((w) => w.isMain)?.id || branchWarehouses[0]?.id;
+    const effectiveDepotId = doc.depotId || defaultDepotId;
+    const effectiveDepotName =
+      doc.depotName ||
+      branchWarehouses.find((w) => w.id === effectiveDepotId)?.name ||
+      'Dépôt Central';
+    const physicalStockItems = (doc.items || [])
+      .filter((it) => !it.isService && it.productId && Number(it.quantity || 0) > 0)
+      .filter((it) => (globalState.products || []).some((p) => p.id === it.productId));
+    const shouldDeductStock =
+      doc.status !== 'Draft' &&
+      doc.status !== 'Canceled' &&
+      (doc.type === 'bl' || doc.type === 'facture') &&
+      physicalStockItems.length > 0;
+    const allowNegativeStock = cfg?.categorySettings?.allowNegativeStock ?? false;
+
+    if (shouldDeductStock && !allowNegativeStock) {
+      const availCheck = validateDepotVoucherAvailability({
+        voucherType: 'sortie',
+        depotSourceId: effectiveDepotId,
+        items: physicalStockItems.map((it) => ({
+          productId: it.productId || '',
+          productName: it.description,
+          quantity: Number(it.quantity || 0),
+          unitCostDzd: Number(it.unitPriceHt || 0),
+          unit: it.unit || 'u',
+        })),
+        products: globalState.products || [],
+        defaultDepotId,
+      });
+      if (!availCheck.ok) {
+        const first = availCheck.shortages[0];
+        showToast({
+          type: 'error',
+          title: ul('Insufficient depot stock', 'Stock dépôt insuffisant', 'المخزون غير كافٍ'),
+          message: first
+            ? ul(
+                `${first.productName}: requested ${first.requested}, available ${first.available}.`,
+                `${first.productName} : demandé ${first.requested}, disponible ${first.available}.`,
+                `${first.productName}: المطلوب ${first.requested}، المتاح ${first.available}.`
+              )
+            : ul('Insufficient stock for outbound document.', 'Stock insuffisant pour cette sortie.', 'المخزون غير كافٍ.'),
+        });
+        return null;
+      }
+    }
+
+    const before = captureStoreSlices(['commercialDocs', 'b2bClients', 'stockVouchers', 'products']);
+    const prevTouchedProducts = shouldDeductStock
+      ? (globalState.products || []).filter((prod) => physicalStockItems.some((it) => it.productId === prod.id))
+      : [];
     const id = `cdoc_${Date.now()}`;
     const retentionAmt = Number(doc.guaranteeRetentionAmount || 0);
     const newDoc: CommercialDocument = {
@@ -35330,13 +35390,101 @@ function createAtriumActions() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+
+    const todayIso = new Date().toISOString().split('T')[0];
+    let outboundVoucher: StockMovementVoucher | null = null;
+    let nextProducts = globalState.products || [];
+    if (shouldDeductStock) {
+      const voucherNumber = allocateDocumentNumberAction('mouvement_stock', doc.date || todayIso, 'SM').formattedNumber;
+      outboundVoucher = {
+        id: `svouch_${Date.now()}_out`,
+        voucherNumber,
+        type: 'sortie',
+        date: doc.date || todayIso,
+        depotSourceId: effectiveDepotId,
+        depotSourceName: effectiveDepotName,
+        reason: 'sortie_client',
+        operatorName: globalState.currentUser?.fullName || 'Commercial',
+        linkedDocRef: newDoc.docNumber,
+        tenantId: resolvedAccountId,
+        facilityId: branchId,
+        accountId: resolvedAccountId,
+        businessId: newDoc.businessId,
+        branchId,
+        items: physicalStockItems.map((it) => {
+          const matchedProd = (globalState.products || []).find((p) => p.id === it.productId);
+          return {
+            productId: it.productId || '',
+            productName: it.description,
+            quantity: Number(it.quantity || 0),
+            unitCostDzd: Number(matchedProd?.cost?.amount ?? it.unitPriceHt ?? 0),
+            unit: it.unit || 'u',
+          };
+        }),
+        totalValuationDzd: physicalStockItems.reduce((sum, it) => {
+          const matchedProd = (globalState.products || []).find((p) => p.id === it.productId);
+          return sum + Number(it.quantity || 0) * Number(matchedProd?.cost?.amount ?? it.unitPriceHt ?? 0);
+        }, 0),
+        notes: `Sortie automatique (${newDoc.type.toUpperCase()} ${newDoc.docNumber})`,
+        createdAt: new Date().toISOString(),
+      };
+      nextProducts = applyDepotStockVoucherToProducts({
+        voucher: outboundVoucher,
+        products: globalState.products || [],
+        defaultDepotId,
+      });
+    }
+
+    let updatedClientRecord: B2bClient | null = null;
+    const balanceDelta =
+      newDoc.type === 'facture' &&
+      newDoc.status !== 'Draft' &&
+      newDoc.status !== 'Canceled' &&
+      newDoc.status !== 'Paid'
+        ? Number(newDoc.netToPay || newDoc.totalTtc || 0)
+        : (newDoc.type === 'avoir' || newDoc.type === 'retour') &&
+            newDoc.status !== 'Draft' &&
+            newDoc.status !== 'Canceled'
+          ? -Number(newDoc.totalTtc || 0)
+          : 0;
+    const nextB2bClients =
+      balanceDelta !== 0 && newDoc.clientId
+        ? (globalState.b2bClients || []).map((c) => {
+            if (c.id !== newDoc.clientId) return c;
+            updatedClientRecord = {
+              ...c,
+              outstandingBalance: Math.max(0, Number(c.outstandingBalance || 0) + balanceDelta),
+              updatedAt: new Date().toISOString(),
+            };
+            return updatedClientRecord;
+          })
+        : globalState.b2bClients;
+
     globalState = {
       ...globalState,
       commercialDocs: [newDoc, ...(globalState.commercialDocs || [])],
+      b2bClients: nextB2bClients,
+      stockVouchers: outboundVoucher
+        ? [outboundVoucher, ...(globalState.stockVouchers || [])]
+        : globalState.stockVouchers,
+      products: nextProducts,
     };
     notify();
+
+    const touchedProds = outboundVoucher
+      ? nextProducts.filter((prod) => physicalStockItems.some((it) => it.productId === prod.id))
+      : [];
     if (isSupabaseConfigured()) {
       tradingService.upsertCommercialDoc(newDoc).catch(() => {});
+      if (updatedClientRecord) {
+        tradingService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (outboundVoucher) {
+        tradingService.upsertStockVoucher(outboundVoucher).catch(() => {});
+        touchedProds.forEach((p) => {
+          tradingService.upsertProduct(p, effectiveDepotId).catch(() => {});
+        });
+      }
     }
 
     if ((newDoc.type === 'avoir' || newDoc.type === 'retour') && newDoc.linkedDocId && newDoc.status !== 'Canceled') {
@@ -35369,7 +35517,7 @@ function createAtriumActions() {
       }
     }
 
-    const after = captureStoreSlices(['commercialDocs']);
+    const after = captureStoreSlices(['commercialDocs', 'b2bClients', 'stockVouchers', 'products']);
     registerUndoEntry({
       vertical: 'trading_commercial',
       operationType: 'create',
@@ -35385,6 +35533,15 @@ function createAtriumActions() {
         reverseRewardEventsForSource('commercial_doc', id, 'Document creation undone');
         if (isSupabaseConfigured()) {
           tradingService.deleteCommercialDoc(id, globalState.currentUser?.id).catch(() => {});
+          if (outboundVoucher) {
+            tradingService.deleteStockVoucher(outboundVoucher.id, globalState.currentUser?.id).catch(() => {});
+            prevTouchedProducts.forEach((p) => {
+              tradingService.upsertProduct(p, effectiveDepotId).catch(() => {});
+            });
+          }
+          if (updatedClientRecord && targetClient) {
+            tradingService.upsertClient(targetClient).catch(() => {});
+          }
         }
       },
       redo: () => {
@@ -35394,6 +35551,18 @@ function createAtriumActions() {
             .restoreRow('trading_commercial_docs', id, globalState.currentUser?.id)
             .then(() => tradingService.upsertCommercialDoc(newDoc))
             .catch(() => {});
+          if (outboundVoucher) {
+            syncCoordinator
+              .restoreRow('trading_stock_vouchers', outboundVoucher.id, globalState.currentUser?.id)
+              .then(() => tradingService.upsertStockVoucher(outboundVoucher!))
+              .catch(() => {});
+            touchedProds.forEach((p) => {
+              tradingService.upsertProduct(p, effectiveDepotId).catch(() => {});
+            });
+          }
+          if (updatedClientRecord) {
+            tradingService.upsertClient(updatedClientRecord).catch(() => {});
+          }
         }
       },
     });
@@ -35452,7 +35621,13 @@ function createAtriumActions() {
         : undefined,
     });
 
-    if (creditEval.blocked) {
+    const creditControlEnabled = resolveCategoryCapabilities(
+      'trading_commercial',
+      'owner',
+      selectCurrentBusinessConfigFromState(globalState)
+    ).isModuleEnabled('b2b_credit_control');
+
+    if (creditControlEnabled && creditEval.blocked) {
       showToast({
         type: 'error',
         title: ul('Credit limit blocked', 'Plafond crédit bloqué', 'تم حظر سقف الائتمان'),
@@ -35567,16 +35742,47 @@ function createAtriumActions() {
   const deleteCommercialDoc = (id: string) => {
     const doc = (globalState.commercialDocs || []).find((d) => d.id === id);
     if (!doc) return;
-    const before = captureStoreSlices(['commercialDocs']);
+    const before = captureStoreSlices(['commercialDocs', 'b2bClients']);
+    const prevClient = (globalState.b2bClients || []).find((c) => c.id === doc.clientId);
+    const reverseDelta =
+      doc.type === 'facture' &&
+      doc.status !== 'Draft' &&
+      doc.status !== 'Canceled' &&
+      doc.status !== 'Paid'
+        ? -Number(doc.netToPay || doc.totalTtc || 0)
+        : (doc.type === 'avoir' || doc.type === 'retour') &&
+            doc.status !== 'Draft' &&
+            doc.status !== 'Canceled'
+          ? Number(doc.totalTtc || 0)
+          : 0;
+    let updatedClientRecord: B2bClient | null = null;
+    const nextClients =
+      reverseDelta !== 0 && doc.clientId
+        ? (globalState.b2bClients || []).map((c) => {
+            if (c.id !== doc.clientId) return c;
+            updatedClientRecord = {
+              ...c,
+              outstandingBalance: Math.max(0, Number(c.outstandingBalance || 0) + reverseDelta),
+              updatedAt: new Date().toISOString(),
+            };
+            return updatedClientRecord;
+          })
+        : globalState.b2bClients;
+
     globalState = {
       ...globalState,
       commercialDocs: (globalState.commercialDocs || []).filter((d) => d.id !== id),
+      b2bClients: nextClients,
     };
     notify();
+    reverseRewardEventsForSource('commercial_doc', id, 'Document deleted');
     if (isSupabaseConfigured()) {
       tradingService.deleteCommercialDoc(id, globalState.currentUser?.id).catch(() => {});
+      if (updatedClientRecord) {
+        tradingService.upsertClient(updatedClientRecord).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['commercialDocs']);
+    const after = captureStoreSlices(['commercialDocs', 'b2bClients']);
     registerUndoEntry({
       vertical: 'trading_commercial',
       operationType: 'delete',
@@ -35591,23 +35797,67 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           syncCoordinator.restoreRow('trading_commercial_docs', id, globalState.currentUser?.id).catch(() => {});
+          if (prevClient && updatedClientRecord) {
+            tradingService.upsertClient(prevClient).catch(() => {});
+          }
         }
       },
       redo: () => {
         restoreStoreSlices(after);
+        reverseRewardEventsForSource('commercial_doc', id, 'Document deleted');
         if (isSupabaseConfigured()) {
           tradingService.deleteCommercialDoc(id, globalState.currentUser?.id).catch(() => {});
+          if (updatedClientRecord) {
+            tradingService.upsertClient(updatedClientRecord).catch(() => {});
+          }
         }
       },
     });
+  };
+
+  const mapDocTypeToNumberSeries = (docType: CommercialDocType): { key: string; prefix: string } => {
+    switch (docType) {
+      case 'devis':
+        return { key: 'devis', prefix: 'DEV' };
+      case 'commande':
+        return { key: 'bon_commande', prefix: 'BC' };
+      case 'bl':
+        return { key: 'bl', prefix: 'BL' };
+      case 'facture':
+        return { key: 'facture', prefix: 'FAC' };
+      case 'retour':
+        return { key: 'retour', prefix: 'RET' };
+      default:
+        return { key: 'avoir', prefix: 'AV' };
+    }
   };
 
   const convertCommercialDoc = (sourceDocId: string, targetType: CommercialDocType) => {
     const sourceDoc = (globalState.commercialDocs || []).find((d) => d.id === sourceDocId);
     if (!sourceDoc) return null;
 
+    if (targetType === 'avoir' || targetType === 'retour') {
+      const avoirCheck = validateAvoirAgainstInvoice({
+        parentInvoice: sourceDoc,
+        existingDocs: globalState.commercialDocs || [],
+        newAvoirAmountTtcDzd: Number(sourceDoc.totalTtc || 0),
+      });
+      if (!avoirCheck.valid) {
+        showToast({
+          type: 'error',
+          title: ul('Credit note rejected', 'Avoir bloqué', 'تم رفض الإشعار الدائن'),
+          message: ul(
+            `Credit note (${avoirCheck.requestedAvoirDzd.toLocaleString()} DZD) exceeds remaining creditable invoice balance (${avoirCheck.remainingCreditableDzd.toLocaleString()} DZD).`,
+            `L'avoir (${avoirCheck.requestedAvoirDzd.toLocaleString()} DA) dépasse le reste facturé (${avoirCheck.remainingCreditableDzd.toLocaleString()} DA).`,
+            `يتجاوز الإشعار الدائن (${avoirCheck.requestedAvoirDzd.toLocaleString()} دج) الرصيد المتبقي (${avoirCheck.remainingCreditableDzd.toLocaleString()} دج).`
+          ),
+        });
+        return null;
+      }
+    }
+
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
     if (targetType === 'facture') {
-      const cfg = selectCurrentBusinessConfigFromState(globalState);
       const requireLegal = cfg?.categorySettings?.requireLegalIdsOnFacture ?? true;
       if (requireLegal) {
         const linkedClient = (globalState.b2bClients || []).find((c) => c.id === sourceDoc.clientId);
@@ -35646,18 +35896,69 @@ function createAtriumActions() {
       }
     }
 
-    const before = captureStoreSlices(['commercialDocs']);
-    const currentYear = new Date().getFullYear();
-    const count = (globalState.commercialDocs || []).filter((d) => d.type === targetType).length + 1;
-    const prefix = targetType === 'bl' ? 'BL' : targetType === 'facture' ? 'FAC' : targetType === 'commande' ? 'BC' : 'AV';
-    const docNumber = `${prefix}-${currentYear}-${count.toString().padStart(4, '0')}`;
+    const branchId = sourceDoc.branchId || sourceDoc.facilityId || globalState.currentBranchId;
+    const branchWarehouses = (globalState.warehouses || []).filter(
+      (w) => (w.branchId || w.facilityId) === branchId
+    );
+    const defaultDepotId = branchWarehouses.find((w) => w.isMain)?.id || branchWarehouses[0]?.id;
+    const effectiveDepotId = sourceDoc.depotId || defaultDepotId;
+    const effectiveDepotName =
+      sourceDoc.depotName ||
+      branchWarehouses.find((w) => w.id === effectiveDepotId)?.name ||
+      'Dépôt Central';
+    const physicalStockItems = (sourceDoc.items || [])
+      .filter((it) => !it.isService && it.productId && Number(it.quantity || 0) > 0)
+      .filter((it) => (globalState.products || []).some((p) => p.id === it.productId));
+    const shouldDeductStock =
+      (targetType === 'bl' || (targetType === 'facture' && sourceDoc.type !== 'bl')) &&
+      physicalStockItems.length > 0;
+    const allowNegativeStock = cfg?.categorySettings?.allowNegativeStock ?? false;
+
+    if (shouldDeductStock && !allowNegativeStock) {
+      const availCheck = validateDepotVoucherAvailability({
+        voucherType: 'sortie',
+        depotSourceId: effectiveDepotId,
+        items: physicalStockItems.map((it) => ({
+          productId: it.productId || '',
+          productName: it.description,
+          quantity: Number(it.quantity || 0),
+          unitCostDzd: Number(it.unitPriceHt || 0),
+          unit: it.unit || 'u',
+        })),
+        products: globalState.products || [],
+        defaultDepotId,
+      });
+      if (!availCheck.ok) {
+        const first = availCheck.shortages[0];
+        showToast({
+          type: 'error',
+          title: ul('Insufficient depot stock', 'Stock dépôt insuffisant', 'المخزون غير كافٍ'),
+          message: first
+            ? ul(
+                `${first.productName}: requested ${first.requested}, available ${first.available}.`,
+                `${first.productName} : demandé ${first.requested}, disponible ${first.available}.`,
+                `${first.productName}: المطلوب ${first.requested}، المتاح ${first.available}.`
+              )
+            : ul('Insufficient stock for conversion.', 'Stock insuffisant pour la conversion.', 'المخزون غير كافٍ.'),
+        });
+        return null;
+      }
+    }
+
+    const before = captureStoreSlices(['commercialDocs', 'b2bClients', 'stockVouchers', 'products']);
+    const prevTouchedProducts = shouldDeductStock
+      ? (globalState.products || []).filter((prod) => physicalStockItems.some((it) => it.productId === prod.id))
+      : [];
+    const todayIso = new Date().toISOString().split('T')[0];
+    const series = mapDocTypeToNumberSeries(targetType);
+    const docNumber = allocateDocumentNumberAction(series.key, todayIso, series.prefix).formattedNumber;
 
     const newDoc: CommercialDocument = {
       ...sourceDoc,
       id: `cdoc_${Date.now()}`,
       type: targetType,
       docNumber,
-      date: new Date().toISOString().split('T')[0],
+      date: todayIso,
       status: targetType === 'facture' ? 'Validated' : targetType === 'bl' ? 'Delivered' : 'Draft',
       linkedDocId: sourceDoc.id,
       linkedDocNumber: sourceDoc.docNumber,
@@ -35671,22 +35972,112 @@ function createAtriumActions() {
       updatedAt: new Date().toISOString(),
     };
 
+    let outboundVoucher: StockMovementVoucher | null = null;
+    let nextProducts = globalState.products || [];
+    if (shouldDeductStock) {
+      const voucherNumber = allocateDocumentNumberAction('mouvement_stock', todayIso, 'SM').formattedNumber;
+      outboundVoucher = {
+        id: `svouch_${Date.now()}_conv`,
+        voucherNumber,
+        type: 'sortie',
+        date: todayIso,
+        depotSourceId: effectiveDepotId,
+        depotSourceName: effectiveDepotName,
+        reason: 'sortie_client',
+        operatorName: globalState.currentUser?.fullName || 'Commercial',
+        linkedDocRef: newDoc.docNumber,
+        tenantId: newDoc.tenantId,
+        facilityId: branchId,
+        accountId: newDoc.accountId || globalState.account.id,
+        businessId: newDoc.businessId || globalState.currentBusinessId,
+        branchId,
+        items: physicalStockItems.map((it) => {
+          const matchedProd = (globalState.products || []).find((p) => p.id === it.productId);
+          return {
+            productId: it.productId || '',
+            productName: it.description,
+            quantity: Number(it.quantity || 0),
+            unitCostDzd: Number(matchedProd?.cost?.amount ?? it.unitPriceHt ?? 0),
+            unit: it.unit || 'u',
+          };
+        }),
+        totalValuationDzd: physicalStockItems.reduce((sum, it) => {
+          const matchedProd = (globalState.products || []).find((p) => p.id === it.productId);
+          return sum + Number(it.quantity || 0) * Number(matchedProd?.cost?.amount ?? it.unitPriceHt ?? 0);
+        }, 0),
+        notes: `Sortie automatique (${newDoc.type.toUpperCase()} ${newDoc.docNumber} depuis ${sourceDoc.docNumber})`,
+        createdAt: new Date().toISOString(),
+      };
+      nextProducts = applyDepotStockVoucherToProducts({
+        voucher: outboundVoucher,
+        products: globalState.products || [],
+        defaultDepotId,
+      });
+    }
+
+    const prevClient = (globalState.b2bClients || []).find((c) => c.id === newDoc.clientId);
+    const balanceDelta =
+      targetType === 'facture'
+        ? Number(newDoc.netToPay || newDoc.totalTtc || 0)
+        : targetType === 'avoir' || targetType === 'retour'
+          ? -Number(newDoc.totalTtc || 0)
+          : 0;
+    let updatedClientRecord: B2bClient | null = null;
+    const nextB2bClients =
+      balanceDelta !== 0 && newDoc.clientId
+        ? (globalState.b2bClients || []).map((c) => {
+            if (c.id !== newDoc.clientId) return c;
+            updatedClientRecord = {
+              ...c,
+              outstandingBalance: Math.max(0, Number(c.outstandingBalance || 0) + balanceDelta),
+              updatedAt: new Date().toISOString(),
+            };
+            return updatedClientRecord;
+          })
+        : globalState.b2bClients;
+
     globalState = {
       ...globalState,
       commercialDocs: [
         newDoc,
         ...globalState.commercialDocs.map((d) => (d.id === sourceDocId ? updatedSource : d)),
       ],
+      b2bClients: nextB2bClients,
+      stockVouchers: outboundVoucher
+        ? [outboundVoucher, ...(globalState.stockVouchers || [])]
+        : globalState.stockVouchers,
+      products: nextProducts,
     };
     notify();
 
+    const touchedProds = outboundVoucher
+      ? nextProducts.filter((prod) => physicalStockItems.some((it) => it.productId === prod.id))
+      : [];
     if (isSupabaseConfigured()) {
-      tradingService.convertCommercialDoc(sourceDocId, targetType, docNumber).catch(() => {});
-      tradingService.upsertCommercialDoc(newDoc).catch(() => {});
-      tradingService.upsertCommercialDoc(updatedSource).catch(() => {});
+      tradingService
+        .convertCommercialDoc(sourceDocId, targetType, docNumber)
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            return Promise.all([
+              tradingService.upsertCommercialDoc(newDoc),
+              tradingService.upsertCommercialDoc(updatedSource),
+            ]);
+          }
+          return undefined;
+        })
+        .catch(() => {});
+      if (updatedClientRecord) {
+        tradingService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (outboundVoucher) {
+        tradingService.upsertStockVoucher(outboundVoucher).catch(() => {});
+        touchedProds.forEach((p) => {
+          tradingService.upsertProduct(p, effectiveDepotId).catch(() => {});
+        });
+      }
     }
 
-    const after = captureStoreSlices(['commercialDocs']);
+    const after = captureStoreSlices(['commercialDocs', 'b2bClients', 'stockVouchers', 'products']);
     registerUndoEntry({
       vertical: 'trading_commercial',
       operationType: 'status',
@@ -35704,6 +36095,13 @@ function createAtriumActions() {
             [
               () => tradingService.deleteCommercialDoc(newDoc.id, globalState.currentUser?.id),
               () => tradingService.upsertCommercialDoc(sourceDoc),
+              ...(outboundVoucher
+                ? [
+                    () => tradingService.deleteStockVoucher(outboundVoucher!.id, globalState.currentUser?.id),
+                    ...prevTouchedProducts.map((p) => () => tradingService.upsertProduct(p, effectiveDepotId)),
+                  ]
+                : []),
+              ...(prevClient && updatedClientRecord ? [() => tradingService.upsertClient(prevClient)] : []),
             ],
             4
           ).catch(() => {});
@@ -35716,6 +36114,16 @@ function createAtriumActions() {
             [
               () => syncCoordinator.restoreRow('trading_commercial_docs', newDoc.id, globalState.currentUser?.id).then(() => tradingService.upsertCommercialDoc(newDoc)),
               () => tradingService.upsertCommercialDoc(updatedSource),
+              ...(outboundVoucher
+                ? [
+                    () =>
+                      syncCoordinator
+                        .restoreRow('trading_stock_vouchers', outboundVoucher!.id, globalState.currentUser?.id)
+                        .then(() => tradingService.upsertStockVoucher(outboundVoucher!)),
+                    ...touchedProds.map((p) => () => tradingService.upsertProduct(p, effectiveDepotId)),
+                  ]
+                : []),
+              ...(updatedClientRecord ? [() => tradingService.upsertClient(updatedClientRecord!)] : []),
             ],
             4
           ).catch(() => {});
@@ -35734,8 +36142,8 @@ function createAtriumActions() {
     const sourceDoc = (globalState.commercialDocs || []).find((d) => d.id === sourceDocId);
     if (!sourceDoc) return null;
 
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
     if (targetType === 'facture') {
-      const cfg = selectCurrentBusinessConfigFromState(globalState);
       const requireLegal = cfg?.categorySettings?.requireLegalIdsOnFacture ?? true;
       if (requireLegal) {
         const linkedClient = (globalState.b2bClients || []).find((c) => c.id === sourceDoc.clientId);
@@ -35799,19 +36207,89 @@ function createAtriumActions() {
       return null;
     }
 
-    const before = captureStoreSlices(['commercialDocs']);
-    const currentYear = new Date().getFullYear();
-    const count = (globalState.commercialDocs || []).filter((d) => d.type === targetType).length + 1;
-    const prefix =
-      targetType === 'bl' ? 'BL' : targetType === 'facture' ? 'FAC' : targetType === 'commande' ? 'BC' : 'AV';
-    const docNumber = `${prefix}-${currentYear}-${count.toString().padStart(4, '0')}`;
+    if (targetType === 'avoir' || targetType === 'retour') {
+      const avoirCheck = validateAvoirAgainstInvoice({
+        parentInvoice: sourceDoc,
+        existingDocs: globalState.commercialDocs || [],
+        newAvoirAmountTtcDzd: Number(conv.totals.totalTtc || 0),
+      });
+      if (!avoirCheck.valid) {
+        showToast({
+          type: 'error',
+          title: ul('Credit note rejected', 'Avoir bloqué', 'تم رفض الإشعار الدائن'),
+          message: ul(
+            `Credit note (${avoirCheck.requestedAvoirDzd.toLocaleString()} DZD) exceeds remaining creditable invoice balance (${avoirCheck.remainingCreditableDzd.toLocaleString()} DZD).`,
+            `L'avoir (${avoirCheck.requestedAvoirDzd.toLocaleString()} DA) dépasse le reste facturé (${avoirCheck.remainingCreditableDzd.toLocaleString()} DA).`,
+            `يتجاوز الإشعار الدائن (${avoirCheck.requestedAvoirDzd.toLocaleString()} دج) الرصيد المتبقي (${avoirCheck.remainingCreditableDzd.toLocaleString()} دج).`
+          ),
+        });
+        return null;
+      }
+    }
+
+    const branchId = sourceDoc.branchId || sourceDoc.facilityId || globalState.currentBranchId;
+    const branchWarehouses = (globalState.warehouses || []).filter(
+      (w) => (w.branchId || w.facilityId) === branchId
+    );
+    const defaultDepotId = branchWarehouses.find((w) => w.isMain)?.id || branchWarehouses[0]?.id;
+    const effectiveDepotId = sourceDoc.depotId || defaultDepotId;
+    const effectiveDepotName =
+      sourceDoc.depotName ||
+      branchWarehouses.find((w) => w.id === effectiveDepotId)?.name ||
+      'Dépôt Central';
+    const physicalStockItems = (conv.childItems || [])
+      .filter((it) => !it.isService && it.productId && Number(it.quantity || 0) > 0)
+      .filter((it) => (globalState.products || []).some((p) => p.id === it.productId));
+    const shouldDeductStock =
+      (targetType === 'bl' || (targetType === 'facture' && sourceDoc.type !== 'bl')) &&
+      physicalStockItems.length > 0;
+    const allowNegativeStock = cfg?.categorySettings?.allowNegativeStock ?? false;
+
+    if (shouldDeductStock && !allowNegativeStock) {
+      const availCheck = validateDepotVoucherAvailability({
+        voucherType: 'sortie',
+        depotSourceId: effectiveDepotId,
+        items: physicalStockItems.map((it) => ({
+          productId: it.productId || '',
+          productName: it.description,
+          quantity: Number(it.quantity || 0),
+          unitCostDzd: Number(it.unitPriceHt || 0),
+          unit: it.unit || 'u',
+        })),
+        products: globalState.products || [],
+        defaultDepotId,
+      });
+      if (!availCheck.ok) {
+        const first = availCheck.shortages[0];
+        showToast({
+          type: 'error',
+          title: ul('Insufficient depot stock', 'Stock dépôt insuffisant', 'المخزون غير كافٍ'),
+          message: first
+            ? ul(
+                `${first.productName}: requested ${first.requested}, available ${first.available}.`,
+                `${first.productName} : demandé ${first.requested}, disponible ${first.available}.`,
+                `${first.productName}: المطلوب ${first.requested}، المتاح ${first.available}.`
+              )
+            : ul('Insufficient stock for partial conversion.', 'Stock insuffisant pour la conversion partielle.', 'المخزون غير كافٍ.'),
+        });
+        return null;
+      }
+    }
+
+    const before = captureStoreSlices(['commercialDocs', 'b2bClients', 'stockVouchers', 'products']);
+    const prevTouchedProducts = shouldDeductStock
+      ? (globalState.products || []).filter((prod) => physicalStockItems.some((it) => it.productId === prod.id))
+      : [];
+    const todayIso = new Date().toISOString().split('T')[0];
+    const series = mapDocTypeToNumberSeries(targetType);
+    const docNumber = allocateDocumentNumberAction(series.key, todayIso, series.prefix).formattedNumber;
 
     const newDoc: CommercialDocument = {
       ...sourceDoc,
       id: `cdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type: targetType,
       docNumber,
-      date: new Date().toISOString().split('T')[0],
+      date: todayIso,
       status: targetType === 'facture' ? 'Validated' : targetType === 'bl' ? 'Delivered' : 'Draft',
       items: conv.childItems,
       totalHtRaw: conv.totals.totalHtRaw,
@@ -35836,24 +36314,112 @@ function createAtriumActions() {
       updatedAt: new Date().toISOString(),
     };
 
+    let outboundVoucher: StockMovementVoucher | null = null;
+    let nextProducts = globalState.products || [];
+    if (shouldDeductStock) {
+      const voucherNumber = allocateDocumentNumberAction('mouvement_stock', todayIso, 'SM').formattedNumber;
+      outboundVoucher = {
+        id: `svouch_${Date.now()}_pconv`,
+        voucherNumber,
+        type: 'sortie',
+        date: todayIso,
+        depotSourceId: effectiveDepotId,
+        depotSourceName: effectiveDepotName,
+        reason: 'sortie_client',
+        operatorName: globalState.currentUser?.fullName || 'Commercial',
+        linkedDocRef: newDoc.docNumber,
+        tenantId: newDoc.tenantId,
+        facilityId: branchId,
+        accountId: newDoc.accountId || globalState.account.id,
+        businessId: newDoc.businessId || globalState.currentBusinessId,
+        branchId,
+        items: physicalStockItems.map((it) => {
+          const matchedProd = (globalState.products || []).find((p) => p.id === it.productId);
+          return {
+            productId: it.productId || '',
+            productName: it.description,
+            quantity: Number(it.quantity || 0),
+            unitCostDzd: Number(matchedProd?.cost?.amount ?? it.unitPriceHt ?? 0),
+            unit: it.unit || 'u',
+          };
+        }),
+        totalValuationDzd: physicalStockItems.reduce((sum, it) => {
+          const matchedProd = (globalState.products || []).find((p) => p.id === it.productId);
+          return sum + Number(it.quantity || 0) * Number(matchedProd?.cost?.amount ?? it.unitPriceHt ?? 0);
+        }, 0),
+        notes: `Sortie automatique (${newDoc.type.toUpperCase()} ${newDoc.docNumber} depuis ${sourceDoc.docNumber})`,
+        createdAt: new Date().toISOString(),
+      };
+      nextProducts = applyDepotStockVoucherToProducts({
+        voucher: outboundVoucher,
+        products: globalState.products || [],
+        defaultDepotId,
+      });
+    }
+
+    const prevClient = (globalState.b2bClients || []).find((c) => c.id === newDoc.clientId);
+    const balanceDelta =
+      targetType === 'facture'
+        ? Number(newDoc.netToPay || newDoc.totalTtc || 0)
+        : targetType === 'avoir' || targetType === 'retour'
+          ? -Number(newDoc.totalTtc || 0)
+          : 0;
+    let updatedClientRecord: B2bClient | null = null;
+    const nextB2bClients =
+      balanceDelta !== 0 && newDoc.clientId
+        ? (globalState.b2bClients || []).map((c) => {
+            if (c.id !== newDoc.clientId) return c;
+            updatedClientRecord = {
+              ...c,
+              outstandingBalance: Math.max(0, Number(c.outstandingBalance || 0) + balanceDelta),
+              updatedAt: new Date().toISOString(),
+            };
+            return updatedClientRecord;
+          })
+        : globalState.b2bClients;
+
     globalState = {
       ...globalState,
       commercialDocs: [
         newDoc,
-        ...(globalState.commercialDocs || []).map((d) => (d.id === sourceDocId ? updatedSource : d)),
+        ...globalState.commercialDocs.map((d) => (d.id === sourceDocId ? updatedSource : d)),
       ],
+      b2bClients: nextB2bClients,
+      stockVouchers: outboundVoucher
+        ? [outboundVoucher, ...(globalState.stockVouchers || [])]
+        : globalState.stockVouchers,
+      products: nextProducts,
     };
     notify();
 
+    const touchedProds = outboundVoucher
+      ? nextProducts.filter((prod) => physicalStockItems.some((it) => it.productId === prod.id))
+      : [];
     if (isSupabaseConfigured()) {
       tradingService
         .convertCommercialDocPartial(sourceDocId, targetType, docNumber, lineQuantities)
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            return Promise.all([
+              tradingService.upsertCommercialDoc(newDoc),
+              tradingService.upsertCommercialDoc(updatedSource),
+            ]);
+          }
+          return undefined;
+        })
         .catch(() => {});
-      tradingService.upsertCommercialDoc(newDoc).catch(() => {});
-      tradingService.upsertCommercialDoc(updatedSource).catch(() => {});
+      if (updatedClientRecord) {
+        tradingService.upsertClient(updatedClientRecord).catch(() => {});
+      }
+      if (outboundVoucher) {
+        tradingService.upsertStockVoucher(outboundVoucher).catch(() => {});
+        touchedProds.forEach((p) => {
+          tradingService.upsertProduct(p, effectiveDepotId).catch(() => {});
+        });
+      }
     }
 
-    const after = captureStoreSlices(['commercialDocs']);
+    const after = captureStoreSlices(['commercialDocs', 'b2bClients', 'stockVouchers', 'products']);
     registerUndoEntry({
       vertical: 'trading_commercial',
       operationType: 'status',
@@ -35871,6 +36437,13 @@ function createAtriumActions() {
             [
               () => tradingService.deleteCommercialDoc(newDoc.id, globalState.currentUser?.id),
               () => tradingService.upsertCommercialDoc(sourceDoc),
+              ...(outboundVoucher
+                ? [
+                    () => tradingService.deleteStockVoucher(outboundVoucher!.id, globalState.currentUser?.id),
+                    ...prevTouchedProducts.map((p) => () => tradingService.upsertProduct(p, effectiveDepotId)),
+                  ]
+                : []),
+              ...(prevClient && updatedClientRecord ? [() => tradingService.upsertClient(prevClient)] : []),
             ],
             4
           ).catch(() => {});
@@ -35886,6 +36459,16 @@ function createAtriumActions() {
                   .restoreRow('trading_commercial_docs', newDoc.id, globalState.currentUser?.id)
                   .then(() => tradingService.upsertCommercialDoc(newDoc)),
               () => tradingService.upsertCommercialDoc(updatedSource),
+              ...(outboundVoucher
+                ? [
+                    () =>
+                      syncCoordinator
+                        .restoreRow('trading_stock_vouchers', outboundVoucher!.id, globalState.currentUser?.id)
+                        .then(() => tradingService.upsertStockVoucher(outboundVoucher!)),
+                    ...touchedProds.map((p) => () => tradingService.upsertProduct(p, effectiveDepotId)),
+                  ]
+                : []),
+              ...(updatedClientRecord ? [() => tradingService.upsertClient(updatedClientRecord!)] : []),
             ],
             4
           ).catch(() => {});
@@ -35898,7 +36481,7 @@ function createAtriumActions() {
 
   const createPurchaseDoc = (doc: Omit<PurchaseDocument, 'id' | 'createdAt' | 'updatedAt'>) => {
     const resolvedAccountId = requireTenantAccountId(doc.accountId, doc.tenantId, globalState.account?.id);
-    const before = captureStoreSlices(['purchaseDocs']);
+    const before = captureStoreSlices(['purchaseDocs', 'b2bSuppliers']);
     const id = `pdoc_${Date.now()}`;
     const newDoc: PurchaseDocument = {
       ...doc,
@@ -35911,22 +36494,46 @@ function createAtriumActions() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+    const prevSupplier = (globalState.b2bSuppliers || []).find((s) => s.id === newDoc.supplierId);
+    const shouldAddPayable =
+      newDoc.type === 'facture_fournisseur' &&
+      newDoc.status !== 'Draft' &&
+      newDoc.status !== 'Canceled' &&
+      newDoc.status !== 'Paid' &&
+      Boolean(newDoc.supplierId);
+    let updatedSupplierRecord: B2bSupplier | null = null;
+    const nextSuppliers = shouldAddPayable
+      ? (globalState.b2bSuppliers || []).map((s) => {
+          if (s.id !== newDoc.supplierId) return s;
+          updatedSupplierRecord = {
+            ...s,
+            outstandingPayable: Math.max(0, Number(s.outstandingPayable || 0) + Number(newDoc.totalTtc || 0)),
+            updatedAt: new Date().toISOString(),
+          };
+          return updatedSupplierRecord;
+        })
+      : globalState.b2bSuppliers;
+
     globalState = {
       ...globalState,
       purchaseDocs: [newDoc, ...(globalState.purchaseDocs || [])],
+      b2bSuppliers: nextSuppliers,
     };
     notify();
     if (isSupabaseConfigured()) {
       tradingService.upsertPurchaseDoc(newDoc).catch(() => {});
+      if (updatedSupplierRecord) {
+        tradingService.upsertSupplier(updatedSupplierRecord).catch(() => {});
+      }
     }
-    const after = captureStoreSlices(['purchaseDocs']);
+    const after = captureStoreSlices(['purchaseDocs', 'b2bSuppliers']);
     registerUndoEntry({
       vertical: 'trading_commercial',
       operationType: 'create',
       summary: ul(
-        `Purchase order created: ${newDoc.docNumber}`,
-        `Commande fournisseur créée : ${newDoc.docNumber}`,
-        `إنشاء طلب شراء: ${newDoc.docNumber}`
+        `Purchase document created: ${newDoc.docNumber}`,
+        `Document d'achat créé : ${newDoc.docNumber}`,
+        `إنشاء مستند شراء: ${newDoc.docNumber}`
       ),
       entityLabel: newDoc.docNumber,
       toastType: 'success',
@@ -35934,6 +36541,9 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           tradingService.deletePurchaseDoc(id, globalState.currentUser?.id).catch(() => {});
+          if (prevSupplier && updatedSupplierRecord) {
+            tradingService.upsertSupplier(prevSupplier).catch(() => {});
+          }
         }
       },
       redo: () => {
@@ -35943,6 +36553,9 @@ function createAtriumActions() {
             .restoreRow('trading_purchase_docs', id, globalState.currentUser?.id)
             .then(() => tradingService.upsertPurchaseDoc(newDoc))
             .catch(() => {});
+          if (updatedSupplierRecord) {
+            tradingService.upsertSupplier(updatedSupplierRecord).catch(() => {});
+          }
         }
       },
     });
@@ -36029,7 +36642,7 @@ function createAtriumActions() {
       type: 'entree',
       date: new Date().toISOString().split('T')[0],
       depotSourceId: po.depotId,
-      depotSourceName: po.depotName || 'Dépôt Central Oued Smar',
+      depotSourceName: po.depotName || 'Dépôt Central',
       reason: 'reception_achat',
       operatorName: globalState.currentUser?.fullName || 'Responsable Réception',
       tenantId: po.tenantId,
@@ -36242,8 +36855,15 @@ function createAtriumActions() {
     if (isSupabaseConfigured()) {
       runWithConcurrency(
         [
-          () => tradingService.executeStockVoucherAtomic(newVoucher).then(() => true),
-          () => tradingService.upsertStockVoucher(newVoucher),
+          () =>
+            tradingService
+              .executeStockVoucherAtomic(newVoucher)
+              .then((res) => {
+                if (!res.success && !res.queued) {
+                  return tradingService.upsertStockVoucher(newVoucher);
+                }
+                return true;
+              }),
           ...touchedProds.map((p) => () => tradingService.upsertProduct(p, voucher.depotSourceId)),
         ],
         4
@@ -40305,18 +40925,39 @@ function createAtriumActions() {
           )
         : globalState.b2bClients;
 
+    const changedSuppliers: B2bSupplier[] = [];
+    const updatedB2bSuppliers =
+      !isInflow && input.partyId
+        ? (globalState.b2bSuppliers || []).map((s) => {
+            if (s.id !== input.partyId) return s;
+            const prevPayable = Number(s.outstandingPayable || 0);
+            if (prevPayable <= 0) return s;
+            const nextSup: B2bSupplier = {
+              ...s,
+              outstandingPayable: Math.max(0, prevPayable - settledAmountDzd),
+              updatedAt: nowIso,
+            };
+            changedSuppliers.push(nextSup);
+            return nextSup;
+          })
+        : globalState.b2bSuppliers;
+
     globalState = {
       ...globalState,
       unifiedDocuments: updatedUnifiedDocs,
       unifiedPayments: [paymentRecord, ...(globalState.unifiedPayments || [])],
       members: updatedMembers,
       b2bClients: updatedB2bClients,
+      b2bSuppliers: updatedB2bSuppliers,
     };
     notify();
 
     if (isSupabaseConfigured()) {
       for (const cm of changedMembers) {
         memberService.updateMember(cm).catch(() => {});
+      }
+      for (const cs of changedSuppliers) {
+        tradingService.upsertSupplier(cs).catch(() => {});
       }
       invoicingService
         .recordPaymentWithAllocations(paymentRecord)

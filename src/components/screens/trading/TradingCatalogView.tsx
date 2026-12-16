@@ -60,6 +60,7 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 const STATUS_PILL_OK =
   'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
@@ -73,6 +74,7 @@ type DrawerTab = 'fiche' | 'stock' | 'marge';
 
 export const TradingCatalogView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const {
@@ -115,7 +117,8 @@ export const TradingCatalogView: React.FC = () => {
     deleteTradingPriceList,
     retryCloudSync,
   } = useAtriumActions();
-  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const businessCurrency = useBusinessCurrency();
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language, businessCurrency), [language, businessCurrency]);
   const perms = useMemo(
     () =>
       resolveBoutiquePermissions('trading_commercial', {
@@ -219,7 +222,13 @@ export const TradingCatalogView: React.FC = () => {
     const avgMargin =
       totalSalesPotential > 0
         ? Math.round(((totalSalesPotential - totalValuation) / totalSalesPotential) * 100)
-        : 32;
+        : 0;
+    const avgSalePrice =
+      physicalProducts.length > 0
+        ? Math.round(
+            physicalProducts.reduce((sum, p) => sum + (p.price?.amount || 0), 0) / physicalProducts.length
+          )
+        : 0;
 
     const branchCounts = new Map<string, number>();
     products.forEach((p) => {
@@ -233,6 +242,7 @@ export const TradingCatalogView: React.FC = () => {
       totalValuation,
       totalSalesPotential,
       avgMargin,
+      avgSalePrice,
       branchCounts,
     };
   }, [products, branchesById, currentBranch, language]);
@@ -425,8 +435,8 @@ export const TradingCatalogView: React.FC = () => {
       updateProduct(editingProduct.id, {
         name: name.trim(),
         description: description.trim(),
-        price: { amount: parsedPrice, currency: 'DZD' },
-        cost: { amount: isNaN(parsedCost) ? 0 : parsedCost, currency: 'DZD' },
+        price: { amount: parsedPrice, currency: businessCurrency },
+        cost: { amount: isNaN(parsedCost) ? 0 : parsedCost, currency: businessCurrency },
         sku: sku.trim() || undefined,
         unit,
         taxRate,
@@ -438,8 +448,8 @@ export const TradingCatalogView: React.FC = () => {
       addProduct({
         name: name.trim(),
         description: description.trim(),
-        price: { amount: parsedPrice, currency: 'DZD' },
-        cost: { amount: isNaN(parsedCost) ? 0 : parsedCost, currency: 'DZD' },
+        price: { amount: parsedPrice, currency: businessCurrency },
+        cost: { amount: isNaN(parsedCost) ? 0 : parsedCost, currency: businessCurrency },
         sku: sku.trim() || `SKU-${Date.now().toString().slice(-4)}`,
         unit,
         taxRate,
@@ -564,7 +574,7 @@ export const TradingCatalogView: React.FC = () => {
         sortable: true,
         renderCell: (p) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(p.price?.amount || 0)}
+            {formatMoney(p.price?.amount || 0, businessCurrency)}
           </span>
         ),
       },
@@ -576,7 +586,7 @@ export const TradingCatalogView: React.FC = () => {
               width: '120px',
               renderCell: (p: Product) => (
                 <span className="tabular-nums t-cap text-[var(--muted)]">
-                  {formatMoney(p.cost?.amount || p.costPrice || 0)}
+                  {formatMoney(p.cost?.amount || p.costPrice || 0, businessCurrency)}
                 </span>
               ),
             },
@@ -707,7 +717,7 @@ export const TradingCatalogView: React.FC = () => {
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as CatalogTab)}
         onTransitionSettle={tabTransition.notifySettled}
-        aria-label={t('trading_catalog_sections', language, isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
+        aria-label={t('trading_catalog_sections', isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
         options={[
           { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
           { value: 'services', label: isAr ? 'خدمات' : 'Services', count: stats.servicesCount },
@@ -740,7 +750,7 @@ export const TradingCatalogView: React.FC = () => {
               count: stats.productsCount,
               badgeText: `${stats.productsCount} réf.`,
               tone: 'terracotta',
-              title: `Prix de vente HT moyen: ${formatMoney(1850)}`,
+              title: `Prix de vente HT moyen: ${formatMoney(stats.avgSalePrice, businessCurrency)}`,
               isActive: activeTab === 'products',
               onToggle: () => setActiveTab('products'),
             }}
@@ -757,10 +767,10 @@ export const TradingCatalogView: React.FC = () => {
               label: isAr ? 'القيمة الإجمالية للكتالوج' : 'Valorisation Globale du Stock',
               valueCount: stats.totalValuation,
               valuePrefix: '',
-              formatValue: (v) => formatMoney(v),
+              formatValue: (v) => formatMoney(v, businessCurrency),
               badgeCount: stats.totalSalesPotential,
               badgePrefix: '',
-              formatBadgeValue: (v) => formatMoney(v),
+              formatBadgeValue: (v) => formatMoney(v, businessCurrency),
               badgeSuffix: 'HT',
               caption: isAr ? 'تكلفة المخزون الفعلية وإجمالي المبيعات المتوقعة' : "Coût d'Achat & Potentiel Vente HT",
             }}
@@ -1011,13 +1021,13 @@ export const TradingCatalogView: React.FC = () => {
                 ? `${p.stockQuantity || 0} ${p.unit || 'u'} · Bas`
                 : `${p.stockQuantity || 0} ${p.unit || 'u'}`,
               statusVariant: isSrv ? 'info' : isLow ? 'warning' : 'active',
-              metricPrimary: formatMoney(sale),
+              metricPrimary: formatMoney(sale, businessCurrency),
               metricSecondary: perms.canManageCatalogue ? `Marge ${marginPct}%` : `TVA ${p.taxRate ?? 19}%`,
               branchName: branchInfo.name,
               isPinned: pinnedIds.has(p.id),
               notes: p.description,
               detailCol1: perms.canManageCatalogue
-                ? { heading: 'Coût Achat HT', primaryText: formatMoney(cost) }
+                ? { heading: 'Coût Achat HT', primaryText: formatMoney(cost, businessCurrency) }
                 : { heading: 'Réf. SKU', primaryText: p.sku || '--' },
               detailCol2: { heading: 'TVA', primaryText: `${p.taxRate ?? 19}%` },
               detailCol3: { heading: 'Unité', primaryText: p.unit || 'u' },
@@ -1229,7 +1239,7 @@ export const TradingCatalogView: React.FC = () => {
                         {perms.canManageCatalogue ? (
                           <InspectorKeyValue
                             label="Valorisation stock (HT)"
-                            value={formatMoney(stockQty * costPrice)}
+                            value={formatMoney(stockQty * costPrice, businessCurrency)}
                             mono
                             tone="accent"
                             isLast
@@ -1265,13 +1275,13 @@ export const TradingCatalogView: React.FC = () => {
               <div className="space-y-4">
                 <InspectorSection index={0} title={isAr ? 'تحليل الربحية' : 'Rentabilité unitaire'}>
                   <InspectorBigStat
-                    value={formatMoney(unitMargin)}
+                    value={formatMoney(unitMargin, businessCurrency)}
                     tone={marginPercent >= 25 ? 'ok' : 'accent'}
                     caption={`Marge brute commerciale : ${marginPercent}%`}
                   />
                   <InspectorCard>
-                    <InspectorKeyValue label="Prix de Vente HT" value={formatMoney(salePrice)} mono />
-                    <InspectorKeyValue label="Coût d'Achat HT" value={formatMoney(costPrice)} mono />
+                    <InspectorKeyValue label="Prix de Vente HT" value={formatMoney(salePrice, businessCurrency)} mono />
+                    <InspectorKeyValue label="Coût d'Achat HT" value={formatMoney(costPrice, businessCurrency)} mono />
                     <InspectorKeyValue label="Taux TVA" value={`${prod.taxRate ?? 19}%`} mono isLast />
                   </InspectorCard>
                 </InspectorSection>
@@ -1316,7 +1326,7 @@ export const TradingCatalogView: React.FC = () => {
                   <InspectorKeyValue label="Référence SKU" value={prod.sku || 'SANS SKU'} mono copyText={prod.sku} />
                   <InspectorKeyValue label="Catégorie" value={prod.category || 'Général'} />
                   <InspectorKeyValue label="Unité" value={prod.unit || 'u'} mono />
-                  <InspectorKeyValue label="Prix Vente HT" value={formatMoney(salePrice)} mono tone="accent" />
+                  <InspectorKeyValue label="Prix Vente HT" value={formatMoney(salePrice, businessCurrency)} mono tone="accent" />
                   <InspectorKeyValue label="TVA applicable" value={`${prod.taxRate ?? 19}%`} mono isLast />
                 </InspectorCard>
               </InspectorSection>
@@ -1400,7 +1410,7 @@ export const TradingCatalogView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--atr-divider)]">
                 <LabelInput
                   type="number"
-                  label="Prix Vente HT (DA) *"
+                  label={`Prix Vente HT (${businessCurrency}) *`}
                   placeholder="1000"
                   value={priceAmount}
                   step={10}

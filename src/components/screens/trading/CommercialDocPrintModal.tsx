@@ -58,6 +58,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 	  [currentBusiness, currentBranch, currentBusinessConfig]
 	);
 	const doc = useRetainedModalValue(isOpen ? rawDoc : null);
+	const docCurrency = doc?.currency || currentBusinessConfig?.currency || currentBusiness?.currency || 'DZD';
 	const resolvedTemplate = useResolvedPrintTemplate(
 		doc?.type === 'commande' ? 'bon_commande' : doc?.type || 'facture'
 	);
@@ -120,19 +121,21 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 	const roundedNetToPay = doc ? Math.round(doc.netToPay) : 0;
 	const amountInWordsFr = doc ? numberToWordsFrench(roundedNetToPay) : "";
 	const amountInWordsAr = doc ? numberToWordsArabic(roundedNetToPay) : "";
+	const currencyWordFr = docCurrency === 'EUR' ? ' Euros' : docCurrency === 'USD' ? ' Dollars' : docCurrency === 'DZD' ? ' Dinars Algériens' : ` ${docCurrency}`;
+	const currencyWordAr = docCurrency === 'EUR' ? ' يورو' : docCurrency === 'USD' ? ' دولار' : docCurrency === 'DZD' ? ' دينار جزائري' : ` ${docCurrency}`;
 	const docTitleFr = !doc ? "" : doc.type === "facture" ? "FACTURE" : doc.type === "bl" ? "BON DE LIVRAISON" : doc.type === "devis" ? "DEVIS / FACTURE PROFORMA" : doc.type === "commande" ? "BON DE COMMANDE" : "FACTURE D'AVOIR";
 	const docTitleAr = !doc ? "" : doc.type === "facture" ? "فاتورة تجارية" : doc.type === "bl" ? "وصل تسليم بضاعة" : doc.type === "devis" ? "عرض سعر / فاتورة شكلية" : doc.type === "commande" ? "طلبية شراء" : "فاتورة إشعار دائن";
 	const verifyUrl = doc ? buildVerificationUrl(signedToken || `ATRIUM:INV:${doc.type}:${doc.docNumber}:${doc.id}`) : '';
 	const buildCardParams = () => ({
 		title: `${docTitleFr} N° ${doc?.docNumber || ''}`,
 		subtitle: fiscalHeader.companyName || 'ATRIUM COMMERCIAL',
-		badgeText: doc ? formatMoney(doc.netToPay) : undefined,
+		badgeText: doc ? formatMoney(doc.netToPay, docCurrency) : undefined,
 		metaLines: doc
 			? [
 				`Client: ${doc.clientName}`,
 				`Date: ${doc.date}`,
 				`Mode: ${doc.paymentMethod}`,
-				`Total TTC: ${formatMoney(doc.totalTtc)}`,
+				`Total TTC: ${formatMoney(doc.totalTtc, docCurrency)}`,
 			]
 			: [],
 		qrValue: verifyUrl,
@@ -258,7 +261,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 )}
 <div className="t-cap text-black/55 font-sans pt-1">
 {"Dépôt d'enlèvement : "}
-<span className="font-medium text-black">{doc.depotName || "Dépôt Central Oued Smar"}</span>
+<span className="font-medium text-black">{doc.depotName || "Dépôt Central"}</span>
 </div>
 </div>
 </div>
@@ -294,12 +297,12 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 </td>
 {showCol('unit') && <td className="py-2 px-3 text-center tabular-nums text-black/75">{item.unit || "u"}</td>}
 {showCol('quantity') && <td className="py-2 px-3 text-right tabular-nums font-semibold text-black">{item.quantity}</td>}
-{showCol('unit_price') && <td className="py-2 px-3 text-right tabular-nums text-black/75">{formatMoney(item.unitPriceHt)}</td>}
+{showCol('unit_price') && <td className="py-2 px-3 text-right tabular-nums text-black/75">{formatMoney(item.unitPriceHt, docCurrency)}</td>}
 {showCol('tva') && <td className="py-2 px-3 text-right tabular-nums text-black/75">
 {item.tvaPercent}
 %
 </td>}
-{showCol('total_ht') && <td className="py-2 px-3 text-right tabular-nums font-semibold text-black">{formatMoney(item.totalHt)}</td>}
+{showCol('total_ht') && <td className="py-2 px-3 text-right tabular-nums font-semibold text-black">{formatMoney(item.totalHt, docCurrency)}</td>}
 </tr>)}
 </tbody>
 </table>
@@ -308,7 +311,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <div data-sq="card" data-sq-border="solid" className="w-80 [--sq-stroke:rgba(23,19,15,0.75)] overflow-hidden tabular-nums t-cap">
 <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] bg-stone-50">
 <span className="text-black/75">Total Brut HT :</span>
-<span className="font-semibold text-black">{formatMoney(doc.totalHtRaw)}</span>
+<span className="font-semibold text-black">{formatMoney(doc.totalHtRaw, docCurrency)}</span>
 </div>
 {doc.generalDiscountPercent > 0 && /* @__PURE__ */ <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-rose-600">
 <span>
@@ -318,29 +321,29 @@ Remise Générale (
 </span>
 <span>
 -
-{formatMoney(doc.totalHtRaw - doc.totalHtFinal)}
+{formatMoney(doc.totalHtRaw - doc.totalHtFinal, docCurrency)}
 </span>
 </div>}
 <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] bg-stone-50/50">
 <span className="text-black/75">Total Net HT :</span>
-<span className="font-semibold text-black">{formatMoney(doc.totalHtFinal)}</span>
+<span className="font-semibold text-black">{formatMoney(doc.totalHtFinal, docCurrency)}</span>
 </div>
 {!isIfuRegime && (
 <div className="flex justify-between px-3 py-2 border-b border-black/[0.08]">
 <span className="text-black/75">Total TVA :</span>
-<span className="font-semibold text-black">{formatMoney(doc.totalTva)}</span>
+<span className="font-semibold text-black">{formatMoney(doc.totalTva, docCurrency)}</span>
 </div>
 )}
 {resolvedTemplate.showTimbreFiscal !== false && doc.timbreFiscal > 0 && /* @__PURE__ */ <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-amber-700 bg-amber-50/50">
 <span>Droit de Timbre (1%) :</span>
 <span className="font-semibold">
 +
-{formatMoney(doc.timbreFiscal)}
+{formatMoney(doc.timbreFiscal, docCurrency)}
 </span>
 </div>}
 <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] bg-stone-100 font-semibold">
 <span>Total TTC :</span>
-<span>{formatMoney(doc.totalTtc)}</span>
+<span>{formatMoney(doc.totalTtc, docCurrency)}</span>
 </div>
 {resolvedTemplate.showRetenueGarantie !== false && doc.guaranteeRetentionAmount > 0 && /* @__PURE__ */ <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-blue-700 bg-blue-50/50">
 <span>
@@ -350,12 +353,12 @@ Retenue Garantie (
 </span>
 <span className="font-semibold">
 -
-{formatMoney(doc.guaranteeRetentionAmount)}
+{formatMoney(doc.guaranteeRetentionAmount, docCurrency)}
 </span>
 </div>}
 <div className="flex justify-between px-3 py-2 text-white font-semibold t-label" style={{ backgroundColor: accentColor }}>
 <span className="">Net à Payer :</span>
-<span className="tabular-nums text-amber-300">{formatMoney(doc.netToPay)}</span>
+<span className="tabular-nums text-amber-300">{formatMoney(doc.netToPay, docCurrency)}</span>
 </div>
 </div>
 </div>
@@ -366,7 +369,7 @@ Retenue Garantie (
 {" "}
 <span className="capitalize font-semibold text-black underline decoration-stone-400 decoration-1 underline-offset-2">
 {amountInWordsFr}
-{" Dinars Algériens"}
+{currencyWordFr}
 </span>
 </div>
 <div className="t-cap font-sans text-black leading-normal text-right" dir="rtl">
@@ -374,7 +377,7 @@ Retenue Garantie (
 {" "}
 <span className="font-semibold text-black underline decoration-stone-400 decoration-1 underline-offset-2">
 {amountInWordsAr}
-{" دينار جزائري"}
+{currencyWordAr}
 </span>
 </div>
 {isIfuRegime && (
@@ -427,7 +430,7 @@ En cas de contestation, seul le Tribunal de Commerce compétent du ressort du si
 	party={matchedParty}
 	phone={matchedParty?.phoneRaw}
 	recipientName={doc.clientName}
-	defaultMessage={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nNet à payer: ${formatMoney(doc.netToPay)}`}
+	defaultMessage={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nNet à payer: ${formatMoney(doc.netToPay, docCurrency)}`}
 	onOpenEmailFallback={() => setEmailPanelOpen(true)}
 />
 </div>
@@ -445,8 +448,8 @@ En cas de contestation, seul le Tribunal de Commerce compétent du ressort du si
 				onClose={() => setShareOpen(false)}
 				language={language as 'fr' | 'en' | 'ar'}
 				title={`${docTitleFr} N° ${doc.docNumber}`}
-				subtitle={`${doc.clientName} · ${formatMoney(doc.netToPay)}`}
-				shareText={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nClient: ${doc.clientName}\nDate: ${doc.date}\nNet à payer: ${formatMoney(doc.netToPay)}`}
+				subtitle={`${doc.clientName} · ${formatMoney(doc.netToPay, docCurrency)}`}
+				shareText={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nClient: ${doc.clientName}\nDate: ${doc.date}\nNet à payer: ${formatMoney(doc.netToPay, docCurrency)}`}
 				verifyUrl={verifyUrl}
 				qrValue={verifyUrl}
 				pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
@@ -467,7 +470,7 @@ En cas de contestation, seul le Tribunal de Commerce compétent du ressort du si
 				recipientName={doc.clientName}
 				businessId={currentBusiness?.id}
 				initialSubject={`${docTitleFr} N° ${doc.docNumber}`}
-				initialAmount={formatMoney(doc.netToPay)}
+				initialAmount={formatMoney(doc.netToPay, docCurrency)}
 				initialDueDate={doc.dueDate || doc.date}
 				initialBody={`Bonjour {client_name},\n\nVeuillez trouver votre document ${doc.docNumber} d'un montant de {amount}.`}
 			/>

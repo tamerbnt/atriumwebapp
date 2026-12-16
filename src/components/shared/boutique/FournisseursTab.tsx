@@ -24,6 +24,7 @@ import type {
   SupportedLanguage,
 } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTabTransition } from '../../../hooks/useTabTransition';
@@ -88,10 +89,13 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
     shallowEqualObjects
   );
 
+  const businessCurrency = useBusinessCurrency();
+
   const {
     createPurchaseDoc,
     receivePurchaseDoc,
     createPurchaseOrdersFromReorderSuggestions,
+    allocateDocumentNumber,
   } = useAtriumActions();
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
@@ -189,6 +193,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       });
       const totalHt = items.reduce((s, i) => s + i.totalHt, 0);
       const totalTva = Math.round(totalHt * 0.19);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const poNumber = allocateDocumentNumber('po', todayIso, 'PO').formattedNumber;
       createPurchaseDoc({
         accountId,
         businessId,
@@ -196,18 +202,18 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         tenantId: accountId,
         facilityId: branchId,
         type: 'po',
-        docNumber: `PO-${new Date().getFullYear()}-${String(purchaseDocs.length + 1).padStart(4, '0')}`,
+        docNumber: poNumber,
         supplierId: sup?.id || 'sup_default',
         supplierName: sup?.supplierName || 'Fournisseur Principal',
         depotId: warehouses[0]?.id || '',
         depotName: warehouses[0]?.name || 'Dépôt',
-        orderDate: new Date().toISOString().slice(0, 10),
+        orderDate: todayIso,
         status: 'Ordered',
         items,
         totalHt,
         totalTva,
         totalTtc: totalHt + totalTva,
-        currency: 'DZD',
+        currency: businessCurrency,
         notes: 'Réapprovisionnement automatique seuil faible',
       });
     }
@@ -226,6 +232,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         : Number(prod.costPrice ?? prod.cost?.amount ?? Math.round(prod.price.amount * 0.6));
     const totalHt = cost * qty;
     const tva = Math.round((totalHt * (prod.taxRate ?? 19)) / 100);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const poNumber = allocateDocumentNumber('po', todayIso, 'PO').formattedNumber;
     createPurchaseDoc({
       accountId,
       businessId,
@@ -233,12 +241,12 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       tenantId: accountId,
       facilityId: branchId,
       type: 'po',
-      docNumber: `PO-${new Date().getFullYear()}-${String(purchaseDocs.length + 1).padStart(4, '0')}`,
+      docNumber: poNumber,
       supplierId: sup?.id || 'sup_default',
       supplierName: sup?.supplierName || 'Fournisseur Direct',
       depotId: warehouses[0]?.id || '',
       depotName: warehouses[0]?.name || 'Dépôt',
-      orderDate: new Date().toISOString().slice(0, 10),
+      orderDate: todayIso,
       status: 'Ordered',
       items: [
         {
@@ -256,7 +264,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       totalHt,
       totalTva: tva,
       totalTtc: totalHt + tva,
-      currency: 'DZD',
+      currency: businessCurrency,
     });
     setIsNewPoOpen(false);
   };
@@ -302,12 +310,12 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         header: isAr ? 'المبلغ' : isEn ? 'Total' : 'Total TTC',
         renderCell: (d) => (
           <div className="text-end font-semibold tabular-nums text-[var(--text-1)]">
-            {formatMoney(d.totalTtc)}
+            {formatMoney(d.totalTtc, businessCurrency)}
           </div>
         ),
       },
     ],
-    [isAr, isEn, strings.tabSuppliers]
+    [isAr, isEn, strings.tabSuppliers, businessCurrency]
   );
 
   const supColumns: ColumnDefinition<B2bSupplier>[] = useMemo(
@@ -405,7 +413,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
           badgeCount: openPoCount,
           badgeSuffix: ' PO',
           valueCount: Math.round(totalOpenAmount),
-          valueSuffix: ' DZD',
+          valueSuffix: ` ${businessCurrency}`,
           caption: isAr ? 'إجمالي المشتريات المعلقة' : isEn ? 'Pending replenishment value' : 'Encours réassort fournisseurs',
         }}
       />
@@ -520,7 +528,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
               categoryLabel: d.depotName || 'PO',
               statusLabel: d.status,
               statusVariant: d.status === 'Received' ? 'active' : 'warning',
-              metricPrimary: formatMoney(d.totalTtc),
+              metricPrimary: formatMoney(d.totalTtc, businessCurrency),
               branchName,
             })}
             onItemClick={(d) => setInspectingPo(d)}
@@ -608,7 +616,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             <InspectorCard>
               <InspectorKeyValue label="Fournisseur" value={po.supplierName} />
               <InspectorKeyValue label="Date" value={po.orderDate} />
-              <InspectorKeyValue label="Total TTC" value={formatMoney(po.totalTtc)} isLast />
+              <InspectorKeyValue label="Total TTC" value={formatMoney(po.totalTtc, businessCurrency)} isLast />
             </InspectorCard>
 
             <InspectorSection title="Articles commandés">
@@ -616,7 +624,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
                 <InspectorListItem
                   key={it.id}
                   title={it.description}
-                  subtitle={`${it.orderedQty} ${it.unit} × ${formatMoney(it.unitCostHt)}`}
+                  subtitle={`${it.orderedQty} ${it.unit} × ${formatMoney(it.unitCostHt, businessCurrency)}`}
                 />
               ))}
             </InspectorSection>
@@ -660,7 +668,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
                 required
               />
               <LabelInput
-                label={isAr ? 'سعر الشراء (DZD)' : isEn ? 'Unit Cost (DZD)' : 'Coût unitaire (DZD)'}
+                label={isAr ? `سعر الشراء (${businessCurrency})` : isEn ? `Unit Cost (${businessCurrency})` : `Coût unitaire (${businessCurrency})`}
                 type="number"
                 value={poUnitCost}
                 onChange={setPoUnitCost}

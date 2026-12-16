@@ -41,7 +41,9 @@ import {
   resolveClientTierPrice,
   validateAvoirAgainstInvoice,
   evaluateClientCreditExposure,
+  getProductStockInDepot,
 } from '../../../utils/tradingDepth';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSelect } from '../../ui/live/LiveSelect';
@@ -75,9 +77,11 @@ interface CommercialDocComposerModalProps {
 
 export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProps> = ({ isOpen, onClose, initialType = "devis", editingDoc, prefillLinkedDoc, onSaved }) => {
 	const { t, isRtl, language } = useTranslation();
-	const { account, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, crmPartyLinks, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
+	const { account, currentUser, activeTradingRole, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, crmPartyLinks, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
 	  (s) => ({
 	    account: s.account,
+	    currentUser: s.currentUser,
+	    activeTradingRole: s.activeTradingRole,
 	    b2bClients: selectCurrentB2bClientsFromState(s),
 	    warehouses: selectCurrentWarehousesFromState(s),
 	    products: selectCurrentProductsFromState(s),
@@ -95,6 +99,13 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber, recordPromotionRedemptions } = useAtriumActions();
 	const taxContext = useTaxRegimeContext();
 	const businessCurrency = useBusinessCurrency();
+	const creditControlEnabled = React.useMemo(
+	  () =>
+	    resolveCategoryCapabilities("trading_commercial", activeTradingRole || currentUser?.role, currentBusinessConfig).isModuleEnabled(
+	      "b2b_credit_control"
+	    ),
+	  [activeTradingRole, currentUser?.role, currentBusinessConfig]
+	);
 	const { previewFor } = useBusinessNumberingSeries();
 	const defaultLineTva = taxContext.isZeroTva ? 0 : taxContext.defaultTvaRate;
 	const catSettings = currentBusinessConfig?.categorySettings;
@@ -432,6 +443,19 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	}, [docType, selectedParentInvoice, allCommercialDocs, editingDoc?.id, calculations.totalTtc]);
 
 	const creditEvaluation = React.useMemo(() => {
+		if (!creditControlEnabled) {
+			return {
+				creditLimitDzd: 0,
+				currentBalanceDzd: 0,
+				openOrdersExposureDzd: 0,
+				proposedDocDzd: calculations.netToPay,
+				projectedExposureDzd: calculations.netToPay,
+				excessDzd: 0,
+				exceedsLimit: false,
+				blocked: false,
+				overrideApplied: false,
+			};
+		}
 		return evaluateClientCreditExposure({
 			client: selectedClient,
 			docType,
@@ -451,7 +475,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 				}
 				: undefined,
 		});
-	}, [selectedClient, docType, calculations.netToPay, allCommercialDocs, editingDoc, staffList, managerPin, overrideReason]);
+	}, [creditControlEnabled, selectedClient, docType, calculations.netToPay, allCommercialDocs, editingDoc, staffList, managerPin, overrideReason]);
 
 	const handleSubmit = (targetStatus: CommercialDocument["status"] = "Validated") => {
 		if (!clientId) {
@@ -471,6 +495,36 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 				message: t("tenant_context_missing_msg"),
 			});
 			return;
+		}
+		const allowNegativeStock = catSettings?.allowNegativeStock ?? false;
+		if (!allowNegativeStock && targetStatus !== "Draft" && (docType === "bl" || docType === "facture")) {
+			const defaultDepotId = warehouses.find((w) => w.isMain)?.id || warehouses[0]?.id;
+			const qtyByProduct = new Map<string, { name: string; qty: number }>();
+			for (const it of effectiveItems as CommercialDocItem[]) {
+				if (it.isService || !it.productId || Number(it.quantity || 0) <= 0) continue;
+				const prod = products.find((p) => p.id === it.productId);
+				if (!prod) continue;
+				const prev = qtyByProduct.get(prod.id);
+				qtyByProduct.set(prod.id, {
+					name: prod.name,
+					qty: (prev?.qty || 0) + Number(it.quantity || 0),
+				});
+			}
+			for (const [pid, req] of qtyByProduct.entries()) {
+				const prod = products.find((p) => p.id === pid);
+				if (!prod) continue;
+				const available = getProductStockInDepot(prod, depotId, defaultDepotId);
+				if (req.qty > available) {
+					showToast({
+						type: "error",
+						title: language === "ar" ? "نقص المخزون في المستودع" : language === "en" ? "Insufficient Depot Stock" : "Stock dépôt insuffisant",
+						message: language === "ar"
+							? `${req.name}: المطلوب ${req.qty}، المتاح ${available}.`
+							: `${req.name} : demandé ${req.qty}, disponible dans ce dépôt : ${available}.`,
+					});
+					return;
+				}
+			}
 		}
 		const requireLegalIds = catSettings?.requireLegalIdsOnFacture ?? true;
 		if (docType === "facture" && targetStatus !== "Draft" && requireLegalIds) {
@@ -633,15 +687,15 @@ options={[
 	{ value: "", label: t("trading_composer_select_parent_invoice", "-- Choisir une facture client --") },
 	...clientInvoices.map((inv) => ({
 		value: inv.id,
-		label: `${inv.docNumber} · ${inv.date} · ${formatMoney(inv.totalTtc)}`,
+		label: `${inv.docNumber} · ${inv.date} · ${formatMoney(inv.totalTtc, businessCurrency)}`,
 	})),
 ]}
 />
 {avoirCheck && (
 <div className={`t-cap tabular-nums font-medium ${avoirCheck.valid ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
 {avoirCheck.valid
-	? `${t("trading_composer_avoir_remaining", "Créditable restant")}: ${formatMoney(avoirCheck.remainingCreditableDzd)}`
-	: `${t("trading_composer_avoir_exceeds", "L'avoir dépasse le solde facturé restant")} (${formatMoney(avoirCheck.remainingCreditableDzd)})`}
+	? `${t("trading_composer_avoir_remaining", "Créditable restant")}: ${formatMoney(avoirCheck.remainingCreditableDzd, businessCurrency)}`
+	: `${t("trading_composer_avoir_exceeds", "L'avoir dépasse le solde facturé restant")} (${formatMoney(avoirCheck.remainingCreditableDzd, businessCurrency)})`}
 </div>
 )}
 <EntityAttachmentsPod
@@ -674,9 +728,9 @@ options={[
 <div className="flex justify-between">
 <span>Encours / Crédit:</span>
 <span className="tabular-nums text-[var(--atr-ink-2)]">
-{formatMoney(selectedClient.outstandingBalance || 0)}
+{formatMoney(selectedClient.outstandingBalance || 0, businessCurrency)}
 {" / "}
-{formatMoney(selectedClient.creditLimit || 0)}
+{formatMoney(selectedClient.creditLimit || 0, businessCurrency)}
 </span>
 </div>
 </div>}
@@ -775,7 +829,7 @@ options={[
 <th className="py-2 px-3 w-[32%]">Article / Service</th>
 <th className="py-2 px-2 w-[10%]">Unité</th>
 <th className="py-2 px-2 w-[8%] text-end">Qté</th>
-<th className="py-2 px-2 w-[14%] text-end">P.U. HT (DA)</th>
+<th className="py-2 px-2 w-[14%] text-end">P.U. HT ({businessCurrency})</th>
 <th className="py-2 px-2 w-[9%] text-end">TVA %</th>
 <th className="py-2 px-2 w-[9%] text-end">Remise %</th>
 <th className="py-2 px-3 w-[13%] text-end">Total HT</th>
@@ -795,7 +849,7 @@ value={item.productId || ""}
 onValueChange={(val) => handleProductSelect(idx, val)}
 options={products.map((p) => ({
 value: p.id,
-label: `${p.sku ? `[${p.sku}] ` : ""}${p.name} (${p.price?.amount} DA)`
+label: `${p.sku ? `[${p.sku}] ` : ""}${p.name} (${formatMoney(p.price?.amount || 0, businessCurrency)})`
 }))}
 />
 <LabelInput
@@ -857,7 +911,7 @@ options={[
 <td className="p-2 align-top">
 <input type="number" min="0" max="100" aria-label="Remise %" value={item.discountPercent || 0} onChange={(e) => handleItemChange(idx, "discountPercent", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,var(--panel))] focus:bg-[var(--lbi-bg-focus,var(--card))] px-2 py-1 text-end tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30 transition-colors" />
 </td>
-<td className="p-2 text-end tabular-nums font-semibold text-[var(--ink)] align-top pt-3">{formatMoney(item.totalHt)}</td>
+<td className="p-2 text-end tabular-nums font-semibold text-[var(--ink)] align-top pt-3">{formatMoney(item.totalHt, businessCurrency)}</td>
 <td className="p-2 text-center align-top pt-2.5">
 <button type="button" onClick={() => removeItemRow(idx)} disabled={items.length <= 1} className="p-1 text-[var(--muted)] hover:text-rose-600 disabled:opacity-40 disabled:hover:text-black/55 dark:disabled:hover:text-white/55 transition-colors"><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>
 </td>
@@ -919,7 +973,7 @@ options={[
 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 t-cap tabular-nums">
 <div>
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_raw_ht")}</span>
-<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtRaw)}</span>
+<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtRaw, businessCurrency)}</span>
 </div>
 {(effectiveGeneralDiscountPercent > 0 || promoDiscountHtDzd > 0) && /* @__PURE__ */ <div>
 <span className="text-[var(--muted)] block t-cap">
@@ -932,22 +986,22 @@ options={[
 </span>
 <span className="text-rose-600 font-semibold t-label">
 -
-{formatMoney(calculations.totalHtRaw - calculations.totalHtFinal)}
+{formatMoney(calculations.totalHtRaw - calculations.totalHtFinal, businessCurrency)}
 </span>
 </div>}
 <div>
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_final_ht")}</span>
-<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtFinal)}</span>
+<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtFinal, businessCurrency)}</span>
 </div>
 <div>
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_tva")}</span>
-<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalTva)}</span>
+<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalTva, businessCurrency)}</span>
 </div>
 {calculations.timbreFiscal > 0 && /* @__PURE__ */ <div>
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_fiscal_stamp")}</span>
 <span className="text-amber-600 font-semibold t-label">
 +
-{formatMoney(calculations.timbreFiscal)}
+{formatMoney(calculations.timbreFiscal, businessCurrency)}
 </span>
 </div>}
 {calculations.guaranteeRetentionAmount > 0 && /* @__PURE__ */ <div>
@@ -959,25 +1013,25 @@ options={[
 </span>
 <span className="text-blue-600 font-semibold t-label">
 -
-{formatMoney(calculations.guaranteeRetentionAmount)}
+{formatMoney(calculations.guaranteeRetentionAmount, businessCurrency)}
 </span>
 </div>}
 <div data-sq="ctl-sm" data-sq-border="none" className="col-span-2 sm:col-span-1 p-2 bg-[var(--pri)]/10 sm:ms-auto w-full text-end">
 <span className="text-[var(--brand-text)] block t-small font-semibold">{t("trading_composer_net_to_pay")}</span>
-<span className="text-[var(--brand-text)] font-semibold t-card tabular-nums">{formatMoney(calculations.netToPay)}</span>
+<span className="text-[var(--brand-text)] font-semibold t-card tabular-nums">{formatMoney(calculations.netToPay, businessCurrency)}</span>
 </div>
 </div>
 </div>
-{creditEvaluation.exceedsLimit && (
+{creditControlEnabled && creditEvaluation.exceedsLimit && (
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 space-y-3">
 <div className="flex items-start gap-2.5 text-rose-700 dark:text-rose-300">
 <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
 <div className="t-cap space-y-1 tabular-nums">
 <div className="t-small font-semibold">
-{t("trading_composer_credit_limit_title", "Plafond de crédit client dépassé")} (+{formatMoney(creditEvaluation.excessDzd)})
+{t("trading_composer_credit_limit_title", "Plafond de crédit client dépassé")} (+{formatMoney(creditEvaluation.excessDzd, businessCurrency)})
 </div>
 <div>
-{t("trading_composer_credit_exposure_summary", "Exposition projetée")}: {formatMoney(creditEvaluation.projectedExposureDzd)} / {t("trading_entity_credit_limit", "Plafond")}: {formatMoney(creditEvaluation.creditLimitDzd)}
+{t("trading_composer_credit_exposure_summary", "Exposition projetée")}: {formatMoney(creditEvaluation.projectedExposureDzd, businessCurrency)} / {t("trading_entity_credit_limit", "Plafond")}: {formatMoney(creditEvaluation.creditLimitDzd, businessCurrency)}
 </div>
 </div>
 </div>
@@ -1009,7 +1063,7 @@ onChange={setOverrideReason}
 <AtriumButton type="button" variant="ghost" onClick={onClose}>{t("trading_composer_btn_cancel")}</AtriumButton>
 <div className="hidden sm:flex items-baseline gap-2 border-s border-[var(--atr-divider)] ps-4">
 <span className="t-cap text-[var(--muted)]">{t("trading_composer_net_to_pay")}</span>
-<span className="t-card font-semibold text-[var(--ink)]">{formatMoney(calculations.netToPay)}</span>
+<span className="t-card font-semibold text-[var(--ink)]">{formatMoney(calculations.netToPay, businessCurrency)}</span>
 </div>
 </div>
 <div className="flex items-center gap-2 ms-auto">

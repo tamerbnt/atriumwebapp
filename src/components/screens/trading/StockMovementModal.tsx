@@ -26,6 +26,7 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic';
 
 interface StockMovementModalProps {
@@ -42,18 +43,18 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
   onSaved,
 }) => {
   const { t, isRtl } = useTranslation();
-  const { account, currentBranch, warehouses, products, allStockVouchers, currentUser } = useAtriumSelector(
+  const businessCurrency = useBusinessCurrency();
+  const { account, currentBranch, warehouses, products, currentUser } = useAtriumSelector(
     (s) => ({
       account: s.account,
       currentBranch: selectCurrentBranchFromState(s),
       warehouses: selectCurrentWarehousesFromState(s),
       products: selectCurrentProductsFromState(s),
-      allStockVouchers: s.stockVouchers || [],
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
-  const { createStockVoucher } = useAtriumActions();
+  const { createStockVoucher, allocateDocumentNumber } = useAtriumActions();
 
   const [type, setType] = useState<StockVoucherType>(initialType);
   const [depotSourceId, setDepotSourceId] = useState<string>(
@@ -189,10 +190,8 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
       return;
     }
 
-    const year = new Date().getFullYear();
-    const count = allStockVouchers.length + 1;
     const prefix = type === 'entree' ? 'BE' : type === 'sortie' ? 'BS' : 'BT';
-    const voucherNumber = `${prefix}-${year}-${count.toString().padStart(4, '0')}`;
+    const voucherNumber = allocateDocumentNumber('mouvement_stock', date, prefix).formattedNumber;
 
     const payload: Omit<StockMovementVoucher, 'id' | 'createdAt'> = {
       tenantId: activeAccountId,
@@ -458,7 +457,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           <div className="t-cap tabular-nums">
             <span className="text-[var(--muted)] block">{t('trading_stock_est_valuation')}</span>
             <span className="text-[var(--ink)] font-semibold t-label">
-              {formatMoney(totalValuation)}
+              {formatMoney(totalValuation, businessCurrency)}
             </span>
           </div>
           <div className="flex items-center gap-2 ms-auto">

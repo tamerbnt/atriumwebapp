@@ -4,6 +4,8 @@ import {
   Plus,
   CheckCircle2,
   Printer,
+  Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -19,7 +21,7 @@ import {
   showToast,
 } from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { PurchaseDocument, CommercialDocument } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -69,9 +71,11 @@ export const TradingPurchasesView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { account, purchaseDocs, b2bSuppliers, warehouses, products, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { account, currentUser, activeTradingRole, purchaseDocs, b2bSuppliers, warehouses, products, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       account: s.account,
+      currentUser: s.currentUser,
+      activeTradingRole: s.activeTradingRole,
       purchaseDocs: selectCurrentPurchaseDocsFromState(s),
       b2bSuppliers: s.b2bSuppliers || [],
       warehouses: selectCurrentWarehousesFromState(s),
@@ -88,7 +92,12 @@ export const TradingPurchasesView: React.FC = () => {
     }),
     shallowEqualObjects
   );
-  const { createPurchaseDoc, receivePurchaseDoc, retryCloudSync } = useAtriumActions();
+  const { createPurchaseDoc, updatePurchaseDoc, receivePurchaseDoc, recordUnifiedPayment, allocateDocumentNumber, retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const purchasesAccessMode = useScreenAccessMode('trading_purchases');
+  const effectiveTradingRole = String(activeTradingRole || currentUser?.role || '').toLowerCase();
+  const canMutatePurchases = !isReadOnlyAuditor && purchasesAccessMode === 'full';
+  const canReceiveStock = canMutatePurchases && effectiveTradingRole !== 'comptable_daf';
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
   const defaultTva = taxContext.isZeroTva ? 0 : taxContext.defaultTvaRate;
@@ -109,12 +118,19 @@ export const TradingPurchasesView: React.FC = () => {
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isPoModalOpen, setIsPoModalOpen] = useState(false);
+  const [settlingBillDoc, setSettlingBillDoc] = useState<PurchaseDocument | null>(null);
+  const [billSettleMethod, setBillSettleMethod] = useState('Virement bancaire');
+  const [billSettleRef, setBillSettleRef] = useState('');
+  const [billSettleDate, setBillSettleDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [printDoc, setPrintDoc] = useState<CommercialDocument | null>(null);
   const [inspectingDoc, setInspectingDoc] = useState<PurchaseDocument | null>(null);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('commande');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
+  const [purchaseDocType, setPurchaseDocType] = useState<'po' | 'facture_fournisseur'>(
+    effectiveTradingRole === 'comptable_daf' ? 'facture_fournisseur' : 'po'
+  );
   const [supplierId, setSupplierId] = useState(b2bSuppliers[0]?.id || '');
   const [depotId, setDepotId] = useState(warehouses[0]?.id || 'depot_01');
   const [deliveryExpectedDate, setDeliveryExpectedDate] = useState('');
@@ -262,6 +278,7 @@ export const TradingPurchasesView: React.FC = () => {
 
   const handleCreatePo = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canMutatePurchases) return;
     const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
     const activeBranchId = (currentBranchId || currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {
@@ -274,27 +291,31 @@ export const TradingPurchasesView: React.FC = () => {
     }
     const sup = b2bSuppliers.find((s) => s.id === supplierId) || b2bSuppliers[0];
     const dep = warehouses.find((w) => w.id === depotId) || warehouses[0];
-    const docNumber = `PO-${new Date().getFullYear()}-${(
-      purchaseDocs.filter((p) => p.type === 'po').length + 1
-    )
-      .toString()
-      .padStart(4, '0')}`;
-    const normalizedPoItems = poItems.map((it) => ({
-      ...it,
-      tvaPercent: taxContext.isZeroTva ? 0 : (it.tvaPercent ?? defaultTva),
-    }));
+    const todayIso = new Date().toISOString().split('T')[0];
+    const docNumber = allocateDocumentNumber(
+      purchaseDocType === 'facture_fournisseur' ? 'facture_fournisseur' : 'bon_commande',
+      todayIso,
+      purchaseDocType === 'facture_fournisseur' ? 'FF' : 'PO'
+    ).formattedNumber;
+    const normalizedPoItems = poItems
+      .filter((it) => it.orderedQty > 0 && (it.productId || it.description))
+      .map((it) => ({
+        ...it,
+        tvaPercent: taxContext.isZeroTva ? 0 : (it.tvaPercent ?? defaultTva),
+      }));
+    if (normalizedPoItems.length === 0) return;
     const totalHt = normalizedPoItems.reduce((sum, it) => sum + (it.totalHt || 0), 0);
     const totalTva = normalizedPoItems.reduce((sum, it) => sum + (it.totalHt || 0) * ((it.tvaPercent ?? defaultTva) / 100), 0);
     createPurchaseDoc({
       tenantId: activeAccountId,
       facilityId: activeBranchId,
-      type: 'po',
+      type: purchaseDocType,
       docNumber,
       supplierId: sup?.id || 'sup_01',
       supplierName: sup?.supplierName || 'Fournisseur',
       depotId: dep?.id || 'depot_01',
       depotName: dep?.name,
-      orderDate: new Date().toISOString().split('T')[0],
+      orderDate: todayIso,
       deliveryExpectedDate: deliveryExpectedDate || undefined,
       status: 'Ordered',
       items: normalizedPoItems,
@@ -305,6 +326,31 @@ export const TradingPurchasesView: React.FC = () => {
       notes: poNotes.trim() || undefined,
     });
     setIsPoModalOpen(false);
+  };
+
+  const handleSettleSupplierBill = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canMutatePurchases || !settlingBillDoc) return;
+    recordUnifiedPayment({
+      sourceVertical: 'trading_commercial',
+      direction: 'outflow',
+      partyId: settlingBillDoc.supplierId,
+      partyName: settlingBillDoc.supplierName,
+      amountDzd: settlingBillDoc.totalTtc,
+      currency: settlingBillDoc.currency || businessCurrency,
+      method: billSettleMethod,
+      paymentDate: billSettleDate,
+      instrumentNumber: billSettleRef.trim() || undefined,
+      notes: `Règlement fournisseur ${settlingBillDoc.docNumber}`,
+    });
+    updatePurchaseDoc(settlingBillDoc.id, {
+      status: 'Paid',
+      actualDeliveryDate: billSettleDate,
+      notes: [settlingBillDoc.notes, `Payé le ${billSettleDate} (${billSettleMethod}${billSettleRef.trim() ? ` · ${billSettleRef.trim()}` : ''})`]
+        .filter(Boolean)
+        .join(' — '),
+    });
+    setSettlingBillDoc(null);
   };
 
   const handleExportCsv = useCallback(() => {
@@ -466,19 +512,31 @@ export const TradingPurchasesView: React.FC = () => {
         header: t('trading_sales_col_status', 'Statut'),
         width: '120px',
         renderCell: (doc) => {
-          const isReceived = doc.status === 'Received';
+          const isOk = doc.status === 'Received' || doc.status === 'Paid';
           return (
             <span
               className={`px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold inline-block ${
-                isReceived
+                isOk
                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
                   : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
               }`}
             >
-              {isReceived
+              {doc.status === 'Paid'
+                ? isAr
+                  ? 'مسددة'
+                  : isEn
+                  ? 'Paid'
+                  : 'Payée'
+                : doc.status === 'Received'
                 ? isAr
                   ? 'تم الاستلام'
                   : 'Réceptionné'
+                : doc.type === 'facture_fournisseur'
+                ? isAr
+                  ? 'قيد التسوية'
+                  : isEn
+                  ? 'Payable'
+                  : 'À payer'
                 : isAr
                 ? 'قيد الطلب'
                 : 'Commandé'}
@@ -506,7 +564,7 @@ export const TradingPurchasesView: React.FC = () => {
             >
               <Printer size={16} strokeWidth={2} aria-hidden="true" />
             </button>
-            {doc.type === 'po' && doc.status === 'Ordered' && (
+            {canReceiveStock && doc.type === 'po' && doc.status === 'Ordered' && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -521,6 +579,23 @@ export const TradingPurchasesView: React.FC = () => {
                 <span>{t('trading_purchases_receive_stock', 'Réceptionner à quai')}</span>
               </button>
             )}
+            {canMutatePurchases && doc.type === 'facture_fournisseur' && doc.status !== 'Paid' && doc.status !== 'Canceled' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBillSettleDate(new Date().toISOString().split('T')[0]);
+                  setBillSettleRef('');
+                  setSettlingBillDoc(doc);
+                }}
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                className="px-2.5 py-1 t-small font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <Wallet size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{isAr ? 'تسديد' : isEn ? 'Pay' : 'Régler'}</span>
+              </button>
+            )}
             {doc.type === 'br' && (
               <span className="t-small tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">
                 {t('trading_purchases_received_badge', 'Stock incrémenté')}
@@ -530,7 +605,7 @@ export const TradingPurchasesView: React.FC = () => {
         ),
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, commercialDocFromPurchase, receivePurchaseDoc, businessCurrency]
+    [t, isAr, isEn, branchesById, currentBranch, language, commercialDocFromPurchase, receivePurchaseDoc, businessCurrency, canReceiveStock, canMutatePurchases]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -566,12 +641,26 @@ export const TradingPurchasesView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_purchases_title', 'Achats')}
-        primaryAction={{
-          label: t('trading_purchases_new_po', 'Créer Bon de Commande Achat (PO)'),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsPoModalOpen(true),
-          dataAction: 'trading-purchase',
-        }}
+        primaryAction={
+          canMutatePurchases
+            ? {
+                label:
+                  effectiveTradingRole === 'comptable_daf'
+                    ? isAr
+                      ? 'فاتورة مورد جديدة'
+                      : isEn
+                      ? 'New Supplier Bill'
+                      : 'Nouvelle Facture Fournisseur'
+                    : t('trading_purchases_new_po', 'Créer Bon de Commande Achat (PO)'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  setPurchaseDocType(effectiveTradingRole === 'comptable_daf' ? 'facture_fournisseur' : 'po');
+                  setIsPoModalOpen(true);
+                },
+                dataAction: 'trading-purchase',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -739,12 +828,24 @@ export const TradingPurchasesView: React.FC = () => {
                 onClick: () => setPrintDoc(commercialDocFromPurchase(doc)),
               },
             ];
-            if (doc.type === 'po' && doc.status === 'Ordered') {
+            if (canReceiveStock && doc.type === 'po' && doc.status === 'Ordered') {
               actions.push({
                 id: 'receive',
                 label: t('trading_purchases_receive_stock', 'Réceptionner'),
                 icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => receivePurchaseDoc(doc.id),
+              });
+            }
+            if (canMutatePurchases && doc.type === 'facture_fournisseur' && doc.status !== 'Paid' && doc.status !== 'Canceled') {
+              actions.push({
+                id: 'pay_bill',
+                label: isAr ? 'تسديد' : isEn ? 'Pay' : 'Régler',
+                icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  setBillSettleDate(new Date().toISOString().split('T')[0]);
+                  setBillSettleRef('');
+                  setSettlingBillDoc(doc);
+                },
               });
             }
             return actions;
@@ -758,12 +859,24 @@ export const TradingPurchasesView: React.FC = () => {
                 onClick: () => setPrintDoc(commercialDocFromPurchase(doc)),
               },
             ];
-            if (doc.type === 'po' && doc.status === 'Ordered') {
+            if (canReceiveStock && doc.type === 'po' && doc.status === 'Ordered') {
               actions.push({
                 id: 'receive',
                 label: t('trading_purchases_receive_stock', 'Réceptionner'),
                 icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => receivePurchaseDoc(doc.id),
+              });
+            }
+            if (canMutatePurchases && doc.type === 'facture_fournisseur' && doc.status !== 'Paid' && doc.status !== 'Canceled') {
+              actions.push({
+                id: 'pay_bill',
+                label: isAr ? 'تسديد' : isEn ? 'Pay' : 'Régler',
+                icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  setBillSettleDate(new Date().toISOString().split('T')[0]);
+                  setBillSettleRef('');
+                  setSettlingBillDoc(doc);
+                },
               });
             }
             return actions;
@@ -856,12 +969,25 @@ export const TradingPurchasesView: React.FC = () => {
                     />
                   </InspectorCard>
                 </InspectorSection>
-                {doc.type === 'po' && doc.status === 'Ordered' && (
+                {canReceiveStock && doc.type === 'po' && doc.status === 'Ordered' && (
                   <InspectorWideButton
                     label={t('trading_purchases_receive_stock', 'Réceptionner à quai')}
                     icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
                     tone="accent"
                     onClick={() => receivePurchaseDoc(doc.id)}
+                  />
+                )}
+                {canMutatePurchases && doc.type === 'facture_fournisseur' && doc.status !== 'Paid' && doc.status !== 'Canceled' && (
+                  <InspectorWideButton
+                    label={isAr ? 'تسديد فاتورة المورد' : isEn ? 'Pay Supplier Bill' : 'Régler Facture Fournisseur'}
+                    icon={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
+                    tone="accent"
+                    onClick={() => {
+                      setInspectingDoc(null);
+                      setBillSettleDate(new Date().toISOString().split('T')[0]);
+                      setBillSettleRef('');
+                      setSettlingBillDoc(doc);
+                    }}
                   />
                 )}
               </div>
@@ -878,7 +1004,7 @@ export const TradingPurchasesView: React.FC = () => {
                     icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setPrintDoc(commercialDocFromPurchase(doc)),
                   },
-                  ...(doc.type === 'po' && doc.status === 'Ordered'
+                  ...(canReceiveStock && doc.type === 'po' && doc.status === 'Ordered'
                     ? [
                         {
                           id: 'receive',
@@ -886,6 +1012,22 @@ export const TradingPurchasesView: React.FC = () => {
                           icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
                           primary: true,
                           onClick: () => receivePurchaseDoc(doc.id),
+                        },
+                      ]
+                    : []),
+                  ...(canMutatePurchases && doc.type === 'facture_fournisseur' && doc.status !== 'Paid' && doc.status !== 'Canceled'
+                    ? [
+                        {
+                          id: 'pay_bill',
+                          label: isAr ? 'تسديد' : isEn ? 'Pay' : 'Régler',
+                          icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+                          primary: true,
+                          onClick: () => {
+                            setInspectingDoc(null);
+                            setBillSettleDate(new Date().toISOString().split('T')[0]);
+                            setBillSettleRef('');
+                            setSettlingBillDoc(doc);
+                          },
                         },
                       ]
                     : []),
@@ -910,7 +1052,7 @@ export const TradingPurchasesView: React.FC = () => {
       />
 
       <KineticModalShell
-        isOpen={isPoModalOpen}
+        isOpen={canMutatePurchases && isPoModalOpen}
         onClose={() => setIsPoModalOpen(false)}
         maxWidthClass="max-w-2xl"
         zIndexClass="z-50"
@@ -925,7 +1067,19 @@ export const TradingPurchasesView: React.FC = () => {
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                <span>Nouvelle Commande d'Achat Fournisseur (PO)</span>
+                <span>
+                  {purchaseDocType === 'facture_fournisseur'
+                    ? isAr
+                      ? 'فاتورة مورد جديدة'
+                      : isEn
+                      ? 'New Supplier Invoice'
+                      : 'Nouvelle Facture Fournisseur (FF)'
+                    : isAr
+                    ? 'طلب شراء مورد جديد (PO)'
+                    : isEn
+                    ? 'New Supplier Purchase Order (PO)'
+                    : "Nouvelle Commande d'Achat Fournisseur (PO)"}
+                </span>
               </h2>
               <button
                 type="button"
@@ -939,6 +1093,17 @@ export const TradingPurchasesView: React.FC = () => {
               </button>
             </div>
             <form id="trading-po-form" onSubmit={handleCreatePo} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
+              <LabelSelect
+                label={isAr ? 'نوع المستند *' : isEn ? 'Document Type *' : 'Type de pièce *'}
+                value={purchaseDocType}
+                onChange={(val) => setPurchaseDocType(val as 'po' | 'facture_fournisseur')}
+                options={[
+                  ...(effectiveTradingRole !== 'comptable_daf'
+                    ? [{ value: 'po', label: isAr ? 'طلب شراء (PO)' : isEn ? 'Purchase Order (PO)' : "Bon de Commande Achat (PO)" }]
+                    : []),
+                  { value: 'facture_fournisseur', label: isAr ? 'فاتورة مورد (FF)' : isEn ? 'Supplier Bill (FF)' : 'Facture Fournisseur (FF)' },
+                ]}
+              />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelSelect
                   label="Fournisseur *"
@@ -968,29 +1133,61 @@ export const TradingPurchasesView: React.FC = () => {
                 />
               </div>
               <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
-                <label className="font-semibold text-[var(--atr-ink-2)]">Article Commandé :</label>
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-[var(--atr-ink-2)]">Articles ({poItems.length}) :</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fallbackProd = products[0];
+                      const cost = fallbackProd?.cost?.amount || 1000;
+                      setPoItems((prev) => [
+                        ...prev,
+                        {
+                          id: `po_it_${Date.now()}_${prev.length + 1}`,
+                          productId: fallbackProd?.id || '',
+                          description: fallbackProd?.name || '',
+                          orderedQty: 1,
+                          receivedQty: 0,
+                          unit: fallbackProd?.unit || 'pcs',
+                          unitCostHt: cost,
+                          tvaPercent: defaultTva,
+                          totalHt: cost,
+                        },
+                      ]);
+                    }}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 t-small font-medium bg-[var(--pri)]/10 text-[var(--brand-text)] hover:bg-[var(--pri)]/20 cursor-pointer"
+                  >
+                    <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                    <span>{isAr ? 'إضافة سطر' : isEn ? 'Add Line' : 'Ajouter ligne'}</span>
+                  </button>
+                </div>
                 {poItems.map((it, idx) => (
-                  <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <div className="sm:col-span-2">
+                  <div key={it.id || idx} className="grid grid-cols-12 gap-2 items-end">
+                    <div className="col-span-12 sm:col-span-6">
                       <LabelSelect
                         label="Article"
                         value={it.productId}
                         onChange={(prodId) => {
                           const prod = products.find((p) => p.id === prodId);
                           if (!prod) return;
-                          setPoItems([
-                            {
-                              id: `po_it_${Date.now()}`,
-                              productId: prod.id,
-                              description: prod.name,
-                              orderedQty: it.orderedQty || 10,
-                              receivedQty: 0,
-                              unit: prod.unit || 'pcs',
-                              unitCostHt: prod.cost?.amount || 1000,
-                              tvaPercent: defaultTva,
-                              totalHt: (prod.cost?.amount || 1000) * (it.orderedQty || 10),
-                            },
-                          ]);
+                          const unitCost = prod.cost?.amount || 1000;
+                          setPoItems((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? {
+                                    ...row,
+                                    productId: prod.id,
+                                    description: prod.name,
+                                    unit: prod.unit || 'pcs',
+                                    unitCostHt: unitCost,
+                                    tvaPercent: taxContext.isZeroTva ? 0 : prod.taxRate ?? defaultTva,
+                                    totalHt: unitCost * (row.orderedQty || 1),
+                                  }
+                                : row
+                            )
+                          );
                         }}
                         options={products.map((p) => ({
                           value: p.id,
@@ -998,17 +1195,49 @@ export const TradingPurchasesView: React.FC = () => {
                         }))}
                       />
                     </div>
-                    <div>
+                    <div className="col-span-5 sm:col-span-2">
                       <LabelInput
                         type="number"
                         min={1}
-                        label="Quantité"
+                        label="Qté"
                         value={it.orderedQty}
                         onChange={(val) => {
-                          const q = parseFloat(val) || 0;
-                          setPoItems([{ ...it, orderedQty: q, totalHt: q * it.unitCostHt }]);
+                          const q = Math.max(0, parseFloat(val) || 0);
+                          setPoItems((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, orderedQty: q, totalHt: q * row.unitCostHt } : row
+                            )
+                          );
                         }}
                       />
+                    </div>
+                    <div className="col-span-5 sm:col-span-3">
+                      <LabelInput
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        label={`P.U. (${businessCurrency})`}
+                        value={it.unitCostHt}
+                        onChange={(val) => {
+                          const c = Math.max(0, parseFloat(val) || 0);
+                          setPoItems((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, unitCostHt: c, totalHt: (row.orderedQty || 0) * c } : row
+                            )
+                          );
+                        }}
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 flex justify-center pb-1">
+                      <button
+                        type="button"
+                        disabled={poItems.length <= 1}
+                        onClick={() => setPoItems((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label="Supprimer ligne"
+                        className="p-1.5 text-[var(--muted)] hover:text-rose-600 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -1016,7 +1245,7 @@ export const TradingPurchasesView: React.FC = () => {
             </form>
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <div className="t-cap tabular-nums">
-                <span className="text-[var(--muted)] block">Total Commande HT</span>
+                <span className="text-[var(--muted)] block">Total HT</span>
                 <span className="t-label font-semibold text-[var(--ink)]">
                   {formatMoney(poItems.reduce((sum, it) => sum + (it.totalHt || 0), 0), businessCurrency)}
                 </span>
@@ -1026,11 +1255,79 @@ export const TradingPurchasesView: React.FC = () => {
                   Annuler
                 </AtriumButton>
                 <AtriumButton variant="primary" size="sm" type="submit" form="trading-po-form">
-                  Valider la Commande (PO)
+                  {purchaseDocType === 'facture_fournisseur'
+                    ? isAr
+                      ? 'حفظ فاتورة المورد'
+                      : isEn
+                      ? 'Save Bill (FF)'
+                      : 'Enregistrer Facture (FF)'
+                    : 'Valider la Commande (PO)'}
                 </AtriumButton>
               </div>
             </div>
         </div>
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={canMutatePurchases && Boolean(settlingBillDoc)}
+        onClose={() => setSettlingBillDoc(null)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/60"
+      >
+        {settlingBillDoc && (
+          <div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+              <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Wallet size={20} strokeWidth={1.8} className="text-emerald-600" aria-hidden="true" />
+                <span>{isAr ? 'تسديد فاتورة المورد' : isEn ? 'Pay Supplier Bill' : 'Régler Facture Fournisseur'}</span>
+              </h2>
+              <button type="button" onClick={() => setSettlingBillDoc(null)} aria-label="Fermer" className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
+                <X size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+            <form id="trading-bill-settle-form" onSubmit={handleSettleSupplierBill} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-4 t-cap">
+              <div className="pb-3 border-b border-[var(--atr-divider)] space-y-1 tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-[var(--muted)]">Pièce :</span>
+                  <span className="font-semibold text-[var(--ink)]">{settlingBillDoc.docNumber}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--muted)]">Fournisseur :</span>
+                  <span className="text-[var(--ink)]">{settlingBillDoc.supplierName}</span>
+                </div>
+              </div>
+              <LabelSelect
+                label="Mode de règlement *"
+                value={billSettleMethod}
+                onChange={setBillSettleMethod}
+                options={[
+                  { value: 'Virement bancaire', label: 'Virement bancaire' },
+                  { value: 'Chèque barré', label: 'Chèque barré' },
+                  { value: 'Espèces', label: 'Espèces caisse' },
+                ]}
+              />
+              <LabelInput label="Référence / N° Chèque" value={billSettleRef} onChange={setBillSettleRef} placeholder="Ex: VIR-FOURN-04" />
+              <LabelInput type="date" label="Date de règlement *" value={billSettleDate} onChange={setBillSettleDate} required />
+            </form>
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+              <div className="t-cap tabular-nums">
+                <span className="text-[var(--muted)] block">Total TTC</span>
+                <span className="t-label font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatMoney(settlingBillDoc.totalTtc, businessCurrency)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 ms-auto">
+                <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setSettlingBillDoc(null)}>
+                  Annuler
+                </AtriumButton>
+                <AtriumButton type="submit" form="trading-bill-settle-form" variant="primary" size="sm">
+                  {isAr ? 'تأكيد التسديد' : isEn ? 'Confirm Payment' : 'Confirmer le Paiement'}
+                </AtriumButton>
+              </div>
+            </div>
+          </div>
+        )}
       </KineticModalShell>
 
       <CommercialDocPrintModal isOpen={!!printDoc} onClose={() => setPrintDoc(null)} document={printDoc} />

@@ -26,6 +26,20 @@
 | **Batch 5.5** | `agriculture_farming` (Agri-Business & Livestock Farming — all views, modals, service) | `done` | `done` |
 | **Batch 6** | Consolidated Supabase Schema Diff (`C.1–C.6`) + Final Deletion Gate (Pass 5 across entire report) | `done` | `done` |
 
+## Remediation Execution Tracker (`implementation_plan__60__ec3d1dde.md`)
+
+| Phase / Step | Scope | Code & SQL Status | Verification Gate |
+| --- | --- | --- | --- |
+| **Phase 1.1** | Express Server Auth (`auth_user_id`, `resolveBusinessAuthorization`, SSRF), Voucher Proof (`redeemVoucherVerified`), Role Mappers | `done` | `verified` |
+| **Phase 1.2** | Navigation/RBAC (`pm_dir_approvals`, `switcherHasNonExecOverride`, `regionalBranchAssignments`, `canUseCategoryRoleSwitcher`), Quarantine Bypasses, `agri_staff`, Tab Leader Realtime, Domain Trigger Decoders, PWA | `done` | `verified` |
+| **Phase 1.3** | Cross-Category Isolation (`WebsiteStudioWorkspace` 16-category routing, `'register'` -> `'shop'`, `construction_contractor`, `sale_pos_*` bleed removed, `verticalClients` empty cache, `promoSourceByCategory`) | `done` | `verified` |
+| **Phase 2 — Batch A** | `pos_inventory`, `trading_commercial`, `project_milestone` | `in_progress` | `pending` |
+| **Phase 2 — Batch B** | `freelance_solo`, `rental_booking`, `education_cohort` | `pending` | `pending` |
+| **Phase 2 — Batch C** | `medical_clinic`, `legal_accounting`, `real_estate`, `auto_garage` | `pending` | `pending` |
+| **Phase 2 — Batch D** | `manufacturing_production`, `construction_contractor`, `logistics_delivery`, `agriculture_farming` + Home/Settings/Governance | `pending` | `pending` |
+| **Phase 3** | Unified Idempotent Supabase SQL Migration (`supabase/migrations/`) + CI Drift Scripts (`scripts/ci/`) | `pending` | `pending` |
+| **Phase 4** | Full E2E Certification (`0` Vitest failures, Fresh AST/SQL Parity, Binary 14-Category Readiness Verdict) | `pending` | `pending` |
+
 ---
 
 ## Table of Contents

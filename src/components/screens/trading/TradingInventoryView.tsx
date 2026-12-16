@@ -15,10 +15,12 @@ import {
   selectCurrentStockVouchersFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
   showToast,
 } from '../../../services/store';
 import { StockMovementVoucher, Product } from '../../../types';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { formatMoney } from '../../../utils/rules';
 import { getProductStockInDepot } from '../../../utils/tradingDepth';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -33,6 +35,7 @@ import { registerScanLookupEntries, subscribeScanBus } from '../../../services/s
 import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency, useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -76,15 +79,21 @@ type VoucherDrawerTab = 'bon' | 'trajet' | 'articles';
 
 export const TradingInventoryView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const invAccessMode = useScreenAccessMode('trading_inventory');
+  const canMutateInventory = !isReadOnlyAuditor && invAccessMode === 'full';
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { account, products, warehouses, stockVouchers, currentBusiness, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { account, currentUser, products, warehouses, stockVouchers, currentBusiness, currentBusinessConfig, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       account: s.account,
+      currentUser: s.currentUser,
       products: selectCurrentProductsFromState(s),
       warehouses: selectCurrentWarehousesFromState(s),
       stockVouchers: selectCurrentStockVouchersFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
@@ -94,10 +103,20 @@ export const TradingInventoryView: React.FC = () => {
     }),
     shallowEqualObjects
   );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('trading_commercial', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const wmsEnabled = isPhase2_5Enabled() && capabilities.isModuleEnabled('wms_inventory');
   const { createWarehouseDepot, retryCloudSync } = useAtriumActions();
 
   const [selectedDepotId, setSelectedDepotId] = useState('all');
   const [subTab, setSubTab] = useState<InventoryViewTab>('stock_state');
+  useEffect(() => {
+    if (!wmsEnabled && subTab === 'wms') {
+      setSubTab('stock_state');
+    }
+  }, [wmsEnabled, subTab]);
   const [stockAlertOnly, setStockAlertOnly] = useState(false);
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -516,7 +535,7 @@ export const TradingInventoryView: React.FC = () => {
         width: '120px',
         renderCell: (prod) => (
           <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
-            {formatMoney(prod.cost?.amount || prod.costPrice || 0)}
+            {formatMoney(prod.cost?.amount || prod.costPrice || 0, businessCurrency)}
           </span>
         ),
       },
@@ -527,7 +546,7 @@ export const TradingInventoryView: React.FC = () => {
         sortable: true,
         renderCell: (prod) => (
           <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(prod.price?.amount || 0)}
+            {formatMoney(prod.price?.amount || 0, businessCurrency)}
           </span>
         ),
       },
@@ -539,13 +558,13 @@ export const TradingInventoryView: React.FC = () => {
           const val = getScopedQty(prod) * (prod.cost?.amount || prod.costPrice || 0);
           return (
             <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-              {formatMoney(val)}
+              {formatMoney(val, businessCurrency)}
             </span>
           );
         },
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, getScopedQty]
+    [t, isAr, isEn, branchesById, currentBranch, language, getScopedQty, businessCurrency]
   );
 
   const voucherColumns: ColumnDefinition<StockMovementVoucher>[] = useMemo(
@@ -620,12 +639,12 @@ export const TradingInventoryView: React.FC = () => {
         width: '140px',
         renderCell: (v) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(v.totalValuationDzd)}
+            {formatMoney(v.totalValuationDzd, businessCurrency)}
           </span>
         ),
       },
     ],
-    [isAr, isEn, branchesById, currentBranch, language]
+    [isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -661,21 +680,27 @@ export const TradingInventoryView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_inventory_title', 'Stocks')}
-        primaryAction={{
-          label: t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement'),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setMovementModalOpen(true),
-          dataAction: 'trading-transfer',
-        }}
+        primaryAction={
+          canMutateInventory
+            ? {
+                label: t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setMovementModalOpen(true),
+                dataAction: 'trading-transfer',
+              }
+            : undefined
+        }
         secondaryActions={
-          <AtriumButton
-            variant="secondary"
-            size="md"
-            onClick={() => setNewDepotModalOpen(true)}
-            icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            <span>{t('trading_inventory_new_depot', 'Nouveau Dépôt')}</span>
-          </AtriumButton>
+          canMutateInventory ? (
+            <AtriumButton
+              variant="secondary"
+              size="md"
+              onClick={() => setNewDepotModalOpen(true)}
+              icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              <span>{t('trading_inventory_new_depot', 'Nouveau Dépôt')}</span>
+            </AtriumButton>
+          ) : undefined
         }
       />
 
@@ -687,7 +712,7 @@ export const TradingInventoryView: React.FC = () => {
         options={[
           { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
           { value: 'vouchers', label: isAr ? 'السندات' : isEn ? 'Vouchers' : 'Bons', count: stockVouchers.length },
-          ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
+          ...(wmsEnabled ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
         ]}
       />
 
@@ -741,7 +766,7 @@ export const TradingInventoryView: React.FC = () => {
                 label: isAr ? 'إجمالي قيمة المخزون الحالية' : 'Valorisation Totale du Stock',
                 valueCount: metrics.totalValuation,
                 valuePrefix: '',
-                formatValue: (v) => formatMoney(v),
+                formatValue: (v) => formatMoney(v, businessCurrency),
                 badgeCount: metrics.depotsCount,
                 badgePrefix: '',
                 badgeSuffix: 'Dépôts',
@@ -794,7 +819,7 @@ export const TradingInventoryView: React.FC = () => {
                       GLOBAL
                     </span>
                   </div>
-                  <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(metrics.globalValuation)}</div>
+                  <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(metrics.globalValuation, businessCurrency)}</div>
                 </button>
                 </div>
                 {warehouses.map((w) => (
@@ -819,7 +844,7 @@ export const TradingInventoryView: React.FC = () => {
                     </div>
                     <div className="t-cap text-[var(--muted)] mb-0.5">{w.city}</div>
                     <div className="t-small tabular-nums font-semibold text-[var(--ink)]">
-                      {formatMoney(metrics.depotValuations.get(w.id) ?? w.totalValuationDzd ?? 0)}
+                      {formatMoney(metrics.depotValuations.get(w.id) ?? w.totalValuationDzd ?? 0, businessCurrency)}
                     </div>
                   </button>
                   </div>
@@ -876,7 +901,7 @@ export const TradingInventoryView: React.FC = () => {
               />
             }
           >
-        {isPhase2_5Enabled() && displayTab === 'wms' ? (
+        {wmsEnabled && displayTab === 'wms' ? (
           <div className="pt-4">
             <WmsWorkspace />
           </div>
@@ -955,13 +980,13 @@ export const TradingInventoryView: React.FC = () => {
                 categoryLabel: p.category || 'Article',
                 statusLabel: isLow ? 'Alerte Réappro' : `${qty} ${p.unit || 'u'}`,
                 statusVariant: isLow ? 'warning' : 'active',
-                metricPrimary: formatMoney(val),
-                metricSecondary: `PMP ${formatMoney(cost)}`,
+                metricPrimary: formatMoney(val, businessCurrency),
+                metricSecondary: `PMP ${formatMoney(cost, businessCurrency)}`,
                 branchName: branchInfo.name,
                 isPinned: pinnedIds.has(p.id),
                 detailCol1: { heading: 'Stock Réel', primaryText: `${qty} ${p.unit || 'u'}` },
                 detailCol2: { heading: 'Seuil Alerte', primaryText: `${p.reorderLevel || 10}` },
-                detailCol3: { heading: 'Prix Vente HT', primaryText: formatMoney(p.price?.amount || 0) },
+                detailCol3: { heading: 'Prix Vente HT', primaryText: formatMoney(p.price?.amount || 0, businessCurrency) },
               };
             }}
             getFanActions={(p) => [
@@ -978,12 +1003,16 @@ export const TradingInventoryView: React.FC = () => {
                     priceDzd: p.price?.amount,
                   }),
               },
-              {
-                id: 'move',
-                label: 'Mouvement Stock',
-                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setMovementModalOpen(true),
-              },
+              ...(canMutateInventory
+                ? [
+                    {
+                      id: 'move',
+                      label: 'Mouvement Stock',
+                      icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => setMovementModalOpen(true),
+                    },
+                  ]
+                : []),
             ]}
             getDetailActions={(p) => [
               {
@@ -999,12 +1028,16 @@ export const TradingInventoryView: React.FC = () => {
                     priceDzd: p.price?.amount,
                   }),
               },
-              {
-                id: 'move',
-                label: 'Mouvement',
-                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setMovementModalOpen(true),
-              },
+              ...(canMutateInventory
+                ? [
+                    {
+                      id: 'move',
+                      label: 'Mouvement',
+                      icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => setMovementModalOpen(true),
+                    },
+                  ]
+                : []),
             ]}
             totalCount={products.length}
             searchQuery={searchQuery}
@@ -1032,8 +1065,8 @@ export const TradingInventoryView: React.FC = () => {
                 ? 'Record a stock reception or movement voucher to populate this warehouse.'
                 : "Effectuez une réception à quai ou un bon de mouvement d'entrée."
             }
-            primaryActionLabel={t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement')}
-            onAddFirstItem={() => setMovementModalOpen(true)}
+            primaryActionLabel={canMutateInventory ? t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement') : undefined}
+            onAddFirstItem={canMutateInventory ? () => setMovementModalOpen(true) : undefined}
           />
         ) : (
           <UniversalDataCollection<StockMovementVoucher>
@@ -1067,7 +1100,7 @@ export const TradingInventoryView: React.FC = () => {
                 categoryLabel: v.reason.replace('_', ' '),
                 statusLabel: v.type.toUpperCase(),
                 statusVariant: v.type === 'entree' ? 'active' : v.type === 'sortie' ? 'blocked' : 'info',
-                metricPrimary: formatMoney(v.totalValuationDzd),
+                metricPrimary: formatMoney(v.totalValuationDzd, businessCurrency),
                 metricSecondary: v.date,
                 branchName: branchInfo.name,
                 detailCol1: { heading: 'Source', primaryText: v.depotSourceName },
@@ -1093,12 +1126,16 @@ export const TradingInventoryView: React.FC = () => {
                 icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setInspectingVoucher(v),
               },
-              {
-                id: 'move',
-                label: isAr ? 'حركة جديدة' : isEn ? 'New Movement' : 'Mouvement',
-                icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setMovementModalOpen(true),
-              },
+              ...(canMutateInventory
+                ? [
+                    {
+                      id: 'move',
+                      label: isAr ? 'حركة جديدة' : isEn ? 'New Movement' : 'Mouvement',
+                      icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => setMovementModalOpen(true),
+                    },
+                  ]
+                : []),
             ]}
             totalCount={stockVouchers.length}
             searchQuery={searchQuery}
@@ -1126,8 +1163,8 @@ export const TradingInventoryView: React.FC = () => {
                 ? 'Create your first entry, exit, or depot transfer voucher.'
                 : "Créez votre premier bon d'entrée, sortie ou transfert ci-dessus."
             }
-            primaryActionLabel={t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement')}
-            onAddFirstItem={() => setMovementModalOpen(true)}
+            primaryActionLabel={canMutateInventory ? t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement') : undefined}
+            onAddFirstItem={canMutateInventory ? () => setMovementModalOpen(true) : undefined}
           />
         )}
         </TabTransitionPanel>
@@ -1186,20 +1223,22 @@ export const TradingInventoryView: React.FC = () => {
           const cost = p.cost?.amount || p.costPrice || 0;
           const val = qty * cost;
           const pct = reorder > 0 ? Math.min(100, Math.round((qty / (reorder * 3)) * 100)) : 100;
-          const relatedVouchers = stockVouchers.slice(0, 5);
+          const relatedVouchers = stockVouchers
+            .filter((v) => v.items?.some((it) => it.productId === p.id))
+            .slice(0, 5);
 
           if (tab === 'valorisation') {
             return (
               <div className="space-y-4">
                 <InspectorSection index={0} title="Valorisation PMP">
                   <InspectorBigStat
-                    value={formatMoney(val)}
+                    value={formatMoney(val, businessCurrency)}
                     tone="accent"
                     caption={`Actif en stock (${qty} ${p.unit || 'u'})`}
                   />
                   <InspectorCard>
-                    <InspectorKeyValue label="Coût PMP (HT)" value={formatMoney(cost)} mono />
-                    <InspectorKeyValue label="Prix Vente HT" value={formatMoney(p.price?.amount || 0)} mono isLast />
+                    <InspectorKeyValue label="Coût PMP (HT)" value={formatMoney(cost, businessCurrency)} mono />
+                    <InspectorKeyValue label="Prix Vente HT" value={formatMoney(p.price?.amount || 0, businessCurrency)} mono isLast />
                   </InspectorCard>
                 </InspectorSection>
               </div>
@@ -1218,11 +1257,15 @@ export const TradingInventoryView: React.FC = () => {
                         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title="Aucun bon enregistré"
                         description="Les bons d’entrée, sortie et transfert de ce produit apparaîtront ici."
-                        secondaryAction={{
-                          label: 'Nouveau mouvement',
-                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => setMovementModalOpen(true),
-                        }}
+                        secondaryAction={
+                          canMutateInventory
+                            ? {
+                                label: 'Nouveau mouvement',
+                                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => setMovementModalOpen(true),
+                              }
+                            : undefined
+                        }
                       />
                     </KineticEmptyStateMotion>
                   ) : (
@@ -1232,22 +1275,24 @@ export const TradingInventoryView: React.FC = () => {
                           key={v.id}
                           title={v.voucherNumber}
                           subtitle={`${v.date} · ${v.depotSourceName}`}
-                          metaRight={formatMoney(v.totalValuationDzd)}
+                          metaRight={formatMoney(v.totalValuationDzd, businessCurrency)}
                           isLast={idx === relatedVouchers.length - 1}
                         />
                       ))}
                     </InspectorCard>
                   )}
                 </InspectorSection>
-                <InspectorWideButton
-                  label="Enregistrer un mouvement de stock"
-                  icon={<Boxes size={16} strokeWidth={2} aria-hidden="true" />}
-                  tone="accent"
-                  onClick={() => {
-                    setInspectingProduct(null);
-                    setMovementModalOpen(true);
-                  }}
-                />
+                {canMutateInventory && (
+                  <InspectorWideButton
+                    label="Enregistrer un mouvement de stock"
+                    icon={<Boxes size={16} strokeWidth={2} aria-hidden="true" />}
+                    tone="accent"
+                    onClick={() => {
+                      setInspectingProduct(null);
+                      setMovementModalOpen(true);
+                    }}
+                  />
+                )}
               </div>
             );
           }
@@ -1256,16 +1301,20 @@ export const TradingInventoryView: React.FC = () => {
             <div className="space-y-4">
               <InspectorQuickActions
                 actions={[
-                  {
-                    id: 'move',
-                    label: 'Mouvement',
-                    icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: true,
-                    onClick: () => {
-                      setInspectingProduct(null);
-                      setMovementModalOpen(true);
-                    },
-                  },
+                  ...(canMutateInventory
+                    ? [
+                        {
+                          id: 'move',
+                          label: 'Mouvement',
+                          icon: <Boxes size={16} strokeWidth={2} aria-hidden="true" />,
+                          primary: true,
+                          onClick: () => {
+                            setInspectingProduct(null);
+                            setMovementModalOpen(true);
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     id: 'barcode',
                     label: isAr ? 'طباعة باركود' : isEn ? 'Barcode' : 'Étiquette',
@@ -1290,8 +1339,8 @@ export const TradingInventoryView: React.FC = () => {
                 <InspectorCard>
                   <InspectorProgressBar percent={pct} tone={qty <= reorder ? 'warn' : 'ok'} animateKey={p.id} />
                   <InspectorKeyValue label="Code SKU" value={p.sku || 'SKU'} mono copyText={p.sku} />
-                  <InspectorKeyValue label="Coût PMP (HT)" value={formatMoney(cost)} mono />
-                  <InspectorKeyValue label="Prix vente HT" value={formatMoney(p.price?.amount || 0)} mono tone="accent" isLast />
+                  <InspectorKeyValue label="Coût PMP (HT)" value={formatMoney(cost, businessCurrency)} mono />
+                  <InspectorKeyValue label="Prix vente HT" value={formatMoney(p.price?.amount || 0, businessCurrency)} mono tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
             </div>
@@ -1351,14 +1400,14 @@ export const TradingInventoryView: React.FC = () => {
                 <InspectorSection index={0} title={`Lignes du bon (${v.items?.length || 0})`}>
                   <InspectorCard>
                     {!v.items || v.items.length === 0 ? (
-                      <InspectorKeyValue label="Valorisation globale" value={formatMoney(v.totalValuationDzd)} mono isLast />
+                      <InspectorKeyValue label="Valorisation globale" value={formatMoney(v.totalValuationDzd, businessCurrency)} mono isLast />
                     ) : (
                       v.items.map((it, idx) => (
                         <InspectorListItem
                           key={`${it.productId}-${idx}`}
                           title={it.productName}
                           subtitle={`${it.quantity} ${it.unit}`}
-                          metaRight={formatMoney(it.quantity * it.unitCostDzd)}
+                          metaRight={formatMoney(it.quantity * it.unitCostDzd, businessCurrency)}
                           isLast={idx === v.items.length - 1}
                         />
                       ))
@@ -1373,7 +1422,7 @@ export const TradingInventoryView: React.FC = () => {
             <div className="space-y-4">
               <InspectorSection index={0} title="Synthèse Mouvement">
                 <InspectorBigStat
-                  value={formatMoney(v.totalValuationDzd)}
+                  value={formatMoney(v.totalValuationDzd, businessCurrency)}
                   tone="accent"
                   caption={`Motif : ${v.reason.replace('_', ' ')}`}
                 />
@@ -1389,9 +1438,10 @@ export const TradingInventoryView: React.FC = () => {
         }}
       />
 
-      <StockMovementModal isOpen={movementModalOpen} onClose={() => setMovementModalOpen(false)} />
-
-      <KineticModalShell
+      {canMutateInventory && (
+        <>
+          <StockMovementModal isOpen={movementModalOpen} onClose={() => setMovementModalOpen(false)} />
+          <KineticModalShell
         isOpen={newDepotModalOpen}
         onClose={() => setNewDepotModalOpen(false)}
         maxWidthClass="max-w-md"
@@ -1455,7 +1505,9 @@ export const TradingInventoryView: React.FC = () => {
               </AtriumButton>
             </div>
         </div>
-      </KineticModalShell>
+          </KineticModalShell>
+        </>
+      )}
       <WmsBarcodePrintModal
         isOpen={Boolean(barcodePrintTarget || (barcodePrintTargets && barcodePrintTargets.length > 0))}
         onClose={() => {

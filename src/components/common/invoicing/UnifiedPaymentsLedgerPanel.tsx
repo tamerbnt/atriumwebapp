@@ -5,20 +5,24 @@ import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import { useAtriumActions } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 
 interface UnifiedPaymentsLedgerPanelProps {
   payments: UnifiedPayment[];
   title?: string;
+  isReadOnly?: boolean;
 }
 
 export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProps> = ({
   payments,
   title,
+  isReadOnly = false,
 }) => {
   const { language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const businessCurrency = useBusinessCurrency();
   const { transitionChequeStatus } = useAtriumActions();
 
   if (payments.length === 0) return null;
@@ -45,9 +49,9 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
       <div className="divide-y divide-[var(--atr-divider)]">
         {payments.slice(0, 12).map((pay) => {
           const isInstrument = pay.method === 'cheque' || pay.method === 'traite';
-          const canDeposit = isInstrument && pay.instrumentStatus === 'received';
-          const canClear = isInstrument && (pay.instrumentStatus === 'received' || pay.instrumentStatus === 'deposited');
-          const canBounce = isInstrument && pay.instrumentStatus !== 'bounced';
+          const canDeposit = !isReadOnly && isInstrument && pay.instrumentStatus === 'received';
+          const canClear = !isReadOnly && isInstrument && (pay.instrumentStatus === 'received' || pay.instrumentStatus === 'deposited');
+          const canBounce = !isReadOnly && isInstrument && pay.instrumentStatus !== 'bounced';
           return (
             <div key={pay.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 t-cap">
               <div className="min-w-0">
@@ -66,7 +70,7 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
 
               <div className="flex items-center gap-2 shrink-0">
                 <span className="tabular-nums font-semibold t-label">
-                  {formatMoney(centimesToDzd(pay.amountCentimes))}
+                  {formatMoney(centimesToDzd(pay.amountCentimes), businessCurrency)}
                 </span>
                 {canDeposit && (
                   <AtriumButton

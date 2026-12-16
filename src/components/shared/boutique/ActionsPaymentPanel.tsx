@@ -21,6 +21,8 @@ import type {
   BoutiquePaymentMode,
 } from './boutiqueTypes';
 import type { BoutiqueStrings } from './boutiqueI18n';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 export interface ActionsPaymentPanelProps {
   hasCartItems: boolean;
@@ -80,6 +82,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
     onSendOrderOnly,
     strings,
   }) => {
+    const businessCurrency = useBusinessCurrency();
     const [discDrawerOpen, setDiscDrawerOpen] = useState(false);
     const [recallDrawerOpen, setRecallDrawerOpen] = useState(false);
     const [tenderedInput, setTenderedInput] = useState('');
@@ -508,7 +511,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                     <div className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
                       <span className="truncate">{strings.changeDue}</span>
                       <strong className="boutique-pay-input h-[40px] xl:h-[42px] px-2.5 rounded-[10px] bg-[var(--atr-soft)] flex items-center text-[13.5px] font-mono tabular-nums text-[var(--text-1)] truncate">
-                        {changeDue.toLocaleString('fr-FR')} DZD
+                        {formatMoney(changeDue, businessCurrency)}
                       </strong>
                     </div>
                   </div>

@@ -18,6 +18,7 @@ import {
 } from '../../../services/store';
 import type { Product, SupportedLanguage } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
@@ -86,6 +87,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
   }) => {
     const isAr = language === 'ar';
     const isEn = language === 'en';
+    const businessCurrency = useBusinessCurrency();
 
     const { branches, currentBranch, stockMovements } = useAtriumSelector(
       (s) => ({
@@ -278,8 +280,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           category: formCategory,
           sku: formSku.trim() || editingProduct.sku,
           barcode: formBarcode.trim() || undefined,
-          price: { amount: priceNum, currency: 'DZD' },
-          cost: { amount: costNum, currency: 'DZD' },
+          price: { amount: priceNum, currency: businessCurrency },
+          cost: { amount: costNum, currency: businessCurrency },
           costPrice: costNum,
           stockQuantity: stockNum,
           reorderLevel: reorderNum,
@@ -293,8 +295,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           category: formCategory,
           sku: formSku.trim() || `SKU-${Date.now().toString().slice(-4)}`,
           barcode: formBarcode.trim() || `6131100${Date.now().toString().slice(-6)}`,
-          price: { amount: priceNum, currency: 'DZD' },
-          cost: { amount: costNum, currency: 'DZD' },
+          price: { amount: priceNum, currency: businessCurrency },
+          cost: { amount: costNum, currency: businessCurrency },
           costPrice: costNum,
           stockQuantity: stockNum,
           reorderLevel: reorderNum,
@@ -390,12 +392,12 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           sortable: true,
           renderCell: (it) => (
             <div className="text-end font-semibold tabular-nums text-[var(--text-1)]">
-              {formatMoney(it.priceDzd)}
+              {formatMoney(it.priceDzd, businessCurrency)}
             </div>
           ),
         },
       ],
-      [isAr, isEn, strings]
+      [isAr, isEn, strings, businessCurrency]
     );
 
     const activeChips: ActiveFilterChip[] = useMemo(() => {
@@ -485,8 +487,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             : strings.inStockFmt(it.stockQuantity),
         statusVariant:
           it.kind === 'service' ? 'neutral' : isOut ? 'blocked' : isLow ? 'warning' : 'active',
-        metricPrimary: formatMoney(it.priceDzd),
-        metricSecondary: it.costDzd > 0 ? `${formatMoney(it.costDzd)}` : undefined,
+        metricPrimary: formatMoney(it.priceDzd, businessCurrency),
+        metricSecondary: it.costDzd > 0 ? `${formatMoney(it.costDzd, businessCurrency)}` : undefined,
         branchName: rb.name,
       };
     };
@@ -583,7 +585,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             badgeCount: items.length,
             badgeSuffix: ' SKUs',
             valueCount: Math.round(metrics.totalValuation),
-            valueSuffix: ' DZD',
+            valueSuffix: ` ${businessCurrency}`,
             caption: isAr ? 'متوسط التقييم للبيع' : isEn ? 'Retail catalog valuation' : 'Valorisation au prix de vente',
           }}
         />
@@ -612,7 +614,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             onExport={() => {
               downloadCsvSafe(
                 'catalogue-stock.csv',
-                ['SKU', 'Name', 'Category', 'Stock', 'Price DZD'],
+                ['SKU', 'Name', 'Category', 'Stock', `Price (${businessCurrency})`],
                 sortedItems.map((i) => [
                   i.sku,
                   i.name,
@@ -869,7 +871,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
 
                 <div className="grid grid-cols-2 gap-3">
                   <InspectorBigStat
-                    value={formatMoney(it.priceDzd)}
+                    value={formatMoney(it.priceDzd, businessCurrency)}
                     caption={isAr ? 'سعر البيع' : isEn ? 'Retail Price' : 'Prix de vente'}
                     tone="accent"
                   />
@@ -909,7 +911,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
                   )}
                   <InspectorKeyValue
                     label={isAr ? 'التكلفة' : isEn ? 'Cost' : 'Coût'}
-                    value={formatMoney(it.costDzd)}
+                    value={formatMoney(it.costDzd, businessCurrency)}
                   />
                   {it.kind !== 'service' && (
                     <InspectorKeyValue
@@ -964,14 +966,14 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput
-                  label={isAr ? 'سعر البيع (DZD)' : isEn ? 'Retail Price (DZD)' : 'Prix vente (DZD)'}
+                  label={isAr ? `سعر البيع (${businessCurrency})` : isEn ? `Retail Price (${businessCurrency})` : `Prix vente (${businessCurrency})`}
                   type="number"
                   value={formPrice}
                   onChange={setFormPrice}
                   required
                 />
                 <LabelInput
-                  label={isAr ? 'التكلفة (DZD)' : isEn ? 'Cost (DZD)' : 'Coût achat (DZD)'}
+                  label={isAr ? `التكلفة (${businessCurrency})` : isEn ? `Cost (${businessCurrency})` : `Coût achat (${businessCurrency})`}
                   type="number"
                   value={formCost}
                   onChange={setFormCost}

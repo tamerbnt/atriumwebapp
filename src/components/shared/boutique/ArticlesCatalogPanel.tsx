@@ -16,6 +16,7 @@ import {
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import type { BoutiqueCatalogItem } from './boutiqueTypes';
 import type { BoutiqueStrings } from './boutiqueI18n';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 const TONE_CLASSES: Record<'o' | 'b' | 'g' | 'y' | 'z', string> = {
   o: 'bg-[var(--pri)] text-[var(--on-pri)]',
@@ -75,6 +76,7 @@ const ProductTile = React.memo<ProductTileProps>(
     onAdd,
     onInspect,
   }) => {
+    const businessCurrency = useBusinessCurrency();
     const isService = kind === 'service';
     const isOut = !isService && stockQuantity <= 0;
     const isLow = !isService && !isOut && stockQuantity <= (reorderLevel || 5);
@@ -141,7 +143,7 @@ const ProductTile = React.memo<ProductTileProps>(
               <strong className="font-condensed font-bold text-[28px] leading-none text-[var(--text-1)]">
                 {priceDzd.toLocaleString('fr-FR')}
               </strong>
-              <small className="ms-1 text-[11px] font-semibold text-[var(--text-2)]">DZD</small>
+              <small className="ms-1 text-[11px] font-semibold text-[var(--text-2)]">{businessCurrency}</small>
             </span>
           </div>
         </button>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Award, BookOpenCheck, Eye, Plus, ShoppingBag, Users, Wallet } from 'lucide-react';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentPosCreditEntriesFromState,
   selectCurrentPosOpticalPrescriptionsFromState,
   selectCurrentRewardsPolicyFromState,
@@ -10,6 +11,7 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import type { VerticalClientRecord } from '../../../types/index';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
@@ -30,6 +32,8 @@ export const PosClientsView: React.FC = () => {
     posCreditEntries,
     posOpticalPrescriptions,
     rewardsPolicy,
+    activePosRole,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       language: s.language || 'fr',
@@ -37,6 +41,8 @@ export const PosClientsView: React.FC = () => {
       posCreditEntries: selectCurrentPosCreditEntriesFromState(s),
       posOpticalPrescriptions: selectCurrentPosOpticalPrescriptionsFromState(s),
       rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
+      activePosRole: s.activePosRole || 'owner',
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -49,6 +55,22 @@ export const PosClientsView: React.FC = () => {
   } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'pos_inventory',
+        activePosRole,
+        currentBusinessConfig
+      ),
+    [activePosRole, currentBusinessConfig]
+  );
+  const showCarnetModule = capabilities.isModuleEnabled('carnet_dettes');
+  const showOpticalModule =
+    capabilities.isModuleEnabled('optical_prescriptions') ||
+    currentBusinessConfig?.onboardingContext?.selectedTradeId === 'trade_optical_store' ||
+    posOpticalPrescriptions.length > 0;
+  const defaultCreditLimitDzd =
+    currentBusinessConfig?.categorySettings?.defaultCarnetCreditLimitDzd ?? 50_000;
   const locale: 'en' | 'fr' | 'ar' =
     language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
   const L = (en: string, fr: string, ar: string) =>
@@ -138,8 +160,12 @@ export const PosClientsView: React.FC = () => {
       roleTabs={[
         { value: 'VIP', label: 'VIP' },
         { value: 'Fidelite', label: L('Loyalty', 'Fidélité', 'ولاء') },
-        { value: 'Carnet', label: L('Carnet Credit', 'Crédit Carnet', 'كريدت') },
-        { value: 'Optique', label: L('Optical Rx', 'Optique Rx', 'بصريات') },
+        ...(showCarnetModule
+          ? [{ value: 'Carnet', label: L('Carnet Credit', 'Crédit Carnet', 'كريدت') }]
+          : []),
+        ...(showOpticalModule
+          ? [{ value: 'Optique', label: L('Optical Rx', 'Optique Rx', 'بصريات') }]
+          : []),
         { value: 'Standard', label: L('Standard', 'Standard', 'عادي') },
       ]}
       primaryKpiLabel={L('Active POS Customers', 'Clients actifs caisse', 'العملاء النشطون')}
@@ -233,6 +259,7 @@ export const PosClientsView: React.FC = () => {
 
         return (
           <>
+            {showCarnetModule && (
             <InspectorSection index={0} title={L('Carnet Debt Ledger', 'Carnet de Dettes', 'دفتر الكريدت')}>
               <InspectorBigStat
                 value={
@@ -277,6 +304,7 @@ export const PosClientsView: React.FC = () => {
                         customerPhone: client.phone,
                         entryType: 'repayment',
                         amountDzd: amt,
+                        creditLimitDzd: defaultCreditLimitDzd,
                         paymentMethod: 'Cash',
                         notes: 'Règlement depuis fiche client',
                       });
@@ -298,6 +326,7 @@ export const PosClientsView: React.FC = () => {
                 </div>
               )}
             </InspectorSection>
+            )}
 
             <InspectorSection index={1} title={L('Recent Receipts', 'Tickets Récents', 'المبيعات الأخيرة')}>
               {clientSales.length > 0 ? (
@@ -333,7 +362,7 @@ export const PosClientsView: React.FC = () => {
               )}
             </InspectorSection>
 
-            {clientRxList.length > 0 && (
+            {showOpticalModule && clientRxList.length > 0 && (
               <InspectorSection index={2} title={L('Optical Prescriptions', 'Suivi Optique', 'متابعة النظارات')}>
                 <InspectorCard>
                   {clientRxList.map((rx, idx) => (

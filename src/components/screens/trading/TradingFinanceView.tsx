@@ -12,12 +12,15 @@ import {
   selectCurrentCommercialDocsFromState,
   selectCurrentB2bClientsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentUnifiedPaymentsFromState,
   selectCurrentScfPostingFailuresFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { centimesToDzd } from '../../../utils/money';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { validateGuaranteeRetentionRelease } from '../../../utils/tradingDepth';
 import { CommercialDocument } from '../../../types';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -78,13 +81,16 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { commercialDocs, b2bClients, b2bSuppliers, unifiedPayments, scfPostingFailures, currentBranch, branches, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
+  const { commercialDocs, b2bClients, b2bSuppliers, unifiedPayments, scfPostingFailures, currentUser, activeTradingRole, currentBusinessConfig, currentBranch, branches, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
     (s) => ({
       commercialDocs: selectCurrentCommercialDocsFromState(s),
       b2bClients: selectCurrentB2bClientsFromState(s),
       b2bSuppliers: s.b2bSuppliers || [],
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       scfPostingFailures: selectCurrentScfPostingFailuresFromState(s),
+      currentUser: s.currentUser,
+      activeTradingRole: s.activeTradingRole,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
@@ -95,6 +101,13 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
     shallowEqualObjects
   );
   const { updateCommercialDoc, updateB2bClient, releaseGuaranteeRetention, retryCloudSync } = useAtriumActions();
+  const chequesTraitesEnabled = useMemo(
+    () =>
+      resolveCategoryCapabilities('trading_commercial', activeTradingRole || currentUser?.role, currentBusinessConfig).isModuleEnabled(
+        'cheques_traites'
+      ),
+    [activeTradingRole, currentUser?.role, currentBusinessConfig]
+  );
   const [financeMode, setFinanceMode] = useState<'receivables' | 'scf'>('receivables');
   const pendingScfFailuresCount = useMemo(
     () => scfPostingFailures.filter((f) => f.status === 'pending').length,
@@ -279,7 +292,18 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
 
   const handleConfirmSettlement = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!settlementDoc) return;
+    if (!settlementDoc || isReadOnlyAuditor) return;
+    const priorPaidDzd = unifiedPayments
+      .filter(
+        (p) =>
+          p.status !== 'reversed' &&
+          p.direction === 'inflow' &&
+          Boolean(
+            p.notes?.includes(settlementDoc.docNumber) || p.notes?.includes(settlementDoc.id)
+          )
+      )
+      .reduce((sum, p) => sum + centimesToDzd(p.amountCentimes), 0);
+    const remainingToDeduct = Math.max(0, (settlementDoc.netToPay || 0) - priorPaidDzd);
     runUndoBatch(
       {
         vertical: 'trading_commercial',
@@ -298,8 +322,8 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
           notesBottom: `Réglé le ${settleDate} par ${settleMethod}${settleRef ? ` (Réf: ${settleRef})` : ''}.`,
         });
         const client = b2bClients.find((c) => c.id === settlementDoc.clientId);
-        if (client) {
-          const newBal = Math.max(0, (client.outstandingBalance || 0) - settlementDoc.netToPay);
+        if (client && remainingToDeduct > 0) {
+          const newBal = Math.max(0, (client.outstandingBalance || 0) - remainingToDeduct);
           updateB2bClient(client.id, { outstandingBalance: newBal });
         }
       }
@@ -475,7 +499,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
                     <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('trading_finance_settle_invoice', 'Encaisser')}</span>
                   </button>
-                  {isPhase2_5Enabled() && (
+                  {isPhase2_5Enabled() && chequesTraitesEnabled && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -504,7 +528,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
         ),
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, businessCurrency, isReadOnlyAuditor]
+    [t, isAr, isEn, branchesById, currentBranch, language, businessCurrency, isReadOnlyAuditor, chequesTraitesEnabled]
   );
 
   const retainedSettlementDoc = useRetainedModalValue(settlementDoc);
@@ -946,7 +970,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
       )}
 
       {isPhase2_5Enabled() && unifiedPayments.length > 0 && (
-        <UnifiedPaymentsLedgerPanel payments={unifiedPayments} />
+        <UnifiedPaymentsLedgerPanel payments={unifiedPayments} isReadOnly={isReadOnlyAuditor} />
       )}
         </>
       )}
@@ -1125,10 +1149,14 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
                 onChange={setSettleMethod}
                 options={[
                   { value: 'Virement bancaire', label: 'Virement bancaire' },
-                  { value: 'Chèque barré', label: 'Chèque barré' },
-                  { value: 'Chèque certifié', label: 'Chèque certifié' },
                   { value: 'Espèces (Timbré)', label: 'Espèces (Timbre fiscal 1%)' },
-                  { value: 'Traite / Effet', label: 'Traite / Effet commercial' },
+                  ...(chequesTraitesEnabled
+                    ? [
+                        { value: 'Chèque barré', label: 'Chèque barré' },
+                        { value: 'Chèque certifié', label: 'Chèque certifié' },
+                        { value: 'Traite / Effet', label: 'Traite / Effet commercial' },
+                      ]
+                    : []),
                 ]}
               />
               <LabelInput
@@ -1203,7 +1231,13 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
               <LabelInput
                 type="number"
                 step="0.01"
-                label={isAr ? 'المبلغ المحرر (دج) *' : isEn ? 'Release Amount (DZD) *' : 'Montant à libérer (DA) *'}
+                label={
+                  isAr
+                    ? `المبلغ المحرر (${businessCurrency}) *`
+                    : isEn
+                    ? `Release Amount (${businessCurrency}) *`
+                    : `Montant à libérer (${businessCurrency}) *`
+                }
                 value={guaranteeReleaseAmount}
                 onChange={setGuaranteeReleaseAmount}
                 required
@@ -1255,15 +1289,25 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
           if (unifiedPaymentTarget?.commercialDocId) {
             const linkedInv = invoices.find((d) => d.id === unifiedPaymentTarget.commercialDocId);
             if (linkedInv && linkedInv.status !== 'Paid') {
+              const priorPaidDzd = unifiedPayments
+                .filter(
+                  (p) =>
+                    p.id !== payment.id &&
+                    p.status !== 'reversed' &&
+                    p.direction === 'inflow' &&
+                    Boolean(p.notes?.includes(linkedInv.docNumber) || p.notes?.includes(linkedInv.id))
+                )
+                .reduce((sum, p) => sum + centimesToDzd(p.amountCentimes), 0);
+              const paidNowDzd = centimesToDzd(payment.amountCentimes);
+              const cumulativePaidDzd = priorPaidDzd + paidNowDzd;
+              const fullyPaid = cumulativePaidDzd + 0.01 >= Number(linkedInv.netToPay || 0);
               updateCommercialDoc(linkedInv.id, {
-                status: 'Paid',
+                status: fullyPaid ? 'Paid' : 'Partial',
                 paymentMethod: payment.method,
+                notesBottom: fullyPaid
+                  ? `Réglé le ${payment.paymentDate} via ${payment.paymentNumber}.`
+                  : `Acompte ${formatMoney(cumulativePaidDzd, businessCurrency)} / ${formatMoney(linkedInv.netToPay, businessCurrency)} (${payment.paymentNumber}).`,
               });
-              const client = b2bClients.find((c) => c.id === linkedInv.clientId);
-              if (client) {
-                const newBal = Math.max(0, (client.outstandingBalance || 0) - linkedInv.netToPay);
-                updateB2bClient(client.id, { outstandingBalance: newBal });
-              }
             }
           }
           showToast({

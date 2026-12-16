@@ -5,12 +5,16 @@ import {
   useAtriumSelector,
   selectCurrentTradingRepCommissionsFromState,
   selectCurrentCommercialDocsFromState,
+  selectCurrentBusinessConfigFromState,
   shallowEqualObjects,
   showToast,
 } from '../../../services/store';
 import type { StaffMember, StaffPayrollRunRecord } from '../../../types/index';
 import { calculateTradingRepCommissionDzd } from '../../../utils/tradingDepth';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { getRoleDefinition } from '../../../utils/roleCatalog';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -31,14 +35,28 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
-  const { tradingRepCommissions, commercialDocs } = useAtriumSelector(
+  const { tradingRepCommissions, commercialDocs, currentUser, activeTradingRole, currentBusinessConfig } = useAtriumSelector(
     (s) => ({
       tradingRepCommissions: selectCurrentTradingRepCommissionsFromState(s),
       commercialDocs: selectCurrentCommercialDocsFromState(s),
+      currentUser: s.currentUser,
+      activeTradingRole: s.activeTradingRole,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('trading_commercial', activeTradingRole || currentUser?.role, currentBusinessConfig),
+    [activeTradingRole, currentUser?.role, currentBusinessConfig]
+  );
+  const roleDef = useMemo(
+    () => getRoleDefinition('trading_commercial', capabilities.normalizedRole),
+    [capabilities.normalizedRole]
+  );
+  const canManageCommissions = !isReadOnlyAuditor && Boolean(roleDef?.isExecutive || roleDef?.canCreateStaff);
   const { recordTradingRepCommission, postTradingRepCommissionsToPayroll } = useAtriumActions();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -179,29 +197,31 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               )}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton
-              variant="secondary"
-              size="sm"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsModalOpen(true)}
-            >
-              {L('Record Commission', 'Nouvelle Commission', 'تسجيل عمولة')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handlePostAllPending}
-              disabled={pendingCommissions.length === 0}
-            >
-              {L(
-                `Post to Payroll (${pendingCommissions.length})`,
-                `Envoyer en Paie (${pendingCommissions.length})`,
-                `ترحيل للرواتب (${pendingCommissions.length})`
-              )}
-            </AtriumButton>
-          </div>
+          {canManageCommissions && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => setIsModalOpen(true)}
+              >
+                {L('Record Commission', 'Nouvelle Commission', 'تسجيل عمولة')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePostAllPending}
+                disabled={pendingCommissions.length === 0}
+              >
+                {L(
+                  `Post to Payroll (${pendingCommissions.length})`,
+                  `Envoyer en Paie (${pendingCommissions.length})`,
+                  `ترحيل للرواتب (${pendingCommissions.length})`
+                )}
+              </AtriumButton>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -210,7 +230,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               {L('Pending Commissions', 'Commissions en Attente', 'عمولات معلقة')}
             </span>
             <span className="t-card font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-              {formatMoney(pendingTotalDzd)}
+              {formatMoney(pendingTotalDzd, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {pendingCommissions.length} {L('entries', 'lignes', 'بنود')}
@@ -221,7 +241,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               {L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}
             </span>
             <span className="t-card font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {formatMoney(postedTotalDzd)}
+              {formatMoney(postedTotalDzd, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {postedCommissions.length} {L('entries', 'lignes', 'بنود')}
@@ -267,10 +287,10 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
                     <td className="py-2 px-3 font-semibold text-[var(--ink)]">{comm.repName}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.docDate}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.docNumber || '—'}</td>
-                    <td className="py-2 px-3 text-right">{formatMoney(comm.basisAmountDzd)}</td>
+                    <td className="py-2 px-3 text-right">{formatMoney(comm.basisAmountDzd, businessCurrency)}</td>
                     <td className="py-2 px-3 text-right">{(comm.rateBps / 100).toFixed(2)}%</td>
                     <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">
-                      {formatMoney(comm.commissionAmountDzd)}
+                      {formatMoney(comm.commissionAmountDzd, businessCurrency)}
                     </td>
                     <td className="py-2 px-3">
                       <span
@@ -299,7 +319,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
       </div>
 
       <KineticModalShell
-        isOpen={isModalOpen}
+        isOpen={canManageCommissions && isModalOpen}
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -354,14 +374,14 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
                   .slice(0, 30)
                   .map((d) => ({
                     value: d.id,
-                    label: `${d.docNumber} · ${d.clientName} (${formatMoney(d.totalHtFinal || d.netToPay)})`,
+                    label: `${d.docNumber} · ${d.clientName} (${formatMoney(d.totalHtFinal || d.netToPay, businessCurrency)})`,
                   })),
               ]}
             />
             <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--atr-divider)]">
               <LabelInput
                 type="number"
-                label={L('Basis (DZD) *', 'Assiette HT (DA) *', 'المبلغ الأساسي (دج) *')}
+                label={L(`Basis (${businessCurrency}) *`, `Assiette HT (${businessCurrency}) *`, `المبلغ الأساسي (${businessCurrency}) *`)}
                 value={basisAmountDzd}
                 onChange={setBasisAmountDzd}
                 required
@@ -392,7 +412,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
             <div className="t-cap tabular-nums">
               <span className="text-[var(--muted)] block">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
               <span className="t-label font-semibold text-[var(--brand-text)]">
-                {formatMoney(previewCommissionDzd)}
+                {formatMoney(previewCommissionDzd, businessCurrency)}
               </span>
             </div>
             <div className="flex items-center gap-2 ms-auto">

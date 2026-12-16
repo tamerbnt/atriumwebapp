@@ -535,10 +535,10 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
 
     // 6-16. Remaining Multi-Role & Legacy-'staff' Verticals (legacy 'staff' migrates to each category's real operational role)
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'shop', 'scheduler', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'kiosk', 'members', 'shop', 'scheduler', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'staff' }))).toEqual(
-      new Set(['home', 'members', 'scheduler', 'shop'])
+      new Set(['home', 'kiosk', 'members', 'scheduler', 'shop'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'owner' }))).toEqual(

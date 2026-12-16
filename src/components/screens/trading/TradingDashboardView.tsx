@@ -165,6 +165,19 @@ export const TradingDashboardView: React.FC = () => {
     >
       <DashboardHeader />
 
+      {!isReadOnlyAuditor && (
+        <div className="flex justify-end">
+          <AtriumButton
+            variant="primary"
+            size="sm"
+            icon={<FilePlus2 size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={() => setIsComposerOpen(true)}
+          >
+            <span>{localizeText(language, 'Nouveau document B2B', 'New B2B Document', 'وثيقة تجارية جديدة')}</span>
+          </AtriumButton>
+        </div>
+      )}
+
       <DashboardPod title={getDashboardPodTitle('trading', 'commercial', language)}>
         <DashboardPodGrid layout="split75">
           <KpiSparkCard
@@ -209,7 +222,7 @@ export const TradingDashboardView: React.FC = () => {
             state={resolveChartState(b2bClients.length > 0)}
             value={data.outstandingReceivables}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             series={[]}
             filter={makeFilter('receivables', receivablesOptions)}
             emptyMessage={localizeText(

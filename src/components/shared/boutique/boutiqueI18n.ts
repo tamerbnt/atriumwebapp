@@ -480,8 +480,31 @@ const AR: BoutiqueStrings = {
   emptyReturnsTitle: 'لا توجد مبيعات للاسترجاع',
 };
 
-export function getBoutiqueStrings(language: SupportedLanguage): BoutiqueStrings {
-  if (language === 'ar') return AR;
-  if (language === 'en') return EN;
-  return FR;
+export function getBoutiqueStrings(
+  language: SupportedLanguage,
+  currency = 'DZD'
+): BoutiqueStrings {
+  const cur = currency || 'DZD';
+  const arCur = cur === 'DZD' ? 'د.ج' : cur;
+  if (language === 'ar') {
+    return {
+      ...AR,
+      receivedDzd: `المبلغ المستلم (${arCur})`,
+      chargeCta: (total) => `تحصيل ${total} ${arCur}`,
+    };
+  }
+  if (language === 'en') {
+    return {
+      ...EN,
+      receivedDzd: `Tendered (${cur})`,
+      chargeCta: (total) => `Charge ${total} ${cur}`,
+      openingFloatPlaceholder: `Float (${cur})`,
+    };
+  }
+  return {
+    ...FR,
+    receivedDzd: `Reçu (${cur})`,
+    chargeCta: (total) => `Encaisser ${total} ${cur}`,
+    openingFloatPlaceholder: `Fond (${cur})`,
+  };
 }
