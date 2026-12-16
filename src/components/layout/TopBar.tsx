@@ -70,6 +70,7 @@ import {
   Check,
 } from 'lucide-react';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
+import { PWAInstallButton } from '../common/PWAControls';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -294,6 +295,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     accountId,
     actingStaffSession,
     businessConfig,
+    regionalBranchAssignments,
   } = useAtriumSelector(
     (s) => ({
       activeScreen: s.activeScreen,
@@ -328,6 +330,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       accountId: s.account?.id || null,
       actingStaffSession: s.actingStaffSession || null,
       businessConfig: selectCurrentBusinessConfigFromState(s),
+      regionalBranchAssignments: s.regionalBranchAssignments || [],
     }),
     shallowEqualObjects
   );
@@ -336,7 +339,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const topBarPermState = useMemo(
     () => ({
       currentUser,
+      accountId,
       businessId: currentBusinessId,
+      branchId: currentBranchId,
+      regionalBranchAssignments,
       activePmRole,
       activeGarageRole,
       activeRealEstateRole,
@@ -357,7 +363,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
     }),
     [
       currentUser,
+      accountId,
       currentBusinessId,
+      currentBranchId,
+      regionalBranchAssignments,
       activePmRole,
       activeGarageRole,
       activeRealEstateRole,
@@ -1951,6 +1960,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
             onClose={() => setNotificationsOpen(false)}
           />
         </div>
+
+        <PWAInstallButton />
 
         {/* User Identity Menu using Atrium Menu with liquid blooming panel */}
         <div ref={userMenuRef} className="relative">

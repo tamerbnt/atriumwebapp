@@ -100,6 +100,7 @@ import {
   selectCurrentMembersFromState,
   selectCurrentAppointmentsFromState,
   selectCurrentStylistSchedulesFromState,
+  selectCurrentRentalRentersFromState,
   clearWebsiteNavigationHintAction,
   shallowEqualObjects,
   showToast,
@@ -107,6 +108,12 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { websiteService } from '../../../lib/supabase/services/websiteService';
+import { medicalService } from '../../../lib/supabase/services/medicalService';
+import { tasksService } from '../../../lib/supabase/services/tasksService';
+import {
+  getUnifiedSliceSnapshot,
+  setUnifiedSliceValue,
+} from '../../../lib/unifiedCategoryStore';
 import { storageService } from '../../../lib/supabase/services/storageService';
 import { supabase } from '../../../lib/supabase/client';
 import { processImageForSiteUpload } from '../../../utils/imageProcessor';
@@ -160,6 +167,9 @@ const WebsiteProjectTalentSignupPanel = React.lazy(() =>
 import type {
   BusinessCategory,
   BusinessSiteRecord,
+  MedicalAppointmentSlot,
+  MedicalPatient,
+  MedicalPractitioner,
   SiteCatalogItem,
   SiteSectionKind,
   SiteSubmissionRecord,
@@ -211,6 +221,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     appointments,
     stylistSchedules,
     rentableUnits,
+    rentalRenters,
     eduCourses,
     leads,
     eduAdmissions,
@@ -241,6 +252,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       appointments: selectCurrentAppointmentsFromState(s),
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
+      rentalRenters: selectCurrentRentalRentersFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
       leads: selectCurrentLeadsFromState(s),
       eduAdmissions: selectCurrentEduAdmissionsFromState(s),
@@ -267,6 +279,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     createAppointment,
     addMember,
     addLead,
+    createRentalRenter,
     addEduAdmissionLead,
     addPmTalent,
     updateBusinessIdentity,
@@ -889,8 +902,136 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           createdRef = sale.id;
           reservedRedemptionId = undefined; // committed inside processSale
         }
+      } else if (category === 'medical_clinic') {
+        const targetBranchId = mainBranch?.id || currentBusiness.id;
+        const tenantAccountId = currentBusiness.accountId || account?.id || '';
+        const rawPrefDate =
+          typeof subPayload.preferredDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(subPayload.preferredDate)
+            ? subPayload.preferredDate.slice(0, 10)
+            : typeof subPayload.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(subPayload.date)
+            ? subPayload.date.slice(0, 10)
+            : new Date().toISOString().slice(0, 10);
+        const rawTimeStr =
+          typeof subPayload.preferredTime === 'string' && /^\d{1,2}:\d{2}/.test(subPayload.preferredTime)
+            ? subPayload.preferredTime
+            : typeof subPayload.time === 'string' && /^\d{1,2}:\d{2}/.test(subPayload.time)
+            ? subPayload.time
+            : '10:00';
+        const [hh, mm] = rawTimeStr.slice(0, 5).split(':');
+        const preferredStartTime = `${String(Number(hh || 10)).padStart(2, '0')}:${String(Number(mm || 0)).padStart(2, '0')}`;
+
+        const subPhoneDigits = (sub.customerPhone || '').replace(/\D/g, '');
+        const subNameLower = (sub.customerName || '').trim().toLowerCase();
+        const currentPatients = getUnifiedSliceSnapshot<MedicalPatient[]>(
+          targetBranchId,
+          'patients',
+          [],
+          'atrium_medical_patients_v2'
+        );
+        const currentPractitioners = getUnifiedSliceSnapshot<MedicalPractitioner[]>(
+          targetBranchId,
+          'medical_practitioners',
+          [],
+          'atrium_medical_practitioners_v2'
+        );
+
+        let resolvedPatient = currentPatients.find((p) => {
+          const pDigits = (p.phone || '').replace(/\D/g, '');
+          if (subPhoneDigits.length >= 6 && pDigits && (pDigits === subPhoneDigits || pDigits.endsWith(subPhoneDigits.slice(-8)))) {
+            return true;
+          }
+          return Boolean(subNameLower && p.fullName.trim().toLowerCase() === subNameLower);
+        });
+
+        if (!resolvedPatient) {
+          const patientId =
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `pat_web_${Date.now()}`;
+          resolvedPatient = {
+            id: patientId,
+            accountId: tenantAccountId,
+            businessId: currentBusiness.id,
+            branchId: targetBranchId,
+            staffId: currentUser.id,
+            fullName: sub.customerName.trim() || L('Website Patient', 'Patient Site Web', 'مريض الموقع'),
+            phone: sub.customerPhone || '',
+            gender: 'Female',
+            dateOfBirth: '1990-01-01',
+            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+            createdAt: new Date().toISOString(),
+          };
+          const createdPat = resolvedPatient;
+          setUnifiedSliceValue<MedicalPatient[]>(
+            targetBranchId,
+            'patients',
+            (prev) => (prev.some((x) => x.id === createdPat.id) ? prev : [createdPat, ...prev]),
+            [],
+            'atrium_medical_patients_v2'
+          );
+          void medicalService.upsertPatient(createdPat);
+        }
+
+        const preferredDocId =
+          typeof subPayload.practitionerId === 'string'
+            ? subPayload.practitionerId
+            : typeof subPayload.staffId === 'string'
+            ? subPayload.staffId
+            : undefined;
+        const chosenDoc =
+          currentPractitioners.find((d) => d.id === preferredDocId) ||
+          currentPractitioners[0];
+
+        const medApptId =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `mapt_web_${Date.now()}`;
+        const medAppt: MedicalAppointmentSlot = {
+          id: medApptId,
+          doctorId: chosenDoc?.id || currentUser.id,
+          doctorName: chosenDoc?.fullName || currentUser.fullName,
+          patientId: resolvedPatient.id,
+          patientName: resolvedPatient.fullName,
+          patientPhone: resolvedPatient.phone || sub.customerPhone,
+          date: rawPrefDate,
+          startTime: preferredStartTime,
+          durationMinutes: 30,
+          reason:
+            sub.items[0]?.title ||
+            sub.notes ||
+            L('Website Consultation', 'Consultation Site Web', 'استشارة طبية (الموقع)'),
+          status: 'Booked',
+          urgency: 'Normal',
+          notes: `source=website · ${sub.referenceCode}`,
+        };
+
+        setUnifiedSliceValue<MedicalAppointmentSlot[]>(
+          targetBranchId,
+          'medical_appointments',
+          (prev) => [medAppt, ...prev],
+          [],
+          'atrium_medical_appointments_v2'
+        );
+        void medicalService.upsertAppointment(medAppt, {
+          accountId: tenantAccountId,
+          businessId: currentBusiness.id,
+          branchId: targetBranchId,
+          staffId: currentUser.id,
+        });
+
+        ensurePartyForEntity({
+          businessId: currentBusiness.id,
+          branchId: targetBranchId,
+          sourceVertical: 'medical_clinic',
+          entityType: 'patient',
+          entityId: resolvedPatient.id,
+          displayName: resolvedPatient.fullName,
+          phone: resolvedPatient.phone,
+          email: sub.customerEmail,
+        });
+        createdRef = medAppt.id;
       } else if (
-        (category === 'appointment_service' || category === 'medical_clinic') &&
+        category === 'appointment_service' &&
         (services[0] || sub.items.length > 0)
       ) {
         const matchedService =
@@ -1114,7 +1255,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           hrNotes: `Site Web · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
         });
         createdRef = newTalent.id;
-      } else {
+      } else if (category === 'membership_session') {
         const matchedPlan =
           plans.find((p) => sub.items.some((it) => it.sourceId === p.id)) || plans[0];
         const lead = addLead({
@@ -1129,6 +1270,93 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           notes: sub.notes || `${sub.kind} · Ref ${sub.referenceCode}`,
         });
         createdRef = lead.id;
+      } else if (category === 'rental_booking') {
+        const subPhoneDigits = (sub.customerPhone || '').replace(/\D/g, '');
+        const subNameLower = (sub.customerName || '').trim().toLowerCase();
+        const existingRenter = rentalRenters.find((r) => {
+          const rDigits = (r.phone || '').replace(/\D/g, '');
+          if (subPhoneDigits.length >= 6 && rDigits && (rDigits === subPhoneDigits || rDigits.endsWith(subPhoneDigits.slice(-8)))) {
+            return true;
+          }
+          return Boolean(subNameLower && r.fullName.trim().toLowerCase() === subNameLower);
+        });
+        const ensuredParty = ensurePartyForEntity({
+          businessId: currentBusiness.id,
+          branchId: mainBranch?.id,
+          sourceVertical: 'rental_booking',
+          entityType: 'renter',
+          entityId: existingRenter?.id || sub.id,
+          displayName: sub.customerName,
+          phone: sub.customerPhone,
+          email: sub.customerEmail,
+        });
+        const resolvedRenter =
+          existingRenter ||
+          createRentalRenter({
+            fullName: sub.customerName.trim() || L('Website Renter', 'Locataire Site Web', 'مستأجر الموقع'),
+            email: sub.customerEmail || '',
+            phone: sub.customerPhone || '',
+            crmPartyId: ensuredParty.party.id,
+            currency: businessConfig?.currency || 'DZD',
+            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+          });
+        tasksService.createTask({
+          accountId: currentBusiness.accountId || account?.id || '',
+          businessId: currentBusiness.id,
+          branchId: mainBranch?.id || currentBusiness.id,
+          category: 'rental_booking',
+          title: `${L('Website rental inquiry', 'Demande location Site Web', 'طلب تأجير من الموقع')}: ${resolvedRenter.fullName}`,
+          description: `${sub.referenceCode} · ${sub.items.map((i) => i.title).join(', ') || sub.notes || ''}`,
+          kind: 'follow_up',
+          priority: sub.kind === 'order' ? 'high' : 'normal',
+          linkType: 'rental_booking',
+          linkId: resolvedRenter.id,
+          linkLabel: sub.referenceCode,
+          dedupeKey: `web_sub_${sub.id}`,
+          createdByStaffId: currentUser.id,
+        });
+        createdRef = resolvedRenter.id;
+      } else {
+        const crmEntityTypeByCat: Partial<Record<BusinessCategory, 'pos_customer' | 'b2b_client' | 'pm_client' | 'freelance_client' | 'legal_client' | 're_client' | 'garage_client' | 'mfg_client' | 'contractor_client' | 'logistics_client' | 'agri_client'>> = {
+          pos_inventory: 'pos_customer',
+          trading_commercial: 'b2b_client',
+          project_milestone: 'pm_client',
+          freelance_solo: 'freelance_client',
+          legal_accounting: 'legal_client',
+          real_estate: 're_client',
+          auto_garage: 'garage_client',
+          manufacturing_production: 'mfg_client',
+          construction_contractor: 'contractor_client',
+          logistics_delivery: 'logistics_client',
+          agriculture_farming: 'agri_client',
+        };
+        const ensuredParty = ensurePartyForEntity({
+          businessId: currentBusiness.id,
+          branchId: mainBranch?.id,
+          sourceVertical: category,
+          entityType: crmEntityTypeByCat[category] || 'lead',
+          entityId: sub.id,
+          displayName: sub.customerName,
+          phone: sub.customerPhone,
+          email: sub.customerEmail,
+        });
+        partyIdForOrder = partyIdForOrder || ensuredParty.party.id;
+        const createdTask = tasksService.createTask({
+          accountId: currentBusiness.accountId || account?.id || '',
+          businessId: currentBusiness.id,
+          branchId: mainBranch?.id || currentBusiness.id,
+          category,
+          title: `${sub.customerName} — ${sub.referenceCode}`,
+          description: sub.notes || sub.items.map((i) => `${i.title} x${i.quantity}`).join(', ') || sub.kind,
+          kind: 'follow_up',
+          priority: sub.kind === 'order' ? 'high' : 'normal',
+          linkType: conv.linkType,
+          linkId: ensuredParty.party.id,
+          linkLabel: sub.referenceCode,
+          dedupeKey: `web_sub_${sub.id}`,
+          createdByStaffId: currentUser.id,
+        });
+        createdRef = createdTask.task.id;
       }
 
       if (reservedRedemptionId) {
@@ -1193,9 +1421,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       members,
       appointments,
       stylistSchedules,
+      rentalRenters,
+      eduCourses,
       businessConfig?.categorySettings?.slotIntervalMinutes,
       businessConfig?.categorySettings?.salonClosingTime,
-      eduCourses,
+      businessConfig?.currency,
       currentBusiness.accountId,
       currentBusiness.id,
       mainBranch?.id,
@@ -1211,6 +1441,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       createAppointment,
       addMember,
       addLead,
+      createRentalRenter,
       addEduAdmissionLead,
       addPmTalent,
       adjustStock,

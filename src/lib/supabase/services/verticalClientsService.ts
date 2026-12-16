@@ -1,6 +1,7 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { isEffectiveOnline } from '../syncStatusStore';
 import type {
   CrmLifecycleStage,
   CrmRfmTier,
@@ -415,7 +416,7 @@ export const verticalClientsService = {
         return query.order('created_at', { ascending: false }).range(from, to);
       });
       const mapped = rows.map((r) => mapDbRowToVerticalClient(table, r));
-      if (mapped.length > 0) {
+      if (mapped.length > 0 || isEffectiveOnline()) {
         setCachedVerticalClients(table, businessId, mapped);
         return mapped;
       }

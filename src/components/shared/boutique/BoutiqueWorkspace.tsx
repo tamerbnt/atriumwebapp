@@ -203,6 +203,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     staff,
     parkedOrders,
     pendingShopMemberId,
+    pendingRecalledPosOrder,
     posCashSessions,
     activePosSubRole,
     activeMembershipRole,
@@ -231,6 +232,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       staff: selectCurrentStaffFromState(s),
       parkedOrders: selectCurrentParkedOrdersFromState(s),
       pendingShopMemberId: s.pendingShopMemberId || null,
+      pendingRecalledPosOrder: s.pendingRecalledPosOrder || null,
       posCashSessions: selectCurrentPosCashSessionsFromState(s),
       activePosSubRole: s.activePosSubRole || 'cashier',
       activeMembershipRole: s.activeMembershipRole,
@@ -256,6 +258,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     refundSale,
     parkOrder,
     resumeParkedOrder,
+    clearPendingRecalledPosOrder,
     deleteParkedOrder,
     clearPendingShopMember,
     openPosCashSession,
@@ -551,6 +554,49 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       clearPendingShopMember();
     }
   }, [pendingShopMemberId, clearPendingShopMember]);
+
+  // Consume recalled parked order triggered from PosOrdersView -> Register
+  useEffect(() => {
+    if (!pendingRecalledPosOrder) return;
+    const rebuilt: BoutiqueTicketLine[] = (pendingRecalledPosOrder.items || []).map((it) => {
+      const liveItem: BoutiqueCatalogItem = itemsById.get(it.productId) || {
+        id: it.productId,
+        kind: 'product',
+        name: it.productName,
+        sku: it.barcode || 'HELD',
+        category: 'General',
+        priceDzd: it.unitPrice,
+        costDzd: it.costPrice || 0,
+        stockQuantity: 0,
+        reorderLevel: 0,
+        isActive: true,
+      };
+      return {
+        lineKey: buildPosLineKey({
+          productId: it.productId,
+          variantId: it.variantId,
+          modifiers: it.modifiers,
+          pluCode: it.pluCode,
+        }),
+        item: liveItem,
+        quantity: it.quantity,
+        lineDiscountPct: 0,
+        lineDiscountFixedDzd: it.discount || 0,
+        variantId: it.variantId,
+        variantLabel: it.variantLabel,
+        modifiers: it.modifiers,
+        modifiersUnitDeltaDzd: it.modifiersUnitDeltaDzd,
+        notes: it.notes,
+      };
+    });
+    if (rebuilt.length > 0) {
+      setTicketLines(rebuilt);
+      setSelectedCustomerId(pendingRecalledPosOrder.customerId || '');
+      setTicketNote(pendingRecalledPosOrder.notes || '');
+      setSelectedLineKey(rebuilt[0]?.lineKey || null);
+    }
+    clearPendingRecalledPosOrder();
+  }, [pendingRecalledPosOrder, itemsById, clearPendingRecalledPosOrder]);
 
   // Support imperative single or batch line injection (e.g., POS custom item / KDS table load)
   const lastInjectNonceRef = useRef<number>(0);
@@ -988,7 +1034,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
             category: 'General',
             priceDzd: it.unitPrice,
             costDzd: it.costPrice || 0,
-            stockQuantity: 99,
+            stockQuantity: 0,
             reorderLevel: 0,
             isActive: true,
           };
@@ -1098,7 +1144,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
           category: 'General',
           priceDzd: it.unitPrice,
           costDzd: it.costPrice || 0,
-          stockQuantity: 99,
+          stockQuantity: 0,
           reorderLevel: 0,
           isActive: true,
         };

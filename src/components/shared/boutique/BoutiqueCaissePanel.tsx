@@ -178,6 +178,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     members,
     parkedOrders,
     pendingShopMemberId,
+    pendingRecalledPosOrder,
     posCashSessions,
     crmParties,
     crmPartyLinks,
@@ -197,6 +198,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
       members: selectCurrentMembersFromState(s),
       parkedOrders: selectCurrentParkedOrdersFromState(s),
       pendingShopMemberId: s.pendingShopMemberId || null,
+      pendingRecalledPosOrder: s.pendingRecalledPosOrder || null,
       posCashSessions: selectCurrentPosCashSessionsFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
       crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
@@ -214,6 +216,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     refundSale,
     parkOrder,
     resumeParkedOrder,
+    clearPendingRecalledPosOrder,
     deleteParkedOrder,
     clearPendingShopMember,
     openPosCashSession,
@@ -355,6 +358,48 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
       clearPendingShopMember();
     }
   }, [pendingShopMemberId, clearPendingShopMember]);
+
+  useEffect(() => {
+    if (!pendingRecalledPosOrder) return;
+    const rebuilt: BoutiqueTicketLine[] = (pendingRecalledPosOrder.items || []).map((it) => {
+      const liveItem: BoutiqueCatalogItem = itemsById.get(it.productId) || {
+        id: it.productId,
+        kind: 'product',
+        name: it.productName,
+        sku: it.barcode || 'HELD',
+        category: 'General',
+        priceDzd: it.unitPrice,
+        costDzd: it.costPrice || 0,
+        stockQuantity: 0,
+        reorderLevel: 0,
+        isActive: true,
+      };
+      return {
+        lineKey: buildPosLineKey({
+          productId: it.productId,
+          variantId: it.variantId,
+          modifiers: it.modifiers,
+          pluCode: it.pluCode,
+        }),
+        item: liveItem,
+        quantity: it.quantity,
+        lineDiscountPct: 0,
+        lineDiscountFixedDzd: it.discount || 0,
+        variantId: it.variantId,
+        variantLabel: it.variantLabel,
+        modifiers: it.modifiers,
+        modifiersUnitDeltaDzd: it.modifiersUnitDeltaDzd,
+        notes: it.notes,
+      };
+    });
+    if (rebuilt.length > 0) {
+      setTicketLines(rebuilt);
+      setSelectedCustomerId(pendingRecalledPosOrder.customerId || '');
+      setTicketNote(pendingRecalledPosOrder.notes || '');
+      setSelectedLineKey(rebuilt[0]?.lineKey || null);
+    }
+    clearPendingRecalledPosOrder();
+  }, [pendingRecalledPosOrder, itemsById, clearPendingRecalledPosOrder]);
 
   const lastInjectNonceRef = useRef<number>(0);
   useEffect(() => {
@@ -792,7 +837,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
             category: 'General',
             priceDzd: it.unitPrice,
             costDzd: it.costPrice || 0,
-            stockQuantity: 99,
+            stockQuantity: 0,
             reorderLevel: 0,
             isActive: true,
           };
@@ -903,7 +948,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
           category: 'General',
           priceDzd: it.unitPrice,
           costDzd: it.costPrice || 0,
-          stockQuantity: 99,
+          stockQuantity: 0,
           reorderLevel: 0,
           isActive: true,
         };

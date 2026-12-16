@@ -1,3 +1,4 @@
+import { isPhase2_5RpcQuarantined, isRewardsModuleEnabled } from '../../../config/featureFlags';
 import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
@@ -771,6 +772,9 @@ export const rewardsService = {
   },
 
   async replay90dRpc(businessId: string, days = 90) {
+    if (!isRewardsModuleEnabled() || isPhase2_5RpcQuarantined('rpc_reward_replay_90d')) {
+      return null;
+    }
     const client = getSupabaseClient();
     if (!client || !isUuid(businessId)) return null;
     try {

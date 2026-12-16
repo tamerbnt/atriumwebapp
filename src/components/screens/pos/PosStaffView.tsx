@@ -4,9 +4,11 @@ import { useStaffFoundation } from '../../common/staff/useStaffFoundation';
 import { StandardStaffScreen } from '../../common/staff/StandardStaffScreen';
 import { StaffMember } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { ShoppingBag, CreditCard } from 'lucide-react';
 
 export const PosStaffView: React.FC = () => {
+  const businessCurrency = useBusinessCurrency();
   const foundation = useStaffFoundation({ category: 'pos_inventory' });
   const { isAr, isEn, language } = foundation;
 
@@ -108,7 +110,7 @@ export const PosStaffView: React.FC = () => {
       accessorKey: 'maxCashFloatLimit',
       cell: (member) => (
         <span className="t-small font-semibold text-[var(--ink)] tabular-nums">
-          {member.maxCashFloatLimit ? formatMoney(member.maxCashFloatLimit) : 'Standard'}
+          {member.maxCashFloatLimit ? formatMoney(member.maxCashFloatLimit, businessCurrency) : 'Standard'}
         </span>
       ),
     },

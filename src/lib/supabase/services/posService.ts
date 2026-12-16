@@ -261,7 +261,8 @@ export const posService = {
   async createSale(sale: Sale): Promise<boolean> {
     const res = await syncCoordinator.rpcOrQueue('pos_process_sale', {
       p_branch_id: toValidUuid(sale.branchId || sale.facilityId),
-      p_receipt_number: `POS-${Date.now().toString().slice(-6)}`,
+      p_receipt_number:
+        sale.receiptNumber || `POS-${(sale.id || '').slice(-8).toUpperCase() || Date.now().toString().slice(-6)}`,
       p_payment_method: sale.paymentMethod || 'Cash',
       p_items: (sale.items || []).map((it) => ({
         productId: it.productId ? toValidUuid(it.productId) : null,
@@ -386,6 +387,34 @@ export const posService = {
       return data.map(mapStockMovementFromDb);
     } catch {
       return [];
+    }
+  },
+
+  async fetchReceiptConfig(branchId: string): Promise<ReceiptConfig | null> {
+    const client = getSupabaseClient();
+    if (!client) return null;
+    try {
+      const { data, error } = await (client as any)
+        .from('pos_receipt_configs')
+        .select('id, header_title, footer_message, show_tax_breakdown, nif, version')
+        .eq('branch_id', toValidUuid(branchId))
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (error || !data) return null;
+      return {
+        headerTitle: data.header_title || 'ATRIUM POS',
+        subHeader: undefined,
+        address: undefined,
+        phone: undefined,
+        taxId: data.nif || undefined,
+        footerMessage: data.footer_message || 'Merci pour votre visite !',
+        showBarcode: true,
+        showCashier: true,
+        showTaxBreakdown: Boolean(data.show_tax_breakdown),
+        version: data.version != null ? Number(data.version) : undefined,
+      };
+    } catch {
+      return null;
     }
   },
 

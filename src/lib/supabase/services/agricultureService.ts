@@ -1,3 +1,4 @@
+import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { enqueueMutation } from '../offlineQueue';
 import { fetchAllPages } from '../pagination';
@@ -82,6 +83,9 @@ const toCentimes = (dzd: number | undefined): number =>
   Math.round((Number(dzd || 0)) * 100);
 
 async function invokeRpcOrQueue(fn: string, args: Record<string, any>): Promise<boolean> {
+  if (isPhase2_5RpcQuarantined(fn)) {
+    return false;
+  }
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured()) {
     try {

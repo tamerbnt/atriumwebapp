@@ -6,6 +6,7 @@ import {
   emitReconciledMutation,
   enqueueMutation,
   flushOfflineQueue,
+  formatPostgresDomainError,
   isNonRetryableError,
   isStaleVersionError,
   OfflineQueueCapacityError,
@@ -1012,7 +1013,7 @@ export const syncCoordinator = {
           success: false,
           queued: false,
           permanentError: true,
-          error: err?.message || 'Validation or permission error',
+          error: formatPostgresDomainError(err, 'Validation or permission error'),
         };
         recordSyncOutcome(table, recordId, permCatch);
         return permCatch;
@@ -1504,7 +1505,7 @@ export const syncCoordinator = {
             success: false,
             queued: false,
             permanentError: true,
-            error: error.message || 'RPC rejected by database rules',
+            error: formatPostgresDomainError(error, 'RPC rejected by database rules'),
           };
           recordSyncOutcome(conflictOptions?.table || fn, conflictOptions?.recordId, permRpc);
           return permRpc;

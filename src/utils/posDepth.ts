@@ -11,6 +11,7 @@ import type {
   Product,
   ProductRecipeIngredient,
   ProductVariant,
+  Sale,
   WmsNegativeStockPolicy,
   WmsStockLot,
 } from '../types/index';
@@ -331,6 +332,7 @@ export function computeSplitBillShares(params: {
   billSubtotalDzd: number;
   discountDzd?: number;
   taxDzd?: number;
+  taxIncluded?: boolean;
   deliveryFeeDzd?: number;
   tipDzd?: number;
   mode: 'equal' | 'by_items' | 'custom';
@@ -344,11 +346,12 @@ export function computeSplitBillShares(params: {
   isBalanced: boolean;
   differenceCentimes: number;
 } {
+  const effectiveTaxCentimes = params.taxIncluded ? 0 : dzdToCentimes(params.taxDzd || 0);
   const baseCentimes = Math.max(
     0,
     dzdToCentimes(params.billSubtotalDzd) -
       dzdToCentimes(params.discountDzd || 0) +
-      dzdToCentimes(params.taxDzd || 0) +
+      effectiveTaxCentimes +
       dzdToCentimes(params.deliveryFeeDzd || 0)
   );
   const tipCentimes = Math.max(0, dzdToCentimes(params.tipDzd || 0));
@@ -667,4 +670,23 @@ export function canPerformPosActionBySubRole(
   return ok
     ? { allowed: true, requiresPin: false }
     : { allowed: false, requiresPin: false, reason: 'KITCHEN_ROLE_RESTRICTED' };
+}
+
+export function computeCashRefundsCentimesForSales(
+  sales: ReadonlyArray<Pick<Sale, 'status' | 'paymentMethod' | 'payments' | 'totalAmount'>>
+): number {
+  let totalCentimes = 0;
+  for (const s of sales) {
+    if (s.status !== 'Refunded' && s.status !== 'Voided') continue;
+    if (s.paymentMethod === 'Cash') {
+      totalCentimes += Math.max(0, dzdToCentimes(Number(s.totalAmount || 0)));
+    } else if (s.paymentMethod === 'Split' && Array.isArray(s.payments)) {
+      for (const leg of s.payments) {
+        if (leg.method === 'Cash') {
+          totalCentimes += Math.max(0, dzdToCentimes(Number(leg.amount || 0)));
+        }
+      }
+    }
+  }
+  return totalCentimes;
 }

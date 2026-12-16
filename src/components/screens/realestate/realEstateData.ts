@@ -1203,6 +1203,7 @@ export const useRealEstateData = () => {
       're_dev_lots',
       're_student_beds',
       're_vacation_stays',
+      're_agent_commissions',
     ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
@@ -1264,6 +1265,14 @@ export const useRealEstateData = () => {
       queueRefresh('re_dev_lots', 'devLots', realEstateService.fetchDevLots);
       queueRefresh('re_student_beds', 'studentBeds', realEstateService.fetchStudentBeds);
       queueRefresh('re_vacation_stays', 'vacationStays', realEstateService.fetchVacationStays);
+      if (changedSet.has('re_agent_commissions') || (deletedIdsByTable['re_agent_commissions']?.length || 0) > 0) {
+        tasks.push(async () => {
+          const rows = await realEstateService.fetchAgentCommissions(activeBranchId);
+          if (!cancelled && Array.isArray(rows)) {
+            atriumActions.syncRealEstateAgentCommissionsFromRemote(rows, activeBranchId);
+          }
+        });
+      }
 
       if (tasks.length > 0) {
         void syncCoordinator.runSingleFlight(

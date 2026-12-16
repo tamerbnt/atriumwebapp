@@ -1,3 +1,4 @@
+import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
 import { getSupabaseClient } from '../client';
 
 export type LicenseEntitlementResource =
@@ -244,6 +245,7 @@ export const licenseService = {
     resource: LicenseEntitlementResource,
     currentCount = 0
   ): Promise<LicenseEntitlementResult | null> {
+    if (isPhase2_5RpcQuarantined('check_account_license_entitlement')) return null;
     const client = getSupabaseClient();
     if (!client) return null;
 

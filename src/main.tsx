@@ -12,6 +12,7 @@ import { initSquircleEngine } from './utils/squircle';
 import { ensureModalTriggerTracking } from './components/ui/kinetic/kineticModalTrigger';
 import { loadLocale } from './utils/i18n';
 import { getResolvedInitialLanguage } from './services/store';
+import { registerSW } from 'virtual:pwa-register';
 
 initUnifiedMotionFromStorage();
 initFluidScrollbar();
@@ -19,8 +20,9 @@ initHorizontalEdgeNav();
 initSquircleEngine();
 ensureModalTriggerTracking();
 
-// Case A Google Maps Quota & Billing Defense
+// Case A Google Maps Quota & Billing Defense & PWA Service Worker Registration
 if (typeof window !== 'undefined') {
+  registerSW({ immediate: true });
   (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
   };

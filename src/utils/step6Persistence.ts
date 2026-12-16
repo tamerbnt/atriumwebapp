@@ -412,7 +412,7 @@ export interface RefundLineValidation {
 }
 
 export function computeRefundableQuantities(
-  sale: Pick<Sale, 'id' | 'items'>,
+  sale: Pick<Sale, 'id' | 'items' | 'refundedItems'>,
   stockMovements: Pick<StockMovement, 'productId' | 'productName' | 'type' | 'quantity' | 'reason'>[]
 ): RefundLineValidation[] {
   const shortId = sale.id.slice(-6).toUpperCase();
@@ -422,11 +422,16 @@ export function computeRefundableQuantities(
       typeof m.reason === 'string' &&
       m.reason.includes(`Refund #${shortId}`)
   );
+  const explicitRefunded = Array.isArray(sale.refundedItems) ? sale.refundedItems : [];
 
   return (sale.items || []).map((item) => {
-    const refundedQty = matchingRefunds
+    const movementRefundedQty = matchingRefunds
       .filter((m) => (item.productId ? m.productId === item.productId : m.productName === item.productName))
       .reduce((sum, m) => sum + Math.max(0, Number(m.quantity || 0)), 0);
+    const explicitRefundedQty = explicitRefunded
+      .filter((r) => (item.productId ? r.productId === item.productId : r.productName === item.productName))
+      .reduce((sum, r) => sum + Math.max(0, Number(r.quantity || 0)), 0);
+    const refundedQty = Math.max(movementRefundedQty, explicitRefundedQty);
     const soldQty = Math.max(0, Number(item.quantity || 0));
     const remaining = Math.max(0, soldQty - refundedQty);
     return {
@@ -442,7 +447,7 @@ export function computeRefundableQuantities(
 }
 
 export function clampPartialRefundItems(
-  sale: Pick<Sale, 'id' | 'items'>,
+  sale: Pick<Sale, 'id' | 'items' | 'refundedItems'>,
   requestedItems: RefundLineRequest[] | undefined,
   stockMovements: Pick<StockMovement, 'productId' | 'productName' | 'type' | 'quantity' | 'reason'>[]
 ): {

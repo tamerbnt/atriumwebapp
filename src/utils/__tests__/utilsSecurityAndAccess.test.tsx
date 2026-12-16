@@ -503,6 +503,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     const pmDir = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Owner', roleRank: 8 }, activePmRole: 'direction' }));
     expect(pmDir).toEqual(new Set([
       'home', 'pm_dir_dashboard', 'pm_dir_projects', 'pm_dir_new_project',
+      'pm_dir_approvals', 'pm_dir_reports',
       'clients', 'history', 'staff', 'settings',
     ]));
 

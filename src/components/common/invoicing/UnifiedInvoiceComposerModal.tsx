@@ -357,18 +357,17 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         items: cleanItems,
         issueImmediately,
       });
-      if (promoDiscountHtDzd > 0 && promoEval.appliedPromotions.length > 0) {
-        const promoSourceByCategory: Record<string, PromotionSourceType> = {
-          pos_inventory: 'pos_sale',
-          membership_session: 'membership',
-          appointment_service: 'appointment',
-          rental_booking: 'rental_booking',
-          education_cohort: 'education_enrollment',
-          auto_garage: 'garage_order',
-          trading_commercial: 'trading_doc',
-        };
-        const resolvedSourceType: PromotionSourceType =
-          promoSourceByCategory[currentBusinessConfig?.category || ''] || 'trading_doc';
+      const promoSourceByCategory: Record<string, PromotionSourceType> = {
+        pos_inventory: 'pos_sale',
+        membership_session: 'membership',
+        appointment_service: 'appointment',
+        rental_booking: 'rental_booking',
+        education_cohort: 'education_enrollment',
+        auto_garage: 'garage_order',
+        trading_commercial: 'trading_doc',
+      };
+      const resolvedSourceType = promoSourceByCategory[currentBusinessConfig?.category || ''];
+      if (promoDiscountHtDzd > 0 && promoEval.appliedPromotions.length > 0 && resolvedSourceType) {
         recordPromotionRedemptions({
           appliedPromotions: promoEval.appliedPromotions.map((a) => ({
             promotionId: a.promotion.id,

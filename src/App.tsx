@@ -39,6 +39,7 @@ import { motion } from '@/atrium/motion/env';
 import { setMotionGovernorPaused } from '@/atrium/motion/loop';
 import { ScreenFocusProvider } from './components/ui/kinetic/ScreenFocusContext';
 import { AccessRestrictedView } from './components/common/AccessRestrictedView';
+import { OfflineIndicator } from './components/common/PWAControls';
 import {
   canAccessRoute,
   getEffectivePermissionContext,
@@ -1247,7 +1248,7 @@ export default function App() {
             : cat === 'real_estate'
             ? 'registrations'
             : cat === 'education_cohort'
-            ? 'analytics'
+            ? 'scheduler'
             : cat === 'agriculture_farming'
             ? 'finance'
             : cat === 'construction_contractor'
@@ -1289,7 +1290,7 @@ export default function App() {
             ? 'dashboard'
             : 'members';
       } else if (hitKind === 'product' || tokenType === 'product') {
-        routedScreen = cat === 'pos_inventory' ? 'register' : 'shop';
+        routedScreen = 'shop';
       }
 
       if (routedScreen && activeScreenRef.current !== routedScreen) {
@@ -1611,6 +1612,7 @@ export default function App() {
             />
           );
         case 'shop':
+        case 'register':
           return (
             <FreelanceInvoicesView
               initialTab={
@@ -2874,6 +2876,7 @@ export default function App() {
 
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />
+      <OfflineIndicator />
     </AppleOverscrollProvider>
   );
 }

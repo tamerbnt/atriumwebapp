@@ -18,6 +18,7 @@ import {
 } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
 import { canPerformPosActionBySubRole } from '../../../utils/posDepth';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTranslation } from '../../../utils/useTranslation';
 import { ScreenPod } from '../../ui/kinetic';
 import { Modal } from '../../ui/Modal';
@@ -52,6 +53,7 @@ interface PosTablesKdsPanelProps {
     success: boolean;
     error?: string;
   };
+  isViewOnly?: boolean;
 }
 
 export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
@@ -66,8 +68,10 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
   onLoadOrderIntoRegister,
   onOpenSettleOrder,
   onVoidKitchenOrder,
+  isViewOnly = false,
 }) => {
   const { language, isRtl, t } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -82,6 +86,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
   const [targetTableId, setTargetTableId] = useState('');
 
   const [voidTargetOrder, setVoidTargetOrder] = useState<PosKitchenOrder | null>(null);
+  const [isVoidReasonOpen, setIsVoidReasonOpen] = useState(false);
   const [voidReasonInput, setVoidReasonInput] = useState('Customer cancelled before prep');
   const [isVoidPinOpen, setIsVoidPinOpen] = useState(false);
 
@@ -101,9 +106,10 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
     [floorTables, transferOrder?.tableId]
   );
 
-  const canAdvanceKds = canPerformPosActionBySubRole(activeSubRole, 'advance_kds_status').allowed;
-  const canTransfer = canPerformPosActionBySubRole(activeSubRole, 'transfer_table').allowed;
-  const canSettle = canPerformPosActionBySubRole(activeSubRole, 'collect_payment').allowed;
+  const canAdvanceKds = !isViewOnly && canPerformPosActionBySubRole(activeSubRole, 'advance_kds_status').allowed;
+  const canTransfer = !isViewOnly && canPerformPosActionBySubRole(activeSubRole, 'transfer_table').allowed;
+  const canSettle = !isViewOnly && canPerformPosActionBySubRole(activeSubRole, 'collect_payment').allowed;
+  const canVoidOrder = !isViewOnly && activeSubRole !== 'kitchen';
 
   const handleSaveTable = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,15 +163,17 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
               {L('Floor Plan & Table Assignment', 'Plan de Salle & Tables', 'مخطط الصالة والطاولات')}
             </h2>
           </div>
-          <Button
-            type="button"
-            tone="accent"
-            size={36}
-            leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => setIsAddTableOpen(true)}
-          >
-            {L('Add Table', 'Nouvelle table', 'إضافة طاولة')}
-          </Button>
+          {!isViewOnly && (
+            <Button
+              type="button"
+              tone="accent"
+              size={36}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setIsAddTableOpen(true)}
+            >
+              {L('Add Table', 'Nouvelle table', 'إضافة طاولة')}
+            </Button>
+          )}
         </div>
 
         {floorTables.length === 0 ? (
@@ -179,8 +187,8 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                 'أضف طاولات الصالة لإدارة طلبات الجلوس وتحويلها للمطبخ.'
               )}
               totalCount={0}
-              primaryActionLabel={L('Add Table', 'Nouvelle table', 'إضافة طاولة')}
-              onPrimaryAction={() => setIsAddTableOpen(true)}
+              primaryActionLabel={!isViewOnly ? L('Add Table', 'Nouvelle table', 'إضافة طاولة') : undefined}
+              onPrimaryAction={!isViewOnly ? () => setIsAddTableOpen(true) : undefined}
               locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
             />
           </div>
@@ -199,7 +207,10 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
               <button
                 key={tbl.id}
                 type="button"
-                onClick={() => onSelectTableForRegister(tbl)}
+                disabled={isViewOnly}
+                onClick={() => {
+                  if (!isViewOnly) onSelectTableForRegister(tbl);
+                }}
                 data-sq="card"
                 data-sq-border="solid"
                 className={`p-3.5 text-start cursor-pointer transition-all space-y-2 ${
@@ -236,7 +247,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                       {linkedOrder.orderNumber} · v{linkedOrder.revision}
                     </span>
                     <span className="font-semibold text-[var(--ink)]">
-                      {formatMoney(linkedOrder.totalCentimes / 100)}
+                      {formatMoney(linkedOrder.totalCentimes / 100, businessCurrency)}
                     </span>
                   </div>
                 ) : (
@@ -379,7 +390,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                           )}
                         </div>
                         <span className="tabular-nums font-semibold text-[var(--ink)]/80 shrink-0">
-                          {formatMoney(it.lineTotalDzd)}
+                          {formatMoney(it.lineTotalDzd, businessCurrency)}
                         </span>
                       </div>
                     ))}
@@ -390,7 +401,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                   <div className="flex items-center justify-between t-small font-semibold tabular-nums">
                     <span className="text-[var(--muted)]">{L('Total', 'Total', 'المجموع')}</span>
                     <span className="text-[var(--brand-text)]">
-                      {formatMoney(order.totalCentimes / 100)}
+                      {formatMoney(order.totalCentimes / 100, businessCurrency)}
                     </span>
                   </div>
 
@@ -427,14 +438,16 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         {L('Served', 'Servi', 'تم التقديم')}
                       </Button>
                     )}
-                    <Button
-                      type="button"
-                      tone="soft"
-                      size={32}
-                      onClick={() => onLoadOrderIntoRegister(order)}
-                    >
-                      {L('Edit / Add', 'Compléter', 'تعديل / إضافة')}
-                    </Button>
+                    {!isViewOnly && activeSubRole !== 'kitchen' && (
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size={32}
+                        onClick={() => onLoadOrderIntoRegister(order)}
+                      >
+                        {L('Edit / Add', 'Compléter', 'تعديل / إضافة')}
+                      </Button>
+                    )}
                     {canTransfer && (
                       <Button
                         type="button"
@@ -467,21 +480,24 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                         {L('Settle / Split', 'Encaisser / Partager', 'دفع وتحصيل')}
                       </Button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVoidTargetOrder(order);
-                        setIsVoidPinOpen(true);
-                      }}
-                      title={L('Void Ticket (Manager PIN)', 'Annuler ticket (Code PIN)', 'إلغاء الطلب (PIN)')}
-                      aria-label={`Void ${order.orderNumber}`}
-                      data-sq="ctl-sm"
-                      data-sq-border="solid"
-                      className="h-9 px-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1 t-cap font-semibold cursor-pointer"
-                    >
-                      <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>{L('Void', 'Annuler', 'إلغاء')}</span>
-                    </button>
+                    {canVoidOrder && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoidTargetOrder(order);
+                          setVoidReasonInput(L('Customer cancelled before prep', 'Annulé par le client', 'إلغاء من الزبون'));
+                          setIsVoidReasonOpen(true);
+                        }}
+                        title={L('Void Ticket (Manager PIN)', 'Annuler ticket (Code PIN)', 'إلغاء الطلب (PIN)')}
+                        aria-label={`Void ${order.orderNumber}`}
+                        data-sq="ctl-sm"
+                        data-sq-border="solid"
+                        className="h-9 px-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1 t-cap font-semibold cursor-pointer"
+                      >
+                        <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>{L('Void', 'Annuler', 'إلغاء')}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -581,7 +597,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
             </div>
             {transferOrder && (
               <span className="t-small font-semibold text-[var(--brand-text)] shrink-0">
-                {formatMoney(transferOrder.totalCentimes / 100)}
+                {formatMoney(transferOrder.totalCentimes / 100, businessCurrency)}
               </span>
             )}
           </div>
@@ -612,6 +628,57 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         </form>
       </Modal>
 
+      {/* Void Reason Modal before PIN */}
+      <Modal
+        isOpen={isVoidReasonOpen}
+        onClose={() => {
+          setIsVoidReasonOpen(false);
+          setVoidTargetOrder(null);
+        }}
+        title={L('Void Kitchen Ticket', 'Annuler le ticket cuisine', 'إلغاء تذكرة المطبخ')}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!voidReasonInput.trim()) {
+              notifyModalValidationError();
+              return;
+            }
+            setIsVoidReasonOpen(false);
+            setIsVoidPinOpen(true);
+          }}
+          className="space-y-4"
+          dir={isRtl ? 'rtl' : 'ltr'}
+        >
+          <LabelInput
+            field="VoidReasonKds"
+            label={L('Void Reason', 'Motif d’annulation', 'سبب الإلغاء')}
+            value={voidReasonInput}
+            onChange={setVoidReasonInput}
+            required
+            width="100%"
+            height={40}
+            corner={12}
+          />
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              onClick={() => {
+                setIsVoidReasonOpen(false);
+                setVoidTargetOrder(null);
+              }}
+            >
+              {t('action_cancel')}
+            </Button>
+            <Button type="submit" tone="accent" size={40}>
+              {L('Continue to PIN', 'Continuer (PIN)', 'متابعة للتحقق')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Void Kitchen Order PIN Gate */}
       <PinVerificationModal
         isOpen={isVoidPinOpen}
@@ -625,7 +692,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
           if (!voidTargetOrder) return;
           const res = onVoidKitchenOrder({
             orderId: voidTargetOrder.id,
-            reason: voidReasonInput,
+            reason: voidReasonInput.trim() || 'Voided',
             pinVerified: true,
           });
           if (res.success) {

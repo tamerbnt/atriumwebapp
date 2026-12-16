@@ -15,6 +15,7 @@ import {
   resolveInitialDisclosureState,
 } from '../../../utils/modalDisclosure';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { ScreenPod } from '../../ui/kinetic';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
@@ -43,6 +44,8 @@ interface PosCarnetOpticalPanelProps {
       id?: string;
     }
   ) => { success: boolean; errors?: string[] };
+  isViewOnly?: boolean;
+  defaultCreditLimitDzd?: number;
 }
 
 export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
@@ -52,8 +55,11 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
   members,
   onRecordCarnetEntry,
   onUpsertOpticalRx,
+  isViewOnly = false,
+  defaultCreditLimitDzd = 50_000,
 }) => {
   const { language, isRtl, t } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -118,10 +124,34 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
 
   const handleCarnetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     const amt = parseFloat(carnetAmount);
     const chosenMember = members.find((m) => m.id === carnetCustomerId);
     const finalName = chosenMember?.fullName || carnetCustomerName.trim();
     if (!finalName || !Number.isFinite(amt) || amt <= 0) return;
+
+    if (carnetType === 'charge') {
+      const nameLower = finalName.toLowerCase();
+      const existing = carnetSummaries.find(
+        (c) =>
+          (chosenMember?.id && c.customerId === chosenMember.id) ||
+          c.customerName.trim().toLowerCase() === nameLower
+      );
+      const limitDzd = existing?.creditLimitDzd || defaultCreditLimitDzd;
+      const projected = (existing?.currentBalanceDzd || 0) + amt;
+      if (limitDzd > 0 && projected > limitDzd) {
+        showToast({
+          type: 'warning',
+          title: L('Credit limit exceeded', 'Plafond crédit dépassé', 'تم تجاوز سقف الائتمان'),
+          message: L(
+            `Projected balance (${formatMoney(projected, businessCurrency)}) exceeds limit (${formatMoney(limitDzd, businessCurrency)}).`,
+            `Le solde projeté (${formatMoney(projected, businessCurrency)}) dépasse le plafond (${formatMoney(limitDzd, businessCurrency)}).`,
+            `الرصيد المتوقع (${formatMoney(projected, businessCurrency)}) يتجاوز السقف المسموح (${formatMoney(limitDzd, businessCurrency)}).`
+          ),
+        });
+        return;
+      }
+    }
 
     onRecordCarnetEntry({
       customerId: chosenMember?.id,
@@ -129,6 +159,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
       customerPhone: carnetPhone.trim() || chosenMember?.phoneNumber,
       entryType: carnetType,
       amountDzd: amt,
+      creditLimitDzd: defaultCreditLimitDzd,
       paymentMethod: carnetMethod,
       notes: carnetNotes.trim() || undefined,
     });
@@ -208,15 +239,17 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 {L('Customer Credit Ledger (Carnet de dettes)', 'Carnet de Dettes Clients (Crédit Comptoir)', 'دفتر ديون الزبائن (الكريدت)')}
               </h2>
             </div>
-            <Button
-              type="button"
-              tone="accent"
-              size={36}
-              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => openCarnetModal({ type: 'repayment' })}
-            >
-              {L('Record Charge / Repayment', 'Enregistrer Crédit / Encaissement', 'تسجيل دين أو تسديد')}
-            </Button>
+            {!isViewOnly && (
+              <Button
+                type="button"
+                tone="accent"
+                size={36}
+                leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => openCarnetModal({ type: 'repayment' })}
+              >
+                {L('Record Charge / Repayment', 'Enregistrer Crédit / Encaissement', 'تسجيل دين أو تسديد')}
+              </Button>
+            )}
           </div>
 
           {carnetSummaries.length === 0 ? (
@@ -234,12 +267,12 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                   'أتمم عملية بيع بالدين أو سجل قيداً لمتابعة أرصدة الزبائن.'
                 )}
                 totalCount={0}
-                primaryActionLabel={L(
+                primaryActionLabel={!isViewOnly ? L(
                   'Record Charge / Repayment',
                   'Enregistrer Crédit / Encaissement',
                   'تسجيل دين أو تسديد'
-                )}
-                onPrimaryAction={() => openCarnetModal({ type: 'repayment' })}
+                ) : undefined}
+                onPrimaryAction={!isViewOnly ? () => openCarnetModal({ type: 'repayment' }) : undefined}
                 locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
               />
             </div>
@@ -270,14 +303,14 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                             : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                         }`}
                       >
-                        {formatMoney(c.currentBalanceDzd)}
+                        {formatMoney(c.currentBalanceDzd, businessCurrency)}
                       </span>
                     </div>
 
                     <div className="space-y-1">
                       <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
                         <span>{L('Credit Limit', 'Plafond', 'سقف الائتمان')}</span>
-                        <span>{formatMoney(c.creditLimitDzd)} ({limitRatio}%)</span>
+                        <span>{formatMoney(c.creditLimitDzd, businessCurrency)} ({limitRatio}%)</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                         <div
@@ -289,25 +322,27 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
 
                     <div className="flex items-center justify-between pt-1 border-t border-[var(--atr-divider)]">
                       <span className="t-cap text-emerald-600 dark:text-emerald-400 tabular-nums">
-                        {L('Repaid:', 'Réglé :', 'المدفوع:')} {formatMoney(c.totalRepaidCentimes / 100)}
+                        {L('Repaid:', 'Réglé :', 'المدفوع:')} {formatMoney(c.totalRepaidCentimes / 100, businessCurrency)}
                       </span>
-                      <Button
-                        type="button"
-                        tone="soft"
-                        size={32}
-                        leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
-                        onClick={() =>
-                          openCarnetModal({
-                            customerId: c.customerId || '',
-                            customerName: c.customerName,
-                            phone: c.customerPhone || '',
-                            type: 'repayment',
-                            amount: String(c.currentBalanceDzd || ''),
-                          })
-                        }
-                      >
-                        {L('Collect Payment', 'Encaisser', 'تحصيل دفعة')}
-                      </Button>
+                      {!isViewOnly && (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size={32}
+                          leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
+                          onClick={() =>
+                            openCarnetModal({
+                              customerId: c.customerId || '',
+                              customerName: c.customerName,
+                              phone: c.customerPhone || '',
+                              type: 'repayment',
+                              amount: String(c.currentBalanceDzd || ''),
+                            })
+                          }
+                        >
+                          {L('Collect Payment', 'Encaisser', 'تحصيل دفعة')}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
@@ -371,7 +406,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
             <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
               <LabelInput
                 field="CarnetAmount"
-                label={L('Amount (DA)', 'Montant (DA)', 'المبلغ (د.ج)')}
+                label={L(`Amount (${businessCurrency})`, `Montant (${businessCurrency})`, `المبلغ (${businessCurrency})`)}
                 type="number"
                 min="1"
                 value={carnetAmount}
@@ -466,15 +501,17 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
               {L('Optical Prescriptions & Lab Order Tracking', 'Ordonnances Optiques & Suivi Montage Atelier', 'وصفات البصريات ومتابعة ورشة العدسات')}
             </h2>
           </div>
-          <Button
-            type="button"
-            tone="accent"
-            size={36}
-            leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={openOpticalModal}
-          >
-            {L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
-          </Button>
+          {!isViewOnly && (
+            <Button
+              type="button"
+              tone="accent"
+              size={36}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={openOpticalModal}
+            >
+              {L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
+            </Button>
+          )}
         </div>
 
         {prescriptions.length === 0 ? (
@@ -492,8 +529,8 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 'سجل قياسات النظر OD/OS ونوع الإطار والعدسات لمتابعة الورشة.'
               )}
               totalCount={0}
-              primaryActionLabel={L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
-              onPrimaryAction={openOpticalModal}
+              primaryActionLabel={!isViewOnly ? L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة') : undefined}
+              onPrimaryAction={!isViewOnly ? openOpticalModal : undefined}
               locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
             />
           </div>
@@ -537,7 +574,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                   <span className="text-[var(--muted)] truncate">
                     {rx.frameModel ? `${rx.frameModel} · ` : ''}{rx.lensType || ''}
                   </span>
-                  {rx.labStatus !== 'delivered' && (
+                  {!isViewOnly && rx.labStatus !== 'delivered' && (
                     <Button
                       type="button"
                       tone="soft"

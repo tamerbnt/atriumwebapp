@@ -45,6 +45,7 @@ export const DOCUMENTED_RESERVED_TABLES: readonly ReservedTableEntry[] = [
   { table: 'legal_staff', category: 'isolated_vertical_staff', rationale: 'Isolated legal_accounting staff table; writes currently route via staffService on `staff`' },
   { table: 'logistics_staff', category: 'isolated_vertical_staff', rationale: 'Isolated logistics_delivery staff table; writes currently route via staffService on `staff`' },
   { table: 'btp_staff', category: 'isolated_vertical_staff', rationale: 'Isolated construction_contractor staff table; writes currently route via staffService on `staff`' },
+  { table: 'agri_staff', category: 'isolated_vertical_staff', rationale: 'Isolated agriculture_farming staff table; writes currently route via staffService on `staff`' },
 
   // Parent-embedded JSONB / relational child line tables
   { table: 'gym_sale_items', category: 'child_line_items', rationale: 'Embedded line items within `gym_sales` / `pos_sales` checkout RPCs' },

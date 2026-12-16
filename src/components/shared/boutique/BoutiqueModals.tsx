@@ -13,6 +13,8 @@ import type { BoutiqueReceiptSnapshot } from './boutiqueTypes';
 import type { BoutiqueStrings } from './boutiqueI18n';
 import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const BoutiqueModalFrame: React.FC<{
   isOpen: boolean;
@@ -196,6 +198,7 @@ export const RetourRefundModal: React.FC<{
   onRefundSale: (saleId: string, reason: string, itemsToRefund: RefundLineRequest[]) => void;
   strings: BoutiqueStrings;
 }> = ({ isOpen, onClose, onRefundSale, strings }) => {
+  const businessCurrency = useBusinessCurrency();
   const { sales } = useAtriumSelector(
     (s) => ({ sales: selectCurrentSalesFromState(s) }),
     shallowEqualObjects
@@ -288,7 +291,7 @@ export const RetourRefundModal: React.FC<{
                     #{s.id.slice(-6).toUpperCase()}
                   </span>
                   <span className="text-[12.5px] font-bold tabular-nums text-[var(--text-1)]">
-                    {s.totalAmount.toLocaleString('fr-FR')} DZD
+                    {formatMoney(s.totalAmount, businessCurrency)}
                   </span>
                 </div>
                 <div className="text-[12px] text-[var(--text-2)] truncate mt-0.5">
@@ -316,7 +319,7 @@ export const RetourRefundModal: React.FC<{
                         {it.productName}
                       </strong>
                       <small className="text-[12px] text-[var(--text-2)] tabular-nums">
-                        {it.unitPrice.toLocaleString('fr-FR')} DZD × {it.quantity}
+                        {formatMoney(it.unitPrice, businessCurrency)} × {it.quantity}
                       </small>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -350,7 +353,7 @@ export const RetourRefundModal: React.FC<{
 
             <div className="sticky bottom-0 bg-[var(--card)] flex items-center justify-between gap-3 pt-3 border-t border-[var(--atr-divider)]">
               <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
-                {estimatedRefundDzd.toLocaleString('fr-FR')} DZD
+                {formatMoney(estimatedRefundDzd, businessCurrency)}
               </div>
               <div className="flex justify-end gap-2">
                 <AtriumButton variant="secondary" size="sm" onClick={onClose}>
@@ -382,6 +385,7 @@ export const ThermalReceiptModal: React.FC<{
   onClose: () => void;
   strings: BoutiqueStrings;
 }> = ({ isOpen, receipt, branchName, businessName, onClose, strings }) => {
+  const businessCurrency = useBusinessCurrency();
   if (!receipt) return null;
   return (
     <BoutiqueModalFrame
@@ -420,31 +424,31 @@ export const ThermalReceiptModal: React.FC<{
           <div className="flex flex-col gap-0.5">
             <div className="flex justify-between">
               <span>{strings.subtotal}</span>
-              <span className="tabular-nums">{receipt.subtotal.toLocaleString('fr-FR')} DZD</span>
+              <span className="tabular-nums">{formatMoney(receipt.subtotal, businessCurrency)}</span>
             </div>
             {receipt.discountAmount > 0 && (
               <div className="flex justify-between">
                 <span>{strings.discounts}</span>
                 <span className="tabular-nums">
-                  −{receipt.discountAmount.toLocaleString('fr-FR')} DZD
+                  −{formatMoney(receipt.discountAmount, businessCurrency)}
                 </span>
               </div>
             )}
             <div className="flex justify-between font-bold text-[14px] pt-1 border-t border-neutral-300 mt-1">
               <span>{strings.totalToPay}</span>
               <span className="tabular-nums">
-                {receipt.totalAmount.toLocaleString('fr-FR')} DZD
+                {formatMoney(receipt.totalAmount, businessCurrency)}
               </span>
             </div>
             {receipt.amountTendered != null && receipt.amountTendered > 0 && (
               <>
                 <div className="flex justify-between text-neutral-600">
                   <span>{strings.receivedDzd}</span>
-                  <span>{receipt.amountTendered.toLocaleString('fr-FR')} DZD</span>
+                  <span>{formatMoney(receipt.amountTendered, businessCurrency)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
                   <span>{strings.changeDue}</span>
-                  <span>{(receipt.changeGiven || 0).toLocaleString('fr-FR')} DZD</span>
+                  <span>{formatMoney(receipt.changeGiven || 0, businessCurrency)}</span>
                 </div>
               </>
             )}

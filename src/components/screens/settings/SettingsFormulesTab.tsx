@@ -385,10 +385,13 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   const filteredServices = useMemo(
     () =>
       servicesCatalog.filter((s) => {
+        const isActive = s.isActive !== false;
+        if (displayStatusFilter === 'active' && !isActive) return false;
+        if (displayStatusFilter === 'archived' && isActive) return false;
         if (!q) return true;
         return s.name.toLowerCase().includes(q) || (s.category || '').toLowerCase().includes(q);
       }),
-    [servicesCatalog, q]
+    [servicesCatalog, displayStatusFilter, q]
   );
 
   const filteredFormules = useMemo(
@@ -573,20 +576,18 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               />
             </div>
 
-            {descriptor.mode !== 'salon_services' && (
-              <LiveSegmentedControl
-                size="md"
-                value={statusFilter}
-                onValueChange={(val) => setStatusFilter(val as 'all' | 'active' | 'archived')}
-                onTransitionSettle={statusTransition.notifySettled}
-                aria-label={L('Status filter', 'Filtre statut', 'تصفية الحالة')}
-                options={[
-                  { value: 'all', label: L('All', 'Toutes', 'الكل') },
-                  { value: 'active', label: L('Active', 'Actives', 'النشطة') },
-                  { value: 'archived', label: L('Archived', 'Archivées', 'المؤرشفة') },
-                ]}
-              />
-            )}
+            <LiveSegmentedControl
+              size="md"
+              value={statusFilter}
+              onValueChange={(val) => setStatusFilter(val as 'all' | 'active' | 'archived')}
+              onTransitionSettle={statusTransition.notifySettled}
+              aria-label={L('Status filter', 'Filtre statut', 'تصفية الحالة')}
+              options={[
+                { value: 'all', label: L('All', 'Toutes', 'الكل') },
+                { value: 'active', label: L('Active', 'Actives', 'النشطة') },
+                { value: 'archived', label: L('Archived', 'Archivées', 'المؤرشفة') },
+              ]}
+            />
           </div>
 
           {/* Items List */}
@@ -713,15 +714,20 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                     totalCount={servicesCatalog.length}
                     searchQuery={searchQuery}
                     onClearSearch={() => setSearchQuery('')}
-                    hasActiveFilters={false}
-                    onResetFilters={() => setSearchQuery('')}
+                    hasActiveFilters={displayStatusFilter !== 'all'}
+                    onResetFilters={() => {
+                      setSearchQuery('');
+                      setStatusFilter('all');
+                    }}
                     primaryActionLabel={canEdit ? L('New Formule', 'Nouvelle Formule', 'صيغة جديدة') : undefined}
                     onPrimaryAction={canEdit ? openCreateModal : undefined}
                     locale={isAr ? 'ar' : isFr ? 'fr' : 'en'}
                   />
                 </div>
               ) : (
-                filteredServices.map((srv) => (
+                filteredServices.map((srv) => {
+                  const isSrvActive = srv.isActive !== false;
+                  return (
                   <div key={srv.id} className="sq-elev-card">
                     <div
                       data-sq="card"
@@ -731,6 +737,13 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                         <div className="flex items-center gap-[var(--s2,8px)]">
                           <span className="t-card font-semibold text-[var(--ink)]">{srv.name}</span>
                           <span className="t-cap text-[var(--muted)]">{srv.category}</span>
+                          <span
+                            className={`t-small font-semibold tabular-nums ${
+                              isSrvActive ? 'text-[var(--ok-fg)]' : 'text-[var(--muted)]'
+                            }`}
+                          >
+                            {isSrvActive ? L('Active', 'Active', 'نشطة') : L('Archived', 'Archivée', 'مؤرشفة')}
+                          </span>
                         </div>
                         <p className="t-cap text-[var(--muted)] tabular-nums">
                           {srv.durationMinutes} min · {L('Commission', 'Commission', 'العمولة')}: {srv.commissionRate ?? defaultSalonCommission}%
@@ -752,6 +765,14 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                             </button>
                             <button
                               type="button"
+                              onClick={() => updateServiceItem(srv.id, { isActive: !isSrvActive })}
+                              title={isSrvActive ? L('Archive', 'Archiver', 'أرشفة') : L('Restore', 'Réactiver', 'استعادة')}
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+                            >
+                              {isSrvActive ? <Archive size={16} strokeWidth={2} aria-hidden="true" /> : <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => deleteServiceItem(srv.id)}
                               title={L('Delete', 'Supprimer', 'حذف')}
                               className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
@@ -763,7 +784,8 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                       </div>
                     </div>
                   </div>
-                ))
+                  );
+                })
               ))}
 
             {descriptor.mode !== 'gym_plans' &&

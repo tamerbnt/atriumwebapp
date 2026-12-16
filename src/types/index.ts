@@ -520,6 +520,7 @@ export interface PaymentDetail {
 
 export interface Sale {
   id: string;
+  receiptNumber?: string;
   accountId?: string;
   businessId?: string;
   branchId?: string;

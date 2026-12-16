@@ -60,12 +60,6 @@ export const PHASE2_5_TABLES: ReadonlySet<string> = new Set([
   // Phase 3 vertical depth tables (202611280001 - 202611280016)
   'gym_member_freeze_logs',
   'gym_trainer_commissions',
-  'salon_consent_forms',
-  'salon_gift_cards',
-  'salon_hammam_sessions',
-  'salon_loyalty_ledger',
-  'salon_prepaid_packages',
-  'salon_stylist_schedules',
   'pos_customer_credit_entries',
   'pos_floor_tables',
   'pos_kitchen_orders',
@@ -184,8 +178,6 @@ export const PHASE2_5_RPCS: ReadonlySet<string> = new Set([
   'purge_expired_platform_attachment',
   'record_bi_report_snapshot',
   'cancel_and_promote_gym_class_enrollment',
-  'cancel_salon_appointment_with_deposit',
-  'redeem_salon_package_or_gift_card',
   'pos_record_carnet_entry',
   'pos_send_kitchen_order',
   'pos_transfer_table_order',
@@ -210,7 +202,6 @@ export const PHASE2_5_RPCS: ReadonlySet<string> = new Set([
   'medical_settle_chifa_bordereau',
   'medical_issue_practitioner_payout',
   'medical_close_daily_cash',
-  'garage_assign_bay',
   'garage_receive_purchase_order',
   'garage_reopen_invoiced_order',
   're_record_partial_rent_payment',
@@ -342,7 +333,7 @@ export function isPhase2_5TableQuarantined(tableName: string | undefined | null)
 export function isPhase2_5RpcQuarantined(rpcName: string | undefined | null): boolean {
   if (!rpcName) return false;
   if (isPhase2_5Enabled()) return false;
-  return PHASE2_5_RPCS.has(rpcName);
+  return PHASE2_5_RPCS.has(rpcName) || REWARDS_RPCS.has(rpcName);
 }
 
 export const phase2_5Flags = {

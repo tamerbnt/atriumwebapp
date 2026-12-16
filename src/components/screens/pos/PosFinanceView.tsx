@@ -42,6 +42,7 @@ import {
 } from '../../../utils/step6Persistence';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { formatMoney } from '../../../utils/rules';
+import { computeCashRefundsCentimesForSales } from '../../../utils/posDepth';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
@@ -240,7 +241,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
   const branchSales = useMemo(
     () =>
       sales.filter(
-        (s) => s.facilityId === currentBranch.id || s.id.startsWith('sale_pos_')
+        (s) => (s.facilityId || s.branchId) === currentBranch.id
       ),
     [sales, currentBranch.id]
   );
@@ -269,7 +270,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
       openingFloatCentimes,
       cashSalesCentimes: paymentCentimes.cashSalesCentimes,
       cashMovements: activeSessionMovements,
-      cashRefundsCentimes: 0,
+      cashRefundsCentimes: computeCashRefundsCentimesForSales(todaySales),
     });
 
     const hasCounted = actualCashInput.trim() !== '';

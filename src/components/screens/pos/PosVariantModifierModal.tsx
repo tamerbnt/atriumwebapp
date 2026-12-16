@@ -12,11 +12,13 @@ import { LabelInput } from '../../ui/LabelInput';
 import { Button } from '@/atrium/core';
 import { getEffectiveProductOrVariantStock } from '../../../utils/posDepth';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface PosVariantModifierModalProps {
   isOpen: boolean;
   onClose: () => void;
   product: Product | null;
+  allowNegativeStock?: boolean;
   onConfirm: (selection: {
     product: Product;
     variant?: ProductVariant;
@@ -33,12 +35,14 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
   isOpen,
   onClose,
   product,
+  allowNegativeStock = false,
   onConfirm,
 }) => {
   const { language, isRtl, t } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+  const businessCurrency = useBusinessCurrency();
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [selectedModifiers, setSelectedModifiers] = useState<Record<string, string[]>>({});
@@ -121,6 +125,16 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
   const availableStock = product
     ? getEffectiveProductOrVariantStock(product, activeVariant?.id)
     : 0;
+  const hasRecipeOnly = Boolean(
+    product &&
+      Array.isArray(product.recipeBom) &&
+      product.recipeBom.length > 0 &&
+      product.stockQuantity <= 0 &&
+      !activeVariant?.id
+  );
+  const exceedsStock = Boolean(
+    !allowNegativeStock && !hasRecipeOnly && product && (availableStock <= 0 || effectiveQty > availableStock)
+  );
 
   if (!product) return null;
 
@@ -139,7 +153,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (effectiveQty <= 0) return;
+    if (effectiveQty <= 0 || exceedsStock) return;
     onConfirm({
       product,
       variant: activeVariant,
@@ -177,10 +191,11 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                   <button
                     key={v.id}
                     type="button"
+                    disabled={!allowNegativeStock && isOut}
                     onClick={() => setSelectedVariantId(v.id)}
                     data-sq="ctl"
                     data-sq-border="solid"
-                    className={`p-2.5 text-start cursor-pointer transition-colors ${
+                    className={`p-2.5 text-start cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       selected
                         ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
                         : isOut
@@ -190,7 +205,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                   >
                     <div className="t-small font-semibold truncate">{v.label}</div>
                     <div className="flex items-center justify-between t-cap tabular-nums mt-0.5 opacity-90">
-                      <span>{formatMoney(vPrice)}</span>
+                      <span>{formatMoney(vPrice, businessCurrency)}</span>
                       <span>
                         {isOut ? L('Out', 'Rupt.', 'نفذ') : `${v.stockQuantity}`}
                       </span>
@@ -239,7 +254,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                           <span>{opt.name}</span>
                           {opt.priceDeltaDzd > 0 && (
                             <span className="t-cap tabular-nums opacity-80">
-                              +{formatMoney(opt.priceDeltaDzd)}
+                              +{formatMoney(opt.priceDeltaDzd, businessCurrency)}
                             </span>
                           )}
                         </button>
@@ -332,7 +347,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
               {L('Unit Snapshot', 'Prix unitaire figé', 'سعر الوحدة')}
             </div>
             <div className="t-small font-semibold text-[var(--ink)]">
-              {formatMoney(unitPriceDzd)} × {effectiveQty} {product.isWeighted ? 'kg' : product.unit || 'pcs'}
+              {formatMoney(unitPriceDzd, businessCurrency)} × {effectiveQty} {product.isWeighted ? 'kg' : product.unit || 'pcs'}
             </div>
           </div>
           <div className="text-end">
@@ -340,16 +355,28 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
               {L('Line Total', 'Total ligne', 'إجمالي السطر')}
             </div>
             <div className="t-pod font-semibold text-[var(--brand-text)]">
-              {formatMoney(Math.round(unitPriceDzd * effectiveQty))}
+              {formatMoney(Math.round(unitPriceDzd * effectiveQty), businessCurrency)}
             </div>
           </div>
         </div>
+
+        {exceedsStock && (
+          <div className="t-cap font-semibold text-rose-600 dark:text-rose-400">
+            {availableStock <= 0
+              ? L('Selected option is out of stock.', 'Variante en rupture de stock.', 'هذا الصنف غير متوفر في المخزون.')
+              : L(
+                  `Requested quantity exceeds available stock (${availableStock}).`,
+                  `La quantité demandée dépasse le stock disponible (${availableStock}).`,
+                  `الكمية المطلوبة تتجاوز المخزون المتاح (${availableStock}).`
+                )}
+          </div>
+        )}
 
         <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-3">
           <Button type="button" tone="soft" size={40} onClick={onClose}>
             {t('action_cancel')}
           </Button>
-          <Button type="submit" tone="accent" size={40}>
+          <Button type="submit" tone="accent" size={40} disabled={exceedsStock || effectiveQty <= 0}>
             {L('Add to Order', 'Ajouter à la commande', 'إضافة للطلب')}
           </Button>
         </div>

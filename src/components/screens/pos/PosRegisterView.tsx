@@ -30,6 +30,7 @@ import {
   selectCurrentRewardsPolicyFromState,
   selectCurrentSalesFromState,
   selectCurrentStaffFromState,
+  selectCurrentWmsNegativeStockPolicyFromState,
   shallowEqualObjects,
   showToast,
   useAtriumActions,
@@ -50,7 +51,11 @@ import {
   useResolvedPrintTemplate,
   useTaxRegimeContext,
 } from '../../../hooks/useOrganizationGovernance';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import {
+  useBusinessCurrency,
+  useIsReadOnlyAuditor,
+} from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import {
   buildPosLineKey,
@@ -140,6 +145,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     posKitchenOrders,
     activePosSubRole,
     activePosRole,
+    wmsNegativeStockPolicy,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -161,6 +167,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       posKitchenOrders: selectCurrentPosKitchenOrdersFromState(s),
       activePosSubRole: (s.activePosSubRole || 'cashier') as PosSubRole,
       activePosRole: s.activePosRole || 'owner',
+      wmsNegativeStockPolicy: selectCurrentWmsNegativeStockPolicyFromState(s),
     }),
     shallowEqualObjects
   );
@@ -196,7 +203,13 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
   );
 
   const canViewCashDrawerTab = useMemo(() => {
-    if (activePosRole === 'waiter' || activePosRole === 'kitchen' || activePosRole === 'stock_manager') {
+    if (
+      activePosRole === 'waiter' ||
+      activePosRole === 'kitchen' ||
+      activePosRole === 'stock_manager' ||
+      activePosSubRole === 'waiter' ||
+      activePosSubRole === 'kitchen'
+    ) {
       return false;
     }
     return canAccessRoute(
@@ -210,10 +223,32 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       },
       'finance'
     );
-  }, [activePosRole, currentUser, account?.id, currentBranch?.id, currentBusinessConfig]);
+  }, [activePosRole, activePosSubRole, currentUser, account?.id, currentBranch?.id, currentBusinessConfig]);
 
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'pos_inventory',
+        activePosRole,
+        currentBusinessConfig
+      ),
+    [activePosRole, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      (currentBusinessConfig?.enabledModules && currentBusinessConfig.enabledModules.length > 0)
+  );
+  const isTablesKdsEnabledByConfig =
+    (capabilities.isModuleEnabled('table_floor_plan') ||
+      capabilities.isModuleEnabled('kitchen_display') ||
+      !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('table_floor_plan');
+  const effectiveAllowNegativeStock =
+    wmsNegativeStockPolicy === 'allow' ||
+    Boolean(currentBusinessConfig?.categorySettings?.allowNegativeStock);
   const posTicketTemplate = useResolvedPrintTemplate('pos_ticket', 'receipt');
   const configuredDefaultTva = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
   const openingCashFloatDzd = Math.max(
@@ -377,13 +412,14 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
 
   const handleQuickOpenCashDrawer = useCallback(
     (explicitFloatDzd?: number) => {
+      if (isReadOnlyAuditor) return;
       const floatVal = typeof explicitFloatDzd === 'number' ? explicitFloatDzd : openingCashFloatDzd;
       openPosCashSession({
         openingFloatCentimes: dzdToCentimes(Math.max(0, floatVal)),
         notes: 'Opened from POS Register',
       });
     },
-    [openPosCashSession, openingCashFloatDzd]
+    [isReadOnlyAuditor, openPosCashSession, openingCashFloatDzd]
   );
 
   // Intercept items with variants/modifiers/weighted scale to open PosVariantModifierModal
@@ -844,10 +880,10 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       [
         payload.notes?.trim(),
         splitContext.promoTtcDiscountDzd && splitContext.promoTtcDiscountDzd > 0
-          ? `Promotions: -${splitContext.promoTtcDiscountDzd} DA`
+          ? `Promotions: -${splitContext.promoTtcDiscountDzd} ${businessCurrency}`
           : '',
         rewardDiscDzd > 0
-          ? `Rewards/Avoir: -${rewardDiscDzd} DA${preRedemption?.voucherCode ? ` (${preRedemption.voucherCode})` : ''}`
+          ? `Rewards/Avoir: -${rewardDiscDzd} ${businessCurrency}${preRedemption?.voucherCode ? ` (${preRedemption.voucherCode})` : ''}`
           : '',
       ]
         .filter(Boolean)
@@ -942,7 +978,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
   // Vertical Tabs: Tables & KDS + Paramètres Ticket (role-gated)
   const verticalTabs: BoutiqueVerticalTabSpec[] = useMemo(() => {
     const tabs: BoutiqueVerticalTabSpec[] = [];
-    if (perms.canViewTablesKds) {
+    if (perms.canViewTablesKds && isTablesKdsEnabledByConfig) {
       const activeKdsCount = posKitchenOrders.filter(
         (o) => o.kdsStatus !== 'settled' && o.kdsStatus !== 'voided'
       ).length;
@@ -957,6 +993,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
             kitchenOrders={posKitchenOrders}
             activeSubRole={activePosSubRole}
             selectedTableId={selectedTableId}
+            isViewOnly={isReadOnlyAuditor}
             onSelectTableForRegister={handleSelectTableForRegister}
             onUpsertFloorTable={upsertPosFloorTable}
             onUpdateKdsStatus={updatePosKitchenOrderStatus}
@@ -1228,6 +1265,8 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     return tabs;
   }, [
     perms.canViewTablesKds,
+    isTablesKdsEnabledByConfig,
+    isReadOnlyAuditor,
     perms.canEditReceiptSettings,
     canViewCashDrawerTab,
     posFloorTables,
@@ -1266,7 +1305,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
 
   const headerSecondaryActions = (
     <div className="flex items-center gap-2 flex-wrap">
-      {perms.canViewTablesKds && (
+      {perms.canViewTablesKds && isTablesKdsEnabledByConfig && !isReadOnlyAuditor && (
         <LiveSegmentedControl
           size="sm"
           value={activePosSubRole}
@@ -1288,14 +1327,16 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       )}
 
       {!openCashSession ? (
-        <AtriumButton
-          variant="secondary"
-          size="sm"
-          onClick={() => handleQuickOpenCashDrawer(openingCashFloatDzd)}
-          icon={<LockOpen size={16} strokeWidth={2} aria-hidden="true" />}
-        >
-          {L('Open Drawer', 'Ouvrir Caisse', 'فتح الدرج')}
-        </AtriumButton>
+        !isReadOnlyAuditor && (
+          <AtriumButton
+            variant="secondary"
+            size="sm"
+            onClick={() => handleQuickOpenCashDrawer(openingCashFloatDzd)}
+            icon={<LockOpen size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {L('Open Drawer', 'Ouvrir Caisse', 'فتح الدرج')}
+          </AtriumButton>
+        )
       ) : (
         <span
           data-sq="ctl-sm"
@@ -1335,7 +1376,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
   const extraRegisterHeaderSlot = (
     <div className="space-y-2">
       <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
-      {perms.canViewTablesKds && (
+      {perms.canViewTablesKds && isTablesKdsEnabledByConfig && (
         <div className="flex items-center justify-between gap-2 flex-wrap px-0.5">
           <div className="flex items-center gap-2 flex-wrap">
             <LiveSegmentedControl
@@ -1375,7 +1416,10 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     </div>
   );
 
-  const canSendKitchen = canPerformPosActionBySubRole(activePosSubRole, 'send_to_kitchen').allowed;
+  const canSendKitchen =
+    !isReadOnlyAuditor &&
+    isTablesKdsEnabledByConfig &&
+    canPerformPosActionBySubRole(activePosSubRole, 'send_to_kitchen').allowed;
 
   const activeSplitResolved = resolveCustomerPartyAndWallet(
     splitContext?.customerId || settlingKitchenOrder?.customerId || ''
@@ -1396,7 +1440,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         verticalTabs={verticalTabs}
         extraRegisterHeaderSlot={extraRegisterHeaderSlot}
         onOpenCustomItem={
-          perms.canUseCaisse ? () => setIsCustomItemModalOpen(true) : undefined
+          !isReadOnlyAuditor && perms.canUseCaisse ? () => setIsCustomItemModalOpen(true) : undefined
         }
         customItemLabel={t('shop_custom_btn_add')}
         supportExtendedMethods={true}
@@ -1483,6 +1527,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
           pendingVariantCommitRef.current = null;
         }}
         product={variantPickerProduct}
+        allowNegativeStock={effectiveAllowNegativeStock}
         onConfirm={(sel) => {
           const lineKey = buildPosLineKey({
             productId: sel.product.id,
@@ -1525,6 +1570,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
             : splitContext?.discountAmount || 0
         }
         taxDzd={settlingKitchenOrder ? 0 : splitContext?.taxAmount || 0}
+        taxIncluded={!settlingKitchenOrder}
         orderChannel={
           settlingKitchenOrder ? settlingKitchenOrder.orderChannel : orderChannel
         }

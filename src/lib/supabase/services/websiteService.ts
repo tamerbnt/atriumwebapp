@@ -1131,13 +1131,9 @@ export const websiteService = {
       };
     }
 
-    if (
-      params.category === 'appointment_service' ||
-      params.category === 'medical_clinic'
-    ) {
+    if (params.category === 'appointment_service') {
       return {
-        linkType:
-          params.category === 'medical_clinic' ? 'patient_appointment' : 'appointment',
+        linkType: 'appointment',
         erpRecordId,
         appointmentRecord: {
           id: erpRecordId,
@@ -1146,6 +1142,14 @@ export const websiteService = {
           source: 'website',
           siteSubmissionId: sub.id,
         } as Partial<Appointment>,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'medical_clinic') {
+      return {
+        linkType: 'patient_appointment',
+        erpRecordId,
         leadPayload: baseLead,
       };
     }
@@ -1182,8 +1186,80 @@ export const websiteService = {
       };
     }
 
+    if (params.category === 'freelance_solo') {
+      return {
+        linkType: 'invoice',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'legal_accounting') {
+      return {
+        linkType: 'legal_matter',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'real_estate') {
+      return {
+        linkType: 're_mandate',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'auto_garage') {
+      return {
+        linkType: 'work_order',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'manufacturing_production') {
+      return {
+        linkType: 'mfg_order',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'construction_contractor') {
+      return {
+        linkType: 'decompte',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'logistics_delivery') {
+      return {
+        linkType: 'parcel',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'agriculture_farming') {
+      return {
+        linkType: 'harvest_batch',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'membership_session') {
+      return {
+        linkType: 'member',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
     return {
-      linkType: 'member',
+      linkType: 'site_submission',
       erpRecordId,
       leadPayload: baseLead,
     };

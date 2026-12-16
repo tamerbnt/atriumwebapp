@@ -117,6 +117,23 @@ const NON_RETRYABLE_SQL_CODES = new Set([
   'PGRST204', // unknown column
 ]);
 
+export type PostgresDomainErrorCode =
+  | 'RENTAL_DOUBLE_BOOKING'
+  | 'DAR_WITHHOLDING'
+  | 'WITHHOLDING_LOCK'
+  | 'ANRH_QUOTA_EXCEEDED'
+  | 'TANK_TEMP_BREACH'
+  | 'CONFLICT_STALE_VERSION'
+  | 'DOMAIN_RULE_REJECTED';
+
+export interface DecodedPostgresDomainError {
+  domainCode: PostgresDomainErrorCode;
+  sqlCode: string;
+  rawMessage: string;
+  userMessage: string;
+  isNonRetryable: boolean;
+}
+
 /**
  * Dependency priority tiers ensure parent rows sync before child rows or RPCs.
  * Lower numbers flush first.
@@ -510,10 +527,100 @@ export function isStaleVersionError(err: any): boolean {
   );
 }
 
+export function decodePostgresDomainError(err: any): DecodedPostgresDomainError | null {
+  if (!err) return null;
+  const sqlCode = String(err.code || err.sqlstate || '');
+  const rawMessage = String(err.message || err.details || err.hint || err || '');
+  const upper = rawMessage.toUpperCase();
+
+  if (isStaleVersionError(err)) {
+    return {
+      domainCode: 'CONFLICT_STALE_VERSION',
+      sqlCode,
+      rawMessage,
+      userMessage: 'Record modified by another session. Refresh and resolve version conflict.',
+      isNonRetryable: false,
+    };
+  }
+
+  if (upper.includes('RENTAL_DOUBLE_BOOKING') || upper.includes('OVERLAPPING_RENTAL')) {
+    return {
+      domainCode: 'RENTAL_DOUBLE_BOOKING',
+      sqlCode: sqlCode || 'P0001',
+      rawMessage,
+      userMessage: 'Booking dates overlap an existing active reservation for this unit.',
+      isNonRetryable: true,
+    };
+  }
+
+  if (upper.includes('DAR') || upper.includes('PRE_HARVEST') || upper.includes('DELAI AVANT RECOLTE')) {
+    return {
+      domainCode: 'DAR_WITHHOLDING',
+      sqlCode: sqlCode || 'P0001',
+      rawMessage,
+      userMessage: 'Harvest blocked: mandatory pre-harvest withholding period (DAR) has not elapsed.',
+      isNonRetryable: true,
+    };
+  }
+
+  if (upper.includes('WITHHOLDING') || upper.includes('MILK_WITHHOLD') || upper.includes('DELAI_ATTENTE')) {
+    return {
+      domainCode: 'WITHHOLDING_LOCK',
+      sqlCode: sqlCode || 'P0001',
+      rawMessage,
+      userMessage: 'Operation blocked: livestock antibiotic/treatment withholding period is still active.',
+      isNonRetryable: true,
+    };
+  }
+
+  if (upper.includes('ANRH') || upper.includes('WATER_QUOTA') || upper.includes('IRRIGATION_QUOTA')) {
+    return {
+      domainCode: 'ANRH_QUOTA_EXCEEDED',
+      sqlCode: sqlCode || 'P0001',
+      rawMessage,
+      userMessage: 'Irrigation blocked: ANRH annual parcel water quota has been exceeded.',
+      isNonRetryable: true,
+    };
+  }
+
+  if (upper.includes('TANK_TEMP') || upper.includes('COLD_CHAIN_BREACH')) {
+    return {
+      domainCode: 'TANK_TEMP_BREACH',
+      sqlCode: sqlCode || 'P0001',
+      rawMessage,
+      userMessage: 'Cold-chain threshold violated: tank temperature is outside safe limits.',
+      isNonRetryable: true,
+    };
+  }
+
+  if (sqlCode === 'P0001' || sqlCode === 'P0002' || sqlCode === 'P0003') {
+    return {
+      domainCode: 'DOMAIN_RULE_REJECTED',
+      sqlCode,
+      rawMessage,
+      userMessage: rawMessage || 'Database business rule rejected this operation.',
+      isNonRetryable: true,
+    };
+  }
+
+  return null;
+}
+
+export function formatPostgresDomainError(err: any, fallback = 'Database rule rejected mutation'): string {
+  const decoded = decodePostgresDomainError(err);
+  if (decoded) {
+    return `${decoded.domainCode}: ${decoded.userMessage}`;
+  }
+  return String(err?.message || err?.details || fallback);
+}
+
 export function isNonRetryableError(err: any): boolean {
   if (!err) return false;
+  if (isStaleVersionError(err)) return false;
   const code = String(err.code || err.sqlstate || '');
   if (NON_RETRYABLE_SQL_CODES.has(code)) return true;
+  const decoded = decodePostgresDomainError(err);
+  if (decoded?.isNonRetryable) return true;
   const status = Number(err.status || err.statusCode || 0);
   if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {
     return true;
@@ -1168,8 +1275,11 @@ export async function flushOfflineQueue(
               failed += 1;
               failedIdsInCycle.add(item.id);
               const nextAttempts = item.attempts + 1;
-              const errMessage = errorObj?.message || 'Sync error';
-              const errCode = errorObj?.code || errorObj?.sqlstate;
+              const decodedDomain = decodePostgresDomainError(errorObj);
+              const errMessage = decodedDomain
+                ? `${decodedDomain.domainCode}: ${decodedDomain.userMessage}`
+                : errorObj?.message || 'Sync error';
+              const errCode = errorObj?.code || errorObj?.sqlstate || decodedDomain?.domainCode;
 
               if (isNonRetryableError(errorObj)) {
                 moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, errCode);

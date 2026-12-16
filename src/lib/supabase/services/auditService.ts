@@ -1,3 +1,4 @@
+import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { enqueueMutation, OfflineQueueCapacityError } from '../offlineQueue';
 
@@ -84,7 +85,8 @@ export const auditService = {
     const safeLimit = Math.max(1, Math.min(params.limit ?? 50, 200));
 
     try {
-      const { data, error } = await (client as any).rpc('get_audit_logs_page', {
+      if (!isPhase2_5RpcQuarantined('get_audit_logs_page')) {
+        const { data, error } = await (client as any).rpc('get_audit_logs_page', {
         p_account_id: accountUuid,
         p_branch_id: branchUuid,
         p_cursor_occurred_at: params.cursorOccurredAt || null,
@@ -94,13 +96,14 @@ export const auditService = {
         p_action: params.action || null,
       });
 
-      if (!error && data) {
-        const items = Array.isArray(data.items) ? data.items.map(mapAuditRow) : [];
-        return {
-          items,
-          hasMore: Boolean(data.hasMore),
-          totalCount: Number(data.totalCount ?? items.length),
-        };
+        if (!error && data) {
+          const items = Array.isArray(data.items) ? data.items.map(mapAuditRow) : [];
+          return {
+            items,
+            hasMore: Boolean(data.hasMore),
+            totalCount: Number(data.totalCount ?? items.length),
+          };
+        }
       }
     } catch {
       // Fallback below if Phase 5 RPC is not yet deployed
@@ -172,6 +175,14 @@ export const auditService = {
       p_branch_id: branchUuid,
       p_occurred_at: params.occurredAt,
     };
+
+    if (isPhase2_5RpcQuarantined('log_access_denied_event')) {
+      return { ok: true, persistedRemote: false, queued: false };
+    }
+
+    if (isPhase2_5RpcQuarantined('log_sensitive_read_event')) {
+      return { ok: true, persistedRemote: false, queued: false };
+    }
 
     const client = getSupabaseClient();
     const configured = isSupabaseConfigured();

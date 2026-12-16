@@ -5,7 +5,8 @@ export type TabSyncTopic =
   | 'cursor_updated'
   | 'state_updated'
   | 'motion_updated'
-  | 'sound_updated';
+  | 'sound_updated'
+  | 'realtime_invalidation';
 
 export interface TabSyncEvent {
   topic: TabSyncTopic;

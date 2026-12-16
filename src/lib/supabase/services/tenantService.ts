@@ -1,3 +1,4 @@
+import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
 import { getSupabaseClient, isUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { mapBusinessFromDb, mapBranchFromDb } from '../mappers';
@@ -157,6 +158,9 @@ export const tenantService = {
   },
 
   async createBusinessAtomic(params: CreateBusinessAtomicParams) {
+    if (isPhase2_5RpcQuarantined('create_business_atomic')) {
+      throw new Error('PHASE2_5_QUARANTINED: create_business_atomic');
+    }
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured');
 
@@ -185,6 +189,9 @@ export const tenantService = {
   },
 
   async createBranchAtomic(params: CreateBranchAtomicParams) {
+    if (isPhase2_5RpcQuarantined('create_branch_atomic')) {
+      throw new Error('PHASE2_5_QUARANTINED: create_branch_atomic');
+    }
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured');
 
@@ -217,6 +224,9 @@ export const tenantService = {
     address?: string;
     phone?: string;
   }) {
+    if (isPhase2_5RpcQuarantined('update_business_details')) {
+      throw new Error('PHASE2_5_QUARANTINED: update_business_details');
+    }
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured');
 
@@ -249,6 +259,9 @@ export const tenantService = {
     capacityCount?: number | null;
     setMain?: boolean;
   }) {
+    if (isPhase2_5RpcQuarantined('update_branch_details')) {
+      throw new Error('PHASE2_5_QUARANTINED: update_branch_details');
+    }
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured');
 
@@ -278,6 +291,7 @@ export const tenantService = {
     entityType: 'business' | 'branch',
     entityId: string
   ): Promise<TenantDeletionImpact | null> {
+    if (isPhase2_5RpcQuarantined('inspect_tenant_deletion_impact')) return null;
     const client = getSupabaseClient();
     if (!client || !isUuid(accountId) || !isUuid(entityId)) return null;
 
@@ -320,6 +334,9 @@ export const tenantService = {
     entityId: string;
     mode: 'archive' | 'delete';
   }) {
+    if (isPhase2_5RpcQuarantined('archive_or_delete_tenant_entity')) {
+      throw new Error('PHASE2_5_QUARANTINED: archive_or_delete_tenant_entity');
+    }
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured');
 
@@ -343,6 +360,9 @@ export const tenantService = {
     entityType: 'business' | 'branch';
     entityId: string;
   }) {
+    if (isPhase2_5RpcQuarantined('restore_tenant_entity')) {
+      throw new Error('PHASE2_5_QUARANTINED: restore_tenant_entity');
+    }
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured');
 

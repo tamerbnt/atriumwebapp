@@ -19,6 +19,7 @@ import {
 import { formatMoney } from '../../../utils/rules';
 import { computeSplitBillShares, SplitBillShareInput } from '../../../utils/posDepth';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -41,6 +42,7 @@ interface PosSplitTipModalProps {
   subtotalDzd: number;
   discountDzd: number;
   taxDzd: number;
+  taxIncluded?: boolean;
   orderChannel: PosOrderChannel;
   onOrderChannelChange?: (ch: PosOrderChannel) => void;
   tableLabel?: string;
@@ -90,6 +92,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   subtotalDzd,
   discountDzd,
   taxDzd,
+  taxIncluded = false,
   orderChannel,
   onOrderChannelChange,
   tableLabel,
@@ -112,6 +115,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   onConfirm,
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -196,6 +200,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
       billSubtotalDzd: subtotalDzd,
       discountDzd: discountDzd + modalPromoTtcDzd + rewardsDraft.totalDiscountDzd,
       taxDzd: Math.max(0, taxDzd - (hasAlreadyAppliedPromos ? 0 : modalPromoEval.tvaSavedDzd || 0)),
+      taxIncluded,
       deliveryFeeDzd: effectiveDeliveryFee,
       tipDzd: tipInput,
       mode: splitMode,
@@ -208,6 +213,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
     modalPromoTtcDzd,
     rewardsDraft.totalDiscountDzd,
     taxDzd,
+    taxIncluded,
     hasAlreadyAppliedPromos,
     modalPromoEval.tvaSavedDzd,
     effectiveDeliveryFee,
@@ -344,7 +350,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
               />
               <LabelInput
                 field="DelivFee"
-                label={L('Delivery Fee (DA)', 'Frais de livraison (DA)', 'رسوم التوصيل (د.ج)')}
+                label={L(`Delivery Fee (${businessCurrency})`, `Frais de livraison (${businessCurrency})`, `رسوم التوصيل (${businessCurrency})`)}
                 type="number"
                 min="0"
                 value={String(deliveryFee)}
@@ -370,10 +376,10 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             {(tipInput > 0 || effectiveDeliveryFee > 0 || modalPromoTtcDzd > 0 || rewardsDraft.totalDiscountDzd > 0) && (
               <div className="t-cap text-[var(--muted)] truncate mt-0.5">
                 {[
-                  tipInput > 0 ? `+${formatMoney(tipInput)} ${L('tip', 'pourboire', 'إكرامية')}` : '',
-                  effectiveDeliveryFee > 0 ? `+${formatMoney(effectiveDeliveryFee)} ${L('delivery', 'livr.', 'توصيل')}` : '',
+                  tipInput > 0 ? `+${formatMoney(tipInput, businessCurrency)} ${L('tip', 'pourboire', 'إكرامية')}` : '',
+                  effectiveDeliveryFee > 0 ? `+${formatMoney(effectiveDeliveryFee, businessCurrency)} ${L('delivery', 'livr.', 'توصيل')}` : '',
                   modalPromoTtcDzd + rewardsDraft.totalDiscountDzd > 0
-                    ? `-${formatMoney(modalPromoTtcDzd + rewardsDraft.totalDiscountDzd)} ${L('discounts', 'remises', 'خصم')}`
+                    ? `-${formatMoney(modalPromoTtcDzd + rewardsDraft.totalDiscountDzd, businessCurrency)} ${L('discounts', 'remises', 'خصم')}`
                     : '',
                 ]
                   .filter(Boolean)
@@ -382,7 +388,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             )}
           </div>
           <span className="t-kpi-m font-semibold text-[var(--brand-text)] shrink-0">
-            {formatMoney(payableDzd)}
+            {formatMoney(payableDzd, businessCurrency)}
           </span>
         </div>
 
@@ -402,19 +408,19 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 <div className="t-cap text-[var(--muted)] truncate tabular-nums">
                   {formatDisclosureSummary(
                     [
-                      { label: L('Tip', 'Pourboire', 'إكرامية'), value: tipInput > 0 ? `+${formatMoney(tipInput)}` : undefined },
+                      { label: L('Tip', 'Pourboire', 'إكرامية'), value: tipInput > 0 ? `+${formatMoney(tipInput, businessCurrency)}` : undefined },
                       {
                         label: L('Promos', 'Promos', 'عروض'),
                         value:
                           hasAlreadyAppliedPromos
                             ? `${alreadyAppliedPromoSummary.length}`
                             : modalPromoTtcDzd > 0
-                            ? `-${formatMoney(modalPromoTtcDzd)}`
+                            ? `-${formatMoney(modalPromoTtcDzd, businessCurrency)}`
                             : undefined,
                       },
                       {
                         label: L('Loyalty', 'Fidélité', 'ولاء'),
-                        value: rewardsDraft.totalDiscountDzd > 0 ? `-${formatMoney(rewardsDraft.totalDiscountDzd)}` : undefined,
+                        value: rewardsDraft.totalDiscountDzd > 0 ? `-${formatMoney(rewardsDraft.totalDiscountDzd, businessCurrency)}` : undefined,
                       },
                     ],
                     L('Optional · Add tip or apply promo/points', 'Optionnel · Pourboire, code promo ou points', 'اختياري · إكرامية أو خصم ولاء')
@@ -437,7 +443,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
                   <span>{L('Tip / Gratuity (Optional)', 'Pourboire (Optionnel)', 'الإكرامية (اختياري)')}</span>
                   <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {tipInput > 0 ? `+${formatMoney(tipInput)}` : formatMoney(0)}
+                    {tipInput > 0 ? `+${formatMoney(tipInput, businessCurrency)}` : formatMoney(0, businessCurrency)}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -454,7 +460,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                           : 'bg-[var(--card)] text-[var(--ink)]'
                       }`}
                     >
-                      {amt === 0 ? L('No Tip', 'Sans', 'بدون') : `+${amt} DA`}
+                      {amt === 0 ? L('No Tip', 'Sans', 'بدون') : `+${formatMoney(amt, businessCurrency)}`}
                     </button>
                   ))}
                   <input
@@ -463,7 +469,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                     aria-label={L('Custom tip amount', 'Montant pourboire personnalisé', 'مبلغ الإكرامية')}
                     value={tipInput || ''}
                     onChange={(e) => setTipInput(Math.max(0, parseFloat(e.target.value) || 0))}
-                    placeholder={L('Custom DA', 'Autre DA', 'مبلغ آخر')}
+                    placeholder={L(`Custom (${businessCurrency})`, `Autre (${businessCurrency})`, 'مبلغ آخر')}
                     className="w-24 h-8 px-2.5 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
                   />
                 </div>
@@ -528,7 +534,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 { value: 'Card', label: t('pos_tender_card'), icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" /> },
                 { value: 'BankTransfer', label: 'BaridiMob', icon: <Coins size={16} strokeWidth={2} aria-hidden="true" /> },
                 ...(walletBalanceDzd > 0
-                  ? [{ value: 'MemberBalance', label: `Avoir (${walletBalanceDzd.toLocaleString('en-US')} DA)`, icon: <User size={16} strokeWidth={2} aria-hidden="true" /> }]
+                  ? [{ value: 'MemberBalance', label: `Avoir (${formatMoney(walletBalanceDzd, businessCurrency)})`, icon: <User size={16} strokeWidth={2} aria-hidden="true" /> }]
                   : []),
                 { value: 'Credit', label: L('Carnet / Credit', 'Carnet crédit', 'كريدت الديون'), icon: <User size={16} strokeWidth={2} aria-hidden="true" /> },
               ]}
@@ -556,7 +562,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                     onClick={() => setTenderedInput(payableDzd.toString())}
                     className="t-small font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                   >
-                    {t('shop_exact_cash_btn', { amount: formatMoney(payableDzd) })}
+                    {t('shop_exact_cash_btn', { amount: formatMoney(payableDzd, businessCurrency) })}
                   </button>
                 </div>
                 <LabelInput
@@ -575,7 +581,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                     {t('pos_change_due_label')} :
                   </span>
                   <span className="t-pod font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {formatMoney(changeDue)}
+                    {formatMoney(changeDue, businessCurrency)}
                   </span>
                 </div>
               </div>
@@ -656,7 +662,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                       <option value="Card">{t('pos_tender_card')}</option>
                       <option value="BankTransfer">BaridiMob</option>
                       {walletBalanceDzd > 0 && (
-                        <option value="MemberBalance">Avoir ({walletBalanceDzd} DA)</option>
+                        <option value="MemberBalance">Avoir ({formatMoney(walletBalanceDzd, businessCurrency)})</option>
                       )}
                       <option value="Credit">{L('Carnet', 'Carnet', 'كريدت')}</option>
                     </select>
@@ -678,7 +684,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                       />
                     ) : (
                       <div className="t-small font-semibold tabular-nums text-end text-[var(--ink)]">
-                        {formatMoney(sh.customAmountDzd || 0)}
+                        {formatMoney(sh.customAmountDzd || 0, businessCurrency)}
                       </div>
                     )}
                   </div>
@@ -693,7 +699,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
               <span className={splitComputation.isBalanced ? 'text-emerald-600' : 'text-red-500'}>
                 {splitComputation.isBalanced
                   ? L('Balanced (100%)', 'Équilibré (100%)', 'متوازن 100%')
-                  : `${L('Remaining', 'Écart', 'متبقي')}: ${formatMoney(splitComputation.differenceCentimes / 100)}`}
+                  : `${L('Remaining', 'Écart', 'متبقي')}: ${formatMoney(splitComputation.differenceCentimes / 100, businessCurrency)}`}
               </span>
             </div>
           </div>
@@ -715,7 +721,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
               <input
                 type="number"
                 min="0"
-                placeholder="DZD"
+                placeholder={businessCurrency}
                 aria-label={L('Opening Float', 'Fond initial', 'الرصيد الافتتاحي')}
                 value={quickFloatInput}
                 onChange={(e) => setQuickFloatInput(e.target.value)}

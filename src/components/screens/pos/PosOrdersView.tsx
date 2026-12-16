@@ -17,6 +17,7 @@ import {
   FileCode2,
   Mail,
   Share2,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -34,6 +35,8 @@ import {
   selectCurrentMembersFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCreditEntriesFromState,
+  selectCurrentPosFloorTablesFromState,
+  selectCurrentPosKitchenOrdersFromState,
   selectCurrentPosOpticalPrescriptionsFromState,
   selectCurrentSalesFromState,
   selectCurrentStockMovementsFromState,
@@ -45,8 +48,9 @@ import {
   useDashboardShellState,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
-import { Sale, ParkedOrder, UnifiedDocument } from '../../../types/index';
+import { Sale, ParkedOrder, UnifiedDocument, type PosSubRole } from '../../../types/index';
 import { PosCarnetOpticalPanel } from './PosCarnetOpticalPanel';
+import { PosTablesKdsPanel } from './PosTablesKdsPanel';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { UnifiedInvoiceComposerModal, type UnifiedInvoiceComposerPrefill } from '../../common/invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
@@ -55,10 +59,12 @@ import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { computeRefundableQuantities, type RefundLineRequest } from '../../../utils/step6Persistence';
 import { formatMoney } from '../../../utils/rules';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { Button } from '@/atrium/core';
+import { Button, notifyModalValidationError } from '@/atrium/core';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -123,6 +129,10 @@ export const PosOrdersView: React.FC = () => {
     voidPosSaleWithPin,
     recordPosCarnetEntry,
     upsertOpticalPrescription,
+    upsertPosFloorTable,
+    updatePosKitchenOrderStatus,
+    transferPosOrderTable,
+    voidPosKitchenOrder,
   } = useAtriumActions();
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
@@ -138,6 +148,10 @@ export const PosOrdersView: React.FC = () => {
     members,
     posCustomerCreditEntries,
     posOpticalPrescriptions,
+    posFloorTables,
+    posKitchenOrders,
+    activePosRole,
+    activePosSubRole,
     currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
@@ -152,18 +166,58 @@ export const PosOrdersView: React.FC = () => {
       members: selectCurrentMembersFromState(s),
       posCustomerCreditEntries: selectCurrentPosCreditEntriesFromState(s),
       posOpticalPrescriptions: selectCurrentPosOpticalPrescriptionsFromState(s),
+      posFloorTables: selectCurrentPosFloorTablesFromState(s),
+      posKitchenOrders: selectCurrentPosKitchenOrdersFromState(s),
+      activePosRole: s.activePosRole || 'owner',
+      activePosSubRole: (s.activePosSubRole || 'cashier') as PosSubRole,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
 
   const taxContext = useTaxRegimeContext();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'pos_inventory',
+        activePosRole,
+        currentBusinessConfig
+      ),
+    [activePosRole, currentBusinessConfig]
+  );
+  const isKitchenOnlyRole = activePosRole === 'kitchen';
+  const showCarnetTab = !isKitchenOnlyRole && capabilities.isModuleEnabled('carnet_dettes');
   const isOpticalTrade = currentBusinessConfig.onboardingContext?.selectedTradeId === 'trade_optical_store';
-  const [activeSubTab, setActiveSubTab] = useState<'sales' | 'parked' | 'carnet' | 'optical'>('sales');
-  useGuideEnsureTab(['registrations', 'members'], ['sales', 'parked', 'carnet', 'optical'], setActiveSubTab);
+  const showOpticalTab =
+    !isKitchenOnlyRole &&
+    (capabilities.isModuleEnabled('optical_prescriptions') ||
+      isOpticalTrade ||
+      posOpticalPrescriptions.length > 0);
+  const showKdsTab =
+    isKitchenOnlyRole ||
+    capabilities.isModuleEnabled('table_floor_plan') ||
+    capabilities.isModuleEnabled('kitchen_display');
+
+  const [activeSubTab, setActiveSubTab] = useState<'sales' | 'parked' | 'carnet' | 'optical' | 'kds'>(
+    isKitchenOnlyRole ? 'kds' : 'sales'
+  );
+  useEffect(() => {
+    if (isKitchenOnlyRole && activeSubTab !== 'kds' && activeSubTab !== 'parked') {
+      setActiveSubTab('kds');
+    } else if (!showCarnetTab && activeSubTab === 'carnet') {
+      setActiveSubTab('sales');
+    } else if (!showOpticalTab && activeSubTab === 'optical') {
+      setActiveSubTab('sales');
+    }
+  }, [isKitchenOnlyRole, showCarnetTab, showOpticalTab, activeSubTab]);
+  useGuideEnsureTab(['registrations', 'members'], ['sales', 'parked', 'carnet', 'optical', 'kds'], setActiveSubTab);
   const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
   const displaySubTab = subTabTransition.activeTab;
   const [saleToVoidWithPin, setSaleToVoidWithPin] = useState<Sale | null>(null);
+  const [voidReasonPromptSale, setVoidReasonPromptSale] = useState<Sale | null>(null);
+  const [voidSaleReasonInput, setVoidSaleReasonInput] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7days' | 'month'>('all');
   const [tenderFilter, setTenderFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<SalesStatusFilter>('all');
@@ -255,7 +309,7 @@ export const PosOrdersView: React.FC = () => {
   const branchSales = useMemo(
     () =>
       sales.filter(
-        (s) => s.facilityId === currentBranch.id || s.id.startsWith('sale_pos_')
+        (s) => (s.facilityId || s.branchId) === currentBranch.id
       ),
     [sales, currentBranch.id]
   );
@@ -404,7 +458,7 @@ export const PosOrdersView: React.FC = () => {
 
   const handleExportCSV = useCallback(() => {
     if (activeSubTab === 'parked') {
-      const headers = ['ID', 'Reference', 'Items', 'Total (DA)', 'Created At', isAr ? 'الفرع' : 'Branche'];
+      const headers = ['ID', 'Reference', 'Items', `Total (${businessCurrency})`, 'Created At', isAr ? 'الفرع' : 'Branche'];
       const rows = sortedParkedOrders.map((po) => [
         po.id,
         po.referenceName,
@@ -424,8 +478,8 @@ export const PosOrdersView: React.FC = () => {
       'Phone',
       'Payment Method',
       'Cashier',
-      'Subtotal (DA)',
-      'Total (DA)',
+      `Subtotal (${businessCurrency})`,
+      `Total (${businessCurrency})`,
       'Status',
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
     ];
@@ -442,7 +496,7 @@ export const PosOrdersView: React.FC = () => {
       resolveRecordBranch(s, branchesById, currentBranch, language).name,
     ]);
     downloadCsvSafe(`atrium-pos-sales-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-  }, [activeSubTab, sortedParkedOrders, sortedSales, branchesById, currentBranch, language, isAr, isEn]);
+  }, [activeSubTab, sortedParkedOrders, sortedSales, branchesById, currentBranch, language, isAr, isEn, businessCurrency]);
 
   const statusOptions = useMemo(
     () => [
@@ -582,7 +636,7 @@ export const PosOrdersView: React.FC = () => {
           const isCash = s.paymentMethod === 'Cash';
           const isCard = s.paymentMethod === 'Card';
           const label = isCash
-            ? isAr ? 'نقداً (DZD)' : 'Espèces'
+            ? isAr ? `نقداً (${businessCurrency})` : 'Espèces'
             : isCard
             ? 'CIB / Edahabia'
             : s.paymentMethod;
@@ -607,7 +661,7 @@ export const PosOrdersView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-            {formatMoney(s.totalAmount)}
+            {formatMoney(s.totalAmount, businessCurrency)}
           </span>
         ),
       },
@@ -662,7 +716,7 @@ export const PosOrdersView: React.FC = () => {
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Printer size={16} strokeWidth={2} aria-hidden="true" /></span>
               <span>{isAr ? 'وصل' : 'Reçu'}</span>
             </button>
-            {s.status !== 'Refunded' && (
+            {!isReadOnlyAuditor && s.status !== 'Refunded' && s.status !== 'Voided' && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -681,7 +735,7 @@ export const PosOrdersView: React.FC = () => {
         ),
       },
     ],
-    [isAr, isEn, t, branchesById, currentBranch, language]
+    [isAr, isEn, t, branchesById, currentBranch, language, businessCurrency, isReadOnlyAuditor]
   );
 
   const parkedColumns: ColumnDefinition<ParkedOrder>[] = useMemo(
@@ -731,7 +785,7 @@ export const PosOrdersView: React.FC = () => {
         sortable: true,
         renderCell: (po) => (
           <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">
-            {formatMoney(po.totalAmount)}
+            {formatMoney(po.totalAmount, businessCurrency)}
           </span>
         ),
       },
@@ -750,41 +804,42 @@ export const PosOrdersView: React.FC = () => {
         key: 'actions',
         header: '',
         width: '150px',
-        renderCell: (po) => (
-          <div className="flex items-center gap-2 justify-end">
-            <button
-              type="button"
-              data-guide-action="orders-action"
-              onClick={(e) => {
-                e.stopPropagation();
-                resumeParkedOrder(po.id);
-                setScreen('shop');
-              }}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="h-8 px-3 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 hover:opacity-90 cursor-pointer"
-            >
-              <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{isAr ? 'استئناف' : 'Reprendre'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                deleteParkedOrder(po.id);
-              }}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="h-8 px-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
-              title="Supprimer le ticket"
-            >
-              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </div>
-        ),
+        renderCell: (po) =>
+          isReadOnlyAuditor ? null : (
+            <div className="flex items-center gap-2 justify-end">
+              <button
+                type="button"
+                data-guide-action="orders-action"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  resumeParkedOrder(po.id);
+                  setScreen('shop');
+                }}
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                className="h-8 px-3 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 hover:opacity-90 cursor-pointer"
+              >
+                <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{isAr ? 'استئناف' : 'Reprendre'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteParkedOrder(po.id);
+                }}
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                className="h-8 px-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
+                title="Supprimer le ticket"
+              >
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+          ),
       },
     ],
-    [isAr, isEn, branchesById, currentBranch, language, setScreen, resumeParkedOrder, deleteParkedOrder]
+    [isAr, isEn, branchesById, currentBranch, language, setScreen, resumeParkedOrder, deleteParkedOrder, businessCurrency, isReadOnlyAuditor]
   );
 
   const handleConfirmRefund = () => {
@@ -835,46 +890,72 @@ export const PosOrdersView: React.FC = () => {
       <ScreenHeaderBar
         icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الطلبات' : isEn ? 'Orders' : 'Commandes'}
-        primaryAction={{
-          label: isAr ? 'نقطة البيع' : isEn ? 'Register' : 'Caisse',
-          icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'pos-open-register',
-          onClick: () => setScreen('shop'),
-        }}
+        primaryAction={
+          isReadOnlyAuditor || isKitchenOnlyRole
+            ? undefined
+            : {
+                label: isAr ? 'نقطة البيع' : isEn ? 'Register' : 'Caisse',
+                icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'pos-open-register',
+                onClick: () => setScreen('shop'),
+              }
+        }
       />
 
       <BeadTabs
         value={activeSubTab}
-        onValueChange={(val) => setActiveSubTab(val as 'sales' | 'parked' | 'carnet' | 'optical')}
+        onValueChange={(val) => setActiveSubTab(val as 'sales' | 'parked' | 'carnet' | 'optical' | 'kds')}
         onTransitionSettle={subTabTransition.notifySettled}
         aria-label="Orders Mode Switcher"
         options={[
-          {
-            value: 'sales',
-            label: isAr ? 'المبيعات' : isEn ? 'Sales' : 'Encaissés',
-            icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
-            count: branchSales.length,
-          },
-          {
-            value: 'parked',
-            label: isAr ? 'المعلقة' : isEn ? 'Parked' : 'En pause',
-            icon: <PauseCircle size={16} strokeWidth={2} aria-hidden="true" />,
-            count: parkedOrders.length,
-          },
-          {
-            value: 'carnet',
-            label: isAr ? 'دفتر الديون' : isEn ? 'Credit Carnet' : 'Carnet dettes',
-            icon: <BookOpenCheck size={16} strokeWidth={2} aria-hidden="true" />,
-            count: posCustomerCreditEntries.length,
-          },
-          {
-            value: 'optical',
-            label: isOpticalTrade
-              ? (isAr ? 'وصفات البصريات' : isEn ? 'Optical Rx ★' : 'Optique Rx ★')
-              : (isAr ? 'البصريات' : isEn ? 'Optical Rx' : 'Optique Rx'),
-            icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
-            count: posOpticalPrescriptions.length,
-          },
+          ...(!isKitchenOnlyRole
+            ? [
+                {
+                  value: 'sales',
+                  label: isAr ? 'المبيعات' : isEn ? 'Sales' : 'Encaissés',
+                  icon: <Receipt size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: branchSales.length,
+                },
+                {
+                  value: 'parked',
+                  label: isAr ? 'المعلقة' : isEn ? 'Parked' : 'En pause',
+                  icon: <PauseCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: parkedOrders.length,
+                },
+              ]
+            : []),
+          ...(showKdsTab
+            ? [
+                {
+                  value: 'kds',
+                  label: isAr ? 'المطبخ والطاولات' : isEn ? 'Kitchen KDS' : 'Cuisine KDS',
+                  icon: <UtensilsCrossed size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: posKitchenOrders.filter((o) => o.kdsStatus !== 'settled' && o.kdsStatus !== 'voided').length,
+                },
+              ]
+            : []),
+          ...(showCarnetTab
+            ? [
+                {
+                  value: 'carnet',
+                  label: isAr ? 'دفتر الديون' : isEn ? 'Credit Carnet' : 'Carnet dettes',
+                  icon: <BookOpenCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: posCustomerCreditEntries.length,
+                },
+              ]
+            : []),
+          ...(showOpticalTab
+            ? [
+                {
+                  value: 'optical',
+                  label: isOpticalTrade
+                    ? (isAr ? 'وصفات البصريات' : isEn ? 'Optical Rx ★' : 'Optique Rx ★')
+                    : (isAr ? 'البصريات' : isEn ? 'Optical Rx' : 'Optique Rx'),
+                  icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: posOpticalPrescriptions.length,
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -886,7 +967,7 @@ export const PosOrdersView: React.FC = () => {
             preset={
               activeSubTab === 'carnet'
                 ? 'finance_ledger'
-                : activeSubTab === 'optical'
+                : activeSubTab === 'optical' || activeSubTab === 'kds'
                 ? 'form_cards'
                 : viewMode === 'grid'
                 ? 'collection_grid'
@@ -922,18 +1003,41 @@ export const PosOrdersView: React.FC = () => {
             badgeSuffix: isAr ? 'وصل' : 'tickets',
             valuePrefix: '',
             valueCount: salesKpis.netRevenue,
-            formatValue: (n) => formatMoney(n),
+            formatValue: (n) => formatMoney(n, businessCurrency),
             caption: `${currentBranch?.name || 'Magasin'} · ${isAr ? 'مجموع صافي بعد الخصومات' : 'Déduction faite des avoirs'}`,
           }}
         />
       )}
 
-      {displaySubTab === 'carnet' || displaySubTab === 'optical' ? (
+      {displaySubTab === 'kds' ? (
+        <PosTablesKdsPanel
+          floorTables={posFloorTables}
+          kitchenOrders={posKitchenOrders}
+          activeSubRole={isKitchenOnlyRole ? 'kitchen' : activePosSubRole}
+          selectedTableId=""
+          isViewOnly={isReadOnlyAuditor}
+          onSelectTableForRegister={() => {
+            if (!isKitchenOnlyRole) setScreen('shop');
+          }}
+          onUpsertFloorTable={upsertPosFloorTable}
+          onUpdateKdsStatus={updatePosKitchenOrderStatus}
+          onTransferTable={transferPosOrderTable}
+          onLoadOrderIntoRegister={() => {
+            if (!isKitchenOnlyRole) setScreen('shop');
+          }}
+          onOpenSettleOrder={() => {
+            if (!isKitchenOnlyRole) setScreen('shop');
+          }}
+          onVoidKitchenOrder={voidPosKitchenOrder}
+        />
+      ) : displaySubTab === 'carnet' || displaySubTab === 'optical' ? (
         <PosCarnetOpticalPanel
           mode={displaySubTab}
           entries={posCustomerCreditEntries}
           prescriptions={posOpticalPrescriptions}
           members={members}
+          isViewOnly={isReadOnlyAuditor}
+          defaultCreditLimitDzd={currentBusinessConfig?.categorySettings?.defaultCarnetCreditLimitDzd}
           onRecordCarnetEntry={recordPosCarnetEntry}
           onUpsertOpticalRx={upsertOpticalPrescription}
         />
@@ -1005,10 +1109,14 @@ export const PosOrdersView: React.FC = () => {
               setInspectorTab('overview');
               setInspectingSale(s);
             }}
-            onDelete={(s) => {
-              batchDeleteSales([s.id]);
-              if (inspectingSale?.id === s.id) setInspectingSale(null);
-            }}
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (s) => {
+                    batchDeleteSales([s.id]);
+                    if (inspectingSale?.id === s.id) setInspectingSale(null);
+                  }
+            }
             getRowMeta={(s): Partial<KineticRowData> => {
               const isRefunded = s.status === 'Refunded';
               const branchInfo = resolveRecordBranch(s, branchesById, currentBranch, language);
@@ -1020,7 +1128,7 @@ export const PosOrdersView: React.FC = () => {
                 categoryLabel: s.paymentMethod === 'Cash' ? (isAr ? 'نقداً' : 'Espèces') : s.paymentMethod === 'Card' ? 'CIB / Edahabia' : s.paymentMethod,
                 statusLabel: isRefunded ? (isAr ? 'مسترجع' : 'Remboursé') : isAr ? 'مسدد' : 'Encaissé',
                 statusVariant: isRefunded ? 'blocked' : 'active',
-                metricPrimary: formatMoney(s.totalAmount),
+                metricPrimary: formatMoney(s.totalAmount, businessCurrency),
                 metricSecondary: `${s.items.length} article(s)`,
                 branchName: branchInfo.name,
                 branchCode: branchInfo.code,
@@ -1033,7 +1141,7 @@ export const PosOrdersView: React.FC = () => {
                 },
                 detailCol2: {
                   heading: isAr ? 'التسوية' : 'Règlement',
-                  primaryText: formatMoney(s.totalAmount),
+                  primaryText: formatMoney(s.totalAmount, businessCurrency),
                   secondaryText: s.paymentMethod,
                   tertiaryText: s.cashierName || currentUser?.fullName || 'Caisse',
                 },
@@ -1054,7 +1162,7 @@ export const PosOrdersView: React.FC = () => {
                   setSelectedSaleForReceipt(s);
                 },
               },
-              ...(s.status !== 'Refunded' && s.status !== 'Voided'
+              ...(!isReadOnlyAuditor && s.status !== 'Refunded' && s.status !== 'Voided'
                 ? [
                     {
                       id: 'refund',
@@ -1071,21 +1179,26 @@ export const PosOrdersView: React.FC = () => {
                       icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
                         e.stopPropagation();
-                        setSaleToVoidWithPin(s);
+                        setVoidSaleReasonInput(isAr ? 'إلغاء من نقطة البيع' : isEn ? 'Manager PIN Void' : 'Annulation caisse (PIN)');
+                        setVoidReasonPromptSale(s);
                       },
                     },
                   ]
                 : []),
-              {
-                id: 'archive',
-                label: isAr ? 'أرشفة' : 'Archiver',
-                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
-                isDanger: true,
-                onClick: () => {
-                  batchDeleteSales([s.id]);
-                  if (inspectingSale?.id === s.id) setInspectingSale(null);
-                },
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'archive',
+                      label: isAr ? 'أرشفة' : 'Archiver',
+                      icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                      isDanger: true,
+                      onClick: () => {
+                        batchDeleteSales([s.id]);
+                        if (inspectingSale?.id === s.id) setInspectingSale(null);
+                      },
+                    },
+                  ]
+                : []),
             ]}
             getDetailActions={(s): KineticDetailAction[] => [
               {
@@ -1103,7 +1216,7 @@ export const PosOrdersView: React.FC = () => {
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setSelectedSaleForReceipt(s),
               },
-              ...(s.status !== 'Refunded' && s.status !== 'Voided'
+              ...(!isReadOnlyAuditor && s.status !== 'Refunded' && s.status !== 'Voided'
                 ? [
                     {
                       id: 'refund',
@@ -1115,7 +1228,10 @@ export const PosOrdersView: React.FC = () => {
                       id: 'void_pin',
                       label: isAr ? 'إلغاء PIN' : isEn ? 'Void (PIN)' : 'Annuler (PIN)',
                       icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => setSaleToVoidWithPin(s),
+                      onClick: () => {
+                        setVoidSaleReasonInput(isAr ? 'إلغاء من نقطة البيع' : isEn ? 'Manager PIN Void' : 'Annulation caisse (PIN)');
+                        setVoidReasonPromptSale(s);
+                      },
                     },
                   ]
                 : []),
@@ -1190,7 +1306,7 @@ export const PosOrdersView: React.FC = () => {
                         },
                         {
                           label: isAr ? 'المبلغ الإجمالي' : isEn ? 'Total' : 'Total TTC',
-                          value: formatMoney(sale.totalAmount),
+                          value: formatMoney(sale.totalAmount, businessCurrency),
                         },
                       ],
                     },
@@ -1203,7 +1319,7 @@ export const PosOrdersView: React.FC = () => {
                   tableRows: (sale.items || []).map((it) => [
                     it.productName,
                     String(it.quantity),
-                    formatMoney(it.unitPrice * it.quantity),
+                    formatMoney(it.unitPrice * it.quantity, businessCurrency),
                   ]),
                   footerNote: receiptConfig?.footerMessage || undefined,
                 }));
@@ -1225,10 +1341,14 @@ export const PosOrdersView: React.FC = () => {
               },
               variant: 'primary',
             }}
-            onBulkDelete={(ids) => {
-              batchDeleteSales(Array.from(ids));
-              setSelectedSaleIds(new Set<string>());
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    batchDeleteSales(Array.from(ids));
+                    setSelectedSaleIds(new Set<string>());
+                  }
+            }
             pinnedIds={pinnedSaleIds}
             onPinToggle={(idOrItem) => {
               const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -1283,42 +1403,50 @@ export const PosOrdersView: React.FC = () => {
                 categoryLabel: isAr ? 'سلة معلقة' : 'En attente',
                 statusLabel: isAr ? 'معلق' : 'En pause',
                 statusVariant: 'warning',
-                metricPrimary: formatMoney(po.totalAmount),
+                metricPrimary: formatMoney(po.totalAmount, businessCurrency),
                 metricSecondary: `${po.items.length} article(s)`,
                 branchName: branchInfo.name,
                 branchCode: branchInfo.code,
                 isPinned: pinnedParkedIds.has(po.id),
               };
             }}
-            getFanActions={(po): KineticRowFanAction[] => [
-              {
-                id: 'resume',
-                label: isAr ? 'استئناف في الكاشير' : 'Reprendre en caisse',
-                icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  resumeParkedOrder(po.id);
-                  setScreen('shop');
-                },
-              },
-              {
-                id: 'del',
-                label: isAr ? 'حذف' : 'Supprimer',
-                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
-                isDanger: true,
-                onClick: () => deleteParkedOrder(po.id),
-              },
-            ]}
+            getFanActions={(po): KineticRowFanAction[] =>
+              isReadOnlyAuditor
+                ? []
+                : [
+                    {
+                      id: 'resume',
+                      label: isAr ? 'استئناف في الكاشير' : 'Reprendre en caisse',
+                      icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        resumeParkedOrder(po.id);
+                        setScreen('shop');
+                      },
+                    },
+                    {
+                      id: 'del',
+                      label: isAr ? 'حذف' : 'Supprimer',
+                      icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                      isDanger: true,
+                      onClick: () => deleteParkedOrder(po.id),
+                    },
+                  ]
+            }
             getDetailActions={(po): KineticDetailAction[] => [
-              {
-                id: 'resume',
-                label: isAr ? 'استئناف' : 'Reprendre',
-                icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  resumeParkedOrder(po.id);
-                  setScreen('shop');
-                },
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'resume',
+                      label: isAr ? 'استئناف' : 'Reprendre',
+                      icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        resumeParkedOrder(po.id);
+                        setScreen('shop');
+                      },
+                    },
+                  ]
+                : []),
               {
                 id: 'inspect',
                 label: isAr ? 'معاينة' : 'Détails',
@@ -1331,37 +1459,45 @@ export const PosOrdersView: React.FC = () => {
             ]}
             selectedIds={selectedParkedIds}
             onSelectionChange={setSelectedParkedIds}
-            bulkSecondaryAction={{
-              label: isAr ? 'استئناف التذكرة' : 'Reprendre en caisse',
-              icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (ids) => {
-                const firstId = Array.from(ids)[0];
-                if (firstId) {
-                  resumeParkedOrder(firstId);
-                  setScreen('shop');
-                }
-              },
-              variant: 'primary',
-            }}
-            onBulkDelete={(ids) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'pos_inventory',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `حذف تذاكر معلقة (${ids.size})`
-                    : isEn
-                    ? `Delete parked orders (${ids.size})`
-                    : `Suppression tickets en attente (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => deleteParkedOrder(id));
-                }
-              );
-              setSelectedParkedIds(new Set<string>());
-            }}
+            bulkSecondaryAction={
+              isReadOnlyAuditor
+                ? undefined
+                : {
+                    label: isAr ? 'استئناف التذكرة' : 'Reprendre en caisse',
+                    icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (ids) => {
+                      const firstId = Array.from(ids)[0];
+                      if (firstId) {
+                        resumeParkedOrder(firstId);
+                        setScreen('shop');
+                      }
+                    },
+                    variant: 'primary',
+                  }
+            }
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'pos_inventory',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `حذف تذاكر معلقة (${ids.size})`
+                          : isEn
+                          ? `Delete parked orders (${ids.size})`
+                          : `Suppression tickets en attente (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => deleteParkedOrder(id));
+                      }
+                    );
+                    setSelectedParkedIds(new Set<string>());
+                  }
+            }
             pinnedIds={pinnedParkedIds}
             onPinToggle={(idOrItem) => {
               const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -1419,12 +1555,16 @@ export const PosOrdersView: React.FC = () => {
           setInspectorTab('overview');
           setInspectingSale(s);
         }}
-        holdToDelete
+        holdToDelete={!isReadOnlyAuditor}
         deleteLabel={isAr ? 'أرشفة' : 'Archiver'}
-        onDelete={(s) => {
-          batchDeleteSales([s.id]);
-          setInspectingSale(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (s) => {
+                batchDeleteSales([s.id]);
+                setInspectingSale(null);
+              }
+        }
         renderBody={(sale, tab) => {
           if (tab === 'items') {
             return (
@@ -1435,8 +1575,8 @@ export const PosOrdersView: React.FC = () => {
                       <InspectorListItem
                         key={idx}
                         title={it.productName}
-                        subtitle={`${it.quantity} × ${formatMoney(it.unitPrice)}`}
-                        metaRight={formatMoney(it.totalPrice)}
+                        subtitle={`${it.quantity} × ${formatMoney(it.unitPrice, businessCurrency)}`}
+                        metaRight={formatMoney(it.totalPrice, businessCurrency)}
                         isLast={idx === sale.items.length - 1}
                       />
                     ))}
@@ -1459,7 +1599,7 @@ export const PosOrdersView: React.FC = () => {
                         primary: true,
                         onClick: () => setSelectedSaleForReceipt(sale),
                       },
-                      ...(sale.status !== 'Refunded'
+                      ...(!isReadOnlyAuditor && sale.status !== 'Refunded' && sale.status !== 'Voided'
                         ? [
                             {
                               id: 'refund',
@@ -1481,7 +1621,7 @@ export const PosOrdersView: React.FC = () => {
                     icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => setSelectedSaleForReceipt(sale)}
                   />
-                  {isPhase2_5Enabled() && (
+                  {!isReadOnlyAuditor && isPhase2_5Enabled() && (
                     <>
                       <InspectorWideButton
                         label={isAr ? 'إصدار فاتورة رسمية' : isEn ? 'Issue Official Invoice' : 'Émettre Facture Officielle'}
@@ -1505,7 +1645,7 @@ export const PosOrdersView: React.FC = () => {
             <div className="space-y-4">
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={formatMoney(sale.totalAmount)}
+                  value={formatMoney(sale.totalAmount, businessCurrency)}
                   tone={sale.status === 'Refunded' ? 'danger' : 'accent'}
                   caption={`${sale.paymentMethod} · ${sale.items.length} article(s)`}
                 />
@@ -1518,7 +1658,7 @@ export const PosOrdersView: React.FC = () => {
                   )}
                   <InspectorKeyValue label={isAr ? 'أمين الصندوق' : 'Caissier'} value={sale.cashierName || currentUser?.fullName || 'Caisse'} mono={false} />
                   <InspectorKeyValue label={isAr ? 'طريقة الدفع' : 'Règlement'} value={sale.paymentMethod} />
-                  <InspectorKeyValue label={isAr ? 'المبلغ الإجمالي' : 'Total Net'} value={formatMoney(sale.totalAmount)} tone="accent" isLast />
+                  <InspectorKeyValue label={isAr ? 'المبلغ الإجمالي' : 'Total Net'} value={formatMoney(sale.totalAmount, businessCurrency)} tone="accent" isLast />
                 </InspectorCard>
               </InspectorSection>
               <InspectorSection index={2} className="space-y-2">
@@ -1582,12 +1722,16 @@ export const PosOrdersView: React.FC = () => {
           setInspectorTab('overview');
           setInspectingParked(po);
         }}
-        holdToDelete
+        holdToDelete={!isReadOnlyAuditor}
         deleteLabel={isAr ? 'حذف' : 'Supprimer'}
-        onDelete={(po) => {
-          deleteParkedOrder(po.id);
-          setInspectingParked(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (po) => {
+                deleteParkedOrder(po.id);
+                setInspectingParked(null);
+              }
+        }
         renderBody={(po, tab) => {
           if (tab === 'items') {
             return (
@@ -1598,8 +1742,8 @@ export const PosOrdersView: React.FC = () => {
                       <InspectorListItem
                         key={idx}
                         title={it.productName}
-                        subtitle={`${it.quantity} × ${formatMoney(it.unitPrice)}`}
-                        metaRight={formatMoney(it.totalPrice)}
+                        subtitle={`${it.quantity} × ${formatMoney(it.unitPrice, businessCurrency)}`}
+                        metaRight={formatMoney(it.totalPrice, businessCurrency)}
                         isLast={idx === po.items.length - 1}
                       />
                     ))}
@@ -1612,34 +1756,38 @@ export const PosOrdersView: React.FC = () => {
           if (tab === 'actions') {
             return (
               <div className="space-y-4">
-                <InspectorSection index={0}>
-                  <InspectorQuickActions
-                    actions={[
-                      {
-                        id: 'resume',
-                        label: isAr ? 'استئناف' : 'Reprendre',
-                        icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                        primary: true,
-                        onClick: () => {
+                {!isReadOnlyAuditor && (
+                  <>
+                    <InspectorSection index={0}>
+                      <InspectorQuickActions
+                        actions={[
+                          {
+                            id: 'resume',
+                            label: isAr ? 'استئناف' : 'Reprendre',
+                            icon: <PlayCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => {
+                              resumeParkedOrder(po.id);
+                              setInspectingParked(null);
+                              setScreen('shop');
+                            },
+                          },
+                        ]}
+                      />
+                    </InspectorSection>
+                    <InspectorSection index={1}>
+                      <InspectorWideButton
+                        label={isAr ? 'استئناف في نقطة البيع' : 'Reprendre en Caisse'}
+                        icon={<PlayCircle size={16} strokeWidth={2} aria-hidden="true" />}
+                        onClick={() => {
                           resumeParkedOrder(po.id);
                           setInspectingParked(null);
                           setScreen('shop');
-                        },
-                      },
-                    ]}
-                  />
-                </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={isAr ? 'استئناف في نقطة البيع' : 'Reprendre en Caisse'}
-                    icon={<PlayCircle size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={() => {
-                      resumeParkedOrder(po.id);
-                      setInspectingParked(null);
-                      setScreen('shop');
-                    }}
-                  />
-                </InspectorSection>
+                        }}
+                      />
+                    </InspectorSection>
+                  </>
+                )}
               </div>
             );
           }
@@ -1648,7 +1796,7 @@ export const PosOrdersView: React.FC = () => {
             <div className="space-y-4">
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={formatMoney(po.totalAmount)}
+                  value={formatMoney(po.totalAmount, businessCurrency)}
                   tone="accent"
                   caption={`${po.items.length} article(s) en attente`}
                 />
@@ -1660,17 +1808,19 @@ export const PosOrdersView: React.FC = () => {
                   {po.notes && <InspectorKeyValue label="Notes" value={po.notes} mono={false} isLast />}
                 </InspectorCard>
               </InspectorSection>
-              <InspectorSection index={2}>
-                <InspectorWideButton
-                  label={isAr ? 'استئناف في نقطة البيع' : 'Reprendre en Caisse'}
-                  icon={<PlayCircle size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => {
-                    resumeParkedOrder(po.id);
-                    setInspectingParked(null);
-                    setScreen('shop');
-                  }}
-                />
-              </InspectorSection>
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={2}>
+                  <InspectorWideButton
+                    label={isAr ? 'استئناف في نقطة البيع' : 'Reprendre en Caisse'}
+                    icon={<PlayCircle size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => {
+                      resumeParkedOrder(po.id);
+                      setInspectingParked(null);
+                      setScreen('shop');
+                    }}
+                  />
+                </InspectorSection>
+              )}
             </div>
           );
         }}
@@ -2059,16 +2209,56 @@ export const PosOrdersView: React.FC = () => {
         </>
       )}
 
+      <Modal
+        isOpen={Boolean(voidReasonPromptSale)}
+        onClose={() => setVoidReasonPromptSale(null)}
+        title={isAr ? 'سبب إلغاء البيع' : isEn ? 'Void Sale Reason' : 'Motif d’annulation'}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!voidSaleReasonInput.trim()) {
+              notifyModalValidationError();
+              return;
+            }
+            const target = voidReasonPromptSale;
+            setVoidReasonPromptSale(null);
+            if (target) setSaleToVoidWithPin(target);
+          }}
+          className="space-y-4"
+          dir={isRtl ? 'rtl' : 'ltr'}
+        >
+          <LabelInput
+            field="VoidSaleReason"
+            label={isAr ? 'السبب' : isEn ? 'Reason' : 'Motif'}
+            value={voidSaleReasonInput}
+            onChange={setVoidSaleReasonInput}
+            required
+            width="100%"
+            height={40}
+            corner={12}
+          />
+          <div className="sticky bottom-0 z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] -mb-[var(--modal-pad,24px)] py-3.5 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-3">
+            <Button type="button" tone="soft" size={40} onClick={() => setVoidReasonPromptSale(null)}>
+              {t('action_cancel')}
+            </Button>
+            <Button type="submit" tone="accent" size={40}>
+              {isAr ? 'متابعة للتحقق' : isEn ? 'Continue to PIN' : 'Continuer (PIN)'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       <PinVerificationModal
         isOpen={Boolean(saleToVoidWithPin)}
         onClose={() => setSaleToVoidWithPin(null)}
         title={isAr ? 'رمز المدير لإلغاء البيع' : isEn ? 'Manager PIN Required to Void Sale' : 'Code PIN gérant requis pour annulation'}
-        description={saleToVoidWithPin ? `#${saleToVoidWithPin.id.slice(-8).toUpperCase()} · ${formatMoney(saleToVoidWithPin.totalAmount)}` : undefined}
+        description={saleToVoidWithPin ? `#${saleToVoidWithPin.id.slice(-8).toUpperCase()} · ${formatMoney(saleToVoidWithPin.totalAmount, businessCurrency)}` : undefined}
         onSuccess={() => {
           if (!saleToVoidWithPin) return;
           voidPosSaleWithPin({
             saleId: saleToVoidWithPin.id,
-            reason: 'Manager PIN Void',
+            reason: voidSaleReasonInput.trim() || 'Manager PIN Void',
             pinVerified: true,
           });
           showToast({

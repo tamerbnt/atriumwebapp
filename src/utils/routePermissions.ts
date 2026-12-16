@@ -186,6 +186,8 @@ export function resolveSemanticRoute(
       if (canonicalCategory === 'trading_commercial') return 'trading_inventory';
       if (canonicalCategory === 'project_milestone') return 'pm_compta_stock';
       return 'shop';
+    case 'register':
+      return 'shop';
     case 'realestate_mandates':
       if (canonicalCategory !== 'real_estate') return 'shop';
       return 'realestate_mandates';
@@ -249,10 +251,17 @@ const FINANCE_TAB_ROLES_BY_CATEGORY: Record<string, Set<string>> = {
   agriculture_farming: new Set(['comptable_agricole', 'regisseur_domaine', 'hq_agro_finance']),
 };
 
-function canRoleAccessFinanceTab(category: string, canonicalRoleKey: string): boolean {
+export function canRoleAccessFinanceTab(category: string, canonicalRoleKey: string): boolean {
   const allowed = FINANCE_TAB_ROLES_BY_CATEGORY[category];
   if (!allowed) return true;
   return allowed.has(canonicalRoleKey);
+}
+
+export function canAccessCategoryFinanceTab(
+  category: BusinessCategory | string,
+  state: RolePermissionState
+): boolean {
+  return canAccessRoute(category, state, 'finance');
 }
 
 export function resolveRoleDefaultLandingScreen(
@@ -343,6 +352,25 @@ export function isOtherRoleConfigured(
   return Boolean(businessConfig?.categorySettings?.__otherRoleConfigured);
 }
 
+const CATEGORY_SWITCHER_FIELD_MAP: Readonly<Record<string, keyof RolePermissionState>> = {
+  membership_session: 'activeMembershipRole',
+  appointment_service: 'activeAppointmentRole',
+  pos_inventory: 'activePosRole',
+  education_cohort: 'activeEducationRole',
+  project_milestone: 'activePmRole',
+  freelance_solo: 'activeFreelanceRole',
+  rental_booking: 'activeRentalRole',
+  trading_commercial: 'activeTradingRole',
+  medical_clinic: 'activeMedicalRole',
+  auto_garage: 'activeGarageRole',
+  real_estate: 'activeRealEstateRole',
+  manufacturing_production: 'activeManufacturingRole',
+  legal_accounting: 'activeLegalRole',
+  logistics_delivery: 'activeLogisticsRole',
+  construction_contractor: 'activeContractorRole',
+  agriculture_farming: 'activeAgriRole',
+};
+
 export function getEffectivePermissionContext(
   category: BusinessCategory | string,
   state: RolePermissionState
@@ -354,15 +382,16 @@ export function getEffectivePermissionContext(
   const roleRank = Number(state.currentUser?.roleRank ?? 0);
 
   const roleDef = getRoleDefinition(canonicalCategory, normalizedRole);
-  const switcherHasNonExecOverride =
-    (canonicalCategory === 'membership_session' &&
-      Boolean(state.activeMembershipRole && state.activeMembershipRole !== 'owner')) ||
-    (canonicalCategory === 'appointment_service' &&
-      Boolean(state.activeAppointmentRole && state.activeAppointmentRole !== 'owner')) ||
-    (canonicalCategory === 'pos_inventory' &&
-      Boolean(state.activePosRole && state.activePosRole !== 'owner')) ||
-    (canonicalCategory === 'education_cohort' &&
-      Boolean(state.activeEducationRole && state.activeEducationRole !== 'owner'));
+  const switcherField = CATEGORY_SWITCHER_FIELD_MAP[canonicalCategory];
+  const rawSwitcherVal = switcherField ? state[switcherField] : undefined;
+  const switcherVal = typeof rawSwitcherVal === 'string' ? rawSwitcherVal.trim() : '';
+  const switcherRoleDef = switcherVal
+    ? getRoleDefinition(canonicalCategory, normalizeOperationalRole(switcherVal).toLowerCase())
+    : undefined;
+  const switcherHasNonExecOverride = Boolean(
+    switcherVal &&
+      (switcherRoleDef ? !switcherRoleDef.isExecutive : switcherVal !== 'owner' && switcherVal !== 'direction' && switcherVal !== 'gerant')
+  );
 
   const isExecutive =
     normalizedRole !== 'other' &&
@@ -385,6 +414,8 @@ const PM_DIRECTION_ROUTES = new Set([
   'pm_dir_dashboard',
   'pm_dir_projects',
   'pm_dir_new_project',
+  'pm_dir_approvals',
+  'pm_dir_reports',
   'clients',
   'history',
   'staff',

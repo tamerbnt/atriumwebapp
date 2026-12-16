@@ -21,6 +21,7 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const PosClientsView: React.FC = () => {
   const {
@@ -46,6 +47,8 @@ export const PosClientsView: React.FC = () => {
     ensurePartyForEntity,
     manualRewardGrant,
   } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const locale: 'en' | 'fr' | 'ar' =
     language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
   const L = (en: string, fr: string, ar: string) =>
@@ -142,7 +145,7 @@ export const PosClientsView: React.FC = () => {
       primaryKpiLabel={L('Active POS Customers', 'Clients actifs caisse', 'العملاء النشطون')}
       secondaryKpiLabel={L('Carnet Open Balances', 'Carnets ouverts', 'ديون الكريدت المفتوحة')}
       darkKpiLabel={L('Total Carnet Outstanding', 'Encours Carnet Total', 'إجمالي الكريدت')}
-      balanceLabel={L('Carnet Balance (DZD)', 'Solde Carnet (DZD)', 'رصيد الديون (دج)')}
+      balanceLabel={L(`Carnet Balance (${businessCurrency})`, `Solde Carnet (${businessCurrency})`, `رصيد الديون (${businessCurrency})`)}
       domainTabLabel={L('POS & Carnet', 'Achats & Carnet', 'المشتريات والكريدت')}
       extraFields={[
         {
@@ -152,18 +155,22 @@ export const PosClientsView: React.FC = () => {
           defaultValue: '0',
         },
       ]}
-      domainQuickAction={{
-        id: 'add_loyalty',
-        label: L('+100 Points', '+100 Pts Fidélité', '+100 نقطة'),
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Award size={16} strokeWidth={2} aria-hidden="true" /></span>,
-        onTrigger: (client, upsertClient) => {
-          if (rewardsPolicy.manualGrantPinRequired) {
-            setPendingPointsGrant({ client, upsertClient });
-            return;
-          }
-          executeQuickPointsGrant(client, upsertClient, false);
-        },
-      }}
+      domainQuickAction={
+        isReadOnlyAuditor
+          ? undefined
+          : {
+              id: 'add_loyalty',
+              label: L('+100 Points', '+100 Pts Fidélité', '+100 نقطة'),
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Award size={16} strokeWidth={2} aria-hidden="true" /></span>,
+              onTrigger: (client, upsertClient) => {
+                if (rewardsPolicy.manualGrantPinRequired) {
+                  setPendingPointsGrant({ client, upsertClient });
+                  return;
+                }
+                executeQuickPointsGrant(client, upsertClient, false);
+              },
+            }
+      }
       formatRowOverrides={(client) => {
         const nameLower = client.fullName.trim().toLowerCase();
         const carnet = carnetSummaries.find(
@@ -175,7 +182,7 @@ export const PosClientsView: React.FC = () => {
           carnet?.currentBalanceDzd ?? Math.round(centimesToDzd(client.balanceCentimes || 0));
         return {
           metricPrimary:
-            balDzd > 0 ? `${Math.round(balDzd).toLocaleString('en-US')} DZD` : L('Settled', 'Soldé', 'مسدد'),
+            balDzd > 0 ? formatMoney(Math.round(balDzd), businessCurrency) : L('Settled', 'Soldé', 'مسدد'),
           metricSecondary: `${client.loyaltyPoints || 0} pts · ${client.barcodeValue || ''}`,
         };
       }}
@@ -230,7 +237,7 @@ export const PosClientsView: React.FC = () => {
               <InspectorBigStat
                 value={
                   carnetDebtDzd > 0
-                    ? `${Math.round(carnetDebtDzd).toLocaleString('en-US')} DZD`
+                    ? formatMoney(Math.round(carnetDebtDzd), businessCurrency)
                     : L('Settled', 'Soldé', 'مسدد')
                 }
                 tone={carnetDebtDzd > 0 ? 'accent' : 'ok'}
@@ -240,54 +247,56 @@ export const PosClientsView: React.FC = () => {
                     : L('Ready for Carnet / Credit checkout', 'Prêt pour vente à crédit', 'جاهز للبيع الآجل')
                 }
               />
-              <div className="mt-2 flex items-center gap-2">
-                <div className="flex-1">
-                  <LabelInput
-                    field="posRepayInput"
-                    label={L('Payment / Charge DZD', 'Versement / Crédit (DZD)', 'مبلغ التسديد (دج)')}
-                    type="number"
-                    value={repayTargetId === client.id ? repayAmount : ''}
-                    onChange={(val) => {
-                      setRepayTargetId(client.id);
-                      setRepayAmount(val);
+              {!isReadOnlyAuditor && (
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="flex-1">
+                    <LabelInput
+                      field="posRepayInput"
+                      label={L(`Payment / Charge (${businessCurrency})`, `Versement / Crédit (${businessCurrency})`, `مبلغ التسديد (${businessCurrency})`)}
+                      type="number"
+                      value={repayTargetId === client.id ? repayAmount : ''}
+                      onChange={(val) => {
+                        setRepayTargetId(client.id);
+                        setRepayAmount(val);
+                      }}
+                      placeholder="2500"
+                      height={38}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    tone="accent"
+                    size={38}
+                    leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => {
+                      const amt = parseFloat(repayTargetId === client.id ? repayAmount : '0');
+                      if (!Number.isFinite(amt) || amt <= 0) return;
+                      recordPosCarnetEntry({
+                        customerId: client.id,
+                        customerName: client.fullName,
+                        customerPhone: client.phone,
+                        entryType: 'repayment',
+                        amountDzd: amt,
+                        paymentMethod: 'Cash',
+                        notes: 'Règlement depuis fiche client',
+                      });
+                      const nextBalCentimes = Math.max(
+                        0,
+                        (client.balanceCentimes || 0) - Math.round(amt * 100)
+                      );
+                      void upsertClient({ ...client, balanceCentimes: nextBalCentimes });
+                      setRepayAmount('');
+                      showToast({
+                        type: 'success',
+                        title: L('Carnet payment saved', 'Règlement Carnet enregistré', 'تم تسجيل الدفعة'),
+                        message: `${client.fullName}: -${formatMoney(amt, businessCurrency)}`,
+                      });
                     }}
-                    placeholder="2500"
-                    height={38}
-                  />
+                  >
+                    {L('Pay', 'Encaisser', 'تحصيل')}
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  tone="accent"
-                  size={38}
-                  leading={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => {
-                    const amt = parseFloat(repayTargetId === client.id ? repayAmount : '0');
-                    if (!Number.isFinite(amt) || amt <= 0) return;
-                    recordPosCarnetEntry({
-                      customerId: client.id,
-                      customerName: client.fullName,
-                      customerPhone: client.phone,
-                      entryType: 'repayment',
-                      amountDzd: amt,
-                      paymentMethod: 'Cash',
-                      notes: 'Règlement depuis fiche client',
-                    });
-                    const nextBalCentimes = Math.max(
-                      0,
-                      (client.balanceCentimes || 0) - Math.round(amt * 100)
-                    );
-                    void upsertClient({ ...client, balanceCentimes: nextBalCentimes });
-                    setRepayAmount('');
-                    showToast({
-                      type: 'success',
-                      title: L('Carnet payment saved', 'Règlement Carnet enregistré', 'تم تسجيل الدفعة'),
-                      message: `${client.fullName}: -${formatMoney(amt)}`,
-                    });
-                  }}
-                >
-                  {L('Pay', 'Encaisser', 'تحصيل')}
-                </Button>
-              </div>
+              )}
             </InspectorSection>
 
             <InspectorSection index={1} title={L('Recent Receipts', 'Tickets Récents', 'المبيعات الأخيرة')}>
@@ -298,7 +307,7 @@ export const PosClientsView: React.FC = () => {
                       key={sale.id}
                       title={`${sale.items?.map((i) => i.productName).join(', ') || sale.id.slice(0, 8)}`}
                       subtitle={`${sale.createdAt.split('T')[0]} · ${sale.paymentMethod}`}
-                      metaRight={formatMoney(sale.totalAmount)}
+                      metaRight={formatMoney(sale.totalAmount, businessCurrency)}
                       badge={{
                         label: sale.status === 'Voided' ? L('Void', 'Annulé', 'ملغى') : L('Paid', 'Payé', 'مدفوع'),
                         tone: sale.status === 'Voided' ? 'danger' : 'ok',
@@ -336,10 +345,14 @@ export const PosClientsView: React.FC = () => {
                         label: rx.labStatus,
                         tone: rx.labStatus === 'ready' || rx.labStatus === 'delivered' ? 'ok' : 'warn',
                       }}
-                      onClick={() => {
-                        const next = opticalNextStatus[rx.labStatus] || 'delivered';
-                        upsertOpticalPrescription({ ...rx, labStatus: next });
-                      }}
+                      onClick={
+                        isReadOnlyAuditor
+                          ? undefined
+                          : () => {
+                              const next = opticalNextStatus[rx.labStatus] || 'delivered';
+                              upsertOpticalPrescription({ ...rx, labStatus: next });
+                            }
+                      }
                       isLast={idx === clientRxList.length - 1}
                     />
                   ))}

@@ -1082,7 +1082,7 @@ export function buildFreelanceHistorique(params: {
       timeLabel: l3(language, 'Maintenant', 'Now', 'الآن'),
       sortKey: `${todayIsoDate()}T23:59:59`,
       actorOrBranch: branchName,
-      targetScreen: 'analytics',
+      targetScreen: 'scheduler',
     });
   }
 
@@ -1099,7 +1099,7 @@ export function buildFreelanceHistorique(params: {
       timeLabel: tl.date,
       sortKey: tl.date || FALLBACK_SORT_DATE,
       actorOrBranch: branchName,
-      targetScreen: 'analytics',
+      targetScreen: 'scheduler',
     });
   }
 

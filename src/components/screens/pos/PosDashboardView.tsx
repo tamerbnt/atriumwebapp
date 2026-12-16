@@ -13,16 +13,14 @@ import {
   useAtriumSelector,
   useDashboardShellState,
   shallowEqualObjects,
-  setScreenAction as setScreen,
   selectCurrentProductsFromState,
   selectCurrentSalesFromState,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
-import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardPos } from '../../ui/skeleton/StructuralSkeletons';
-import { AtriumButton } from '../../ui/AtriumButton';
 import {
   DashboardBentoFrame,
   DashboardHeader,
@@ -49,8 +47,6 @@ export interface PosDashboardViewProps {
 
 export const PosDashboardView: React.FC<PosDashboardViewProps> = () => {
   const { language, isRtl } = useTranslation();
-  const isReadOnlyAuditor = useIsReadOnlyAuditor();
-  const canOpenShop = useCanAccessScreen('shop');
   const businessCurrency = useBusinessCurrency();
   const {
     theme,
