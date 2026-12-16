@@ -22,7 +22,7 @@ import {
 } from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useBusinessCurrency, useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
-import { PurchaseDocument, CommercialDocument } from '../../../types';
+import { PurchaseDocument, CommercialDocument, UnifiedCurrency } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -337,7 +337,7 @@ export const TradingPurchasesView: React.FC = () => {
       partyId: settlingBillDoc.supplierId,
       partyName: settlingBillDoc.supplierName,
       amountDzd: settlingBillDoc.totalTtc,
-      currency: settlingBillDoc.currency || businessCurrency,
+      currency: ((settlingBillDoc.currency || businessCurrency) as UnifiedCurrency),
       method: billSettleMethod,
       paymentDate: billSettleDate,
       instrumentNumber: billSettleRef.trim() || undefined,

@@ -38,6 +38,7 @@ import {
 } from '../../../services/store';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -61,6 +62,7 @@ interface ProjectBillingPortalPanelProps {
   selectedProjectId?: string;
   onSelectProjectId?: (projectId: string) => void;
   defaultSubView?: 'billing' | 'portal';
+  isViewOnly?: boolean;
 }
 
 export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps> = ({
@@ -71,8 +73,12 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
   selectedProjectId,
   onSelectProjectId,
   defaultSubView = 'billing',
+  isViewOnly = false,
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
+  const auditorLock = useIsReadOnlyAuditor();
+  const readOnly = Boolean(isViewOnly || auditorLock);
   const taxContext = useTaxRegimeContext();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -157,9 +163,9 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
   const [portalErrorById, setPortalErrorById] = useState<Record<string, string>>({});
 
   const formatProjectMoney = (amountDzd: number) => {
-    if (projectCurrency === 'DZD') return formatMoney(amountDzd, 'DZD');
+    if (projectCurrency === 'DZD') return formatMoney(amountDzd, businessCurrency);
     const fxVal = convertDzdToProjectCurrency(amountDzd, projectCurrency, projectFxRate);
-    return `${fxVal.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${projectCurrency} (${formatMoney(amountDzd, 'DZD')})`;
+    return `${fxVal.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${projectCurrency} (${formatMoney(amountDzd, businessCurrency)})`;
   };
 
   const handleProjectChange = (id: string) => {
@@ -175,7 +181,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
   };
 
   const handleOpenQuoteComposer = () => {
-    if (!activeProject) return;
+    if (readOnly || !activeProject) return;
     const budgetInCurrency = convertDzdToProjectCurrency(
       activeProject.budgetCapDzd,
       projectCurrency,
@@ -205,7 +211,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
   };
 
   const handleBillMilestone = (ms: PMMilestone) => {
-    if (!activeProject) return;
+    if (readOnly || !activeProject) return;
     const check = computeMilestoneInvoiceableAmount({
       milestone: ms,
       project: activeProject,
@@ -240,6 +246,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
     bat: PMBatDeliverable,
     decision: 'approved' | 'revision_requested' | 'override_granted'
   ) => {
+    if (readOnly) return;
     const comment = portalCommentsById[bat.id] || '';
     const res = submitClientPortalDeliverableReview({
       deliverableId: bat.id,
@@ -391,17 +398,19 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() =>
+                disabled={readOnly}
+                onClick={() => {
+                  if (readOnly) return;
                   updatePmProjectConfig(activeProject.id, {
                     currency: fxDraftCurrency,
                     fxRateToDzd:
                       fxDraftCurrency === 'DZD' ? 1 : Number(fxDraftRate || DEFAULT_FX_RATES_TO_DZD[fxDraftCurrency]),
-                  })
-                }
+                  });
+                }}
               >
                 {t('pm_depth_apply_fx')}
               </AtriumButton>
-              {isPhase2_5Enabled() && (
+              {!readOnly && isPhase2_5Enabled() && (
                 <div className="ml-auto">
                   <AtriumButton
                     type="button"
@@ -484,9 +493,9 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                               {t('pm_depth_milestone_val')}:{' '}
                               {formatProjectMoney(invoiceability.milestoneTotalDzd)} ·{' '}
                               {t('pm_depth_already_billed')}:{' '}
-                              {formatMoney(invoiceability.alreadyInvoicedDzd, 'DZD')} ·{' '}
+                              {formatMoney(invoiceability.alreadyInvoicedDzd, businessCurrency)} ·{' '}
                               {t('pm_depth_remaining_billable')}:{' '}
-                              {formatMoney(invoiceability.remainingBillableDzd, 'DZD')}
+                              {formatMoney(invoiceability.remainingBillableDzd, businessCurrency)}
                             </p>
                           </div>
 
@@ -497,6 +506,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                 type="number"
                                 min={0}
                                 max={100}
+                                disabled={readOnly}
                                 aria-label={`Approved percent for ${ms.title}`}
                                 value={currentPct}
                                 onChange={(e) =>
@@ -508,15 +518,17 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                 className="w-16 h-8 px-2 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--r-check,6px)] tabular-nums text-center"
                               />
                             </label>
-                            <AtriumButton
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => approvePmMilestonePartial(ms.id, currentPct)}
-                            >
-                              {t('pm_depth_validate_partial_btn')}
-                            </AtriumButton>
-                            {isPhase2_5Enabled() && (
+                            {!readOnly && (
+                              <AtriumButton
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => approvePmMilestonePartial(ms.id, currentPct)}
+                              >
+                                {t('pm_depth_validate_partial_btn')}
+                              </AtriumButton>
+                            )}
+                            {!readOnly && isPhase2_5Enabled() && (
                               <AtriumButton
                                 type="button"
                                 variant="primary"
@@ -590,7 +602,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             <p className="t-cap text-[var(--muted)] tabular-nums">
                               {doc.docDate} · {totalAmt.toLocaleString('fr-FR')} {docCurrency}
                               {docCurrency !== 'DZD'
-                                ? ` (≈ ${formatMoney(Math.round(totalAmt * (doc.fxRate || 1)), 'DZD')})`
+                                ? ` (≈ ${formatMoney(Math.round(totalAmt * (doc.fxRate || 1)), businessCurrency)})`
                                 : ''}{' '}
                               · {isAr ? 'المتبقي:' : isEn ? 'Due:' : 'Reste :'}{' '}
                               {balanceAmt.toLocaleString('fr-FR')} {docCurrency}
@@ -598,7 +610,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {doc.status === 'Draft' && (
+                            {!readOnly && doc.status === 'Draft' && (
                               <AtriumButton
                                 type="button"
                                 variant="primary"
@@ -617,7 +629,8 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             >
                               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
                             </AtriumButton>
-                            {isPhase2_5Enabled() &&
+                            {!readOnly &&
+                              isPhase2_5Enabled() &&
                               doc.status !== 'Draft' &&
                               doc.docType === 'facture' &&
                               doc.balanceDueCentimes > 0 && (
@@ -631,7 +644,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                   {isAr ? 'تحصيل' : isEn ? 'Collect (6.2)' : 'Encaisser (6.2)'}
                                 </AtriumButton>
                               )}
-                            {doc.status !== 'Draft' && doc.docType === 'facture' && (
+                            {!readOnly && doc.status !== 'Draft' && doc.docType === 'facture' && (
                               <AtriumButton
                                 type="button"
                                 variant="ghost"
@@ -775,37 +788,39 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                           placeholder={t('pm_depth_portal_comment_ph')}
                         />
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <AtriumButton
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
-                            onClick={() => handlePortalAction(bat, 'approved')}
-                          >
-                            {t('pm_depth_portal_approve_btn')}
-                          </AtriumButton>
-                          <AtriumButton
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
-                            onClick={() => handlePortalAction(bat, 'revision_requested')}
-                          >
-                            {t('pm_depth_portal_revision_btn')}
-                          </AtriumButton>
-                          {atLimit && (
+                        {!readOnly && (
+                          <div className="flex flex-wrap items-center gap-2">
                             <AtriumButton
                               type="button"
-                              variant="ghost"
+                              variant="primary"
                               size="sm"
-                              icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
-                              onClick={() => handlePortalAction(bat, 'override_granted')}
+                              icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
+                              onClick={() => handlePortalAction(bat, 'approved')}
                             >
-                              {t('pm_depth_portal_override_btn')}
+                              {t('pm_depth_portal_approve_btn')}
                             </AtriumButton>
-                          )}
-                        </div>
+                            <AtriumButton
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              icon={<AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />}
+                              onClick={() => handlePortalAction(bat, 'revision_requested')}
+                            >
+                              {t('pm_depth_portal_revision_btn')}
+                            </AtriumButton>
+                            {atLimit && (
+                              <AtriumButton
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
+                                onClick={() => handlePortalAction(bat, 'override_granted')}
+                              >
+                                {t('pm_depth_portal_override_btn')}
+                              </AtriumButton>
+                            )}
+                          </div>
+                        )}
 
                         {history.length > 0 && (
                           <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5">

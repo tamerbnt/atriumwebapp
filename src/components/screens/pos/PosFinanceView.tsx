@@ -510,7 +510,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
       'Category',
       'Payment Method',
       'Handled By',
-      'Amount (DA)',
+      `Amount (${businessCurrency})`,
       isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
       'Notes',
     ];
@@ -526,7 +526,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
       e.notes || '',
     ]);
     downloadCsvSafe(`atrium-pos-expenses-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-  }, [sortedExpenses, branchesById, currentBranch, language, isAr, isEn]);
+  }, [sortedExpenses, branchesById, currentBranch, language, isAr, isEn, businessCurrency]);
 
   const statusOptions = useMemo(
     () => [

@@ -38,6 +38,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { localizeText } from '../../common/dashboard';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { getRoleDefinition } from '../../../utils/roleCatalog';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import type { PMProject, UnifiedCurrency } from '../../../types/index';
 
 export interface ProjectNewBriefModalProps {
@@ -56,6 +57,11 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
   onCreated,
 }) => {
   const { t, language, isRtl } = useTranslation();
+  const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const defaultModalCurrency: UnifiedCurrency = (
+    ['DZD', 'EUR', 'USD'].includes(businessCurrency) ? businessCurrency : 'DZD'
+  ) as UnifiedCurrency;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -155,7 +161,7 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
   const [budgetCap, setBudgetCap] = useState('');
   const [maxField, setMaxField] = useState('');
   const [margin, setMargin] = useState(() => String(targetMarginPercent));
-  const [currency, setCurrency] = useState<UnifiedCurrency>('DZD');
+  const [currency, setCurrency] = useState<UnifiedCurrency>(defaultModalCurrency);
   const [fxRate, setFxRate] = useState('1');
   const [alertThreshold, setAlertThreshold] = useState('85');
   const [maxRevisions, setMaxRevisions] = useState('3');
@@ -184,7 +190,7 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
     setBudgetCap('');
     setMaxField('');
     setMargin(String(targetMarginPercent));
-    setCurrency('DZD');
+    setCurrency(defaultModalCurrency);
     setFxRate('1');
     setAlertThreshold('85');
     setMaxRevisions('3');
@@ -196,7 +202,7 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
     setShowAdvanced(false);
     setIsSubmitting(false);
     setErrors({});
-  }, [isOpen, pmClients, targetMarginPercent, defaultNonPrint, defaultPmLead, defaultCreaLead]);
+  }, [isOpen, pmClients, targetMarginPercent, defaultNonPrint, defaultPmLead, defaultCreaLead, defaultModalCurrency]);
 
   const effectiveClientId = useMemo(
     () => (pmClients.some((c) => c.id === clientId) ? clientId : pmClients[0]?.id || ''),
@@ -511,7 +517,7 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
                 value={maxField}
                 onChange={setMaxField}
                 placeholder="650000"
-                suffix={<span className="t-cap text-[var(--text-2)]">DZD</span>}
+                suffix={<span className="t-cap text-[var(--text-2)]">{businessCurrency}</span>}
                 height={40}
               />
               {errors.maxField && (
@@ -718,7 +724,7 @@ export const ProjectNewBriefModal: React.FC<ProjectNewBriefModalProps> = ({
           <Button
             type="submit"
             tone="accent"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isReadOnlyAuditor}
             morphLoading={isSubmitting}
             data-guide-action="pm-create-project"
             leading={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}

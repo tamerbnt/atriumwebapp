@@ -4,7 +4,7 @@ import type { PMMilestone, PMProject, PMTimesheet, StaffMember } from '../../../
 import { computeTeamUtilization } from '../../../utils/projectDepth';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -26,6 +26,7 @@ interface ProjectTimesheetsPanelProps {
   ) => void;
   onApproveTimesheet: (id: string) => void;
   onDeleteTimesheet: (id: string) => void;
+  isViewOnly?: boolean;
 }
 
 export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
@@ -40,9 +41,12 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
   onRecordTimesheet,
   onApproveTimesheet,
   onDeleteTimesheet,
+  isViewOnly = false,
 }) => {
   const { t, language, isRtl } = useTranslation();
   const businessCurrency = useBusinessCurrency();
+  const auditorLock = useIsReadOnlyAuditor();
+  const readOnly = Boolean(isViewOnly || auditorLock);
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -83,7 +87,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!effectiveProject) return;
+    if (readOnly || !effectiveProject) return;
     const hrs = Number(hoursWorked);
     if (!Number.isFinite(hrs) || hrs <= 0 || !taskSummary.trim()) return;
 
@@ -307,7 +311,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                 size="md"
                 className="w-full justify-center"
                 icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                disabled={!effectiveProject || !taskSummary.trim()}
+                disabled={readOnly || !effectiveProject || !taskSummary.trim()}
               >
                 {t('pm_depth_ts_submit')}
               </AtriumButton>
@@ -453,7 +457,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                           <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
                             {formatMoney(Math.round(ts.hoursWorked * ts.hourlyCostDzd), businessCurrency)}
                           </span>
-                          {ts.approvalStatus !== 'approved' && (
+                          {!readOnly && ts.approvalStatus !== 'approved' && (
                             <button
                               type="button"
                               aria-label={`Approve timesheet ${ts.staffName}`}
@@ -465,15 +469,17 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                               {isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider'}
                             </button>
                           )}
-                          <button
-                            type="button"
-                            aria-label={`Delete timesheet ${ts.taskSummary}`}
-                            onClick={() => onDeleteTimesheet(ts.id)}
-                            data-sq="ctl-sm"
-                            className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                          >
-                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                          </button>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              aria-label={`Delete timesheet ${ts.taskSummary}`}
+                              onClick={() => onDeleteTimesheet(ts.id)}
+                              data-sq="ctl-sm"
+                              className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                            >
+                              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}

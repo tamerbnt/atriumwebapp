@@ -117,7 +117,6 @@ export const TradingCatalogView: React.FC = () => {
     deleteTradingPriceList,
     retryCloudSync,
   } = useAtriumActions();
-  const businessCurrency = useBusinessCurrency();
   const boutiqueStrings = useMemo(() => getBoutiqueStrings(language, businessCurrency), [language, businessCurrency]);
   const perms = useMemo(
     () =>

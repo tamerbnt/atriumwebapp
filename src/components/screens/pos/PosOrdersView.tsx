@@ -2041,7 +2041,8 @@ export const PosOrdersView: React.FC = () => {
                         line.productId ? it.productId === line.productId : it.productName === line.productName
                       )?.unitPrice || 0;
                     return sum + qty * unitPrice;
-                  }, 0)
+                  }, 0),
+                  businessCurrency
                 )}
               </div>
             </div>

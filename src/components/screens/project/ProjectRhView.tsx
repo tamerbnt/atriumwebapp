@@ -22,6 +22,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   Users,
   Star,
@@ -147,7 +148,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   );
   const effectiveRole = getEffectiveUserRole('project_milestone', { currentUser, activePmRole });
   const canViewHrTabs = canAccessStaffScreen('project_milestone', effectiveRole);
-  const hasAccess = canViewHrTabs;
+  const canAccessPmRhScreen = useCanAccessScreen('pm_rh_talents');
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const hasAccess = canViewHrTabs && canAccessPmRhScreen;
 
   useEffect(() => {
     if (!hasAccess) {
@@ -451,6 +454,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
 
   const handleCreateTalent = (e: React.FormEvent, source: 'portal' | 'walkin') => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const activeAccountId = (account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {
@@ -747,15 +751,19 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           setActiveTab('dossier');
         },
       },
-      {
-        id: 'toggle',
-        label: talent.status === 'active' ? 'Suspendre' : 'Activer',
-        icon: talent.status === 'active' ? <PauseCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-        onClick: () => {
-          const next = talent.status === 'active' ? 'paused' : 'active';
-          updatePmTalentStatus(talent.id, next);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'toggle',
+              label: talent.status === 'active' ? 'Suspendre' : 'Activer',
+              icon: talent.status === 'active' ? <PauseCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+              onClick: () => {
+                const next = talent.status === 'active' ? 'paused' : 'active';
+                updatePmTalentStatus(talent.id, next);
+              },
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedTalentIds.has(talent.id) ? 'Détacher' : 'Épingler',
@@ -763,7 +771,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         onClick: () => handleTogglePin(talent),
       },
     ],
-    [pinnedTalentIds, updatePmTalentStatus, handleTogglePin, setActiveTab]
+    [pinnedTalentIds, updatePmTalentStatus, handleTogglePin, setActiveTab, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -778,17 +786,21 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           setActiveTab('dossier');
         },
       },
-      {
-        id: 'toggle',
-        label: talent.status === 'active' ? 'Suspendre' : 'Activer',
-        icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
-        onClick: () => {
-          const next = talent.status === 'active' ? 'paused' : 'active';
-          updatePmTalentStatus(talent.id, next);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'toggle',
+              label: talent.status === 'active' ? 'Suspendre' : 'Activer',
+              icon: <CheckCircle size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
+              onClick: () => {
+                const next = talent.status === 'active' ? 'paused' : 'active';
+                updatePmTalentStatus(talent.id, next);
+              },
+            },
+          ]
+        : []),
     ],
-    [updatePmTalentStatus, setActiveTab]
+    [updatePmTalentStatus, setActiveTab, isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -847,11 +859,15 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             {t('pm_rh_btn_export_excel')}
           </AtriumButton>
         }
-        primaryAction={{
-          label: t('pm_rh_btn_new_candidate'),
-          onClick: () => setActiveTab('walkin'),
-          dataAction: 'add-talent',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: t('pm_rh_btn_new_candidate'),
+                onClick: () => setActiveTab('walkin'),
+                dataAction: 'add-talent',
+              }
+        }
       />
 
       <BeadTabs
@@ -978,35 +994,43 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                 setTalentSortBy(key);
                 setTalentSortDir(dir);
               }}
-              selectedIds={selectedTalentIds}
-              onSelectionChange={setSelectedTalentIds}
+              selectedIds={isReadOnlyAuditor ? undefined : selectedTalentIds}
+              onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedTalentIds}
               openItemId={activeInspectedTalent?.id ?? null}
               isPinned={(item) => pinnedTalentIds.has(item.id)}
               onTogglePin={handleTogglePin}
               onItemClick={handleSelectTalent}
               onViewDetails={handleSelectTalent}
-              bulkSecondaryAction={{
-                label: 'Activer Profils',
-                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: (ids) => {
-                  batchUpdatePmTalentStatus(Array.from(ids), 'active');
-                  setSelectedTalentIds(new Set<string>());
-                },
-              }}
-              onBulkDelete={(ids) => {
-                batchDeletePmTalents(Array.from(ids));
-                setSelectedTalentIds(new Set<string>());
-                if (activeInspectedTalent && ids.has(activeInspectedTalent.id)) {
-                  setInspectedTalent(null);
-                }
-              }}
+              bulkSecondaryAction={
+                isReadOnlyAuditor
+                  ? undefined
+                  : {
+                      label: 'Activer Profils',
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: (ids) => {
+                        batchUpdatePmTalentStatus(Array.from(ids), 'active');
+                        setSelectedTalentIds(new Set<string>());
+                      },
+                    }
+              }
+              onBulkDelete={
+                isReadOnlyAuditor
+                  ? undefined
+                  : (ids) => {
+                      batchDeletePmTalents(Array.from(ids));
+                      setSelectedTalentIds(new Set<string>());
+                      if (activeInspectedTalent && ids.has(activeInspectedTalent.id)) {
+                        setInspectedTalent(null);
+                      }
+                    }
+              }
               getRowMeta={getRowMeta}
               getFanActions={getFanActions}
               getDetailActions={getDetailActions}
               emptyTitle={t('pm_rh_no_talents') || 'Aucun talent trouvé'}
               emptyDescription="Essayez de modifier votre filtre par wilaya ou vos termes de recherche."
-              primaryActionLabel={t('pm_rh_btn_new_candidate')}
-              onAddFirstItem={() => setActiveTab('walkin')}
+              primaryActionLabel={isReadOnlyAuditor ? undefined : t('pm_rh_btn_new_candidate')}
+              onAddFirstItem={isReadOnlyAuditor ? undefined : () => setActiveTab('walkin')}
               onResetFilters={resetFilters}
               hasActiveFilters={searchTerm.length > 0 || activeFiltersCount > 0}
               renderCard={(talent) => (
@@ -1465,7 +1489,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     />
                   </div>
                 </div>
-                <AtriumButton type="submit" variant="primary" className="w-full">
+                <AtriumButton type="submit" variant="primary" disabled={isReadOnlyAuditor} className="w-full">
                   {isAr ? 'حفظ في الدليل' : isEn ? 'Save to Pool' : 'Enregistrer dans le Répertoire'}
                 </AtriumButton>
               </form>
@@ -1575,16 +1599,20 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               <InspectorSection index={0} title="Actions Rapides">
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'toggle',
-                      label: talent.status === 'active' ? 'Suspendre' : 'Activer',
-                      icon: talent.status === 'active' ? <PauseCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: talent.status !== 'active',
-                      onClick: () => {
-                        const next = talent.status === 'active' ? 'paused' : 'active';
-                        updatePmTalentStatus(talent.id, next);
-                      },
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'toggle',
+                            label: talent.status === 'active' ? 'Suspendre' : 'Activer',
+                            icon: talent.status === 'active' ? <PauseCircle size={16} strokeWidth={2} aria-hidden="true" /> : <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: talent.status !== 'active',
+                            onClick: () => {
+                              const next = talent.status === 'active' ? 'paused' : 'active';
+                              updatePmTalentStatus(talent.id, next);
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       id: 'dossier',
                       label: 'Dossier 4 Piliers',
@@ -1626,9 +1654,14 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               <InspectorSection index={3} title="Notes Évaluation RH">
                 <InspectorNotesField
                   value={talent.hrNotes ?? ''}
-                  onSave={(next) => {
-                    updatePmTalentNotes(talent.id, next);
-                  }}
+                  readOnly={isReadOnlyAuditor}
+                  onSave={
+                    isReadOnlyAuditor
+                      ? undefined
+                      : (next) => {
+                          updatePmTalentNotes(talent.id, next);
+                        }
+                  }
                 />
               </InspectorSection>
 

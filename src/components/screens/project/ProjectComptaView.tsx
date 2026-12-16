@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
   useAtriumSelector,
   shallowEqualObjects,
@@ -18,6 +19,8 @@ import {
   setScreenAction as setScreen,
   useAtriumActions,
 } from '../../../services/store';
+import { getEffectiveUserRole } from '../../../utils/staffRules';
+import { isExecutiveRole } from '../../../utils/roleCatalog';
 import { runUndoBatch } from '../../../services/undoEngine';
 import {
   computeProjectRealProfitability,
@@ -159,6 +162,9 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
 
   const {
     currentBranch,
+    businessConfig,
+    currentUser,
+    activePmRole,
     branches,
     pmProjects,
     pmMilestones,
@@ -178,6 +184,9 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   } = useAtriumSelector(
     (s) => ({
       currentBranch: selectCurrentBranchFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
+      activePmRole: s.activePmRole,
       branches: s.branches,
       pmProjects: selectCurrentPmProjectsFromState(s),
       pmMilestones: selectCurrentPmMilestonesFromState(s),
@@ -196,6 +205,21 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       isSyncTimeout: s.isSyncTimeout || false,
     }),
     shallowEqualObjects
+  );
+  const effectivePmRole = getEffectiveUserRole('project_milestone', { currentUser, activePmRole });
+  const isExecutiveApprover = isExecutiveRole(
+    effectivePmRole,
+    currentUser?.roleRank,
+    'project_milestone'
+  );
+  const directionApprovalThresholdDzd =
+    businessConfig?.categorySettings?.directionApprovalThresholdDzd ?? 100000;
+  const canDirectApproveExpense = useCallback(
+    (exp: PMExpense): boolean =>
+      !isReadOnlyAuditor &&
+      exp.status === 'pending_direction_approval' &&
+      (isExecutiveApprover || Number(exp.amountDzd || 0) < directionApprovalThresholdDzd),
+    [isReadOnlyAuditor, isExecutiveApprover, directionApprovalThresholdDzd]
   );
   const {
     generatePmCcpSlipsForBatch,
@@ -1399,7 +1423,23 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         label: isAr ? 'تأكيد الاسترداد' : 'Valider Remboursement',
                         icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
-                          batchApprovePmExpenses(Array.from(selectedExpenseIds));
+                          const eligibleIds = Array.from(selectedExpenseIds).filter((id) => {
+                            const found = pmExpenses.find((e) => e.id === id);
+                            return found ? canDirectApproveExpense(found) : false;
+                          });
+                          if (eligibleIds.length === 0) {
+                            showToast({
+                              type: 'warning',
+                              title: isAr ? 'تتجاوز سقف الإدارة' : isEn ? 'Direction Approval Required' : 'Validation DG Requise',
+                              message: isAr
+                                ? `المصاريف التي تفوق ${formatMoney(directionApprovalThresholdDzd, businessCurrency)} تتطلب اعتماد الإدارة.`
+                                : isEn
+                                ? `Expenses at or above ${formatMoney(directionApprovalThresholdDzd, businessCurrency)} require Direction approval.`
+                                : `Les notes ≥ ${formatMoney(directionApprovalThresholdDzd, businessCurrency)} requièrent l'arbitrage Direction.`,
+                            });
+                            return;
+                          }
+                          batchApprovePmExpenses(eligibleIds);
                           setSelectedExpenseIds(new Set<string>());
                         },
                       }
@@ -1423,7 +1463,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 }}
                 getRowMeta={getExpenseRowMeta}
                 getFanActions={(exp): KineticRowFanAction[] => [
-                  ...(!isReadOnlyAuditor && exp.status === 'pending_direction_approval'
+                  ...(canDirectApproveExpense(exp)
                     ? [
                         {
                           id: 'approve',
@@ -1458,7 +1498,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => setInspectedExpense(exp),
                   },
-                  ...(!isReadOnlyAuditor && exp.status === 'pending_direction_approval'
+                  ...(canDirectApproveExpense(exp)
                     ? [
                         {
                           id: 'approve',
@@ -2023,7 +2063,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             </InspectorSection>
             <InspectorSection index={2} title="Actions Comptables">
               <div className="space-y-2">
-                {!isReadOnlyAuditor && exp.status === 'pending_direction_approval' && (
+                {canDirectApproveExpense(exp) && (
                   <InspectorWideButton
                     label={
                       evaluateExpenseReceiptCompliance(exp).missingReceiptFlagged
@@ -2040,6 +2080,21 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     }}
                   />
                 )}
+                {!isReadOnlyAuditor &&
+                  exp.status === 'pending_direction_approval' &&
+                  !canDirectApproveExpense(exp) && (
+                    <div
+                      data-sq="ctl"
+                      data-sq-border="none"
+                      className="p-3 bg-[var(--warn-bg)] text-[var(--warn-fg)] t-cap font-semibold"
+                    >
+                      {isAr
+                        ? `يتطلب اعتماد الإدارة (≥ ${formatMoney(directionApprovalThresholdDzd, businessCurrency)})`
+                        : isEn
+                        ? `Requires Direction approval (≥ ${formatMoney(directionApprovalThresholdDzd, businessCurrency)})`
+                        : `Arbitrage Direction requis (≥ ${formatMoney(directionApprovalThresholdDzd, businessCurrency)})`}
+                    </div>
+                  )}
                 {exp.receiptPhotoUrl && (
                   <InspectorWideButton
                     label="Inspecter Scan Justificatif"

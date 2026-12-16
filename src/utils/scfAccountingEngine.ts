@@ -6,6 +6,9 @@ import {
 } from './money';
 import { validateAndBalanceSCFEntry } from './legalRules';
 import type {
+  PMCcpSlip,
+  PMExpense,
+  PMPayrollBatch,
   PurchaseDocument,
   Sale,
   SCFJournalEntry,
@@ -823,6 +826,121 @@ export function buildPostingFromLegalScfEntry(entry: SCFJournalEntry): ScfPostin
       debitCentimes: dzdToCentimes(Number(l.debitDzd || 0)),
       creditCentimes: dzdToCentimes(Number(l.creditDzd || 0)),
     })),
+  };
+}
+
+export function buildPostingForPmExpense(expense: PMExpense): ScfPostingDraft {
+  const totalCentimes = dzdToCentimes(Math.max(0, Number(expense.amountDzd || 0)));
+  const isMaterialsOrEquipment = expense.category === 'materials' || expense.category === 'equipment';
+  const debitAcct = isMaterialsOrEquipment
+    ? { code: '601000', label: 'Matières premières consommées' }
+    : { code: '600000', label: 'Achats de marchandises vendues' };
+
+  return {
+    journalCode: 'AC',
+    entryDate: (expense.directionApprovedAt || expense.createdAt || new Date().toISOString()).slice(0, 10),
+    pieceRef: `PM-EXP-${expense.id.slice(-6).toUpperCase()}`,
+    libelle: `Frais mission ${expense.projectTitle || expense.title} · ${expense.title}`,
+    sourceVertical: 'project_milestone',
+    sourceEventType: 'purchase_receipt',
+    sourceDocId: expense.id,
+    idempotencyKey: `pm_expense:${expense.id}`,
+    currency: 'DZD',
+    fxRate: 1,
+    lines: absorbRoundingOrFxDelta(
+      [
+        {
+          accountCode: debitAcct.code,
+          accountLabel: debitAcct.label,
+          partyId: expense.declaredByUserId,
+          partyName: expense.declaredByUserName,
+          debitCentimes: totalCentimes,
+          creditCentimes: 0,
+        },
+        {
+          accountCode: '401000',
+          accountLabel: 'Fournisseurs de stocks et services',
+          partyId: expense.declaredByUserId,
+          partyName: expense.declaredByUserName,
+          debitCentimes: 0,
+          creditCentimes: totalCentimes,
+        },
+      ],
+      500
+    ),
+  };
+}
+
+export function buildPostingForPmPayrollBatch(batch: PMPayrollBatch): ScfPostingDraft {
+  const totalCentimes = dzdToCentimes(Math.max(0, Number(batch.totalAmountDzd || 0)));
+  return {
+    journalCode: 'PA',
+    entryDate: (batch.directionApprovedAt || batch.createdAt || new Date().toISOString()).slice(0, 10),
+    pieceRef: batch.batchNumber || `PM-PAY-${batch.id.slice(-6).toUpperCase()}`,
+    libelle: `Paie terrain ${batch.batchNumber} (${batch.totalBeneficiaries} bénéficiaires · ${batch.missionCode || batch.projectTitle})`,
+    sourceVertical: 'project_milestone',
+    sourceEventType: 'payroll_run',
+    sourceDocId: batch.id,
+    idempotencyKey: `pm_payroll_batch:${batch.id}`,
+    currency: 'DZD',
+    fxRate: 1,
+    lines: absorbRoundingOrFxDelta(
+      [
+        {
+          accountCode: '631000',
+          accountLabel: 'Rémunérations du personnel',
+          debitCentimes: totalCentimes,
+          creditCentimes: 0,
+        },
+        {
+          accountCode: '421000',
+          accountLabel: 'Personnel - Rémunérations dues',
+          debitCentimes: 0,
+          creditCentimes: totalCentimes,
+        },
+      ],
+      500
+    ),
+  };
+}
+
+export function buildPostingForPmCcpDisbursement(
+  batch: PMPayrollBatch,
+  slips: PMCcpSlip[] = []
+): ScfPostingDraft {
+  const slipsTotalDzd =
+    slips.length > 0
+      ? slips.reduce((sum, s) => sum + Number(s.amountDzd || 0), 0)
+      : Number(batch.totalAmountDzd || 0);
+  const totalCentimes = dzdToCentimes(Math.max(0, slipsTotalDzd));
+  return {
+    journalCode: 'BN',
+    entryDate: (batch.ccpGeneratedAt || new Date().toISOString()).slice(0, 10),
+    pieceRef: `CCP-${batch.batchNumber || batch.id.slice(-6).toUpperCase()}`,
+    libelle: `Décaissement CCP ${batch.batchNumber} (${slips.length || batch.totalBeneficiaries} bordereaux SFP 01)`,
+    sourceVertical: 'project_milestone',
+    sourceEventType: 'payment',
+    sourceDocId: batch.id,
+    idempotencyKey: `pm_ccp_disbursement:${batch.id}`,
+    currency: 'DZD',
+    fxRate: 1,
+    lines: absorbRoundingOrFxDelta(
+      [
+        {
+          accountCode: '421000',
+          accountLabel: 'Personnel - Rémunérations dues',
+          debitCentimes: totalCentimes,
+          creditCentimes: 0,
+        },
+        {
+          accountCode: '517000',
+          accountLabel: 'CCP Algérie Poste / BaridiMob',
+          debitCentimes: 0,
+          creditCentimes: totalCentimes,
+        },
+      ],
+      500
+    ),
   };
 }
 

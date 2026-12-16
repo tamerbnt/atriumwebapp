@@ -1192,7 +1192,7 @@ export const projectMilestoneService = {
         let query = (client as any)
           .from('pm_expenses')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, project_id, project_title, mission_id, mission_code, title, category, amount_dzd, declared_by_user_id, declared_by_user_name, declared_by_role, receipt_photo_url, has_fiscal_invoice, fiscal_nif, status, direction_approved_at, direction_notes, is_equipment_auto_created, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, project_id, project_title, mission_id, mission_code, title, category, amount_dzd, declared_by_user_id, declared_by_user_name, declared_by_role, receipt_photo_url, has_fiscal_invoice, fiscal_nif, status, direction_approved_at, direction_notes, missing_receipt_flagged, missing_receipt_override_reason, is_equipment_auto_created, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -1314,6 +1314,33 @@ export const projectMilestoneService = {
           .eq('batch_id', toValidUuid(batchId))
           .is('deleted_at', null)
           .order('beneficiary_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+
+        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+        return query;
+      });
+
+      return rows.map(mapPmCcpSlipFromDb);
+    } catch {
+      return [];
+    }
+  },
+
+  async fetchCcpSlipsByBranch(branchId: string, updatedAfter?: string | null): Promise<PMCcpSlip[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+
+    try {
+      const rows = await fetchAllPages<any>((from, to) => {
+        let query = (client as any)
+          .from('pm_ccp_slips')
+          .select(
+            'id, account_id, business_id, branch_id, staff_id, batch_id, talent_id, beneficiary_name, ccp_number, ccp_key, wilaya_name, amount_dzd, amount_in_words_fr, amount_in_words_ar, transaction_reference, is_printed, printed_at, version, created_at'
+          )
+          .eq('branch_id', toValidUuid(branchId))
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
           .order('id', { ascending: true })
           .range(from, to);
 

@@ -2922,6 +2922,7 @@ export interface StockMovementVoucher {
     unit: string;
   }>;
   totalValuationDzd: number;
+  linkedDocRef?: string;
   notes?: string;
   version?: number;
   createdAt: string;

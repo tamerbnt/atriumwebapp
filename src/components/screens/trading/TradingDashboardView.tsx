@@ -249,7 +249,7 @@ export const TradingDashboardView: React.FC = () => {
             series={flowSeries}
             buckets={data.stackedBuckets}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('flow', compactTf)}
             emptyMessage={localizeText(
               language,

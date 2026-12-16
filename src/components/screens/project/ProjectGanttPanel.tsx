@@ -4,7 +4,7 @@ import type { PMMilestone, PMProject } from '../../../types/index';
 import { buildGanttTimelineItems } from '../../../utils/projectDepth';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { showToast } from '../../../services/store';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -19,6 +19,7 @@ interface ProjectGanttPanelProps {
   onSelectProjectId?: (projectId: string) => void;
   onUpsertMilestone: (input: Omit<PMMilestone, 'id'> & { id?: string }) => void;
   onApproveMilestonePartial: (milestoneId: string, approvedPct: number) => void;
+  isViewOnly?: boolean;
 }
 
 export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
@@ -28,9 +29,12 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
   onSelectProjectId,
   onUpsertMilestone,
   onApproveMilestonePartial,
+  isViewOnly = false,
 }) => {
   const { t, language, isRtl } = useTranslation();
   const businessCurrency = useBusinessCurrency();
+  const auditorLock = useIsReadOnlyAuditor();
+  const readOnly = Boolean(isViewOnly || auditorLock);
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -79,6 +83,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
 
   const handleAddMilestoneSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     const targetProj = projects.find((p) => p.id === (msProjectId || projects[0]?.id));
     if (!targetProj || !msTitle.trim() || !msTargetDate) return;
     onUpsertMilestone({
@@ -146,21 +151,23 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                   corner={10}
                 />
               </div>
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setShowAddMilestone((prev) => !prev)}
-                disabled={projects.length === 0}
-              >
-                {t('pm_depth_add_milestone')}
-              </AtriumButton>
+              {!readOnly && (
+                <AtriumButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setShowAddMilestone((prev) => !prev)}
+                  disabled={projects.length === 0}
+                >
+                  {t('pm_depth_add_milestone')}
+                </AtriumButton>
+              )}
             </div>
           </div>
         </div>
 
-        {showAddMilestone && projects.length > 0 && (
+        {!readOnly && showAddMilestone && projects.length > 0 && (
           <div className="sq-elev-card">
             <form
               onSubmit={handleAddMilestoneSubmit}
@@ -331,12 +338,14 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                           ) : msObj ? (
                             <button
                               type="button"
+                              disabled={readOnly}
                               aria-label={
                                 msObj.isCompleted
                                   ? `Mark ${msObj.title} pending`
                                   : `Complete ${msObj.title}`
                               }
                               onClick={() => {
+                                if (readOnly) return;
                                 if (!msObj.isCompleted && depObj && !depObj.isCompleted) {
                                   showToast({
                                     type: 'warning',
@@ -351,7 +360,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                                 }
                                 onApproveMilestonePartial(msObj.id, msObj.isCompleted ? 0 : 100);
                               }}
-                              className="cursor-pointer shrink-0"
+                              className={readOnly ? 'cursor-default shrink-0 opacity-75' : 'cursor-pointer shrink-0'}
                             >
                               {msObj.isCompleted ? (
                                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" /></span>

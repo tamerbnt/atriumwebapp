@@ -121,6 +121,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
       { docTypeKey: 'pm_project', prefix: 'PRJ', labelEn: 'Project Charter', labelFr: 'Dossier projet', labelAr: 'ملف مشروع' },
       { docTypeKey: 'pm_bat', prefix: 'BAT', labelEn: 'BAT / Deliverable Sign-off', labelFr: 'Bon à tirer / PV Recette', labelAr: 'إشعار تسليم واعتماد' },
       { docTypeKey: 'pm_ndf', prefix: 'NDF', labelEn: 'Expense Claim', labelFr: 'Note de frais mission', labelAr: 'مذكرة مصاريف مهمة' },
+      { docTypeKey: 'pm_payroll_batch', prefix: 'PAY', labelEn: 'Field Payroll Batch', labelFr: 'Lot de paie terrain', labelAr: 'دفعة رواتب ميدانية' },
     ],
     verticalTemplates: [
       { docTypeKey: 'pm_bat', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Deliverable Acceptance (PV / BAT)', nameFr: 'PV de recette & Bon à tirer', nameAr: 'محضر استلام واعتماد' },
@@ -654,6 +655,7 @@ export function allocateSeriesNumber(
   const idx = seriesList.findIndex((s) => s.docTypeKey === docTypeKey);
   if (idx === -1) {
     const prefix = (options?.fallbackPrefix || docTypeKey.slice(0, 4) || 'DOC').toUpperCase();
+    const periodKey = computeSeriesPeriodKey('annual', safeDate, options?.fiscalCalendar);
     const formattedNumber = formatDocumentNumberPattern({
       pattern: '{prefix}-{year}-{number:5}',
       prefix,
@@ -663,11 +665,29 @@ export function allocateSeriesNumber(
       branchCode: options?.branchCode,
       fiscalCalendar: options?.fiscalCalendar,
     });
+    const createdSeries: DocumentNumberingSeries = {
+      id: `nser_${options?.businessId || 'default'}_${docTypeKey}`,
+      businessId: options?.businessId || 'default',
+      docTypeKey,
+      domain: 'vertical',
+      categoryScope: 'all',
+      labelEn: docTypeKey,
+      labelFr: docTypeKey,
+      labelAr: docTypeKey,
+      pattern: '{prefix}-{year}-{number:5}',
+      prefix,
+      digits: 5,
+      nextNumber: 2,
+      resetCadence: 'annual',
+      lastPeriodKey: periodKey,
+      usedCount: 1,
+      updatedAt: nowIso,
+    };
     return {
       formattedNumber,
       seqNumber: 1,
-      periodKey: computeSeriesPeriodKey('annual', safeDate, options?.fiscalCalendar),
-      updatedSeriesList: seriesList,
+      periodKey,
+      updatedSeriesList: [...seriesList, createdSeries],
     };
   }
 

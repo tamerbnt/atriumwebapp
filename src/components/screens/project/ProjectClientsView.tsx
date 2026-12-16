@@ -15,8 +15,10 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const ProjectClientsView: React.FC = () => {
+  const businessCurrency = useBusinessCurrency();
   const {
     account,
     currentBusinessId,
@@ -98,7 +100,7 @@ export const ProjectClientsView: React.FC = () => {
       primaryKpiLabel="Annonceurs actifs"
       secondaryKpiLabel="BAT & Relances"
       darkKpiLabel="MRR Retainers Agence"
-      balanceLabel="Retainer Mensuel (DZD)"
+      balanceLabel={`Retainer Mensuel (${businessCurrency})`}
       domainTabLabel="Projets & BAT"
       externalSeedRecords={seedFromPmClients}
       extraFields={[
@@ -109,7 +111,7 @@ export const ProjectClientsView: React.FC = () => {
         },
         {
           key: 'retainer_monthly_dzd',
-          label: 'Forfait Retainer Mensuel (DZD)',
+          label: `Forfait Retainer Mensuel (${businessCurrency})`,
           type: 'number',
           defaultValue: '0',
         },
@@ -134,7 +136,7 @@ export const ProjectClientsView: React.FC = () => {
         const ret = Number(client.meta?.retainer_monthly_dzd || centimesToDzd(client.balanceCentimes || 0));
         const projCount = pmProjects.filter((p) => p.clientId === client.id).length;
         return {
-          metricPrimary: ret > 0 ? `${formatMoney(ret)}/mois` : 'Au projet',
+          metricPrimary: ret > 0 ? `${formatMoney(ret, businessCurrency)}/mois` : 'Au projet',
           metricSecondary: `${projCount} projet(s) · ${client.meta?.contact_person || ''}`,
         };
       }}
@@ -147,7 +149,7 @@ export const ProjectClientsView: React.FC = () => {
             />
             <InspectorKeyValue
               label="Retainer Mensuel"
-              value={formatMoney(Number(client.meta?.retainer_monthly_dzd || 0))}
+              value={formatMoney(Number(client.meta?.retainer_monthly_dzd || 0), businessCurrency)}
               tone="ok"
               isLast
             />
@@ -166,7 +168,10 @@ export const ProjectClientsView: React.FC = () => {
           <>
             <InspectorSection index={0} title="Budget Projets Consolidé">
               <InspectorBigStat
-                value={formatMoney(clientProjects.reduce((s, p) => s + Number(p.budgetCapDzd || 0), 0))}
+                value={formatMoney(
+                  clientProjects.reduce((s, p) => s + Number(p.budgetCapDzd || 0), 0),
+                  businessCurrency
+                )}
                 tone="accent"
                 caption={`${clientProjects.length} projet(s) · ${clientBats.length} livrable(s) BAT`}
               />
@@ -180,7 +185,7 @@ export const ProjectClientsView: React.FC = () => {
                       key={p.id}
                       title={p.title}
                       subtitle={`${p.id.slice(0, 8)} · Échéance ${p.endDate || p.kvDeadline || '—'}`}
-                      metaRight={formatMoney(p.budgetCapDzd || 0)}
+                      metaRight={formatMoney(p.budgetCapDzd || 0, businessCurrency)}
                       badge={{ label: p.status, tone: p.status === 'completed' ? 'ok' : 'accent' }}
                       isLast={idx === clientProjects.length - 1}
                     />

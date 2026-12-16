@@ -476,6 +476,7 @@ import {
   buildUpdatedRoleScreenAccessSettings,
   getScreenAccessMode,
   isRoleFeatureAllowed,
+  isRoleReadOnlyAuditor,
   resolveSemanticRoute,
   type RoleFeaturePermissionKey,
 } from '../utils/routePermissions';
@@ -856,6 +857,9 @@ import {
   buildPostingForStockVoucher,
   buildPostingForPosSale,
   buildPostingFromLegalScfEntry,
+  buildPostingForPmExpense,
+  buildPostingForPmPayrollBatch,
+  buildPostingForPmCcpDisbursement,
   buildReversalDraft,
   type ScfPostingDraft,
   type ScfLineDraftInput,
@@ -6222,6 +6226,395 @@ export function setActivePmSubScreenAction(subScreen: string) {
   notify();
 }
 
+function resolvePmCurrencyFromGlobal(): string {
+  return selectCurrentBusinessConfigFromState(globalState)?.currency || 'DZD';
+}
+
+function checkPmApprovalPermission(amountDzd = 0): {
+  allowed: boolean;
+  reason?: 'auditor' | 'threshold';
+  thresholdDzd?: number;
+} {
+  const permState = buildPermissionStateFromAppState(globalState);
+  if (isRoleReadOnlyAuditor('project_milestone', permState)) {
+    return { allowed: false, reason: 'auditor' };
+  }
+  const biz = selectCurrentBusinessFromState(globalState);
+  const effectiveRole = getEffectiveUserRole(biz?.category || 'project_milestone', globalState as any);
+  const execAllowed = isExecutiveRole(
+    normalizeOperationalRole(effectiveRole).toLowerCase(),
+    globalState.currentUser?.roleRank,
+    biz?.category || 'project_milestone'
+  );
+  const thresholdDzd =
+    selectCurrentBusinessConfigFromState(globalState)?.categorySettings?.directionApprovalThresholdDzd ??
+    100000;
+  if (!execAllowed && Number(amountDzd || 0) >= thresholdDzd) {
+    return { allowed: false, reason: 'threshold', thresholdDzd };
+  }
+  return { allowed: true, thresholdDzd };
+}
+
+function resolveUnifiedContextFromGlobal(sourceVertical?: string) {
+  const accountId = requireTenantAccountId(globalState.account?.id);
+  const business =
+    (globalState.businesses || []).find((b) => b.id === globalState.currentBusinessId) ||
+    globalState.businesses?.[0];
+  const branch =
+    (globalState.branches || []).find((br) => br.id === globalState.currentBranchId) ||
+    globalState.branches?.[0];
+  const cfg = globalState.businessConfigs?.[business?.id || globalState.currentBusinessId];
+  return {
+    accountId,
+    businessId: business?.id || globalState.currentBusinessId,
+    branchId: branch?.id || globalState.currentBranchId,
+    sourceVertical: sourceVertical || business?.category || 'trading_commercial',
+    header: buildUnifiedFiscalHeader(business, branch, cfg),
+  };
+}
+
+function ensureScfAccountsSeededForBusinessAction(accountId: string, businessId: string) {
+  const existing = (globalState.scfAccounts || []).filter((a) => a.businessId === businessId);
+  if (existing.length > 0) return;
+  const seeded = getDefaultScfChartOfAccounts(accountId, businessId);
+  globalState = {
+    ...globalState,
+    scfAccounts: [...seeded, ...(globalState.scfAccounts || [])],
+  };
+}
+
+function postScfDraftOrQueueFailureAction(
+  draft: ScfPostingDraft,
+  options?: {
+    accountId?: string;
+    businessId?: string;
+    branchId?: string;
+    retryFailureId?: string;
+    silentSuccessToast?: boolean;
+    skipRemotePost?: boolean;
+  }
+): {
+  ok: boolean;
+  entry?: ScfJournalEntry;
+  failure?: ScfPostingFailure;
+  errorCode?: string;
+  errorMessage?: string;
+} {
+  const ctx = resolveUnifiedContextFromGlobal(draft.sourceVertical);
+  const accountId = options?.accountId || ctx.accountId;
+  const businessId = options?.businessId || ctx.businessId;
+  const branchId = options?.branchId || ctx.branchId;
+
+  ensureScfAccountsSeededForBusinessAction(accountId, businessId);
+
+  if (!options?.retryFailureId && draft.idempotencyKey) {
+    const duplicate = (globalState.journalEntries || []).find(
+      (e) =>
+        e.businessId === businessId &&
+        e.idempotencyKey === draft.idempotencyKey &&
+        e.status !== 'reversed'
+    );
+    if (duplicate) {
+      return { ok: true, entry: duplicate };
+    }
+  }
+
+  const entryDate = draft.entryDate || new Date().toISOString().slice(0, 10);
+  const periodKey = toPeriodKey(entryDate);
+  const fiscalYear = Number(periodKey.slice(0, 4)) || new Date().getFullYear();
+
+  const businessPeriods = (globalState.scfPeriods || []).filter(
+    (p) => p.businessId === businessId
+  );
+  const bizConfigForScf = globalState.businessConfigs?.[businessId];
+  const legacyClosedMonths = bizConfigForScf?.accountingPeriodClosedMonths || [];
+  const periodClosed = isScfPeriodClosed(entryDate, businessPeriods, legacyClosedMonths);
+  const fiscalEval = evaluateFiscalDatePolicy(entryDate, bizConfigForScf, globalState.language);
+  const fiscalBlocked = periodClosed || fiscalEval.blocked;
+  const validation = validateScfJournalLines(draft.lines);
+
+  if (fiscalBlocked || !validation.isValid) {
+    const errorCode = fiscalEval.blocked
+      ? 'STRICT_CLOSURE_BLOCKED'
+      : periodClosed
+      ? 'SCF_PERIOD_CLOSED'
+      : validation.errorCode || 'SCF_ENTRY_UNBALANCED';
+    const errorMessage = fiscalEval.blocked
+      ? fiscalEval.message
+      : periodClosed
+      ? ul(
+          `Accounting period ${periodKey} is closed`,
+          `La période comptable ${periodKey} est clôturée`,
+          `الفترة المحاسبية ${periodKey} مغلقة`
+        )
+      : validation.errorMessage || 'Unbalanced or invalid SCF entry.';
+
+    const nowIso = new Date().toISOString();
+    const existingFailure = options?.retryFailureId
+      ? (globalState.scfPostingFailures || []).find((f) => f.id === options.retryFailureId)
+      : (globalState.scfPostingFailures || []).find(
+          (f) =>
+            f.businessId === businessId &&
+            f.status === 'pending' &&
+            (f.payload as any)?.idempotencyKey === draft.idempotencyKey
+        );
+
+    const failureRecord: ScfPostingFailure = existingFailure
+      ? {
+          ...existingFailure,
+          entryDate,
+          payload: draft as unknown as Record<string, any>,
+          errorCode,
+          errorMessage,
+          attempts: (existingFailure.attempts || 1) + 1,
+          lastAttemptAt: nowIso,
+          updatedAt: nowIso,
+        }
+      : {
+          id: generateClientUuid(),
+          accountId,
+          businessId,
+          branchId,
+          sourceVertical: draft.sourceVertical,
+          sourceEventType: draft.sourceEventType,
+          sourceDocId: draft.sourceDocId,
+          sourceRef: draft.pieceRef,
+          entryDate,
+          payload: draft as unknown as Record<string, any>,
+          errorCode,
+          errorMessage,
+          status: 'pending',
+          attempts: 1,
+          lastAttemptAt: nowIso,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+    const hasExisting = Boolean(existingFailure);
+    globalState = {
+      ...globalState,
+      scfPostingFailures: hasExisting
+        ? (globalState.scfPostingFailures || []).map((f) =>
+            f.id === failureRecord.id ? failureRecord : f
+          )
+        : [failureRecord, ...(globalState.scfPostingFailures || [])],
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      scfAccountingService
+        .upsertPostingFailure(failureRecord, globalState.currentUser?.id)
+        .catch(() => {});
+    }
+
+    showToast({
+      type: 'warning',
+      title: ul(
+        'Posting queued in Unposted Report',
+        'Écriture en attente (File SCF)',
+        'قيد معلق في قائمة الانتظار'
+      ),
+      message: `${draft.pieceRef} · ${errorMessage}`,
+    });
+
+    return { ok: false, errorCode, errorMessage, failure: failureRecord };
+  }
+
+  const existingCountForYear = (globalState.journalEntries || []).filter(
+    (e) => e.businessId === businessId && e.fiscalYear === fiscalYear
+  ).length;
+  const entryNumber = `EC-${fiscalYear}-${String(existingCountForYear + 1).padStart(5, '0')}`;
+  const entryId = generateClientUuid();
+  const nowIso = new Date().toISOString();
+
+  const lines: ScfJournalLine[] = draft.lines.map((l, idx) => ({
+    id: generateClientUuid(),
+    lineNo: idx + 1,
+    accountCode: l.accountCode,
+    accountLabel: l.accountLabel,
+    partyId: l.partyId,
+    partyName: l.partyName,
+    debitCentimes: Math.round(Number(l.debitCentimes || 0)),
+    creditCentimes: Math.round(Number(l.creditCentimes || 0)),
+    originalCurrency: l.originalCurrency || draft.currency || 'DZD',
+    originalAmountCentimes:
+      l.originalAmountCentimes ??
+      Math.round(Number(l.debitCentimes || l.creditCentimes || 0)),
+    fxRate: l.fxRate ?? draft.fxRate ?? 1,
+    reconciled: false,
+  }));
+
+  const entry: ScfJournalEntry = {
+    id: entryId,
+    accountId,
+    businessId,
+    branchId,
+    entryNumber,
+    journalCode: draft.journalCode,
+    entryDate,
+    periodKey,
+    fiscalYear,
+    pieceRef: draft.pieceRef,
+    libelle: draft.libelle,
+    sourceVertical: draft.sourceVertical,
+    sourceEventType: draft.sourceEventType,
+    sourceDocId: draft.sourceDocId,
+    idempotencyKey: draft.idempotencyKey,
+    currency: draft.currency || 'DZD',
+    fxRate: draft.fxRate || 1,
+    totalDebitCentimes: validation.totalDebitCentimes,
+    totalCreditCentimes: validation.totalCreditCentimes,
+    lines,
+    status: 'posted',
+    postedByStaffId: globalState.currentUser?.id,
+    postedAt: nowIso,
+    version: 1,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  const resolvedFailures: ScfPostingFailure[] = [];
+  const nextFailures = (globalState.scfPostingFailures || []).map((f) => {
+    const isTarget =
+      (options?.retryFailureId && f.id === options.retryFailureId) ||
+      (f.status === 'pending' &&
+        f.businessId === businessId &&
+        (f.payload as any)?.idempotencyKey === draft.idempotencyKey);
+    if (!isTarget) return f;
+    const updatedFailure: ScfPostingFailure = {
+      ...f,
+      status: 'resolved',
+      resolvedEntryId: entry.id,
+      updatedAt: nowIso,
+    };
+    resolvedFailures.push(updatedFailure);
+    return updatedFailure;
+  });
+
+  globalState = {
+    ...globalState,
+    journalEntries: [entry, ...(globalState.journalEntries || [])],
+    scfPostingFailures: nextFailures,
+  };
+  notify();
+
+  if (isSupabaseConfigured()) {
+    if (!options?.skipRemotePost) {
+      scfAccountingService
+        .postJournalEntry(entry)
+        .then((res) => {
+          if (res.success && res.entryNumber && res.entryNumber !== entry.entryNumber) {
+            globalState = {
+              ...globalState,
+              journalEntries: (globalState.journalEntries || []).map((e) =>
+                e.id === entry.id ? { ...e, entryNumber: res.entryNumber! } : e
+              ),
+            };
+            notify();
+          }
+        })
+        .catch(() => {});
+    }
+    for (const rf of resolvedFailures) {
+      scfAccountingService
+        .upsertPostingFailure(rf, globalState.currentUser?.id)
+        .catch(() => {});
+    }
+  }
+
+  if (!options?.silentSuccessToast) {
+    showToast({
+      type: 'success',
+      title: ul('SCF Entry Posted', 'Écriture SCF Comptabilisée', 'تم تسجيل القيد المحاسبي'),
+      message: `${entry.entryNumber} · ${entry.journalCode}`,
+    });
+  }
+
+  return { ok: true, entry };
+}
+
+function reverseJournalEntryAction(
+  entryId: string,
+  reversalDate?: string,
+  reason?: string
+): {
+  ok: boolean;
+  reversalEntry?: ScfJournalEntry;
+  errorCode?: string;
+  errorMessage?: string;
+} {
+  const original = (globalState.journalEntries || []).find((e) => e.id === entryId);
+  if (!original) {
+    return {
+      ok: false,
+      errorCode: 'SCF_ENTRY_NOT_FOUND',
+      errorMessage: 'Entry not found.',
+    };
+  }
+  if (original.status === 'reversed') {
+    const msg = ul(
+      'Entry is already reversed.',
+      'Cette écriture a déjà été contre-passée.',
+      'تم عكس هذا القيد مسبقاً.'
+    );
+    showToast({
+      type: 'warning',
+      title: ul('Already Reversed', 'Déjà Contre-passée', 'قيد معكوس مسبقاً'),
+      message: msg,
+    });
+    return { ok: false, errorCode: 'SCF_ENTRY_ALREADY_REVERSED', errorMessage: msg };
+  }
+
+  const effectiveDate = reversalDate || new Date().toISOString().slice(0, 10);
+  const reversalDraft = buildReversalDraft(original, effectiveDate, reason);
+  const res = postScfDraftOrQueueFailureAction(reversalDraft, {
+    accountId: original.accountId,
+    businessId: original.businessId,
+    branchId: original.branchId,
+    silentSuccessToast: true,
+    skipRemotePost: true,
+  });
+
+  if (!res.ok || !res.entry) {
+    return {
+      ok: false,
+      errorCode: res.errorCode,
+      errorMessage: res.errorMessage,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  globalState = {
+    ...globalState,
+    journalEntries: (globalState.journalEntries || []).map((e) =>
+      e.id === original.id
+        ? {
+            ...e,
+            status: 'reversed' as const,
+            reversedEntryId: res.entry!.id,
+            reversalReason: reason?.trim() || undefined,
+            updatedAt: nowIso,
+          }
+        : e
+    ),
+  };
+  notify();
+
+  if (isSupabaseConfigured()) {
+    scfAccountingService
+      .reverseJournalEntry(original.id, effectiveDate, reason)
+      .catch(() => {});
+  }
+
+  showToast({
+    type: 'success',
+    title: ul('Reversal Posted', 'Contre-passation Validée', 'تم تسجيل قيد العكس'),
+    message: `${res.entry.entryNumber} ↔ ${original.entryNumber}`,
+  });
+
+  return { ok: true, reversalEntry: res.entry };
+}
+
 export function addPmProjectAction(projectData: Omit<PMProject, 'id' | 'createdAt' | 'updatedAt'>) {
   const before = captureStoreSlices(['pmProjects']);
   const newProj: PMProject = {
@@ -6245,7 +6638,7 @@ export function addPmProjectAction(projectData: Omit<PMProject, 'id' | 'createdA
     entityLabel: newProj.title,
     toastType: 'success',
     toastTitle: ul('Project Initiated', 'Projet Initié', 'تم إطلاق المشروع'),
-    toastMessage: `${newProj.title} (${newProj.budgetCapDzd.toLocaleString()} DA)`,
+    toastMessage: `${newProj.title} (${formatMoney(newProj.budgetCapDzd, resolvePmCurrencyFromGlobal())})`,
     undo: () => {
       restoreStoreSlices(before);
       if (isSupabaseConfigured()) {
@@ -6267,6 +6660,29 @@ export function approvePmExpenseAction(expenseId: string, notesOrOverrideReason?
   const before = captureStoreSlices(['pmExpenses']);
   const prevExp = (before.pmExpenses || []).find((e) => e.id === expenseId);
   if (!prevExp) return false;
+  const permCheck = checkPmApprovalPermission(prevExp.amountDzd);
+  if (!permCheck.allowed) {
+    showToast({
+      type: 'warning',
+      title:
+        permCheck.reason === 'auditor'
+          ? ul('Read-Only Auditor Lock', 'Accès Auditeur Lecture Seule', 'حساب مدقق للعرض فقط')
+          : ul('Direction Approval Required', 'Approbation Direction Requise', 'موافقة الإدارة مطلوبة'),
+      message:
+        permCheck.reason === 'auditor'
+          ? ul(
+              'Read-only auditors cannot approve disbursements.',
+              'Les auditeurs en lecture seule ne peuvent pas valider de décaissement.',
+              'لا يمكن للمدقق اعتماد المصاريف.'
+            )
+          : ul(
+              `Expenses >= ${formatMoney(permCheck.thresholdDzd || 0, resolvePmCurrencyFromGlobal())} require Direction approval.`,
+              `Les frais >= ${formatMoney(permCheck.thresholdDzd || 0, resolvePmCurrencyFromGlobal())} nécessitent la validation Direction.`,
+              `المصاريف >= ${formatMoney(permCheck.thresholdDzd || 0, resolvePmCurrencyFromGlobal())} تتطلب موافقة الإدارة.`
+            ),
+    });
+    return false;
+  }
   const complianceCheck = canApprovePmExpense(prevExp, notesOrOverrideReason);
   if (!complianceCheck.allowed) {
     showToast({
@@ -6309,11 +6725,29 @@ export function approvePmExpenseAction(expenseId: string, notesOrOverrideReason?
   const updated = (globalState.pmExpenses || []).find((e) => e.id === expenseId);
   if (updated && !compliance.hasReceipt) {
     projectMilestoneService.upsertExpense(updated).catch(() => {});
-  } else {
-    projectMilestoneService
-      .approveDisbursement('expense', expenseId, globalState.currentUser.id, notesOrOverrideReason)
-      .catch(() => {});
   }
+  projectMilestoneService
+    .approveDisbursement('expense', expenseId, globalState.currentUser.id, notesOrOverrideReason)
+    .catch(() => {});
+
+  let postedScfEntryId: string | undefined;
+  if (updated && prevExp.status !== 'approved_by_direction') {
+    try {
+      const scfDraft = buildPostingForPmExpense(updated);
+      const scfRes = postScfDraftOrQueueFailureAction(scfDraft, {
+        accountId: updated.accountId || globalState.account.id,
+        businessId: updated.businessId || globalState.currentBusinessId,
+        branchId: updated.branchId || globalState.currentBranchId,
+        silentSuccessToast: true,
+      });
+      if (scfRes.ok && scfRes.entry) {
+        postedScfEntryId = scfRes.entry.id;
+      }
+    } catch {
+      // SCF posting failure stays non-blocking
+    }
+  }
+
   const after = captureStoreSlices(['pmExpenses']);
   registerUndoEntry({
     vertical: 'project_milestone',
@@ -6339,6 +6773,18 @@ export function approvePmExpenseAction(expenseId: string, notesOrOverrideReason?
         ),
     undo: () => {
       restoreStoreSlices(before);
+      if (postedScfEntryId) {
+        try {
+          reverseJournalEntryAction(
+            postedScfEntryId,
+            new Date().toISOString().slice(0, 10),
+            'Undo PM expense approval'
+          );
+          postedScfEntryId = undefined;
+        } catch {
+          // Non-blocking
+        }
+      }
       if (prevExp && isSupabaseConfigured()) {
         projectMilestoneService.upsertExpense(prevExp).catch(() => {});
       }
@@ -6346,6 +6792,27 @@ export function approvePmExpenseAction(expenseId: string, notesOrOverrideReason?
     redo: () => {
       restoreStoreSlices(after);
       const nextExp = (after.pmExpenses || []).find((e) => e.id === expenseId);
+      if (nextExp) {
+        try {
+          const scfRes = postScfDraftOrQueueFailureAction(
+            {
+              ...buildPostingForPmExpense(nextExp),
+              idempotencyKey: `pm_expense:${nextExp.id}:redo:${Date.now()}`,
+            },
+            {
+              accountId: nextExp.accountId || globalState.account.id,
+              businessId: nextExp.businessId || globalState.currentBusinessId,
+              branchId: nextExp.branchId || globalState.currentBranchId,
+              silentSuccessToast: true,
+            }
+          );
+          if (scfRes.ok && scfRes.entry) {
+            postedScfEntryId = scfRes.entry.id;
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
       if (nextExp && isSupabaseConfigured()) {
         projectMilestoneService.upsertExpense(nextExp).catch(() => {});
       }
@@ -6405,6 +6872,30 @@ export function rejectPmExpenseAction(expenseId: string, notes?: string) {
 export function approvePmPayrollBatchAction(batchId: string) {
   const before = captureStoreSlices(['pmPayrollBatches']);
   const prevBatch = (before.pmPayrollBatches || []).find((b) => b.id === batchId);
+  if (!prevBatch) return;
+  const permCheck = checkPmApprovalPermission(prevBatch.totalAmountDzd);
+  if (!permCheck.allowed) {
+    showToast({
+      type: 'warning',
+      title:
+        permCheck.reason === 'auditor'
+          ? ul('Read-Only Auditor Lock', 'Accès Auditeur Lecture Seule', 'حساب مدقق للعرض فقط')
+          : ul('Direction Approval Required', 'Approbation Direction Requise', 'موافقة الإدارة مطلوبة'),
+      message:
+        permCheck.reason === 'auditor'
+          ? ul(
+              'Read-only auditors cannot approve payroll batches.',
+              'Les auditeurs en lecture seule ne peuvent pas valider de lot de paie.',
+              'لا يمكن للمدقق اعتماد دفعات الرواتب.'
+            )
+          : ul(
+              `Batches >= ${formatMoney(permCheck.thresholdDzd || 0, resolvePmCurrencyFromGlobal())} require Direction approval.`,
+              `Les lots >= ${formatMoney(permCheck.thresholdDzd || 0, resolvePmCurrencyFromGlobal())} nécessitent la validation Direction.`,
+              `الدفعات >= ${formatMoney(permCheck.thresholdDzd || 0, resolvePmCurrencyFromGlobal())} تتطلب موافقة الإدارة.`
+            ),
+    });
+    return;
+  }
   globalState = {
     ...globalState,
     pmPayrollBatches: (globalState.pmPayrollBatches || []).map((b) =>
@@ -6419,6 +6910,25 @@ export function approvePmPayrollBatchAction(batchId: string) {
   };
   notify();
   projectMilestoneService.approveDisbursement('payroll_batch', batchId, globalState.currentUser.id).catch(() => {});
+
+  const updatedBatch = (globalState.pmPayrollBatches || []).find((b) => b.id === batchId);
+  let postedScfEntryId: string | undefined;
+  if (updatedBatch && prevBatch.status === 'pending_direction_approval') {
+    try {
+      const scfRes = postScfDraftOrQueueFailureAction(buildPostingForPmPayrollBatch(updatedBatch), {
+        accountId: updatedBatch.accountId || globalState.account.id,
+        businessId: updatedBatch.businessId || globalState.currentBusinessId,
+        branchId: updatedBatch.branchId || globalState.currentBranchId,
+        silentSuccessToast: true,
+      });
+      if (scfRes.ok && scfRes.entry) {
+        postedScfEntryId = scfRes.entry.id;
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
+
   const after = captureStoreSlices(['pmPayrollBatches']);
   registerUndoEntry({
     vertical: 'project_milestone',
@@ -6438,6 +6948,18 @@ export function approvePmPayrollBatchAction(batchId: string) {
     ),
     undo: () => {
       restoreStoreSlices(before);
+      if (postedScfEntryId) {
+        try {
+          reverseJournalEntryAction(
+            postedScfEntryId,
+            new Date().toISOString().slice(0, 10),
+            'Undo PM payroll batch approval'
+          );
+          postedScfEntryId = undefined;
+        } catch {
+          // Non-blocking
+        }
+      }
       if (prevBatch && isSupabaseConfigured()) {
         syncCoordinator
           .mutateOrQueueUpdate('pm_payroll_batches', batchId, {
@@ -6449,6 +6971,28 @@ export function approvePmPayrollBatchAction(batchId: string) {
     },
     redo: () => {
       restoreStoreSlices(after);
+      const nextBatch = (after.pmPayrollBatches || []).find((b) => b.id === batchId);
+      if (nextBatch) {
+        try {
+          const scfRes = postScfDraftOrQueueFailureAction(
+            {
+              ...buildPostingForPmPayrollBatch(nextBatch),
+              idempotencyKey: `pm_payroll_batch:${nextBatch.id}:redo:${Date.now()}`,
+            },
+            {
+              accountId: nextBatch.accountId || globalState.account.id,
+              businessId: nextBatch.businessId || globalState.currentBusinessId,
+              branchId: nextBatch.branchId || globalState.currentBranchId,
+              silentSuccessToast: true,
+            }
+          );
+          if (scfRes.ok && scfRes.entry) {
+            postedScfEntryId = scfRes.entry.id;
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
       if (isSupabaseConfigured()) {
         projectMilestoneService.approveDisbursement('payroll_batch', batchId, globalState.currentUser.id).catch(() => {});
       }
@@ -6603,13 +7147,32 @@ export function batchUpdatePmProjectStatusAction(projectIds: string[], status: P
 
 export function batchApprovePmExpensesAction(expenseIds: string[], notes?: string) {
   if (expenseIds.length === 0) return;
+  const auditorCheck = checkPmApprovalPermission(0);
+  if (!auditorCheck.allowed && auditorCheck.reason === 'auditor') {
+    showToast({
+      type: 'warning',
+      title: ul('Read-Only Auditor Lock', 'Accès Auditeur Lecture Seule', 'حساب مدقق للعرض فقط'),
+      message: ul(
+        'Read-only auditors cannot approve disbursements.',
+        'Les auditeurs en lecture seule ne peuvent pas valider de décaissement.',
+        'لا يمكن للمدقق اعتماد المصاريف.'
+      ),
+    });
+    return;
+  }
   const before = captureStoreSlices(['pmExpenses']);
   const idSet = new Set(expenseIds);
   const eligibleIds = new Set<string>();
   let skippedMissingReceipt = 0;
+  let skippedThreshold = 0;
 
   for (const exp of globalState.pmExpenses || []) {
     if (!idSet.has(exp.id)) continue;
+    const permCheck = checkPmApprovalPermission(exp.amountDzd);
+    if (!permCheck.allowed) {
+      skippedThreshold += 1;
+      continue;
+    }
     const check = canApprovePmExpense(exp, notes);
     if (check.allowed) {
       eligibleIds.add(exp.id);
@@ -6621,54 +7184,89 @@ export function batchApprovePmExpensesAction(expenseIds: string[], notes?: strin
   if (eligibleIds.size === 0) {
     showToast({
       type: 'warning',
-      title: ul(
-        'Receipts Required',
-        'Justificatifs Requis',
-        'الوصولات مطلوبة'
-      ),
-      message: ul(
-        'Selected expenses have no receipt or override reason. Approve individually with a Direction override reason.',
-        'Les dépenses sélectionnées n’ont pas de justificatif. Validez individuellement avec un motif de dérogation.',
-        'المصاريف المحددة بدون وصولات. يرجى المصادقة الفردية مع ذكر سبب الاستثناء.'
-      ),
+      title:
+        skippedThreshold > 0 && skippedMissingReceipt === 0
+          ? ul('Direction Approval Required', 'Approbation Direction Requise', 'موافقة الإدارة مطلوبة')
+          : ul('Receipts Required', 'Justificatifs Requis', 'الوصولات مطلوبة'),
+      message:
+        skippedThreshold > 0 && skippedMissingReceipt === 0
+          ? ul(
+              'Selected expenses exceed your approval threshold and require Direction approval.',
+              'Les dépenses sélectionnées dépassent votre seuil et nécessitent la validation Direction.',
+              'المصاريف المحددة تتجاوز سقف صلاحيتك وتتطلب موافقة الإدارة.'
+            )
+          : ul(
+              'Selected expenses have no receipt or override reason. Approve individually with a Direction override reason.',
+              'Les dépenses sélectionnées n’ont pas de justificatif. Validez individuellement avec un motif de dérogation.',
+              'المصاريف المحددة بدون وصولات. يرجى المصادقة الفردية مع ذكر سبب الاستثناء.'
+            ),
     });
     return;
   }
 
+  const overriddenExpenses: PMExpense[] = [];
+  const nextExpenses = (globalState.pmExpenses || []).map((e) => {
+    if (!eligibleIds.has(e.id)) return e;
+    const compliance = evaluateExpenseReceiptCompliance(e);
+    const nextItem: PMExpense = {
+      ...e,
+      status: 'approved_by_direction',
+      directionApprovedAt: new Date().toISOString(),
+      directionNotes: notes || e.directionNotes,
+      missingReceiptFlagged: compliance.missingReceiptFlagged,
+      missingReceiptOverrideReason:
+        !compliance.hasReceipt && notes && notes.trim().length >= 5
+          ? notes.trim()
+          : e.missingReceiptOverrideReason,
+    };
+    if (!compliance.hasReceipt) overriddenExpenses.push(nextItem);
+    return nextItem;
+  });
+
   globalState = {
     ...globalState,
-    pmExpenses: (globalState.pmExpenses || []).map((e) => {
-      if (!eligibleIds.has(e.id)) return e;
-      const compliance = evaluateExpenseReceiptCompliance(e);
-      return {
-        ...e,
-        status: 'approved_by_direction',
-        directionApprovedAt: new Date().toISOString(),
-        directionNotes: notes || e.directionNotes,
-        missingReceiptFlagged: compliance.missingReceiptFlagged,
-        missingReceiptOverrideReason:
-          !compliance.hasReceipt && notes && notes.trim().length >= 5
-            ? notes.trim()
-            : e.missingReceiptOverrideReason,
-      };
-    }),
+    pmExpenses: nextExpenses,
   };
   notify();
   const approvedIdList = Array.from(eligibleIds);
   if (isSupabaseConfigured()) {
     runWithConcurrency(
-      approvedIdList.map((id) => () => projectMilestoneService.approveDisbursement('expense', id, globalState.currentUser.id, notes)),
+      [
+        ...overriddenExpenses.map((e) => () => projectMilestoneService.upsertExpense(e)),
+        ...approvedIdList.map((id) => () => projectMilestoneService.approveDisbursement('expense', id, globalState.currentUser.id, notes)),
+      ],
       4
     ).catch(() => {});
   }
-  if (skippedMissingReceipt > 0) {
+
+  let postedScfIds: string[] = [];
+  for (const e of nextExpenses) {
+    if (!eligibleIds.has(e.id)) continue;
+    const prev = (before.pmExpenses || []).find((p) => p.id === e.id);
+    if (prev?.status === 'approved_by_direction') continue;
+    try {
+      const scfRes = postScfDraftOrQueueFailureAction(buildPostingForPmExpense(e), {
+        accountId: e.accountId || globalState.account.id,
+        businessId: e.businessId || globalState.currentBusinessId,
+        branchId: e.branchId || globalState.currentBranchId,
+        silentSuccessToast: true,
+      });
+      if (scfRes.ok && scfRes.entry) {
+        postedScfIds.push(scfRes.entry.id);
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  if (skippedMissingReceipt > 0 || skippedThreshold > 0) {
     showToast({
       type: 'warning',
       title: ul('Partial Batch Approval', 'Validation Partielle', 'مصادقة جزئية'),
       message: ul(
-        `${skippedMissingReceipt} expense(s) without receipt skipped — require individual Direction override.`,
-        `${skippedMissingReceipt} dépense(s) sans reçu ignorée(s) — dérogation Direction individuelle requise.`,
-        `تم تخطي ${skippedMissingReceipt} مصروفات بدون وصل — تتطلب استثناءً فردياً.`
+        `${skippedMissingReceipt} without receipt & ${skippedThreshold} above DG threshold skipped.`,
+        `${skippedMissingReceipt} sans reçu et ${skippedThreshold} au-dessus du seuil DG ignorée(s).`,
+        `تم تخطي ${skippedMissingReceipt} بدون وصل و ${skippedThreshold} تتجاوز السقف.`
       ),
     });
   }
@@ -6691,6 +7289,14 @@ export function batchApprovePmExpensesAction(expenseIds: string[], notes?: strin
     ),
     undo: () => {
       restoreStoreSlices(before);
+      for (const scfId of postedScfIds) {
+        try {
+          reverseJournalEntryAction(scfId, new Date().toISOString().slice(0, 10), 'Undo batch PM expense approval');
+        } catch {
+          // Non-blocking
+        }
+      }
+      postedScfIds = [];
       if (isSupabaseConfigured()) {
         const prevAffected = (before.pmExpenses || []).filter((e) => eligibleIds.has(e.id));
         runWithConcurrency(
@@ -6701,6 +7307,28 @@ export function batchApprovePmExpensesAction(expenseIds: string[], notes?: strin
     },
     redo: () => {
       restoreStoreSlices(after);
+      const redoStamp = Date.now();
+      for (const e of (after.pmExpenses || []).filter((item) => eligibleIds.has(item.id))) {
+        try {
+          const scfRes = postScfDraftOrQueueFailureAction(
+            {
+              ...buildPostingForPmExpense(e),
+              idempotencyKey: `pm_expense:${e.id}:redo:${redoStamp}`,
+            },
+            {
+              accountId: e.accountId || globalState.account.id,
+              businessId: e.businessId || globalState.currentBusinessId,
+              branchId: e.branchId || globalState.currentBranchId,
+              silentSuccessToast: true,
+            }
+          );
+          if (scfRes.ok && scfRes.entry) {
+            postedScfIds.push(scfRes.entry.id);
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
       if (isSupabaseConfigured()) {
         runWithConcurrency(
           approvedIdList.map((id) => () => projectMilestoneService.approveDisbursement('expense', id, globalState.currentUser.id, notes)),
@@ -6831,48 +7459,124 @@ export function batchDeletePmExpensesAction(expenseIds: string[]) {
 
 export function batchApprovePmPayrollBatchesAction(batchIds: string[]) {
   if (batchIds.length === 0) return;
+  const auditorCheck = checkPmApprovalPermission(0);
+  if (!auditorCheck.allowed && auditorCheck.reason === 'auditor') {
+    showToast({
+      type: 'warning',
+      title: ul('Read-Only Auditor Lock', 'Accès Auditeur Lecture Seule', 'حساب مدقق للعرض فقط'),
+      message: ul(
+        'Read-only auditors cannot approve payroll batches.',
+        'Les auditeurs en lecture seule ne peuvent pas valider de lot de paie.',
+        'لا يمكن للمدقق اعتماد دفعات الرواتب.'
+      ),
+    });
+    return;
+  }
   const before = captureStoreSlices(['pmPayrollBatches']);
   const idSet = new Set(batchIds);
+  const eligibleIds = new Set<string>();
+  let skippedThreshold = 0;
+  for (const b of globalState.pmPayrollBatches || []) {
+    if (!idSet.has(b.id)) continue;
+    const permCheck = checkPmApprovalPermission(b.totalAmountDzd);
+    if (permCheck.allowed) {
+      eligibleIds.add(b.id);
+    } else {
+      skippedThreshold += 1;
+    }
+  }
+  if (eligibleIds.size === 0) {
+    showToast({
+      type: 'warning',
+      title: ul('Direction Approval Required', 'Approbation Direction Requise', 'موافقة الإدارة مطلوبة'),
+      message: ul(
+        'Selected payroll batches exceed your threshold and require Direction approval.',
+        'Les lots de paie sélectionnés dépassent votre seuil et nécessitent la validation Direction.',
+        'دفعات الرواتب المحددة تتجاوز سقف صلاحيتك وتتطلب موافقة الإدارة.'
+      ),
+    });
+    return;
+  }
+  const approvedIdList = Array.from(eligibleIds);
+  const nextBatches = (globalState.pmPayrollBatches || []).map((b) =>
+    eligibleIds.has(b.id)
+      ? {
+          ...b,
+          status: 'approved_by_direction' as const,
+          directionApprovedAt: new Date().toISOString(),
+        }
+      : b
+  );
   globalState = {
     ...globalState,
-    pmPayrollBatches: (globalState.pmPayrollBatches || []).map((b) =>
-      idSet.has(b.id)
-        ? {
-            ...b,
-            status: 'approved_by_direction',
-            directionApprovedAt: new Date().toISOString(),
-          }
-        : b
-    ),
+    pmPayrollBatches: nextBatches,
   };
   notify();
   if (isSupabaseConfigured()) {
     runWithConcurrency(
-      batchIds.map((id) => () => projectMilestoneService.approveDisbursement('payroll_batch', id, globalState.currentUser.id)),
+      approvedIdList.map((id) => () => projectMilestoneService.approveDisbursement('payroll_batch', id, globalState.currentUser.id)),
       4
     ).catch(() => {});
+  }
+  let postedScfIds: string[] = [];
+  for (const b of nextBatches) {
+    if (!eligibleIds.has(b.id)) continue;
+    const prev = (before.pmPayrollBatches || []).find((p) => p.id === b.id);
+    if (prev?.status !== 'pending_direction_approval') continue;
+    try {
+      const scfRes = postScfDraftOrQueueFailureAction(buildPostingForPmPayrollBatch(b), {
+        accountId: b.accountId || globalState.account.id,
+        businessId: b.businessId || globalState.currentBusinessId,
+        branchId: b.branchId || globalState.currentBranchId,
+        silentSuccessToast: true,
+      });
+      if (scfRes.ok && scfRes.entry) {
+        postedScfIds.push(scfRes.entry.id);
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
+  if (skippedThreshold > 0) {
+    showToast({
+      type: 'warning',
+      title: ul('Partial Batch Approval', 'Validation Partielle', 'مصادقة جزئية'),
+      message: ul(
+        `${skippedThreshold} batch(es) above DG threshold skipped.`,
+        `${skippedThreshold} lot(s) au-dessus du seuil DG ignoré(s).`,
+        `تم تخطي ${skippedThreshold} دفعات تتجاوز السقف.`
+      ),
+    });
   }
   const after = captureStoreSlices(['pmPayrollBatches']);
   registerUndoEntry({
     vertical: 'project_milestone',
     operationType: 'bulk',
-    affectedCount: batchIds.length,
+    affectedCount: approvedIdList.length,
     summary: ul(
-      `Approved ${batchIds.length} payroll batch(es)`,
-      `${batchIds.length} lot(s) de paie validé(s)`,
-      `اعتماد ${batchIds.length} دفعات رواتب`
+      `Approved ${approvedIdList.length} payroll batch(es)`,
+      `${approvedIdList.length} lot(s) de paie validé(s)`,
+      `اعتماد ${approvedIdList.length} دفعات رواتب`
     ),
     toastType: 'success',
     toastTitle: ul('Payroll Batches Approved', 'Lots de Paie Validés (Double-Clé)', 'تم اعتماد دفعات الرواتب'),
     toastMessage: ul(
-      `${batchIds.length} payroll batch(es) cleared for CCP.`,
-      `${batchIds.length} lot(s) de paie validé(s) pour virement CCP.`,
-      `تم اعتماد ${batchIds.length} دفعات للتحويل البريدي.`
+      `${approvedIdList.length} payroll batch(es) cleared for CCP.`,
+      `${approvedIdList.length} lot(s) de paie validé(s) pour virement CCP.`,
+      `تم اعتماد ${approvedIdList.length} دفعات للتحويل البريدي.`
     ),
     undo: () => {
       restoreStoreSlices(before);
+      for (const scfId of postedScfIds) {
+        try {
+          reverseJournalEntryAction(scfId, new Date().toISOString().slice(0, 10), 'Undo batch PM payroll approval');
+        } catch {
+          // Non-blocking
+        }
+      }
+      postedScfIds = [];
       if (isSupabaseConfigured()) {
-        const prevAffected = (before.pmPayrollBatches || []).filter((b) => idSet.has(b.id));
+        const prevAffected = (before.pmPayrollBatches || []).filter((b) => eligibleIds.has(b.id));
         runWithConcurrency(
           prevAffected.map((b) => () =>
             syncCoordinator.mutateOrQueueUpdate('pm_payroll_batches', b.id, {
@@ -6886,9 +7590,31 @@ export function batchApprovePmPayrollBatchesAction(batchIds: string[]) {
     },
     redo: () => {
       restoreStoreSlices(after);
+      const redoStamp = Date.now();
+      for (const b of (after.pmPayrollBatches || []).filter((item) => eligibleIds.has(item.id))) {
+        try {
+          const scfRes = postScfDraftOrQueueFailureAction(
+            {
+              ...buildPostingForPmPayrollBatch(b),
+              idempotencyKey: `pm_payroll_batch:${b.id}:redo:${redoStamp}`,
+            },
+            {
+              accountId: b.accountId || globalState.account.id,
+              businessId: b.businessId || globalState.currentBusinessId,
+              branchId: b.branchId || globalState.currentBranchId,
+              silentSuccessToast: true,
+            }
+          );
+          if (scfRes.ok && scfRes.entry) {
+            postedScfIds.push(scfRes.entry.id);
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
       if (isSupabaseConfigured()) {
         runWithConcurrency(
-          batchIds.map((id) => () => projectMilestoneService.approveDisbursement('payroll_batch', id, globalState.currentUser.id)),
+          approvedIdList.map((id) => () => projectMilestoneService.approveDisbursement('payroll_batch', id, globalState.currentUser.id)),
           4
         ).catch(() => {});
       }
@@ -8545,9 +9271,14 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       }
       if (shouldSyncTable('pm_payroll_batches', 'pm_ccp_slips')) {
         tasks.push(async () => {
-          const rows = await projectMilestoneService.fetchPayrollBatches(branchId, updatedAfter);
+          const [rows, slips] = await Promise.all([
+            projectMilestoneService.fetchPayrollBatches(branchId, updatedAfter),
+            projectMilestoneService.fetchCcpSlipsByBranch(branchId, updatedAfter),
+          ]);
           const next = mergeOrClearBranchScoped(globalState.pmPayrollBatches, rows);
           if (next) updates.pmPayrollBatches = next;
+          const nextSlips = mergeOrClearBranchScoped(globalState.pmCcpSlips, slips);
+          if (nextSlips) updates.pmCcpSlips = nextSlips;
         });
       }
       if (shouldSyncTable('pm_equipment_stock')) {
@@ -33941,7 +34672,11 @@ function createAtriumActions() {
       return a;
     });
 
-    const batchNumber = `PAY-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(10 + Math.random() * 90)}`;
+    const batchNumber = allocateDocumentNumberAction(
+      'pm_payroll_batch',
+      new Date().toISOString().slice(0, 10),
+      'PAY'
+    ).formattedNumber;
     const newBatch: PMPayrollBatch = {
       ...getTraceContext(),
       id: `batch_${Date.now()}`,
@@ -33967,13 +34702,14 @@ function createAtriumActions() {
 
     projectMilestoneService.closeRollCall(missionId, mission.supervisorId, missionAtts).catch(() => {});
     const after = captureStoreSlices(['pmAttendances', 'pmPayrollBatches']);
+    const curCode = resolvePmCurrencyFromGlobal();
     registerUndoEntry({
       vertical: 'project_milestone',
       operationType: 'status',
       summary: ul(
-        `Roll call locked (${batchNumber}): ${count} staff · ${totalDzd.toLocaleString()} DA`,
-        `Pointage clôturé (${batchNumber}) : ${count} animateurs · ${totalDzd.toLocaleString()} DA`,
-        `إغلاق الحضور (${batchNumber}): ${count} متعاونين`
+        `Roll call locked (${batchNumber}): ${count} staff · ${formatMoney(totalDzd, curCode)}`,
+        `Pointage clôturé (${batchNumber}) : ${count} animateurs · ${formatMoney(totalDzd, curCode)}`,
+        `إغلاق الحضور (${batchNumber}): ${count} متعاونين · ${formatMoney(totalDzd, curCode)}`
       ),
       entityLabel: batchNumber,
       toastType: 'success',
@@ -34008,65 +34744,82 @@ function createAtriumActions() {
   const addPmExpense = (expenseData: Omit<PMExpense, 'id' | 'createdAt' | 'status'>) => {
     const before = captureStoreSlices(['pmExpenses', 'pmEquipmentStock']);
     const compliance = evaluateExpenseReceiptCompliance(expenseData);
+    const shouldCreateEquipmentStock =
+      expenseData.category === 'equipment' ||
+      expenseData.category === 'materials' ||
+      expenseData.isEquipmentAutoCreated === true;
+
     const newExp: PMExpense = {
       ...getTraceContext(),
       ...expenseData,
+      isEquipmentAutoCreated: shouldCreateEquipmentStock,
       missingReceiptFlagged: compliance.missingReceiptFlagged,
       id: `exp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       status: 'pending_direction_approval',
       createdAt: new Date().toISOString(),
     };
 
-    // Slide 11: Auto-create indirect stock code and lifecycle entry
-    const nextAssetNum = 148 + (globalState.pmEquipmentStock?.length || 0);
-    const dateFormatted = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
-    const newStockItem: PMEquipmentStock = {
-      ...getTraceContext(),
-      id: `eq_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      tenantId: newExp.tenantId,
-      facilityId: newExp.facilityId,
-      assetCode: `NCH-A-00${nextAssetNum}`,
-      title: newExp.title,
-      category: 'counter_desk',
-      acquisitionCostDzd: newExp.amountDzd,
-      currentStatus: 'deployed_on_mission',
-      currentCustodianName: newExp.declaredByUserName,
-      conditionReport: 'good',
-      qrLabelCode: `QR-NCH-A-00${nextAssetNum}`,
-      history: [
-        {
-          date: dateFormatted,
-          stage: 'Acheté & codé',
-          detail: `${newExp.title} — ${newExp.amountDzd.toLocaleString()} DA`,
-        },
-        {
-          date: dateFormatted,
-          stage: 'Affecté',
-          detail: newExp.projectTitle || 'Roadshow Ooredoo',
-        },
-        {
-          date: 'Auj.',
-          stage: 'En stock',
-          detail: 'Disponible — état : bon',
-        },
-      ],
-      createdAt: new Date().toISOString(),
-    };
+    let newStockItem: PMEquipmentStock | null = null;
+    if (shouldCreateEquipmentStock) {
+      const nextAssetNum = 148 + (globalState.pmEquipmentStock?.length || 0);
+      const dateFormatted = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+      newStockItem = {
+        ...getTraceContext(),
+        id: `eq_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        tenantId: newExp.tenantId,
+        facilityId: newExp.facilityId,
+        assetCode: `NCH-A-00${nextAssetNum}`,
+        title: newExp.title,
+        category: 'counter_desk',
+        acquisitionCostDzd: newExp.amountDzd,
+        currentStatus: 'deployed_on_mission',
+        currentCustodianName: newExp.declaredByUserName,
+        conditionReport: 'good',
+        qrLabelCode: `QR-NCH-A-00${nextAssetNum}`,
+        history: [
+          {
+            date: dateFormatted,
+            stage: 'Acheté & codé',
+            detail: `${newExp.title} — ${formatMoney(newExp.amountDzd, resolvePmCurrencyFromGlobal())}`,
+          },
+          {
+            date: dateFormatted,
+            stage: 'Affecté',
+            detail: newExp.projectTitle || newExp.title,
+          },
+          {
+            date: 'Auj.',
+            stage: 'En stock',
+            detail: 'Disponible — état : bon',
+          },
+        ],
+        createdAt: new Date().toISOString(),
+      };
+    }
 
     globalState = {
       ...globalState,
       pmExpenses: [newExp, ...(globalState.pmExpenses || [])],
-      pmEquipmentStock: [newStockItem, ...(globalState.pmEquipmentStock || [])],
+      pmEquipmentStock: newStockItem
+        ? [newStockItem, ...(globalState.pmEquipmentStock || [])]
+        : globalState.pmEquipmentStock || [],
     };
     notify();
     projectMilestoneService.upsertExpense(newExp).catch(() => {});
+    if (newStockItem) {
+      projectMilestoneService.upsertEquipmentStock(newStockItem).catch(() => {});
+    }
     const after = captureStoreSlices(['pmExpenses', 'pmEquipmentStock']);
     registerUndoEntry({
       vertical: 'project_milestone',
       operationType: 'create',
       summary: ul(
-        `Expense declared: ${newExp.title} (${newStockItem.assetCode})`,
-        `Achat déclaré : ${newExp.title} (${newStockItem.assetCode})`,
+        newStockItem
+          ? `Expense declared: ${newExp.title} (${newStockItem.assetCode})`
+          : `Expense declared: ${newExp.title}`,
+        newStockItem
+          ? `Achat déclaré : ${newExp.title} (${newStockItem.assetCode})`
+          : `Frais déclaré : ${newExp.title}`,
         `تصريح مصروف: ${newExp.title}`
       ),
       entityLabel: newExp.title,
@@ -34075,6 +34828,9 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           projectMilestoneService.deleteExpense(newExp.id, globalState.currentUser?.id).catch(() => {});
+          if (newStockItem) {
+            projectMilestoneService.deleteEquipmentStock(newStockItem.id, globalState.currentUser?.id).catch(() => {});
+          }
         }
       },
       redo: () => {
@@ -34084,6 +34840,12 @@ function createAtriumActions() {
             .restoreRow('pm_expenses', newExp.id, globalState.currentUser?.id)
             .then(() => projectMilestoneService.upsertExpense(newExp))
             .catch(() => {});
+          if (newStockItem) {
+            syncCoordinator
+              .restoreRow('pm_equipment_stock', newStockItem.id, globalState.currentUser?.id)
+              .then(() => projectMilestoneService.upsertEquipmentStock(newStockItem!))
+              .catch(() => {});
+          }
         }
       },
     });
@@ -34103,6 +34865,7 @@ function createAtriumActions() {
     const talentsMap = new Map((globalState.pmTalents || []).map((t) => [t.id, t]));
 
     const trace = getTraceContext();
+    const ccpGeneratedAt = new Date().toISOString();
     const newSlips: PMCcpSlip[] = [];
     for (const att of attendances) {
       if (!['present', 'late', 'replacement'].includes(att.status)) continue;
@@ -34112,7 +34875,7 @@ function createAtriumActions() {
       const amt = att.grossPayableDzd || 3500;
       newSlips.push({
         ...trace,
-        id: `slip_${att.id}_${Date.now()}`,
+        id: `slip-${att.id}`,
         accountId: batch.accountId || batch.tenantId || trace.accountId,
         businessId: batch.businessId || trace.businessId,
         branchId: batch.branchId || batch.facilityId || trace.branchId,
@@ -34130,20 +34893,51 @@ function createAtriumActions() {
         amountInWordsAr: numberToWordsArabic(amt),
         transactionReference: `Paie ${batch.missionCode} - ${batch.projectTitle}`,
         isPrinted: false,
-        createdAt: new Date().toISOString(),
+        createdAt: ccpGeneratedAt,
       });
     }
 
+    const updatedBatch: PMPayrollBatch = {
+      ...batch,
+      status: 'ccp_generated',
+      ccpGeneratedAt,
+    };
+
+    const generatedSlipIdSet = new Set(newSlips.map((s) => s.id));
     globalState = {
       ...globalState,
-      pmCcpSlips: [...newSlips, ...(globalState.pmCcpSlips || [])],
+      pmCcpSlips: [
+        ...newSlips,
+        ...(globalState.pmCcpSlips || []).filter((s) => !generatedSlipIdSet.has(s.id)),
+      ],
       pmPayrollBatches: (globalState.pmPayrollBatches || []).map((b) =>
-        b.id === batchId ? { ...b, status: 'ccp_generated', ccpGeneratedAt: new Date().toISOString() } : b
+        b.id === batchId ? updatedBatch : b
       ),
     };
     notify();
 
     projectMilestoneService.generateCcpBatchSlips(batch, attendances, talentsMap).catch(() => {});
+
+    let postedScfEntryId: string | undefined;
+    if (newSlips.length > 0 || updatedBatch.totalAmountDzd > 0) {
+      try {
+        const scfRes = postScfDraftOrQueueFailureAction(
+          buildPostingForPmCcpDisbursement(updatedBatch, newSlips),
+          {
+            accountId: updatedBatch.accountId || globalState.account.id,
+            businessId: updatedBatch.businessId || globalState.currentBusinessId,
+            branchId: updatedBatch.branchId || globalState.currentBranchId,
+            silentSuccessToast: true,
+          }
+        );
+        if (scfRes.ok && scfRes.entry) {
+          postedScfEntryId = scfRes.entry.id;
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+
     const after = captureStoreSlices(['pmCcpSlips', 'pmPayrollBatches']);
     registerUndoEntry({
       vertical: 'project_milestone',
@@ -34157,6 +34951,18 @@ function createAtriumActions() {
       toastType: 'success',
       undo: () => {
         restoreStoreSlices(before);
+        if (postedScfEntryId) {
+          try {
+            reverseJournalEntryAction(
+              postedScfEntryId,
+              new Date().toISOString().slice(0, 10),
+              'Undo PM CCP slip generation'
+            );
+            postedScfEntryId = undefined;
+          } catch {
+            // Non-blocking
+          }
+        }
         if (isSupabaseConfigured()) {
           runWithConcurrency(
             [
@@ -34177,6 +34983,25 @@ function createAtriumActions() {
       },
       redo: () => {
         restoreStoreSlices(after);
+        try {
+          const scfRes = postScfDraftOrQueueFailureAction(
+            {
+              ...buildPostingForPmCcpDisbursement(updatedBatch, newSlips),
+              idempotencyKey: `pm_ccp_disbursement:${updatedBatch.id}:redo:${Date.now()}`,
+            },
+            {
+              accountId: updatedBatch.accountId || globalState.account.id,
+              businessId: updatedBatch.businessId || globalState.currentBusinessId,
+              branchId: updatedBatch.branchId || globalState.currentBranchId,
+              silentSuccessToast: true,
+            }
+          );
+          if (scfRes.ok && scfRes.entry) {
+            postedScfEntryId = scfRes.entry.id;
+          }
+        } catch {
+          // Non-blocking
+        }
         if (isSupabaseConfigured()) {
           projectMilestoneService.generateCcpBatchSlips(batch, attendances, talentsMap).catch(() => {});
         }
@@ -35396,7 +36221,7 @@ function createAtriumActions() {
     let nextProducts = globalState.products || [];
     if (shouldDeductStock) {
       const voucherNumber = allocateDocumentNumberAction('mouvement_stock', doc.date || todayIso, 'SM').formattedNumber;
-      outboundVoucher = {
+      const createdVoucher: StockMovementVoucher = {
         id: `svouch_${Date.now()}_out`,
         voucherNumber,
         type: 'sortie',
@@ -35428,8 +36253,9 @@ function createAtriumActions() {
         notes: `Sortie automatique (${newDoc.type.toUpperCase()} ${newDoc.docNumber})`,
         createdAt: new Date().toISOString(),
       };
+      outboundVoucher = createdVoucher;
       nextProducts = applyDepotStockVoucherToProducts({
-        voucher: outboundVoucher,
+        voucher: createdVoucher,
         products: globalState.products || [],
         defaultDepotId,
       });
@@ -35976,7 +36802,7 @@ function createAtriumActions() {
     let nextProducts = globalState.products || [];
     if (shouldDeductStock) {
       const voucherNumber = allocateDocumentNumberAction('mouvement_stock', todayIso, 'SM').formattedNumber;
-      outboundVoucher = {
+      const createdVoucher: StockMovementVoucher = {
         id: `svouch_${Date.now()}_conv`,
         voucherNumber,
         type: 'sortie',
@@ -36008,8 +36834,9 @@ function createAtriumActions() {
         notes: `Sortie automatique (${newDoc.type.toUpperCase()} ${newDoc.docNumber} depuis ${sourceDoc.docNumber})`,
         createdAt: new Date().toISOString(),
       };
+      outboundVoucher = createdVoucher;
       nextProducts = applyDepotStockVoucherToProducts({
-        voucher: outboundVoucher,
+        voucher: createdVoucher,
         products: globalState.products || [],
         defaultDepotId,
       });
@@ -36318,7 +37145,7 @@ function createAtriumActions() {
     let nextProducts = globalState.products || [];
     if (shouldDeductStock) {
       const voucherNumber = allocateDocumentNumberAction('mouvement_stock', todayIso, 'SM').formattedNumber;
-      outboundVoucher = {
+      const createdVoucher: StockMovementVoucher = {
         id: `svouch_${Date.now()}_pconv`,
         voucherNumber,
         type: 'sortie',
@@ -36350,8 +37177,9 @@ function createAtriumActions() {
         notes: `Sortie automatique (${newDoc.type.toUpperCase()} ${newDoc.docNumber} depuis ${sourceDoc.docNumber})`,
         createdAt: new Date().toISOString(),
       };
+      outboundVoucher = createdVoucher;
       nextProducts = applyDepotStockVoucherToProducts({
-        voucher: outboundVoucher,
+        voucher: createdVoucher,
         products: globalState.products || [],
         defaultDepotId,
       });
@@ -40190,23 +41018,7 @@ function createAtriumActions() {
   // Phase 2 Shared Horizontal Modules (6.1 & 6.2): Unified Invoicing & Payments
   // ============================================================
 
-  const resolveUnifiedContext = (sourceVertical?: string) => {
-    const accountId = requireTenantAccountId(globalState.account?.id);
-    const business =
-      (globalState.businesses || []).find((b) => b.id === globalState.currentBusinessId) ||
-      globalState.businesses?.[0];
-    const branch =
-      (globalState.branches || []).find((br) => br.id === globalState.currentBranchId) ||
-      globalState.branches?.[0];
-    const cfg = globalState.businessConfigs?.[business?.id || globalState.currentBusinessId];
-    return {
-      accountId,
-      businessId: business?.id || globalState.currentBusinessId,
-      branchId: branch?.id || globalState.currentBranchId,
-      sourceVertical: sourceVertical || business?.category || 'trading_commercial',
-      header: buildUnifiedFiscalHeader(business, branch, cfg),
-    };
-  };
+  const resolveUnifiedContext = resolveUnifiedContextFromGlobal;
 
   const createUnifiedDocument = (input: {
     docType: UnifiedDocType;
@@ -41251,265 +42063,8 @@ function createAtriumActions() {
   // Phase 2 Step 2 (6.3): Shared Double-Entry SCF Accounting Engine Actions
   // =========================================================================
 
-  const ensureScfAccountsSeededForBusiness = (accountId: string, businessId: string) => {
-    const existing = (globalState.scfAccounts || []).filter((a) => a.businessId === businessId);
-    if (existing.length > 0) return;
-    const seeded = getDefaultScfChartOfAccounts(accountId, businessId);
-    globalState = {
-      ...globalState,
-      scfAccounts: [...seeded, ...(globalState.scfAccounts || [])],
-    };
-  };
-
-  function postScfDraftOrQueueFailure(
-    draft: ScfPostingDraft,
-    options?: {
-      accountId?: string;
-      businessId?: string;
-      branchId?: string;
-      retryFailureId?: string;
-      silentSuccessToast?: boolean;
-      skipRemotePost?: boolean;
-    }
-  ): {
-    ok: boolean;
-    entry?: ScfJournalEntry;
-    failure?: ScfPostingFailure;
-    errorCode?: string;
-    errorMessage?: string;
-  } {
-    const ctx = resolveUnifiedContext(draft.sourceVertical);
-    const accountId = options?.accountId || ctx.accountId;
-    const businessId = options?.businessId || ctx.businessId;
-    const branchId = options?.branchId || ctx.branchId;
-
-    ensureScfAccountsSeededForBusiness(accountId, businessId);
-
-    if (!options?.retryFailureId && draft.idempotencyKey) {
-      const duplicate = (globalState.journalEntries || []).find(
-        (e) =>
-          e.businessId === businessId &&
-          e.idempotencyKey === draft.idempotencyKey &&
-          e.status !== 'reversed'
-      );
-      if (duplicate) {
-        return { ok: true, entry: duplicate };
-      }
-    }
-
-    const entryDate = draft.entryDate || new Date().toISOString().slice(0, 10);
-    const periodKey = toPeriodKey(entryDate);
-    const fiscalYear = Number(periodKey.slice(0, 4)) || new Date().getFullYear();
-
-    const businessPeriods = (globalState.scfPeriods || []).filter(
-      (p) => p.businessId === businessId
-    );
-    const bizConfigForScf = globalState.businessConfigs?.[businessId];
-    const legacyClosedMonths = bizConfigForScf?.accountingPeriodClosedMonths || [];
-    const periodClosed = isScfPeriodClosed(entryDate, businessPeriods, legacyClosedMonths);
-    const fiscalEval = evaluateFiscalDatePolicy(entryDate, bizConfigForScf, globalState.language);
-    const fiscalBlocked = periodClosed || fiscalEval.blocked;
-    const validation = validateScfJournalLines(draft.lines);
-
-    if (fiscalBlocked || !validation.isValid) {
-      const errorCode = fiscalEval.blocked
-        ? 'STRICT_CLOSURE_BLOCKED'
-        : periodClosed
-        ? 'SCF_PERIOD_CLOSED'
-        : validation.errorCode || 'SCF_ENTRY_UNBALANCED';
-      const errorMessage = fiscalEval.blocked
-        ? fiscalEval.message
-        : periodClosed
-        ? ul(
-            `Accounting period ${periodKey} is closed`,
-            `La période comptable ${periodKey} est clôturée`,
-            `الفترة المحاسبية ${periodKey} مغلقة`
-          )
-        : validation.errorMessage || 'Unbalanced or invalid SCF entry.';
-
-      const nowIso = new Date().toISOString();
-      const existingFailure = options?.retryFailureId
-        ? (globalState.scfPostingFailures || []).find((f) => f.id === options.retryFailureId)
-        : (globalState.scfPostingFailures || []).find(
-            (f) =>
-              f.businessId === businessId &&
-              f.status === 'pending' &&
-              (f.payload as any)?.idempotencyKey === draft.idempotencyKey
-          );
-
-      const failureRecord: ScfPostingFailure = existingFailure
-        ? {
-            ...existingFailure,
-            entryDate,
-            payload: draft as unknown as Record<string, any>,
-            errorCode,
-            errorMessage,
-            attempts: (existingFailure.attempts || 1) + 1,
-            lastAttemptAt: nowIso,
-            updatedAt: nowIso,
-          }
-        : {
-            id: generateClientUuid(),
-            accountId,
-            businessId,
-            branchId,
-            sourceVertical: draft.sourceVertical,
-            sourceEventType: draft.sourceEventType,
-            sourceDocId: draft.sourceDocId,
-            sourceRef: draft.pieceRef,
-            entryDate,
-            payload: draft as unknown as Record<string, any>,
-            errorCode,
-            errorMessage,
-            status: 'pending',
-            attempts: 1,
-            lastAttemptAt: nowIso,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          };
-
-      const hasExisting = Boolean(existingFailure);
-      globalState = {
-        ...globalState,
-        scfPostingFailures: hasExisting
-          ? (globalState.scfPostingFailures || []).map((f) =>
-              f.id === failureRecord.id ? failureRecord : f
-            )
-          : [failureRecord, ...(globalState.scfPostingFailures || [])],
-      };
-      notify();
-
-      if (isSupabaseConfigured()) {
-        scfAccountingService
-          .upsertPostingFailure(failureRecord, globalState.currentUser?.id)
-          .catch(() => {});
-      }
-
-      showToast({
-        type: 'warning',
-        title: ul(
-          'Posting queued in Unposted Report',
-          'Écriture en attente (File SCF)',
-          'قيد معلق في قائمة الانتظار'
-        ),
-        message: `${draft.pieceRef} · ${errorMessage}`,
-      });
-
-      return { ok: false, errorCode, errorMessage, failure: failureRecord };
-    }
-
-    const existingCountForYear = (globalState.journalEntries || []).filter(
-      (e) => e.businessId === businessId && e.fiscalYear === fiscalYear
-    ).length;
-    const entryNumber = `EC-${fiscalYear}-${String(existingCountForYear + 1).padStart(5, '0')}`;
-    const entryId = generateClientUuid();
-    const nowIso = new Date().toISOString();
-
-    const lines: ScfJournalLine[] = draft.lines.map((l, idx) => ({
-      id: generateClientUuid(),
-      lineNo: idx + 1,
-      accountCode: l.accountCode,
-      accountLabel: l.accountLabel,
-      partyId: l.partyId,
-      partyName: l.partyName,
-      debitCentimes: Math.round(Number(l.debitCentimes || 0)),
-      creditCentimes: Math.round(Number(l.creditCentimes || 0)),
-      originalCurrency: l.originalCurrency || draft.currency || 'DZD',
-      originalAmountCentimes:
-        l.originalAmountCentimes ??
-        Math.round(Number(l.debitCentimes || l.creditCentimes || 0)),
-      fxRate: l.fxRate ?? draft.fxRate ?? 1,
-      reconciled: false,
-    }));
-
-    const entry: ScfJournalEntry = {
-      id: entryId,
-      accountId,
-      businessId,
-      branchId,
-      entryNumber,
-      journalCode: draft.journalCode,
-      entryDate,
-      periodKey,
-      fiscalYear,
-      pieceRef: draft.pieceRef,
-      libelle: draft.libelle,
-      sourceVertical: draft.sourceVertical,
-      sourceEventType: draft.sourceEventType,
-      sourceDocId: draft.sourceDocId,
-      idempotencyKey: draft.idempotencyKey,
-      currency: draft.currency || 'DZD',
-      fxRate: draft.fxRate || 1,
-      totalDebitCentimes: validation.totalDebitCentimes,
-      totalCreditCentimes: validation.totalCreditCentimes,
-      lines,
-      status: 'posted',
-      postedByStaffId: globalState.currentUser?.id,
-      postedAt: nowIso,
-      version: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-
-    const resolvedFailures: ScfPostingFailure[] = [];
-    const nextFailures = (globalState.scfPostingFailures || []).map((f) => {
-      const isTarget =
-        (options?.retryFailureId && f.id === options.retryFailureId) ||
-        (f.status === 'pending' &&
-          f.businessId === businessId &&
-          (f.payload as any)?.idempotencyKey === draft.idempotencyKey);
-      if (!isTarget) return f;
-      const updatedFailure: ScfPostingFailure = {
-        ...f,
-        status: 'resolved',
-        resolvedEntryId: entry.id,
-        updatedAt: nowIso,
-      };
-      resolvedFailures.push(updatedFailure);
-      return updatedFailure;
-    });
-
-    globalState = {
-      ...globalState,
-      journalEntries: [entry, ...(globalState.journalEntries || [])],
-      scfPostingFailures: nextFailures,
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      if (!options?.skipRemotePost) {
-        scfAccountingService
-          .postJournalEntry(entry)
-          .then((res) => {
-            if (res.success && res.entryNumber && res.entryNumber !== entry.entryNumber) {
-              globalState = {
-                ...globalState,
-                journalEntries: (globalState.journalEntries || []).map((e) =>
-                  e.id === entry.id ? { ...e, entryNumber: res.entryNumber! } : e
-                ),
-              };
-              notify();
-            }
-          })
-          .catch(() => {});
-      }
-      for (const rf of resolvedFailures) {
-        scfAccountingService
-          .upsertPostingFailure(rf, globalState.currentUser?.id)
-          .catch(() => {});
-      }
-    }
-
-    if (!options?.silentSuccessToast) {
-      showToast({
-        type: 'success',
-        title: ul('SCF Entry Posted', 'Écriture SCF Comptabilisée', 'تم تسجيل القيد المحاسبي'),
-        message: `${entry.entryNumber} · ${entry.journalCode}`,
-      });
-    }
-
-    return { ok: true, entry };
-  }
+  const ensureScfAccountsSeededForBusiness = ensureScfAccountsSeededForBusinessAction;
+  const postScfDraftOrQueueFailure = postScfDraftOrQueueFailureAction;
 
   const postManualJournalEntry = (input: {
     journalCode: ScfJournalCode;
@@ -41556,87 +42111,7 @@ function createAtriumActions() {
     });
   };
 
-  const reverseJournalEntry = (
-    entryId: string,
-    reversalDate?: string,
-    reason?: string
-  ): {
-    ok: boolean;
-    reversalEntry?: ScfJournalEntry;
-    errorCode?: string;
-    errorMessage?: string;
-  } => {
-    const original = (globalState.journalEntries || []).find((e) => e.id === entryId);
-    if (!original) {
-      return {
-        ok: false,
-        errorCode: 'SCF_ENTRY_NOT_FOUND',
-        errorMessage: 'Entry not found.',
-      };
-    }
-    if (original.status === 'reversed') {
-      const msg = ul(
-        'Entry is already reversed.',
-        'Cette écriture a déjà été contre-passée.',
-        'تم عكس هذا القيد مسبقاً.'
-      );
-      showToast({
-        type: 'warning',
-        title: ul('Already Reversed', 'Déjà Contre-passée', 'قيد معكوس مسبقاً'),
-        message: msg,
-      });
-      return { ok: false, errorCode: 'SCF_ENTRY_ALREADY_REVERSED', errorMessage: msg };
-    }
-
-    const effectiveDate = reversalDate || new Date().toISOString().slice(0, 10);
-    const reversalDraft = buildReversalDraft(original, effectiveDate, reason);
-    const res = postScfDraftOrQueueFailure(reversalDraft, {
-      accountId: original.accountId,
-      businessId: original.businessId,
-      branchId: original.branchId,
-      silentSuccessToast: true,
-      skipRemotePost: true,
-    });
-
-    if (!res.ok || !res.entry) {
-      return {
-        ok: false,
-        errorCode: res.errorCode,
-        errorMessage: res.errorMessage,
-      };
-    }
-
-    const nowIso = new Date().toISOString();
-    globalState = {
-      ...globalState,
-      journalEntries: (globalState.journalEntries || []).map((e) =>
-        e.id === original.id
-          ? {
-              ...e,
-              status: 'reversed' as const,
-              reversedEntryId: res.entry!.id,
-              reversalReason: reason?.trim() || undefined,
-              updatedAt: nowIso,
-            }
-          : e
-      ),
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      scfAccountingService
-        .reverseJournalEntry(original.id, effectiveDate, reason)
-        .catch(() => {});
-    }
-
-    showToast({
-      type: 'success',
-      title: ul('Reversal Posted', 'Contre-passation Validée', 'تم تسجيل قيد العكس'),
-      message: `${res.entry.entryNumber} ↔ ${original.entryNumber}`,
-    });
-
-    return { ok: true, reversalEntry: res.entry };
-  };
+  const reverseJournalEntry = reverseJournalEntryAction;
 
   const retryScfPostingFailure = (failureId: string) => {
     const failure = (globalState.scfPostingFailures || []).find((f) => f.id === failureId);

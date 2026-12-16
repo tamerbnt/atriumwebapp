@@ -36,7 +36,7 @@ import { FilterSelect } from '../../ui/FilterSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
 import { ALGERIAN_WILAYAS } from '../../../utils/algerianPtt';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -151,6 +151,7 @@ const getAttendanceBadge = (
 export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ initialTab }) => {
   const { t, language, isRtl } = useTranslation();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -404,6 +405,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
 
   const handleExpenseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const activeAccountId = (account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId || !currentBusinessId) {
@@ -1184,14 +1186,18 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 viewMode={missionsViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
                 defaultViewMode={missionsViewTransition.settledTab}
                 columns={missionColumns}
-                selectedIds={selectedMissionIds}
-                onSelectionChange={setSelectedMissionIds}
+                selectedIds={isReadOnlyAuditor ? undefined : selectedMissionIds}
+                onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedMissionIds}
                 isPinned={(m) => pinnedMissionIds.has(m.id)}
                 onTogglePin={handleTogglePinMission}
-                onBulkDelete={(ids) => {
-                  batchDeletePmMissions(Array.from(ids));
-                  setSelectedMissionIds(new Set<string>());
-                }}
+                onBulkDelete={
+                  isReadOnlyAuditor
+                    ? undefined
+                    : (ids) => {
+                        batchDeletePmMissions(Array.from(ids));
+                        setSelectedMissionIds(new Set<string>());
+                      }
+                }
                 openItemId={activeMission?.id || null}
                 onItemClick={(m, el) => {
                   if (el) setMissionOpenerEl(el);
@@ -1328,7 +1334,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         {absentCount} {isAr ? 'غائب' : isEn ? 'Absent' : 'Absents'}
                       </span>
                     </div>
-                    {!isMissionLocked && selectedMission && (
+                    {!isReadOnlyAuditor && !isMissionLocked && selectedMission && (
                       <button
                         type="button"
                         onClick={handleCloseShift}
@@ -1388,10 +1394,10 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 viewMode={attendanceViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
                 defaultViewMode={attendanceViewTransition.settledTab}
                 columns={attendanceColumns}
-                selectedIds={selectedAttendanceIds}
-                onSelectionChange={setSelectedAttendanceIds}
+                selectedIds={isReadOnlyAuditor ? undefined : selectedAttendanceIds}
+                onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedAttendanceIds}
                 bulkSecondaryAction={
-                  !isMissionLocked
+                  !isReadOnlyAuditor && !isMissionLocked
                     ? {
                         label: isAr ? 'تحديد الكل حاضر' : 'Marquer Présents',
                         icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
@@ -1416,7 +1422,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 }}
                 getRowMeta={getAttendanceRowMeta}
                 getFanActions={(att): KineticRowFanAction[] =>
-                  isMissionLocked
+                  isMissionLocked || isReadOnlyAuditor
                     ? []
                     : [
                         {
@@ -1441,7 +1447,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                       ]
                 }
                 getDetailActions={(att): KineticDetailAction[] =>
-                  isMissionLocked
+                  isMissionLocked || isReadOnlyAuditor
                     ? []
                     : [
                         {
@@ -1636,7 +1642,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 />
                 <LabelInput
                   field="ExpAmount"
-                  label={isAr ? 'المبلغ (دج)' : isEn ? 'Amount (DZD)' : 'Montant (DZD)'}
+                  label={isAr ? 'المبلغ (دج)' : isEn ? `Amount (${businessCurrency})` : `Montant (${businessCurrency})`}
                   type="number"
                   placeholder="2500"
                   value={expenseAmount}
@@ -1698,7 +1704,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   type="submit"
                   variant="primary"
                   className="w-full"
-                  disabled={isUploadingReceipt}
+                  disabled={isUploadingReceipt || isReadOnlyAuditor}
                   icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {isUploadingReceipt
@@ -1799,10 +1805,14 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         statusClassName={activeMission ? getMissionStatusBadge(activeMission.status, language).pillClass : undefined}
         onClose={() => setInspectedMission(null)}
         onSelectItem={(m) => setInspectedMission(m)}
-        onDelete={(m) => {
-          batchDeletePmMissions([m.id]);
-          setInspectedMission(null);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (m) => {
+                batchDeletePmMissions([m.id]);
+                setInspectedMission(null);
+              }
+        }
         holdToDelete
         renderBody={(m) => {
           const attList = pmAttendances.filter((a) => a.missionId === m.id);
@@ -1875,7 +1885,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         onSelectItem={(a) => setInspectedAttendance(a)}
         renderBody={(att) => (
           <>
-            {!att.isLocked && (
+            {!att.isLocked && !isReadOnlyAuditor && (
               <InspectorSection index={0} title={isAr ? 'تحديث الحالة' : 'Actions Pointage'}>
                 <InspectorQuickActions
                   actions={[

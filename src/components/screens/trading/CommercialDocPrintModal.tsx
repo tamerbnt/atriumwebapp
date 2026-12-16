@@ -58,7 +58,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 	  [currentBusiness, currentBranch, currentBusinessConfig]
 	);
 	const doc = useRetainedModalValue(isOpen ? rawDoc : null);
-	const docCurrency = doc?.currency || currentBusinessConfig?.currency || currentBusiness?.currency || 'DZD';
+	const docCurrency = doc?.currency || currentBusinessConfig?.currency || 'DZD';
 	const resolvedTemplate = useResolvedPrintTemplate(
 		doc?.type === 'commande' ? 'bon_commande' : doc?.type || 'facture'
 	);

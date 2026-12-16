@@ -310,7 +310,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isCfoAuditor = activePmRole === 'cfo_auditor' || currentUser?.role === 'cfo_auditor';
-  const canApproveInDirection = !isReadOnlyAuditor || isCfoAuditor;
+  const canApproveInDirection = !isReadOnlyAuditor;
 
   const directionApprovalThresholdDzd =
     businessConfig?.categorySettings?.directionApprovalThresholdDzd ?? 100000;
@@ -1386,8 +1386,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             ? `${badge.label} · ${t('pm_depth_alert_overrun_short')}`
             : badge.label,
         statusVariant: prof?.alertLevel === 'overrun' ? 'blocked' : badge.variant,
-        metricPrimary: formatMoney(proj.budgetCapDzd, 'DZD'),
-        metricSecondary: `Terrain max ${formatMoney(proj.maxFieldExpensesDzd, 'DZD')}`,
+        metricPrimary: formatMoney(proj.budgetCapDzd, businessCurrency),
+        metricSecondary: `Terrain max ${formatMoney(proj.maxFieldExpensesDzd, businessCurrency)}`,
         branchName: branchInfo.name,
         branchCode: branchInfo.code,
         isPinned: pinnedProjectIds.has(proj.id),
@@ -1405,7 +1405,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         },
       };
     },
-    [language, isAr, branchesById, currentBranch, pinnedProjectIds, profitabilityByProjectId, t]
+    [language, isAr, branchesById, currentBranch, pinnedProjectIds, profitabilityByProjectId, t, businessCurrency]
   );
 
   const getProjectFanActions = useCallback(
@@ -2613,9 +2613,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <>
                     <InspectorSection index={0}>
                       <InspectorBigStat
-                        value={formatMoney(prof ? prof.totalRealCostDzd : spentField + spentPayroll, 'DZD')}
+                        value={formatMoney(prof ? prof.totalRealCostDzd : spentField + spentPayroll, businessCurrency)}
                         tone={burnPct >= (proj.budgetAlertThresholdPct ?? 85) ? 'danger' : 'accent'}
-                        caption={`${t('pm_depth_real_profit')}: ${formatMoney(prof?.realProfitDzd || 0, 'DZD')} (${(prof?.realMarginPct || 0).toFixed(1)}%)`}
+                        caption={`${t('pm_depth_real_profit')}: ${formatMoney(prof?.realProfitDzd || 0, businessCurrency)} (${(prof?.realMarginPct || 0).toFixed(1)}%)`}
                       />
                     </InspectorSection>
                     <InspectorSection index={1} title={t('pm_depth_pnl_breakdown')}>

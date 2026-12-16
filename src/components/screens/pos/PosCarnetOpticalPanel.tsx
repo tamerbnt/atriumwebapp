@@ -15,7 +15,7 @@ import {
   resolveInitialDisclosureState,
 } from '../../../utils/modalDisclosure';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { ScreenPod } from '../../ui/kinetic';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
@@ -59,6 +59,8 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
   defaultCreditLimitDzd = 50_000,
 }) => {
   const { language, isRtl, t } = useTranslation();
+  const auditorLock = useIsReadOnlyAuditor();
+  const effectiveViewOnly = isViewOnly || auditorLock;
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -170,6 +172,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
 
   const handleOpticalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (effectiveViewOnly) return;
     const payload = {
       customerName: rxCustomerName.trim(),
       customerPhone: rxCustomerPhone.trim() || undefined,
@@ -239,7 +242,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 {L('Customer Credit Ledger (Carnet de dettes)', 'Carnet de Dettes Clients (Crédit Comptoir)', 'دفتر ديون الزبائن (الكريدت)')}
               </h2>
             </div>
-            {!isViewOnly && (
+            {!effectiveViewOnly && (
               <Button
                 type="button"
                 tone="accent"
@@ -501,7 +504,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
               {L('Optical Prescriptions & Lab Order Tracking', 'Ordonnances Optiques & Suivi Montage Atelier', 'وصفات البصريات ومتابعة ورشة العدسات')}
             </h2>
           </div>
-          {!isViewOnly && (
+          {!effectiveViewOnly && (
             <Button
               type="button"
               tone="accent"
@@ -529,8 +532,8 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 'سجل قياسات النظر OD/OS ونوع الإطار والعدسات لمتابعة الورشة.'
               )}
               totalCount={0}
-              primaryActionLabel={!isViewOnly ? L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة') : undefined}
-              onPrimaryAction={!isViewOnly ? openOpticalModal : undefined}
+              primaryActionLabel={!effectiveViewOnly ? L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة') : undefined}
+              onPrimaryAction={!effectiveViewOnly ? openOpticalModal : undefined}
               locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
             />
           </div>
@@ -574,7 +577,7 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                   <span className="text-[var(--muted)] truncate">
                     {rx.frameModel ? `${rx.frameModel} · ` : ''}{rx.lensType || ''}
                   </span>
-                  {!isViewOnly && rx.labStatus !== 'delivered' && (
+                  {!effectiveViewOnly && rx.labStatus !== 'delivered' && (
                     <Button
                       type="button"
                       tone="soft"
