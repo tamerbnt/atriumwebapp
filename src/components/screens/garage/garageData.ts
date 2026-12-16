@@ -1,7 +1,8 @@
 import { useMemo, useCallback, useEffect, useRef } from 'react';
-import { atriumActions, getGlobalState, useAtriumSelector } from '../../../services/store';
+import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumSelector } from '../../../services/store';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
+import { formatMoney } from '../../../utils/rules';
 import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
@@ -300,6 +301,8 @@ export interface GarageCashClosure {
   timbreFiscalTotalDzd: number;
   grandTotalDzd: number;
   invoiceCount: number;
+  staffId?: string;
+  version?: number;
 }
 
 // ----------------------------------------------------------------------
@@ -1290,6 +1293,24 @@ registerUnifiedCategoryHydrator('auto_garage', ({ branchId, updatedAfter, onlyTa
         hydrateUnifiedSliceFromRemote(branchId, 'garage_tire_storage', rows as TireStorageEntry[], {
           legacyLocalStorageKey: 'atrium_garage_tire_storage_v1',
         });
+      }
+    });
+  }
+  if (should('garage_cash_closures') && !isPhase2_5TableQuarantined('garage_cash_closures')) {
+    tier2Tasks.push(async () => {
+      const rows = await garageService.fetchCashClosures(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'garage_closures', rows, {
+          legacyLocalStorageKey: 'atrium_garage_closures_v1',
+        });
+      }
+    });
+  }
+  if (should('garage_tech_commissions') && !isPhase2_5TableQuarantined('garage_tech_commissions')) {
+    tier2Tasks.push(async () => {
+      const rows = await garageService.fetchTechCommissions(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        atriumActions.syncGarageTechCommissionsFromRemote(rows, branchId);
       }
     });
   }
@@ -2716,6 +2737,7 @@ export const useGarageData = () => {
       branchId: activeBranchId,
       businessId: garageCtx.businessId,
       accountId: garageCtx.accountId,
+      staffId: currentStaffId || undefined,
       zNumber,
       closedAt: new Date().toISOString(),
       closedBy: currentStaffId || 'Gérant',
@@ -2728,27 +2750,48 @@ export const useGarageData = () => {
       invoiceCount: paidInvoices.length,
     };
 
+    const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+    const formattedTotal = formatMoney(closure.grandTotalDzd, activeCurrency);
+
     setCashClosures((prev) => [closure, ...prev]);
     emitGuideAction('add_finance_entry');
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'auto_garage',
       operationType: 'create',
       businessId: garageCtx.businessId,
       branchId: activeBranchId,
       entityLabel: zNumber,
       summary: pickLocalizedText(language, {
-        fr: `Clôture caisse ${zNumber} enregistrée (${closure.grandTotalDzd.toLocaleString()} DA)`,
-        en: `Register Z closure ${zNumber} recorded (${closure.grandTotalDzd.toLocaleString()} DA)`,
-        ar: `تم إقفال الصندوق ${zNumber} (${closure.grandTotalDzd.toLocaleString()} دج)`,
+        fr: `Clôture caisse ${zNumber} enregistrée (${formattedTotal})`,
+        en: `Register Z closure ${zNumber} recorded (${formattedTotal})`,
+        ar: `تم إقفال الصندوق ${zNumber} (${formattedTotal})`,
       }),
       undo: () => {
         setCashClosures((prev) => prev.filter((c) => c.id !== closure.id));
+        trackGarageWrite('garage_cash_closures', closure.id, zNumber, () =>
+          garageService.deleteCashClosure(closure.id, currentStaffId),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         setCashClosures((prev) => (prev.some((c) => c.id === closure.id) ? prev : [closure, ...prev]));
+        trackGarageWrite('garage_cash_closures', closure.id, zNumber, () =>
+          syncCoordinator
+            .restoreRow('garage_cash_closures', closure.id, currentStaffId)
+            .then(() => garageService.upsertCashClosure(closure, garageCtx)),
+          { emitPillToast: true }
+        );
       },
     });
+
+    trackGarageWrite('garage_cash_closures', closure.id, zNumber, () =>
+      garageService.upsertCashClosure(closure, garageCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
 
     return closure;
   };
@@ -3056,7 +3099,84 @@ export const useGarageData = () => {
       receivedLines: params.receivedLines,
     });
 
-    setPurchaseOrders((prev) => prev.map((p) => (p.id === po.id ? updatedPo : p)));
+    const enrichedPo: GaragePurchaseOrderRecord = { ...updatedPo };
+    if (enrichedPo.totalDzd > 0 && garageCtx.businessId && activeBranchId) {
+      try {
+        const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+        const partyRes = atriumActions.ensurePartyForEntity({
+          businessId: garageCtx.businessId,
+          branchId: activeBranchId,
+          sourceVertical: 'auto_garage',
+          entityType: 'b2b_supplier',
+          entityId: enrichedPo.supplierId || `sup_${enrichedPo.supplierName}`,
+          partyKind: 'company',
+          displayName: enrichedPo.supplierName || 'Fournisseur Pièces',
+        });
+        const receiptDate = (enrichedPo.receivedAt || new Date().toISOString()).slice(0, 10);
+        const receiptLines =
+          enrichedPo.linesReceived && enrichedPo.linesReceived.length > 0
+            ? enrichedPo.linesReceived
+            : enrichedPo.items;
+        atriumActions.createUnifiedDocument({
+          docType: 'bl',
+          sourceVertical: 'auto_garage',
+          partyId: partyRes?.party?.id,
+          partyName: enrichedPo.supplierName || 'Fournisseur Pièces',
+          docDate: receiptDate,
+          paymentMethod: 'transfer',
+          sourceEntityType: 'garage_purchase_order',
+          sourceEntityId: enrichedPo.id,
+          items: (receiptLines || []).map((line) => ({
+            description: `${line.sku ? `${line.sku} · ` : ''}${line.name}`,
+            isService: false,
+            quantity: Number(line.quantityReceived ?? line.quantity ?? 1),
+            unit: 'u',
+            unitPriceHt: Number(line.unitCostDzd || 0),
+            tvaPercent: 0,
+          })),
+          issueImmediately: true,
+        });
+        const totalCentimes = dzdToCentimes(enrichedPo.totalDzd);
+        if (totalCentimes > 0) {
+          const scfRes = atriumActions.postManualJournalEntry({
+            journalCode: 'AC',
+            entryDate: receiptDate,
+            pieceRef: enrichedPo.deliveryNoteNumber || enrichedPo.poNumber,
+            libelle: `Réception BL ${enrichedPo.deliveryNoteNumber || ''} (${enrichedPo.poNumber}) · ${enrichedPo.supplierName}`.trim(),
+            sourceVertical: 'auto_garage',
+            sourceEventType: 'purchase_receipt',
+            sourceDocId: enrichedPo.id,
+            idempotencyKey: `gar_po_scf_${enrichedPo.id}`,
+            currency: activeCurrency,
+            fxRate: 1,
+            lines: [
+              {
+                accountCode: '601000',
+                accountLabel: 'Achats matières & pièces',
+                partyName: enrichedPo.supplierName || 'Fournisseur',
+                debitCentimes: totalCentimes,
+                creditCentimes: 0,
+              },
+              {
+                accountCode: '401000',
+                accountLabel: 'Fournisseurs de stocks & services',
+                partyName: enrichedPo.supplierName || 'Fournisseur',
+                debitCentimes: 0,
+                creditCentimes: totalCentimes,
+              },
+            ],
+            silentSuccessToast: true,
+          });
+          if (scfRes?.ok && scfRes.entry?.id) {
+            enrichedPo.journalEntryId = scfRes.entry.id;
+          }
+        }
+      } catch {
+        // Non-blocking in isolated/offline environments without initialized store org
+      }
+    }
+
+    setPurchaseOrders((prev) => prev.map((p) => (p.id === po.id ? enrichedPo : p)));
     setParts((prev) =>
       prev.map((part) => {
         const adj = stockAdjustments.find((a) => a.partId === part.id);
@@ -3083,25 +3203,27 @@ export const useGarageData = () => {
       operationType: 'edit',
       businessId: garageCtx.businessId,
       branchId: activeBranchId,
-      entityLabel: updatedPo.poNumber,
+      entityLabel: enrichedPo.poNumber,
       summary: pickLocalizedText(language, {
-        fr: `Réception BL ${updatedPo.deliveryNoteNumber} (${updatedPo.poNumber}) enregistrée`,
-        en: `Goods receipt BL ${updatedPo.deliveryNoteNumber} (${updatedPo.poNumber}) completed`,
-        ar: `تم استلام وصل التسليم ${updatedPo.deliveryNoteNumber} للطلب ${updatedPo.poNumber}`,
+        fr: `Réception BL ${enrichedPo.deliveryNoteNumber} (${enrichedPo.poNumber}) enregistrée`,
+        en: `Goods receipt BL ${enrichedPo.deliveryNoteNumber} (${enrichedPo.poNumber}) completed`,
+        ar: `تم استلام وصل التسليم ${enrichedPo.deliveryNoteNumber} للطلب ${enrichedPo.poNumber}`,
       }),
       undo: () => {
         setPurchaseOrders((prev) => prev.map((p) => (p.id === po.id ? prevPoSnap : p)));
         setParts(prevPartsSnap);
       },
       redo: () => {
-        setPurchaseOrders((prev) => prev.map((p) => (p.id === po.id ? updatedPo : p)));
+        setPurchaseOrders((prev) => prev.map((p) => (p.id === po.id ? enrichedPo : p)));
       },
     });
-    trackGarageWrite('garage_purchase_orders', po.id, updatedPo.poNumber, () =>
-      garageService.receivePurchaseOrder(po.id, params.deliveryNoteNumber, params.receivedByName, params.receivedLines),
+    trackGarageWrite('garage_purchase_orders', po.id, enrichedPo.poNumber, () =>
+      garageService
+        .receivePurchaseOrder(po.id, params.deliveryNoteNumber, params.receivedByName, params.receivedLines)
+        .then((ok) => (enrichedPo.journalEntryId ? garageService.upsertPurchaseOrder(enrichedPo, garageCtx) : ok)),
       { opId, undoEntryId: undoEntry?.id }
     );
-    return { updatedPo, stockAdjustments };
+    return { updatedPo: enrichedPo, stockAdjustments };
   };
 
   const upsertInsuranceClaim = (claim: BodyShopInsuranceClaim) => {

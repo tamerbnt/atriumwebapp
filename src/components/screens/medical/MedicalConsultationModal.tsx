@@ -11,6 +11,8 @@ import {
 } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { MedicalPatient, MedicalConsultation } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
@@ -56,7 +58,8 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     shallowEqualObjects
   );
   const { allocateDocumentNumber } = useAtriumActions();
-  const { practitioners, getNextAvailableGeneralist, depleteForAct, ngapActs } = useMedicalData();
+  const { practitioners, getNextAvailableGeneralist, depleteForAct, ngapActs, addChifaClaim } = useMedicalData();
+  const businessCurrency = useBusinessCurrency();
   const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const ticketPrefix = currentBusinessConfig?.categorySettings?.queueTicketPrefix?.trim() || '';
   const effectivePatients = patient
@@ -230,6 +233,34 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
       () => {
         depleteForAct(ngapCode);
         onSave(created);
+        if (cnasEnabled && created.insuranceShareDzd > 0) {
+          const todayIso = created.consultationDate.slice(0, 10);
+          const coveragePct = created.consultationFeeDzd > 0
+            ? Math.round((created.insuranceShareDzd / created.consultationFeeDzd) * 100)
+            : pat.hasChifa100PercentAld ? 100 : 80;
+          addChifaClaim({
+            id: `chifa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            claimNumber: `CH-${created.ticketNumber || Date.now().toString().slice(-6)}`,
+            monthPeriod: todayIso.slice(0, 7),
+            consultationId: created.id,
+            patientId: pat.id,
+            patientName: pat.fullName,
+            chifaNumber: pat.chifaCardNumber || pat.socialSecurityNumber || 'N/A',
+            socialSecurityNumber: pat.socialSecurityNumber,
+            ngapCode: created.ngapCode || ngapCode,
+            totalAmountDzd: created.consultationFeeDzd,
+            chifaCoveragePercent: coveragePct,
+            coverageRate: coveragePct,
+            chifaShareDzd: created.insuranceShareDzd,
+            cnasShareDzd: created.insuranceShareDzd,
+            copayPaidDzd: created.copayAmountDzd,
+            ticketModerateurDzd: created.copayAmountDzd,
+            claimDate: todayIso,
+            isTransmitted: false,
+            status: 'Pending',
+            branchId: activeBranchId,
+          });
+        }
       }
     );
     onClose();
@@ -316,8 +347,8 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
             {cnasEnabled && selectedPatObj?.hasChifa100PercentAld && (
               <div data-sq="ctl" data-sq-border="none" className="px-3 py-2 bg-purple-500/10 text-purple-700 dark:text-purple-300 t-cap font-semibold">
                 {language === 'ar'
-                  ? 'إعفاء 100% أمراض مزمنة ALD — حصة المريض 0 دج'
-                  : 'Exonération Chifa 100% ALD — Ticket modérateur à 0 DZD'}
+                  ? `إعفاء 100% أمراض مزمنة ALD — حصة المريض ${formatMoney(0, businessCurrency)}`
+                  : `Exonération Chifa 100% ALD — Ticket modérateur à ${formatMoney(0, businessCurrency)}`}
               </div>
             )}
 
@@ -352,7 +383,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
                 }}
                 options={availableActs.map((a) => ({
                   value: a.code,
-                  label: `${a.code} — ${a.label} (${a.conventionFeeDzd} DA)`,
+                  label: `${a.code} — ${a.label} (${formatMoney(a.conventionFeeDzd, businessCurrency)})`,
                 }))}
               />
             </div>
@@ -392,7 +423,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               width="100%"
               height={40}
               corner={12}
-              label={language === 'ar' ? 'أتعاب الكشف (د.ج)' : 'Tarif consultation (DA)'}
+              label={language === 'ar' ? `أتعاب الكشف (${businessCurrency})` : `Tarif consultation (${businessCurrency})`}
               type="number"
               placeholder="3000"
               value={fee}
@@ -404,7 +435,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               width="100%"
               height={40}
               corner={12}
-              label={language === 'ar' ? 'حصة المريض / الدفع المباشر (د.ج)' : 'Ticket modérateur patient (DA)'}
+              label={language === 'ar' ? `حصة المريض / الدفع المباشر (${businessCurrency})` : `Ticket modérateur patient (${businessCurrency})`}
               type="number"
               placeholder="600"
               value={copay}
@@ -503,17 +534,17 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
           <div className="flex items-center justify-between gap-4 t-cap tabular-nums">
             <div className="flex items-center gap-3 text-[var(--muted)]">
               <span>
-                {language === 'ar' ? 'الإجمالي' : 'Acte'}: <strong className="text-[var(--ink)]">{parsedFee.toLocaleString('fr-DZ')} DA</strong>
+                {language === 'ar' ? 'الإجمالي' : 'Acte'}: <strong className="text-[var(--ink)]">{formatMoney(parsedFee, businessCurrency)}</strong>
               </span>
               {cnasEnabled && cnasShare > 0 && (
                 <span>
-                  CNAS: <strong className="text-[var(--brand-text)]">{cnasShare.toLocaleString('fr-DZ')} DA</strong>
+                  CNAS: <strong className="text-[var(--brand-text)]">{formatMoney(cnasShare, businessCurrency)}</strong>
                 </span>
               )}
             </div>
             <div>
               <span className="text-[var(--muted)] me-1.5">{language === 'ar' ? 'حصة المريض' : 'À payer'}:</span>
-              <strong className="t-label text-[var(--ink)]">{parsedCopay.toLocaleString('fr-DZ')} DA</strong>
+              <strong className="t-label text-[var(--ink)]">{formatMoney(parsedCopay, businessCurrency)}</strong>
             </div>
           </div>
 

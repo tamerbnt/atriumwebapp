@@ -34,6 +34,7 @@ import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsP
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { useMedicalData } from './medicalData';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -96,6 +97,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const certTemplate = useResolvedPrintTemplate('med_certificat', 'service_attestation');
@@ -580,11 +582,15 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<FileBadge size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الشهادات' : language === 'en' ? 'Certificates' : 'Certificats'}
-        primaryAction={{
-          label: isAr ? 'إصدار شهادة' : 'Établir un Certificat',
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsCreateModalOpen(true),
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'إصدار شهادة' : 'Établir un Certificat',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsCreateModalOpen(true),
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -739,8 +745,8 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           ]}
           emptyTitle={isAr ? 'لا توجد شهادات' : 'Aucun certificat émis'}
           emptyDescription="Établissez un nouveau certificat médical conforme CNAS"
-          primaryActionLabel="Établir un Certificat"
-          onAddFirstItem={() => setIsCreateModalOpen(true)}
+          primaryActionLabel={!isReadOnlyAuditor ? 'Établir un Certificat' : undefined}
+          onAddFirstItem={!isReadOnlyAuditor ? () => setIsCreateModalOpen(true) : undefined}
           onResetFilters={handleResetFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />

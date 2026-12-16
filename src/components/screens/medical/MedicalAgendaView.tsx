@@ -18,6 +18,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { useMedicalData } from './medicalData';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalAppointmentModal } from './MedicalAppointmentModal';
 import { MedicalAppointmentSlot } from '../../../types';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -70,17 +71,20 @@ const getAptStatusClassName = (status: string): string => {
 };
 
 export const MedicalAgendaView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, branches, isSyncing, networkMode, activeMedicalRole } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeMedicalRole: s.activeMedicalRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canDeleteAppointment = !isReadOnlyAuditor && activeMedicalRole !== 'infirmier';
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -91,6 +95,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
     consultations,
     addAppointment,
     updateAppointmentStatus,
+    deleteAppointment,
   } = useMedicalData();
 
   const [selectedDate, setSelectedDate] = useState('2026-05-10');
@@ -612,12 +617,16 @@ export const MedicalAgendaView: React.FC<any> = () => {
             </div>
           </div>
         }
-        primaryAction={{
-          label: isAr ? 'موعد جديد' : isFr ? 'Nouveau RDV' : 'New Appointment',
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => handleOpenBooking(undefined, undefined),
-          dataAction: 'med-appointment',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'موعد جديد' : isFr ? 'Nouveau RDV' : 'New Appointment',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => handleOpenBooking(undefined, undefined),
+                dataAction: 'med-appointment',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -741,21 +750,21 @@ export const MedicalAgendaView: React.FC<any> = () => {
           })}
           getFanActions={(apt): KineticRowFanAction<MedicalAppointmentSlot>[] => {
             const actions: KineticRowFanAction<MedicalAppointmentSlot>[] = [];
-            if (apt.status === 'Booked') {
+            if (!isReadOnlyAuditor && apt.status === 'Booked') {
               actions.push({
                 id: 'arrived',
                 label: isAr ? 'وصل' : 'Arrivé',
                 icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'Arrived'),
               });
-            } else if (apt.status === 'Arrived') {
+            } else if (!isReadOnlyAuditor && apt.status === 'Arrived') {
               actions.push({
                 id: 'inroom',
                 label: isAr ? 'دخول' : 'En Salle',
                 icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'InRoom'),
               });
-            } else if (apt.status === 'InRoom') {
+            } else if (!isReadOnlyAuditor && apt.status === 'InRoom') {
               actions.push({
                 id: 'complete',
                 label: isAr ? 'إنهاء' : 'Terminer',
@@ -773,14 +782,14 @@ export const MedicalAgendaView: React.FC<any> = () => {
           }}
           getDetailActions={(apt): KineticDetailAction[] => {
             const actions: KineticDetailAction[] = [];
-            if (apt.status === 'Booked') {
+            if (!isReadOnlyAuditor && apt.status === 'Booked') {
               actions.push({
                 id: 'arrived',
                 label: isAr ? 'تسجيل الوصول' : 'Marquer Arrivé',
                 icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleStatusChange(apt, 'Arrived'),
               });
-            } else if (apt.status === 'Arrived') {
+            } else if (!isReadOnlyAuditor && apt.status === 'Arrived') {
               actions.push({
                 id: 'inroom',
                 label: isAr ? 'إدخال الغرفة' : 'Entrée en Salle',
@@ -902,7 +911,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                                 <div className="flex items-center justify-between t-cap mt-1 pt-1 border-t border-black/5 dark:border-white/5 tabular-nums">
                                   <span>{matchApt.durationMinutes} min</span>
                                   <div className="flex items-center gap-1">
-                                    {matchApt.status === 'Booked' && (
+                                    {!isReadOnlyAuditor && matchApt.status === 'Booked' && (
                                       <button
                                         type="button"
                                         onClick={() => handleStatusChange(matchApt, 'Arrived')}
@@ -912,7 +921,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                                         Arrivé
                                       </button>
                                     )}
-                                    {matchApt.status === 'Arrived' && (
+                                    {!isReadOnlyAuditor && matchApt.status === 'Arrived' && (
                                       <button
                                         type="button"
                                         onClick={() => handleStatusChange(matchApt, 'InRoom')}
@@ -922,7 +931,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                                         En Salle
                                       </button>
                                     )}
-                                    {matchApt.status === 'InRoom' && (
+                                    {!isReadOnlyAuditor && matchApt.status === 'InRoom' && (
                                       <button
                                         type="button"
                                         onClick={() => handleStatusChange(matchApt, 'Completed')}
@@ -935,7 +944,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                                   </div>
                                 </div>
                               </div>
-                            ) : (
+                            ) : !isReadOnlyAuditor ? (
                               <button
                                 type="button"
                                 onClick={() => handleOpenBooking(doc.id, time)}
@@ -945,6 +954,8 @@ export const MedicalAgendaView: React.FC<any> = () => {
                               >
                                 + {isAr ? 'حجز' : 'Réserver'}
                               </button>
+                            ) : (
+                              <div className="h-full w-full min-h-[42px]" />
                             )}
                           </div>
                         );
@@ -962,8 +973,8 @@ export const MedicalAgendaView: React.FC<any> = () => {
               ? 'اختر توقيتاً في الجدول لحجز موعد جديد'
               : 'Cliquez sur un créneau ou ajustez vos filtres'
           }
-          primaryActionLabel={isAr ? 'موعد جديد' : 'Nouveau RDV'}
-          onAddFirstItem={() => handleOpenBooking(undefined, undefined)}
+          primaryActionLabel={!isReadOnlyAuditor ? (isAr ? 'موعد جديد' : 'Nouveau RDV') : undefined}
+          onAddFirstItem={!isReadOnlyAuditor ? () => handleOpenBooking(undefined, undefined) : undefined}
           onResetFilters={handleResetFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
@@ -1008,39 +1019,50 @@ export const MedicalAgendaView: React.FC<any> = () => {
         onTabChange={setInspectorTab}
         onSelectItem={(apt) => handleInspectApt(apt)}
         onClose={() => setInspectedApt(null)}
+        onDelete={
+          canDeleteAppointment
+            ? (apt) => {
+                deleteAppointment(apt.id);
+                setInspectedApt(null);
+              }
+            : undefined
+        }
+        holdToDelete
         renderBody={(apt, tab) => {
           const patientRecord = patients.find((p) => p.id === apt.patientId);
           return (
             <div className="space-y-5">
               {tab === 'details' && (
                 <>
-                  <InspectorSection
-                    title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}
-                    index={0}
-                  >
-                    <InspectorQuickActions
-                      actions={[
-                        {
-                          id: 'arrived',
-                          label: isAr ? 'وصل' : 'Marquer Arrivé',
-                          icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => handleStatusChange(apt, 'Arrived'),
-                        },
-                        {
-                          id: 'inroom',
-                          label: isAr ? 'في الغرفة' : 'En Salle',
-                          icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => handleStatusChange(apt, 'InRoom'),
-                        },
-                        {
-                          id: 'new',
-                          label: isAr ? 'حجز جديد' : 'Nouveau RDV',
-                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => handleOpenBooking(apt.doctorId, undefined),
-                        },
-                      ]}
-                    />
-                  </InspectorSection>
+                  {!isReadOnlyAuditor && (
+                    <InspectorSection
+                      title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}
+                      index={0}
+                    >
+                      <InspectorQuickActions
+                        actions={[
+                          {
+                            id: 'arrived',
+                            label: isAr ? 'وصل' : 'Marquer Arrivé',
+                            icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleStatusChange(apt, 'Arrived'),
+                          },
+                          {
+                            id: 'inroom',
+                            label: isAr ? 'في الغرفة' : 'En Salle',
+                            icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleStatusChange(apt, 'InRoom'),
+                          },
+                          {
+                            id: 'new',
+                            label: isAr ? 'حجز جديد' : 'Nouveau RDV',
+                            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenBooking(apt.doctorId, undefined),
+                          },
+                        ]}
+                      />
+                    </InspectorSection>
+                  )}
 
                   <InspectorSection
                     title={isAr ? 'تفاصيل الموعد' : 'Créneau & Praticien'}
@@ -1134,7 +1156,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                         tone={
                           nextSt === 'Cancelled' ? 'dark' : nextSt === 'InRoom' ? 'accent' : 'neutral'
                         }
-                        disabled={apt.status === nextSt}
+                        disabled={isReadOnlyAuditor || apt.status === nextSt}
                         onClick={() => handleStatusChange(apt, nextSt)}
                       />
                     ))}

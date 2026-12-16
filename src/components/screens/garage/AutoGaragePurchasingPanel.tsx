@@ -15,7 +15,7 @@ import {
 } from '../../../services/store';
 import { evaluatePartWarrantyStatus, type GaragePurchaseOrderRecord } from '../../../utils/garageDepth';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData } from './garageData';
 import { ScreenPod } from '../../ui/kinetic/ScreenPod';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
@@ -38,6 +38,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const { currentUser } = useAtriumSelector((s) => ({ currentUser: s.currentUser }), shallowEqualObjects);
@@ -269,26 +270,28 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                 <span>{L('Approved Parts Suppliers', 'Fournisseurs Pièces Agréés', 'موردو قطع الغيار المعتمدون')}</span>
               </h3>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsSupplierModalOpen(true)}>
-                {L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد')}
-              </AtriumButton>
-              <AtriumButton
-                variant="primary"
-                size="sm"
-                icon={<Package size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  const firstPart = parts[0];
-                  if (firstPart) {
-                    setPoPartId(firstPart.id);
-                    setPoUnitCost(String(firstPart.buyingPriceDzd));
-                  }
-                  setIsCreatePoOpen(true);
-                }}
-              >
-                {L('New Supplier PO', 'Nouveau BC Fournisseur', 'أمر شراء جديد')}
-              </AtriumButton>
-            </div>
+            {!isReadOnlyAuditor && (
+              <div className="flex flex-wrap items-center gap-2">
+                <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsSupplierModalOpen(true)}>
+                  {L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد')}
+                </AtriumButton>
+                <AtriumButton
+                  variant="primary"
+                  size="sm"
+                  icon={<Package size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    const firstPart = parts[0];
+                    if (firstPart) {
+                      setPoPartId(firstPart.id);
+                      setPoUnitCost(String(firstPart.buyingPriceDzd));
+                    }
+                    setIsCreatePoOpen(true);
+                  }}
+                >
+                  {L('New Supplier PO', 'Nouveau BC Fournisseur', 'أمر شراء جديد')}
+                </AtriumButton>
+              </div>
+            )}
           </div>
 
           {suppliers.length === 0 ? (
@@ -307,11 +310,15 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                   'Ajoutez vos fournisseurs agréés pour émettre des bons de commande et réceptionner vos BL.',
                   'أضف موردي قطع الغيار لإصدار طلبيات الشراء ومتابعة الاستلام.'
                 )}
-                primaryAction={{
-                  label: L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد'),
-                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => setIsSupplierModalOpen(true),
-                }}
+                primaryAction={
+                  !isReadOnlyAuditor
+                    ? {
+                        label: L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد'),
+                        icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => setIsSupplierModalOpen(true),
+                      }
+                    : undefined
+                }
               />
             </KineticEmptyStateMotion>
           ) : (
@@ -356,7 +363,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                   'أنشئ أمر شراء لتزويد المخزن عند استلام وصل التسليم.'
                 )}
                 primaryAction={
-                  suppliers.length > 0 && parts.length > 0
+                  !isReadOnlyAuditor && suppliers.length > 0 && parts.length > 0
                     ? {
                         label: L('New Supplier PO', 'Nouveau BC Fournisseur', 'أمر شراء جديد'),
                         icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
@@ -409,7 +416,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                         </span>
                       </td>
                       <td className="py-2 px-3 text-right">
-                        {po.status !== 'Received' && po.status !== 'Cancelled' ? (
+                        {!isReadOnlyAuditor && po.status !== 'Received' && po.status !== 'Cancelled' ? (
                           <AtriumButton
                             variant="primary"
                             size="sm"

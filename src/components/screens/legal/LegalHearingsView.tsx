@@ -27,8 +27,10 @@ import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { CrmParty, LegalHearing } from '../../../types';
 import {
+  filterMattersByRole,
   prepareHearingOrDeadlineReminder,
   validateOrShiftHearingDate,
+  type LegalCabinetRoleKey,
 } from '../../../utils/legalDepth';
 import { useLegalData } from './legalData';
 import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
@@ -109,14 +111,19 @@ export const LegalHearingsView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canDeleteHearing =
+    !isReadOnlyAuditor &&
+    !['avocat_collaborateur', 'clerc_notaire', 'premier_clerc', 'secretaire_caisse'].includes(
+      String(activeLegalRole || '')
+    );
   const cpcaAlertDays = businessConfig?.categorySettings?.cpcaAlertDays ?? 10;
   const legalPracticeMode = businessConfig?.categorySettings?.legalPracticeMode || 'Avocat';
 
   const {
     entities,
-    hearings,
-    matters,
-    deadlines,
+    hearings: rawHearings,
+    matters: rawMatters,
+    deadlines: rawDeadlines,
     holidays,
     addHearing,
     updateHearing,
@@ -124,6 +131,22 @@ export const LegalHearingsView: React.FC<any> = () => {
     addCPCADeadline,
     recalculateDeadlinesByHolidays,
   } = useLegalData();
+
+  const { matters, hearings, deadlines } = useMemo(() => {
+    const visibleMatters = filterMattersByRole(
+      rawMatters || [],
+      activeLegalRole as LegalCabinetRoleKey
+    );
+    const allMatterIds = new Set((rawMatters || []).map((m) => m.id));
+    const visibleMatterIds = new Set(visibleMatters.map((m) => m.id));
+    const isLinkedMatterVisible = (matterId?: string) =>
+      !matterId || !allMatterIds.has(matterId) || visibleMatterIds.has(matterId);
+    return {
+      matters: visibleMatters,
+      hearings: (rawHearings || []).filter((h) => isLinkedMatterVisible(h.matterId)),
+      deadlines: (rawDeadlines || []).filter((d) => isLinkedMatterVisible(d.matterId)),
+    };
+  }, [rawMatters, rawHearings, rawDeadlines, activeLegalRole]);
 
   const { showSkeleton, isTimedOut, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -1112,7 +1135,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             onBulkDelete={
-              isReadOnlyAuditor
+              !canDeleteHearing
                 ? undefined
                 : (ids) => {
                     const count = ids.size;
@@ -1160,7 +1183,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
             onDelete={
-              isReadOnlyAuditor
+              !canDeleteHearing
                 ? undefined
                 : (h) => {
                     deleteHearing(h.id);
@@ -1251,13 +1274,13 @@ export const LegalHearingsView: React.FC<any> = () => {
         onSelectItem={(h) => setSelectedHearing(h)}
         onClose={() => setSelectedHearing(null)}
         onDelete={
-          isReadOnlyAuditor
+          !canDeleteHearing
             ? undefined
             : (h) => {
                 deleteHearing(h.id);
               }
         }
-        holdToDelete={!isReadOnlyAuditor}
+        holdToDelete={canDeleteHearing}
         renderBody={(h, tab) => {
           const renvoiLabel =
             h.postponementCode === 'RPP'

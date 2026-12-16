@@ -12,6 +12,7 @@ import {
   Coins,
   Check,
   Building2,
+  Trash2,
 } from 'lucide-react';
 import {
   showToast,
@@ -22,7 +23,8 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { MedicalConsultation } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { Button } from '@/atrium/core';
@@ -84,7 +86,7 @@ export interface MedicalBillingViewProps {
 }
 
 export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded = false }) => {
-  const { language, currentBranch, currentBusinessConfig, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, currentUser, isSyncing, networkMode, activeMedicalRole } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
@@ -93,12 +95,20 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
       currentUser: s.currentUser,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeMedicalRole: s.activeMedicalRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
-  const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('medical_clinic', activeMedicalRole, currentBusinessConfig),
+    [activeMedicalRole, currentBusinessConfig]
+  );
+  const isChifaPackEnabled = categoryCaps.isModuleEnabled('chifa_claims');
+  const isPractitionerSplitsEnabled = categoryCaps.isModuleEnabled('practitioner_splits');
+  const cnasEnabled = (currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true) && isChifaPackEnabled;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -117,6 +127,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
     consumables,
     restockConsumable,
     depleteConsumable,
+    deleteConsumable,
   } = useMedicalData();
 
   const [billingMainTab, setBillingMainTab] = useState<
@@ -125,8 +136,10 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
   React.useEffect(() => {
     if (!cnasEnabled && billingMainTab === 'bordereau') {
       setBillingMainTab('invoices');
+    } else if (!isPractitionerSplitsEnabled && billingMainTab === 'honoraires') {
+      setBillingMainTab('invoices');
     }
-  }, [cnasEnabled, billingMainTab]);
+  }, [cnasEnabled, isPractitionerSplitsEnabled, billingMainTab]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending'>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
@@ -468,9 +481,9 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
       'Patient',
       'Branch',
       'NGAP',
-      'Total Fee DZD',
-      'Copay DZD',
-      'Chifa Share DZD',
+      `Total Fee (${businessCurrency})`,
+      `Copay (${businessCurrency})`,
+      `Chifa Share (${businessCurrency})`,
       'Status',
     ];
     const rows = sortedConsultations.map((c) => [
@@ -729,7 +742,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                 [
                   { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : cnasEnabled ? 'Factures & Tiers-Payant' : 'Factures & Encaissements' },
                   ...(cnasEnabled ? [{ id: 'bordereau' as const, label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' }] : []),
-                  { id: 'honoraires', label: isAr ? 'أتعاب الأطباء' : 'Honoraires' },
+                  ...(isPractitionerSplitsEnabled ? [{ id: 'honoraires' as const, label: isAr ? 'أتعاب الأطباء' : 'Honoraires' }] : []),
                   { id: 'caisse', label: isAr ? 'إغلاق الصندوق' : 'Clôture Caisse' },
                   { id: 'consumables', label: isAr ? 'المستهلكات' : 'Consommables' },
                 ] satisfies Array<{ id: 'invoices' | 'bordereau' | 'honoraires' | 'caisse' | 'consumables'; label: string }>
@@ -760,7 +773,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
               [
                 { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : cnasEnabled ? 'Factures & Tiers-Payant' : 'Factures & Encaissements' },
                 ...(cnasEnabled ? [{ id: 'bordereau' as const, label: isAr ? 'جدول CNAS' : 'Bordereau CNAS' }] : []),
-                { id: 'honoraires', label: isAr ? 'أتعاب الأطباء' : 'Honoraires' },
+                ...(isPractitionerSplitsEnabled ? [{ id: 'honoraires' as const, label: isAr ? 'أتعاب الأطباء' : 'Honoraires' }] : []),
                 { id: 'caisse', label: isAr ? 'إغلاق الصندوق' : 'Clôture Caisse' },
                 { id: 'consumables', label: isAr ? 'المستهلكات' : 'Consommables' },
               ] satisfies Array<{ id: 'invoices' | 'bordereau' | 'honoraires' | 'caisse' | 'consumables'; label: string }>
@@ -927,7 +940,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                 : { heading: 'Total Honoraires', primaryText: formatMoney(c.consultationFeeDzd, businessCurrency) },
             })}
             getFanActions={(c): KineticRowFanAction<MedicalConsultation>[] => [
-              ...(!c.isPaid
+              ...(!isReadOnlyAuditor && !c.isPaid
                 ? [
                     {
                       id: 'pay',
@@ -951,7 +964,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
               },
             ]}
             getDetailActions={(c): KineticDetailAction[] => [
-              ...(!c.isPaid
+              ...(!isReadOnlyAuditor && !c.isPaid
                 ? [
                     {
                       id: 'pay',
@@ -1027,14 +1040,16 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                   <Download size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Exporter PDF CNAS</span>
                 </button>
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={handleTransmitBordereau}
-                >
-                  <span>Télétransmettre à la CNAS</span>
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton
+                    variant="primary"
+                    size="md"
+                    icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={handleTransmitBordereau}
+                  >
+                    <span>Télétransmettre à la CNAS</span>
+                  </AtriumButton>
+                )}
               </div>
             </div>
 
@@ -1125,7 +1140,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                             Réf: {b.settlementReference || b.bordereauNumber}
                             {b.journalEntryId ? ' · SCF 512000/411000 ✓' : ''}
                           </div>
-                        ) : (
+                        ) : !isReadOnlyAuditor ? (
                           <div className="pt-1 flex justify-end">
                             <button
                               type="button"
@@ -1138,7 +1153,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                               Encaisser Virement CNAS
                             </button>
                           </div>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -1442,7 +1457,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
         </ScreenPod>
       )}
 
-      {billingMainTab === 'honoraires' && (
+      {isPractitionerSplitsEnabled && billingMainTab === 'honoraires' && (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
@@ -1476,7 +1491,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                 const polyclinicRetention = centimesToDzd(row.polyclinicShareCentimes);
                 const alreadyPaidDzd = centimesToDzd(row.alreadyPaidCentimes);
                 const pendingDzd = centimesToDzd(row.pendingPayoutCentimes);
-                const canIssue = row.pendingPayoutCentimes > 0;
+                const canIssue = !isReadOnlyAuditor && row.pendingPayoutCentimes > 0;
                 return (
                   <div key={doc.id} className="sq-elev-card">
                     <div
@@ -1653,16 +1668,18 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                     onChange={setClosureNotes}
                     rows={3}
                   />
-                  <div className="flex justify-end pt-2">
-                    <Button
-                      tone="accent"
-                      size={40}
-                      leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}
-                      onClick={handleSaveCashClosure}
-                    >
-                      Valider &amp; Signer la Clôture de Caisse
-                    </Button>
-                  </div>
+                  {!isReadOnlyAuditor && (
+                    <div className="flex justify-end pt-2">
+                      <Button
+                        tone="accent"
+                        size={40}
+                        leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}
+                        onClick={handleSaveCashClosure}
+                      >
+                        Valider &amp; Signer la Clôture de Caisse
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1865,38 +1882,54 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                           }}
                         />
                       </div>
-                      <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          data-no-liquid="true"
-                          data-sq="ctl-sm"
-                          data-sq-border="none"
-                          onClick={() => {
-                            depleteConsumable(code, 1);
-                          }}
-                          className="px-2 py-1 t-cap bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-                          title="Déduire selon priorité FEFO"
-                        >
-                          -1 FEFO
-                        </button>
-                        <button
-                          type="button"
-                          data-no-liquid="true"
-                          data-sq="ctl-sm"
-                          data-sq-border="none"
-                          onClick={() => {
-                            restockConsumable(code, 50, {
-                              lotNumber: lotInput || undefined,
-                              expiryDate: expiryInput || undefined,
-                            });
-                            setRestockLotById((prev) => ({ ...prev, [item.id]: '' }));
-                            setRestockExpiryById((prev) => ({ ...prev, [item.id]: '' }));
-                          }}
-                          className="px-2.5 py-1 t-small bg-[var(--pri)] text-[var(--on-pri)] font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
-                        >
-                          +50 Réappro
-                        </button>
-                      </div>
+                      {!isReadOnlyAuditor && (
+                        <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-no-liquid="true"
+                              data-sq="ctl-sm"
+                              data-sq-border="none"
+                              onClick={() => {
+                                depleteConsumable(code, 1);
+                              }}
+                              className="px-2 py-1 t-cap bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                              title="Déduire selon priorité FEFO"
+                            >
+                              -1 FEFO
+                            </button>
+                            <button
+                              type="button"
+                              data-no-liquid="true"
+                              data-sq="ctl-sm"
+                              data-sq-border="none"
+                              onClick={() => deleteConsumable(item.id)}
+                              className="p-1.5 t-cap bg-[var(--chip)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
+                              aria-label={isAr ? 'حذف المستهلك' : 'Supprimer le consommable'}
+                              title={isAr ? 'حذف' : 'Supprimer'}
+                            >
+                              <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            data-no-liquid="true"
+                            data-sq="ctl-sm"
+                            data-sq-border="none"
+                            onClick={() => {
+                              restockConsumable(code, 50, {
+                                lotNumber: lotInput || undefined,
+                                expiryDate: expiryInput || undefined,
+                              });
+                              setRestockLotById((prev) => ({ ...prev, [item.id]: '' }));
+                              setRestockExpiryById((prev) => ({ ...prev, [item.id]: '' }));
+                            }}
+                            className="px-2.5 py-1 t-small bg-[var(--pri)] text-[var(--on-pri)] font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
+                          >
+                            +50 Réappro
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -1968,7 +2001,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                 >
                   <InspectorQuickActions
                     actions={[
-                      ...(!consultation.isPaid
+                      ...(!isReadOnlyAuditor && !consultation.isPaid
                         ? [
                             {
                               id: 'pay',
@@ -2047,7 +2080,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                       </button>
                     ))}
                   </div>
-                  {!consultation.isPaid && (
+                  {!isReadOnlyAuditor && !consultation.isPaid && (
                     <div className="mt-3">
                       <InspectorWideButton
                         label={`Encaisser via ${paymentMethod}`}

@@ -341,7 +341,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <LabelInput
               type="number"
-              label="Loyer Principal (DZD)"
+              label={`Loyer Principal (${businessCurrency})`}
               value={rentAmountDzd}
               onChange={(v) => setRentAmountDzd(Number(v))}
               required
@@ -349,7 +349,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
 
             <LabelInput
               type="number"
-              label="Charges (DZD)"
+              label={`Charges (${businessCurrency})`}
               value={chargesDzd}
               onChange={(v) => setChargesDzd(Number(v))}
             />

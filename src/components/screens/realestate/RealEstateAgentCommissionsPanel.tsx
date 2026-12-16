@@ -11,6 +11,7 @@ import type { RealEstateAgentCommission, StaffMember, StaffPayrollRunRecord } fr
 import { computeAgentCommissionSplit } from '../../../utils/realEstateDepth';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useRealEstateData } from './realEstateData';
 import { ScreenPod } from '../../ui/kinetic/ScreenPod';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
@@ -29,6 +30,8 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
   payrollRuns = [],
   language,
 }) => {
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -92,6 +95,7 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
 
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const agent = staffList.find((s) => s.id === agentStaffId) || staffList[0];
     if (!agent) {
       showToast({
@@ -172,35 +176,37 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
               )}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
-              {L('Record Commission Share', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handlePostAllPending}
-              disabled={pendingCommissions.length === 0}
-            >
-              {L(
-                `Post to Payroll (${pendingCommissions.length})`,
-                `Envoyer en Paie (${pendingCommissions.length})`,
-                `ترحيل للرواتب (${pendingCommissions.length})`
-              )}
-            </AtriumButton>
-          </div>
+          {!isReadOnlyAuditor && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AtriumButton variant="secondary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
+                {L('Record Commission Share', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePostAllPending}
+                disabled={pendingCommissions.length === 0}
+              >
+                {L(
+                  `Post to Payroll (${pendingCommissions.length})`,
+                  `Envoyer en Paie (${pendingCommissions.length})`,
+                  `ترحيل للرواتب (${pendingCommissions.length})`
+                )}
+              </AtriumButton>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Pending Agent Shares', 'Parts en Attente', 'عمولات معلقة')}</span>
-            <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{formatMoney(pendingTotalDzd, language)}</span>
+            <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{formatMoney(pendingTotalDzd, businessCurrency)}</span>
             <span className="t-cap text-[var(--muted)] block mt-0.5">{pendingCommissions.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}</span>
-            <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(postedTotalDzd, language)}</span>
+            <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(postedTotalDzd, businessCurrency)}</span>
             <span className="t-cap text-[var(--muted)] block mt-0.5">{postedCommissions.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
@@ -244,9 +250,9 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
                     <td className="py-2 px-3 font-semibold text-[var(--ink)]">{comm.agentName}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.referenceNumber}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.periodMonth}</td>
-                    <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(comm.grossCommissionCentimes), language)}</td>
+                    <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(comm.grossCommissionCentimes), businessCurrency)}</td>
                     <td className="py-2 px-3 text-right">{(comm.splitBps / 100).toFixed(2)}%</td>
-                    <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">{formatMoney(comm.agentShareDzd, language)}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">{formatMoney(comm.agentShareDzd, businessCurrency)}</td>
                     <td className="py-2 px-3">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${
@@ -342,7 +348,7 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
             </div>
             <div className="border-t border-[var(--atr-divider)] pt-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <LabelInput type="number" label={L('Agency Fee Base (DZD) *', 'Honoraires Base (DA) *', 'أساس الأتعاب (دج) *')} value={grossCommissionDzd} onChange={setGrossCommissionDzd} required />
+                <LabelInput type="number" label={L(`Agency Fee Base (${businessCurrency}) *`, `Honoraires Base (${businessCurrency}) *`, `أساس الأتعاب (${businessCurrency}) *`)} value={grossCommissionDzd} onChange={setGrossCommissionDzd} required />
                 <LabelInput type="number" step={0.5} label={L('Agent Split (%) *', 'Part Agent (%) *', 'نسبة الوكيل (%) *')} value={splitPercent} onChange={setSplitPercent} required />
               </div>
               <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
@@ -351,7 +357,7 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
           <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] space-y-3">
             <div className="flex justify-between items-center tabular-nums">
               <span className="t-cap text-[var(--muted)]">{L('Calculated Agent Share', 'Part Calculée', 'حصة الوكيل المحسوبة')}</span>
-              <span className="t-card font-semibold text-[var(--brand-text)]">{formatMoney(previewCalc.primaryShareDzd, language)}</span>
+              <span className="t-card font-semibold text-[var(--brand-text)]">{formatMoney(previewCalc.primaryShareDzd, businessCurrency)}</span>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
               <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>

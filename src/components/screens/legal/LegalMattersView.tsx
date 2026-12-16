@@ -99,6 +99,11 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
     (activeLegalRole === 'avocat_associe' &&
       businessConfig?.categorySettings?.legalPracticeMode === 'Notaire');
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canDeleteMatter =
+    !isReadOnlyAuditor &&
+    !['avocat_collaborateur', 'clerc_notaire', 'premier_clerc', 'secretaire_caisse'].includes(
+      String(activeLegalRole || '')
+    );
 
   const [workspaceTab, setWorkspaceTab] = useState<'matters' | 'escrow'>(
     initialTab === 'escrow' && canViewEscrowTab ? 'escrow' : 'matters'
@@ -362,10 +367,10 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
         renderCell: (d) => (
           <div className="t-cap">
             <div className="font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(d.transactionValueDzd, language)}
+              {formatMoney(d.transactionValueDzd, businessCurrency)}
             </div>
             <div className="t-cap tabular-nums text-[var(--brand-text)] mt-0.5">
-              HT: {formatMoney(d.financials.honorairesHtDzd, language)}
+              HT: {formatMoney(d.financials.honorairesHtDzd, businessCurrency)}
             </div>
           </div>
         ),
@@ -499,16 +504,16 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
       },
       {
         key: 'retainer',
-        header: isAr ? 'الأتعاب والوديعة (دج)' : 'Honoraires & CARPA',
+        header: isAr ? `الأتعاب والوديعة (${businessCurrency})` : 'Honoraires & CARPA',
         width: '1.8*',
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap tabular-nums">
             <div className="font-semibold text-[var(--ink)]">
-              {formatMoney(m.retainerAmountDzd, language)}
+              {formatMoney(m.retainerAmountDzd, businessCurrency)}
             </div>
             <div className="t-cap text-[var(--brand-text)] mt-0.5">
-              CARPA: {formatMoney(m.trustEscrowBalanceDzd || 0, language)}
+              CARPA: {formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)}
             </div>
           </div>
         ),
@@ -533,8 +538,8 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
           : isEn
           ? 'Pending'
           : 'En attente',
-        metricPrimary: formatMoney(d.transactionValueDzd, language),
-        metricSecondary: `HT: ${formatMoney(d.financials.honorairesHtDzd, language)}`,
+        metricPrimary: formatMoney(d.transactionValueDzd, businessCurrency),
+        metricSecondary: `HT: ${formatMoney(d.financials.honorairesHtDzd, businessCurrency)}`,
         detailCol1: {
           heading: isAr ? 'الأطراف الموقعة' : isEn ? 'Parties' : 'Parties Contractantes',
           primaryText: `${d.parties.vendorName} ➔ ${d.parties.purchaserName}`,
@@ -542,8 +547,8 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
         },
         detailCol2: {
           heading: isAr ? 'القيمة والتعريفة' : isEn ? 'Value & Fees' : 'Valeur & Honoraires',
-          primaryText: formatMoney(d.transactionValueDzd, language),
-          secondaryText: `HT: ${formatMoney(d.financials.honorairesHtDzd, language)}`,
+          primaryText: formatMoney(d.transactionValueDzd, businessCurrency),
+          secondaryText: `HT: ${formatMoney(d.financials.honorairesHtDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'الفهرس والفرع' : isEn ? 'Repertoire & Branch' : 'Répertoire & Branche',
@@ -633,8 +638,8 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
               ? 'Hearing'
               : 'Audience'
             : m.status,
-        metricPrimary: formatMoney(m.retainerAmountDzd, language),
-        metricSecondary: `CARPA: ${formatMoney(m.trustEscrowBalanceDzd || 0, language)}`,
+        metricPrimary: formatMoney(m.retainerAmountDzd, businessCurrency),
+        metricSecondary: `CARPA: ${formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)}`,
         detailCol1: {
           heading: isAr ? 'الموكل والخصم' : isEn ? 'Client & Adverse' : 'Client & Partie Adverse',
           primaryText: isAr && m.clientNameAr ? m.clientNameAr : m.clientName,
@@ -649,8 +654,8 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
         },
         detailCol3: {
           heading: isAr ? 'الأتعاب والفرع' : isEn ? 'Fees & Branch' : 'Honoraires & Branche',
-          primaryText: formatMoney(m.retainerAmountDzd, language),
-          secondaryText: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, language)} · ${branchInfo.name}`,
+          primaryText: formatMoney(m.retainerAmountDzd, businessCurrency),
+          secondaryText: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)} · ${branchInfo.name}`,
         },
       };
     },
@@ -681,20 +686,24 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                 setIsMatterModalOpen(true);
               },
             },
-            {
-              id: 'del',
-              label: isAr ? 'حذف' : 'Supprimer',
-              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-              isDanger: true,
-              onClick: () => {
-                deleteMatter(m.id);
-                if (activeMatter?.id === m.id) setSelectedMatter(null);
-              },
-            },
+            ...(canDeleteMatter
+              ? [
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : 'Supprimer',
+                    icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+                    isDanger: true,
+                    onClick: () => {
+                      deleteMatter(m.id);
+                      if (activeMatter?.id === m.id) setSelectedMatter(null);
+                    },
+                  },
+                ]
+              : []),
           ]
         : []),
     ],
-    [isAr, isReadOnlyAuditor, deleteMatter, activeMatter]
+    [isAr, isReadOnlyAuditor, canDeleteMatter, deleteMatter, activeMatter]
   );
 
   const getMatterDetailActions = useCallback(
@@ -732,7 +741,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
           setActiveTab('carpa');
         },
       },
-      ...(!isReadOnlyAuditor
+      ...(canDeleteMatter
         ? [
             {
               id: 'delete',
@@ -746,7 +755,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
           ]
         : []),
     ],
-    [isAr, isReadOnlyAuditor, deleteMatter, activeMatter]
+    [isAr, isReadOnlyAuditor, canDeleteMatter, deleteMatter, activeMatter]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -759,7 +768,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
           'Intitulé',
           'Vendeur',
           'Acquéreur',
-          'Valeur DZD',
+          `Valeur (${businessCurrency})`,
           'Honoraires HT',
           'Statut',
           'Branche',
@@ -787,8 +796,8 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
           'Partie Adverse',
           'Juridiction',
           'Prochaine Audience',
-          'Honoraires DZD',
-          'CARPA DZD',
+          `Honoraires (${businessCurrency})`,
+          `CARPA (${businessCurrency})`,
           'Statut',
           'Branche',
         ],
@@ -1092,7 +1101,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
             badgeSuffix: isAr ? 'عقد' : 'actes',
             valueCount: totalNotaryHonoraires,
             valuePrefix: '',
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             caption: isAr ? 'إجمالي التعريفة الصافية (HT)' : 'Total honoraires HT répertoriés',
           }}
         />
@@ -1124,7 +1133,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
             badgeSuffix: isAr ? 'ملفات' : 'dossiers',
             valueCount: totalCarpaTrust,
             valuePrefix: '',
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             caption: isAr ? 'ودائع الموكلين المضمونة' : 'Fonds mandants sous séquestre',
           }}
         />
@@ -1269,7 +1278,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             onBulkDelete={
-              isReadOnlyAuditor
+              !canDeleteMatter
                 ? undefined
                 : (ids) => {
                     const count = ids.size;
@@ -1323,7 +1332,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                   }
             }
             onDelete={
-              isReadOnlyAuditor
+              !canDeleteMatter
                 ? undefined
                 : (m) => {
                     deleteMatter(m.id);
@@ -1462,7 +1471,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(d.financials.totalProvisionClientDzd, language)}
+                    value={formatMoney(d.financials.totalProvisionClientDzd, businessCurrency)}
                     tone="accent"
                     caption={isAr ? 'إجمالي الوديعة المطلوبة' : 'Total Provision Due (Décret 08-243)'}
                   />
@@ -1472,11 +1481,11 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isAr ? 'مبلغ المعاملة' : 'Valeur Transaction'}
-                      value={formatMoney(d.transactionValueDzd, language)}
+                      value={formatMoney(d.transactionValueDzd, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'أتعاب التوثيق الخام' : 'Honoraires Notaire HT'}
-                      value={formatMoney(d.financials.honorairesHtDzd, language)}
+                      value={formatMoney(d.financials.honorairesHtDzd, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? `الرسم ${d.financials.tvaAmountDzd === 0 ? 0 : configuredTvaRate}% TVA` : `TVA (${d.financials.tvaAmountDzd === 0 ? 0 : configuredTvaRate}%)`}
@@ -1557,13 +1566,13 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
           onSelectItem={(m) => setSelectedMatter(m)}
           onClose={() => setSelectedMatter(null)}
           onDelete={
-            isReadOnlyAuditor
+            !canDeleteMatter
               ? undefined
               : (m) => {
                   deleteMatter(m.id);
                 }
           }
-          holdToDelete={!isReadOnlyAuditor}
+          holdToDelete={canDeleteMatter}
           renderBody={(m, tab) => {
             if (tab === 'parties') {
               return (
@@ -1603,7 +1612,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                 <>
                   <InspectorSection index={0}>
                     <InspectorBigStat
-                      value={formatMoney(m.trustEscrowBalanceDzd || 0, language)}
+                      value={formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)}
                       tone="ok"
                       caption={isAr ? 'رصيد حساب الحراسة CARPA' : 'Solde Séquestre CARPA Protégé'}
                     />
@@ -1612,12 +1621,12 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                     <InspectorCard>
                       <InspectorKeyValue
                         label={isAr ? 'الأتعاب المتفق عليها' : 'Convention Retainer'}
-                        value={formatMoney(m.retainerAmountDzd, language)}
+                        value={formatMoney(m.retainerAmountDzd, businessCurrency)}
                         tone="accent"
                       />
                       <InspectorKeyValue
                         label={isAr ? 'رصيد حساب الحراسة' : 'Solde CARPA'}
-                        value={formatMoney(m.trustEscrowBalanceDzd || 0, language)}
+                        value={formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)}
                         tone="ok"
                         isLast
                       />
@@ -1680,7 +1689,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                     />
                     <InspectorKeyValue
                       label={isAr ? 'الأتعاب' : 'Honoraires'}
-                      value={formatMoney(m.retainerAmountDzd, language)}
+                      value={formatMoney(m.retainerAmountDzd, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'مستوى السرية' : 'Confidentialité'}
@@ -1825,11 +1834,11 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                       rows: [
                         {
                           label: isAr ? 'قيمة المعاملة' : 'Valeur Transaction',
-                          value: formatMoney(deedToPrint.transactionValueDzd, language),
+                          value: formatMoney(deedToPrint.transactionValueDzd, businessCurrency),
                         },
                         {
                           label: isAr ? 'أتعاب التوثيق' : 'Honoraires HT',
-                          value: formatMoney(deedToPrint.financials.honorairesHtDzd, language),
+                          value: formatMoney(deedToPrint.financials.honorairesHtDzd, businessCurrency),
                         },
                         {
                           label: `TVA (${deedToPrint.financials.tvaAmountDzd === 0 ? 0 : configuredTvaRate}%)`,
@@ -1845,7 +1854,7 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                         },
                         {
                           label: isAr ? 'إجمالي الوديعة' : 'Total Provision Due',
-                          value: formatMoney(deedToPrint.financials.totalProvisionClientDzd, language),
+                          value: formatMoney(deedToPrint.financials.totalProvisionClientDzd, businessCurrency),
                         },
                       ],
                     },

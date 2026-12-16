@@ -311,7 +311,7 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-garage-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Doc #', 'Vehicle', 'Client', 'Details', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Doc #', 'Vehicle', 'Client', 'Details', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.docNumber, i.vehiclePlate, i.clientName, i.subtitleText, i.amountDzd, i.status, i.dateStr])
         )
       }

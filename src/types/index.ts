@@ -1892,6 +1892,7 @@ export interface EduSession {
   startTime: string; // "09:00"
   endTime: string;   // "11:00"
   topic?: string;
+  homeworkNotes?: string;
   status: 'Scheduled' | 'InProgress' | 'Completed' | 'Cancelled';
   isVacataire?: boolean;
   hourlyRateDzd?: number;
@@ -2176,7 +2177,8 @@ export type GarageRole =
   | 'magasinier'  // Spare Parts Depot (Parts Queue, Bin Locations, Low-Stock POs, Delivery BL)
   | 'caisse'      // Cashier & Fleet Billing (DGI Invoices 19%+Stamp, Bons, Fleet Statements, Z)
   | 'branch_manager'
-  | 'fleet_account_manager';
+  | 'fleet_account_manager'
+  | 'auditeur_atelier';
 
 // ============================================================================
 // Real Estate & Property Brokerage — Dedicated Operational Roles
@@ -4688,6 +4690,7 @@ export interface EscrowAccount {
   staffId: string;
   matterId: string;
   matterReference: string;
+  clientId?: string;
   clientName: string;
   beneficiaryName: string;
   bankAccountRef?: string;
@@ -4759,6 +4762,12 @@ export interface CashReceipt {
   timbreFiscalDzd: number;
   netCollectedDzd: number;
   cashierName: string;
+  invoiceId?: string;
+  clientId?: string;
+  matterId?: string;
+  unifiedDocumentId?: string;
+  unifiedPaymentId?: string;
+  journalEntryId?: string;
   version?: number;
   createdAt: string;
 }
@@ -4844,6 +4853,7 @@ export interface LegalFeeInvoice {
     amountHtDzd: number;
   }>;
   unifiedDocumentId?: string;
+  journalEntryId?: string;
   notes?: string;
   version?: number;
   createdAt: string;

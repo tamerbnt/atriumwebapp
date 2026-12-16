@@ -11,6 +11,8 @@ import {
 } from '../../../services/store';
 import type { StaffMember, StaffPayrollRunRecord } from '../../../types/index';
 import { centimesToDzd } from '../../../utils/money';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { computeVacataireSessionPay, summarizeVacatairePayroll } from '../../../utils/educationDepth';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
@@ -31,6 +33,8 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
   const { eduVacataireLogs, eduCohorts } = useAtriumSelector(
     (s) => ({
@@ -72,6 +76,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
 
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const instructor = staffList.find((s) => s.id === instructorId) || staffList[0];
     if (!instructor) return;
     const h = Math.max(0.25, parseFloat(hoursWorked) || 0);
@@ -93,6 +98,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
   };
 
   const handlePostAllPending = () => {
+    if (isReadOnlyAuditor) return;
     if (pendingLogs.length === 0) {
       showToast({
         type: 'info',
@@ -131,34 +137,36 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
           </h4>
         </div>
 
-        <div className="flex items-center gap-2">
-          {pendingLogs.length > 0 && (
+        {!isReadOnlyAuditor && (
+          <div className="flex items-center gap-2">
+            {pendingLogs.length > 0 && (
+              <Button
+                type="button"
+                tone="soft"
+                size={32}
+                onClick={handlePostAllPending}
+                data-testid="post-vacataire-payroll-btn"
+              >
+                <Send size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
+                {L('Post to Payroll', 'Transférer en Paie', 'ترحيل للرواتب')}
+              </Button>
+            )}
             <Button
               type="button"
-              tone="soft"
+              tone="accent"
               size={32}
-              onClick={handlePostAllPending}
-              data-testid="post-vacataire-payroll-btn"
+              onClick={() => {
+                if (!instructorId && staffList[0]) setInstructorId(staffList[0].id);
+                if (!cohortId && eduCohorts[0]) setCohortId(eduCohorts[0].id);
+                setIsModalOpen(true);
+              }}
+              data-testid="add-vacataire-log-btn"
             >
-              <Send size={16} strokeWidth={2} aria-hidden="true" className="me-1.5" />
-              {L('Post to Payroll', 'Transférer en Paie', 'ترحيل للرواتب')}
+              <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
+              {L('Log Vacataire Hours', 'Saisir Vacations', 'تسجيل ساعات')}
             </Button>
-          )}
-          <Button
-            type="button"
-            tone="accent"
-            size={32}
-            onClick={() => {
-              if (!instructorId && staffList[0]) setInstructorId(staffList[0].id);
-              if (!cohortId && eduCohorts[0]) setCohortId(eduCohorts[0].id);
-              setIsModalOpen(true);
-            }}
-            data-testid="add-vacataire-log-btn"
-          >
-            <Plus size={16} strokeWidth={2} aria-hidden="true" className="me-1" />
-            {L('Log Vacataire Hours', 'Saisir Vacations', 'تسجيل ساعات')}
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
 
       {eduVacataireLogs.length === 0 ? (
@@ -188,7 +196,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
                   </div>
                   <div className="t-cap text-[var(--muted)] truncate">
                     {log.cohortName || L('General Teaching', 'Cours / TD', 'حصة تدريسية')} ·{' '}
-                    {log.hoursWorked}h × {centimesToDzd(log.hourlyRateCentimes).toLocaleString()} DZD
+                    {log.hoursWorked}h × {formatMoney(centimesToDzd(log.hourlyRateCentimes), businessCurrency)}
                   </div>
                   <div className="t-cap text-[var(--muted)] tabular-nums">
                     {log.workDate}
@@ -196,7 +204,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
                 </div>
                 <div className="text-end shrink-0 space-y-1">
                   <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
-                    +{centimesToDzd(log.grossAmountCentimes).toLocaleString()} DZD
+                    +{formatMoney(centimesToDzd(log.grossAmountCentimes), businessCurrency)}
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
@@ -222,7 +230,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
       )}
 
       <KineticModalShell
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && !isReadOnlyAuditor}
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -303,7 +311,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
               />
               <LabelInput
                 field="vacataireRate"
-                label={L('Hourly Rate (DZD)', 'Taux horaire (DZD)', 'الأجر بالساعة (دج)')}
+                label={L(`Hourly Rate (${businessCurrency})`, `Taux horaire (${businessCurrency})`, `الأجر بالساعة (${businessCurrency})`)}
                 type="number"
                 min="0"
                 value={hourlyRateDzd}
@@ -334,7 +342,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
                   {L('Gross Pay', 'Montant Brut Calculé', 'المبلغ الإجمالي')}
                 </span>
                 <b className="tabular-nums text-[var(--atr-acc,var(--pri))]">
-                  {previewPay.grossAmountDzd.toLocaleString()} DZD
+                  {formatMoney(previewPay.grossAmountDzd, businessCurrency)}
                 </b>
               </div>
             </div>

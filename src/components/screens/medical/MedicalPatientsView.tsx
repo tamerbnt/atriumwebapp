@@ -23,6 +23,8 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { MedicalPatient } from '../../../types';
 import { validateSystolicDiastolic } from '../../../utils/medicalDepth';
 import { useMedicalData } from './medicalData';
@@ -80,7 +82,7 @@ const MEMBER_PILL_DANGER =
   'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
 
 export const MedicalPatientsView: React.FC<any> = () => {
-  const { language, currentBranch, branches, crmCredentials, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, branches, crmCredentials, isSyncing, networkMode, activeMedicalRole } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
@@ -88,10 +90,17 @@ export const MedicalPatientsView: React.FC<any> = () => {
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeMedicalRole: s.activeMedicalRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync, upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const canDeletePatient =
+    !isReadOnlyAuditor && activeMedicalRole !== 'infirmier' && activeMedicalRole !== 'doctor';
+  const canViewClinicalNotes =
+    activeMedicalRole !== 'secretaire_medicale' && activeMedicalRole !== 'cadre_sante';
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -270,10 +279,11 @@ export const MedicalPatientsView: React.FC<any> = () => {
 
   const handleDelete = useCallback(
     (p: MedicalPatient) => {
+      if (!canDeletePatient) return;
       deletePatient(p.id);
       if (inspectedPatient?.id === p.id) setInspectedPatient(null);
     },
-    [deletePatient, inspectedPatient]
+    [canDeletePatient, deletePatient, inspectedPatient]
   );
 
   const handleTogglePin = useCallback((id: string) => {
@@ -618,12 +628,16 @@ export const MedicalPatientsView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المرضى' : 'Patients'}
-        primaryAction={{
-          label: isAr ? 'مريض جديد' : isFr ? 'Nouveau Patient' : 'New Patient',
-          onClick: handleOpenAdd,
-          icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'med-patient',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'مريض جديد' : isFr ? 'Nouveau Patient' : 'New Patient',
+                onClick: handleOpenAdd,
+                icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'med-patient',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -747,26 +761,30 @@ export const MedicalPatientsView: React.FC<any> = () => {
               },
             },
           ]}
-          onBulkDelete={(ids) => {
-            runUndoBatch(
-              {
-                vertical: 'medical_clinic',
-                operationType: 'bulk',
-                branchId: currentBranch?.id || 'branch_medical_main',
-                summary: isAr
-                  ? `حذف ${ids.size} ملفات مرضى`
-                  : isFr
-                  ? `Suppression de ${ids.size} dossiers patients`
-                  : `Deleted ${ids.size} patient records`,
-                affectedCount: ids.size,
-              },
-              () => {
-                ids.forEach((id) => deletePatient(id));
-              }
-            );
-            setSelectedIds(new Set());
-            if (activePatient && ids.has(activePatient.id)) setInspectedPatient(null);
-          }}
+          onBulkDelete={
+            canDeletePatient
+              ? (ids) => {
+                  runUndoBatch(
+                    {
+                      vertical: 'medical_clinic',
+                      operationType: 'bulk',
+                      branchId: currentBranch?.id || 'branch_medical_main',
+                      summary: isAr
+                        ? `حذف ${ids.size} ملفات مرضى`
+                        : isFr
+                        ? `Suppression de ${ids.size} dossiers patients`
+                        : `Deleted ${ids.size} patient records`,
+                      affectedCount: ids.size,
+                    },
+                    () => {
+                      ids.forEach((id) => deletePatient(id));
+                    }
+                  );
+                  setSelectedIds(new Set());
+                  if (activePatient && ids.has(activePatient.id)) setInspectedPatient(null);
+                }
+              : undefined
+          }
           getRowMeta={(p): KineticRowMeta => {
             const hasVigilance =
               (p.allergies && p.allergies.length > 0) ||
@@ -796,18 +814,22 @@ export const MedicalPatientsView: React.FC<any> = () => {
             };
           }}
           getFanActions={(p): KineticRowFanAction<MedicalPatient>[] => [
-            {
-              id: 'consult',
-              label: isAr ? 'فحص سريري' : 'Consultation',
-              icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenConsultation(p),
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenEdit(p),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'consult',
+                    label: isAr ? 'فحص سريري' : 'Consultation',
+                    icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenConsultation(p),
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : 'Modifier',
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenEdit(p),
+                  },
+                ]
+              : []),
             {
               id: 'pin',
               label: pinnedIds.has(p.id)
@@ -821,28 +843,32 @@ export const MedicalPatientsView: React.FC<any> = () => {
               onClick: () => handleTogglePin(p.id),
             },
           ]}
-          getDetailActions={(p): KineticDetailAction[] => [
-            {
-              id: 'consult',
-              label: isAr ? 'فحص سريري' : 'Consulter',
-              icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenConsultation(p),
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenEdit(p),
-            },
-          ]}
+          getDetailActions={(p): KineticDetailAction[] =>
+            !isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'consult',
+                    label: isAr ? 'فحص سريري' : 'Consulter',
+                    icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenConsultation(p),
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : 'Modifier',
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenEdit(p),
+                  },
+                ]
+              : []
+          }
           emptyTitle={isAr ? 'لا يوجد مرضى مطابقون' : 'Aucun dossier patient'}
           emptyDescription={
             isAr
               ? 'أضف أول ملف مريض أو أعد ضبط معايير البحث'
               : 'Ajoutez un premier dossier médical ou modifiez vos filtres'
           }
-          primaryActionLabel={isAr ? 'مريض جديد' : 'Créer un patient'}
-          onAddFirstItem={handleOpenAdd}
+          primaryActionLabel={!isReadOnlyAuditor ? (isAr ? 'مريض جديد' : 'Créer un patient') : undefined}
+          onAddFirstItem={!isReadOnlyAuditor ? handleOpenAdd : undefined}
           onResetFilters={handleResetFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
@@ -910,7 +936,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(p) => handleSelectPatient(p)}
         onClose={() => setInspectedPatient(null)}
-        onDelete={handleDelete}
+        onDelete={canDeletePatient ? handleDelete : undefined}
         holdToDelete
         renderBody={(patient, tab) => {
           const patientLabs = labRecords.filter((l) => l.patientId === patient.id);
@@ -928,7 +954,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                   partyKind="person"
                   displayName={patient.fullName}
                   phone={patient.phone}
-                  notes={patient.notes}
+                  notes={canViewClinicalNotes ? patient.notes : undefined}
                 />
               )}
               {tab === 'dossier' && (
@@ -939,18 +965,22 @@ export const MedicalPatientsView: React.FC<any> = () => {
                   >
                     <InspectorQuickActions
                       actions={[
-                        {
-                          id: 'consult',
-                          label: isAr ? 'فحص سريري' : 'Consulter',
-                          icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => handleOpenConsultation(patient),
-                        },
-                        {
-                          id: 'edit',
-                          label: isAr ? 'تعديل الملف' : 'Modifier',
-                          icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => handleOpenEdit(patient),
-                        },
+                        ...(!isReadOnlyAuditor
+                          ? [
+                              {
+                                id: 'consult',
+                                label: isAr ? 'فحص سريري' : 'Consulter',
+                                icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => handleOpenConsultation(patient),
+                              },
+                              {
+                                id: 'edit',
+                                label: isAr ? 'تعديل الملف' : 'Modifier',
+                                icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => handleOpenEdit(patient),
+                              },
+                            ]
+                          : []),
                         {
                           id: 'pin',
                           label: pinnedIds.has(patient.id)
@@ -963,44 +993,48 @@ export const MedicalPatientsView: React.FC<any> = () => {
                           icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => handleTogglePin(patient.id),
                         },
-                        {
-                          id: 'crm-link',
-                          label: patient.crmPartyId
-                            ? isAr
-                              ? 'مرتبط بـ CRM ✓'
-                              : 'Lié CRM ✓'
-                            : isAr
-                            ? 'ربط بالعملاء CRM'
-                            : 'Sync CRM',
-                          icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => {
-                            const res = atriumActions.ensurePartyForEntity({
-                              businessId: patient.businessId,
-                              branchId: patient.branchId,
-                              sourceVertical: 'medical_clinic',
-                              entityType: 'patient',
-                              entityId: patient.id,
-                              partyKind: 'person',
-                              displayName: patient.fullName,
-                              phone: patient.phone,
-                            });
-                            if (res?.party?.id) {
-                              const updated: MedicalPatient = {
-                                ...patient,
-                                crmPartyId: res.party.id,
-                              };
-                              updatePatient(updated);
-                              setInspectedPatient(updated);
-                              showToast({
-                                type: 'success',
-                                title: isAr ? 'الربط بالعملاء CRM' : 'Répertoire Unifié CRM',
-                                message: isAr
-                                  ? `تم ربط المريض ${patient.fullName} بدليل الأطراف الموحد`
-                                  : `Dossier patient ${patient.fullName} synchronisé avec le CRM unifié`,
-                              });
-                            }
-                          },
-                        },
+                        ...(!isReadOnlyAuditor
+                          ? [
+                              {
+                                id: 'crm-link',
+                                label: patient.crmPartyId
+                                  ? isAr
+                                    ? 'مرتبط بـ CRM ✓'
+                                    : 'Lié CRM ✓'
+                                  : isAr
+                                  ? 'ربط بالعملاء CRM'
+                                  : 'Sync CRM',
+                                icon: <UserCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => {
+                                  const res = atriumActions.ensurePartyForEntity({
+                                    businessId: patient.businessId,
+                                    branchId: patient.branchId,
+                                    sourceVertical: 'medical_clinic',
+                                    entityType: 'patient',
+                                    entityId: patient.id,
+                                    partyKind: 'person',
+                                    displayName: patient.fullName,
+                                    phone: patient.phone,
+                                  });
+                                  if (res?.party?.id) {
+                                    const updated: MedicalPatient = {
+                                      ...patient,
+                                      crmPartyId: res.party.id,
+                                    };
+                                    updatePatient(updated);
+                                    setInspectedPatient(updated);
+                                    showToast({
+                                      type: 'success',
+                                      title: isAr ? 'الربط بالعملاء CRM' : 'Répertoire Unifié CRM',
+                                      message: isAr
+                                        ? `تم ربط المريض ${patient.fullName} بدليل الأطراف الموحد`
+                                        : `Dossier patient ${patient.fullName} synchronisé avec le CRM unifié`,
+                                    });
+                                  }
+                                },
+                              },
+                            ]
+                          : []),
                         {
                           id: 'smartpass',
                           label: isAr ? 'بطاقة المريض QR' : isFr ? 'Bracelet / Pass' : 'Patient Smart Pass',
@@ -1037,7 +1071,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                           patient.hasChifa100PercentAld
                             ? isAr
                               ? '100% أمراض مزمنة ALD'
-                              : '100% ALD Exonéré (0 DZD TM)'
+                              : `100% ALD Exonéré (${formatMoney(0, businessCurrency)} TM)`
                             : isAr
                             ? '80% النظام القياسي'
                             : '80% Régime Standard'
@@ -1128,20 +1162,33 @@ export const MedicalPatientsView: React.FC<any> = () => {
                     title={isAr ? 'الملاحظات السريرية' : 'Observations Cliniques'}
                     index={4}
                   >
-                    <InspectorNotesField
-                      value={patient.notes || ''}
-                      onSave={(next) => {
-                        const updated = { ...patient, notes: next };
-                        updatePatient(updated);
-                        setInspectedPatient(updated);
-                      }}
-                      placeholder={
-                        isAr
-                          ? 'أدخل ملاحظات الطبيب...'
-                          : 'Saisir les remarques médicales, consignes, suivi...'
-                      }
-                      ariaLabel={isAr ? 'الملاحظات السريرية' : 'Observations Cliniques'}
-                    />
+                    {canViewClinicalNotes ? (
+                      <InspectorNotesField
+                        value={patient.notes || ''}
+                        onSave={(next) => {
+                          if (isReadOnlyAuditor) return;
+                          const updated = { ...patient, notes: next };
+                          updatePatient(updated);
+                          setInspectedPatient(updated);
+                        }}
+                        placeholder={
+                          isAr
+                            ? 'أدخل ملاحظات الطبيب...'
+                            : 'Saisir les remarques médicales, consignes, suivi...'
+                        }
+                        ariaLabel={isAr ? 'الملاحظات السريرية' : 'Observations Cliniques'}
+                      />
+                    ) : (
+                      <InspectorCard>
+                        <p className="t-small text-[var(--muted)] py-1">
+                          {isAr
+                            ? 'الملاحظات السريرية محجوبة عن هذا الدور حفاظاً على السر الطبي.'
+                            : isFr
+                            ? 'Observations cliniques masquées pour ce rôle (secret médical).'
+                            : 'Clinical notes are redacted for this role.'}
+                        </p>
+                      </InspectorCard>
+                    )}
                   </InspectorSection>
 
                   <InspectorSection
@@ -1158,7 +1205,24 @@ export const MedicalPatientsView: React.FC<any> = () => {
                 </>
               )}
 
-              {tab === 'vitals' && (() => {
+              {tab === 'vitals' && !canViewClinicalNotes && (
+                <InspectorSection
+                  title={isAr ? 'المؤشرات الحيوية والتحاليل' : 'Constantes & Bilans Cliniques'}
+                  index={0}
+                >
+                  <InspectorCard>
+                    <p className="t-small text-[var(--muted)] py-1">
+                      {isAr
+                        ? 'بيانات المؤشرات الحيوية والسجلات السريرية محجوبة عن هذا الدور.'
+                        : isFr
+                        ? 'Constantes vitales et résultats cliniques masqués pour ce rôle (secret médical).'
+                        : 'Vitals history and clinical labs are redacted for this role.'}
+                    </p>
+                  </InspectorCard>
+                </InspectorSection>
+              )}
+
+              {tab === 'vitals' && canViewClinicalNotes && (() => {
                 const history = patient.vitalsHistory || [];
                 const latest = history.length > 0 ? history[history.length - 1] : null;
                 const weight = latest?.weightKg || 72;
@@ -1318,7 +1382,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                       </div>
                       </div>
 
-                      {!showAddVitals ? (
+                      {!isReadOnlyAuditor && (!showAddVitals ? (
                         <div className="mt-3">
                           <InspectorWideButton
                             label={isAr ? 'تسجيل قراءة جديدة' : 'Prendre de nouvelles constantes'}
@@ -1486,7 +1550,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                             </Button>
                           </div>
                         </div>
-                      )}
+                      ))}
                     </InspectorSection>
 
                     <InspectorSection
@@ -1521,14 +1585,18 @@ export const MedicalPatientsView: React.FC<any> = () => {
                             variant="compact"
                             icon={<Microscope size={20} strokeWidth={1.8} aria-hidden="true" />}
                             title={isAr ? 'لا توجد تحاليل بيولوجية مسجلة' : 'Aucun bilan biologique pour ce patient.'}
-                            secondaryAction={{
-                              label: isAr ? 'تحليل مخبري جديد' : 'Ouvrir / Nouveau Bilan Labo',
-                              onClick: () => setIsLabModalOpen(true),
-                            }}
+                            secondaryAction={
+                              !isReadOnlyAuditor
+                                ? {
+                                    label: isAr ? 'تحليل مخبري جديد' : 'Ouvrir / Nouveau Bilan Labo',
+                                    onClick: () => setIsLabModalOpen(true),
+                                  }
+                                : undefined
+                            }
                           />
                         </KineticEmptyStateMotion>
                       )}
-                      {patientLabs.length > 0 && (
+                      {patientLabs.length > 0 && !isReadOnlyAuditor && (
                         <div className="mt-3">
                           <InspectorWideButton
                             label={isAr ? 'تحليل مخبري جديد' : 'Ouvrir / Nouveau Bilan Labo'}
@@ -1569,14 +1637,16 @@ export const MedicalPatientsView: React.FC<any> = () => {
                           />
                         ))}
                       </InspectorCard>
-                      <div className="mt-3">
-                        <InspectorWideButton
-                          label={isAr ? 'إضافة فحص سريري' : 'Nouvelle Consultation'}
-                          icon={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
-                          tone="accent"
-                          onClick={() => handleOpenConsultation(patient)}
-                        />
-                      </div>
+                      {!isReadOnlyAuditor && (
+                        <div className="mt-3">
+                          <InspectorWideButton
+                            label={isAr ? 'إضافة فحص سريري' : 'Nouvelle Consultation'}
+                            icon={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
+                            tone="accent"
+                            onClick={() => handleOpenConsultation(patient)}
+                          />
+                        </div>
+                      )}
                     </>
                   ) : (
                     <KineticEmptyStateMotion motionKey={`med-hist-${patient.id}`}>
@@ -1584,10 +1654,14 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         variant="compact"
                         icon={<Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد فحوصات سابقة لهذا المريض' : 'Aucune consultation enregistrée.'}
-                        secondaryAction={{
-                          label: isAr ? 'إضافة فحص سريري' : 'Nouvelle Consultation',
-                          onClick: () => handleOpenConsultation(patient),
-                        }}
+                        secondaryAction={
+                          !isReadOnlyAuditor
+                            ? {
+                                label: isAr ? 'إضافة فحص سريري' : 'Nouvelle Consultation',
+                                onClick: () => handleOpenConsultation(patient),
+                              }
+                            : undefined
+                        }
                       />
                     </KineticEmptyStateMotion>
                   )}

@@ -26,7 +26,7 @@ import {
   validateEscrowGuardedRelease,
   createDefaultArbitrationMilestones,
 } from '../../../utils/legalDepth';
-import { atriumActions, getGlobalState, useAtriumSelector } from '../../../services/store';
+import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumSelector } from '../../../services/store';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
@@ -46,6 +46,7 @@ import {
   hydrateUnifiedSliceFromRemote,
   pruneUnifiedBranchSlice,
   registerUnifiedCategoryHydrator,
+  setUnifiedSliceValue,
   useUnifiedBranchSlice,
 } from '../../../lib/unifiedCategoryStore';
 
@@ -670,6 +671,21 @@ registerUnifiedCategoryHydrator('legal_accounting', ({ branchId, updatedAfter, o
         hydrateUnifiedSliceFromRemote(branchId, 'legal_client_ledgers', rows as LegalClientLedgerBook[], {
           legacyLocalStorageKey: 'atrium_legal_client_ledgers_v2',
         });
+      }
+    });
+  }
+
+  if (should('legal_daily_closures') && !isPhase2_5TableQuarantined('legal_daily_closures')) {
+    tier2Tasks.push(async () => {
+      const rows = await legalService.fetchDailyClosures(branchId);
+      if (Array.isArray(rows) && rows.length > 0) {
+        setUnifiedSliceValue<DailyCashClosure>(
+          branchId,
+          'legal_daily_closure',
+          rows[0],
+          undefined,
+          'atrium_legal_daily_closure'
+        );
       }
     });
   }
@@ -1617,10 +1633,18 @@ export const useLegalData = () => {
       emitGuideAction('legal_add_escrow');
       const existingIds = new Set((prevAcc?.transactions || []).map((t) => t.id));
       const newTxs = scoped.transactions.filter((t) => !existingIds.has(t.id));
+      const normalizedClientName = (scoped.clientName || '').trim().toLowerCase();
+      const resolvedClientId =
+        scoped.clientId ||
+        latestRef.current.entities.find(
+          (e) => e.nameFr?.trim().toLowerCase() === normalizedClientName
+        )?.id ||
+        latestRef.current.matters.find((m) => m.id === scoped.matterId)?.crmPartyId ||
+        scoped.id;
       newTxs.forEach((tx) => {
         trackLegalWrite('legal_escrow_movements', tx.id, tx.bankReference || scoped.matterReference || tx.id, () =>
           legalService.recordEscrowMovement({
-            clientId: scoped.clientName || scoped.id,
+            clientId: resolvedClientId,
             matterId: scoped.matterId,
             movementType: tx.type === 'deposit_received' ? 'deposit' : 'withdrawal',
             amountDzd: tx.amountDzd,
@@ -1720,6 +1744,149 @@ export const useLegalData = () => {
 
   const addCashReceipt = (rc: CashReceipt) => {
     const scopedRc = withBranch(rc);
+
+    // Bridge fiduciary cash receipt to Unified Finance & SCF
+    const collectedDzd = Number(scopedRc.netCollectedDzd || 0);
+    if (collectedDzd > 0 && activeBusinessId && activeBranchId) {
+      try {
+        const matchedEntity = latestRef.current.entities.find(
+          (e) =>
+            (scopedRc.clientId && e.id === scopedRc.clientId) ||
+            e.nameFr?.trim().toLowerCase() === (scopedRc.clientName || '').trim().toLowerCase()
+        );
+        const mappedMethod =
+          scopedRc.paymentMethod === 'cheque'
+            ? 'cheque'
+            : scopedRc.paymentMethod === 'virement' || scopedRc.paymentMethod === 'baridimob'
+            ? 'bank_transfer'
+            : 'cash';
+        const receiptDate = (scopedRc.createdAt || new Date().toISOString()).slice(0, 10);
+        const partyRes = atriumActions.ensurePartyForEntity({
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+          sourceVertical: 'legal_accounting',
+          entityType: 'legal_client',
+          entityId: matchedEntity?.id || scopedRc.clientId || scopedRc.id,
+          partyKind: matchedEntity?.clientType === 'personne_morale' ? 'company' : 'person',
+          displayName: scopedRc.clientName || 'Client Cabinet',
+          phone: matchedEntity?.phone,
+          nif: matchedEntity?.ninOrNif,
+        });
+        const partyId = partyRes.party.id;
+        const htDzd = Number(scopedRc.totalHtDzd || collectedDzd);
+        const tvaDzd = Number(scopedRc.tvaDzd || 0);
+        const tvaPercent = htDzd > 0 && tvaDzd > 0 ? Math.round((tvaDzd / htDzd) * 100) : 0;
+        if (!scopedRc.unifiedDocumentId) {
+          const createdDoc = atriumActions.createUnifiedDocument({
+            docType: 'facture',
+            sourceVertical: 'legal_accounting',
+            partyId,
+            partyName: scopedRc.clientName || 'Client Cabinet',
+            partyPhone: matchedEntity?.phone,
+            docDate: receiptDate,
+            paymentMethod: mappedMethod,
+            isCashFiscalStampEnabled: Number(scopedRc.timbreFiscalDzd || 0) > 0,
+            sourceEntityType: 'legal_cash_receipt',
+            sourceEntityId: scopedRc.id,
+            items: [
+              {
+                description: `Reçu honoraires ${scopedRc.receiptNumber} · ${scopedRc.matterTitle || scopedRc.clientName}`,
+                isService: true,
+                quantity: 1,
+                unit: 'prestation',
+                unitPriceHt: htDzd,
+                tvaPercent,
+              },
+            ],
+            issueImmediately: true,
+          });
+          scopedRc.unifiedDocumentId = createdDoc.id;
+        }
+        if (!scopedRc.unifiedPaymentId) {
+          const pay = atriumActions.recordUnifiedPayment({
+            sourceVertical: 'legal_accounting',
+            partyId,
+            partyName: scopedRc.clientName || 'Client Cabinet',
+            method: mappedMethod,
+            direction: 'inflow',
+            amountDzd: collectedDzd,
+            paymentDate: receiptDate,
+            allocations: scopedRc.unifiedDocumentId
+              ? [{ documentId: scopedRc.unifiedDocumentId, requestedDzd: collectedDzd }]
+              : [],
+            idempotencyKey: `legal_rc_pay_${scopedRc.id}`,
+          });
+          if (pay?.id) scopedRc.unifiedPaymentId = pay.id;
+        }
+        if (!scopedRc.journalEntryId) {
+          const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+          const debitCentimes = dzdToCentimes(collectedDzd);
+          const htCentimes = dzdToCentimes(htDzd);
+          const tvaCentimes = dzdToCentimes(tvaDzd);
+          const timbreCentimes = Math.max(0, debitCentimes - htCentimes - tvaCentimes);
+          const lines: Array<{
+            accountCode: string;
+            accountLabel: string;
+            partyName: string;
+            debitCentimes: number;
+            creditCentimes: number;
+          }> = [
+            {
+              accountCode: mappedMethod === 'cash' ? '531000' : '512000',
+              accountLabel: mappedMethod === 'cash' ? 'Caisse' : 'Banque / Virement',
+              partyName: scopedRc.clientName || 'Client Cabinet',
+              debitCentimes,
+              creditCentimes: 0,
+            },
+            {
+              accountCode: '706000',
+              accountLabel: 'Honoraires & prestations juridiques',
+              partyName: scopedRc.clientName || 'Client Cabinet',
+              debitCentimes: 0,
+              creditCentimes: Math.min(htCentimes, debitCentimes),
+            },
+          ];
+          if (tvaCentimes > 0 && htCentimes + tvaCentimes <= debitCentimes) {
+            lines.push({
+              accountCode: '445710',
+              accountLabel: 'TVA collectée',
+              partyName: scopedRc.clientName || 'Client Cabinet',
+              debitCentimes: 0,
+              creditCentimes: tvaCentimes,
+            });
+          }
+          if (timbreCentimes > 0) {
+            lines.push({
+              accountCode: '447000',
+              accountLabel: 'Droits de timbre perçus',
+              partyName: scopedRc.clientName || 'Client Cabinet',
+              debitCentimes: 0,
+              creditCentimes: timbreCentimes,
+            });
+          }
+          const scfRes = atriumActions.postManualJournalEntry({
+            journalCode: mappedMethod === 'cash' ? 'CA' : 'BQ',
+            entryDate: receiptDate,
+            pieceRef: scopedRc.receiptNumber,
+            libelle: `Encaissement reçu ${scopedRc.receiptNumber} · ${scopedRc.clientName}`,
+            sourceVertical: 'legal_accounting',
+            sourceEventType: 'payment',
+            sourceDocId: scopedRc.id,
+            idempotencyKey: `legal_rc_scf_${scopedRc.id}`,
+            currency: activeCurrency,
+            fxRate: 1,
+            lines,
+            silentSuccessToast: true,
+          });
+          if (scfRes?.ok && scfRes.entry?.id) {
+            scopedRc.journalEntryId = scfRes.entry.id;
+          }
+        }
+      } catch {
+        // Non-blocking in isolated/offline environments without initialized store org
+      }
+    }
+
     const snapRc = cloneSnapshot(scopedRc);
     const prevClosure = cloneSnapshot(latestRef.current.dailyClosure);
     const nextClosure: DailyCashClosure = {
@@ -1803,26 +1970,44 @@ export const useLegalData = () => {
     const scoped = withBranch(cl);
     const prevSnap = cloneSnapshot(latestRef.current.dailyClosure);
     const nextSnap = cloneSnapshot(scoped);
+    const closureLabel = nextSnap.closureDate || nextSnap.date || nextSnap.id;
     setDailyClosure(scoped);
 
-    registerUndoEntry({
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
       vertical: 'legal_accounting',
       operationType: 'edit',
       businessId: activeBusinessId,
       branchId: activeBranchId,
-      entityLabel: nextSnap.closureDate,
+      entityLabel: closureLabel,
       summary: pickLocalizedText(language, {
-        fr: `Clôture caisse ${nextSnap.closureDate} mise à jour`,
-        en: `Cash closure ${nextSnap.closureDate} updated`,
-        ar: `تم تحديث إغلاق الصندوق ${nextSnap.closureDate}`,
+        fr: `Clôture caisse ${closureLabel} mise à jour`,
+        en: `Cash closure ${closureLabel} updated`,
+        ar: `تم تحديث إغلاق الصندوق ${closureLabel}`,
       }),
       undo: () => {
-        setDailyClosure(cloneSnapshot(prevSnap));
+        const prevCopy = withBranch(cloneSnapshot(prevSnap));
+        setDailyClosure(prevCopy);
+        trackLegalWrite('legal_daily_closures', prevCopy.id, closureLabel, () =>
+          legalService.upsertDailyClosure(prevCopy),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
-        setDailyClosure(cloneSnapshot(nextSnap));
+        const nextCopy = cloneSnapshot(nextSnap);
+        setDailyClosure(nextCopy);
+        trackLegalWrite('legal_daily_closures', nextCopy.id, closureLabel, () =>
+          legalService.upsertDailyClosure(nextCopy),
+          { emitPillToast: true }
+        );
       },
     });
+    trackLegalWrite('legal_daily_closures', scoped.id, closureLabel, () =>
+      legalService.upsertDailyClosure(scoped),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const resetLegalMockData = () => {
@@ -1996,6 +2181,126 @@ export const useLegalData = () => {
       return built;
     }
 
+    // Bridge generated fee invoice to Unified Finance & SCF
+    const invoiceToSave: LegalFeeInvoice = { ...built.invoice };
+    if (Number(invoiceToSave.totalTtcDzd || 0) > 0 && activeBusinessId && activeBranchId) {
+      try {
+        const matchedEntity = latestRef.current.entities.find(
+          (e) =>
+            (invoiceToSave.clientId && e.id === invoiceToSave.clientId) ||
+            e.nameFr?.trim().toLowerCase() === (invoiceToSave.clientName || '').trim().toLowerCase()
+        );
+        const mappedMethod =
+          params.paymentMethod === 'especes'
+            ? 'cash'
+            : params.paymentMethod === 'cheque'
+            ? 'cheque'
+            : 'bank_transfer';
+        const partyRes = atriumActions.ensurePartyForEntity({
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+          sourceVertical: 'legal_accounting',
+          entityType: 'legal_client',
+          entityId: matchedEntity?.id || invoiceToSave.clientId || invoiceToSave.id,
+          partyKind: matchedEntity?.clientType === 'personne_morale' ? 'company' : 'person',
+          displayName: invoiceToSave.clientName || 'Client Cabinet',
+          phone: matchedEntity?.phone,
+          nif: matchedEntity?.ninOrNif,
+        });
+        const partyId = partyRes.party.id;
+        invoiceToSave.crmPartyId = invoiceToSave.crmPartyId || partyId;
+        const createdDoc = atriumActions.createUnifiedDocument({
+          docType: 'facture',
+          sourceVertical: 'legal_accounting',
+          partyId,
+          partyName: invoiceToSave.clientName || 'Client Cabinet',
+          partyPhone: matchedEntity?.phone,
+          docDate: (invoiceToSave.issueDate || new Date().toISOString()).slice(0, 10),
+          paymentMethod: mappedMethod,
+          isCashFiscalStampEnabled: Number(invoiceToSave.timbreDzd || 0) > 0,
+          sourceEntityType: 'legal_fee_invoice',
+          sourceEntityId: invoiceToSave.id,
+          items: [
+            {
+              description: `Note d'honoraires ${invoiceToSave.invoiceNumber}${invoiceToSave.matterNumber ? ` · ${invoiceToSave.matterNumber}` : ''}`,
+              isService: true,
+              quantity: 1,
+              unit: 'forfait',
+              unitPriceHt: Number(invoiceToSave.feesHtDzd || 0) + Number(invoiceToSave.disbursementsDzd || 0),
+              tvaPercent: Number(invoiceToSave.tvaRate || 0),
+            },
+          ],
+          issueImmediately: true,
+        });
+        invoiceToSave.unifiedDocumentId = createdDoc.id;
+
+        const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+        const ttcCentimes = dzdToCentimes(Number(invoiceToSave.totalTtcDzd || 0));
+        const htCentimes = dzdToCentimes(Number(invoiceToSave.feesHtDzd || 0) + Number(invoiceToSave.disbursementsDzd || 0));
+        const tvaCentimes = dzdToCentimes(Number(invoiceToSave.tvaDzd || 0));
+        const timbreCentimes = Math.max(0, ttcCentimes - htCentimes - tvaCentimes);
+        const lines: Array<{
+          accountCode: string;
+          accountLabel: string;
+          partyName: string;
+          debitCentimes: number;
+          creditCentimes: number;
+        }> = [
+          {
+            accountCode: '411000',
+            accountLabel: 'Clients — Honoraires à recouvrer',
+            partyName: invoiceToSave.clientName || 'Client Cabinet',
+            debitCentimes: ttcCentimes,
+            creditCentimes: 0,
+          },
+          {
+            accountCode: '706000',
+            accountLabel: 'Honoraires & prestations juridiques',
+            partyName: invoiceToSave.clientName || 'Client Cabinet',
+            debitCentimes: 0,
+            creditCentimes: Math.min(htCentimes, ttcCentimes),
+          },
+        ];
+        if (tvaCentimes > 0 && htCentimes + tvaCentimes <= ttcCentimes) {
+          lines.push({
+            accountCode: '445710',
+            accountLabel: 'TVA collectée',
+            partyName: invoiceToSave.clientName || 'Client Cabinet',
+            debitCentimes: 0,
+            creditCentimes: tvaCentimes,
+          });
+        }
+        if (timbreCentimes > 0) {
+          lines.push({
+            accountCode: '447000',
+            accountLabel: 'Droits de timbre perçus',
+            partyName: invoiceToSave.clientName || 'Client Cabinet',
+            debitCentimes: 0,
+            creditCentimes: timbreCentimes,
+          });
+        }
+        const scfRes = atriumActions.postManualJournalEntry({
+          journalCode: 'VE',
+          entryDate: (invoiceToSave.issueDate || new Date().toISOString()).slice(0, 10),
+          pieceRef: invoiceToSave.invoiceNumber,
+          libelle: `Note d'honoraires ${invoiceToSave.invoiceNumber} · ${invoiceToSave.clientName}`,
+          sourceVertical: 'legal_accounting',
+          sourceEventType: 'sale_invoice',
+          sourceDocId: invoiceToSave.id,
+          idempotencyKey: `legal_inv_scf_${invoiceToSave.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines,
+          silentSuccessToast: true,
+        });
+        if (scfRes?.ok && scfRes.entry?.id) {
+          invoiceToSave.journalEntryId = scfRes.entry.id;
+        }
+      } catch {
+        // Non-blocking in isolated/offline environments without initialized store org
+      }
+    }
+
     const updatedMap = new Map(built.updatedTimeEntries.map((u) => [u.id, u]));
     setTimeEntries((prev) => prev.map((t) => updatedMap.get(t.id) || t));
 
@@ -2016,12 +2321,12 @@ export const useLegalData = () => {
       },
     });
     emitGuideAction('add_finance_entry');
-    void feeInvoicesContract.create(built.invoice, {
-      entityLabel: built.invoice.invoiceNumber,
+    void feeInvoicesContract.create(invoiceToSave, {
+      entityLabel: invoiceToSave.invoiceNumber,
       summary: {
-        fr: `Note d'honoraires ${built.invoice.invoiceNumber} créée`,
-        en: `Fee invoice ${built.invoice.invoiceNumber} created`,
-        ar: `تم إنشاء فاتورة الأتعاب ${built.invoice.invoiceNumber}`,
+        fr: `Note d'honoraires ${invoiceToSave.invoiceNumber} créée`,
+        en: `Fee invoice ${invoiceToSave.invoiceNumber} created`,
+        ar: `تم إنشاء فاتورة الأتعاب ${invoiceToSave.invoiceNumber}`,
       },
     });
 
@@ -2031,7 +2336,138 @@ export const useLegalData = () => {
       );
     });
 
-    return built;
+    return { ...built, invoice: invoiceToSave };
+  };
+
+  const deleteFeeInvoice = (id: string) => {
+    const existing = latestRef.current.feeInvoices.find((inv) => inv.id === id);
+    if (!existing) return;
+    const snap = cloneSnapshot(existing);
+    setFeeInvoices((prev) => prev.filter((inv) => inv.id !== id));
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'delete',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: snap.invoiceNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Note d'honoraires ${snap.invoiceNumber} supprimée`,
+        en: `Fee invoice ${snap.invoiceNumber} deleted`,
+        ar: `تم حذف فاتورة الأتعاب ${snap.invoiceNumber}`,
+      }),
+      undo: () => {
+        const re = cloneSnapshot(snap);
+        setFeeInvoices((prev) => (prev.some((inv) => inv.id === re.id) ? prev : [re, ...prev]));
+        trackLegalWrite('legal_invoices', re.id, re.invoiceNumber, () =>
+          syncCoordinator
+            .restoreRow('legal_invoices', re.id, currentStaffId)
+            .then(() => legalService.upsertFeeInvoice(re)),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        setFeeInvoices((prev) => prev.filter((inv) => inv.id !== snap.id));
+        trackLegalWrite('legal_invoices', snap.id, snap.invoiceNumber, () =>
+          legalService.deleteFeeInvoice(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackLegalWrite('legal_invoices', id, snap.invoiceNumber, () =>
+      legalService.deleteFeeInvoice(id, currentStaffId),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+  };
+
+  const updateFeeInvoiceStatus = (
+    id: string,
+    status: LegalFeeInvoice['status'],
+    paidAmountDzd?: number
+  ) => {
+    const existing = latestRef.current.feeInvoices.find((inv) => inv.id === id);
+    if (!existing) return;
+    const prevSnap = cloneSnapshot(existing);
+    const next: LegalFeeInvoice = {
+      ...existing,
+      status,
+      paidAmountDzd:
+        paidAmountDzd !== undefined
+          ? paidAmountDzd
+          : status === 'Paid'
+          ? existing.totalTtcDzd
+          : existing.paidAmountDzd,
+      version: (existing.version || 1) + 1,
+    };
+    const nextSnap = cloneSnapshot(next);
+    setFeeInvoices((prev) => prev.map((inv) => (inv.id === id ? next : inv)));
+
+    if (status === 'Paid' && existing.status !== 'Paid' && Number(next.totalTtcDzd || 0) > 0 && activeBusinessId && activeBranchId) {
+      try {
+        const partyId =
+          next.crmPartyId ||
+          atriumActions.ensurePartyForEntity({
+            businessId: activeBusinessId,
+            branchId: activeBranchId,
+            sourceVertical: 'legal_accounting',
+            entityType: 'legal_client',
+            entityId: next.clientId || next.id,
+            partyKind: 'person',
+            displayName: next.clientName || 'Client Cabinet',
+          }).party.id;
+        atriumActions.recordUnifiedPayment({
+          sourceVertical: 'legal_accounting',
+          partyId,
+          partyName: next.clientName || 'Client Cabinet',
+          method: 'bank_transfer',
+          direction: 'inflow',
+          amountDzd: Math.max(0, Number(next.paidAmountDzd || 0) - Number(existing.paidAmountDzd || 0)) || next.totalTtcDzd,
+          paymentDate: new Date().toISOString().slice(0, 10),
+          allocations: next.unifiedDocumentId
+            ? [{ documentId: next.unifiedDocumentId, requestedDzd: next.totalTtcDzd }]
+            : [],
+          idempotencyKey: `legal_inv_paid_${next.id}`,
+        });
+      } catch {
+        // Non-blocking in isolated/offline environments
+      }
+    }
+
+    const opId = generateIdempotencyKey('legal');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'edit',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: nextSnap.invoiceNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Statut facture ${nextSnap.invoiceNumber} → ${status}`,
+        en: `Invoice ${nextSnap.invoiceNumber} status → ${status}`,
+        ar: `تم تحديث حالة الفاتورة ${nextSnap.invoiceNumber}`,
+      }),
+      undo: () => {
+        setFeeInvoices((prev) => prev.map((inv) => (inv.id === prevSnap.id ? cloneSnapshot(prevSnap) : inv)));
+        trackLegalWrite('legal_invoices', prevSnap.id, prevSnap.invoiceNumber, () =>
+          legalService.upsertFeeInvoice(prevSnap),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        setFeeInvoices((prev) => prev.map((inv) => (inv.id === nextSnap.id ? cloneSnapshot(nextSnap) : inv)));
+        trackLegalWrite('legal_invoices', nextSnap.id, nextSnap.invoiceNumber, () =>
+          legalService.upsertFeeInvoice(nextSnap),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackLegalWrite('legal_invoices', id, nextSnap.invoiceNumber, () =>
+      legalService.upsertFeeInvoice(nextSnap),
+      { opId, undoEntryId: undoEntry?.id }
+    );
   };
 
   const addHoliday = (entry: Omit<LegalHolidayEntry, 'id' | 'accountId' | 'businessId' | 'branchId' | 'createdAt'>) => {
@@ -2338,6 +2774,8 @@ export const useLegalData = () => {
       addTimeEntry,
       deleteTimeEntry,
       generateFeeInvoiceFromEntries,
+      deleteFeeInvoice,
+      updateFeeInvoiceStatus,
       addHoliday,
       deleteHoliday,
       recalculateDeadlinesByHolidays,

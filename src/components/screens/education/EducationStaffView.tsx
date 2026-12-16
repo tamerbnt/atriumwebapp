@@ -145,11 +145,13 @@ export const EducationStaffView: React.FC = () => {
         categoryTitle={isAr ? 'هيئة التدريس والمؤطرون' : isEn ? 'Faculty & Instructors' : 'Corps Enseignant & Pédagogique'}
         newStaffButtonLabel={isAr ? 'إضافة أستاذ / مؤطر' : isEn ? 'Add Instructor' : 'Nouvel Enseignant'}
       />
-      <VacatairePayrollPanel
-        staffList={foundation.facilityStaff}
-        payrollRuns={payrollRuns}
-        language={language}
-      />
+      {foundation.isOwnerViewer && (
+        <VacatairePayrollPanel
+          staffList={foundation.facilityStaff}
+          payrollRuns={payrollRuns}
+          language={language}
+        />
+      )}
     </div>
   );
 };

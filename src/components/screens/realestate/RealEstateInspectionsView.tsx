@@ -24,6 +24,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { RealEstateInspection, BonDeVisiteRecord } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { t } from '../../../utils/i18n';
 import { buildRealEstateInspectionShareText } from '../../../utils/step5Actions';
 import { formatVisitGpsLabel } from '../../../utils/realEstateDepth';
@@ -72,6 +73,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -276,7 +279,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               { label: 'CNI', value: v.clientNationalId || '—' },
               { label: isAr ? 'المفاوض' : 'Négociateur', value: v.negotiatorName },
               { label: 'GPS', value: formatVisitGpsLabel(v, language) },
-              ...(v.counterOfferDzd ? [{ label: 'Contre-Offre', value: formatMoney(v.counterOfferDzd, language) }] : []),
+              ...(v.counterOfferDzd ? [{ label: 'Contre-Offre', value: formatMoney(v.counterOfferDzd, businessCurrency) }] : []),
             ],
           },
         ],
@@ -311,7 +314,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         `${isAr ? 'الزائر' : 'Visiteur'}: ${v.clientFullName} (${v.clientPhone})`,
         `${isAr ? 'المفاوض' : 'Négociateur'}: ${v.negotiatorName}`,
         `GPS: ${gps}`,
-        v.counterOfferDzd ? `Offre: ${formatMoney(v.counterOfferDzd, language)}` : '',
+        v.counterOfferDzd ? `Offre: ${formatMoney(v.counterOfferDzd, businessCurrency)}` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -356,7 +359,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
       });
       downloadCsvSafe(`etats_des_lieux_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     } else {
-      const headers = ['ID', 'Acquéreur', 'Téléphone', 'Bien Visité', 'Négociateur', 'Agence / Branche', 'Date Visite', 'Impression', 'Contre-Offre DZD'];
+      const headers = ['ID', 'Acquéreur', 'Téléphone', 'Bien Visité', 'Négociateur', 'Agence / Branche', 'Date Visite', 'Impression', `Contre-Offre (${businessCurrency})`];
       const rows = filteredVisits.map((v) => {
         const b = resolveRecordBranch(v, branchesById, currentBranch, language);
         return [
@@ -592,7 +595,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             </span>
             {v.counterOfferDzd && (
               <div className="t-small tabular-nums font-semibold text-[var(--ink)] mt-0.5">
-                {formatMoney(v.counterOfferDzd, language)}
+                {formatMoney(v.counterOfferDzd, businessCurrency)}
               </div>
             )}
           </div>
@@ -659,11 +662,15 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             {isAr ? 'طباعة محضر معاينة' : 'Imprimer Constat'}
           </AtriumButton>
         }
-        primaryAction={{
-          label: isAr ? 'وصل معاينة جديد' : 'Nouveau Bon de Visite',
-          onClick: () => setIsBonDeVisiteModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'وصل معاينة جديد' : 'Nouveau Bon de Visite',
+                onClick: () => setIsBonDeVisiteModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -864,17 +871,21 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                   openInspectionPrint(insp);
                 },
               },
-              {
-                id: 'validate',
-                label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق' : 'Valider',
-                icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
-                disabled: Boolean(insp.isLocked),
-                tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  validateInspection(insp.id);
-                },
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'validate',
+                      label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق' : 'Valider',
+                      icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                      disabled: Boolean(insp.isLocked),
+                      tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
+                      onClick: (e: React.MouseEvent) => {
+                        e.stopPropagation();
+                        validateInspection(insp.id);
+                      },
+                    },
+                  ]
+                : []),
               {
                 id: 'inspect',
                 label: isAr ? 'عرض' : 'Détails',
@@ -895,14 +906,18 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => openInspectionPrint(insp),
               },
-              {
-                id: 'validate',
-                label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق والمطابقة' : 'Valider État',
-                icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
-                disabled: Boolean(insp.isLocked),
-                tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
-                onClick: () => validateInspection(insp.id),
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'validate',
+                      label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق والمطابقة' : 'Valider État',
+                      icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                      disabled: Boolean(insp.isLocked),
+                      tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
+                      onClick: () => validateInspection(insp.id),
+                    },
+                  ]
+                : []),
               {
                 id: 'share',
                 label: isAr ? 'مشاركة المحضر' : 'Partager PV',
@@ -950,7 +965,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 branchCode: bInfo.code,
                 statusLabel: v.clientImpression || 'Interested',
                 statusVariant: v.clientImpression === 'OfferSubmitted' ? 'active' : 'info',
-                metricPrimary: v.counterOfferDzd ? formatMoney(v.counterOfferDzd, language) : v.visitTimestamp.slice(0, 10),
+                metricPrimary: v.counterOfferDzd ? formatMoney(v.counterOfferDzd, businessCurrency) : v.visitTimestamp.slice(0, 10),
                 metricSecondary: formatVisitGpsLabel(v, language),
                 detailCol1: { heading: isAr ? 'المفاوض' : 'Négociateur', primaryText: v.negotiatorName },
                 detailCol2: { heading: 'GPS', primaryText: formatVisitGpsLabel(v, language) },
@@ -986,7 +1001,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             emptyTitle={isAr ? 'لا توجد وصولات معاينة' : 'Aucun bon de visite'}
             emptyDescription={isAr ? 'سجل أول زيارة رقمية موثقة بالـ GPS' : 'Créez un premier bon de visite numérique avec GPS'}
             primaryActionLabel={isAr ? 'وصل معاينة جديد' : 'Nouveau Bon de Visite'}
-            onAddFirstItem={() => setIsBonDeVisiteModalOpen(true)}
+            onAddFirstItem={!isReadOnlyAuditor ? () => setIsBonDeVisiteModalOpen(true) : undefined}
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasAnyFilters}
           />
@@ -1049,13 +1064,17 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                     primary: true,
                     onClick: () => openInspectionPrint(insp),
                   },
-                  {
-                    id: 'validate',
-                    label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'تأكيد' : 'Valider',
-                    icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
-                    disabled: Boolean(insp.isLocked),
-                    onClick: () => validateInspection(insp.id),
-                  },
+                  ...(!isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'validate',
+                          label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'تأكيد' : 'Valider',
+                          icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                          disabled: Boolean(insp.isLocked),
+                          onClick: () => validateInspection(insp.id),
+                        },
+                      ]
+                    : []),
                   {
                     id: 'share',
                     label: isAr ? 'مشاركة' : 'Partager',
@@ -1194,7 +1213,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 {v.counterOfferDzd && (
                   <InspectorSection index={1} title={isAr ? 'العرض المالي' : 'Contre-Offre Client'}>
                     <InspectorBigStat
-                      value={formatMoney(v.counterOfferDzd, language)}
+                      value={formatMoney(v.counterOfferDzd, businessCurrency)}
                       tone="accent"
                       caption={v.clientImpression || 'Interested'}
                     />

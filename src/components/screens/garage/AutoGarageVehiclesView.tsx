@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Car,
   Plus,
@@ -18,6 +18,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
@@ -43,7 +44,8 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -79,6 +81,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
     language,
     currentBranch,
     branches,
+    activeGarageRole,
+    businessConfig,
     isSyncing,
     networkMode,
     isSyncTimeout,
@@ -87,6 +91,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      activeGarageRole: s.activeGarageRole,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode,
       isSyncTimeout: s.isSyncTimeout,
@@ -95,6 +101,23 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   );
   const { retryCloudSync, ensurePartyForEntity } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('auto_garage', activeGarageRole, businessConfig),
+    [activeGarageRole, businessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    businessConfig?.tradePresetId ||
+      (Array.isArray(businessConfig?.enabledModules) && businessConfig.enabledModules.length > 0)
+  );
+  const isTireHotelEnabled =
+    (categoryCaps.isModuleEnabled('tire_hotel_storage') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('tire_hotel_storage');
+  const canDeleteVehicle =
+    !isReadOnlyAuditor &&
+    !['mecanicien', 'caisse', 'reception', 'reception_caisse', 'magasinier', 'fleet_account_manager'].includes(
+      String(activeGarageRole || '')
+    );
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -114,6 +137,11 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
 
   const [activeMode, setActiveMode] = useState<'vehicles' | 'tires'>('vehicles');
   useGuideEnsureTab(['members'], ['vehicles', 'tires'], setActiveMode);
+  useEffect(() => {
+    if (!isTireHotelEnabled && activeMode === 'tires') {
+      setActiveMode('vehicles');
+    }
+  }, [isTireHotelEnabled, activeMode]);
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
 
@@ -278,10 +306,11 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
 
   const handleDelete = useCallback(
     (v: VehicleAsset) => {
+      if (!canDeleteVehicle) return;
       deleteVehicle(v.id);
       if (inspectedVehicle?.id === v.id) setInspectedVehicle(null);
     },
-    [deleteVehicle, inspectedVehicle]
+    [canDeleteVehicle, deleteVehicle, inspectedVehicle]
   );
 
   const handleTogglePin = useCallback((v: VehicleAsset) => {
@@ -386,39 +415,45 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   );
 
   const getFanActions = useCallback(
-    (v: VehicleAsset): KineticRowFanAction[] => [
-      {
-        id: 'order',
-        label: 'OR +',
-        icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenNewOrder(v),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Éditer',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEdit(v),
-      },
-    ],
-    [handleOpenNewOrder, handleOpenEdit, isAr]
+    (v: VehicleAsset): KineticRowFanAction[] =>
+      isReadOnlyAuditor
+        ? []
+        : [
+            {
+              id: 'order',
+              label: 'OR +',
+              icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenNewOrder(v),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Éditer',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEdit(v),
+            },
+          ],
+    [handleOpenNewOrder, handleOpenEdit, isAr, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
-    (v: VehicleAsset): KineticDetailAction[] => [
-      {
-        id: 'order',
-        label: isAr ? 'فتح أمر إصلاح' : 'Nouvel OR',
-        icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenNewOrder(v),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEdit(v),
-      },
-    ],
-    [handleOpenNewOrder, handleOpenEdit, isAr]
+    (v: VehicleAsset): KineticDetailAction[] =>
+      isReadOnlyAuditor
+        ? []
+        : [
+            {
+              id: 'order',
+              label: isAr ? 'فتح أمر إصلاح' : 'Nouvel OR',
+              icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenNewOrder(v),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEdit(v),
+            },
+          ],
+    [handleOpenNewOrder, handleOpenEdit, isAr, isReadOnlyAuditor]
   );
 
   const columns: ColumnDefinition<VehicleAsset>[] = useMemo(
@@ -730,7 +765,9 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         icon={<Car size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المركبات' : isEn ? 'Vehicles' : 'Véhicules'}
         primaryAction={
-          activeMode === 'tires'
+          isReadOnlyAuditor
+            ? undefined
+            : activeMode === 'tires' && isTireHotelEnabled
             ? {
                 label: L('Store Tire Set', 'Dépôt Pneus', 'إيداع إطارات'),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
@@ -763,11 +800,15 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
             label: L('Vehicles', 'Parc', 'المركبات'),
             count: vehicles.length,
           },
-          {
-            value: 'tires',
-            label: L('Tire Hotel', 'Hôtel Pneus', 'فندق الإطارات'),
-            count: tireStorage.length,
-          },
+          ...(isTireHotelEnabled
+            ? [
+                {
+                  value: 'tires',
+                  label: L('Tire Hotel', 'Hôtel Pneus', 'فندق الإطارات'),
+                  count: tireStorage.length,
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -784,7 +825,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           />
         }
       >
-      {displayMode === 'tires' ? (
+      {displayMode === 'tires' && isTireHotelEnabled ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -805,8 +846,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     'سجل أطقم الإطارات الموسمية لمتابعة التآكل ومواعيد الاستبدال.'
                   )}
                   totalCount={0}
-                  primaryActionLabel={L('Store Tire Set', 'Déposer Pneus', 'إيداع إطارات')}
-                  onPrimaryAction={() => setIsTireModalOpen(true)}
+                  primaryActionLabel={!isReadOnlyAuditor ? L('Store Tire Set', 'Déposer Pneus', 'إيداع إطارات') : undefined}
+                  onPrimaryAction={!isReadOnlyAuditor ? () => setIsTireModalOpen(true) : undefined}
                   siteName={currentBranch?.name}
                   locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
                 />
@@ -856,20 +897,22 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                           {alert.warnings.join(' · ')}
                         </div>
                       )}
-                      <div className="pt-1 flex justify-end">
-                        <AtriumButton
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            const nextStatus = entry.status === 'stored' ? 'mounted' : 'stored';
-                            upsertTireStorageEntry({ ...entry, status: nextStatus });
-                          }}
-                        >
-                          {entry.status === 'stored'
-                            ? L('Mark Mounted', 'Sortir / Monter', 'تركيب على المركبة')
-                            : L('Return to Rack', 'Remettre en Rack', 'إرجاع للمستودع')}
-                        </AtriumButton>
-                      </div>
+                      {!isReadOnlyAuditor && (
+                        <div className="pt-1 flex justify-end">
+                          <AtriumButton
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              const nextStatus = entry.status === 'stored' ? 'mounted' : 'stored';
+                              upsertTireStorageEntry({ ...entry, status: nextStatus });
+                            }}
+                          >
+                            {entry.status === 'stored'
+                              ? L('Mark Mounted', 'Sortir / Monter', 'تركيب على المركبة')
+                              : L('Return to Rack', 'Remettre en Rack', 'إرجاع للمستودع')}
+                          </AtriumButton>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -964,31 +1007,35 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          onBulkDelete={(ids) => {
-            const count = ids.size;
-            runUndoBatch(
-              {
-                operationType: 'bulk',
-                vertical: 'auto_garage',
-                affectedCount: count,
-                summary: pickLocalizedText(language, {
-                  fr: `${count} véhicules supprimés`,
-                  en: `${count} vehicles deleted`,
-                  ar: `تم حذف ${count} مركبات`,
-                }),
-                toastTitle: pickLocalizedText(language, {
-                  fr: 'Parc Véhicules',
-                  en: 'Vehicle Fleet',
-                  ar: 'حظيرة المركبات',
-                }),
-              },
-              () => {
-                ids.forEach((id) => deleteVehicle(id));
-              }
-            );
-            setSelectedIds(new Set());
-            if (inspectedVehicle && ids.has(inspectedVehicle.id)) setInspectedVehicle(null);
-          }}
+          onBulkDelete={
+            canDeleteVehicle
+              ? (ids) => {
+                  const count = ids.size;
+                  runUndoBatch(
+                    {
+                      operationType: 'bulk',
+                      vertical: 'auto_garage',
+                      affectedCount: count,
+                      summary: pickLocalizedText(language, {
+                        fr: `${count} véhicules supprimés`,
+                        en: `${count} vehicles deleted`,
+                        ar: `تم حذف ${count} مركبات`,
+                      }),
+                      toastTitle: pickLocalizedText(language, {
+                        fr: 'Parc Véhicules',
+                        en: 'Vehicle Fleet',
+                        ar: 'حظيرة المركبات',
+                      }),
+                    },
+                    () => {
+                      ids.forEach((id) => deleteVehicle(id));
+                    }
+                  );
+                  setSelectedIds(new Set());
+                  if (inspectedVehicle && ids.has(inspectedVehicle.id)) setInspectedVehicle(null);
+                }
+              : undefined
+          }
           isPinned={(v) => pinnedIds.has(v.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeVehicle?.id || null}
@@ -1003,18 +1050,22 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          onEdit={handleOpenEdit}
-          onDelete={handleDelete}
-          customActions={(v) => [
-            {
-              id: 'order',
-              label: isAr ? 'فتح أمر إصلاح' : 'Nouvel OR',
-              tooltip: isAr ? 'فتح أمر إصلاح' : 'Créer Ordre de Réparation',
-              icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
-              variant: 'primary',
-              onClick: () => handleOpenNewOrder(v),
-            },
-          ]}
+          onEdit={!isReadOnlyAuditor ? handleOpenEdit : undefined}
+          onDelete={canDeleteVehicle ? handleDelete : undefined}
+          customActions={(v) =>
+            isReadOnlyAuditor
+              ? []
+              : [
+                  {
+                    id: 'order',
+                    label: isAr ? 'فتح أمر إصلاح' : 'Nouvel OR',
+                    tooltip: isAr ? 'فتح أمر إصلاح' : 'Créer Ordre de Réparation',
+                    icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
+                    variant: 'primary',
+                    onClick: () => handleOpenNewOrder(v),
+                  },
+                ]
+          }
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1071,8 +1122,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => setInspectedVehicle(item)}
         onClose={() => setInspectedVehicle(null)}
-        onDelete={handleDelete}
-        holdToDelete
+        onDelete={canDeleteVehicle ? handleDelete : undefined}
+        holdToDelete={canDeleteVehicle}
         renderBody={(v, tab) => {
           const estKm = calculateEstimatedMileage(v.mileageKm, v.lastServiceDate, v.dailyAvgKm || 50);
           const intervalKm = v.serviceIntervalKm || 10000;
@@ -1153,14 +1204,16 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                       isLast
                     />
                   </InspectorCard>
-                  <div className="mt-3">
-                    <InspectorWideButton
-                      tone="accent"
-                      label={isAr ? 'جدولة صيانة وقائية' : 'Planifier Révision Atelier'}
-                      icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
-                      onClick={() => handleOpenNewOrder(v)}
-                    />
-                  </div>
+                  {!isReadOnlyAuditor && (
+                    <div className="mt-3">
+                      <InspectorWideButton
+                        tone="accent"
+                        label={isAr ? 'جدولة صيانة وقائية' : 'Planifier Révision Atelier'}
+                        icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
+                        onClick={() => handleOpenNewOrder(v)}
+                      />
+                    </div>
+                  )}
                 </InspectorSection>
               </>
             );
@@ -1172,32 +1225,36 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'order',
-                      label: isAr ? 'أمر تصليح' : 'Nouvel OR',
-                      icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleOpenNewOrder(v),
-                    },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleOpenEdit(v),
-                    },
-                    {
-                      id: 'transfer',
-                      label: L('Transfer Owner', 'Céder / Transférer', 'نقل الملكية'),
-                      icon: <ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        setNewOwnerName('');
-                        setNewOwnerPhone('');
-                        setNewOwnerEmail('');
-                        setTransferReason('');
-                        setTransferOdometer(String(v.mileageKm));
-                        setTransferTarget(v);
-                      },
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'order',
+                            label: isAr ? 'أمر تصليح' : 'Nouvel OR',
+                            icon: <Wrench size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleOpenNewOrder(v),
+                          },
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenEdit(v),
+                          },
+                          {
+                            id: 'transfer',
+                            label: L('Transfer Owner', 'Céder / Transférer', 'نقل الملكية'),
+                            icon: <ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              setNewOwnerName('');
+                              setNewOwnerPhone('');
+                              setNewOwnerEmail('');
+                              setTransferReason('');
+                              setTransferOdometer(String(v.mileageKm));
+                              setTransferTarget(v);
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(v.id) ? 'Désépingler' : 'Épingler',
@@ -1237,7 +1294,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     isLast
                   />
                 </InspectorCard>
-                {!v.crmPartyId && (
+                {!v.crmPartyId && !isReadOnlyAuditor && (
                   <div className="mt-2.5">
                     <InspectorWideButton
                       label={L('Link Client to CRM Master', 'Lier au Référentiel CRM', 'ربط بملف الزبائن الموحد')}

@@ -219,6 +219,7 @@ const FINANCE_TAB_ROLES_BY_CATEGORY: Record<string, Set<string>> = {
     'caisse',
     'branch_manager',
     'fleet_account_manager',
+    'auditeur_atelier',
   ]),
   real_estate: new Set([
     'gestionnaire_locatif',

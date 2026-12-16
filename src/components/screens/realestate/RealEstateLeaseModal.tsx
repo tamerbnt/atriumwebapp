@@ -15,6 +15,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell } from '../../ui/kinetic';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface RealEstateLeaseModalProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export const RealEstateLeaseModal: React.FC<RealEstateLeaseModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const [propertyId, setPropertyId] = useState(properties[0]?.id || '');
   const [tenantName, setTenantName] = useState('');
   const [tenantPhone, setTenantPhone] = useState('');
@@ -162,7 +164,7 @@ export const RealEstateLeaseModal: React.FC<RealEstateLeaseModalProps> = ({
               <LabelInput label={language === 'ar' ? 'تاريخ نهاية العقد' : "Date d'échéance"} type="date" value={endDate} onChange={setEndDate} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <LabelInput label={language === 'ar' ? 'الكراء الشهري (د.ج)' : 'Loyer / mois (DA)'} type="number" placeholder="180000" value={monthlyRent} onChange={setMonthlyRent} required />
+              <LabelInput label={language === 'ar' ? `الكراء الشهري (${businessCurrency})` : `Loyer / mois (${businessCurrency})`} type="number" placeholder="180000" value={monthlyRent} onChange={setMonthlyRent} required />
               <LabelInput label={language === 'ar' ? 'مبلغ الضمان (Caution)' : 'Dépôt de garantie'} type="number" placeholder="360000" value={deposit} onChange={setDeposit} />
               <LabelSelect
                 label={language === 'ar' ? 'دورية الدفع' : 'Périodicité'}

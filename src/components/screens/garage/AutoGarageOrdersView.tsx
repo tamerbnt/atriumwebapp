@@ -24,7 +24,7 @@ import {
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData, RepairOrder } from './garageData';
 import { AutoGarageBillingView } from './AutoGarageBillingView';
 import { Button, notifyModalValidationError } from '@/atrium/core';
@@ -126,6 +126,10 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
   );
   const { retryCloudSync } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canDeleteOrder =
+    !isReadOnlyAuditor &&
+    !['mecanicien', 'caisse', 'reception', 'reception_caisse', 'magasinier'].includes(String(activeGarageRole || ''));
   const canAccessFinance = useCanAccessScreen('finance');
   const canViewBillingTab =
     canAccessFinance && activeGarageRole !== 'mecanicien' && activeGarageRole !== 'magasinier';
@@ -451,10 +455,11 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
 
   const handleDeleteOrder = useCallback(
     (order: RepairOrder) => {
+      if (!canDeleteOrder) return;
       deleteOrder(order.id);
       if (inspectedOrder?.id === order.id) setInspectedOrder(null);
     },
-    [deleteOrder, inspectedOrder]
+    [canDeleteOrder, deleteOrder, inspectedOrder]
   );
 
   const handleNextStatus = useCallback(
@@ -542,7 +547,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
   const handleExportCsv = useCallback(() => {
     const headers = isMechanicRole
       ? ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status', 'Auto-ID Token', 'Verification Link']
-      : ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status', 'TotalDZD', 'Auto-ID Token', 'Verification Link'];
+      : ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status', `Total (${businessCurrency})`, 'Auto-ID Token', 'Verification Link'];
     const rows = sortedOrders.map((o) => {
       const branchInfo = resolveRecordBranch(o, branchesById, currentBranch, language);
       const token = getRoToken(o);
@@ -614,51 +619,62 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
   );
 
   const getFanActions = useCallback(
-    (o: RepairOrder): KineticRowFanAction[] => [
-      {
-        id: 'next',
-        label: isAr ? 'تقديم' : 'Avancer',
-        icon: <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleNextStatus(o),
-      },
-      {
-        id: 'req',
-        label: isAr ? 'قطع' : 'Pièces',
-        icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setInspectedOrder(o);
-          setIsRequisitionModalOpen(true);
-        },
-      },
-    ],
-    [handleNextStatus, isAr]
+    (o: RepairOrder): KineticRowFanAction[] =>
+      isReadOnlyAuditor
+        ? []
+        : [
+            {
+              id: 'next',
+              label: isAr ? 'تقديم' : 'Avancer',
+              icon: <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleNextStatus(o),
+            },
+            {
+              id: 'req',
+              label: isAr ? 'قطع' : 'Pièces',
+              icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setInspectedOrder(o);
+                setIsRequisitionModalOpen(true);
+              },
+            },
+          ],
+    [handleNextStatus, isAr, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
     (o: RepairOrder): KineticDetailAction[] => [
-      {
-        id: 'next',
-        label: isAr ? 'تقديم المرحلة' : 'Avancer étape',
-        icon: <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleNextStatus(o),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'next',
+              label: isAr ? 'تقديم المرحلة' : 'Avancer étape',
+              icon: <ChevronRight size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleNextStatus(o),
+            },
+          ]
+        : []),
       {
         id: 'print',
         label: isAr ? 'طباعة OR' : isEn ? 'Job Card' : 'Fiche Atelier',
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => openPrintJobCard(o),
       },
-      {
-        id: 'req',
-        label: isAr ? 'صرف قطع' : 'Sortir Pièce',
-        icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setInspectedOrder(o);
-          setIsRequisitionModalOpen(true);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'req',
+              label: isAr ? 'صرف قطع' : 'Sortir Pièce',
+              icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setInspectedOrder(o);
+                setIsRequisitionModalOpen(true);
+              },
+            },
+          ]
+        : []),
     ],
-    [handleNextStatus, openPrintJobCard, isAr, isEn]
+    [handleNextStatus, openPrintJobCard, isAr, isEn, isReadOnlyAuditor]
   );
 
   const columns: ColumnDefinition<RepairOrder>[] = useMemo(
@@ -895,7 +911,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
           ) : undefined
         }
         primaryAction={
-          displayMode !== 'billing'
+          displayMode !== 'billing' && !isReadOnlyAuditor
             ? {
                 label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
@@ -994,7 +1010,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                 badgeCount: occupiedBaysCount,
                 badgeSuffix: ` / ${bays.length} ponts`,
                 valueCount: totalBilled,
-                valueSuffix: ' DA',
+                valueSuffix: ` ${businessCurrency}`,
                 caption: isAr ? 'إجمالي أوامر التصليح الجارية' : 'Cumul estimatif & facturé atelier',
               }
         }
@@ -1175,17 +1191,19 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                               )}
                             </div>
                           </button>
-                          <button
-                            type="button"
-                            data-no-liquid="true"
-                            data-sq="ctl-sm"
-                            data-sq-border="none"
-                            onClick={() => handleNextStatus(order)}
-                            className="w-full py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] t-small font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                          >
-                            <span>{isAr ? 'تقديم المرحلة' : 'Avancer étape'}</span>
-                            <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-                          </button>
+                          {!isReadOnlyAuditor && (
+                            <button
+                              type="button"
+                              data-no-liquid="true"
+                              data-sq="ctl-sm"
+                              data-sq-border="none"
+                              onClick={() => handleNextStatus(order)}
+                              className="w-full py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] t-small font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <span>{isAr ? 'تقديم المرحلة' : 'Avancer étape'}</span>
+                              <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                         </div>
                       ))
@@ -1220,62 +1238,70 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
             }}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
-            bulkSecondaryAction={{
-              label: isAr ? 'تقديم المرحلة للمحدد' : 'Avancer étape atelier',
-              icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (ids) => {
-                const count = ids.size;
-                runUndoBatch(
-                  {
-                    operationType: 'bulk',
-                    vertical: 'auto_garage',
-                    affectedCount: count,
-                    summary: pickLocalizedText(language, {
-                      fr: `${count} ordres avancés à l'étape suivante`,
-                      en: `${count} repair orders advanced`,
-                      ar: `تمت ترقية مرحلة ${count} أوامر إصلاح`,
-                    }),
-                    toastTitle: pickLocalizedText(language, {
-                      fr: 'Ordres de Réparation',
-                      en: 'Repair Orders',
-                      ar: 'أوامر التصليح',
-                    }),
-                  },
-                  () => {
-                    ids.forEach((id) => {
-                      const ord = orders.find((o) => o.id === id);
-                      if (ord) handleNextStatus(ord);
-                    });
+            bulkSecondaryAction={
+              !isReadOnlyAuditor
+                ? {
+                    label: isAr ? 'تقديم المرحلة للمحدد' : 'Avancer étape atelier',
+                    icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (ids) => {
+                      const count = ids.size;
+                      runUndoBatch(
+                        {
+                          operationType: 'bulk',
+                          vertical: 'auto_garage',
+                          affectedCount: count,
+                          summary: pickLocalizedText(language, {
+                            fr: `${count} ordres avancés à l'étape suivante`,
+                            en: `${count} repair orders advanced`,
+                            ar: `تمت ترقية مرحلة ${count} أوامر إصلاح`,
+                          }),
+                          toastTitle: pickLocalizedText(language, {
+                            fr: 'Ordres de Réparation',
+                            en: 'Repair Orders',
+                            ar: 'أوامر التصليح',
+                          }),
+                        },
+                        () => {
+                          ids.forEach((id) => {
+                            const ord = orders.find((o) => o.id === id);
+                            if (ord) handleNextStatus(ord);
+                          });
+                        }
+                      );
+                      setSelectedIds(new Set());
+                    },
                   }
-                );
-                setSelectedIds(new Set());
-              },
-            }}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'auto_garage',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} ordres de réparation supprimés`,
-                    en: `${count} repair orders deleted`,
-                    ar: `تم حذف ${count} أوامر تصليح`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Ordres de Réparation',
-                    en: 'Repair Orders',
-                    ar: 'أوامر التصليح',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteOrder(id));
-                }
-              );
-              setSelectedIds(new Set());
-              if (inspectedOrder && ids.has(inspectedOrder.id)) setInspectedOrder(null);
-            }}
+                : undefined
+            }
+            onBulkDelete={
+              canDeleteOrder
+                ? (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'auto_garage',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} ordres de réparation supprimés`,
+                          en: `${count} repair orders deleted`,
+                          ar: `تم حذف ${count} أوامر تصليح`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Ordres de Réparation',
+                          en: 'Repair Orders',
+                          ar: 'أوامر التصليح',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteOrder(id));
+                      }
+                    );
+                    setSelectedIds(new Set());
+                    if (inspectedOrder && ids.has(inspectedOrder.id)) setInspectedOrder(null);
+                  }
+                : undefined
+            }
             isPinned={(o) => pinnedIds.has(o.id)}
             onTogglePin={handleTogglePin}
             openItemId={activeOrder?.id || null}
@@ -1290,29 +1316,37 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
             getRowMeta={getRowMeta}
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
-            onDelete={handleDeleteOrder}
+            onDelete={canDeleteOrder ? handleDeleteOrder : undefined}
             customActions={(order) => [
-              {
-                id: 'next',
-                label: isAr ? 'تقديم المرحلة' : 'Avancer étape',
-                icon: <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleNextStatus(order),
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'next',
+                      label: isAr ? 'تقديم المرحلة' : 'Avancer étape',
+                      icon: <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleNextStatus(order),
+                    },
+                  ]
+                : []),
               {
                 id: 'print',
                 label: isAr ? 'بطاقة OR' : isEn ? 'Job Card' : 'Fiche OR',
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => openPrintJobCard(order),
               },
-              {
-                id: 'req',
-                label: isAr ? 'صرف قطع' : 'Pièces',
-                icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => {
-                  setInspectedOrder(order);
-                  setIsRequisitionModalOpen(true);
-                },
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'req',
+                      label: isAr ? 'صرف قطع' : 'Pièces',
+                      icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setInspectedOrder(order);
+                        setIsRequisitionModalOpen(true);
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
           </TabTransitionPanel>
@@ -1368,8 +1402,8 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         onTabChange={setActiveTab}
         onSelectItem={(item) => setInspectedOrder(item)}
         onClose={() => setInspectedOrder(null)}
-        onDelete={handleDeleteOrder}
-        holdToDelete
+        onDelete={canDeleteOrder ? handleDeleteOrder : undefined}
+        holdToDelete={canDeleteOrder}
         renderBody={(order, tab) => {
           if (tab === 'devis' || tab === 'labor' || tab === 'specialties') {
             return (
@@ -1385,14 +1419,16 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
           if (tab === 'parts') {
             return (
               <>
-                <InspectorSection index={0}>
-                  <InspectorWideButton
-                    tone="accent"
-                    label={isAr ? 'صرف قطعة من المخزن' : 'Sortir une pièce magasin'}
-                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={() => setIsRequisitionModalOpen(true)}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={0}>
+                    <InspectorWideButton
+                      tone="accent"
+                      label={isAr ? 'صرف قطعة من المخزن' : 'Sortir une pièce magasin'}
+                      icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                      onClick={() => setIsRequisitionModalOpen(true)}
+                    />
+                  </InspectorSection>
+                )}
                 <InspectorSection index={1} title={isAr ? 'قطع الغيار المصروفة' : 'Pièces Utilisées'}>
                   {order.partsUsed.length === 0 ? (
                     <KineticEmptyStateMotion motionKey={`garage-parts-empty-${order.id}`}>
@@ -1408,11 +1444,15 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                             ? 'Issue spare parts from inventory for this repair order.'
                             : 'Sortez les pièces nécessaires depuis le magasin.'
                         }
-                        secondaryAction={{
-                          label: isAr ? 'صرف قطعة' : isEn ? 'Issue part' : 'Sortir une pièce',
-                          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => setIsRequisitionModalOpen(true),
-                        }}
+                        secondaryAction={
+                          !isReadOnlyAuditor
+                            ? {
+                                label: isAr ? 'صرف قطعة' : isEn ? 'Issue part' : 'Sortir une pièce',
+                                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => setIsRequisitionModalOpen(true),
+                              }
+                            : undefined
+                        }
                       />
                     </KineticEmptyStateMotion>
                   ) : (
@@ -1462,7 +1502,9 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                         </span>
                         <LiveSwitch
                           checked={item.done}
+                          disabled={isReadOnlyAuditor}
                           onCheckedChange={(checked) => {
+                            if (isReadOnlyAuditor) return;
                             const updated = checklist.map((c) => (c.id === item.id ? { ...c, done: checked } : c));
                             updateOrder({ ...order, technicianChecklist: updated });
                           }}
@@ -1497,7 +1539,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    ...(order.status !== 'Delivered'
+                    ...(!isReadOnlyAuditor && order.status !== 'Delivered'
                       ? [
                           {
                             id: 'next',
@@ -1508,12 +1550,16 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                           },
                         ]
                       : []),
-                    {
-                      id: 'part',
-                      label: isAr ? 'صرف قطعة' : 'Pièce +',
-                      icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => setIsRequisitionModalOpen(true),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'part',
+                            label: isAr ? 'صرف قطعة' : 'Pièce +',
+                            icon: <Package size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => setIsRequisitionModalOpen(true),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'print_ro',
                       label: isAr ? 'طباعة' : isEn ? 'Job Card' : 'Fiche OR',
@@ -1770,7 +1816,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                 { value: '', label: isAr ? '-- اختر قطعة متوفرة --' : '-- Choisir une pièce disponible --' },
                 ...parts.map((p) => ({
                   value: p.id,
-                  label: `${p.name} (${p.sku}) · Stock: ${p.stockQuantity} ${p.unit || 'pcs'} · ${p.sellingPriceDzd.toLocaleString()} DA`,
+                  label: `${p.name} (${p.sku}) · Stock: ${p.stockQuantity} ${p.unit || 'pcs'} · ${p.sellingPriceDzd.toLocaleString()} ${businessCurrency}`,
                 })),
               ]}
               width="100%"

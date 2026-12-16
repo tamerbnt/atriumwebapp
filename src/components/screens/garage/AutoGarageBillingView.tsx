@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   CreditCard,
   Printer,
@@ -60,7 +60,8 @@ import {
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
 import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -101,6 +102,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     currentBranch,
     currentBusiness,
     currentBusinessConfig,
+    activeGarageRole,
     branches,
     isSyncing,
     networkMode,
@@ -112,6 +114,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      activeGarageRole: s.activeGarageRole,
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode,
@@ -130,6 +133,12 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('auto_garage', activeGarageRole, currentBusinessConfig),
+    [activeGarageRole, currentBusinessConfig]
+  );
+  const isFleetBillingEnabled = categoryCaps.isModuleEnabled('fleet_billing');
   const garagePrintTemplate = useResolvedPrintTemplate('facture', 'invoice');
   const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
   const applyTimbre = currentBusinessConfig.applyTimbreFiscal !== false;
@@ -153,6 +162,11 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
 
   const [activeScreenTab, setActiveScreenTab] = useState<'orders' | 'fleets' | 'invoices'>('orders');
   useGuideEnsureTab(['finance'], ['orders', 'fleets', 'invoices'], setActiveScreenTab);
+  useEffect(() => {
+    if (!isFleetBillingEnabled && activeScreenTab === 'fleets') {
+      setActiveScreenTab('orders');
+    }
+  }, [isFleetBillingEnabled, activeScreenTab]);
   const screenTabTransition = useTabTransition(activeScreenTab, { kind: 'bead' });
   const displayScreenTab = screenTabTransition.settledTab;
   const [billingFilter, setBillingFilter] = useState<string>('all');
@@ -412,12 +426,13 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   );
 
   const openSettlementModal = useCallback((order: RepairOrder) => {
+    if (isReadOnlyAuditor) return;
     setOrderToSettle(order);
     setBillingType(order.billingType === 'bon_caisse' ? 'bon_caisse' : 'facture_dgi');
     setPartsDiscountPercent('0');
     setSettlePromoCode('');
     setIsPaymentModalOpen(true);
-  }, []);
+  }, [isReadOnlyAuditor]);
 
   const handleExecutePayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -780,12 +795,16 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
 
   const getOrderFanActions = useCallback(
     (o: RepairOrder): KineticRowFanAction[] => [
-      {
-        id: 'settle',
-        label: o.isPaid || o.status === 'Delivered' ? 'Facturer' : 'Encaisser',
-        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openSettlementModal(o),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'settle',
+              label: o.isPaid || o.status === 'Delivered' ? 'Facturer' : 'Encaisser',
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openSettlementModal(o),
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedOrderIds.has(o.id) ? (isAr ? 'إلغاء' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -793,17 +812,21 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         onClick: () => toggleOrderPin(o.id),
       },
     ],
-    [openSettlementModal, pinnedOrderIds, toggleOrderPin, isAr]
+    [openSettlementModal, pinnedOrderIds, toggleOrderPin, isAr, isReadOnlyAuditor]
   );
 
   const getOrderDetailActions = useCallback(
     (o: RepairOrder): KineticDetailAction[] => [
-      {
-        id: 'settle',
-        label: o.isPaid || o.status === 'Delivered' ? 'Rééditer Facture DGI' : 'Encaisser & Facturer',
-        icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openSettlementModal(o),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'settle',
+              label: o.isPaid || o.status === 'Delivered' ? 'Rééditer Facture DGI' : 'Encaisser & Facturer',
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openSettlementModal(o),
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedOrderIds.has(o.id) ? (isAr ? 'إلغاء التثبيت' : 'Désépingler') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -811,7 +834,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         onClick: () => toggleOrderPin(o.id),
       },
     ],
-    [openSettlementModal, pinnedOrderIds, toggleOrderPin, isAr]
+    [openSettlementModal, pinnedOrderIds, toggleOrderPin, isAr, isReadOnlyAuditor]
   );
 
   const getInvoiceRowMeta = useCallback(
@@ -1167,12 +1190,16 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         <ScreenHeaderBar
           icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الفوترة' : isEn ? 'Billing' : 'Caisse'}
-          primaryAction={{
-            label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
-            icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: () => setIsTillModalOpen(true),
-            dataAction: 'garage-invoice',
-          }}
+          primaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
+                  icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => setIsTillModalOpen(true),
+                  dataAction: 'garage-invoice',
+                }
+              : undefined
+          }
         />
       )}
 
@@ -1184,11 +1211,13 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           aria-label={isAr ? 'أقسام الفوترة' : isEn ? 'Billing Sections' : 'Sections Caisse'}
           options={[
             { value: 'orders', label: isAr ? 'تسوية' : isEn ? 'Orders' : 'Ordres' },
-            { value: 'fleets', label: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'Flottes' },
+            ...(isFleetBillingEnabled
+              ? [{ value: 'fleets', label: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'Flottes' }]
+              : []),
             { value: 'invoices', label: isAr ? 'فواتير' : isEn ? 'Invoices' : 'Factures', count: invoices.length },
           ]}
         />
-        {embedded && (
+        {embedded && !isReadOnlyAuditor && (
           <AtriumButton
             type="button"
             variant="primary"
@@ -1326,22 +1355,26 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             getDetailActions={getOrderDetailActions}
             isPinned={(o) => pinnedOrderIds.has(o.id)}
             onTogglePin={(o) => toggleOrderPin(o.id)}
-            customActions={(order) => [
-              {
-                id: 'settle',
-                label: order.isPaid || order.status === 'Delivered' ? 'Facturer' : 'Encaisser',
-                icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
-                variant: 'primary',
-                onClick: () => openSettlementModal(order),
-              },
-            ]}
+            customActions={(order) =>
+              isReadOnlyAuditor
+                ? []
+                : [
+                    {
+                      id: 'settle',
+                      label: order.isPaid || order.status === 'Delivered' ? 'Facturer' : 'Encaisser',
+                      icon: <CreditCard size={16} strokeWidth={2} aria-hidden="true" />,
+                      variant: 'primary',
+                      onClick: () => openSettlementModal(order),
+                    },
+                  ]
+            }
           />
           </TabTransitionPanel>
         </ScreenPod>
         </div>
       )}
 
-      {displayScreenTab === 'fleets' && (
+      {displayScreenTab === 'fleets' && isFleetBillingEnabled && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
@@ -1659,7 +1692,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                 <InspectorSection index={0} title={isAr ? 'إجراءات التحصيل' : 'Actions de Caisse'}>
                   <InspectorQuickActions
                     actions={[
-                      ...(!settled
+                      ...(!settled && !isReadOnlyAuditor
                         ? [
                             {
                               id: 'settle',
@@ -1684,7 +1717,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                             },
                           ]
                         : []),
-                      ...(settled
+                      ...(settled && !isReadOnlyAuditor
                         ? [
                             {
                               id: 'reopen',
@@ -1724,7 +1757,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                     />
                   </InspectorCard>
                   <div className="mt-3 space-y-2">
-                    {!settled ? (
+                    {!settled && !isReadOnlyAuditor ? (
                       <InspectorWideButton
                         tone="accent"
                         label={isAr ? 'تحصيل وإصدار الفاتورة DGI' : 'Encaisser & Facturer (DGI)'}
@@ -1741,7 +1774,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                         }}
                       />
                     ) : null}
-                    {settled && (
+                    {settled && !isReadOnlyAuditor && (
                       <InspectorWideButton
                         label={isAr ? 'إعادة فتح الأمر عبر إشعار دائن' : 'Réouvrir OR via Avoir'}
                         icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1796,7 +1829,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
               </InspectorSection>
               <InspectorSection index={3}>
                 <div className="space-y-2">
-                  {!settled ? (
+                  {!settled && !isReadOnlyAuditor ? (
                     <InspectorWideButton
                       tone="accent"
                       label={isAr ? 'تحصيل وإصدار الفاتورة DGI' : 'Encaisser & Facturer (DGI)'}
@@ -1813,7 +1846,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                       }}
                     />
                   ) : null}
-                  {settled && (
+                  {settled && !isReadOnlyAuditor && (
                     <InspectorWideButton
                       label={isAr ? 'إعادة فتح الأمر عبر إشعار دائن' : 'Réouvrir OR via Avoir'}
                       icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1975,7 +2008,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                         {isAr ? 'فارق أسعار عن عرض السعر المعتمد' : 'Écart de tarif détecté vs devis approuvé'}
                       </p>
                       <p className="opacity-85 tabular-nums">
-                        {modalDrift.items.map((d) => `${d.sku}: ${d.quotedUnitPriceDzd} → ${d.currentUnitPriceDzd} DA`).join(' · ')}
+                        {modalDrift.items.map((d) => `${d.sku}: ${d.quotedUnitPriceDzd} → ${d.currentUnitPriceDzd} ${businessCurrency}`).join(' · ')}
                       </p>
                     </div>
                   </div>
@@ -2352,7 +2385,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
               type="button"
               tone="accent"
               size={40}
+              disabled={isReadOnlyAuditor}
               onClick={() => {
+                if (isReadOnlyAuditor) return;
                 const closure = closeCashRegisterZ();
                 setIsTillModalOpen(false);
                 setBillingPrintState({

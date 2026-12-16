@@ -16,11 +16,13 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { evaluatePortalReadiness } from '../../../utils/realEstateDepth';
 import { RealEstateProperty } from '../../../types';
 import { useRealEstateData } from './realEstateData';
@@ -76,18 +78,35 @@ import {
 } from '../../ui/kinetic';
 
 export const RealEstatePropertiesView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, branches, isSyncing, networkMode, activeRealEstateRole, businessConfig } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeRealEstateRole: s.activeRealEstateRole,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('real_estate', activeRealEstateRole, businessConfig),
+    [activeRealEstateRole, businessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    businessConfig?.tradePresetId ||
+      (Array.isArray(businessConfig?.enabledModules) && businessConfig.enabledModules.length > 0)
+  );
+  const isSyndicEnabled =
+    (categoryCaps.isModuleEnabled('syndic_copro_calls') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('syndic_copro_calls');
+  const isVefaEnabled =
+    (categoryCaps.isModuleEnabled('developer_programs_vefa') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('developer_programs_vefa');
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -313,25 +332,29 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   }, [filteredProperties, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language]);
 
   const handleOpenAdd = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     setPropertyToEdit(null);
     setIsPropertyModalOpen(true);
-  }, []);
+  }, [isReadOnlyAuditor]);
 
   const handleOpenEdit = useCallback((p: RealEstateProperty) => {
+    if (isReadOnlyAuditor) return;
     setPropertyToEdit(p);
     setIsPropertyModalOpen(true);
-  }, []);
+  }, [isReadOnlyAuditor]);
 
   const handleDelete = useCallback(
     (p: RealEstateProperty) => {
+      if (isReadOnlyAuditor) return;
       deleteProperty(p.id);
       if (selectedProperty?.id === p.id) setSelectedProperty(null);
     },
-    [deleteProperty, selectedProperty?.id]
+    [deleteProperty, isReadOnlyAuditor, selectedProperty?.id]
   );
 
   const handleBulkDelete = useCallback(
     (ids: Set<string>) => {
+      if (isReadOnlyAuditor) return;
       runUndoBatch(
         {
           vertical: 'real_estate',
@@ -351,7 +374,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
       if (selectedProperty && ids.has(selectedProperty.id)) setSelectedProperty(null);
       setSelectedIds(new Set());
     },
-    [deleteProperty, selectedProperty, currentBranch?.id, isAr, isEn]
+    [deleteProperty, isReadOnlyAuditor, selectedProperty, currentBranch?.id, isAr, isEn]
   );
 
   const handleTogglePin = useCallback((item: RealEstateProperty) => {
@@ -391,7 +414,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
       'Pièces',
       'Adresse',
       'Wilaya',
-      'Prix/Loyer (DZD)',
+      `Prix/Loyer (${businessCurrency})`,
       'Statut',
       'Bailleur',
       'Téléphone',
@@ -668,12 +691,16 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             {isAr ? 'مسح عقار / بطاقة' : isEn ? 'Scan Lot / QR' : 'Scanner Bien'}
           </AtriumButton>
         }
-        primaryAction={{
-          label: isAr ? 'إضافة عقار' : isEn ? 'New Property' : 'Nouveau Bien',
-          onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 're-property',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'إضافة عقار' : isEn ? 'New Property' : 'Nouveau Bien',
+                onClick: handleOpenAdd,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 're-property',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -686,7 +713,18 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           { value: 'matching', label: isAr ? 'مطابقة المشترين' : isEn ? 'Buyer Match' : 'Rapprochement & WhatsApp' },
           { value: 'pipeline', label: isAr ? 'مسار المبيعات والتوثيق' : isEn ? 'Sales Pipeline' : 'Pipeline Ventes', count: saleDeals.length },
           { value: 'maintenance', label: isAr ? 'الصيانة والأشغال' : isEn ? 'Maintenance' : 'Maintenance', count: maintenanceTickets.length },
-          { value: 'trades', label: isAr ? 'الأنماط المتخصصة' : isEn ? 'Trade Modes' : 'Syndic / VEFA / Résidences' },
+          {
+            value: 'trades',
+            label: isAr
+              ? 'الأنماط المتخصصة'
+              : isEn
+              ? 'Trade Modes'
+              : [
+                  ...(isSyndicEnabled ? ['Syndic'] : []),
+                  ...(isVefaEnabled ? ['VEFA'] : []),
+                  'Résidences',
+                ].join(' / '),
+          },
         ]}
       />
 
@@ -851,14 +889,14 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          onBulkDelete={handleBulkDelete}
+          onBulkDelete={!isReadOnlyAuditor ? handleBulkDelete : undefined}
           isPinned={(p) => pinnedIds.has(p.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeProperty?.id}
           onItemClick={handleSelectProperty}
           onViewDetails={handleSelectProperty}
-          onEdit={handleOpenEdit}
-          onDelete={handleDelete}
+          onEdit={!isReadOnlyAuditor ? handleOpenEdit : undefined}
+          onDelete={!isReadOnlyAuditor ? handleDelete : undefined}
           getRowMeta={(p): Partial<KineticRowData> => {
             const bInfo = resolveRecordBranch(p, branchesById, currentBranch, language);
             const isRented = p.status === 'Rented';
@@ -881,24 +919,28 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
             };
           }}
           getFanActions={(p): KineticRowFanAction[] => [
-            {
-              id: 'lease',
-              label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
-              icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleOpenNewLease(p);
-              },
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleOpenEdit(p);
-              },
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'lease',
+                    label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
+                    icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleOpenNewLease(p);
+                    },
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : 'Modifier',
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleOpenEdit(p);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'inspect',
               label: isAr ? 'عرض' : 'Détails',
@@ -909,20 +951,24 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
               },
             },
           ]}
-          getDetailActions={(p): KineticDetailAction[] => [
-            {
-              id: 'lease',
-              label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
-              icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenNewLease(p),
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : 'Modifier',
-              icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenEdit(p),
-            },
-          ]}
+          getDetailActions={(p): KineticDetailAction[] =>
+            isReadOnlyAuditor
+              ? []
+              : [
+                  {
+                    id: 'lease',
+                    label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
+                    icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenNewLease(p),
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : 'Modifier',
+                    icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenEdit(p),
+                  },
+                ]
+          }
           emptyTitle={isAr ? 'لا توجد عقارات مطابقة' : 'Aucun bien immobilier'}
           emptyDescription={
             isAr
@@ -930,7 +976,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
               : 'Ajoutez un premier bien ou modifiez vos filtres de recherche'
           }
           primaryActionLabel={isAr ? 'إضافة عقار' : 'Nouveau Bien'}
-          onAddFirstItem={handleOpenAdd}
+          onAddFirstItem={!isReadOnlyAuditor ? handleOpenAdd : undefined}
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
@@ -987,8 +1033,8 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(p) => handleSelectProperty(p)}
         onClose={() => setSelectedProperty(null)}
-        onDelete={handleDelete}
-        holdToDelete
+        onDelete={!isReadOnlyAuditor ? handleDelete : undefined}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(prop, tab) => {
           const activeLeaseForProp = propertyLeaseMap.get(prop.id);
           return (
@@ -996,19 +1042,23 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
               <InspectorSection index={0}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'lease',
-                      label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
-                      icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleOpenNewLease(prop),
-                    },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleOpenEdit(prop),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'lease',
+                            label: isAr ? 'عقد إيجار' : 'Nouveau Bail',
+                            icon: <Key size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleOpenNewLease(prop),
+                          },
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenEdit(prop),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(prop.id) ? (isAr ? 'مثبت' : 'Épinglé') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -1203,11 +1253,15 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                       )}
                   </InspectorSection>
                   <InspectorSection index={2} title={isAr ? 'ملاحظات الوكالة' : "Observations d'Agence"}>
-                    <InspectorNotesField
-                      value={inspectorNotes}
-                      onSave={handleSaveNotes}
-                      placeholder={isAr ? 'أدخل ملاحظات الوكالة...' : 'Disponibilité des clés, travaux à prévoir...'}
-                    />
+                    {!isReadOnlyAuditor ? (
+                      <InspectorNotesField
+                        value={inspectorNotes}
+                        onSave={handleSaveNotes}
+                        placeholder={isAr ? 'أدخل ملاحظات الوكالة...' : 'Disponibilité des clés, travaux à prévoir...'}
+                      />
+                    ) : (
+                      <p className="t-cap text-[var(--atr-ink-2)]">{inspectorNotes || '—'}</p>
+                    )}
                   </InspectorSection>
                 </>
               )}

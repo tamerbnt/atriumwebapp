@@ -20,6 +20,7 @@ import type {
   VehicleAsset,
   SparePart,
   GarageInvoice,
+  GarageCashClosure,
 } from '../../../components/screens/garage/garageData';
 
 export interface GarageBranchContext {
@@ -1471,6 +1472,82 @@ export const garageService = {
 
   async deleteInvoice(id: string, deletedByStaffId?: string): Promise<boolean> {
     const res = await syncCoordinator.softDeleteRow('garage_invoices', id, deletedByStaffId);
+    return res.success;
+  },
+
+  async fetchCashClosures(branchId: string, updatedAfter?: string | null): Promise<GarageCashClosure[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    try {
+      const data = await fetchAllPages<any>((from, to) => {
+        let query = (client as any)
+          .from('garage_cash_closures')
+          .select(
+            'id, account_id, business_id, branch_id, staff_id, z_number, closed_at, closed_by, cash_total_dzd, card_total_dzd, transfer_total_dzd, check_total_dzd, timbre_fiscal_total_dzd, grand_total_dzd, invoice_count, version, updated_at'
+          )
+          .eq('branch_id', toValidUuid(branchId))
+          .is('deleted_at', null)
+          .order('closed_at', { ascending: false })
+          .order('updated_at', { ascending: false })
+          .range(from, to);
+        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+        return query;
+      });
+      return data.map((row: any): GarageCashClosure => ({
+        id: row.id,
+        accountId: row.account_id || '',
+        businessId: row.business_id || '',
+        branchId: row.branch_id || branchId,
+        staffId: row.staff_id || undefined,
+        zNumber: row.z_number,
+        closedAt: row.closed_at || row.updated_at || new Date().toISOString(),
+        closedBy: row.closed_by || 'Gérant',
+        cashTotalDzd: Number(row.cash_total_dzd || 0),
+        cardTotalDzd: Number(row.card_total_dzd || 0),
+        transferTotalDzd: Number(row.transfer_total_dzd || 0),
+        checkTotalDzd: Number(row.check_total_dzd || 0),
+        timbreFiscalTotalDzd: Number(row.timbre_fiscal_total_dzd || 0),
+        grandTotalDzd: Number(row.grand_total_dzd || 0),
+        invoiceCount: Number(row.invoice_count || 0),
+        version: row.version != null ? Number(row.version) : undefined,
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async upsertCashClosure(closure: GarageCashClosure, ctx?: GarageBranchContext): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: ctx?.accountId || closure.accountId || '',
+      businessId: ctx?.businessId || closure.businessId || '',
+      branchId: closure.branchId || ctx?.branchId || '',
+      staffId: ctx?.staffId || closure.staffId || '',
+    });
+    const payload = {
+      id: toValidUuid(closure.id),
+      ...trace,
+      z_number: closure.zNumber,
+      closed_at: closure.closedAt || new Date().toISOString(),
+      closed_by: closure.closedBy || null,
+      cash_total_dzd: Number(closure.cashTotalDzd || 0),
+      card_total_dzd: Number(closure.cardTotalDzd || 0),
+      transfer_total_dzd: Number(closure.transferTotalDzd || 0),
+      check_total_dzd: Number(closure.checkTotalDzd || 0),
+      timbre_fiscal_total_dzd: Number(closure.timbreFiscalTotalDzd || 0),
+      grand_total_dzd: Number(closure.grandTotalDzd || 0),
+      invoice_count: Number(closure.invoiceCount || 0),
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('garage_cash_closures', payload, {
+      expectedVersion: closure.version,
+      entityType: 'GarageCashClosure',
+      entityLabel: closure.zNumber,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async deleteCashClosure(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('garage_cash_closures', id, deletedByStaffId);
     return res.success;
   },
 };

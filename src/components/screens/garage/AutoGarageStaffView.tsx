@@ -140,11 +140,13 @@ export const AutoGarageStaffView: React.FC = () => {
         categoryTitle={isAr ? 'فريق صيانة السيارات' : isEn ? 'Garage Mechanics & Techs' : 'Mécaniciens & Atelier Auto'}
         newStaffButtonLabel={isAr ? 'إضافة تقني / ميكانيكي' : isEn ? 'Add Mechanic' : 'Nouveau Mécanicien'}
       />
-      <AutoGarageTechCommissionsPanel
-        staffList={facilityStaff}
-        payrollRuns={staffPayrollRuns}
-        language={language}
-      />
+      {foundation.isOwnerViewer && (
+        <AutoGarageTechCommissionsPanel
+          staffList={facilityStaff}
+          payrollRuns={staffPayrollRuns}
+          language={language}
+        />
+      )}
     </div>
   );
 };

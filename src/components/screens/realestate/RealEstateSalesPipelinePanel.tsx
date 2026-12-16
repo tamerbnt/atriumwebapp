@@ -30,6 +30,7 @@ import { calculateMandateCommission } from '../../../utils/realEstateRules';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -91,6 +92,8 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   const { ensurePartyForEntity, createUnifiedDocument, postManualJournalEntry, recordRealEstateAgentCommission } =
     useAtriumActions();
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -431,9 +434,11 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{L('Sales Closing Pipeline (Notary 6 Stages)', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}</span>
           </h2>
-          <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
-            {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
-          </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
+              {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
+            </AtriumButton>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
@@ -443,11 +448,11 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Pipeline Volume', 'Volume Transactions', 'حجم المبيعات')}</span>
-            <span className="t-card font-semibold text-[var(--ink)]">{formatMoney(totalVolumeDzd, language)}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">{formatMoney(totalVolumeDzd, businessCurrency)}</span>
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Projected Fees TTC', 'Honoraires TTC Projetés', 'الأتعاب المتوقعة')}</span>
-            <span className="t-card font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(totalFeeTtcDzd, language)}</span>
+            <span className="t-card font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(totalFeeTtcDzd, businessCurrency)}</span>
           </div>
         </div>
 
@@ -538,10 +543,10 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <div className="t-label font-semibold text-[var(--ink)]">
-                        {formatMoney(deal.salePriceDzd, language)}
+                        {formatMoney(deal.salePriceDzd, businessCurrency)}
                       </div>
                       <div className="t-cap text-emerald-700 dark:text-emerald-400 font-semibold">
-                        Hon TTC: {formatMoney(deal.commissionTtcDzd, language)}
+                        Hon TTC: {formatMoney(deal.commissionTtcDzd, businessCurrency)}
                       </div>
                     </div>
                   </div>
@@ -577,8 +582,8 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                           <input
                             type="checkbox"
                             checked={Boolean(deal.closingChecklist[item.key])}
-                            disabled={deal.stage === 'Finalisé'}
-                            onChange={(ev) => handleToggleChecklist(deal, item.key, ev.target.checked)}
+                            disabled={deal.stage === 'Finalisé' || isReadOnlyAuditor}
+                            onChange={(ev) => !isReadOnlyAuditor && handleToggleChecklist(deal, item.key, ev.target.checked)}
                             className="accent-[var(--pri)] rounded"
                           />
                           <span className="truncate">{item.label}</span>
@@ -590,18 +595,20 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 t-cap tabular-nums">
                     <div className="text-[var(--muted)]">
                       {deal.secondaryAgentStaffId
-                        ? `${L('Split', 'Partage', 'تقسيم')}: ${(deal.primarySplitBps / 100).toFixed(0)}% (${formatMoney(split.primaryShareDzd, language)}) / ${(deal.secondarySplitBps / 100).toFixed(0)}% (${formatMoney(split.secondaryShareDzd, language)})`
-                        : `${L('Agent Share', 'Part Agent', 'حصة الوكيل')}: 100% (${formatMoney(split.primaryShareDzd, language)})`}
+                        ? `${L('Split', 'Partage', 'تقسيم')}: ${(deal.primarySplitBps / 100).toFixed(0)}% (${formatMoney(split.primaryShareDzd, businessCurrency)}) / ${(deal.secondarySplitBps / 100).toFixed(0)}% (${formatMoney(split.secondaryShareDzd, businessCurrency)})`
+                        : `${L('Agent Share', 'Part Agent', 'حصة الوكيل')}: 100% (${formatMoney(split.primaryShareDzd, businessCurrency)})`}
                     </div>
                     {nextStage ? (
-                      <AtriumButton
-                        variant={blockedNext ? 'outline' : 'primary'}
-                        size="sm"
-                        icon={blockedNext ? <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />}
-                        onClick={() => handleAdvanceDeal(deal)}
-                      >
-                        {L(`Advance -> ${stageLabel(nextStage)}`, `Passer -> ${stageLabel(nextStage)}`, `ترقية -> ${stageLabel(nextStage)}`)}
-                      </AtriumButton>
+                      !isReadOnlyAuditor ? (
+                        <AtriumButton
+                          variant={blockedNext ? 'outline' : 'primary'}
+                          size="sm"
+                          icon={blockedNext ? <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />}
+                          onClick={() => handleAdvanceDeal(deal)}
+                        >
+                          {L(`Advance -> ${stageLabel(nextStage)}`, `Passer -> ${stageLabel(nextStage)}`, `ترقية -> ${stageLabel(nextStage)}`)}
+                        </AtriumButton>
+                      ) : null
                     ) : (
                       <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
                         <FileCheck2 size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -650,15 +657,15 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                 const p = properties.find((item) => item.id === pid);
                 if (p) setSalePriceDzd(String(p.priceDzd));
               }}
-              options={properties.map((p) => ({ value: p.id, label: `${p.title} (${formatMoney(p.priceDzd, language)})` }))}
+              options={properties.map((p) => ({ value: p.id, label: `${p.title} (${formatMoney(p.priceDzd, businessCurrency)})` }))}
             />
             <div className="grid grid-cols-2 gap-3">
               <LabelInput label={L('Buyer Full Name *', 'Acquéreur *', 'اسم المشتري *')} value={buyerName} onChange={setBuyerName} required />
               <LabelInput label={L('Buyer Phone', 'Téléphone Acquéreur', 'هاتف المشتري')} value={buyerPhone} onChange={setBuyerPhone} />
             </div>
             <div className="border-t border-[var(--atr-divider)] pt-4 grid grid-cols-2 gap-3">
-              <LabelInput type="number" label={L('Sale Price (DZD) *', 'Prix de Vente (DA) *', 'سعر البيع (دج) *')} value={salePriceDzd} onChange={setSalePriceDzd} required />
-              <LabelInput type="number" label={L('Deposit Paid (DZD)', 'Acompte / Séquestre (DA)', 'العربون المدفوع (دج)')} value={depositPaidDzd} onChange={setDepositPaidDzd} />
+              <LabelInput type="number" label={L(`Sale Price (${businessCurrency}) *`, `Prix de Vente (${businessCurrency}) *`, `سعر البيع (${businessCurrency}) *`)} value={salePriceDzd} onChange={setSalePriceDzd} required />
+              <LabelInput type="number" label={L(`Deposit Paid (${businessCurrency})`, `Acompte / Séquestre (${businessCurrency})`, `العربون المدفوع (${businessCurrency})`)} value={depositPaidDzd} onChange={setDepositPaidDzd} />
             </div>
 
             <div className="border-t border-[var(--atr-divider)] pt-3">
@@ -742,7 +749,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
             <div className="flex flex-wrap items-center justify-between gap-3 tabular-nums">
               <div>
                 <div className="t-cap text-[var(--muted)]">{L('Décret 09-18 Commission HT', 'Honoraires HT Décret 09-18', 'الأتعاب بدون رسم')}</div>
-                <div className="t-small font-semibold text-[var(--ink)]">{formatMoney(previewComm.baseHt, language)}</div>
+                <div className="t-small font-semibold text-[var(--ink)]">{formatMoney(previewComm.baseHt, businessCurrency)}</div>
               </div>
               <div className="text-end">
                 <div className="t-cap text-[var(--muted)]">
@@ -753,7 +760,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                     : '100%'}
                 </div>
                 <div className="t-card font-semibold text-emerald-700 dark:text-emerald-400">
-                  {formatMoney(previewComm.totalTtc, language)}
+                  {formatMoney(previewComm.totalTtc, businessCurrency)}
                 </div>
               </div>
             </div>

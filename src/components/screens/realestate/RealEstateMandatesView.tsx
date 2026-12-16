@@ -273,8 +273,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
       'Mandant',
       'Téléphone',
       'Agence / Branche',
-      'Prix Demandé (DZD)',
-      'Honoraires TTC (DZD)',
+      `Prix Demandé (${businessCurrency})`,
+      `Honoraires TTC (${businessCurrency})`,
       'Fin Validité',
       'Statut',
     ];
@@ -297,7 +297,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
     });
     downloadCsvSafe(`mandats_decret_09_18_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير سجل الوكالات' : 'Export CSV du registre des mandats terminé', 'info');
-  }, [sortedMandates, branchesById, currentBranch, language, isAr]);
+  }, [sortedMandates, branchesById, currentBranch, language, isAr, businessCurrency]);
 
   const activeFiltersCount = useMemo(() => {
     let c = 0;

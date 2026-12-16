@@ -17442,6 +17442,20 @@ function createAtriumActions() {
     notify();
   };
 
+  const syncGarageTechCommissionsFromRemote = (
+    rows: GarageTechCommission[],
+    branchId: string
+  ) => {
+    const others = (globalState.garageTechCommissions || []).filter(
+      (c) => (c.branchId || '') !== branchId
+    );
+    globalState = {
+      ...globalState,
+      garageTechCommissions: [...rows, ...others],
+    };
+    notify();
+  };
+
   const updateTrainerCommission = (
     commissionId: string,
     updates: {
@@ -27645,7 +27659,7 @@ function createAtriumActions() {
   };
 
   const addFreelanceExpense = (expenseData: Omit<FreelanceExpense, 'id' | 'tenantId' | 'facilityId' | 'createdAt'>) => {
-    const before = captureStoreSlices(['freelanceExpenses', 'unifiedPayments', 'scfJournalEntries']);
+    const before = captureStoreSlices(['freelanceExpenses', 'unifiedPayments', 'journalEntries']);
     const newExp: FreelanceExpense = {
       ...getTraceContext(),
       ...expenseData,
@@ -27679,12 +27693,12 @@ function createAtriumActions() {
         currency: (newExp.currency as UnifiedCurrency) || 'DZD',
         fxRate,
         paymentDate: newExp.date || newExp.createdAt.slice(0, 10),
-        notes: `${newExp.category}${newExp.notes ? ` — ${newExp.notes}` : ''}`,
+        notes: `${newExp.category}${newExp.description ? ` — ${newExp.description}` : ''}`,
         skipRewardEvent: true,
       });
     }
 
-    const after = captureStoreSlices(['freelanceExpenses', 'unifiedPayments', 'scfJournalEntries']);
+    const after = captureStoreSlices(['freelanceExpenses', 'unifiedPayments', 'journalEntries']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'create',
@@ -30558,7 +30572,13 @@ function createAtriumActions() {
       const matchedRenter =
         globalState.rentalRenters.find(
           (r) => r.fullName.trim().toLowerCase() === summaryName.toLowerCase()
-        ) || createRentalRenter({ fullName: summaryName, phone: '' });
+        ) ||
+        createRentalRenter({
+          fullName: summaryName,
+          email: '',
+          phone: '',
+          currency: matchedUnit.currency || 'DZD',
+        });
 
       const created = createRentalBooking({
         renterId: matchedRenter.id,
@@ -31142,7 +31162,7 @@ function createAtriumActions() {
       ...getTraceContext(),
       ...sessionData,
       durationHours: computedHours > 0 ? computedHours : 2,
-      id: `sess_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: generateClientUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       createdAt: new Date().toISOString(),
@@ -31309,7 +31329,8 @@ function createAtriumActions() {
   const batchRecordAttendance = (
     sessionId: string,
     cohortId: string,
-    records: { studentId: string; studentName: string; status: AttendanceStatus; minutesLate?: number; excuseNote?: string; reason?: string }[]
+    records: { studentId: string; studentName: string; status: AttendanceStatus; minutesLate?: number; excuseNote?: string; reason?: string }[],
+    sessionNotes?: { topic?: string; homeworkNotes?: string }
   ) => {
     const before = captureStoreSlices(['eduAttendance', 'eduSessions', 'eduStudents']);
     const prevSession = (globalState.eduSessions || []).find((s) => s.id === sessionId);
@@ -31349,8 +31370,17 @@ function createAtriumActions() {
     const existing = (globalState.eduAttendance || []).filter((a) => a.sessionId !== sessionId);
     const updatedAttendance = dedupeEduAttendanceRecords([...newRecords, ...existing]);
 
+    const hasTopicUpdate = Boolean(sessionNotes && Object.prototype.hasOwnProperty.call(sessionNotes, 'topic'));
+    const hasHomeworkUpdate = Boolean(sessionNotes && Object.prototype.hasOwnProperty.call(sessionNotes, 'homeworkNotes'));
     const updatedSessions = (globalState.eduSessions || []).map((s) =>
-      s.id === sessionId ? { ...s, status: 'Completed' as const } : s
+      s.id === sessionId
+        ? {
+            ...s,
+            status: 'Completed' as const,
+            ...(hasTopicUpdate ? { topic: (sessionNotes?.topic || '').trim() || undefined } : {}),
+            ...(hasHomeworkUpdate ? { homeworkNotes: (sessionNotes?.homeworkNotes || '').trim() || undefined } : {}),
+          }
+        : s
     );
 
     const updatedStudents = (globalState.eduStudents || []).map((st) => {
@@ -31537,6 +31567,7 @@ function createAtriumActions() {
       'eduEnrollments',
       'unifiedPayments',
       'unifiedDocuments',
+      'journalEntries',
       'crmParties',
       'crmPartyLinks',
     ]);
@@ -31629,6 +31660,7 @@ function createAtriumActions() {
       'eduEnrollments',
       'unifiedPayments',
       'unifiedDocuments',
+      'journalEntries',
       'crmParties',
       'crmPartyLinks',
     ]);
@@ -33914,7 +33946,13 @@ function createAtriumActions() {
       (v) => idSet.has(v.id) && v.status === 'pending'
     );
     if (pendingLogs.length === 0) return [];
-    const before = captureStoreSlices(['eduVacataireLogs', 'eduSessions']);
+    const before = captureStoreSlices([
+      'eduVacataireLogs',
+      'eduSessions',
+      'staffPayrollRuns',
+      'unifiedPayments',
+      'journalEntries',
+    ]);
     const posted: EduVacataireLog[] = [];
     const nowIso = new Date().toISOString();
     const nextLogs = (globalState.eduVacataireLogs || []).map((v) => {
@@ -33937,18 +33975,79 @@ function createAtriumActions() {
         ? { ...s, payrollPosted: true, payrollRunId: payrollRunId || s.payrollRunId }
         : s
     );
+    const totalGrossCentimes = posted.reduce(
+      (sum, p) => sum + Math.max(0, Number(p.grossAmountCentimes || 0)),
+      0
+    );
+    const totalGrossDzd = centimesToDzd(totalGrossCentimes);
+    const uniqueInstructorCount = new Set(posted.map((p) => p.instructorId).filter(Boolean)).size;
+    const targetDraftRun = payrollRunId
+      ? (globalState.staffPayrollRuns || []).find(
+          (r) => r.id === payrollRunId && r.status === 'draft'
+        )
+      : undefined;
+    const updatedDraftRun: StaffPayrollRunRecord | undefined = targetDraftRun
+      ? {
+          ...targetDraftRun,
+          totalGrossCotisable:
+            Math.round(((targetDraftRun.totalGrossCotisable || 0) + totalGrossDzd) * 100) / 100,
+          totalNet: Math.round(((targetDraftRun.totalNet || 0) + totalGrossDzd) * 100) / 100,
+          slipsCount: Math.max(targetDraftRun.slipsCount || 0, uniqueInstructorCount),
+        }
+      : undefined;
+    const nextPayrollRuns = updatedDraftRun
+      ? (globalState.staffPayrollRuns || []).map((r) =>
+          r.id === updatedDraftRun.id ? updatedDraftRun : r
+        )
+      : globalState.staffPayrollRuns || [];
     globalState = {
       ...globalState,
       eduVacataireLogs: nextLogs,
       eduSessions: nextSessions,
+      staffPayrollRuns: nextPayrollRuns,
     };
     notify();
     if (isSupabaseConfigured()) {
       educationService
         .postVacataireLogsToPayroll(posted.map((p) => p.id), payrollRunId)
         .catch((err) => console.warn('[store] postVacataireLogsToPayroll:', err));
+      if (updatedDraftRun) {
+        staffService
+          .upsertPayrollRun(updatedDraftRun, 'education_cohort')
+          .catch((err) => console.warn('[store] upsertPayrollRun vacataire:', err));
+      }
     }
-    const after = captureStoreSlices(['eduVacataireLogs', 'eduSessions']);
+    if (totalGrossDzd > 0) {
+      const idempSuffix = posted
+        .map((p) => p.id)
+        .sort()
+        .join('_')
+        .slice(0, 64);
+      const instructorLabels = Array.from(
+        new Set(posted.map((p) => p.instructorName).filter(Boolean))
+      );
+      recordUnifiedPayment({
+        sourceVertical: 'education_cohort',
+        partyName:
+          instructorLabels.length === 1
+            ? instructorLabels[0]!
+            : `Vacataire Payroll (${uniqueInstructorCount || posted.length})`,
+        method: 'bank_transfer',
+        direction: 'outflow',
+        amountDzd: totalGrossDzd,
+        currency: 'DZD',
+        notes: `Vacataire teaching payroll · ${posted.length} log(s)${payrollRunId ? ` · Run ${payrollRunId.slice(0, 12)}` : ''}`,
+        idempotencyKey: `vacataire_post_${idempSuffix}`,
+        skipRewardEvent: true,
+      });
+    }
+    const after = captureStoreSlices([
+      'eduVacataireLogs',
+      'eduSessions',
+      'staffPayrollRuns',
+      'unifiedPayments',
+      'journalEntries',
+    ]);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'bulk',
@@ -33966,6 +34065,9 @@ function createAtriumActions() {
             [
               ...pendingLogs.map((orig) => () => educationService.upsertVacataireLog(orig)),
               ...prevAffectedSessions.map((se) => () => educationService.upsertSession(se)),
+              ...(targetDraftRun
+                ? [() => staffService.upsertPayrollRun(targetDraftRun, 'education_cohort')]
+                : []),
             ],
             4
           ).catch((err) => console.warn('[store] undo postVacataireLogsToPayroll:', err));
@@ -33974,9 +34076,19 @@ function createAtriumActions() {
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          educationService
-            .postVacataireLogsToPayroll(posted.map((p) => p.id), payrollRunId)
-            .catch((err) => console.warn('[store] redo postVacataireLogsToPayroll:', err));
+          runWithConcurrency(
+            [
+              () =>
+                educationService.postVacataireLogsToPayroll(
+                  posted.map((p) => p.id),
+                  payrollRunId
+                ),
+              ...(updatedDraftRun
+                ? [() => staffService.upsertPayrollRun(updatedDraftRun, 'education_cohort')]
+                : []),
+            ],
+            4
+          ).catch((err) => console.warn('[store] redo postVacataireLogsToPayroll:', err));
         }
       },
     });
@@ -48744,6 +48856,7 @@ function createAtriumActions() {
     createInterBranchStockTransfer,
     recordGarageTechCommission,
     postGarageCommissionsToPayroll,
+    syncGarageTechCommissionsFromRemote,
     recordRealEstateAgentCommission,
     postRealEstateCommissionsToPayroll,
     syncRealEstateAgentCommissionsFromRemote,

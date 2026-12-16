@@ -9,6 +9,7 @@ import {
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { RealEstateProperty, PropertyLegalTitleType, RealEstatePortalSync } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -40,6 +41,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const [activeTab, setActiveTab] = useState('general');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead', resetKey: isOpen });
   const displayTab = tabTransition.settledTab;
@@ -311,7 +313,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
                     { value: 'Sale', label: 'Vente' },
                   ]}
                 />
-                <LabelInput type="number" label={listingType === 'Rental' ? 'Loyer Mensuel (DZD)' : 'Prix de Vente (DZD)'} value={priceDzd} onChange={setPriceDzd} required />
+                <LabelInput type="number" label={listingType === 'Rental' ? `Loyer Mensuel (${businessCurrency})` : `Prix de Vente (${businessCurrency})`} value={priceDzd} onChange={setPriceDzd} required />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <LabelInput type="number" label="Superficie (m²)" value={surfaceM2} onChange={setSurfaceM2} />

@@ -25,7 +25,12 @@ import {
 } from '../../../services/store';
 import { cloneSnapshot, pickLocalizedText, registerUndoEntry } from '../../../services/undoEngine';
 import { localizeStatus } from '../../../utils/rules';
-import { computeSha256Hex } from '../../../utils/legalDepth';
+import {
+  canRoleAccessConfidentiality,
+  computeSha256Hex,
+  filterMattersByRole,
+  type LegalCabinetRoleKey,
+} from '../../../utils/legalDepth';
 import { legalService } from '../../../lib/supabase';
 import { useLegalData } from './legalData';
 import {
@@ -293,8 +298,8 @@ export const LegalVaultView: React.FC<any> = () => {
   }, [currentBranch?.id]);
 
   const targetScope = useMemo<'avocat' | 'notaire' | 'comptable' | 'secretaire'>(() => {
-    if (activeLegalRole === 'notaire_titulaire') return 'notaire';
-    if (activeLegalRole === 'expert_comptable') return 'comptable';
+    if (activeLegalRole === 'notaire_titulaire' || activeLegalRole === 'clerc_notaire') return 'notaire';
+    if (activeLegalRole === 'expert_comptable' || activeLegalRole === 'auditeur_comptable') return 'comptable';
     if (activeLegalRole === 'secretaire_caisse') return 'secretaire';
     return 'avocat';
   }, [activeLegalRole]);
@@ -302,19 +307,55 @@ export const LegalVaultView: React.FC<any> = () => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isFilingOnly = targetScope === 'secretaire';
   const isMutationLocked = isFilingOnly || isReadOnlyAuditor;
+  const canDeleteVault =
+    !isMutationLocked &&
+    !['avocat_collaborateur', 'clerc_notaire', 'premier_clerc', 'secretaire_caisse'].includes(
+      String(activeLegalRole || '')
+    );
+
+  const visibleMatters = useMemo(
+    () => filterMattersByRole(matters || [], activeLegalRole as LegalCabinetRoleKey),
+    [matters, activeLegalRole]
+  );
 
   const roleScopedItems = useMemo(() => {
-    if (isFilingOnly) {
-      return vaultItems.filter(
-        (i) => i.roleScope === 'secretaire' && i.status !== 'Confidential'
-      );
-    }
-    return vaultItems.filter(
-      (i) =>
-        i.roleScope === targetScope ||
-        (targetScope === 'avocat' && i.roleScope === 'secretaire')
-    );
-  }, [vaultItems, targetScope, isFilingOnly]);
+    const allMatterRefs = new Set((matters || []).map((m) => m.matterNumber).filter(Boolean));
+    const visibleMatterRefs = new Set(visibleMatters.map((m) => m.matterNumber).filter(Boolean));
+    const isPartnerRole = [
+      'avocat_associe',
+      'notaire_titulaire',
+      'expert_comptable',
+      'managing_partner',
+    ].includes(String(activeLegalRole || ''));
+
+    return vaultItems.filter((i) => {
+      if (isFilingOnly) {
+        if (i.roleScope !== 'secretaire' || i.status === 'Confidential') return false;
+      } else {
+        const matchesScope =
+          i.roleScope === targetScope ||
+          (targetScope === 'avocat' && i.roleScope === 'secretaire');
+        if (!matchesScope) return false;
+      }
+      if (i.matterReference && allMatterRefs.has(i.matterReference) && !visibleMatterRefs.has(i.matterReference)) {
+        return false;
+      }
+      if (
+        !isPartnerRole &&
+        i.confidentialityLevel &&
+        !canRoleAccessConfidentiality(activeLegalRole as LegalCabinetRoleKey, i.confidentialityLevel)
+      ) {
+        return false;
+      }
+      if (
+        isReadOnlyAuditor &&
+        (i.confidentialityLevel === 'SecretDefense' || i.confidentialityLevel === 'NotarialMinute')
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [vaultItems, targetScope, isFilingOnly, matters, visibleMatters, activeLegalRole, isReadOnlyAuditor]);
 
   const activeItem = useMemo(() => {
     if (!selectedItem) return null;
@@ -703,7 +744,7 @@ export const LegalVaultView: React.FC<any> = () => {
 
   const handleDelete = useCallback(
     (item: VaultItem) => {
-      if (isMutationLocked) return;
+      if (!canDeleteVault) return;
       const prevItems = cloneSnapshot(vaultItems);
       const updated = vaultItems.filter((i) => i.id !== item.id);
       saveVault(updated);
@@ -730,7 +771,7 @@ export const LegalVaultView: React.FC<any> = () => {
         },
       });
     },
-    [isMutationLocked, vaultItems, saveVault, selectedItem, language, currentUser?.id, toSignedVaultDocument]
+    [canDeleteVault, vaultItems, saveVault, selectedItem, language, currentUser?.id, toSignedVaultDocument]
   );
 
   const handleCertifyHash = useCallback(
@@ -792,25 +833,25 @@ export const LegalVaultView: React.FC<any> = () => {
         },
       ];
       if (!isMutationLocked) {
-        actions.push(
-          {
-            id: 'edit',
-            label: isAr ? 'تعديل' : 'Modifier',
-            icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-            onClick: () => openEditModal(item),
-          },
-          {
-            id: 'del',
-            label: isAr ? 'سحب' : 'Retirer',
-            icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-            isDanger: true,
-            onClick: () => handleDelete(item),
-          }
-        );
+        actions.push({
+          id: 'edit',
+          label: isAr ? 'تعديل' : 'Modifier',
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => openEditModal(item),
+        });
+      }
+      if (canDeleteVault) {
+        actions.push({
+          id: 'del',
+          label: isAr ? 'سحب' : 'Retirer',
+          icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+          isDanger: true,
+          onClick: () => handleDelete(item),
+        });
       }
       return actions;
     },
-    [isAr, isMutationLocked, openEditModal, handleDelete]
+    [isAr, isMutationLocked, canDeleteVault, openEditModal, handleDelete]
   );
 
   const getDetailActions = useCallback(
@@ -833,24 +874,24 @@ export const LegalVaultView: React.FC<any> = () => {
         },
       ];
       if (!isMutationLocked) {
-        actions.push(
-          {
-            id: 'edit',
-            label: isAr ? 'تعديل' : 'Modifier',
-            icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-            onClick: () => openEditModal(item),
-          },
-          {
-            id: 'delete',
-            label: isAr ? 'سحب' : 'Retirer',
-            icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-            onClick: () => handleDelete(item),
-          }
-        );
+        actions.push({
+          id: 'edit',
+          label: isAr ? 'تعديل' : 'Modifier',
+          icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+          onClick: () => openEditModal(item),
+        });
+      }
+      if (canDeleteVault) {
+        actions.push({
+          id: 'delete',
+          label: isAr ? 'سحب' : 'Retirer',
+          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+          onClick: () => handleDelete(item),
+        });
       }
       return actions;
     },
-    [isAr, isMutationLocked, handleCertifyHash, openEditModal, handleDelete]
+    [isAr, isMutationLocked, canDeleteVault, handleCertifyHash, openEditModal, handleDelete]
   );
 
   const handleExportBordereau = () => {
@@ -1352,7 +1393,7 @@ export const LegalVaultView: React.FC<any> = () => {
           selectedIds={isMutationLocked ? undefined : selectedIds}
           onSelectionChange={isMutationLocked ? undefined : setSelectedIds}
           onBulkDelete={
-            isMutationLocked
+            !canDeleteVault
               ? undefined
               : (ids) => {
                   const prevItems = cloneSnapshot(vaultItems);
@@ -1411,7 +1452,7 @@ export const LegalVaultView: React.FC<any> = () => {
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
           onEdit={isMutationLocked ? undefined : openEditModal}
-          onDelete={isMutationLocked ? undefined : handleDelete}
+          onDelete={!canDeleteVault ? undefined : handleDelete}
           customActions={(item) => [
             {
               id: 'certify',
@@ -1479,8 +1520,8 @@ export const LegalVaultView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => setSelectedItem(item)}
         onClose={() => setSelectedItem(null)}
-        onDelete={isMutationLocked ? undefined : handleDelete}
-        holdToDelete={!isMutationLocked}
+        onDelete={!canDeleteVault ? undefined : handleDelete}
+        holdToDelete={canDeleteVault}
         renderBody={(item, tab) => {
           if (tab === 'sceau') {
             return (

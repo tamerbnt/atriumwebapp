@@ -204,6 +204,8 @@ export interface VerticalClientsWorkspaceProps {
   /** Optional billing amount suggestion in DZD for UnifiedInvoiceComposer */
   defaultInvoiceItemLabel?: string;
   defaultInvoiceUnitPrice?: number;
+  /** Optional role-level delete permission gate (defaults to true when not read-only auditor) */
+  canDelete?: boolean;
 }
 
 const AVATAR_PALETTE = [
@@ -320,6 +322,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   buildExtraScanEntries,
   defaultInvoiceItemLabel,
   defaultInvoiceUnitPrice = 0,
+  canDelete = true,
 }) => {
   const {
     accountId,
@@ -392,6 +395,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     [locale]
   );
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveCanDelete = !isReadOnlyAuditor && canDelete;
   const tenantCurrency =
     (currentBusiness as { currency?: string } | undefined)?.currency ||
     currentBusinessConfig?.currency ||
@@ -1195,17 +1199,21 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: (e: React.MouseEvent<HTMLElement>) => openEditModal(client, e.currentTarget),
             },
-            {
-              id: 'del',
-              label: L(`Delete ${client.fullName}`, `Supprimer ${client.fullName}`, `حذف ${client.fullName}`),
-              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-              isDanger: true,
-              onClick: () => void deleteClientRecord(client),
-            },
+            ...(effectiveCanDelete
+              ? [
+                  {
+                    id: 'del',
+                    label: L(`Delete ${client.fullName}`, `Supprimer ${client.fullName}`, `حذف ${client.fullName}`),
+                    icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+                    isDanger: true,
+                    onClick: () => void deleteClientRecord(client),
+                  },
+                ]
+              : []),
           ]
         : []),
     ],
-    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio, isReadOnlyAuditor]
+    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio, isReadOnlyAuditor, effectiveCanDelete]
   );
 
   const getDetailActions = useCallback(
@@ -1246,16 +1254,20 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
               onClick: () => openEditModal(client),
             },
-            {
-              id: 'delete',
-              label: L('Delete', 'Supprimer', 'حذف'),
-              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-              onClick: () => void deleteClientRecord(client),
-            },
+            ...(effectiveCanDelete
+              ? [
+                  {
+                    id: 'delete',
+                    label: L('Delete', 'Supprimer', 'حذف'),
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+                    onClick: () => void deleteClientRecord(client),
+                  },
+                ]
+              : []),
           ]
         : []),
     ],
-    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio, isReadOnlyAuditor]
+    [L, openEditModal, deleteClientRecord, capabilities.supportsClientCardStudio, isReadOnlyAuditor, effectiveCanDelete]
   );
 
   const handleToggleSort = useCallback((colKey: string) => {
@@ -2005,7 +2017,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             secondaryIcon={<QrCode size={20} strokeWidth={1.8} aria-hidden="true" />}
             secondaryLabel={L('Smart Pass', 'Pass QR/NFC', 'البطاقة الذكية')}
             onDelete={
-              isReadOnlyAuditor
+              !effectiveCanDelete
                 ? undefined
                 : (id) => {
                     const found = clientsById.get(id);
@@ -2036,7 +2048,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         language={language}
         actions={bulkActions}
         onExport={handleExportCsv}
-        onDelete={isReadOnlyAuditor ? undefined : handleBulkDelete}
+        onDelete={!effectiveCanDelete ? undefined : handleBulkDelete}
         onClear={() => setSelectedIds(new Set())}
       />
 
@@ -2077,7 +2089,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         }}
         onClose={() => setInspectedClient(null)}
         onSelectItem={(c) => setInspectedClient(c)}
-        onDelete={isReadOnlyAuditor ? undefined : (c) => void deleteClientRecord(c)}
+        onDelete={!effectiveCanDelete ? undefined : (c) => void deleteClientRecord(c)}
         renderBody={(client, tab) => {
           const rfm = rfmByClientId.get(client.id);
           const balDzd = Math.round(centimesToDzd(client.balanceCentimes || 0));

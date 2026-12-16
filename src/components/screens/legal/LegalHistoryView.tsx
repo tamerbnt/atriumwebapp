@@ -8,6 +8,7 @@ import {
 } from '../../../services/store';
 import { useLegalData } from './legalData';
 import { formatMoney } from '../../../utils/rules';
+import { filterMattersByRole, type LegalCabinetRoleKey } from '../../../utils/legalDepth';
 import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
@@ -35,13 +36,14 @@ interface LegalLedgerItem {
 }
 
 export const LegalHistoryView: React.FC = React.memo(() => {
-  const { branches, currentBusinessId, currentBranchId, currentBranch, language, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
+  const { branches, currentBusinessId, currentBranchId, currentBranch, language, activeLegalRole, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
     (s) => ({
       branches: s.branches,
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       currentBranch: selectCurrentBranchFromState(s),
       language: s.language,
+      activeLegalRole: s.activeLegalRole,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       isSyncTimeout: s.isSyncTimeout || false,
@@ -68,9 +70,21 @@ export const LegalHistoryView: React.FC = React.memo(() => {
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
+  const { visibleMatters, visibleHearings } = useMemo(() => {
+    const allowed = filterMattersByRole(matters || [], activeLegalRole as LegalCabinetRoleKey);
+    const allIds = new Set((matters || []).map((m) => m.id));
+    const allowedIds = new Set(allowed.map((m) => m.id));
+    return {
+      visibleMatters: allowed,
+      visibleHearings: (hearings || []).filter(
+        (h) => !h.matterId || !allIds.has(h.matterId) || allowedIds.has(h.matterId)
+      ),
+    };
+  }, [matters, hearings, activeLegalRole]);
+
   const allItems = useMemo<LegalLedgerItem[]>(() => {
     const out: LegalLedgerItem[] = [];
-    (matters || []).forEach((m) => {
+    visibleMatters.forEach((m) => {
       out.push({
         id: `mat_${m.id}`,
         group: 'matters_deeds',
@@ -98,7 +112,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
         branchId: d.branchId,
       });
     });
-    (hearings || []).forEach((h) => {
+    visibleHearings.forEach((h) => {
       out.push({
         id: `hr_${h.id}`,
         group: 'hearings_cash',
@@ -141,7 +155,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
       });
     });
     return out;
-  }, [matters, notaryDeeds, hearings, cashReceipts, scfEntries, isAr, isEn]);
+  }, [visibleMatters, notaryDeeds, visibleHearings, cashReceipts, scfEntries, isAr, isEn]);
 
   const stats = useMemo(() => {
     const mattersDeedsCount = allItems.filter((i) => i.group === 'matters_deeds').length;
@@ -347,7 +361,7 @@ export const LegalHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-legal-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Ref #', 'Title', 'Party/Court', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Ref #', 'Title', 'Party/Court', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.refNumber, i.title, i.partyOrCourt, i.amountDzd, i.status, i.dateStr])
         )
       }

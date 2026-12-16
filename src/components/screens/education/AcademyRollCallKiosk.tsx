@@ -38,6 +38,7 @@ import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { FilterSelect } from '../../ui/FilterSelect';
 import { Button, notifyModalValidationError } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
@@ -72,7 +73,8 @@ export const AcademyRollCallKiosk: React.FC = () => {
     }),
     shallowEqualObjects
   );
-  const { batchRecordAttendance, unlockEduSessionAttendance, retryCloudSync } = useAtriumActions();
+  const { batchRecordAttendance, unlockEduSessionAttendance, sendEduParentCommunication, retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -105,6 +107,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
 
   const [attendanceMap, setAttendanceMap] = useState<AttendanceMapState>({});
   const [isSessionLocked, setIsSessionLocked] = useState(false);
+  const effectiveLocked = isSessionLocked || isReadOnlyAuditor;
   const [lockedTimestamp, setLockedTimestamp] = useState<string | null>(null);
   const [lockedByStaff, setLockedByStaff] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -168,7 +171,8 @@ export const AcademyRollCallKiosk: React.FC = () => {
       setLockedByStaff('');
     }
     setPedagogyTopic(activeSession.topic || '');
-  }, [activeSession?.id, enrolledStudents.length, sessionEduRecords.length]);
+    setHomeworkNotes(activeSession.homeworkNotes || '');
+  }, [activeSession?.id, activeSession?.topic, activeSession?.homeworkNotes, enrolledStudents.length, sessionEduRecords.length]);
 
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return enrolledStudents;
@@ -200,7 +204,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
   }, [enrolledStudents, attendanceMap]);
 
   const handleMarkAllPresent = () => {
-    if (isSessionLocked) return;
+    if (effectiveLocked) return;
     const updated: AttendanceMapState = {};
     enrolledStudents.forEach((s) => {
       updated[s.id] = { status: 'present' };
@@ -216,7 +220,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
   };
 
   const handleSetStatus = (studentId: string, status: QuickStatus) => {
-    if (isSessionLocked) return;
+    if (effectiveLocked) return;
     setAttendanceMap((prev) => ({
       ...prev,
       [studentId]: {
@@ -271,7 +275,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
           (s.phone && s.phone.trim() === unwrapped)
       );
       if (!student) return false;
-      if (isSessionLocked) {
+      if (effectiveLocked) {
         playScanFeedbackTone('warn');
         showToast({
           type: 'warning',
@@ -292,10 +296,10 @@ export const AcademyRollCallKiosk: React.FC = () => {
       });
       return true;
     });
-  }, [enrolledStudents, crmCredentials, isSessionLocked, isRtl, isEn]);
+  }, [enrolledStudents, crmCredentials, effectiveLocked, isRtl, isEn]);
 
   const handleSubmitRollCall = () => {
-    if (!activeSession) return;
+    if (!activeSession || effectiveLocked) return;
     const statusMap: Record<QuickStatus, AttendanceStatus> = {
       present: 'Present',
       absent: 'Absent',
@@ -315,7 +319,10 @@ export const AcademyRollCallKiosk: React.FC = () => {
       };
     });
 
-    batchRecordAttendance(activeSession.id, activeSession.cohortId, records);
+    batchRecordAttendance(activeSession.id, activeSession.cohortId, records, {
+      topic: pedagogyTopic,
+      homeworkNotes,
+    });
     setPendingSaveReason(undefined);
     setIsSessionLocked(true);
     setLockedTimestamp(nextLockedTs);
@@ -324,6 +331,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
 
   const handleConfirmUnlockReason = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!activeSession || !unlockReason.trim()) {
       notifyModalValidationError();
       return;
@@ -344,20 +352,26 @@ export const AcademyRollCallKiosk: React.FC = () => {
   };
 
   const handleSendGuardianAlert = (student: EduStudent) => {
-    const cleanPhone = (student.guardianPhone || student.phone || '').replace(/[^0-9]/g, '');
+    if (isReadOnlyAuditor) return;
     const sessionTime = `${activeSession?.startTime || '09:00'} - ${activeSession?.endTime || '11:00'}`;
     const cohortName = activeCohort?.name || activeSession?.cohortName || 'Cours Académie';
+    const subject = isRtl
+      ? `إشعار غياب: ${student.fullName} (${cohortName})`
+      : isEn
+      ? `Absence Notice: ${student.fullName} (${cohortName})`
+      : `Avis d'absence : ${student.fullName} (${cohortName})`;
     const text = isRtl
       ? `السلام عليكم، نعلمكم بغياب الطالب(ة) ${student.fullName} اليوم في حصة [${cohortName}] المنعقدة في الفترة (${sessionTime}). يرجى التواصل مع إدارة المركز للتبرير.`
+      : isEn
+      ? `Hello, the academy administration informs you that ${student.fullName} was absent today for [${cohortName}] (${sessionTime}). Please contact the registrar to justify.`
       : `Bonjour, l'administration de l'académie vous informe de l'absence de l'étudiant(e) ${student.fullName} aujourd'hui pour la séance de [${cohortName}] (${sessionTime}). Merci de contacter la scolarité pour régulariser.`;
 
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    }
-    showToast({
-      type: 'success',
-      title: isRtl ? 'تم تجهيز إشعار الولي' : isEn ? 'Guardian Alert Queued' : "Avis d'absence transmis",
-      message: `${student.guardianName || student.fullName} (+213 ${cleanPhone}) · ${lockedByStaff || activeSession?.instructorName || ''}`,
+    sendEduParentCommunication({
+      studentId: student.id,
+      channel: 'whatsapp',
+      category: 'attendance',
+      subject,
+      body: text,
     });
     setNotifyingStudent(null);
   };
@@ -409,7 +423,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 }))}
               />
             </div>
-            {isSessionLocked ? (
+            {isSessionLocked && !isReadOnlyAuditor ? (
               <button
                 type="button"
                 data-guide-action="edu-rollcall-unlock"
@@ -425,7 +439,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
           </div>
         }
         primaryAction={
-          !isSessionLocked
+          !effectiveLocked
             ? {
                 label: isRtl ? 'تأكيد وقفل ورقة الحضور' : "Valider & Verrouiller l'Appel",
                 icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
@@ -526,24 +540,26 @@ export const AcademyRollCallKiosk: React.FC = () => {
         data-sq-border="solid"
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--pod)] p-4"
       >
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-sq="ctl"
-            data-sq-border="none"
-            disabled={isSessionLocked}
-            onClick={handleMarkAllPresent}
-            className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white t-small font-semibold flex items-center gap-2 cursor-pointer transition-colors"
-          >
-            <Check size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{isRtl ? 'تحديد الكل حاضرون بلمسة واحدة' : 'Tout Marquer Présent (1 Clic)'}</span>
-          </button>
-          <span className="t-cap text-[var(--muted)] hidden sm:inline">
-            {isRtl
-              ? 'ثم انقر على الغائبين لتعديل حالتهم فورياً'
-              : 'Puis basculez les 1 ou 2 absents individuellement.'}
-          </span>
-        </div>
+        {!isReadOnlyAuditor && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-sq="ctl"
+              data-sq-border="none"
+              disabled={effectiveLocked}
+              onClick={handleMarkAllPresent}
+              className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white t-small font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+            >
+              <Check size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{isRtl ? 'تحديد الكل حاضرون بلمسة واحدة' : 'Tout Marquer Présent (1 Clic)'}</span>
+            </button>
+            <span className="t-cap text-[var(--muted)] hidden sm:inline">
+              {isRtl
+                ? 'ثم انقر على الغائبين لتعديل حالتهم فورياً'
+                : 'Puis basculez les 1 ou 2 absents individuellement.'}
+            </span>
+          </div>
+        )}
         <div className="w-full sm:w-auto flex items-center gap-2">
           <div className="w-full sm:w-72">
             <div
@@ -561,17 +577,19 @@ export const AcademyRollCallKiosk: React.FC = () => {
               />
             </div>
           </div>
-          <button
-            type="button"
-            data-sq="ctl"
-            data-sq-border="solid"
-            onClick={() => setIsRollCallScannerOpen(true)}
-            className="h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
-            title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC'}
-          >
-            <QrCode size={16} strokeWidth={2} aria-hidden="true" />
-            <span className="hidden md:inline">{isRtl ? 'مسح البطاقات' : isEn ? 'Scan Cards' : 'Scanner Badges'}</span>
-          </button>
+          {!isReadOnlyAuditor && (
+            <button
+              type="button"
+              data-sq="ctl"
+              data-sq-border="solid"
+              onClick={() => setIsRollCallScannerOpen(true)}
+              className="h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
+              title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC'}
+            >
+              <QrCode size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="hidden md:inline">{isRtl ? 'مسح البطاقات' : isEn ? 'Scan Cards' : 'Scanner Badges'}</span>
+            </button>
+          )}
           <ListAdvancedMenuButton
             language={language}
             canResetFilters={searchQuery.trim().length > 0}
@@ -629,7 +647,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     type="button"
                     data-sq="thumb"
                     data-sq-border="none"
-                    disabled={isSessionLocked}
+                    disabled={effectiveLocked}
                     onClick={() => handleSetStatus(student.id, 'present')}
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'present'
@@ -645,7 +663,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     type="button"
                     data-sq="thumb"
                     data-sq-border="none"
-                    disabled={isSessionLocked}
+                    disabled={effectiveLocked}
                     onClick={() => handleSetStatus(student.id, 'absent')}
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'absent'
@@ -661,7 +679,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     type="button"
                     data-sq="thumb"
                     data-sq-border="none"
-                    disabled={isSessionLocked}
+                    disabled={effectiveLocked}
                     onClick={() => handleSetStatus(student.id, 'late')}
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'late'
@@ -677,7 +695,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     type="button"
                     data-sq="thumb"
                     data-sq-border="none"
-                    disabled={isSessionLocked}
+                    disabled={effectiveLocked}
                     onClick={() => handleSetStatus(student.id, 'excused')}
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'excused'
@@ -698,16 +716,18 @@ export const AcademyRollCallKiosk: React.FC = () => {
                       ? `${student.guardianRelation || 'Tuteur'}: ${student.guardianName}`
                       : 'Tuteur non renseigné'}
                   </span>
-                  <button
-                    type="button"
-                    data-sq="ctl-sm"
-                    data-sq-border="none"
-                    onClick={() => setNotifyingStudent(student)}
-                    className="flex items-center gap-1 px-2 py-1 bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 font-semibold cursor-pointer transition-colors"
-                  >
-                    <MessageCircle size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>{isRtl ? 'إشعار الولي' : "Avis d'absence"}</span>
-                  </button>
+                  {!isReadOnlyAuditor && (
+                    <button
+                      type="button"
+                      data-sq="ctl-sm"
+                      data-sq-border="none"
+                      onClick={() => setNotifyingStudent(student)}
+                      className="flex items-center gap-1 px-2 py-1 bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 font-semibold cursor-pointer transition-colors"
+                    >
+                      <MessageCircle size={16} strokeWidth={2} aria-hidden="true" />
+                      <span>{isRtl ? 'إشعار الولي' : "Avis d'absence"}</span>
+                    </button>
+                  )}
                 </div>
               )}
               </div>
@@ -737,7 +757,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             >
               <input
                 type="text"
-                disabled={isSessionLocked}
+                disabled={effectiveLocked}
                 value={pedagogyTopic}
                 onChange={(e) => setPedagogyTopic(e.target.value)}
                 placeholder={
@@ -760,7 +780,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             >
               <input
                 type="text"
-                disabled={isSessionLocked}
+                disabled={effectiveLocked}
                 value={homeworkNotes}
                 onChange={(e) => setHomeworkNotes(e.target.value)}
                 placeholder={
@@ -777,7 +797,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
       </ScreenPod>
 
       <KineticModalShell
-        isOpen={Boolean(notifyingStudent)}
+        isOpen={Boolean(notifyingStudent) && !isReadOnlyAuditor}
         onClose={() => setNotifyingStudent(null)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -846,7 +866,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
       </KineticModalShell>
 
       <PinVerificationModal
-        isOpen={isPinModalOpen}
+        isOpen={isPinModalOpen && !isReadOnlyAuditor}
         onClose={() => setIsPinModalOpen(false)}
         onSuccess={() => {
           setIsPinModalOpen(false);
@@ -908,7 +928,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
         </div>
       </KineticModalShell>
 
-      {isRollCallScannerOpen && (
+      {isRollCallScannerOpen && !isReadOnlyAuditor && (
         <UniversalCameraScannerModal
           isOpen={isRollCallScannerOpen}
           onClose={() => setIsRollCallScannerOpen(false)}

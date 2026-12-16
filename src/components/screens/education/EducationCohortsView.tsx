@@ -34,7 +34,7 @@ import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -73,10 +73,11 @@ type CourseCat = 'All' | 'Language' | 'Technology' | 'Academic' | 'Arts';
 export const EducationCohortsView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { eduCohorts, eduCourses, eduClassrooms, eduEnrollments, eduStudents, staff, currentUser, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { eduCohorts, eduCourses, eduClassrooms, eduEnrollments, eduStudents, staff, currentUser, activeEducationRole, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduCohorts: selectCurrentEduCohortsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
@@ -85,6 +86,7 @@ export const EducationCohortsView: React.FC = () => {
       eduStudents: selectCurrentEduStudentsFromState(s),
       staff: selectCurrentStaffFromState(s),
       currentUser: s.currentUser,
+      activeEducationRole: s.activeEducationRole,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
@@ -94,6 +96,8 @@ export const EducationCohortsView: React.FC = () => {
     }),
     shallowEqualObjects
   );
+  const isInstructor = (activeEducationRole || currentUser?.role || 'owner') === 'instructor';
+  const canManageCohorts = !isReadOnlyAuditor && !isInstructor;
   const {
     addEduCohort,
     updateEduCohort,
@@ -211,6 +215,7 @@ export const EducationCohortsView: React.FC = () => {
 
   const handleCreateCohort = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageCohorts) return;
     let course = eduCourses.find((co) => co.id === formData.courseId);
     if (!course) {
       const courseTitle = formData.newCourseTitle.trim() || formData.name.trim();
@@ -289,6 +294,7 @@ export const EducationCohortsView: React.FC = () => {
   };
 
   const handleToggleMilestone = (cohortId: string, milestoneIndex: number) => {
+    if (!canManageCohorts) return;
     const cohort = eduCohorts.find((c) => c.id === cohortId);
     if (!cohort || !cohort.syllabusMilestones) return;
     const updated = cohort.syllabusMilestones.map((m, idx) =>
@@ -323,7 +329,7 @@ export const EducationCohortsView: React.FC = () => {
       c.status,
     ]);
     downloadCsvSafe(`cohorts-catalog-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
-  }, [sortedCohorts, branchesById, currentBranch, language, isAr, isEn]);
+  }, [sortedCohorts, branchesById, currentBranch, language, isAr, isEn, businessCurrency]);
 
   const filterSections: KineticFilterSection[] = useMemo(() => {
     const branchOpts = [
@@ -437,24 +443,28 @@ export const EducationCohortsView: React.FC = () => {
           setInspectorTab('overview');
         },
       },
-      {
-        id: 'start',
-        label: isAr ? 'تفعيل' : isEn ? 'Launch' : 'Lancer',
-        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => {
-          deleteEduCohort(cohort.id);
-          if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
-        },
-      },
+      ...(canManageCohorts
+        ? [
+            {
+              id: 'start',
+              label: isAr ? 'تفعيل' : isEn ? 'Launch' : 'Lancer',
+              icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
+            },
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => {
+                deleteEduCohort(cohort.id);
+                if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, updateEduCohort, deleteEduCohort, selectedCohort?.id]
+    [isAr, isEn, updateEduCohort, deleteEduCohort, selectedCohort?.id, canManageCohorts]
   );
 
   const getCohortDetailActions = useCallback(
@@ -468,7 +478,7 @@ export const EducationCohortsView: React.FC = () => {
           setInspectorTab('overview');
         },
       },
-      ...(cohort.status !== 'InProgress'
+      ...(canManageCohorts && cohort.status !== 'InProgress'
         ? [
             {
               id: 'start',
@@ -478,17 +488,21 @@ export const EducationCohortsView: React.FC = () => {
             },
           ]
         : []),
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => {
-          deleteEduCohort(cohort.id);
-          if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
-        },
-      },
+      ...(canManageCohorts
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => {
+                deleteEduCohort(cohort.id);
+                if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, updateEduCohort, deleteEduCohort, selectedCohort?.id]
+    [isAr, isEn, updateEduCohort, deleteEduCohort, selectedCohort?.id, canManageCohorts]
   );
 
   const cohortColumns: ColumnDefinition<EduCohort>[] = useMemo(
@@ -599,7 +613,7 @@ export const EducationCohortsView: React.FC = () => {
         },
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language]
+    [t, isAr, isEn, branchesById, currentBranch, language, businessCurrency]
   );
 
   const cohortEnrolledStudents = activeCohort
@@ -644,12 +658,16 @@ export const EducationCohortsView: React.FC = () => {
       <ScreenHeaderBar
         icon={<GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_cohorts_title')}
-        primaryAction={{
-          label: t('edu_modal_add_cohort'),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsAddCohortModalOpen(true),
-          dataAction: 'add-course',
-        }}
+        primaryAction={
+          canManageCohorts
+            ? {
+                label: t('edu_modal_add_cohort'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsAddCohortModalOpen(true),
+                dataAction: 'add-course',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -749,8 +767,8 @@ export const EducationCohortsView: React.FC = () => {
             setCohortSortDir(dir);
           }}
           openItemId={activeCohort?.id ?? null}
-          selectedIds={selectedCohortIds}
-          onSelectionChange={setSelectedCohortIds}
+          selectedIds={canManageCohorts ? selectedCohortIds : undefined}
+          onSelectionChange={canManageCohorts ? setSelectedCohortIds : undefined}
           pinnedIds={pinnedCohortIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -774,58 +792,70 @@ export const EducationCohortsView: React.FC = () => {
           getRowMeta={getCohortRowMeta}
           getFanActions={getCohortFanActions}
           getDetailActions={getCohortDetailActions}
-          onDelete={(cohort) => {
-            deleteEduCohort(cohort.id);
-            if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
-          }}
-          bulkSecondaryAction={{
-            label: isAr ? 'بدء الدراسة' : isEn ? 'Start Term' : 'Lancer',
-            icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: (ids) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'education_cohort',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `بدء أفواج (${ids.size})`
-                    : isEn
-                    ? `Start cohorts (${ids.size})`
-                    : `Lancement cohortes (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => updateEduCohort(id, { status: 'InProgress' }));
+          onDelete={
+            canManageCohorts
+              ? (cohort) => {
+                  deleteEduCohort(cohort.id);
+                  if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
                 }
-              );
-              setSelectedCohortIds(new Set<string>());
-            },
-            variant: 'primary',
-          }}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'education_cohort',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف أفواج (${ids.size})`
-                  : isEn
-                  ? `Delete cohorts (${ids.size})`
-                  : `Suppression cohortes (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteEduCohort(id));
-              }
-            );
-            setSelectedCohortIds(new Set<string>());
-            if (selectedCohort && ids.has(selectedCohort.id)) setSelectedCohort(null);
-          }}
+              : undefined
+          }
+          bulkSecondaryAction={
+            canManageCohorts
+              ? {
+                  label: isAr ? 'بدء الدراسة' : isEn ? 'Start Term' : 'Lancer',
+                  icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'education_cohort',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `بدء أفواج (${ids.size})`
+                          : isEn
+                          ? `Start cohorts (${ids.size})`
+                          : `Lancement cohortes (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => updateEduCohort(id, { status: 'InProgress' }));
+                      }
+                    );
+                    setSelectedCohortIds(new Set<string>());
+                  },
+                  variant: 'primary',
+                }
+              : undefined
+          }
+          onBulkDelete={
+            canManageCohorts
+              ? (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'education_cohort',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف أفواج (${ids.size})`
+                        : isEn
+                        ? `Delete cohorts (${ids.size})`
+                        : `Suppression cohortes (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteEduCohort(id));
+                    }
+                  );
+                  setSelectedCohortIds(new Set<string>());
+                  if (selectedCohort && ids.has(selectedCohort.id)) setSelectedCohort(null);
+                }
+              : undefined
+          }
           emptyTitle={t('edu_no_cohorts_found')}
           emptyDescription={t('edu_no_cohorts_found')}
-          primaryActionLabel={t('edu_modal_add_cohort')}
-          onAddFirstItem={() => setIsAddCohortModalOpen(true)}
+          primaryActionLabel={canManageCohorts ? t('edu_modal_add_cohort') : undefined}
+          onAddFirstItem={canManageCohorts ? () => setIsAddCohortModalOpen(true) : undefined}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -880,10 +910,14 @@ export const EducationCohortsView: React.FC = () => {
           setInspectorTab('overview');
         }}
         onClose={() => setSelectedCohort(null)}
-        onDelete={(c) => {
-          deleteEduCohort(c.id);
-          setSelectedCohort(null);
-        }}
+        onDelete={
+          canManageCohorts
+            ? (c) => {
+                deleteEduCohort(c.id);
+                setSelectedCohort(null);
+              }
+            : undefined
+        }
         renderBody={(cohort, tab) => {
           const occupancyPct = Math.min(100, Math.round((cohort.enrolledCount / Math.max(1, cohort.maxStudents)) * 100));
           const completedMilestones = cohort.syllabusMilestones?.filter((m) => m.completed).length || 0;
@@ -908,10 +942,11 @@ export const EducationCohortsView: React.FC = () => {
                       <button
                         key={idx}
                         type="button"
+                        disabled={!canManageCohorts}
                         data-sq="card"
                         data-sq-border="solid"
                         onClick={() => handleToggleMilestone(cohort.id, idx)}
-                        className={`w-full text-left rtl:text-right flex items-start gap-3 p-3 transition-all cursor-pointer ${
+                        className={`w-full text-left rtl:text-right flex items-start gap-3 p-3 transition-all cursor-pointer disabled:cursor-default ${
                           milestone.completed
                             ? '[--sq-stroke:#a7f3d0] dark:[--sq-stroke:rgba(6,78,59,0.5)] bg-[#DDF5E8]/40 dark:bg-emerald-950/20'
                             : 'bg-[var(--pod)]'
@@ -990,25 +1025,27 @@ export const EducationCohortsView: React.FC = () => {
 
           return (
             <>
-              <InspectorSection index={0}>
-                <InspectorQuickActions
-                  actions={[
-                    {
-                      id: 'start',
-                      label: isAr ? 'بدء الدورة' : isEn ? 'Mark In Progress' : 'Démarrer',
-                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: cohort.status !== 'InProgress',
-                      onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
-                    },
-                    {
-                      id: 'complete',
-                      label: isAr ? 'إنهاء الفوج' : isEn ? 'Mark Completed' : 'Clôturer',
-                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => updateEduCohort(cohort.id, { status: 'Completed' }),
-                    },
-                  ]}
-                />
-              </InspectorSection>
+              {canManageCohorts && (
+                <InspectorSection index={0}>
+                  <InspectorQuickActions
+                    actions={[
+                      {
+                        id: 'start',
+                        label: isAr ? 'بدء الدورة' : isEn ? 'Mark In Progress' : 'Démarrer',
+                        icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                        primary: cohort.status !== 'InProgress',
+                        onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
+                      },
+                      {
+                        id: 'complete',
+                        label: isAr ? 'إنهاء الفوج' : isEn ? 'Mark Completed' : 'Clôturer',
+                        icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => updateEduCohort(cohort.id, { status: 'Completed' }),
+                      },
+                    ]}
+                  />
+                </InspectorSection>
+              )}
 
               <InspectorSection index={1} title={isAr ? 'طاقة الاستيعاب' : isEn ? 'Capacity' : 'Remplissage'}>
                 <InspectorCard>
@@ -1061,7 +1098,7 @@ export const EducationCohortsView: React.FC = () => {
                 </InspectorCard>
               </InspectorSection>
 
-              {cohort.status !== 'Completed' && (
+              {canManageCohorts && cohort.status !== 'Completed' && (
                 <InspectorSection index={3}>
                   <InspectorWideButton
                     label={isAr ? 'تبديل حالة الفوج إلى مكتمل' : isEn ? 'Complete Cohort Cycle' : 'Clôturer la Cohorte'}
@@ -1077,7 +1114,7 @@ export const EducationCohortsView: React.FC = () => {
       />
 
       <KineticModalShell
-        isOpen={isAddCohortModalOpen}
+        isOpen={isAddCohortModalOpen && canManageCohorts}
         onClose={() => setIsAddCohortModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"

@@ -27,6 +27,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -58,6 +59,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const {
     eduStudents,
@@ -179,6 +181,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
 
   const handleIssue = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!selectedStudent || !selectedCohort) return;
     if (!passesAttendanceThreshold) {
       showToast({
@@ -255,13 +258,13 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
     : '';
 
   const handleReissue = () => {
-    if (!activeCert) return;
+    if (isReadOnlyAuditor || !activeCert) return;
     const reissued = reissueEduCertificate(activeCert.id);
     if (reissued) setPreviewCert(reissued);
   };
 
   const handleConfirmRevoke = () => {
-    if (!activeCert) return;
+    if (isReadOnlyAuditor || !activeCert) return;
     const ok = revokeEduCertificate(activeCert.id, revokeReason || L('Administrative revocation', 'Révocation administrative', 'إلغاء إداري'));
     if (ok) {
       setPreviewCert({
@@ -318,7 +321,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6 t-cap print:overflow-visible print:p-0">
-          {isRevokeInputOpen && activeCert && !isRevoked && (
+          {isRevokeInputOpen && activeCert && !isRevoked && !isReadOnlyAuditor && (
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -601,7 +604,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         {/* Pinned Footer Bar */}
         <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">
           <div className="flex flex-wrap items-center gap-1.5">
-            {activeCert && !isRevoked && (
+            {activeCert && !isRevoked && !isReadOnlyAuditor && (
               <>
                 <Button
                   tone="soft"
@@ -680,16 +683,18 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               {t('common_cancel')}
             </Button>
             {!activeCert ? (
-              <Button
-                tone="accent"
-                size={36}
-                leading={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />}
-                type="submit"
-                form="cert-issue-form"
-                disabled={!meetsCertEligibility}
-              >
-                {t('edu_cert_generate')}
-              </Button>
+              !isReadOnlyAuditor ? (
+                <Button
+                  tone="accent"
+                  size={36}
+                  leading={<FileCheck size={16} strokeWidth={2} aria-hidden="true" />}
+                  type="submit"
+                  form="cert-issue-form"
+                  disabled={!meetsCertEligibility}
+                >
+                  {t('edu_cert_generate')}
+                </Button>
+              ) : null
             ) : (
               <Button
                 tone="accent"

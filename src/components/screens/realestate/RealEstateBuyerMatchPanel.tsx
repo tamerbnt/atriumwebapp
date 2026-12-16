@@ -3,7 +3,7 @@ import { MessageSquare, Plus, Sparkles, X } from 'lucide-react';
 import type { BuyerDemandProfile, RealEstateProperty } from '../../../types/index';
 import { buildBuyerMatchAlerts } from '../../../utils/realEstateDepth';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
@@ -40,6 +40,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
     shallowEqualObjects
   );
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -69,6 +70,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
 
   const handleSaveBuyer = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!clientFullName.trim() || !clientPhone.trim()) {
       showToast(L('Enter buyer name and phone.', 'Saisissez le nom et téléphone.', 'أدخل اسم المشتري ورقم الهاتف.'), 'warning');
       return;
@@ -106,9 +108,11 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{L('Smart Buyer Match & WhatsApp Alerts', 'Rapprochement Acquéreurs & Alertes WhatsApp', 'مطابقة المشترين وإشعارات واتساب')}</span>
           </h2>
-          <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
-            {L('Add Buyer Demand', 'Nouvel Acquéreur', 'إضافة طلب مشتري')}
-          </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
+              {L('Add Buyer Demand', 'Nouvel Acquéreur', 'إضافة طلب مشتري')}
+            </AtriumButton>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 t-cap">
@@ -238,7 +242,7 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
                     { value: 'Land', label: 'Terrain' },
                   ]}
                 />
-                <LabelInput type="number" label={L('Max Budget (DZD)', 'Budget Max (DA)', 'الميزانية')} value={maxBudgetDzd} onChange={setMaxBudgetDzd} />
+                <LabelInput type="number" label={L(`Max Budget (${businessCurrency})`, `Budget Max (${businessCurrency})`, `الميزانية (${businessCurrency})`)} value={maxBudgetDzd} onChange={setMaxBudgetDzd} />
                 <LabelInput type="number" label={L('Min m²', 'Surface Min m²', 'المساحة')} value={minSurfaceM2} onChange={setMinSurfaceM2} />
               </div>
             </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Building, CheckCircle2, GraduationCap, HardHat, Palmtree, Plus, Users } from 'lucide-react';
 import type {
   DevLot,
@@ -18,8 +18,11 @@ import {
   validateVefaMilestones,
 } from '../../../utils/realEstateDepth';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import {
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
   shallowEqualObjects,
   showToast,
@@ -70,22 +73,43 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
   onSaveStudentBed,
   onSaveVacationStay,
 }) => {
-  const { account, currentBusiness, currentBranch, currentUser, language } = useAtriumSelector(
+  const { account, currentBusiness, currentBranch, currentUser, language, activeRealEstateRole, businessConfig } = useAtriumSelector(
     (s) => ({
       account: s.account,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
       language: s.language,
+      activeRealEstateRole: s.activeRealEstateRole,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
+
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('real_estate', activeRealEstateRole, businessConfig),
+    [activeRealEstateRole, businessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    businessConfig?.tradePresetId ||
+      (Array.isArray(businessConfig?.enabledModules) && businessConfig.enabledModules.length > 0)
+  );
+  const isSyndicEnabled =
+    (categoryCaps.isModuleEnabled('syndic_copro_calls') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('syndic_copro_calls');
+  const isVefaEnabled =
+    (categoryCaps.isModuleEnabled('developer_programs_vefa') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('developer_programs_vefa');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const [modeTab, setModeTab] = useState<'syndic' | 'vefa' | 'student' | 'vacation'>('syndic');
+  const [modeTab, setModeTab] = useState<'syndic' | 'vefa' | 'student' | 'vacation'>(() =>
+    isSyndicEnabled ? 'syndic' : isVefaEnabled ? 'vefa' : 'student'
+  );
   const tabTransition = useTabTransition(modeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
 
@@ -129,6 +153,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
 
   const handleCreateSyndicCall = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor || !isSyndicEnabled) return;
     const nowIso = new Date().toISOString();
     const bldg =
       syndicBuildings[0] ||
@@ -177,6 +202,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
   };
 
   const handleRecordAssembly = () => {
+    if (isReadOnlyAuditor || !isSyndicEnabled) return;
     const nowIso = new Date().toISOString();
     const total = syndicBuildings[0]?.totalTantiemes || Number(bldgTotalTantiemes) || 1000;
     const p = Number(presentTantiemes) || 0;
@@ -210,6 +236,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
 
   const handleCreateVefaLot = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor || !isVefaEnabled) return;
     const pcts = milestonePctStr.split(',').map((s) => Number(s.trim()));
     const codes: DevVefaMilestone['code'][] = ['RESERVATION', 'FONDATIONS', 'GROS_OEUVRE', 'CLOS_COUVERT', 'LIVRAISON'];
     const labels = ['Réservation', 'Fondations', 'Gros Œuvre', 'Clos & Couvert', 'Livraison Clés'];
@@ -338,11 +365,21 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
   };
 
   const tabs: Array<{ id: typeof modeTab; label: string; icon: React.ReactNode }> = [
-    { id: 'syndic', label: L('Syndic Co-Ownership', 'Syndic Copropriété', 'اتحاد الملاك'), icon: <Building size={20} strokeWidth={1.8} aria-hidden="true" /> },
-    { id: 'vefa', label: L('VEFA Developers', 'Promoteurs VEFA', 'الترقية العقارية VEFA'), icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    ...(isSyndicEnabled
+      ? [{ id: 'syndic' as const, label: L('Syndic Co-Ownership', 'Syndic Copropriété', 'اتحاد الملاك'), icon: <Building size={20} strokeWidth={1.8} aria-hidden="true" /> }]
+      : []),
+    ...(isVefaEnabled
+      ? [{ id: 'vefa' as const, label: L('VEFA Developers', 'Promoteurs VEFA', 'الترقية العقارية VEFA'), icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" /> }]
+      : []),
     { id: 'student', label: L('Student Housing', 'Résidences Étudiantes', 'الإقامات الطلابية'), icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" /> },
     { id: 'vacation', label: L('Vacation Rentals', 'Locations Saisonnières', 'الإيجار الموسمي'), icon: <Palmtree size={20} strokeWidth={1.8} aria-hidden="true" /> },
   ];
+
+  useEffect(() => {
+    if (!tabs.some((tb) => tb.id === modeTab) && tabs[0]) {
+      setModeTab(tabs[0].id);
+    }
+  }, [isSyndicEnabled, isVefaEnabled, modeTab]);
 
   return (
     <ScreenPod>
@@ -371,26 +408,28 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
           revealKey={tabTransition.revealKey}
           skeleton={<VerticalTabSkeleton preset="form_cards" />}
         >
-        {displayTab === 'syndic' && (
+        {displayTab === 'syndic' && isSyndicEnabled && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <form onSubmit={handleCreateSyndicCall} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
               <h3 className="t-label font-semibold text-[var(--ink)]">{L('Issue Tantièmes Fund Call', 'Appel de Fonds par Tantièmes', 'إصدار استدعاء أموال')}</h3>
               <div className="grid grid-cols-3 gap-2">
                 <LabelInput label={L('Building', 'Immeuble', 'العمارة')} value={bldgName} onChange={setBldgName} placeholder="Résidence Jasmins" />
                 <LabelInput type="number" label={L('Total Tantièmes', 'Tantièmes', 'الأسهم')} value={bldgTotalTantiemes} onChange={setBldgTotalTantiemes} />
-                <LabelInput type="number" label={L('Budget (DZD)', 'Budget (DA)', 'الميزانية (دج)')} value={callBudgetDzd} onChange={setCallBudgetDzd} />
+                <LabelInput type="number" label={L(`Budget (${businessCurrency})`, `Budget (${businessCurrency})`, `الميزانية (${businessCurrency})`)} value={callBudgetDzd} onChange={setCallBudgetDzd} />
               </div>
-              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {L('Generate Exact Centimes Allocation', 'Émettre Appel de Fonds', 'توزيع الميزانية')}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {L('Generate Exact Centimes Allocation', 'Émettre Appel de Fonds', 'توزيع الميزانية')}
+                </AtriumButton>
+              )}
               {syndicFundCalls.slice(0, 2).map((c) => (
                 <div key={c.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums">
                   <div className="flex justify-between font-semibold">
                     <span>{c.callNumber} · {c.buildingName}</span>
-                    <span>{formatMoney(c.totalBudgetDzd, language)}</span>
+                    <span>{formatMoney(c.totalBudgetDzd, businessCurrency)}</span>
                   </div>
                   <div className="text-[11px] text-[var(--muted)] mt-1">
-                    {c.allocations.map((a) => `${a.lotNumber}: ${formatMoney(a.amountDzd, language)}`).join(' · ')}
+                    {c.allocations.map((a) => `${a.lotNumber}: ${formatMoney(a.amountDzd, businessCurrency)}`).join(' · ')}
                   </div>
                 </div>
               ))}
@@ -411,9 +450,11 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
                 <LabelInput type="number" label={L('Present', 'Présents', 'حاضرون')} value={presentTantiemes} onChange={setPresentTantiemes} />
                 <LabelInput type="number" label={L('Proxies', 'Pouvoirs', 'وكالات')} value={representedTantiemes} onChange={setRepresentedTantiemes} />
               </div>
-              <AtriumButton type="button" variant="secondary" size="sm" onClick={handleRecordAssembly}>
-                {L('Validate & Record Assembly', 'Calculer Quorum & Enregistrer', 'التحقق من النصاب')}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton type="button" variant="secondary" size="sm" onClick={handleRecordAssembly}>
+                  {L('Validate & Record Assembly', 'Calculer Quorum & Enregistrer', 'التحقق من النصاب')}
+                </AtriumButton>
+              )}
               {syndicAssemblies.slice(0, 2).map((a) => (
                 <div key={a.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] flex justify-between items-center tabular-nums">
                   <span>{a.title} ({a.buildingName})</span>
@@ -426,25 +467,27 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
           </div>
         )}
 
-        {displayTab === 'vefa' && (
+        {displayTab === 'vefa' && isVefaEnabled && (
           <form onSubmit={handleCreateVefaLot} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
             <h3 className="t-label font-semibold text-[var(--ink)]">{L('VEFA Program Lot & 100% Milestone Guard', 'Lot VEFA & Échéancier 100% Loi 11-04', 'وحدة VEFA ومراحل الدفع')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <LabelInput label={L('Program', 'Programme', 'المشروع')} value={progName} onChange={setProgName} placeholder="Résidence Horizon" />
               <LabelInput label={L('Lot Code', 'Code Lot', 'رمز الوحدة')} value={lotCode} onChange={setLotCode} />
-              <LabelInput type="number" label={L('Price (DZD)', 'Prix (DA)', 'السعر (دج)')} value={lotPriceDzd} onChange={setLotPriceDzd} />
+              <LabelInput type="number" label={L(`Price (${businessCurrency})`, `Prix (${businessCurrency})`, `السعر (${businessCurrency})`)} value={lotPriceDzd} onChange={setLotPriceDzd} />
               <LabelInput label={L('Milestones % (sum=100)', 'Paliers % (somme=100)', 'المراحل %')} value={milestonePctStr} onChange={setMilestonePctStr} />
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />}>
-              {L('Validate & Save VEFA Lot', 'Valider & Créer Lot VEFA', 'التحقق وحفظ الوحدة')}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm" icon={<CheckCircle2 size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />}>
+                {L('Validate & Save VEFA Lot', 'Valider & Créer Lot VEFA', 'التحقق وحفظ الوحدة')}
+              </AtriumButton>
+            )}
             {devLots.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2">
                 {devLots.slice(0, 4).map((lot) => (
                   <div key={lot.id} className="p-3 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums">
                     <div className="flex justify-between font-semibold">
                       <span>{lot.lotCode} · {lot.programName}</span>
-                      <span>{formatMoney(lot.priceDzd, language)}</span>
+                      <span>{formatMoney(lot.priceDzd, businessCurrency)}</span>
                     </div>
                     <div className="text-[11px] text-[var(--muted)] mt-1">
                       {lot.milestones.map((m) => `${m.label}: ${(m.percentBps / 100).toFixed(0)}%`).join(' · ')}
@@ -463,23 +506,25 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
               <LabelInput label={L('Residence', 'Résidence', 'الإقامة')} value={resName} onChange={setResName} />
               <LabelInput label={L('Bed Code', 'Code Lit', 'رمز السرير')} value={bedCode} onChange={setBedCode} />
               <LabelInput label={L('Student Name', 'Étudiant', 'اسم الطالب')} value={studentName} onChange={setStudentName} placeholder="Optionnel" />
-              <LabelInput type="number" label={L('Monthly Rate (DZD)', 'Tarif/Mois (DA)', 'الأجرة الشهرية')} value={monthlyRateDzd} onChange={setMonthlyRateDzd} />
+              <LabelInput type="number" label={L(`Monthly Rate (${businessCurrency})`, `Tarif/Mois (${businessCurrency})`, `الأجرة الشهرية (${businessCurrency})`)} value={monthlyRateDzd} onChange={setMonthlyRateDzd} />
             </div>
             <div className="flex items-center justify-between gap-3">
               <label className="flex items-center gap-2">
-                <LiveSwitch checked={depositPaid} onCheckedChange={setDepositPaid} />
+                <LiveSwitch checked={depositPaid} onCheckedChange={setDepositPaid} disabled={isReadOnlyAuditor} />
                 <span>{L('Semester deposit collected', 'Caution semestrielle encaissée', 'تم تحصيل ضمان الفصل')}</span>
               </label>
-              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                {L('Save Bed Assignment', 'Enregistrer Lit', 'حفظ السرير')}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                  {L('Save Bed Assignment', 'Enregistrer Lit', 'حفظ السرير')}
+                </AtriumButton>
+              )}
             </div>
             {studentBeds.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
                 {studentBeds.map((b) => (
                   <div key={b.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums">
                     <div className="font-semibold">{b.bedCode} · {b.status}</div>
-                    <div className="text-[var(--muted)]">{b.studentName || L('Vacant', 'Libre', 'شاغر')} · {formatMoney(b.monthlyRateDzd, language)}</div>
+                    <div className="text-[var(--muted)]">{b.studentName || L('Vacant', 'Libre', 'شاغر')} · {formatMoney(b.monthlyRateDzd, businessCurrency)}</div>
                   </div>
                 ))}
               </div>
@@ -503,11 +548,13 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <LabelInput type="date" label={L('Check-In', 'Arrivée', 'تاريخ الدخول')} value={checkInDate} onChange={setCheckInDate} required />
               <LabelInput type="date" label={L('Check-Out', 'Départ', 'تاريخ المغادرة')} value={checkOutDate} onChange={setCheckOutDate} required />
-              <LabelInput type="number" label={L('Nightly Rate (DZD)', 'Tarif Nuitée (DA)', 'سعر الليلة')} value={nightlyRateDzd} onChange={setNightlyRateDzd} />
+              <LabelInput type="number" label={L(`Nightly Rate (${businessCurrency})`, `Tarif Nuitée (${businessCurrency})`, `سعر الليلة (${businessCurrency})`)} value={nightlyRateDzd} onChange={setNightlyRateDzd} />
             </div>
-            <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-              {L('Confirm Seasonal Stay', 'Confirmer Séjour', 'تأكيد الإقامة')}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                {L('Confirm Seasonal Stay', 'Confirmer Séjour', 'تأكيد الإقامة')}
+              </AtriumButton>
+            )}
             {vacationStays.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
                 {vacationStays.map((s) => (
@@ -516,7 +563,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
                       <span className="font-semibold block">{s.stayCode} · {s.guestName}</span>
                       <span className="text-[var(--muted)]">{s.checkInDate} → {s.checkOutDate} ({s.nightsCount}n)</span>
                     </div>
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(s.totalAmountDzd, language)}</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(s.totalAmountDzd, businessCurrency)}</span>
                   </div>
                 ))}
               </div>

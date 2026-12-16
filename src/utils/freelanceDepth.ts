@@ -26,11 +26,19 @@ export interface FreelanceFxRatesConfig {
   usdToDzdRate?: number | null;
 }
 
+export type FreelanceFxRatesInput =
+  | FreelanceFxRatesConfig
+  | Partial<Record<CurrencyCode, number>>;
+
 export function getConfiguredFreelanceFxRates(
-  configured?: FreelanceFxRatesConfig | null
+  configured?: FreelanceFxRatesInput | null
 ): Record<CurrencyCode, number> {
-  const eurRaw = Number(configured?.eurToDzdRate);
-  const usdRaw = Number(configured?.usdToDzdRate);
+  const cfg = configured as
+    | (FreelanceFxRatesConfig & Partial<Record<CurrencyCode, number>>)
+    | null
+    | undefined;
+  const eurRaw = Number(cfg?.eurToDzdRate ?? cfg?.EUR);
+  const usdRaw = Number(cfg?.usdToDzdRate ?? cfg?.USD);
   return {
     DZD: 1,
     EUR: Number.isFinite(eurRaw) && eurRaw > 0 ? eurRaw : DEFAULT_FREELANCE_FX_RATES_TO_DZD.EUR,
@@ -41,7 +49,7 @@ export function getConfiguredFreelanceFxRates(
 export function resolveFreelanceFxRate(
   currency?: CurrencyCode | string | null,
   explicitRate?: number | null,
-  configuredRates?: FreelanceFxRatesConfig | null
+  configuredRates?: FreelanceFxRatesInput | null
 ): number {
   const cur = (currency || 'DZD') as CurrencyCode;
   if (cur === 'DZD') return 1;
@@ -77,7 +85,7 @@ export function convertFreelanceAmountToTarget(
   amount: number,
   fromCurrency?: CurrencyCode | string | null,
   targetCurrency: CurrencyCode | string = 'DZD',
-  configuredRates?: FreelanceFxRatesConfig | null,
+  configuredRates?: FreelanceFxRatesInput | null,
   explicitFromRateToDzd?: number | null
 ): number {
   const val = Number(amount || 0);

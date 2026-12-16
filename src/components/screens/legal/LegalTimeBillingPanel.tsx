@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Clock, FileText, Plus, Printer, Trash2, CheckSquare, Square, Receipt } from 'lucide-react';
+import { Clock, FileText, Plus, Printer, Trash2, CheckSquare, Square, Receipt, CheckCircle2 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { showToast } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
@@ -35,6 +35,9 @@ interface LegalTimeBillingPanelProps {
     paymentMethod?: 'especes' | 'cheque' | 'virement' | 'baridimob';
     notes?: string;
   }) => { ok: boolean; invoice?: LegalFeeInvoice; message?: string };
+  canDelete?: boolean;
+  onDeleteFeeInvoice?: (id: string) => void;
+  onUpdateFeeInvoiceStatus?: (id: string, status: LegalFeeInvoice['status'], paidAmountDzd?: number) => void;
 }
 
 export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
@@ -50,6 +53,9 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
   onAddTimeEntry,
   onDeleteTimeEntry,
   onGenerateFeeInvoice,
+  canDelete = true,
+  onDeleteFeeInvoice,
+  onUpdateFeeInvoiceStatus,
 }) => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
@@ -486,10 +492,30 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                       {inv.timbreDzd > 0 ? ` · Timbre ${formatMoney(inv.timbreDzd, businessCurrency)}` : ''}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="font-mono font-semibold tabular-nums text-stone-900 dark:text-stone-100">
                       {formatMoney(inv.totalTtcDzd, businessCurrency)}
                     </span>
+                    <span
+                      className={
+                        inv.status === 'Paid'
+                          ? 'text-[11px] font-medium text-emerald-700 dark:text-emerald-400'
+                          : 'text-[11px] font-medium text-amber-700 dark:text-amber-400'
+                      }
+                    >
+                      {inv.status}
+                    </span>
+                    {!isReadOnlyAuditor && onUpdateFeeInvoiceStatus && inv.status !== 'Paid' && (
+                      <AtriumButton
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onUpdateFeeInvoiceStatus(inv.id, 'Paid', inv.totalTtcDzd)}
+                        icon={<CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" />}
+                        className="whitespace-nowrap shrink-0"
+                      >
+                        {isAr ? 'مدفوعة' : language === 'en' ? 'Mark Paid' : 'Payée'}
+                      </AtriumButton>
+                    )}
                     <AtriumButton
                       variant="outline"
                       size="sm"
@@ -499,6 +525,16 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
                     >
                       {t('legal_depth_print_invoice', language)}
                     </AtriumButton>
+                    {!isReadOnlyAuditor && canDelete && onDeleteFeeInvoice && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteFeeInvoice(inv.id)}
+                        aria-label={`delete-invoice-${inv.id}`}
+                        className="p-1.5 text-stone-400 hover:text-red-600"
+                      >
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

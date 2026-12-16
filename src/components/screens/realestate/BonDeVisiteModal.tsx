@@ -397,7 +397,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
                     {formatDisclosureSummary(
                       [
                         clientImpression,
-                        counterOfferDzd > 0 ? `${counterOfferDzd.toLocaleString()} DZD` : null,
+                        counterOfferDzd > 0 ? formatMoney(counterOfferDzd, businessCurrency) : null,
                         feedbackNotes || null,
                       ],
                       isAr ? 'تقييم الزائر والعرض المالي' : 'Évaluation acquéreur & contre-offre'
@@ -428,7 +428,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
                       { value: 'Unfavorable', label: 'Défavorable (Ne correspond pas)' },
                     ]}
                   />
-                  <LabelInput type="number" label={isAr ? 'العرض المالي المقترح (د.ج)' : isEn ? 'Client Counter-Offer (DZD)' : 'Proposition de Prix Client (DZD)'} value={counterOfferDzd} onChange={(v) => setCounterOfferDzd(Number(v))} />
+                  <LabelInput type="number" label={isAr ? `العرض المالي المقترح (${businessCurrency})` : isEn ? `Client Counter-Offer (${businessCurrency})` : `Proposition de Prix Client (${businessCurrency})`} value={counterOfferDzd} onChange={(v) => setCounterOfferDzd(Number(v))} />
                 </div>
                 <LabelInput label={isAr ? 'ملاحظات الزيارة' : isEn ? 'Visit Notes' : 'Notes de Visite & Remarques du Négociateur'} value={feedbackNotes} onChange={setFeedbackNotes} placeholder="Ex: Travaux peinture à prévoir, visite seconde fois..." />
               </div>

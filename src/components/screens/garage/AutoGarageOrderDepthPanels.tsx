@@ -17,6 +17,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentStaffFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import {
   DEFAULT_INSPECTION_CHECKLIST,
@@ -26,7 +27,8 @@ import {
   type InspectionChecklistItem,
 } from '../../../utils/garageDepth';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { useGarageData, type RepairOrder } from './garageData';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { LabelInput } from '../../ui/LabelInput';
@@ -49,12 +51,29 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const { staff, currentUser } = useAtriumSelector(
-    (s) => ({ staff: selectCurrentStaffFromState(s), currentUser: s.currentUser }),
+  const { staff, currentUser, activeGarageRole, businessConfig } = useAtriumSelector(
+    (s) => ({
+      staff: selectCurrentStaffFromState(s),
+      currentUser: s.currentUser,
+      activeGarageRole: s.activeGarageRole,
+      businessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
     shallowEqualObjects
   );
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('auto_garage', activeGarageRole, businessConfig),
+    [activeGarageRole, businessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    businessConfig?.tradePresetId ||
+      (Array.isArray(businessConfig?.enabledModules) && businessConfig.enabledModules.length > 0)
+  );
+  const isInsuranceClaimsEnabled =
+    (categoryCaps.isModuleEnabled('insurance_claims') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('insurance_claims');
 
   const garageStaff = useMemo(
     () => (staff || []).filter((s) => !s.status || s.status === 'active'),
@@ -148,6 +167,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
   );
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isReadOnlyAuditor) return;
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 1_500_000) {
@@ -200,80 +220,84 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               isLast
             />
           </InspectorCard>
-          <div className="mt-3 space-y-2.5">
-            <LabelInput
-              field="estimateApprover"
-              label={L('Approving Signatory', 'Nom du Signataire', 'اسم الموافق')}
-              value={approverName}
-              onChange={setApproverName}
-              width="100%"
-              height={38}
-              corner={12}
-            />
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              className="w-full"
-              icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
-              disabled={isApproved}
-              onClick={() => {
-                approveWorkOrderEstimate(order.id, approverName);
-                showToast({
-                  type: 'success',
-                  title: L('Estimate Approved', 'Devis Approuvé', 'تم اعتماد العرض'),
-                  message: L(
-                    'Part unit prices were snapshotted at approval.',
-                    'Les prix des pièces ont été figés pour détecter toute dérive à la facturation.',
-                    'تم تثبيت أسعار القطع للمقارنة عند الفوترة.'
-                  ),
-                });
-              }}
-            >
-              {isApproved
-                ? L('Estimate Already Approved', 'Devis Déjà Approuvé', 'العرض معتمد مسبقاً')
-                : L('Approve Estimate & Lock Prices', 'Approuver le Devis Client', 'اعتماد عرض السعر')}
-            </AtriumButton>
-          </div>
+          {!isReadOnlyAuditor && (
+            <div className="mt-3 space-y-2.5">
+              <LabelInput
+                field="estimateApprover"
+                label={L('Approving Signatory', 'Nom du Signataire', 'اسم الموافق')}
+                value={approverName}
+                onChange={setApproverName}
+                width="100%"
+                height={38}
+                corner={12}
+              />
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                className="w-full"
+                icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
+                disabled={isApproved}
+                onClick={() => {
+                  approveWorkOrderEstimate(order.id, approverName);
+                  showToast({
+                    type: 'success',
+                    title: L('Estimate Approved', 'Devis Approuvé', 'تم اعتماد العرض'),
+                    message: L(
+                      'Part unit prices were snapshotted at approval.',
+                      'Les prix des pièces ont été figés pour détecter toute dérive à la facturation.',
+                      'تم تثبيت أسعار القطع للمقارنة عند الفوترة.'
+                    ),
+                  });
+                }}
+              >
+                {isApproved
+                  ? L('Estimate Already Approved', 'Devis Déjà Approuvé', 'العرض معتمد مسبقاً')
+                  : L('Approve Estimate & Lock Prices', 'Approuver le Devis Client', 'اعتماد عرض السعر')}
+              </AtriumButton>
+            </div>
+          )}
         </InspectorSection>
 
         <InspectorSection index={1} title={L('Diagnostic & Damage Photos', 'Photos Diagnostic & Devis', 'صور التشخيص والأضرار')}>
-          <div className="space-y-2.5">
-            <LabelInput
-              field="estimatePhotoCaption"
-              label={L('Photo Caption', 'Légende Photo', 'وصف الصورة')}
-              value={photoCaption}
-              onChange={setPhotoCaption}
-              placeholder={L('Ex: Brake pad wear front left', 'Ex: Disque AV fissuré', 'مثال: تآكل فرامل أمامية')}
-              width="100%"
-              height={38}
-              corner={12}
-            />
-            <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold cursor-pointer">
-              <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span>{L('Attach Inspection Photo', 'Joindre Photo Diagnostic', 'إرفاق صورة تشخيص')}</span>
-              <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
-            </label>
-            <AtriumButton
-              variant="secondary"
-              size="sm"
-              className="w-full"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => {
-                if (!photoCaption.trim()) return;
-                attachEstimatePhoto(order.id, {
-                  id: `eph_${Date.now()}`,
-                  name: 'marker-note.svg',
-                  caption: photoCaption.trim(),
-                  dataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="%23eee"/></svg>',
-                  capturedAt: new Date().toISOString(),
-                });
-                setPhotoCaption('');
-              }}
-              disabled={!photoCaption.trim()}
-            >
-              {L('Save Note Marker Photo', 'Consigner Repère Visuel', 'تسجيل ملاحظة مصورة')}
-            </AtriumButton>
-          </div>
+          {!isReadOnlyAuditor && (
+            <div className="space-y-2.5">
+              <LabelInput
+                field="estimatePhotoCaption"
+                label={L('Photo Caption', 'Légende Photo', 'وصف الصورة')}
+                value={photoCaption}
+                onChange={setPhotoCaption}
+                placeholder={L('Ex: Brake pad wear front left', 'Ex: Disque AV fissuré', 'مثال: تآكل فرامل أمامية')}
+                width="100%"
+                height={38}
+                corner={12}
+              />
+              <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold cursor-pointer">
+                <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
+                <span>{L('Attach Inspection Photo', 'Joindre Photo Diagnostic', 'إرفاق صورة تشخيص')}</span>
+                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+              </label>
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                className="w-full"
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => {
+                  if (!photoCaption.trim()) return;
+                  attachEstimatePhoto(order.id, {
+                    id: `eph_${Date.now()}`,
+                    name: 'marker-note.svg',
+                    caption: photoCaption.trim(),
+                    dataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="%23eee"/></svg>',
+                    capturedAt: new Date().toISOString(),
+                  });
+                  setPhotoCaption('');
+                }}
+                disabled={!photoCaption.trim()}
+              >
+                {L('Save Note Marker Photo', 'Consigner Repère Visuel', 'تسجيل ملاحظة مصورة')}
+              </AtriumButton>
+            </div>
+          )}
           {(order.estimatePhotos || []).length > 0 && (
             <div className="grid grid-cols-2 gap-2 mt-3">
               {(order.estimatePhotos || []).map((photo) => (
@@ -286,14 +310,16 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                   <img src={photo.dataUrl} alt={photo.caption} className="w-full h-20 object-cover rounded-lg" />
                   <div className="flex items-center justify-between gap-1">
                     <span className="t-cap text-[var(--ink)] truncate">{photo.caption}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeEstimatePhoto(order.id, photo.id)}
-                      className="text-black/50 hover:text-rose-500 p-0.5 cursor-pointer"
-                      aria-label="Remove photo"
-                    >
-                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                    </button>
+                    {!isReadOnlyAuditor && (
+                      <button
+                        type="button"
+                        onClick={() => removeEstimatePhoto(order.id, photo.id)}
+                        className="text-black/50 hover:text-rose-500 p-0.5 cursor-pointer"
+                        aria-label="Remove photo"
+                      >
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -317,31 +343,33 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               onChange={setSelectedFlatRateId}
               options={flatRateCatalog.map((item) => ({
                 value: item.id,
-                label: `${item.code} · ${item.label} (${item.standardHours}h · ${item.hourlyRateDzd.toLocaleString()} DA/h)`,
+                label: `${item.code} · ${item.label} (${item.standardHours}h · ${item.hourlyRateDzd.toLocaleString()} ${businessCurrency}/h)`,
               }))}
               width="100%"
               height={40}
               corner={12}
             />
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              className="w-full"
-              icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
-              disabled={!selectedCatalog || Boolean(order.isLockedInvoiced)}
-              onClick={() => {
-                if (!selectedCatalog) return;
-                const techStaff = garageStaff.find((s) => s.fullName === timerTechName);
-                addFlatRateLaborLine(order.id, selectedCatalog, techStaff?.id, timerTechName);
-                showToast({
-                  type: 'success',
-                  title: L('Labor Line Added', 'Barème Ajouté', 'تمت إضافة العمل'),
-                  message: `${selectedCatalog.label} (${selectedCatalog.standardHours}h)`,
-                });
-              }}
-            >
-              {L('Add Flat-Rate Labor Line', 'Ajouter au Devis Main-d’œuvre', 'إضافة لليد العاملة')}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                className="w-full"
+                icon={<Wrench size={16} strokeWidth={2} aria-hidden="true" />}
+                disabled={!selectedCatalog || Boolean(order.isLockedInvoiced)}
+                onClick={() => {
+                  if (!selectedCatalog) return;
+                  const techStaff = garageStaff.find((s) => s.fullName === timerTechName);
+                  addFlatRateLaborLine(order.id, selectedCatalog, techStaff?.id, timerTechName);
+                  showToast({
+                    type: 'success',
+                    title: L('Labor Line Added', 'Barème Ajouté', 'تمت إضافة العمل'),
+                    message: `${selectedCatalog.label} (${selectedCatalog.standardHours}h)`,
+                  });
+                }}
+              >
+                {L('Add Flat-Rate Labor Line', 'Ajouter au Devis Main-d’œuvre', 'إضافة لليد العاملة')}
+              </AtriumButton>
+            )}
           </div>
           {(order.laborLines || []).length > 0 && (
             <div className="mt-3">
@@ -350,8 +378,8 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                   <InspectorListItem
                     key={line.id}
                     title={line.label}
-                    subtitle={`${line.flatRateCode} · ${line.hours}h × ${line.hourlyRateDzd.toLocaleString()} DA`}
-                    metaRight={!isMechanicRole ? formatMoney(line.totalDzd, language) : undefined}
+                    subtitle={`${line.flatRateCode} · ${line.hours}h × ${line.hourlyRateDzd.toLocaleString()} ${businessCurrency}`}
+                    metaRight={!isMechanicRole ? formatMoney(line.totalDzd, businessCurrency) : undefined}
                     isLast={i === (order.laborLines || []).length - 1}
                   />
                 ))}
@@ -385,7 +413,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               height={38}
               corner={12}
             />
-            {runningLog ? (
+            {!isReadOnlyAuditor && (runningLog ? (
               <AtriumButton
                 variant="secondary"
                 size="sm"
@@ -409,7 +437,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               >
                 {L('Start Bay Time Clock', 'Démarrer Chrono Atelier', 'بدء توقيت العمل')}
               </AtriumButton>
-            )}
+            ))}
           </div>
           {orderTimeLogs.length > 0 && (
             <div className="mt-3">
@@ -421,7 +449,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                     subtitle={
                       log.status === 'running'
                         ? L('Running...', 'En cours...', 'قيد التشغيل...')
-                        : `${log.durationMinutes} min · Commission ${formatMoney(log.commissionDzd || 0, language)}`
+                        : `${log.durationMinutes} min · Commission ${formatMoney(log.commissionDzd || 0, businessCurrency)}`
                     }
                     badge={{
                       label: log.status === 'running' ? L('Active', 'Actif', 'نشط') : L('Logged', 'Pointé', 'مسجل'),
@@ -457,34 +485,37 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
             onChange={setSelectedDetailingId}
             options={detailingPackages.map((pkg) => ({
               value: pkg.id,
-              label: `${pkg.name} (${pkg.durationMinutes} min · ${pkg.priceDzd.toLocaleString()} DA)`,
+              label: `${pkg.name} (${pkg.durationMinutes} min · ${pkg.priceDzd.toLocaleString()} ${businessCurrency})`,
             }))}
             width="100%"
             height={40}
             corner={12}
           />
-          <AtriumButton
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
-            disabled={!detailingPackages.find((p) => p.id === selectedDetailingId) || Boolean(order.isLockedInvoiced)}
-            onClick={() => {
-              const pkg = detailingPackages.find((p) => p.id === selectedDetailingId);
-              if (!pkg) return;
-              applyDetailingPackage(order.id, pkg);
-              showToast({
-                type: 'success',
-                title: L('Detailing Added', 'Forfait Ajouté', 'تمت إضافة الباقة'),
-                message: pkg.name,
-              });
-            }}
-          >
-            {L('Apply Detailing Package', 'Appliquer Pack Detailing', 'تطبيق باقة التلميع')}
-          </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
+              disabled={!detailingPackages.find((p) => p.id === selectedDetailingId) || Boolean(order.isLockedInvoiced)}
+              onClick={() => {
+                const pkg = detailingPackages.find((p) => p.id === selectedDetailingId);
+                if (!pkg) return;
+                applyDetailingPackage(order.id, pkg);
+                showToast({
+                  type: 'success',
+                  title: L('Detailing Added', 'Forfait Ajouté', 'تمت إضافة الباقة'),
+                  message: pkg.name,
+                });
+              }}
+            >
+              {L('Apply Detailing Package', 'Appliquer Pack Detailing', 'تطبيق باقة التلميع')}
+            </AtriumButton>
+          )}
         </div>
       </InspectorSection>
 
+      {isInsuranceClaimsEnabled && (
       <InspectorSection index={1} title={L('Body Shop Insurance Claim', 'Dossier Sinistre Assurance Carrosserie', 'ملف تعويض التأمين')}>
         <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
@@ -541,48 +572,51 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
             />
           </div>
           <InspectorCard>
-            <InspectorKeyValue label={L('Insurer Share', 'Prise en charge Assurance', 'حصة التأمين')} value={formatMoney(claimPreview.insurerShareDzd, language)} tone="ok" />
-            <InspectorKeyValue label={L('Client Remainder', 'Reste à Charge Client', 'المتبقي على الزبون')} value={formatMoney(claimPreview.clientShareDzd, language)} tone="warn" isLast />
+            <InspectorKeyValue label={L('Insurer Share', 'Prise en charge Assurance', 'حصة التأمين')} value={formatMoney(claimPreview.insurerShareDzd, businessCurrency)} tone="ok" />
+            <InspectorKeyValue label={L('Client Remainder', 'Reste à Charge Client', 'المتبقي على الزبون')} value={formatMoney(claimPreview.clientShareDzd, businessCurrency)} tone="warn" isLast />
           </InspectorCard>
-          <AtriumButton
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            icon={<ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => {
-              if (!claimNumber.trim()) {
-                showToast({
-                  type: 'warning',
-                  title: L('Claim # Required', 'N° Sinistre requis', 'رقم الملف مطلوب'),
-                  message: L('Enter the insurance claim reference.', 'Renseignez le numéro de dossier sinistre.', 'أدخل رقم ملف التأمين.'),
+          {!isReadOnlyAuditor && (
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              icon={<ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => {
+                if (!claimNumber.trim()) {
+                  showToast({
+                    type: 'warning',
+                    title: L('Claim # Required', 'N° Sinistre requis', 'رقم الملف مطلوب'),
+                    message: L('Enter the insurance claim reference.', 'Renseignez le numéro de dossier sinistre.', 'أدخل رقم ملف التأمين.'),
+                  });
+                  return;
+                }
+                upsertInsuranceClaim({
+                  id: existingClaim?.id || `clm_${Date.now()}`,
+                  branchId: order.branchId || 'branch_garage_main',
+                  workOrderId: order.id,
+                  orderNumber: order.orderNumber,
+                  insurerName: insurerName.trim() || 'SAA',
+                  claimNumber: claimNumber.trim(),
+                  claimedDzd: parseFloat(claimedDzd) || 0,
+                  approvedDzd: parseFloat(approvedDzd) || 0,
+                  deductibleDzd: parseFloat(deductibleDzd) || 0,
+                  insurerShareDzd: claimPreview.insurerShareDzd,
+                  clientShareDzd: claimPreview.clientShareDzd,
+                  status: 'agreed',
                 });
-                return;
-              }
-              upsertInsuranceClaim({
-                id: existingClaim?.id || `clm_${Date.now()}`,
-                branchId: order.branchId || 'branch_garage_main',
-                workOrderId: order.id,
-                orderNumber: order.orderNumber,
-                insurerName: insurerName.trim() || 'SAA',
-                claimNumber: claimNumber.trim(),
-                claimedDzd: parseFloat(claimedDzd) || 0,
-                approvedDzd: parseFloat(approvedDzd) || 0,
-                deductibleDzd: parseFloat(deductibleDzd) || 0,
-                insurerShareDzd: claimPreview.insurerShareDzd,
-                clientShareDzd: claimPreview.clientShareDzd,
-                status: 'agreed',
-              });
-              showToast({
-                type: 'success',
-                title: L('Insurance Claim Saved', 'Dossier Sinistre Enregistré', 'تم حفظ ملف التأمين'),
-                message: `${claimNumber.trim()} · Assurance ${formatMoney(claimPreview.insurerShareDzd, language)}`,
-              });
-            }}
-          >
-            {L('Save Insurance Claim', 'Enregistrer Prise en Charge', 'حفظ ملف التأمين')}
-          </AtriumButton>
+                showToast({
+                  type: 'success',
+                  title: L('Insurance Claim Saved', 'Dossier Sinistre Enregistré', 'تم حفظ ملف التأمين'),
+                  message: `${claimNumber.trim()} · Assurance ${formatMoney(claimPreview.insurerShareDzd, businessCurrency)}`,
+                });
+              }}
+            >
+              {L('Save Insurance Claim', 'Enregistrer Prise en Charge', 'حفظ ملف التأمين')}
+            </AtriumButton>
+          )}
         </div>
       </InspectorSection>
+      )}
 
       <InspectorSection index={2} title={L('Inspection Center PV (7 Points)', 'Contrôle Technique — PV 7 Points', 'محضر الفحص التقني (7 نقاط)')}>
         <div className="space-y-2">
@@ -596,7 +630,9 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               <span className="font-medium text-[var(--ink)] truncate">{item.label}</span>
               <select
                 value={item.result}
+                disabled={isReadOnlyAuditor}
                 onChange={(e) => {
+                  if (isReadOnlyAuditor) return;
                   const res = e.target.value as InspectionChecklistItem['result'];
                   setPvChecklist((prev) => prev.map((c) => (c.code === item.code ? { ...c, result: res } : c)));
                 }}
@@ -618,37 +654,39 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               isLast
             />
           </InspectorCard>
-          <AtriumButton
-            variant="primary"
-            size="sm"
-            className="w-full"
-            icon={<ClipboardCheck size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => {
-              const pvNumber = `PV-${new Date().getFullYear()}-${String(inspectionPvs.length + 1).padStart(4, '0')}`;
-              createInspectionPv({
-                id: `pv_${Date.now()}`,
-                branchId: order.branchId || 'branch_garage_main',
-                workOrderId: order.id,
-                plateNumber: order.vehiclePlate,
-                odometerKm: order.inOdometerKm || 0,
-                pvNumber,
-                inspectionDate: new Date().toISOString().slice(0, 10),
-                inspectorName: order.technicianName || currentUser?.fullName || 'Contrôleur',
-                verdict: pvPreview.verdict,
-                defectsCount: pvPreview.defectsCount,
-                majorDefectsCount: pvPreview.majorDefectsCount,
-                validUntil: pvPreview.validUntil,
-                checklist: pvChecklist,
-              });
-              showToast({
-                type: 'success',
-                title: L('Inspection PV Issued', 'PV Contrôle Émis', 'تم إصدار محضر الفحص'),
-                message: `${pvNumber} · ${pvPreview.verdict}`,
-              });
-            }}
-          >
-            {L('Issue Inspection PV', 'Émettre PV Contrôle Technique', 'إصدار محضر الفحص')}
-          </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              className="w-full"
+              icon={<ClipboardCheck size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => {
+                const pvNumber = `PV-${new Date().getFullYear()}-${String(inspectionPvs.length + 1).padStart(4, '0')}`;
+                createInspectionPv({
+                  id: `pv_${Date.now()}`,
+                  branchId: order.branchId || 'branch_garage_main',
+                  workOrderId: order.id,
+                  plateNumber: order.vehiclePlate,
+                  odometerKm: order.inOdometerKm || 0,
+                  pvNumber,
+                  inspectionDate: new Date().toISOString().slice(0, 10),
+                  inspectorName: order.technicianName || currentUser?.fullName || 'Contrôleur',
+                  verdict: pvPreview.verdict,
+                  defectsCount: pvPreview.defectsCount,
+                  majorDefectsCount: pvPreview.majorDefectsCount,
+                  validUntil: pvPreview.validUntil,
+                  checklist: pvChecklist,
+                });
+                showToast({
+                  type: 'success',
+                  title: L('Inspection PV Issued', 'PV Contrôle Émis', 'تم إصدار محضر الفحص'),
+                  message: `${pvNumber} · ${pvPreview.verdict}`,
+                });
+              }}
+            >
+              {L('Issue Inspection PV', 'Émettre PV Contrôle Technique', 'إصدار محضر الفحص')}
+            </AtriumButton>
+          )}
           {orderPvs.length > 0 && (
             <InspectorCard>
               {orderPvs.map((pv, i) => (

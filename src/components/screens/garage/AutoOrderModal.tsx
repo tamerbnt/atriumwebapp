@@ -35,6 +35,7 @@ import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface AutoOrderModalProps {
   isOpen: boolean;
@@ -65,6 +66,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const businessCurrency = useBusinessCurrency();
   const warrantyDays = currentBusinessConfig?.categorySettings?.warrantyDays ?? 90;
   const warrantyKm = currentBusinessConfig?.categorySettings?.warrantyKm ?? 5000;
 
@@ -583,7 +585,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {displayTab === "dispatch" && <div className="space-y-4 animate-in fade-in">
 <LabelInput field="orderDiagnostic" label={language === "ar" ? "وصف العطل والشكوى الأولية" : "Symptômes & motif de dépose (Panne constatée)"} value={diagnostic} onChange={setDiagnostic} placeholder="Ex: Bruit suspect au freinage, voyant moteur orange, révision vidange..." width="100%" height={40} corner={12} required />
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-<LabelInput field="orderEstimatedCost" label={language === "ar" ? "التقدير المالي الأولي (د.ج)" : "Devis prévisionnel (DA HT)"} type="number" placeholder="18500" value={estimatedCost} onChange={setEstimatedCost} width="100%" height={40} corner={12} />
+<LabelInput field="orderEstimatedCost" label={language === "ar" ? `التقدير المالي الأولي (${businessCurrency})` : `Devis prévisionnel (${businessCurrency} HT)`} type="number" placeholder="18500" value={estimatedCost} onChange={setEstimatedCost} width="100%" height={40} corner={12} />
 <LabelSelect field="orderAssignedBayId" label={language === "ar" ? "جسر الرفع / المنصة" : "Pont élévateur assigné"} value={assignedBayId} onChange={setAssignedBayId} options={bayOptions} width="100%" height={40} corner={12} />
 <LabelSelect field="orderTechnician" label={language === "ar" ? "الميكانيكي المكلف" : "Technicien responsable"} value={technician} onChange={setTechnician} options={technicianOptions} width="100%" height={40} corner={12} />
 </div>

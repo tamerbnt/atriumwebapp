@@ -9,9 +9,10 @@ import {
   KpiSparkCard,
   RankedBarList,
 } from '@/atrium';
-import { useDashboardShellState } from '../../../services/store';
+import { useAtriumSelector, useDashboardShellState } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useLegalData } from './legalData';
+import { filterMattersByRole, type LegalCabinetRoleKey } from '../../../utils/legalDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
@@ -50,19 +51,37 @@ export const LegalDashboardView: React.FC = () => {
     lastSyncedAt,
   } = useDashboardShellState();
 
+  const activeLegalRole = useAtriumSelector((s) => s.activeLegalRole);
   const {
     entities,
-    matters,
-    hearings,
-    deadlines,
+    matters: rawMatters,
+    hearings: rawHearings,
+    deadlines: rawDeadlines,
     notaryDeeds,
-    escrowAccounts,
+    escrowAccounts: rawEscrowAccounts,
     cashReceipts,
     scfEntries,
     holidays,
     addMatter,
     addCPCADeadline,
   } = useLegalData();
+
+  const { matters, hearings, deadlines, escrowAccounts } = useMemo(() => {
+    const visibleMatters = filterMattersByRole(
+      rawMatters || [],
+      activeLegalRole as LegalCabinetRoleKey
+    );
+    const allMatterIds = new Set((rawMatters || []).map((m) => m.id));
+    const visibleMatterIds = new Set(visibleMatters.map((m) => m.id));
+    const isVisible = (matterId?: string) =>
+      !matterId || !allMatterIds.has(matterId) || visibleMatterIds.has(matterId);
+    return {
+      matters: visibleMatters,
+      hearings: (rawHearings || []).filter((h) => isVisible(h.matterId)),
+      deadlines: (rawDeadlines || []).filter((d) => isVisible(d.matterId)),
+      escrowAccounts: (rawEscrowAccounts || []).filter((e) => isVisible(e.matterId)),
+    };
+  }, [rawMatters, rawHearings, rawDeadlines, rawEscrowAccounts, activeLegalRole]);
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',

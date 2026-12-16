@@ -6,9 +6,11 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import type { BuyerDemandProfile, RealEstateLease, RealEstateProperty } from '../../../types/index';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { ALGERIA_58_WILAYAS } from '../../../utils/algerianWilayas';
 
 export const RealEstateClientsView: React.FC = () => {
+  const businessCurrency = useBusinessCurrency();
   const { properties, leases, buyers } = useRealEstateData();
 
   const safeProps: RealEstateProperty[] = Array.isArray(properties) ? properties : [];
@@ -34,13 +36,13 @@ export const RealEstateClientsView: React.FC = () => {
       roleTabs={[
         { value: 'Buyer', label: 'Acheteurs', partyKind: 'person' },
         { value: 'Tenant', label: 'Locataires', partyKind: 'person' },
-        { value: 'Owner', label: 'Propriétaires', partyKind: 'person' },
+        { value: 'Landlord', label: 'Propriétaires', partyKind: 'person' },
         { value: 'Investor', label: 'Investisseurs', partyKind: 'company' },
       ]}
       primaryKpiLabel="Portefeuille Clients Immo"
       secondaryKpiLabel="Dossiers CNEP / Relances"
       darkKpiLabel="Engagements & Budgets"
-      balanceLabel="Budget / Dépôt Garantie (DZD)"
+      balanceLabel={`Budget / Dépôt Garantie (${businessCurrency})`}
       domainTabLabel="Biens & Baux"
       extraFields={[
         {
@@ -50,7 +52,7 @@ export const RealEstateClientsView: React.FC = () => {
         },
         {
           key: 'budget_dzd',
-          label: 'Budget Max (DZD)',
+          label: `Budget Max (${businessCurrency})`,
           type: 'number',
           placeholder: '0',
         },
@@ -76,7 +78,7 @@ export const RealEstateClientsView: React.FC = () => {
           showToast({
             type: 'info',
             title: `${matched.length} bien(s) compatible(s)`,
-            message: `${client.fullName} · Budget ${budget > 0 ? formatMoney(budget) : 'Libre'}`,
+            message: `${client.fullName} · Budget ${budget > 0 ? formatMoney(budget, businessCurrency) : 'Libre'}`,
           });
         },
       }}
@@ -84,7 +86,7 @@ export const RealEstateClientsView: React.FC = () => {
         const budget = Number(client.meta?.budget_dzd || 0);
         const fin = String(client.meta?.financing_mode || 'Cash');
         return {
-          metricPrimary: budget > 0 ? formatMoney(budget) : '—',
+          metricPrimary: budget > 0 ? formatMoney(budget, businessCurrency) : '—',
           metricSecondary: `${fin} · ${client.wilayaCode ? `W${client.wilayaCode}` : 'National'}`,
         };
       }}
@@ -97,7 +99,7 @@ export const RealEstateClientsView: React.FC = () => {
               label="Budget Cible"
               value={
                 Number(client.meta?.budget_dzd || 0) > 0
-                  ? formatMoney(Number(client.meta?.budget_dzd))
+                  ? formatMoney(Number(client.meta?.budget_dzd), businessCurrency)
                   : '—'
               }
               isLast
@@ -140,7 +142,7 @@ export const RealEstateClientsView: React.FC = () => {
                       key={l.id}
                       title={l.propertyTitle || l.leaseNumber}
                       subtitle={`${l.startDate} → ${l.endDate}`}
-                      metaRight={formatMoney(l.monthlyRentDzd || 0)}
+                      metaRight={formatMoney(l.monthlyRentDzd || 0, businessCurrency)}
                       badge={{ label: l.status || 'Actif', tone: 'ok' }}
                       isLast={idx === clientLeases.length - 1}
                     />
@@ -169,7 +171,7 @@ export const RealEstateClientsView: React.FC = () => {
                       key={p.id}
                       title={p.title}
                       subtitle={`${p.cityWilaya} · ${p.surfaceM2} m²`}
-                      metaRight={formatMoney(p.priceDzd)}
+                      metaRight={formatMoney(p.priceDzd, businessCurrency)}
                       badge={{ label: p.status, tone: p.status === 'Available' ? 'ok' : 'neutral' }}
                       isLast={idx === arr.length - 1}
                     />

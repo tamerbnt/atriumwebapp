@@ -22,7 +22,7 @@ import {
   selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
-import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { RealEstateLease, RentalQuittanceRecord } from '../../../types';
@@ -87,6 +87,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
     shallowEqualObjects
   );
   const { retryCloudSync, runReminderEngineScan } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const canViewQuittancesTab = useCanAccessScreen('finance');
   const quittanceBillingDay = businessConfig.categorySettings?.quittanceBillingDay ?? 5;
@@ -285,14 +286,16 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
 
   const handleDelete = useCallback(
     (l: RealEstateLease) => {
+      if (isReadOnlyAuditor) return;
       deleteLease(l.id);
       if (selectedLease?.id === l.id) setSelectedLease(null);
     },
-    [deleteLease, selectedLease?.id]
+    [deleteLease, isReadOnlyAuditor, selectedLease?.id]
   );
 
   const handleBulkDelete = useCallback(
     (ids: Set<string>) => {
+      if (isReadOnlyAuditor) return;
       runUndoBatch(
         {
           vertical: 'real_estate',
@@ -312,7 +315,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
       if (selectedLease && ids.has(selectedLease.id)) setSelectedLease(null);
       setSelectedIds(new Set());
     },
-    [deleteLease, selectedLease, currentBranch?.id, isAr, isEn]
+    [deleteLease, isReadOnlyAuditor, selectedLease, currentBranch?.id, isAr, isEn]
   );
 
   const handleEmitReceipt = useCallback((l: RealEstateLease) => {
@@ -408,8 +411,8 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
       'Locataire',
       'Téléphone',
       'Agence / Branche',
-      'Loyer Mensuel DZD',
-      'Dépôt Garantie DZD',
+      `Loyer Mensuel (${businessCurrency})`,
+      `Dépôt Garantie (${businessCurrency})`,
       'Date Début',
       'Date Fin',
       'Périodicité',
@@ -634,7 +637,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
           ) : undefined
         }
         primaryAction={
-          workspaceTab === 'leases'
+          workspaceTab === 'leases' && !isReadOnlyAuditor
             ? {
                 label: isAr ? 'تحرير عقد كراء' : isEn ? 'New Lease' : 'Nouveau Bail',
                 onClick: () => setIsLeaseModalOpen(true),
@@ -751,7 +754,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
           viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          onBulkDelete={handleBulkDelete}
+          onBulkDelete={!isReadOnlyAuditor ? handleBulkDelete : undefined}
           isPinned={(l) => pinnedIds.has(l.id)}
           onTogglePin={handleTogglePin}
           sortBy={sortBy}
@@ -763,7 +766,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
           openItemId={activeLease?.id}
           onItemClick={handleSelectLease}
           onViewDetails={handleSelectLease}
-          onDelete={handleDelete}
+          onDelete={!isReadOnlyAuditor ? handleDelete : undefined}
           getRowMeta={(l): Partial<KineticRowData> => {
             const bInfo = resolveRecordBranch(l, branchesById, currentBranch, language);
             const isAct = l.status === 'Active';
@@ -786,33 +789,37 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
             };
           }}
           getFanActions={(l): KineticRowFanAction[] => [
-            {
-              id: 'receipt',
-              label: isAr ? 'مخالصة' : 'Quittance',
-              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleEmitReceipt(l);
-              },
-            },
-            {
-              id: 'extend',
-              label: isAr ? 'تمديد 12 شهراً' : isEn ? 'Renew 12M' : 'Reconduire 12M',
-              icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleExtendLease(l);
-              },
-            },
-            {
-              id: 'terminate',
-              label: l.status === 'Active' ? (isAr ? 'فسخ' : 'Clôturer') : (isAr ? 'تفعيل' : 'Réactiver'),
-              icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: (e) => {
-                e.stopPropagation();
-                handleTerminateLease(l);
-              },
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'receipt',
+                    label: isAr ? 'مخالصة' : 'Quittance',
+                    icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleEmitReceipt(l);
+                    },
+                  },
+                  {
+                    id: 'extend',
+                    label: isAr ? 'تمديد 12 شهراً' : isEn ? 'Renew 12M' : 'Reconduire 12M',
+                    icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleExtendLease(l);
+                    },
+                  },
+                  {
+                    id: 'terminate',
+                    label: l.status === 'Active' ? (isAr ? 'فسخ' : 'Clôturer') : (isAr ? 'تفعيل' : 'Réactiver'),
+                    icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      handleTerminateLease(l);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'inspect',
               label: isAr ? 'عرض' : 'Détails',
@@ -823,26 +830,30 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
               },
             },
           ]}
-          getDetailActions={(l): KineticDetailAction[] => [
-            {
-              id: 'receipt',
-              label: isAr ? 'إصدار مخالصة' : 'Quittance de Loyer',
-              icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleEmitReceipt(l),
-            },
-            {
-              id: 'extend',
-              label: isAr ? 'تمديد 12 شهراً' : isEn ? 'Renew 12 Months' : 'Reconduire 12M',
-              icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleExtendLease(l),
-            },
-            {
-              id: 'index',
-              label: isAr ? 'مراجعة الإيجار' : isEn ? 'Index Rent' : 'Indexer Loyer',
-              icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenIndexation(l),
-            },
-          ]}
+          getDetailActions={(l): KineticDetailAction[] =>
+            isReadOnlyAuditor
+              ? []
+              : [
+                  {
+                    id: 'receipt',
+                    label: isAr ? 'إصدار مخالصة' : 'Quittance de Loyer',
+                    icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleEmitReceipt(l),
+                  },
+                  {
+                    id: 'extend',
+                    label: isAr ? 'تمديد 12 شهراً' : isEn ? 'Renew 12 Months' : 'Reconduire 12M',
+                    icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleExtendLease(l),
+                  },
+                  {
+                    id: 'index',
+                    label: isAr ? 'مراجعة الإيجار' : isEn ? 'Index Rent' : 'Indexer Loyer',
+                    icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenIndexation(l),
+                  },
+                ]
+          }
           emptyTitle={isAr ? 'لا توجد عقود كراء' : 'Aucun bail trouvé'}
           emptyDescription={
             searchQuery
@@ -850,7 +861,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
               : isAr ? 'قم بتحرير أول عقد إيجار للبدء' : 'Créez votre premier contrat de bail'
           }
           primaryActionLabel={isAr ? 'تحرير عقد كراء' : 'Nouveau Bail'}
-          onAddFirstItem={() => setIsLeaseModalOpen(true)}
+          onAddFirstItem={!isReadOnlyAuditor ? () => setIsLeaseModalOpen(true) : undefined}
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
@@ -902,8 +913,8 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
         onTabChange={setActiveTab}
         onSelectItem={(l) => handleSelectLease(l)}
         onClose={() => setSelectedLease(null)}
-        onDelete={handleDelete}
-        holdToDelete
+        onDelete={!isReadOnlyAuditor ? handleDelete : undefined}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(lease, tab) => {
           const leaseReceipts = quittances.filter((q) => q.leaseId === lease.id);
           return (
@@ -911,31 +922,35 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
               <InspectorSection index={0}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'receipt',
-                      label: isAr ? 'مخالصة' : 'Quittance',
-                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleEmitReceipt(lease),
-                    },
-                    {
-                      id: 'extend',
-                      label: isAr ? 'تمديد 12ش' : 'Reconduire 12M',
-                      icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleExtendLease(lease),
-                    },
-                    {
-                      id: 'index',
-                      label: isAr ? 'مراجعة' : 'Indexer',
-                      icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleOpenIndexation(lease),
-                    },
-                    {
-                      id: 'terminate',
-                      label: lease.status === 'Active' ? (isAr ? 'فسخ' : 'Clôturer') : (isAr ? 'تفعيل' : 'Réactiver'),
-                      icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleTerminateLease(lease),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'receipt',
+                            label: isAr ? 'مخالصة' : 'Quittance',
+                            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleEmitReceipt(lease),
+                          },
+                          {
+                            id: 'extend',
+                            label: isAr ? 'تمديد 12ش' : 'Reconduire 12M',
+                            icon: <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleExtendLease(lease),
+                          },
+                          {
+                            id: 'index',
+                            label: isAr ? 'مراجعة' : 'Indexer',
+                            icon: <TrendingUp size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenIndexation(lease),
+                          },
+                          {
+                            id: 'terminate',
+                            label: lease.status === 'Active' ? (isAr ? 'فسخ' : 'Clôturer') : (isAr ? 'تفعيل' : 'Réactiver'),
+                            icon: <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleTerminateLease(lease),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(lease.id) ? (isAr ? 'مثبت' : 'Épinglé') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -960,11 +975,15 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
                     </InspectorCard>
                   </InspectorSection>
                   <InspectorSection index={2} title={isAr ? 'بنود خاصة' : 'Clauses particulières'}>
-                    <InspectorNotesField
-                      value={inspectorNotes}
-                      onSave={handleSaveNotes}
-                      placeholder={isAr ? 'ملاحظات وشروط العقد...' : "Clauses particulières, état des lieux d'entrée..."}
-                    />
+                    {!isReadOnlyAuditor ? (
+                      <InspectorNotesField
+                        value={inspectorNotes}
+                        onSave={handleSaveNotes}
+                        placeholder={isAr ? 'ملاحظات وشروط العقد...' : "Clauses particulières, état des lieux d'entrée..."}
+                      />
+                    ) : (
+                      <p className="t-cap text-[var(--atr-ink-2)]">{inspectorNotes || '—'}</p>
+                    )}
                   </InspectorSection>
                 </>
               )}
@@ -1054,7 +1073,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
                               >
                                 {isAr ? 'طباعة / QR' : isEn ? 'Print / QR' : 'Imprimer / QR'}
                               </AtriumButton>
-                              {q.paymentStatus === 'Partial' && (q.remainingDueDzd || 0) > 0 && (
+                              {!isReadOnlyAuditor && q.paymentStatus === 'Partial' && (q.remainingDueDzd || 0) > 0 && (
                                 <AtriumButton
                                   type="button"
                                   variant="secondary"
@@ -1075,14 +1094,16 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
                       </InspectorCard>
                     )}
                   </InspectorSection>
-                  <InspectorSection index={2}>
-                    <InspectorWideButton
-                      label={isAr ? 'تحصيل وإصدار مخالصة' : 'Encaisser Loyer & Émettre Quittance'}
-                      icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
-                      tone="accent"
-                      onClick={() => handleEmitReceipt(lease)}
-                    />
-                  </InspectorSection>
+                  {!isReadOnlyAuditor && (
+                    <InspectorSection index={2}>
+                      <InspectorWideButton
+                        label={isAr ? 'تحصيل وإصدار مخالصة' : 'Encaisser Loyer & Émettre Quittance'}
+                        icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
+                        tone="accent"
+                        onClick={() => handleEmitReceipt(lease)}
+                      />
+                    </InspectorSection>
+                  )}
                 </>
               )}
             </div>
@@ -1220,7 +1241,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
                 <div className="grid grid-cols-2 gap-3">
                   <LabelInput
                     type="number"
-                    label={isAr ? 'المبلغ المحصل (دج)' : 'Montant Encaissé (DA)'}
+                    label={isAr ? `المبلغ المحصل (${businessCurrency})` : `Montant Encaissé (${businessCurrency})`}
                     value={partialAmountDzd}
                     onChange={setPartialAmountDzd}
                     required

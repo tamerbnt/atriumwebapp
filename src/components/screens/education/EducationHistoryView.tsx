@@ -314,7 +314,7 @@ export const EducationHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-education-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Title', 'Details', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Title', 'Details', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.primaryTitle, i.secondaryText, i.amountDzd, i.status, i.dateStr])
         )
       }

@@ -148,11 +148,13 @@ export const RealEstateStaffView: React.FC = () => {
         categoryTitle={isAr ? 'فريق الوكالة العقارية' : isEn ? 'Real Estate Agents & Staff' : 'Agents & Négociateurs Immo'}
         newStaffButtonLabel={isAr ? 'إضافة وكيل عقاري' : isEn ? 'Add Agent' : 'Nouvel Agent Immobilier'}
       />
-      <RealEstateAgentCommissionsPanel
-        staffList={facilityStaff}
-        payrollRuns={staffPayrollRuns}
-        language={language}
-      />
+      {foundation.isOwnerViewer && (
+        <RealEstateAgentCommissionsPanel
+          staffList={facilityStaff}
+          payrollRuns={staffPayrollRuns}
+          language={language}
+        />
+      )}
     </div>
   );
 };

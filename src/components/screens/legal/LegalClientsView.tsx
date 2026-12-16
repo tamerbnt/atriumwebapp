@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Briefcase, Gavel, ShieldCheck } from 'lucide-react';
-import { showToast } from '../../../services/store';
+import { showToast, useAtriumSelector } from '../../../services/store';
 import { useLegalData } from './legalData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
 import type { EscrowAccount, LegalClientEntity, LegalMatter, NotaryDeed, VerticalClientRecord } from '../../../types/index';
@@ -8,13 +8,31 @@ import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, 
 import { centimesToDzd } from '../../../utils/money';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
+import { filterMattersByRole, type LegalCabinetRoleKey } from '../../../utils/legalDepth';
+
+const NON_DELETING_LEGAL_ROLES = new Set([
+  'avocat_collaborateur',
+  'clerc_notaire',
+  'premier_clerc',
+  'secretaire_caisse',
+]);
 
 export const LegalClientsView: React.FC = () => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const activeLegalRole = useAtriumSelector((s) => s.activeLegalRole);
+  const canDeleteLegalRecords =
+    !isReadOnlyAuditor && !NON_DELETING_LEGAL_ROLES.has(String(activeLegalRole || ''));
   const { matters, notaryDeeds, escrowAccounts, entities } = useLegalData();
 
-  const safeMatters: LegalMatter[] = Array.isArray(matters) ? matters : [];
+  const safeMatters: LegalMatter[] = useMemo(
+    () =>
+      filterMattersByRole(
+        Array.isArray(matters) ? matters : [],
+        activeLegalRole as LegalCabinetRoleKey
+      ),
+    [matters, activeLegalRole]
+  );
   const safeDeeds: NotaryDeed[] = Array.isArray(notaryDeeds) ? notaryDeeds : [];
   const safeEscrows: EscrowAccount[] = Array.isArray(escrowAccounts) ? escrowAccounts : [];
 
@@ -23,6 +41,7 @@ export const LegalClientsView: React.FC = () => {
       tableName="legal_clients"
       sourceVertical="legal_accounting"
       entityType="member"
+      canDelete={canDeleteLegalRecords}
       headerIcon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
       title="Clients & Mandants Cabinet"
       subtitle="Personnes physiques, sociétés, contrôle conflit d'intérêts, séquestre CARPA & KYC"

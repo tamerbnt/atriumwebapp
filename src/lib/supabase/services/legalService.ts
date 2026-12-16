@@ -9,6 +9,7 @@ import type {
   EscrowAccount,
   SCFJournalEntry,
   CashReceipt,
+  DailyCashClosure,
   LegalClientEntity,
   LegalTimeEntry,
   LegalFeeInvoice,
@@ -837,6 +838,11 @@ export const legalService = {
     return res.success;
   },
 
+  async deleteFeeInvoice(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('legal_invoices', id, deletedByStaffId);
+    return res.success;
+  },
+
   async fetchCashReceipts(branchId: string, updatedAfter?: string | null): Promise<CashReceipt[]> {
     const client = getSupabaseClient();
     if (!client) return [];
@@ -901,7 +907,7 @@ export const legalService = {
       id: toValidUuid(receipt.id),
       ...trace,
       receipt_number: receipt.receiptNumber,
-      invoice_id: null,
+      invoice_id: receipt.invoiceId ? toValidUuid(receipt.invoiceId) : null,
       client_name: receipt.clientName,
       amount_dzd: Number(receipt.netCollectedDzd || 0),
       payment_method: receipt.paymentMethod,
@@ -1488,6 +1494,86 @@ export const legalService = {
       entityLabel: book.dossierCode,
       localData: payload,
     });
+    return res.success;
+  },
+
+  async fetchDailyClosures(branchId: string, updatedAfter?: string | null): Promise<DailyCashClosure[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    try {
+      const data = await fetchAllPages<any>((from, to) => {
+        let query = (client as any)
+          .from('legal_daily_closures')
+          .select(
+            'id, account_id, business_id, branch_id, staff_id, closure_date, closed_by_name, opening_float_dzd, total_cash_received_dzd, total_cash_disbursed_dzd, theoretical_cash_dzd, actual_physical_cash_counted_dzd, discrepancy_dzd, total_timbre_accrued_dzd, status, notes, version, updated_at'
+          )
+          .eq('branch_id', toValidUuid(branchId))
+          .is('deleted_at', null)
+          .order('closure_date', { ascending: false })
+          .order('updated_at', { ascending: false })
+          .range(from, to);
+        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+        return query;
+      });
+      return data.map((row: any): DailyCashClosure => ({
+        id: row.id,
+        accountId: row.account_id,
+        businessId: row.business_id,
+        branchId: row.branch_id,
+        staffId: row.staff_id || '',
+        closureDate: row.closure_date,
+        date: row.closure_date,
+        closedByStaffName: row.closed_by_name || undefined,
+        openingFloatDzd: Number(row.opening_float_dzd || 0),
+        totalCashReceivedDzd: Number(row.total_cash_received_dzd || 0),
+        totalCashDisbursedDzd: Number(row.total_cash_disbursed_dzd || 0),
+        theoreticalCashDzd: Number(row.theoretical_cash_dzd || 0),
+        actualPhysicalCashCountedDzd: Number(row.actual_physical_cash_counted_dzd || 0),
+        discrepancyDzd: Number(row.discrepancy_dzd || 0),
+        totalTimbreAccruedDzd: Number(row.total_timbre_accrued_dzd || 0),
+        status: row.status || 'balanced',
+        notes: row.notes || '',
+        version: row.version != null ? Number(row.version) : undefined,
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async upsertDailyClosure(closure: DailyCashClosure): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: closure.accountId || '',
+      businessId: closure.businessId || '',
+      branchId: closure.branchId || '',
+      staffId: closure.staffId || '',
+    });
+    const closureDate = (closure.closureDate || closure.date || new Date().toISOString().split('T')[0]).slice(0, 10);
+    const payload = {
+      id: toValidUuid(closure.id),
+      ...trace,
+      closure_date: closureDate,
+      closed_by_name: closure.closedByStaffName || closure.closedBySecretary || null,
+      opening_float_dzd: Number(closure.openingFloatDzd ?? closure.openingCashFloatDzd ?? 0),
+      total_cash_received_dzd: Number(closure.totalCashReceivedDzd ?? closure.totalCashCollectedDzd ?? 0),
+      total_cash_disbursed_dzd: Number(closure.totalCashDisbursedDzd ?? 0),
+      theoretical_cash_dzd: Number(closure.theoreticalCashDzd ?? closure.expectedCashDzd ?? 0),
+      actual_physical_cash_counted_dzd: Number(closure.actualPhysicalCashCountedDzd ?? closure.countedCashDzd ?? 0),
+      discrepancy_dzd: Number(closure.discrepancyDzd ?? 0),
+      total_timbre_accrued_dzd: Number(closure.totalTimbreAccruedDzd ?? 0),
+      status: closure.status || 'balanced',
+      notes: closure.notes || null,
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('legal_daily_closures', payload, {
+      expectedVersion: closure.version,
+      entityType: 'DailyCashClosure',
+      entityLabel: closureDate,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async deleteDailyClosure(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('legal_daily_closures', id, deletedByStaffId);
     return res.success;
   },
 };

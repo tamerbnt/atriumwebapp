@@ -46,7 +46,7 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 </div>
 <div className="min-h-0 flex-1 overflow-y-auto print:overflow-visible px-6 md:px-8 py-5 space-y-5">
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-<LabelInput type="number" label="Prix Déclaré du Bien (DZD)" value={priceDzd} onChange={(v) => setPriceDzd(Number(v))} required />
+<LabelInput type="number" label={`Prix Déclaré du Bien (${businessCurrency})`} value={priceDzd} onChange={(v) => setPriceDzd(Number(v))} required />
 <LabelSelect label="Typologie Fiscale du Bien" value={propertyType} onChange={setPropertyType} options={[
 							{
 								value: "Residential",

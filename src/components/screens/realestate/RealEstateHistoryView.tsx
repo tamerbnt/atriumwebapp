@@ -333,7 +333,7 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-realestate-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Title', 'Party', 'Property', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Title', 'Party', 'Property', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.title, i.partyName, i.subtitleText, i.amountDzd, i.status, i.dateStr])
         )
       }

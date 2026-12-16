@@ -25,6 +25,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button, notifyModalValidationError } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 
 interface RollCallModalProps {
@@ -42,6 +43,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
 }) => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const { eduCohorts, eduSessions, eduStudents, eduEnrollments, eduAttendance } = useAtriumSelector(
     (s) => ({
       eduCohorts: selectCurrentEduCohortsFromState(s),
@@ -130,6 +132,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
   const activeSession = eduSessions.find((s) => s.id === selectedSessionId);
 
   const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
+    if (isReadOnlyAuditor) return;
     setRollState((prev) => ({
       ...prev,
       [studentId]: {
@@ -141,6 +144,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
   };
 
   const markAllPresent = () => {
+    if (isReadOnlyAuditor) return;
     const updated: typeof rollState = {};
     studentsInCohort.forEach((st) => {
       updated[st.id] = { status: 'Present' };
@@ -157,6 +161,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!selectedSessionId || !selectedCohortId) {
       notifyModalValidationError();
       return;
@@ -266,14 +271,16 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
                 rate: String(attendanceRate),
               })}
             </span>
-            <Button
-              type="button"
-              tone="soft"
-              size={36}
-              onClick={markAllPresent}
-            >
-              {t('edu_mark_all_present')}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button
+                type="button"
+                tone="soft"
+                size={36}
+                onClick={markAllPresent}
+              >
+                {t('edu_mark_all_present')}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -318,6 +325,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
                     options={(['Present', 'Late', 'Absent', 'Excused'] as AttendanceStatus[]).map((st) => ({
                       value: st,
                       label: getStatusLabel(st),
+                      disabled: isReadOnlyAuditor,
                     }))}
                   />
                 </div>
@@ -341,14 +349,16 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
             >
               {t('common_cancel')}
             </Button>
-            <Button
-              tone="accent"
-              size={40}
-              type="submit"
-              disabled={studentsInCohort.length === 0}
-            >
-              {t('edu_save_roll_call')}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button
+                tone="accent"
+                size={40}
+                type="submit"
+                disabled={studentsInCohort.length === 0}
+              >
+                {t('edu_save_roll_call')}
+              </Button>
+            )}
           </div>
         </form>
       </div>

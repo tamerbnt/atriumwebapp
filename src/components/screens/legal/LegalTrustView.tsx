@@ -30,6 +30,8 @@ import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { useLegalData } from './legalData';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { filterMattersByRole, type LegalCabinetRoleKey } from '../../../utils/legalDepth';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { LegalTimeBillingPanel } from './LegalTimeBillingPanel';
 import { LegalTradeSpecialtyPanel } from './LegalTradeSpecialtyPanel';
@@ -143,11 +145,21 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canDeleteLegalRecords =
+    !isReadOnlyAuditor &&
+    !['avocat_collaborateur', 'clerc_notaire', 'premier_clerc', 'secretaire_caisse'].includes(
+      String(activeLegalRole || '')
+    );
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('legal_accounting', activeLegalRole, businessConfig),
+    [activeLegalRole, businessConfig]
+  );
+  const isCarpaEnabled = categoryCaps.isModuleEnabled('carpa_escrow');
 
   const {
-    matters,
+    matters: rawMatters,
     updateMatter,
-    escrowAccounts,
+    escrowAccounts: rawEscrowAccounts,
     updateEscrowAccount,
     scfEntries,
     addSCFEntry,
@@ -164,6 +176,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     addTimeEntry,
     deleteTimeEntry,
     generateFeeInvoiceFromEntries,
+    deleteFeeInvoice,
+    updateFeeInvoiceStatus,
     executeGuardedEscrowRelease,
     recalculateDeadlinesByHolidays,
     addHoliday,
@@ -175,6 +189,21 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     updateClientLedger,
     addCPCADeadline,
   } = useLegalData();
+
+  const { matters, escrowAccounts } = useMemo(() => {
+    const visibleMatters = filterMattersByRole(
+      rawMatters || [],
+      activeLegalRole as LegalCabinetRoleKey
+    );
+    const allMatterIds = new Set((rawMatters || []).map((m) => m.id));
+    const visibleMatterIds = new Set(visibleMatters.map((m) => m.id));
+    return {
+      matters: visibleMatters,
+      escrowAccounts: (rawEscrowAccounts || []).filter(
+        (e) => !e.matterId || !allMatterIds.has(e.matterId) || visibleMatterIds.has(e.matterId)
+      ),
+    };
+  }, [rawMatters, rawEscrowAccounts, activeLegalRole]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -593,7 +622,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         statusLabel: a.isLocked
           ? isAr ? 'مقفل' : isEn ? 'Locked' : 'Verrouillé'
           : isAr ? 'محرر' : isEn ? 'Released' : 'Libéré',
-        metricPrimary: formatMoney(a.currentBalanceDzd, language),
+        metricPrimary: formatMoney(a.currentBalanceDzd, businessCurrency),
         detailCol1: {
           heading: isAr ? 'الأطراف' : isEn ? 'Parties' : 'Parties Séquestre',
           primaryText: a.clientName,
@@ -601,8 +630,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         },
         detailCol2: {
           heading: isAr ? 'الرصيد والمصروف' : isEn ? 'Balance & Out' : 'Solde & Débours',
-          primaryText: formatMoney(a.currentBalanceDzd, language),
-          secondaryText: `${isAr ? 'مصروف' : isEn ? 'Disbursed' : 'Déboursé'}: ${formatMoney(a.totalDisbursedDzd, language)}`,
+          primaryText: formatMoney(a.currentBalanceDzd, businessCurrency),
+          secondaryText: `${isAr ? 'مصروف' : isEn ? 'Disbursed' : 'Déboursé'}: ${formatMoney(a.totalDisbursedDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'الإشهار والفرع' : isEn ? 'Cadastre & Branch' : 'Cadastre & Branche',
@@ -697,7 +726,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         categoryLabel: `Journal ${e.journalCode}`,
         statusVariant: 'active',
         statusLabel: isAr ? 'متوازن' : isEn ? 'Balanced' : 'Équilibré',
-        metricPrimary: formatMoney(e.totalDebitDzd, language),
+        metricPrimary: formatMoney(e.totalDebitDzd, businessCurrency),
         metricSecondary: e.date,
         detailCol1: {
           heading: isAr ? 'القيد والمرجع' : isEn ? 'Entry & Ref' : 'Écriture & Pièce',
@@ -706,7 +735,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         },
         detailCol2: {
           heading: isAr ? 'المبلغ والأسطر' : isEn ? 'Debit & Lines' : 'Montant & Lignes',
-          primaryText: formatMoney(e.totalDebitDzd, language),
+          primaryText: formatMoney(e.totalDebitDzd, businessCurrency),
           secondaryText: `${e.lines.length} ${isAr ? 'أسطر' : isEn ? 'lines' : 'lignes'} · Journal ${e.journalCode}`,
         },
         detailCol3: {
@@ -791,8 +820,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         categoryLabel: 'Art. 317',
         statusVariant: 'active',
         statusLabel: isAr ? 'مقبوض' : isEn ? 'Collected' : 'Encaissé',
-        metricPrimary: formatMoney(r.netCollectedDzd, language),
-        metricSecondary: `+${formatMoney(r.timbreFiscalDzd, language)}`,
+        metricPrimary: formatMoney(r.netCollectedDzd, businessCurrency),
+        metricSecondary: `+${formatMoney(r.timbreFiscalDzd, businessCurrency)}`,
         detailCol1: {
           heading: isAr ? 'الموكل والقضية' : isEn ? 'Client & Matter' : 'Client & Dossier',
           primaryText: r.clientName,
@@ -800,8 +829,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         },
         detailCol2: {
           heading: isAr ? 'الصافي والطابع' : isEn ? 'Net & Stamp' : 'Net & Timbre 317',
-          primaryText: formatMoney(r.netCollectedDzd, language),
-          secondaryText: `HT ${formatMoney(r.totalHtDzd, language)} + ${formatMoney(r.timbreFiscalDzd, language)}`,
+          primaryText: formatMoney(r.netCollectedDzd, businessCurrency),
+          secondaryText: `HT ${formatMoney(r.totalHtDzd, businessCurrency)} + ${formatMoney(r.timbreFiscalDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'رقم الوصل والفرع' : isEn ? 'Receipt & Branch' : 'Quittance & Branche',
@@ -890,8 +919,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         statusLabel: hasEscrow
           ? isAr ? 'تحت الحراسة' : isEn ? 'Escrowed' : 'Sous Séquestre'
           : isAr ? 'مصفى' : isEn ? 'Settled' : 'Soldé',
-        metricPrimary: formatMoney(m.trustEscrowBalanceDzd || 0, language),
-        metricSecondary: formatMoney(m.retainerAmountDzd, language),
+        metricPrimary: formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency),
+        metricSecondary: formatMoney(m.retainerAmountDzd, businessCurrency),
         detailCol1: {
           heading: isAr ? 'الموكل والملف' : isEn ? 'Client & Matter' : 'Client & Dossier',
           primaryText: m.clientName,
@@ -899,8 +928,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         },
         detailCol2: {
           heading: isAr ? 'وديعة CARPA والأتعاب' : isEn ? 'CARPA & Retainer' : 'Séquestre & Honoraires',
-          primaryText: formatMoney(m.trustEscrowBalanceDzd || 0, language),
-          secondaryText: `${isAr ? 'أتعاب' : isEn ? 'Retainer' : 'Honoraires'}: ${formatMoney(m.retainerAmountDzd, language)}`,
+          primaryText: formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency),
+          secondaryText: `${isAr ? 'أتعاب' : isEn ? 'Retainer' : 'Honoraires'}: ${formatMoney(m.retainerAmountDzd, businessCurrency)}`,
         },
         detailCol3: {
           heading: isAr ? 'المحكمة والفرع' : isEn ? 'Court & Branch' : 'Juridiction & Branche',
@@ -1152,7 +1181,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         sortable: true,
         renderCell: (a) => (
           <div className="tabular-nums t-small font-semibold text-[var(--brand-text)]">
-            {formatMoney(a.currentBalanceDzd, language)}
+            {formatMoney(a.currentBalanceDzd, businessCurrency)}
           </div>
         ),
       },
@@ -1242,7 +1271,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                             heading: isAr ? 'أرصدة المودعين' : 'Mandats en Cours',
                             rows: filteredEscrows.map((a) => ({
                               label: `${a.matterReference} · ${a.clientName} ➔ ${a.beneficiaryName}`,
-                              value: `${formatMoney(a.currentBalanceDzd, language)} (${a.isLocked ? 'Verrouillé' : 'Libéré'})`,
+                              value: `${formatMoney(a.currentBalanceDzd, businessCurrency)} (${a.isLocked ? 'Verrouillé' : 'Libéré'})`,
                             })),
                           },
                         ],
@@ -1284,7 +1313,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                           heading: isAr ? 'أرصدة المودعين' : 'Mandats en Cours',
                           rows: filteredEscrows.map((a) => ({
                             label: `${a.matterReference} · ${a.clientName} ➔ ${a.beneficiaryName}`,
-                            value: `${formatMoney(a.currentBalanceDzd, language)} (${a.isLocked ? 'Verrouillé' : 'Libéré'})`,
+                            value: `${formatMoney(a.currentBalanceDzd, businessCurrency)} (${a.isLocked ? 'Verrouillé' : 'Libéré'})`,
                           })),
                         },
                       ],
@@ -1314,7 +1343,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             label: isAr ? 'إجمالي الودائع المودعة' : 'Total Fonds Consignés',
             badgeText: isAr ? 'محرر ومفرج' : 'Libérés',
             count: totalEscrowDeposited,
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             isActive: escrowLockFilter === 'Released',
             onToggle: () =>
               setEscrowLockFilter((p) => (p === 'Released' ? 'All' : 'Released')),
@@ -1336,11 +1365,12 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             badgeSuffix: isAr ? 'حساب' : 'mandats',
             valueCount: totalEscrowBalance,
             valuePrefix: '',
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             caption: isAr ? 'حساب مصرفي مخصص مستقل' : 'Sous-compte Trésor séparé',
           }}
         />
 
+        {isCarpaEnabled && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={
@@ -1373,7 +1403,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             onExport={() => {
               downloadCsvSafe(
                 'atrium-notary-escrow.csv',
-                ['Réf Dossier', 'Acquéreur', 'Vendeur', 'Solde DZD', 'Statut', 'Branche'],
+                ['Réf Dossier', 'Acquéreur', 'Vendeur', `Solde (${businessCurrency})`, 'Statut', 'Branche'],
                 filteredEscrows.map((a) => [
                   a.matterReference,
                   a.clientName,
@@ -1456,6 +1486,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           />
           </TabTransitionPanel>
         </ScreenPod>
+        )}
 
         <KineticFilterModal
           isOpen={isFilterModalOpen}
@@ -1542,7 +1573,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                       <InspectorKeyValue label="Bénéficiaire" value={esc.beneficiaryName} mono={false} />
                       <InspectorKeyValue
                         label="Montant"
-                        value={formatMoney(esc.currentBalanceDzd, language)}
+                        value={formatMoney(esc.currentBalanceDzd, businessCurrency)}
                         tone="accent"
                       />
                       <InspectorKeyValue label="Motif" value={`Dossier ${esc.matterReference}`} mono={false} isLast />
@@ -1573,7 +1604,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                                     { label: "Donneur d'ordre", value: 'Maître Notaire Titulaire' },
                                     { label: 'Compte débité', value: 'Trésor BNA 0010 0987 6543' },
                                     { label: 'Bénéficiaire', value: esc.beneficiaryName },
-                                    { label: 'Montant', value: formatMoney(esc.currentBalanceDzd, language) },
+                                    { label: 'Montant', value: formatMoney(esc.currentBalanceDzd, businessCurrency) },
                                     { label: 'Motif', value: `Dossier ${esc.matterReference}` },
                                   ],
                                 },
@@ -1594,7 +1625,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(esc.currentBalanceDzd, language)}
+                    value={formatMoney(esc.currentBalanceDzd, businessCurrency)}
                     tone={esc.isLocked ? 'accent' : 'ok'}
                     caption={`Bénéficiaire : ${esc.beneficiaryName}`}
                   />
@@ -1680,8 +1711,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                     <LabelInput
                       label={
                         isAr
-                          ? 'مبلغ الإفراج (DZD)'
-                          : 'Montant à Débloquer (DZD)'
+                          ? `مبلغ الإفراج (${businessCurrency})`
+                          : `Montant à Débloquer (${businessCurrency})`
                       }
                       type="number"
                       placeholder={esc.currentBalanceDzd.toString()}
@@ -1833,7 +1864,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         sortable: true,
         renderCell: (e) => (
           <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(e.totalDebitDzd, language)}
+            {formatMoney(e.totalDebitDzd, businessCurrency)}
           </span>
         ),
       },
@@ -1970,7 +2001,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             label: isAr ? 'إجمالي حركات المدين (Débit)' : 'Total Mouvements Débit',
             badgeText: `${scfEntries.length} ${isAr ? 'قيد' : 'écritures'}`,
             count: totalDebitAll,
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             isActive: scfJournalFilter === 'VE',
             onToggle: () => setScfJournalFilter((p) => (p === 'VE' ? 'ALL' : 'VE')),
             tone: 'emerald',
@@ -1979,7 +2010,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             label: isAr ? 'إجمالي حركات الدائن (Crédit)' : 'Total Mouvements Crédit',
             badgeText: isLedgerBalanced ? `Δ = ${formatMoney(0, businessCurrency)}` : 'Écart',
             count: totalCreditAll,
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             isActive: scfJournalFilter === 'CA',
             onToggle: () => setScfJournalFilter((p) => (p === 'CA' ? 'ALL' : 'CA')),
             tone: 'terracotta',
@@ -2027,7 +2058,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             onExport={() => {
               downloadCsvSafe(
                 'atrium-scf-ledger.csv',
-                ['N° Écriture', 'Journal', 'Date', 'Pièce', 'Libellé', 'Débit DZD', 'Crédit DZD', 'Branche'],
+                ['N° Écriture', 'Journal', 'Date', 'Pièce', 'Libellé', `Débit (${businessCurrency})`, `Crédit (${businessCurrency})`, 'Branche'],
                 filteredEntries.map((e) => [
                   e.entryNumber,
                   e.journalCode,
@@ -2158,8 +2189,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
               return (
                 <InspectorSection index={0} title={isAr ? 'مراقبة التوازن SCF 07-11' : 'Contrôle Partie Double SCF 07-11'}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Total Débit" value={formatMoney(entry.totalDebitDzd, language)} />
-                    <InspectorKeyValue label="Total Crédit" value={formatMoney(entry.totalCreditDzd, language)} />
+                    <InspectorKeyValue label="Total Débit" value={formatMoney(entry.totalDebitDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Total Crédit" value={formatMoney(entry.totalCreditDzd, businessCurrency)} />
                     <InspectorKeyValue label="Écart" value={formatMoney(0, businessCurrency)} tone="ok" isLast />
                   </InspectorCard>
                 </InspectorSection>
@@ -2169,7 +2200,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(entry.totalDebitDzd, language)}
+                    value={formatMoney(entry.totalDebitDzd, businessCurrency)}
                     tone="ok"
                     caption={`Total Débit = Total Crédit · Journal ${entry.journalCode}`}
                   />
@@ -2182,8 +2213,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                         title={`${l.accountNumber} · ${l.accountLabel}`}
                         metaRight={
                           l.debitDzd > 0
-                            ? `D: ${formatMoney(l.debitDzd, language)}`
-                            : `C: ${formatMoney(l.creditDzd, language)}`
+                            ? `D: ${formatMoney(l.debitDzd, businessCurrency)}`
+                            : `C: ${formatMoney(l.creditDzd, businessCurrency)}`
                         }
                         badge={{
                           label: l.debitDzd > 0 ? 'Débit' : 'Crédit',
@@ -2432,7 +2463,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         width: '1.4*',
         renderCell: (r) => (
           <span className="tabular-nums t-small font-semibold text-amber-600 dark:text-amber-400">
-            +{formatMoney(r.timbreFiscalDzd, language)}
+            +{formatMoney(r.timbreFiscalDzd, businessCurrency)}
           </span>
         ),
       },
@@ -2457,7 +2488,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         sortable: true,
         renderCell: (r) => (
           <span className="tabular-nums t-small font-semibold text-emerald-600 dark:text-emerald-400">
-            {formatMoney(r.netCollectedDzd, language)}
+            {formatMoney(r.netCollectedDzd, businessCurrency)}
           </span>
         ),
       },
@@ -2532,14 +2563,14 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             label: isAr ? 'الرصيد النظري للصندوق' : 'Solde Théorique en Caisse',
             badgeText: `${cashReceipts.length} ${isAr ? 'وصولات' : 'quittances'}`,
             count: dailyClosure.theoreticalCashDzd || 0,
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             tone: 'emerald',
           }}
           secondaryCard={{
             label: isAr ? 'طابع المادة 317 المحصل' : 'Timbre Fiscal Art. 317 Collecté',
             badgeText: isAr ? 'مصلحة الضرائب' : 'Recette Impôts',
             count: dailyClosure.totalTimbreAccruedDzd || 0,
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             tone: 'terracotta',
           }}
           darkCard={{
@@ -2554,7 +2585,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                 : 'Écart',
             valueCount: dailyClosure.actualPhysicalCashCountedDzd || 0,
             valuePrefix: '',
-            formatValue: (v) => formatMoney(v, language),
+            formatValue: (v) => formatMoney(v, businessCurrency),
             caption: isAr ? 'مطابق تماماً بدون أي فارق' : `Écart = ${formatMoney(0, businessCurrency)} (Validé)`,
           }}
         />
@@ -2584,7 +2615,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             onExport={() => {
               downloadCsvSafe(
                 'atrium-cash-receipts.csv',
-                ['N° Quittance', 'Client', 'Prestation', 'HT DZD', 'TVA DZD', 'Timbre Art.317', 'Net Encaissé', 'Branche'],
+                ['N° Quittance', 'Client', 'Prestation', `HT (${businessCurrency})`, `TVA (${businessCurrency})`, 'Timbre Art.317', 'Net Encaissé', 'Branche'],
                 filteredReceipts.map((r) => [
                   r.receiptNumber,
                   r.clientName,
@@ -2728,9 +2759,9 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
               <>
                 <InspectorSection index={0}>
                   <InspectorBigStat
-                    value={formatMoney(rc.netCollectedDzd, language)}
+                    value={formatMoney(rc.netCollectedDzd, businessCurrency)}
                     tone="ok"
-                    caption={`Net Encaissé · Timbre Art. 317 : +${formatMoney(rc.timbreFiscalDzd, language)}`}
+                    caption={`Net Encaissé · Timbre Art. 317 : +${formatMoney(rc.timbreFiscalDzd, businessCurrency)}`}
                   />
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'وصل تسليم نقدية رسمي' : 'Quittance de Versement'}>
@@ -2833,7 +2864,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                       <span>+{formatMoney(stamp, businessCurrency)}</span>
                     </div>
                     <p className="t-cap text-[var(--muted)] font-sans pt-1">
-                      Droit de timbre gradué (Art. 317) : Exonéré &lt; 500 DA, 20-200 DA, puis 1% plafonné à 2 500 DA.
+                      Droit de timbre gradué (Art. 317) : Exonéré &lt; {formatMoney(500, businessCurrency)}, {formatMoney(20, businessCurrency)}–{formatMoney(200, businessCurrency)}, puis 1% plafonné à {formatMoney(2500, businessCurrency)}.
                     </p>
                   </div>
                 </form>
@@ -2967,7 +2998,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
       sortable: true,
       renderCell: (m) => (
         <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
-          {formatMoney(m.retainerAmountDzd, language)}
+          {formatMoney(m.retainerAmountDzd, businessCurrency)}
         </span>
       ),
     },
@@ -2978,7 +3009,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
       sortable: true,
       renderCell: (m) => (
         <div className="tabular-nums t-small font-semibold text-blue-600 dark:text-blue-400">
-          {formatMoney(m.trustEscrowBalanceDzd || 0, language)}
+          {formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)}
         </div>
       ),
     },
@@ -3051,7 +3082,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                           heading: isAr ? 'وضعية الحسابات' : 'Situation des Comptes Mandants',
                           rows: filteredCarpaMatters.map((m) => ({
                             label: `${m.matterNumber} · ${m.clientName}`,
-                            value: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, language)} · Honoraires ${formatMoney(m.retainerAmountDzd, language)}`,
+                            value: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)} · Honoraires ${formatMoney(m.retainerAmountDzd, businessCurrency)}`,
                           })),
                         },
                       ],
@@ -3093,7 +3124,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                         heading: isAr ? 'وضعية الحسابات' : 'Situation des Comptes Mandants',
                         rows: filteredCarpaMatters.map((m) => ({
                           label: `${m.matterNumber} · ${m.clientName}`,
-                          value: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, language)} · Honoraires ${formatMoney(m.retainerAmountDzd, language)}`,
+                          value: `CARPA ${formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)} · Honoraires ${formatMoney(m.retainerAmountDzd, businessCurrency)}`,
                         })),
                       },
                     ],
@@ -3123,7 +3154,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           label: isAr ? 'أتعاب الدفاع والخدمات' : 'Honoraires & Diligences',
           badgeText: `${matters.length} ${isAr ? 'قضية' : 'affaires'}`,
           count: totalRetainers,
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           isActive: carpaFilter === 'Settled',
           onToggle: () => setCarpaFilter((p) => (p === 'Settled' ? 'All' : 'Settled')),
           tone: 'emerald',
@@ -3143,11 +3174,12 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           badgeSuffix: 'CARPA',
           valueCount: totalTrust,
           valuePrefix: '',
-          formatValue: (v) => formatMoney(v, language),
+          formatValue: (v) => formatMoney(v, businessCurrency),
           caption: isAr ? 'حسابات مصفاة ومدققة' : 'Comptes audités sous égide du barreau',
         }}
       />
 
+      {isCarpaEnabled && (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
@@ -3182,7 +3214,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           onExport={() => {
             downloadCsvSafe(
               'atrium-carpa-trust.csv',
-              ['N° Dossier', 'Client', 'Affaire', 'Honoraires DZD', 'CARPA DZD', 'Branche'],
+              ['N° Dossier', 'Client', 'Affaire', `Honoraires (${businessCurrency})`, `CARPA (${businessCurrency})`, 'Branche'],
               filteredCarpaMatters.map((m) => [
                 m.matterNumber,
                 m.clientName,
@@ -3269,6 +3301,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         />
         </TabTransitionPanel>
       </ScreenPod>
+      )}
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
@@ -3320,7 +3353,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                 <InspectorCard>
                   <InspectorKeyValue
                     label="Convention d'honoraires"
-                    value={formatMoney(m.retainerAmountDzd, language)}
+                    value={formatMoney(m.retainerAmountDzd, businessCurrency)}
                     tone="accent"
                   />
                   <InspectorKeyValue label="Droits de plaidoirie & timbres" value={formatMoney(12000, businessCurrency)} isLast />
@@ -3344,7 +3377,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
             <>
               <InspectorSection index={0}>
                 <InspectorBigStat
-                  value={formatMoney(m.trustEscrowBalanceDzd || 0, language)}
+                  value={formatMoney(m.trustEscrowBalanceDzd || 0, businessCurrency)}
                   tone={(m.trustEscrowBalanceDzd || 0) > 0 ? 'accent' : 'ok'}
                   caption="Fonds Mandant Sous Séquestre CARPA (Inaliénable)"
                   action={
@@ -3385,7 +3418,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
               <InspectorSection index={2} title={isAr ? 'بيانات الحساب' : 'Détails Séquestre'}>
                 <InspectorCard>
                   <InspectorKeyValue label="Mandant" value={m.clientName} mono={false} />
-                  <InspectorKeyValue label="Honoraires" value={formatMoney(m.retainerAmountDzd, language)} isLast />
+                  <InspectorKeyValue label="Honoraires" value={formatMoney(m.retainerAmountDzd, businessCurrency)} isLast />
                 </InspectorCard>
               </InspectorSection>
             </>
@@ -3436,11 +3469,11 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                       rows: [
                         {
                           label: isAr ? 'رصيد الوديعة CARPA' : 'Solde Séquestre CARPA (Inaliénable)',
-                          value: formatMoney(carpaMatterToPrint.trustEscrowBalanceDzd || 0, language),
+                          value: formatMoney(carpaMatterToPrint.trustEscrowBalanceDzd || 0, businessCurrency),
                         },
                         {
                           label: isAr ? 'اتفاقية الأتعاب' : "Convention d'honoraires",
-                          value: formatMoney(carpaMatterToPrint.retainerAmountDzd, language),
+                          value: formatMoney(carpaMatterToPrint.retainerAmountDzd, businessCurrency),
                         },
                         {
                           label: isAr ? 'الرقابة النقابية' : 'Conformité Ordre',
@@ -3470,6 +3503,9 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         onAddTimeEntry={addTimeEntry}
         onDeleteTimeEntry={deleteTimeEntry}
         onGenerateFeeInvoice={generateFeeInvoiceFromEntries}
+        canDelete={canDeleteLegalRecords}
+        onDeleteFeeInvoice={deleteFeeInvoice}
+        onUpdateFeeInvoiceStatus={updateFeeInvoiceStatus}
       />
 
       <LegalTradeSpecialtyPanel

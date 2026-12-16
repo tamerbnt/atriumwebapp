@@ -10,7 +10,7 @@ import {
 import type { GarageTechCommission, StaffMember, StaffPayrollRunRecord } from '../../../types/index';
 import { centimesToDzd, dzdToCentimes, roundHalfAwayFromZero } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useGarageData } from './garageData';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
@@ -32,6 +32,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const { garageTechCommissions, account, currentBusinessId, currentBranchId } = useAtriumSelector(
@@ -189,29 +190,31 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
               )}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton
-              variant="secondary"
-              size="sm"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsModalOpen(true)}
-            >
-              {L('Record Bonus / Commission', 'Nouvelle Prime / Commission', 'تسجيل مكافأة / عمولة')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={handlePostAllPending}
-              disabled={pendingCommissions.length === 0}
-            >
-              {L(
-                `Post to Payroll (${pendingCommissions.length})`,
-                `Envoyer en Paie (${pendingCommissions.length})`,
-                `ترحيل للرواتب (${pendingCommissions.length})`
-              )}
-            </AtriumButton>
-          </div>
+          {!isReadOnlyAuditor && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => setIsModalOpen(true)}
+              >
+                {L('Record Bonus / Commission', 'Nouvelle Prime / Commission', 'تسجيل مكافأة / عمولة')}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={handlePostAllPending}
+                disabled={pendingCommissions.length === 0}
+              >
+                {L(
+                  `Post to Payroll (${pendingCommissions.length})`,
+                  `Envoyer en Paie (${pendingCommissions.length})`,
+                  `ترحيل للرواتب (${pendingCommissions.length})`
+                )}
+              </AtriumButton>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -231,7 +234,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
               {L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}
             </span>
             <span className="t-card font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {formatMoney(postedTotalDzd, language)}
+              {formatMoney(postedTotalDzd, businessCurrency)}
             </span>
             <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {postedCommissions.length} {L('entries', 'lignes', 'بنود')}
@@ -280,10 +283,10 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
                     <td className="py-2 px-3 font-semibold text-[var(--ink)]">{comm.technicianName}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.orderNumber || '—'}</td>
                     <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.periodMonth}</td>
-                    <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(comm.laborBaseCentimes), language)}</td>
+                    <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(comm.laborBaseCentimes), businessCurrency)}</td>
                     <td className="py-2 px-3 text-right">{(comm.commissionRateBps / 100).toFixed(2)}%</td>
                     <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">
-                      {formatMoney(comm.commissionAmountDzd, language)}
+                      {formatMoney(comm.commissionAmountDzd, businessCurrency)}
                     </td>
                     <td className="py-2 px-3">
                       <span
@@ -335,7 +338,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
                       {log.status === 'running' ? L('Running', 'En cours', 'جاري') : `${log.durationMinutes} min`}
                     </span>
                     <span className="text-emerald-600 dark:text-emerald-400">
-                      +{formatMoney(log.commissionDzd || 0, language)}
+                      +{formatMoney(log.commissionDzd || 0, businessCurrency)}
                     </span>
                   </div>
                 </div>
@@ -430,7 +433,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
             <div className="flex justify-between items-center tabular-nums">
               <span className="t-cap text-[var(--muted)]">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
               <span className="t-card font-semibold text-[var(--brand-text)]">
-                {formatMoney(previewCommissionDzd, language)}
+                {formatMoney(previewCommissionDzd, businessCurrency)}
               </span>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">

@@ -54,7 +54,7 @@ export const AutoGarageClientsView: React.FC = () => {
       primaryKpiLabel={L('Active Workshop Clients', 'Clients atelier actifs', 'العملاء النشطون')}
       secondaryKpiLabel={L('Fleets & Credit Open', 'Flottes & En-cours', 'أساطيل وأرصدة')}
       darkKpiLabel={L('Garage Receivables', 'Encours Atelier', 'مستحقات الورشة')}
-      balanceLabel={L('Workshop Balance (DZD)', 'Solde Atelier (DZD)', 'رصيد الورشة (دج)')}
+      balanceLabel={L(`Workshop Balance (${businessCurrency})`, `Solde Atelier (${businessCurrency})`, `رصيد الورشة (${businessCurrency})`)}
       domainTabLabel={L('Vehicles & OR', 'Véhicules & OR', 'المركبات وأوامر الإصلاح')}
       extraFields={[
         {

@@ -30,6 +30,7 @@ import {
   selectCurrentEduK12ServicesFromState,
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
@@ -45,6 +46,9 @@ import {
   summarizeK12Services,
 } from '../../../utils/educationDepth';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import { formatMoney } from '../../../utils/rules';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { RollCallModal } from './RollCallModal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -94,8 +98,10 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
 
-  const { eduSessions, eduCohorts, eduClassrooms, eduStudents, eduEnrollments, eduDrivingLogs, eduK12Services, staff, currentBranch, branches, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
+  const { eduSessions, eduCohorts, eduClassrooms, eduStudents, eduEnrollments, eduDrivingLogs, eduK12Services, staff, currentBranch, currentBusinessConfig, currentUser, activeEducationRole, branches, isSyncing, networkMode, isSyncTimeout, lastSyncedAt } = useAtriumSelector(
     (s) => ({
       eduSessions: selectCurrentEduSessionsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
@@ -106,6 +112,9 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
       eduK12Services: selectCurrentEduK12ServicesFromState(s),
       staff: selectCurrentStaffFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
+      activeEducationRole: s.activeEducationRole,
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -114,6 +123,26 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
     }),
     shallowEqualObjects
   );
+  const effectiveEduRole = activeEducationRole || currentUser?.role || 'owner';
+  const isInstructor = effectiveEduRole === 'instructor';
+  const canManageSchedule = !isReadOnlyAuditor && !isInstructor;
+  const canTakeRollCall = !isReadOnlyAuditor;
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('education_cohort', effectiveEduRole, currentBusinessConfig),
+    [effectiveEduRole, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      (Array.isArray(currentBusinessConfig?.enabledModules) && currentBusinessConfig.enabledModules.length > 0)
+  );
+  const isDrivingEnabled =
+    !isInstructor &&
+    (categoryCaps.isModuleEnabled('driving_hours_log') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('driving_hours_log');
+  const isK12Enabled =
+    !isInstructor &&
+    (categoryCaps.isModuleEnabled('k12_canteen_transport') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('k12_canteen_transport');
   const {
     addEduSession,
     deleteEduSession,
@@ -237,6 +266,11 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
   useEffect(() => {
     if (initialTab) setActiveMode(initialTab);
   }, [initialTab]);
+  useEffect(() => {
+    if ((activeMode === 'driving' && !isDrivingEnabled) || (activeMode === 'k12' && !isK12Enabled)) {
+      setActiveMode('timetable');
+    }
+  }, [activeMode, isDrivingEnabled, isK12Enabled]);
   useGuideEnsureTab(['scheduler'], ['timetable', 'driving', 'k12', 'attendance'], setActiveMode);
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
@@ -393,6 +427,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
 
   const handleCreateSession = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageSchedule) return;
     setSessionFormError(null);
     const cohort = eduCohorts.find((c) => c.id === formData.cohortId) || eduCohorts[0];
     const room = eduClassrooms.find((r) => r.id === formData.classroomId) || eduClassrooms[0];
@@ -448,6 +483,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
 
   const handleAddDrivingLog = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageSchedule) return;
     setDrivingFormError(null);
     const stu = eduStudents.find((s) => s.id === drivingForm.studentId) || eduStudents[0];
     const inst = staff.find((s) => s.id === drivingForm.instructorId) || staff[0];
@@ -502,15 +538,16 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
 
   const handleSaveK12Service = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageSchedule) return;
     setK12FormError(null);
     const stu = eduStudents.find((s) => s.id === k12Form.studentId) || eduStudents[0];
     const feeNum = parseFloat(k12Form.monthlyFeeDzd);
     if (!stu || !k12Form.planName.trim() || !k12Form.monthlyFeeDzd.trim() || !Number.isFinite(feeNum) || feeNum <= 0) {
       const msg = isAr
-        ? 'يرجى إدخال اسم الاشتراك والرسم الشهري (دج).'
+        ? `يرجى إدخال اسم الاشتراك والرسم الشهري (${businessCurrency}).`
         : isEn
-        ? 'Please enter a plan name and positive monthly fee (DZD).'
-        : 'Veuillez saisir une formule et un tarif mensuel positif (DZD).';
+        ? `Please enter a plan name and positive monthly fee (${businessCurrency}).`
+        : `Veuillez saisir une formule et un tarif mensuel positif (${businessCurrency}).`;
       setK12FormError(msg);
       showToast(msg, 'error');
       return;
@@ -662,27 +699,35 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           setInspectorTab('seance');
         },
       },
-      {
-        id: 'rollcall',
-        label: isAr ? 'مناداة الحضور' : isEn ? 'Roll Call' : 'Émargement',
-        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setRollCallSession(s);
-          setIsRollCallOpen(true);
-        },
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => {
-          deleteEduSession(s.id);
-          if (selectedSession?.id === s.id) setSelectedSession(null);
-        },
-      },
+      ...(canTakeRollCall
+        ? [
+            {
+              id: 'rollcall',
+              label: isAr ? 'مناداة الحضور' : isEn ? 'Roll Call' : 'Émargement',
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setRollCallSession(s);
+                setIsRollCallOpen(true);
+              },
+            },
+          ]
+        : []),
+      ...(canManageSchedule
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => {
+                deleteEduSession(s.id);
+                if (selectedSession?.id === s.id) setSelectedSession(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, deleteEduSession, selectedSession?.id]
+    [isAr, isEn, deleteEduSession, selectedSession?.id, canTakeRollCall, canManageSchedule]
   );
 
   const getSessionDetailActions = useCallback(
@@ -696,26 +741,34 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           setInspectorTab('seance');
         },
       },
-      {
-        id: 'rollcall',
-        label: isAr ? 'مناداة الحضور' : 'Émargement',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => {
-          setRollCallSession(s);
-          setIsRollCallOpen(true);
-        },
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => {
-          deleteEduSession(s.id);
-          if (selectedSession?.id === s.id) setSelectedSession(null);
-        },
-      },
+      ...(canTakeRollCall
+        ? [
+            {
+              id: 'rollcall',
+              label: isAr ? 'مناداة الحضور' : 'Émargement',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => {
+                setRollCallSession(s);
+                setIsRollCallOpen(true);
+              },
+            },
+          ]
+        : []),
+      ...(canManageSchedule
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => {
+                deleteEduSession(s.id);
+                if (selectedSession?.id === s.id) setSelectedSession(null);
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn, deleteEduSession, selectedSession?.id]
+    [isAr, isEn, deleteEduSession, selectedSession?.id, canTakeRollCall, canManageSchedule]
   );
 
   const sessionColumns: ColumnDefinition<EduSession>[] = useMemo(
@@ -939,7 +992,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           ) : undefined
         }
         primaryAction={
-          activeMode === 'attendance'
+          activeMode === 'attendance' || !canManageSchedule
             ? undefined
             : {
                 label: t('edu_btn_add_session'),
@@ -958,8 +1011,8 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         options={[
           { value: 'timetable', label: isAr ? 'الجدول' : isEn ? 'Timetable' : 'Planning' },
           { value: 'attendance', label: isAr ? 'الحضور والدرجات' : isEn ? 'Roll Call & Gradebook' : 'Appels & Notes' },
-          { value: 'driving', label: t('edu_tab_driving_school'), count: eduDrivingLogs.length },
-          { value: 'k12', label: t('edu_tab_k12_services'), count: eduK12Services.length },
+          ...(isDrivingEnabled ? [{ value: 'driving', label: t('edu_tab_driving_school'), count: eduDrivingLogs.length }] : []),
+          ...(isK12Enabled ? [{ value: 'k12', label: t('edu_tab_k12_services'), count: eduK12Services.length }] : []),
         ]}
       />
 
@@ -982,9 +1035,10 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
       >
       {displayMode === 'attendance' ? (
         <EducationAttendanceView embedded />
-      ) : displayMode === 'driving' ? (
+      ) : displayMode === 'driving' && isDrivingEnabled ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {canManageSchedule && (
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">
               <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Car size={20} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -1122,8 +1176,9 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                 </Button>
               </form>
             </div>
+            )}
 
-            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-4 lg:col-span-2">
+            <div data-sq="card" data-sq-border="solid" className={`bg-[var(--card)] p-5 space-y-4 ${canManageSchedule ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
               <div className="font-semibold text-[var(--ink)]">
                 {isAr ? 'متابعة المترشحين والامتحانات (قانون / كرينو / طريق)' : isEn ? 'Candidate Progress & Exam Log' : 'Suivi Candidats & Examens (Code · Créneau · Conduite)'}
               </div>
@@ -1175,23 +1230,25 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                           {log.scheduledDate} · {log.startTime}-{log.endTime} · {log.vehicleLabel || '—'} ({log.hoursLogged}h) · {log.instructorName}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          tone={log.examResult === 'passed' ? 'accent' : 'soft'}
-                          size={32}
-                          onClick={() => updateEduDrivingLog(log.id, { examResult: 'passed' })}
-                        >
-                          {isAr ? 'ناجح' : isEn ? 'Pass' : 'Admis'}
-                        </Button>
-                        <Button
-                          tone={log.examResult === 'failed' ? 'outline' : 'soft'}
-                          className={log.examResult === 'failed' ? 'text-rose-600 border-rose-300 dark:text-rose-400 dark:border-rose-500/40' : ''}
-                          size={32}
-                          onClick={() => updateEduDrivingLog(log.id, { examResult: 'failed' })}
-                        >
-                          {isAr ? 'مؤجل' : isEn ? 'Fail' : 'Ajourné'}
-                        </Button>
-                      </div>
+                      {canManageSchedule && (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            tone={log.examResult === 'passed' ? 'accent' : 'soft'}
+                            size={32}
+                            onClick={() => updateEduDrivingLog(log.id, { examResult: 'passed' })}
+                          >
+                            {isAr ? 'ناجح' : isEn ? 'Pass' : 'Admis'}
+                          </Button>
+                          <Button
+                            tone={log.examResult === 'failed' ? 'outline' : 'soft'}
+                            className={log.examResult === 'failed' ? 'text-rose-600 border-rose-300 dark:text-rose-400 dark:border-rose-500/40' : ''}
+                            size={32}
+                            onClick={() => updateEduDrivingLog(log.id, { examResult: 'failed' })}
+                          >
+                            {isAr ? 'مؤجل' : isEn ? 'Fail' : 'Ajourné'}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1199,7 +1256,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
             </div>
           </div>
         </div>
-      ) : displayMode === 'k12' ? (
+      ) : displayMode === 'k12' && isK12Enabled ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
@@ -1217,12 +1274,13 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
               <div className="t-cap text-[var(--muted)]">{isAr ? 'العائد الشهري' : isEn ? 'Monthly Recurring' : 'Mensuel K-12'}</div>
               <div className="text-xl font-bold text-[var(--brand-text)] tabular-nums">
-                {k12Summary.monthlyRecurringDzd.toLocaleString()} DZD
+                {formatMoney(k12Summary.monthlyRecurringDzd, businessCurrency)}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {canManageSchedule && (
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">
               <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
                 {k12Form.serviceType === 'transport' ? <Bus size={20} strokeWidth={1.8} aria-hidden="true" /> : <Utensils size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -1288,7 +1346,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                   />
                   <LabelInput
                     field="K12Fee"
-                    label={isAr ? 'الرسم الشهري (دج)' : isEn ? 'Monthly Fee (DZD)' : 'Tarif Mensuel (DZD)'}
+                    label={isAr ? `الرسم الشهري (${businessCurrency})` : isEn ? `Monthly Fee (${businessCurrency})` : `Tarif Mensuel (${businessCurrency})`}
                     type="number"
                     value={k12Form.monthlyFeeDzd}
                     onChange={(v) => setK12Form({ ...k12Form, monthlyFeeDzd: v })}
@@ -1302,8 +1360,9 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                 </Button>
               </form>
             </div>
+            )}
 
-            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-2">
+            <div data-sq="card" data-sq-border="solid" className={`bg-[var(--card)] p-5 space-y-3 ${canManageSchedule ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
               <div className="font-semibold text-[var(--ink)]">
                 {isAr ? 'قوائم النقل والمطعم اليومية' : isEn ? 'Active K-12 Subscriptions & Daily Check-In' : 'Abonnements Cantine & Ramassage Scolaire'}
               </div>
@@ -1322,30 +1381,32 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                           <span className="text-[var(--brand-text)]">· {svc.planName}</span>
                         </div>
                         <div className="t-cap text-[var(--muted)]">
-                          {svc.routeOrDiet || '—'} {svc.pickupStop ? `· ${svc.pickupStop}` : ''} · {centimesToDzd(svc.monthlyFeeCentimes).toLocaleString()} DZD/mois
+                          {svc.routeOrDiet || '—'} {svc.pickupStop ? `· ${svc.pickupStop}` : ''} · {formatMoney(centimesToDzd(svc.monthlyFeeCentimes), businessCurrency)}{isAr ? '/شهر' : isEn ? '/mo' : '/mois'}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          tone={svc.checkInToday ? 'accent' : 'soft'}
-                          size={32}
-                          onClick={() => toggleK12ServiceCheckIn(svc.id)}
-                        >
-                          {svc.checkInToday ? (isAr ? 'حاضر اليوم ✓' : isEn ? 'Checked In ✓' : 'Pointé ✓') : (isAr ? 'تسجيل اليوم' : isEn ? 'Check In' : 'Pointer')}
-                        </Button>
-                        <Button
-                          tone="soft"
-                          size={32}
-                          onClick={() =>
-                            upsertEduK12Service({
-                              ...svc,
-                              status: svc.status === 'active' ? 'paused' : 'active',
-                            })
-                          }
-                        >
-                          {svc.status === 'active' ? (isAr ? 'إيقاف' : isEn ? 'Pause' : 'Pause') : (isAr ? 'تفعيل' : isEn ? 'Activate' : 'Activer')}
-                        </Button>
-                      </div>
+                      {canManageSchedule && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            tone={svc.checkInToday ? 'accent' : 'soft'}
+                            size={32}
+                            onClick={() => toggleK12ServiceCheckIn(svc.id)}
+                          >
+                            {svc.checkInToday ? (isAr ? 'حاضر اليوم ✓' : isEn ? 'Checked In ✓' : 'Pointé ✓') : (isAr ? 'تسجيل اليوم' : isEn ? 'Check In' : 'Pointer')}
+                          </Button>
+                          <Button
+                            tone="soft"
+                            size={32}
+                            onClick={() =>
+                              upsertEduK12Service({
+                                ...svc,
+                                status: svc.status === 'active' ? 'paused' : 'active',
+                              })
+                            }
+                          >
+                            {svc.status === 'active' ? (isAr ? 'إيقاف' : isEn ? 'Pause' : 'Pause') : (isAr ? 'تفعيل' : isEn ? 'Activate' : 'Activer')}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1476,21 +1537,29 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           getRowMeta={getSessionRowMeta}
           getFanActions={getSessionFanActions}
           getDetailActions={getSessionDetailActions}
-          onDelete={(s) => {
-            deleteEduSession(s.id);
-            if (selectedSession?.id === s.id) setSelectedSession(null);
-          }}
+          onDelete={
+            canManageSchedule
+              ? (s) => {
+                  deleteEduSession(s.id);
+                  if (selectedSession?.id === s.id) setSelectedSession(null);
+                }
+              : undefined
+          }
           customActions={(s) => [
-            {
-              id: 'rollcall',
-              tooltip: isAr ? 'مناداة الحضور' : 'Feuille d’Émargement',
-              icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
-              iconColor: 'var(--pri)',
-              onClick: () => {
-                setRollCallSession(s);
-                setIsRollCallOpen(true);
-              },
-            },
+            ...(canTakeRollCall
+              ? [
+                  {
+                    id: 'rollcall',
+                    tooltip: isAr ? 'مناداة الحضور' : 'Feuille d’Émargement',
+                    icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
+                    iconColor: 'var(--pri)',
+                    onClick: () => {
+                      setRollCallSession(s);
+                      setIsRollCallOpen(true);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'print',
               tooltip: isAr ? 'طباعة المحضر' : 'Imprimer Liste',
@@ -1525,26 +1594,30 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
               );
             },
           }}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'education_cohort',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف حصص (${ids.size})`
-                  : isEn
-                  ? `Delete sessions (${ids.size})`
-                  : `Suppression séances (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteEduSession(id));
-              }
-            );
-            setSelectedSessionIds(new Set<string>());
-            if (selectedSession && ids.has(selectedSession.id)) setSelectedSession(null);
-          }}
+          onBulkDelete={
+            canManageSchedule
+              ? (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'education_cohort',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف حصص (${ids.size})`
+                        : isEn
+                        ? `Delete sessions (${ids.size})`
+                        : `Suppression séances (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteEduSession(id));
+                    }
+                  );
+                  setSelectedSessionIds(new Set<string>());
+                  if (selectedSession && ids.has(selectedSession.id)) setSelectedSession(null);
+                }
+              : undefined
+          }
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1600,10 +1673,14 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           setInspectorTab('seance');
         }}
         onClose={() => setSelectedSession(null)}
-        onDelete={(s) => {
-          deleteEduSession(s.id);
-          setSelectedSession(null);
-        }}
+        onDelete={
+          canManageSchedule
+            ? (s) => {
+                deleteEduSession(s.id);
+                setSelectedSession(null);
+              }
+            : undefined
+        }
         renderBody={(sess, tab) => {
           if (tab === 'salle') {
             return (
@@ -1630,17 +1707,19 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                     <InspectorKeyValue label="Créneau" value={`${sess.date} · ${sess.startTime} - ${sess.endTime}`} isLast />
                   </InspectorCard>
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label="Lancer l'Appel des Présences"
-                    icon={<ClipboardList size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="accent"
-                    onClick={() => {
-                      setRollCallSession(sess);
-                      setIsRollCallOpen(true);
-                    }}
-                  />
-                </InspectorSection>
+                {canTakeRollCall && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label="Lancer l'Appel des Présences"
+                      icon={<ClipboardList size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="accent"
+                      onClick={() => {
+                        setRollCallSession(sess);
+                        setIsRollCallOpen(true);
+                      }}
+                    />
+                  </InspectorSection>
+                )}
                 <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة ورقة الحضور' : 'Imprimer Feuille d’Émargement'}
@@ -1658,16 +1737,20 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
               <InspectorSection index={0}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'rollcall',
-                      label: isAr ? 'مناداة الحضور' : 'Faire l’Appel',
-                      icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => {
-                        setRollCallSession(sess);
-                        setIsRollCallOpen(true);
-                      },
-                    },
+                    ...(canTakeRollCall
+                      ? [
+                          {
+                            id: 'rollcall',
+                            label: isAr ? 'مناداة الحضور' : 'Faire l’Appel',
+                            icon: <ClipboardList size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => {
+                              setRollCallSession(sess);
+                              setIsRollCallOpen(true);
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       id: 'print',
                       label: isAr ? 'طباعة المحضر' : 'Imprimer',
@@ -1701,7 +1784,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
       />
 
       <KineticModalShell
-        isOpen={isAddSessionModalOpen}
+        isOpen={isAddSessionModalOpen && canManageSchedule}
         onClose={() => setIsAddSessionModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -1916,7 +1999,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                     {formData.isVacataire && (
                       <LabelInput
                         field="VacataireHourlyRate"
-                        label={isAr ? 'الأجر الساعي (دج)' : isEn ? 'Hourly Rate (DZD)' : 'Taux Horaire (DZD)'}
+                        label={isAr ? `الأجر الساعي (${businessCurrency})` : isEn ? `Hourly Rate (${businessCurrency})` : `Taux Horaire (${businessCurrency})`}
                         type="number"
                         value={formData.hourlyRateDzd}
                         onChange={(v) => setFormData({ ...formData, hourlyRateDzd: v })}

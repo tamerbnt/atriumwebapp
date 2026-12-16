@@ -42,7 +42,7 @@ import type {
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { useGarageData, SparePart } from './garageData';
 import { AutoGaragePurchasingPanel } from './AutoGaragePurchasingPanel';
@@ -136,11 +136,12 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   );
   const { retryCloudSync } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
 
-  const perms = useMemo(
+  const rawPerms = useMemo(
     () =>
       resolveBoutiquePermissions('auto_garage', {
         currentUser,
@@ -158,6 +159,13 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       activeGarageRole,
       currentBusinessConfig,
     ]
+  );
+  const perms = useMemo(
+    () =>
+      isReadOnlyAuditor
+        ? { ...rawPerms, canManageCatalogue: false, canUseCaisse: false }
+        : rawPerms,
+    [rawPerms, isReadOnlyAuditor]
   );
 
   const {
@@ -558,8 +566,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       'Emplacement',
       'Stock',
       'Seuil Min',
-      'Prix Achat DZD',
-      'Prix Vente DZD',
+      `Prix Achat (${businessCurrency})`,
+      `Prix Vente (${businessCurrency})`,
       'Auto-ID Code',
       'Verification Link',
     ];
@@ -586,11 +594,11 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       title: isAr ? 'تصدير CSV' : 'Export CSV',
       message: isAr ? 'تم تصدير ملف قطع الغيار CSV' : 'Export CSV des pièces généré',
     });
-  }, [sortedParts, branchesById, currentBranch, language, isAr]);
+  }, [sortedParts, branchesById, currentBranch, language, isAr, businessCurrency]);
 
   const handleSaveNotes = useCallback(
     (next: string) => {
-      if (!activePart) return;
+      if (!activePart || isReadOnlyAuditor) return;
       setInspectorNotes(next);
       showToast({
         type: 'success',
@@ -598,7 +606,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         message: isAr ? 'تم حفظ تعليمات التخزين' : 'Consignes de stockage enregistrées',
       });
     },
-    [activePart, isAr]
+    [activePart, isAr, isReadOnlyAuditor]
   );
 
   const getRowMeta = useCallback(
@@ -918,7 +926,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'قطع الغيار والبيع المباشر' : isEn ? 'Parts Counter & Stock' : 'Comptoir Pièces & Stock'}
         secondaryActions={
-          perms.canViewSuppliers ? (
+          perms.canViewSuppliers && !isReadOnlyAuditor ? (
             <AtriumButton
               variant="secondary"
               size="sm"
@@ -1048,7 +1056,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           badgeCount: totalStockUnits,
           badgeSuffix: isAr ? ' وحدة' : ' u.',
           valueCount: totalValuation,
-          valueSuffix: ' DA',
+          valueSuffix: ` ${businessCurrency}`,
           caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
         }}
       />
@@ -1311,7 +1319,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         onSelectItem={(item) => setInspectedPart(item)}
         onClose={() => setInspectedPart(null)}
         onDelete={perms.canManageCatalogue ? handleDelete : undefined}
-        holdToDelete
+        holdToDelete={perms.canManageCatalogue}
         renderBody={(part, tab) => {
           const isLow = part.stockQuantity <= part.minThreshold;
           const stockRatio = Math.min(100, Math.round((part.stockQuantity / Math.max(1, part.minThreshold * 3)) * 100));
@@ -1422,17 +1430,19 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 </InspectorCard>
               </InspectorSection>
 
-              <InspectorSection index={2} title={isAr ? 'التعليمات' : 'Consignes de stockage'}>
-                <InspectorNotesField
-                  value={inspectorNotes}
-                  onSave={handleSaveNotes}
-                  placeholder={
-                    isAr
-                      ? 'تعليمات التخزين، المورد المفضل...'
-                      : 'Noter les détails de conditionnement, références équivalentes OE...'
-                  }
-                />
-              </InspectorSection>
+              {!isReadOnlyAuditor && perms.canManageCatalogue && (
+                <InspectorSection index={2} title={isAr ? 'التعليمات' : 'Consignes de stockage'}>
+                  <InspectorNotesField
+                    value={inspectorNotes}
+                    onSave={handleSaveNotes}
+                    placeholder={
+                      isAr
+                        ? 'تعليمات التخزين، المورد المفضل...'
+                        : 'Noter les détails de conditionnement, références équivalentes OE...'
+                    }
+                  />
+                </InspectorSection>
+              )}
 
               <InspectorSection index={3} title={isAr ? 'الباركود وملصق الرف' : isEn ? 'Part Auto-ID & Label' : 'Auto-ID & Étiquette Rayon'}>
                 <InspectorCard>

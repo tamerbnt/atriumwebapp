@@ -36,6 +36,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { EduStudent, AttendanceStatus } from '../../../types';
@@ -83,6 +84,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
   const { currentBranch, currentBusinessConfig, branches, eduCohorts, eduSessions, eduStudents, eduEnrollments, eduAttendance, eduGrades, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
@@ -111,7 +113,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
     0,
     Number(currentBusinessConfig?.categorySettings?.passingGradeOutOf20 ?? 10)
   );
-  const { recordEduGrade, batchRecordAttendance, retryCloudSync } = useAtriumActions();
+  const { addEduSession, recordEduGrade, batchRecordAttendance, retryCloudSync } = useAtriumActions();
 
   const [activeTab, setActiveTab] = useState<ModeKey>('attendance');
   useGuideEnsureTab(['analytics'], ['attendance', 'gradebook'], setActiveTab);
@@ -243,6 +245,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
 
   const handleRecordGrade = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const targetCohortId = activeCohort?.id || eduCohorts[0]?.id || '';
     const student = eduStudents.find((s) => s.id === gradeForm.studentId);
     if (!student || !targetCohortId) return;
@@ -262,10 +265,55 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
   };
 
   const handleBatchMarkStatus = (status: AttendanceStatus) => {
-    if (selectedStudentIds.size === 0) return;
-    const targetCohortId = activeCohort?.id || eduCohorts[0]?.id || '';
-    const targetSession = cohortSessions[0] || eduSessions[0];
-    const sessionId = targetSession?.id || `sess_ad_hoc_${Date.now()}`;
+    if (isReadOnlyAuditor || selectedStudentIds.size === 0) return;
+    const targetCohort = activeCohort || eduCohorts[0];
+    if (!targetCohort) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'لا يوجد فوج محدد' : isEn ? 'No cohort selected' : 'Aucune cohorte sélectionnée',
+        message: isAr
+          ? 'يرجى اختيار أو إنشاء فوج قبل تسجيل الحضور.'
+          : isEn
+          ? 'Please select or create a cohort before recording attendance.'
+          : 'Veuillez sélectionner ou créer une cohorte avant d’enregistrer les présences.',
+      });
+      return;
+    }
+    const targetCohortId = targetCohort.id;
+    const targetSession =
+      cohortSessions.find((s) => s.cohortId === targetCohortId) ||
+      eduSessions.find((s) => s.cohortId === targetCohortId);
+    let sessionId = targetSession?.id;
+    if (!sessionId) {
+      const createdSession = addEduSession(
+        {
+          cohortId: targetCohort.id,
+          cohortName: targetCohort.name,
+          classroomId: targetCohort.classroomId,
+          classroomName: targetCohort.classroomName,
+          instructorId: targetCohort.instructorId || '',
+          instructorName: targetCohort.instructorName || '',
+          date: new Date().toISOString().split('T')[0],
+          startTime: '09:00',
+          endTime: '11:00',
+          status: 'Completed',
+        },
+        { forceOverride: true }
+      );
+      if (!createdSession) {
+        showToast({
+          type: 'error',
+          title: isAr ? 'تعذر إنشاء الحصة' : isEn ? 'Unable to create session' : 'Impossible de créer la séance',
+          message: isAr
+            ? 'لم يتم حفظ سجل الحضور لعدم إمكانية إنشاء حصة مرجعية.'
+            : isEn
+            ? 'Attendance was not saved because a backing session could not be created.'
+            : 'La présence n’a pas été enregistrée car aucune séance de référence n’a pu être créée.',
+        });
+        return;
+      }
+      sessionId = createdSession.id;
+    }
 
     const studentsToMark = cohortStudents.filter((s) => selectedStudentIds.has(s.id));
     const records = studentsToMark.map((st) => ({
@@ -532,21 +580,25 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
           setInspectorTab('overview');
         },
       },
-      {
-        id: 'rollcall',
-        label: t('edu_btn_roll_call'),
-        icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => setIsRollCallOpen(true),
-      },
-      {
-        id: 'grade',
-        label: t('edu_btn_record_grade'),
-        icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setGradeForm((prev) => ({ ...prev, studentId: st.id }));
-          setIsGradeModalOpen(true);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'rollcall',
+              label: t('edu_btn_roll_call'),
+              icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => setIsRollCallOpen(true),
+            },
+            {
+              id: 'grade',
+              label: t('edu_btn_record_grade'),
+              icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setGradeForm((prev) => ({ ...prev, studentId: st.id }));
+                setIsGradeModalOpen(true);
+              },
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedStudentIds.has(st.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -554,7 +606,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         onClick: () => toggleStudentPin(st.id),
       },
     ],
-    [isAr, isEn, t, pinnedStudentIds, toggleStudentPin]
+    [isAr, isEn, t, pinnedStudentIds, toggleStudentPin, isReadOnlyAuditor]
   );
 
   const getStudentDetailActions = useCallback(
@@ -568,21 +620,25 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
           setInspectorTab('overview');
         },
       },
-      {
-        id: 'rollcall',
-        label: t('edu_btn_roll_call'),
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => setIsRollCallOpen(true),
-      },
-      {
-        id: 'grade',
-        label: t('edu_btn_record_grade'),
-        icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setGradeForm((prev) => ({ ...prev, studentId: st.id }));
-          setIsGradeModalOpen(true);
-        },
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'rollcall',
+              label: t('edu_btn_roll_call'),
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => setIsRollCallOpen(true),
+            },
+            {
+              id: 'grade',
+              label: t('edu_btn_record_grade'),
+              icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setGradeForm((prev) => ({ ...prev, studentId: st.id }));
+                setIsGradeModalOpen(true);
+              },
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: pinnedStudentIds.has(st.id) ? (isAr ? 'إلغاء التثبيت' : 'Détacher') : (isAr ? 'تثبيت' : 'Épingler'),
@@ -590,7 +646,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         onClick: () => toggleStudentPin(st.id),
       },
     ],
-    [isAr, isEn, t, pinnedStudentIds, toggleStudentPin]
+    [isAr, isEn, t, pinnedStudentIds, toggleStudentPin, isReadOnlyAuditor]
   );
 
   const studentColumns: ColumnDefinition<EduStudent>[] = useMemo(
@@ -713,28 +769,32 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
           );
         },
       },
-      {
-        key: 'actions',
-        header: t('edu_col_actions'),
-        width: '1.1*',
-        minWidth: '100px',
-        renderCell: () => (
-          <button
-            type="button"
-            data-sq="ctl-sm"
-            data-sq-border="none"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsRollCallOpen(true);
-            }}
-            className="px-2.5 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
-          >
-            {t('edu_btn_roll_call')}
-          </button>
-        ),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              key: 'actions',
+              header: t('edu_col_actions'),
+              width: '1.1*',
+              minWidth: '100px',
+              renderCell: () => (
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  data-sq-border="none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsRollCallOpen(true);
+                  }}
+                  className="px-2.5 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
+                >
+                  {t('edu_btn_roll_call')}
+                </button>
+              ),
+            },
+          ]
+        : []),
     ],
-    [t, cohortAttendance, isAr, isEn, branchesById, currentBranch, language]
+    [t, cohortAttendance, isAr, isEn, branchesById, currentBranch, language, isReadOnlyAuditor, minAttendancePercent, warnAttendancePercent]
   );
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -771,7 +831,9 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
           icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={t('edu_attendance_title')}
           primaryAction={
-            activeTab === 'attendance'
+            isReadOnlyAuditor
+              ? undefined
+              : activeTab === 'attendance'
               ? {
                   label: t('edu_btn_roll_call'),
                   icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
@@ -792,7 +854,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                 }
           }
         />
-      ) : (
+      ) : !isReadOnlyAuditor ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
@@ -819,7 +881,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
             {activeTab === 'attendance' ? t('edu_btn_roll_call') : t('edu_btn_record_grade')}
           </Button>
         </div>
-      )}
+      ) : null}
 
       <BeadTabs
         value={activeTab}
@@ -894,7 +956,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
             />
           )}
 
-          {selectedStudentIds.size > 0 && displayTab === 'attendance' && (
+          {!isReadOnlyAuditor && selectedStudentIds.size > 0 && displayTab === 'attendance' && (
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -1018,8 +1080,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                 return next;
               });
             }}
-            selectedIds={selectedStudentIds}
-            onSelectionChange={setSelectedStudentIds}
+            selectedIds={isReadOnlyAuditor ? undefined : selectedStudentIds}
+            onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedStudentIds}
             onItemClick={(st, el) => {
               setDrawerOpenerEl(el || null);
               setSelectedStudent(st);
@@ -1035,8 +1097,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
             getDetailActions={getStudentDetailActions}
             emptyTitle="No learners in cohort"
             emptyDescription="No student records match the search criteria for this cohort"
-            primaryActionLabel={t('edu_btn_roll_call')}
-            onAddFirstItem={() => setIsRollCallOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : t('edu_btn_roll_call')}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsRollCallOpen(true)}
           />
         ) : (
           <UniversalDataCollection<EduStudent>
@@ -1062,8 +1124,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
               const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
               toggleStudentPin(id);
             }}
-            selectedIds={selectedStudentIds}
-            onSelectionChange={setSelectedStudentIds}
+            selectedIds={isReadOnlyAuditor ? undefined : selectedStudentIds}
+            onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedStudentIds}
             onItemClick={(st, el) => {
               setDrawerOpenerEl(el || null);
               setSelectedStudent(st);
@@ -1138,22 +1200,24 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                 width: '1.5*',
                 renderCell: (st) => (
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setGradeForm((prev) => ({
-                          ...prev,
-                          studentId: st.id,
-                        }));
-                        setIsGradeModalOpen(true);
-                      }}
-                      data-sq="ctl-sm"
-                      data-sq-border="none"
-                      className="px-2.5 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
-                    >
-                      {t('edu_btn_record_grade')}
-                    </button>
+                    {!isReadOnlyAuditor && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setGradeForm((prev) => ({
+                            ...prev,
+                            studentId: st.id,
+                          }));
+                          setIsGradeModalOpen(true);
+                        }}
+                        data-sq="ctl-sm"
+                        data-sq-border="none"
+                        className="px-2.5 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
+                      >
+                        {t('edu_btn_record_grade')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1207,14 +1271,18 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
             getDetailActions={getStudentDetailActions}
             emptyTitle="No learners in cohort"
             emptyDescription="No student records match the search criteria for this cohort"
-            primaryActionLabel={t('edu_btn_record_grade')}
-            onAddFirstItem={() => {
-              setGradeForm((prev) => ({
-                ...prev,
-                studentId: cohortStudents[0]?.id || '',
-              }));
-              setIsGradeModalOpen(true);
-            }}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : t('edu_btn_record_grade')}
+            onAddFirstItem={
+              isReadOnlyAuditor
+                ? undefined
+                : () => {
+                    setGradeForm((prev) => ({
+                      ...prev,
+                      studentId: cohortStudents[0]?.id || '',
+                    }));
+                    setIsGradeModalOpen(true);
+                  }
+            }
           />
         )}
         </TabTransitionPanel>
@@ -1335,45 +1403,49 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                     </InspectorCard>
                   )}
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={t('edu_btn_record_grade')}
-                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="accent"
-                    onClick={() => {
-                      setGradeForm((prev) => ({ ...prev, studentId: st.id }));
-                      setIsGradeModalOpen(true);
-                    }}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label={t('edu_btn_record_grade')}
+                      icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="accent"
+                      onClick={() => {
+                        setGradeForm((prev) => ({ ...prev, studentId: st.id }));
+                        setIsGradeModalOpen(true);
+                      }}
+                    />
+                  </InspectorSection>
+                )}
               </>
             );
           }
 
           return (
             <>
-              <InspectorSection index={0}>
-                <InspectorQuickActions
-                  actions={[
-                    {
-                      id: 'rollcall',
-                      label: t('edu_btn_roll_call'),
-                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => setIsRollCallOpen(true),
-                    },
-                    {
-                      id: 'grade',
-                      label: t('edu_btn_record_grade'),
-                      icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        setGradeForm((prev) => ({ ...prev, studentId: st.id }));
-                        setIsGradeModalOpen(true);
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={0}>
+                  <InspectorQuickActions
+                    actions={[
+                      {
+                        id: 'rollcall',
+                        label: t('edu_btn_roll_call'),
+                        icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        primary: true,
+                        onClick: () => setIsRollCallOpen(true),
                       },
-                    },
-                  ]}
-                />
-              </InspectorSection>
+                      {
+                        id: 'grade',
+                        label: t('edu_btn_record_grade'),
+                        icon: <Award size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          setGradeForm((prev) => ({ ...prev, studentId: st.id }));
+                          setIsGradeModalOpen(true);
+                        },
+                      },
+                    ]}
+                  />
+                </InspectorSection>
+              )}
               <InspectorSection index={1}>
                 <InspectorBigStat
                   value={`${rate}%`}
@@ -1395,7 +1467,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
       />
 
       <KineticModalShell
-        isOpen={isGradeModalOpen}
+        isOpen={isGradeModalOpen && !isReadOnlyAuditor}
         onClose={() => setIsGradeModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
@@ -1502,7 +1574,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
       </KineticModalShell>
 
       <RollCallModal
-        isOpen={isRollCallOpen}
+        isOpen={isRollCallOpen && !isReadOnlyAuditor}
         cohortId={selectedCohortId === 'all' ? eduCohorts[0]?.id : selectedCohortId}
         onClose={() => setIsRollCallOpen(false)}
       />

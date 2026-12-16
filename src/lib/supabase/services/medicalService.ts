@@ -1199,6 +1199,38 @@ export const medicalService = {
     return res.success;
   },
 
+  async upsertChifaBordereau(bordereau: MedicalChifaBordereau): Promise<boolean> {
+    const id = toValidUuid(bordereau.id);
+    const payload = {
+      id,
+      account_id: toValidUuid(bordereau.accountId),
+      business_id: toValidUuid(bordereau.businessId),
+      branch_id: toValidUuid(bordereau.branchId),
+      bordereau_number: bordereau.bordereauNumber,
+      period_month: bordereau.periodMonth,
+      cnas_center_code: bordereau.cnasCenterCode || '1601',
+      status: bordereau.status || 'Draft',
+      claims_count: Number(bordereau.claimsCount || 0),
+      total_fee_centimes: Number(bordereau.totalFeeCentimes || 0),
+      total_cnas_centimes: Number(bordereau.totalCnasCentimes || 0),
+      total_copay_centimes: Number(bordereau.totalCopayCentimes || 0),
+      claim_ids: bordereau.claimIds || [],
+      transmitted_at: bordereau.transmittedAt || null,
+      reimbursed_at: bordereau.reimbursedAt || null,
+      settlement_reference: bordereau.settlementReference || null,
+      unified_payment_id: bordereau.unifiedPaymentId ? normalizeUuidOrNull(bordereau.unifiedPaymentId) : null,
+      journal_entry_id: bordereau.journalEntryId ? normalizeUuidOrNull(bordereau.journalEntryId) : null,
+      notes: bordereau.notes || null,
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('medical_chifa_bordereaux', payload, {
+      expectedVersion: bordereau.version,
+      entityType: 'MedicalChifaBordereau',
+      entityLabel: bordereau.bordereauNumber,
+      localData: payload,
+    });
+    return res.success;
+  },
+
   async fetchDoctorPayouts(branchId: string, updatedAfter?: string | null): Promise<MedicalDoctorPayout[]> {
     const client = getSupabaseClient();
     if (!client) return [];

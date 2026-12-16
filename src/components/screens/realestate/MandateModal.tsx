@@ -181,8 +181,8 @@ export const MandateModal: React.FC<MandateModalProps> = ({
       const msg = isAr
         ? 'يرجى إدخال السعر المطلوب بالدينار.'
         : isEn
-        ? 'Please enter a valid positive asking price (DZD).'
-        : 'Veuillez saisir un prix demandé positif (DZD).';
+        ? `Please enter a valid positive asking price (${businessCurrency}).`
+        : `Veuillez saisir un prix demandé positif (${businessCurrency}).`;
       setFormError(msg);
       showToast({ type: 'error', title: isEn ? 'Asking Price Required' : 'Prix Demandé Requis', message: msg });
       return;
@@ -350,7 +350,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
           {/* Financials & Schedule */}
           <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <LabelInput type="number" label="Prix Demandé Mandant (DZD)" value={askingPriceDzd} onChange={setAskingPriceDzd} required />
+              <LabelInput type="number" label={`Prix Demandé Mandant (${businessCurrency})`} value={askingPriceDzd} onChange={setAskingPriceDzd} required />
               <LabelSelect
                 label="Mode Calcul Commission"
                 value={commissionMode}
@@ -412,7 +412,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
                   <span className="t-cap text-[var(--muted)] truncate">
                     {formatDisclosureSummary(
                       [
-                        minimumAcceptablePriceDzd ? `Seuil ${Number(minimumAcceptablePriceDzd).toLocaleString()} DZD` : null,
+                        minimumAcceptablePriceDzd ? `Seuil ${formatMoney(Number(minimumAcceptablePriceDzd), businessCurrency)}` : null,
                         secondaryAgentId ? 'Co-négociateur' : null,
                         ownerIdIssueDaira || ownerIdIssueDate ? 'Détails CNI' : null,
                         notes || null,
@@ -433,7 +433,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
             {showMandateOptions && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <LabelInput type="number" label="Prix Seuil Minimal Acceptable (DZD)" value={minimumAcceptablePriceDzd} onChange={setMinimumAcceptablePriceDzd} />
+                  <LabelInput type="number" label={`Prix Seuil Minimal Acceptable (${businessCurrency})`} value={minimumAcceptablePriceDzd} onChange={setMinimumAcceptablePriceDzd} />
                   <LabelInput type="date" label="Date de Délivrance CNI" value={ownerIdIssueDate} onChange={setOwnerIdIssueDate} />
                   <LabelInput label="Daïra / Commune Émettrice" value={ownerIdIssueDaira} onChange={setOwnerIdIssueDaira} />
                 </div>

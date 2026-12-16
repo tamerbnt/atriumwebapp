@@ -300,16 +300,17 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
 
   const handleConfirmPayment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEnrollmentForPayment) return;
+    if (isReadOnlyAuditor || !selectedEnrollmentForPayment) return;
     const netMaxPayable = Math.max(
       0,
       (selectedEnrollmentForPayment.balanceDue || 0) - paymentPromoDiscountDzd
     );
     const effectivePaidAmount = Math.min(netMaxPayable, Math.max(0, paymentAmount));
+    const promoCurrency = selectedEnrollmentForPayment.currency || businessCurrency;
     const promoNote =
       paymentPromoDiscountDzd > 0 && paymentPromoEval.appliedPromotions.length > 0
         ? paymentPromoEval.appliedPromotions
-            .map((a) => `${a.promotion.name} (-${a.discountDzd} DZD)`)
+            .map((a) => `${a.promotion.name} (-${formatMoney(a.discountDzd, promoCurrency)})`)
             .join(', ')
         : undefined;
     recordTuitionPayment(
@@ -392,7 +393,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
 
   const handleSaveDiscountOrRefund = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!discountModalEnrollment) return;
+    if (isReadOnlyAuditor || !discountModalEnrollment) return;
     applyEnrollmentDiscountOrRefund(discountModalEnrollment.id, {
       discountType: discountForm.discountType,
       siblingDiscountDzd: discountForm.siblingDiscountDzd,
@@ -432,10 +433,10 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
       'Branche',
       'Formation / Cohorte',
       'Date Inscription',
-      'Frais de Scolarité (DZD)',
-      'Remise (DZD)',
-      'Montant Payé (DZD)',
-      'Reste à Payer (DZD)',
+      `Frais de Scolarité (${businessCurrency})`,
+      `Remise (${businessCurrency})`,
+      `Montant Payé (${businessCurrency})`,
+      `Reste à Payer (${businessCurrency})`,
       'Statut Paiement',
       'Nombre Échéances',
       'Échéances Payées',
@@ -467,7 +468,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
       title: 'Grand Livre Exporté',
       message: `${sortedEnrollments.length} contrats de scolarité exportés au format CSV.`,
     });
-  }, [sortedEnrollments, branchesById, currentBranch, language]);
+  }, [sortedEnrollments, branchesById, currentBranch, language, businessCurrency]);
 
   const filterSections: KineticFilterSection[] = useMemo(() => {
     const branchOpts = [
@@ -1671,7 +1672,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput
                   field="SiblingDiscount"
-                  label={isAr ? 'تخفيض الإخوة (دج)' : isEn ? 'Sibling Discount (DZD)' : 'Remise fratrie (DZD)'}
+                  label={isAr ? `تخفيض الإخوة (${businessCurrency})` : isEn ? `Sibling Discount (${businessCurrency})` : `Remise fratrie (${businessCurrency})`}
                   type="number"
                   min="0"
                   value={discountForm.siblingDiscountDzd}
@@ -1682,7 +1683,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                 />
                 <LabelInput
                   field="Scholarship"
-                  label={isAr ? 'مبلغ المنحة (دج)' : isEn ? 'Scholarship (DZD)' : 'Bourse (DZD)'}
+                  label={isAr ? `مبلغ المنحة (${businessCurrency})` : isEn ? `Scholarship (${businessCurrency})` : `Bourse (${businessCurrency})`}
                   type="number"
                   min="0"
                   value={discountForm.scholarshipDzd}
@@ -1695,7 +1696,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
               <div className="grid grid-cols-2 gap-3">
                 <LabelInput
                   field="CustomDiscount"
-                  label={isAr ? 'تخفيض إضافي (دج)' : isEn ? 'Additional Discount (DZD)' : 'Remise additionnelle (DZD)'}
+                  label={isAr ? `تخفيض إضافي (${businessCurrency})` : isEn ? `Additional Discount (${businessCurrency})` : `Remise additionnelle (${businessCurrency})`}
                   type="number"
                   min="0"
                   value={discountForm.customDiscountDzd}
@@ -1706,7 +1707,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                 />
                 <LabelInput
                   field="RefundAmount"
-                  label={isAr ? 'مبلغ الاسترداد (دج)' : isEn ? 'Tuition Refund (DZD)' : 'Remboursement (DZD)'}
+                  label={isAr ? `مبلغ الاسترداد (${businessCurrency})` : isEn ? `Tuition Refund (${businessCurrency})` : `Remboursement (${businessCurrency})`}
                   type="number"
                   min="0"
                   max={discountModalEnrollment.paidAmount}
@@ -1823,16 +1824,18 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
               </div>
               <div className="shrink-0 flex flex-wrap justify-between gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
                 <div className="flex gap-2">
-                  <Button
-                    tone="soft"
-                    size={36}
-                    type="button"
-                    onClick={() => {
-                      createEnrollmentUnifiedInvoice(contractModalEnrollment.id, { issueImmediately: true });
-                    }}
-                  >
-                    {isAr ? 'إصدار فاتورة 6.1' : isEn ? 'Issue 6.1 Invoice' : 'Facture 6.1'}
-                  </Button>
+                  {!isReadOnlyAuditor && (
+                    <Button
+                      tone="soft"
+                      size={36}
+                      type="button"
+                      onClick={() => {
+                        createEnrollmentUnifiedInvoice(contractModalEnrollment.id, { issueImmediately: true });
+                      }}
+                    >
+                      {isAr ? 'إصدار فاتورة 6.1' : isEn ? 'Issue 6.1 Invoice' : 'Facture 6.1'}
+                    </Button>
+                  )}
                   <Button
                     tone="soft"
                     size={36}

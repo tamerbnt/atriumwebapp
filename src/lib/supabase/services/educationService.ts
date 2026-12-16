@@ -177,6 +177,7 @@ export const mapEduSessionFromDb = (row: any): EduSession => ({
   instructorId: row.instructor_id || '',
   instructorName: row.instructor_name || '',
   topic: row.topic || undefined,
+  homeworkNotes: row.homework_notes || undefined,
   date: row.date,
   startTime: row.start_time,
   endTime: row.end_time,
@@ -699,7 +700,7 @@ export const educationService = {
       (client as any)
         .from('edu_sessions')
         .select(
-          'id, account_id, business_id, branch_id, staff_id, cohort_id, cohort_name, classroom_id, classroom_name, instructor_id, instructor_name, topic, date, start_time, end_time, status, is_vacataire, hourly_rate_dzd, duration_hours, payroll_posted, payroll_run_id, vehicle_id, vehicle_label, session_kind, version, created_at'
+          'id, account_id, business_id, branch_id, staff_id, cohort_id, cohort_name, classroom_id, classroom_name, instructor_id, instructor_name, topic, homework_notes, date, start_time, end_time, status, is_vacataire, hourly_rate_dzd, duration_hours, payroll_posted, payroll_run_id, vehicle_id, vehicle_label, session_kind, version, created_at'
         )
         .eq('branch_id', toValidUuid(branchId))
         .is('deleted_at', null)
@@ -726,6 +727,7 @@ export const educationService = {
       instructor_id: se.instructorId || null,
       instructor_name: se.instructorName,
       topic: se.topic || null,
+      homework_notes: se.homeworkNotes || null,
       date: se.date,
       start_time: se.startTime,
       end_time: se.endTime,

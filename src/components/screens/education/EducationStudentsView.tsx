@@ -36,6 +36,7 @@ import {
 import { runUndoBatch } from '../../../services/undoEngine';
 import { EduStudent, StudentStatus } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { CertificateModal } from './CertificateModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
@@ -168,6 +169,11 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
 
   const isStaff = activeEducationRole === 'staff';
   const canViewTuitionTab = canAccessFinance && !isStaff;
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('education_cohort', activeEducationRole, currentBusinessConfig),
+    [activeEducationRole, currentBusinessConfig]
+  );
+  const isCertificatesEnabled = categoryCaps.isModuleEnabled('certificates');
   const [activeMainTab, setActiveMainTab] = useState<'students' | 'tuition'>(() =>
     initialTab === 'tuition' && canViewTuitionTab ? 'tuition' : 'students'
   );
@@ -197,6 +203,11 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
   const [selectedStudent, setSelectedStudent] = useState<EduStudent | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeDrawerTab, setActiveDrawerTab] = useState<StudentDrawerTab>('academic');
+  useEffect(() => {
+    if (!isCertificatesEnabled && activeDrawerTab === 'certificates') {
+      setActiveDrawerTab('academic');
+    }
+  }, [isCertificatesEnabled, activeDrawerTab]);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -429,7 +440,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           const tranche1Amount = Math.min(totalAgreedTuition, Math.round(netCohortPart * 0.5) + appliedRegFee);
           const promoSummary =
             appliedPromoDiscount > 0 && enrollPromoEval.appliedPromotions.length > 0
-              ? enrollPromoEval.appliedPromotions.map((a) => `${a.promotion.name} (-${a.discountDzd} DZD)`).join(', ')
+              ? enrollPromoEval.appliedPromotions.map((a) => `${a.promotion.name} (-${formatMoney(a.discountDzd, cohort.currency || businessCurrency)})`).join(', ')
               : undefined;
           const enrResult = addEduEnrollment(
             {
@@ -738,16 +749,20 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       },
       ...(!isReadOnlyAuditor
         ? [
-            {
-              id: 'cert',
-              label: t('edu_drawer_issue_certificate'),
-              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Award size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-              onClick: () => {
-                setSelectedStudent(student);
-                setActiveDrawerTab('certificates');
-                setIsCertModalOpen(true);
-              },
-            },
+            ...(isCertificatesEnabled
+              ? [
+                  {
+                    id: 'cert',
+                    label: t('edu_drawer_issue_certificate'),
+                    icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Award size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+                    onClick: () => {
+                      setSelectedStudent(student);
+                      setActiveDrawerTab('certificates');
+                      setIsCertModalOpen(true);
+                    },
+                  },
+                ]
+              : []),
             {
               id: 'edit',
               label: t('action_edit', 'Modifier'),
@@ -766,7 +781,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           ]
         : []),
     ],
-    [isAr, isEn, t, handleOpenEdit, deleteEduStudent, selectedStudent?.id, isReadOnlyAuditor]
+    [isAr, isEn, t, handleOpenEdit, deleteEduStudent, selectedStudent?.id, isReadOnlyAuditor, isCertificatesEnabled]
   );
 
   const studentColumns: ColumnDefinition<EduStudent>[] = useMemo(() => {
@@ -1107,7 +1122,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                 }
           }
           customActions={
-            !isReadOnlyAuditor
+            !isReadOnlyAuditor && isCertificatesEnabled
               ? (st) => [
                   {
                     id: 'cert',
@@ -1242,7 +1257,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           ...(!isStaff ? [{ id: 'financial', label: isAr ? 'الرسوم' : isEn ? 'Tuition' : 'Scolarité' }] : []),
           { id: 'guardian', label: isAr ? 'الولي' : isEn ? 'Guardian' : 'Tuteur' },
           { id: 'portal', label: isAr ? 'البوابة' : isEn ? 'Portal' : 'Portail' },
-          { id: 'certificates', label: isAr ? 'الشهادات' : isEn ? 'Certs' : 'Diplômes' },
+          ...(isCertificatesEnabled ? [{ id: 'certificates', label: isAr ? 'الشهادات' : isEn ? 'Certs' : 'Diplômes' }] : []),
           ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={activeDrawerTab}
@@ -1390,7 +1405,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
             );
           }
 
-          if (tab === 'certificates') {
+          if (tab === 'certificates' && isCertificatesEnabled) {
             return (
               <>
                 <InspectorSection
@@ -1595,7 +1610,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                           },
                         ]
                       : []),
-                    ...(!isReadOnlyAuditor
+                    ...(!isReadOnlyAuditor && isCertificatesEnabled
                       ? [
                           {
                             id: 'cert',
@@ -2018,7 +2033,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       </KineticModalShell>
 
       <CertificateModal
-        isOpen={isCertModalOpen}
+        isOpen={isCertModalOpen && isCertificatesEnabled}
         certificate={selectedCertForPreview}
         onClose={() => {
           setIsCertModalOpen(false);
@@ -2146,7 +2161,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                     .filter((c) => c.id !== srcCohort.id)
                     .map((c) => ({
                       value: c.id,
-                      label: `${c.name} (${c.enrolledCount}/${c.maxStudents}) · ${c.tuitionFee.toLocaleString()} DZD`,
+                      label: `${c.name} (${c.enrolledCount}/${c.maxStudents}) · ${formatMoney(c.tuitionFee, c.currency || businessCurrency)}`,
                     }))}
                   width="100%"
                   height={40}

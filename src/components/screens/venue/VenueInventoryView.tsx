@@ -188,9 +188,10 @@ export const VenueInventoryView: React.FC = () => {
     () =>
       resolveCategoryCapabilities(
         currentBusiness?.category || 'rental_booking',
+        currentUser?.role,
         currentBusinessConfig
       ),
-    [currentBusiness?.category, currentBusinessConfig]
+    [currentBusiness?.category, currentUser?.role, currentBusinessConfig]
   );
   const hasExplicitModuleOrPreset = Boolean(
     currentBusinessConfig?.tradePresetId ||

@@ -29,7 +29,7 @@ import {
   renewLeaseContract,
   transitionSaleDealStage,
 } from '../../../utils/realEstateDepth';
-import { atriumActions, getGlobalState, useAtriumSelector } from '../../../services/store';
+import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumSelector } from '../../../services/store';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
@@ -1578,10 +1578,41 @@ export const useRealEstateData = () => {
     );
   };
 
+  const syncPropertyStatus = (
+    propertyId: string | undefined,
+    nextStatus: RealEstateProperty['status'],
+    onlyIfCurrent?: RealEstateProperty['status']
+  ) => {
+    if (!propertyId) return;
+    const existingProp = latestRef.current.properties.find((p) => p.id === propertyId);
+    if (!existingProp || existingProp.status === nextStatus) return;
+    if (onlyIfCurrent && existingProp.status !== onlyIfCurrent) return;
+    const nextProp: RealEstateProperty = withBranch({
+      ...existingProp,
+      status: nextStatus,
+      updatedAt: new Date().toISOString(),
+    });
+    setProperties((prev) => prev.map((p) => (p.id === nextProp.id ? nextProp : p)));
+    trackRealEstateWrite('re_properties', nextProp.id, nextProp.title || nextProp.id, () =>
+      realEstateService.upsertProperty(nextProp),
+      { emitPillToast: false }
+    );
+  };
+
+  const mapRePaymentMethod = (method?: string): 'cash' | 'cheque' | 'bank_transfer' => {
+    const normalized = String(method || '').toLowerCase();
+    if (normalized === 'cheque' || normalized === 'chèque') return 'cheque';
+    if (normalized === 'virement' || normalized === 'baridimob' || normalized === 'bank_transfer') return 'bank_transfer';
+    return 'cash';
+  };
+
   const addLease = (lease: RealEstateLease) => {
     const scoped = withBranch(lease);
     const snap = cloneSnapshot(scoped);
     setLeases((prev) => [scoped, ...prev]);
+    if (scoped.status === 'Active') {
+      syncPropertyStatus(scoped.propertyId, 'Rented');
+    }
     emitGuideAction('re_add_lease');
 
     const opId = generateIdempotencyKey('re');
@@ -1628,6 +1659,16 @@ export const useRealEstateData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setLeases((prev) => prev.map((l) => (l.id === lease.id ? scoped : l)));
+    if (scoped.status === 'Active' && existing?.status !== 'Active') {
+      syncPropertyStatus(scoped.propertyId, 'Rented');
+    } else if (scoped.status !== 'Active' && existing?.status === 'Active') {
+      const hasOtherActiveLease = latestRef.current.leases.some(
+        (l) => l.id !== scoped.id && l.propertyId === scoped.propertyId && l.status === 'Active'
+      );
+      if (!hasOtherActiveLease) {
+        syncPropertyStatus(scoped.propertyId, 'Available', 'Rented');
+      }
+    }
 
     const opId = generateIdempotencyKey('re');
     let undoEntryId: string | undefined;
@@ -1718,6 +1759,160 @@ export const useRealEstateData = () => {
 
   const addQuittance = (quittance: RentalQuittanceRecord) => {
     const scoped = withBranch(quittance);
+
+    // Bridge rent receipt to Unified Finance & SCF
+    const collectedDzd = Number(scoped.totalCollectedDzd || scoped.paidAmountDzd || 0);
+    if (collectedDzd > 0 && activeBusinessId && activeBranchId) {
+      try {
+        const lease = latestRef.current.leases.find((l) => l.id === scoped.leaseId);
+        const mappedMethod = mapRePaymentMethod(scoped.paymentMethod);
+        const paymentDate = (scoped.paymentDate || scoped.createdAt || new Date().toISOString()).slice(0, 10);
+        const partyRes = atriumActions.ensurePartyForEntity({
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+          sourceVertical: 'real_estate',
+          entityType: 're_client',
+          entityId: scoped.leaseId || scoped.id,
+          partyKind: 'person',
+          displayName: scoped.tenantName || 'Locataire',
+          phone: lease?.tenantPhone,
+        });
+        const partyId = partyRes.party.id;
+        const baseDzd = Number(scoped.amountDueDzd ?? (Number(scoped.rentAmountDzd || 0) + Number(scoped.chargesDzd || 0)));
+        if (!scoped.unifiedDocumentId && baseDzd > 0) {
+          const createdDoc = atriumActions.createUnifiedDocument({
+            docType: 'facture',
+            sourceVertical: 'real_estate',
+            partyId,
+            partyName: scoped.tenantName || 'Locataire',
+            partyPhone: lease?.tenantPhone,
+            docDate: paymentDate,
+            paymentMethod: mappedMethod,
+            isCashFiscalStampEnabled: Number(scoped.timbreFiscalDzd || 0) > 0,
+            sourceEntityType: 're_quittance',
+            sourceEntityId: scoped.id,
+            items: [
+              {
+                description: `Quittance ${scoped.quittanceNumber} · ${scoped.propertyTitle} (${scoped.periodMonth}/${scoped.periodYear})`,
+                isService: true,
+                quantity: 1,
+                unit: 'mois',
+                unitPriceHt: baseDzd,
+                tvaPercent: 0,
+              },
+            ],
+            issueImmediately: true,
+          });
+          scoped.unifiedDocumentId = createdDoc.id;
+        }
+        if (!scoped.unifiedPaymentId) {
+          const pay = atriumActions.recordUnifiedPayment({
+            sourceVertical: 'real_estate',
+            partyId,
+            partyName: scoped.tenantName || 'Locataire',
+            method: mappedMethod,
+            direction: 'inflow',
+            amountDzd: collectedDzd,
+            paymentDate,
+            allocations: scoped.unifiedDocumentId
+              ? [{ documentId: scoped.unifiedDocumentId, requestedDzd: collectedDzd }]
+              : [],
+            idempotencyKey: `re_qtc_pay_${scoped.id}`,
+          });
+          if (pay?.id) scoped.unifiedPaymentId = pay.id;
+        }
+        if (!scoped.journalEntryId) {
+          const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+          const debitCentimes = dzdToCentimes(collectedDzd);
+          const timbreCentimes = Math.min(debitCentimes, Math.max(0, dzdToCentimes(Number(scoped.timbreFiscalDzd || 0))));
+          const principalCentimes = Math.max(0, debitCentimes - timbreCentimes);
+          const commHtCentimes = Math.max(0, dzdToCentimes(Number(scoped.agencyCommissionFeeDzd || 0)));
+          const commTvaCentimes = Math.max(0, dzdToCentimes(Number(scoped.agencyCommissionTvaDzd || 0)));
+          const lines: Array<{
+            accountCode: string;
+            accountLabel: string;
+            partyName: string;
+            debitCentimes: number;
+            creditCentimes: number;
+          }> = [
+            {
+              accountCode: mappedMethod === 'cash' ? '531000' : '512000',
+              accountLabel: mappedMethod === 'cash' ? 'Caisse' : 'Banque / Virement',
+              partyName: scoped.tenantName || 'Locataire',
+              debitCentimes,
+              creditCentimes: 0,
+            },
+          ];
+          if ((commHtCentimes > 0 || commTvaCentimes > 0) && commHtCentimes + commTvaCentimes <= principalCentimes) {
+            const ownerCentimes = principalCentimes - commHtCentimes - commTvaCentimes;
+            if (ownerCentimes > 0) {
+              lines.push({
+                accountCode: '467000',
+                accountLabel: 'Compte bailleur — loyers à reverser',
+                partyName: scoped.ownerName || 'Bailleur',
+                debitCentimes: 0,
+                creditCentimes: ownerCentimes,
+              });
+            }
+            if (commHtCentimes > 0) {
+              lines.push({
+                accountCode: '706000',
+                accountLabel: 'Honoraires gestion locative',
+                partyName: scoped.ownerName || 'Bailleur',
+                debitCentimes: 0,
+                creditCentimes: commHtCentimes,
+              });
+            }
+            if (commTvaCentimes > 0) {
+              lines.push({
+                accountCode: '445710',
+                accountLabel: 'TVA collectée',
+                partyName: scoped.ownerName || 'Bailleur',
+                debitCentimes: 0,
+                creditCentimes: commTvaCentimes,
+              });
+            }
+          } else if (principalCentimes > 0) {
+            lines.push({
+              accountCode: '467000',
+              accountLabel: 'Loyers encaissés',
+              partyName: scoped.ownerName || scoped.tenantName || 'Bailleur',
+              debitCentimes: 0,
+              creditCentimes: principalCentimes,
+            });
+          }
+          if (timbreCentimes > 0) {
+            lines.push({
+              accountCode: '447000',
+              accountLabel: 'Droits de timbre perçus',
+              partyName: scoped.tenantName || 'Locataire',
+              debitCentimes: 0,
+              creditCentimes: timbreCentimes,
+            });
+          }
+          const scfRes = atriumActions.postManualJournalEntry({
+            journalCode: mappedMethod === 'cash' ? 'CA' : 'BQ',
+            entryDate: paymentDate,
+            pieceRef: scoped.quittanceNumber,
+            libelle: `Quittance loyer ${scoped.quittanceNumber} · ${scoped.propertyTitle}`,
+            sourceVertical: 'real_estate',
+            sourceEventType: 'payment',
+            sourceDocId: scoped.id,
+            idempotencyKey: `re_qtc_scf_${scoped.id}`,
+            currency: activeCurrency,
+            fxRate: 1,
+            lines,
+            silentSuccessToast: true,
+          });
+          if (scfRes?.ok && scfRes.entry?.id) {
+            scoped.journalEntryId = scfRes.entry.id;
+          }
+        }
+      } catch {
+        // Non-blocking in isolated/offline environments without initialized store org
+      }
+    }
+
     const snap = cloneSnapshot(scoped);
     setQuittances((prev) => [scoped, ...prev]);
     emitGuideAction('re_issue_receipt');
@@ -1999,8 +2194,95 @@ export const useRealEstateData = () => {
       totalCollectedDzd: Number(existing.totalCollectedDzd || 0) + calc.totalCollectedWithTimbreDzd,
       paymentDate: new Date().toISOString().slice(0, 10),
     });
-    setQuittances((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
     const lease = latestRef.current.leases.find((l) => l.id === existing.leaseId);
+    const partialCollectedDzd = Number(calc.totalCollectedWithTimbreDzd || calc.appliedPaymentDzd || 0);
+    if (partialCollectedDzd > 0 && activeBusinessId && activeBranchId) {
+      try {
+        const mappedMethod = mapRePaymentMethod(params.paymentMethod);
+        const paymentDate = updated.paymentDate || new Date().toISOString().slice(0, 10);
+        const partyRes = atriumActions.ensurePartyForEntity({
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+          sourceVertical: 'real_estate',
+          entityType: 're_client',
+          entityId: existing.leaseId || existing.id,
+          partyKind: 'person',
+          displayName: existing.tenantName || 'Locataire',
+          phone: lease?.tenantPhone,
+        });
+        const partyId = partyRes.party.id;
+        const pay = atriumActions.recordUnifiedPayment({
+          sourceVertical: 'real_estate',
+          partyId,
+          partyName: existing.tenantName || 'Locataire',
+          method: mappedMethod,
+          direction: 'inflow',
+          amountDzd: partialCollectedDzd,
+          paymentDate,
+          allocations: updated.unifiedDocumentId
+            ? [{ documentId: updated.unifiedDocumentId, requestedDzd: partialCollectedDzd }]
+            : [],
+          idempotencyKey: `re_qtc_part_pay_${updated.id}_${calc.partialPaymentSeq}`,
+        });
+        updated.unifiedPaymentId = updated.unifiedPaymentId || pay?.id;
+
+        const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+        const debitCentimes = dzdToCentimes(partialCollectedDzd);
+        const timbreCentimes = Math.min(debitCentimes, Math.max(0, dzdToCentimes(Number(calc.timbreFiscalDzd || 0))));
+        const principalCentimes = Math.max(0, debitCentimes - timbreCentimes);
+        const lines: Array<{
+          accountCode: string;
+          accountLabel: string;
+          partyName: string;
+          debitCentimes: number;
+          creditCentimes: number;
+        }> = [
+          {
+            accountCode: mappedMethod === 'cash' ? '531000' : '512000',
+            accountLabel: mappedMethod === 'cash' ? 'Caisse' : 'Banque / Virement',
+            partyName: existing.tenantName || 'Locataire',
+            debitCentimes,
+            creditCentimes: 0,
+          },
+          {
+            accountCode: '467000',
+            accountLabel: 'Encaissement partiel loyer',
+            partyName: existing.ownerName || existing.tenantName || 'Bailleur',
+            debitCentimes: 0,
+            creditCentimes: principalCentimes,
+          },
+        ];
+        if (timbreCentimes > 0) {
+          lines.push({
+            accountCode: '447000',
+            accountLabel: 'Droits de timbre perçus',
+            partyName: existing.tenantName || 'Locataire',
+            debitCentimes: 0,
+            creditCentimes: timbreCentimes,
+          });
+        }
+        const scfRes = atriumActions.postManualJournalEntry({
+          journalCode: mappedMethod === 'cash' ? 'CA' : 'BQ',
+          entryDate: paymentDate,
+          pieceRef: params.quittanceNumber || updated.quittanceNumber,
+          libelle: `Versement partiel loyer #${calc.partialPaymentSeq} · ${existing.propertyTitle}`,
+          sourceVertical: 'real_estate',
+          sourceEventType: 'payment',
+          sourceDocId: updated.id,
+          idempotencyKey: `re_qtc_part_scf_${updated.id}_${calc.partialPaymentSeq}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines,
+          silentSuccessToast: true,
+        });
+        if (scfRes?.ok && scfRes.entry?.id) {
+          updated.journalEntryId = scfRes.entry.id;
+        }
+      } catch {
+        // Non-blocking in isolated/offline environments without initialized store org
+      }
+    }
+    setQuittances((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
     if (calc.appliedPaymentDzd > 0) {
       atriumActions.emitBusinessRewardEvent({
         eventType: 'lease_rent_paid',
@@ -2021,13 +2303,16 @@ export const useRealEstateData = () => {
       });
     }
     trackRealEstateWrite('re_rent_schedules', updated.id, params.quittanceNumber || updated.quittanceNumber, () =>
-      realEstateService.recordPartialRentPaymentRpc({
-        scheduleId: updated.id,
-        paymentDzd: calc.appliedPaymentDzd,
-        paymentMethod: params.paymentMethod,
-        timbreFiscalDzd: calc.timbreFiscalDzd,
-        quittanceNumber: params.quittanceNumber || updated.quittanceNumber,
-      }),
+      realEstateService
+        .recordPartialRentPaymentRpc({
+          scheduleId: updated.id,
+          paymentDzd: calc.appliedPaymentDzd,
+          paymentMethod: params.paymentMethod,
+          timbreFiscalDzd: calc.timbreFiscalDzd,
+          quittanceNumber: params.quittanceNumber || updated.quittanceNumber,
+        })
+        .then((ok) => (ok ? true : realEstateService.upsertQuittance(updated)))
+        .catch(() => realEstateService.upsertQuittance(updated)),
       { emitPillToast: true }
     );
     return { ...calc, updatedQuittance: updated };
@@ -2058,6 +2343,9 @@ export const useRealEstateData = () => {
     if (!res.ok || !res.updatedDeal) return res;
     const scoped = withBranch(res.updatedDeal);
     setSaleDeals((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
+    if (nextStage === 'Finalisé') {
+      syncPropertyStatus(scoped.propertyId, 'Sold');
+    }
     trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
       realEstateService.upsertSaleDeal(scoped),
       { emitPillToast: true }

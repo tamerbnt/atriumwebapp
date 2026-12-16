@@ -26,6 +26,8 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { MedicalPrescription, DoctorOrdonnanceConfig } from '../../../types';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useMedicalData, NGAP_ACTS } from './medicalData';
 import { evaluatePrescriptionAllergySafety } from '../../../utils/medicalDepth';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
@@ -111,6 +113,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const defaultPaperSize: 'A4' | 'A5' =
     currentBusinessConfig?.categorySettings?.ordonnancePaperSize === 'A4' ? 'A4' : 'A5';
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -717,24 +721,30 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         icon={<Pill size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : language === 'en' ? 'Prescriptions' : 'Ordonnances'}
         secondaryActions={
-          <button
-            type="button"
-            data-no-liquid="true"
-            data-sq="ctl"
-            data-sq-border="solid"
-            onClick={() => setIsPersonalizerOpen(true)}
-            className="px-4 py-2 bg-[var(--card)] text-[var(--atr-ink-2)] hover:[--sq-stroke:var(--pri)] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
-          >
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Settings size={16} strokeWidth={2} aria-hidden="true" /></span>
-            <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
-          </button>
+          !isReadOnlyAuditor ? (
+            <button
+              type="button"
+              data-no-liquid="true"
+              data-sq="ctl"
+              data-sq-border="solid"
+              onClick={() => setIsPersonalizerOpen(true)}
+              className="px-4 py-2 bg-[var(--card)] text-[var(--atr-ink-2)] hover:[--sq-stroke:var(--pri)] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Settings size={16} strokeWidth={2} aria-hidden="true" /></span>
+              <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
+            </button>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'وصفة جديدة' : isFr ? 'Nouvelle Ordonnance' : 'New Prescription',
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setIsComposerOpen(true),
-          dataAction: 'med-prescription',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: isAr ? 'وصفة جديدة' : isFr ? 'Nouvelle Ordonnance' : 'New Prescription',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => setIsComposerOpen(true),
+                dataAction: 'med-prescription',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -796,7 +806,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               onViewTransitionSettle={ngapViewTransition.notifySettled}
               showViewToggle
               onExport={() => {
-                const headers = ['Code NGAP', 'Libellé', 'Catégorie', 'Tarif Conv. (DA)', 'Part CNAS (80%)', 'Ticket Mod. (DA)', 'Consommables'];
+                const headers = ['Code NGAP', 'Libellé', 'Catégorie', `Tarif Conv. (${businessCurrency})`, 'Part CNAS (80%)', `Ticket Mod. (${businessCurrency})`, 'Consommables'];
                 const rows = sortedNgapActs.map((act) => [
                   act.code,
                   act.label,
@@ -857,7 +867,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   width: '1.2*',
                   renderCell: (act) => (
                     <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
-                      {act.conventionFeeDzd.toLocaleString()} DA
+                      {formatMoney(act.conventionFeeDzd, businessCurrency)}
                     </span>
                   ),
                 },
@@ -867,7 +877,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   width: '1.3*',
                   renderCell: (act) => (
                     <span className="tabular-nums t-small text-emerald-600 font-semibold">
-                      {act.cnasReimbursementDzd.toLocaleString()} DA
+                      {formatMoney(act.cnasReimbursementDzd, businessCurrency)}
                     </span>
                   ),
                 },
@@ -877,7 +887,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   width: '1.1*',
                   renderCell: (act) => (
                     <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
-                      {act.ticketModerateurDzd.toLocaleString()} DA
+                      {formatMoney(act.ticketModerateurDzd, businessCurrency)}
                     </span>
                   ),
                 },
@@ -906,8 +916,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 categoryLabel: act.category,
                 statusLabel: 'Conventionné CNAS',
                 statusVariant: 'active',
-                metricPrimary: `${act.conventionFeeDzd.toLocaleString()} DA`,
-                metricSecondary: `CNAS ${act.cnasReimbursementDzd.toLocaleString()} DA · TM ${act.ticketModerateurDzd.toLocaleString()} DA`,
+                metricPrimary: formatMoney(act.conventionFeeDzd, businessCurrency),
+                metricSecondary: `CNAS ${formatMoney(act.cnasReimbursementDzd, businessCurrency)} · TM ${formatMoney(act.ticketModerateurDzd, businessCurrency)}`,
                 isPinned: pinnedNgapCodes.has(act.code),
                 detailCol1: {
                   heading: 'Code NGAP & Catégorie',
@@ -916,8 +926,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 },
                 detailCol2: {
                   heading: 'Tarif / CNAS / TM',
-                  primaryText: `${act.conventionFeeDzd.toLocaleString()} DA`,
-                  secondaryText: `CNAS ${act.cnasReimbursementDzd.toLocaleString()} DA · TM ${act.ticketModerateurDzd.toLocaleString()} DA`,
+                  primaryText: formatMoney(act.conventionFeeDzd, businessCurrency),
+                  secondaryText: `CNAS ${formatMoney(act.cnasReimbursementDzd, businessCurrency)} · TM ${formatMoney(act.ticketModerateurDzd, businessCurrency)}`,
                 },
                 detailCol3: {
                   heading: 'Consommables déduits',
@@ -925,14 +935,18 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 },
               })}
               getFanActions={(act): KineticRowFanAction[] => [
-                {
-                  id: 'deplete',
-                  label: 'Consommer',
-                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => {
-                    depleteForAct(act.code);
-                  },
-                },
+                ...(!isReadOnlyAuditor
+                  ? [
+                      {
+                        id: 'deplete',
+                        label: 'Consommer',
+                        icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          depleteForAct(act.code);
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   id: 'pin',
                   label: pinnedNgapCodes.has(act.code) ? 'Détacher' : 'Épingler',
@@ -941,14 +955,18 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 },
               ]}
               getDetailActions={(act): KineticDetailAction[] => [
-                {
-                  id: 'deplete',
-                  label: 'Consommer',
-                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => {
-                    depleteForAct(act.code);
-                  },
-                },
+                ...(!isReadOnlyAuditor
+                  ? [
+                      {
+                        id: 'deplete',
+                        label: 'Consommer',
+                        icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          depleteForAct(act.code);
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   id: 'pin',
                   label: pinnedNgapCodes.has(act.code) ? 'Détacher' : 'Épingler',
@@ -1126,12 +1144,16 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handlePrint(rx),
                 },
-                {
-                  id: 'studio',
-                  label: 'Studio',
-                  icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => setIsPersonalizerOpen(true),
-                },
+                ...(!isReadOnlyAuditor
+                  ? [
+                      {
+                        id: 'studio',
+                        label: 'Studio',
+                        icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => setIsPersonalizerOpen(true),
+                      },
+                    ]
+                  : []),
               ]}
               emptyTitle={isAr ? 'لا توجد وصفات' : 'Aucune ordonnance émise'}
               emptyDescription={
@@ -1139,8 +1161,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   ? 'قم بإنشاء فحص لتحرير وصفة'
                   : 'Prescrivez une ordonnance depuis un dossier patient'
               }
-              primaryActionLabel={isAr ? 'وصفة جديدة' : 'Nouvelle Ordonnance'}
-              onAddFirstItem={() => setIsComposerOpen(true)}
+              primaryActionLabel={!isReadOnlyAuditor ? (isAr ? 'وصفة جديدة' : 'Nouvelle Ordonnance') : undefined}
+              onAddFirstItem={!isReadOnlyAuditor ? () => setIsComposerOpen(true) : undefined}
               onResetFilters={handleResetFilters}
               hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
             />
@@ -1214,12 +1236,16 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                             icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
                             onClick: () => handleTogglePin(rx.id),
                           },
-                          {
-                            id: 'studio',
-                            label: 'Studio',
-                            icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
-                            onClick: () => setIsPersonalizerOpen(true),
-                          },
+                          ...(!isReadOnlyAuditor
+                            ? [
+                                {
+                                  id: 'studio',
+                                  label: 'Studio',
+                                  icon: <Settings size={16} strokeWidth={2} aria-hidden="true" />,
+                                  onClick: () => setIsPersonalizerOpen(true),
+                                },
+                              ]
+                            : []),
                         ]}
                       />
                     </InspectorSection>
@@ -1273,13 +1299,15 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                         isLast
                       />
                     </InspectorCard>
-                    <div className="mt-2">
-                      <InspectorWideButton
-                        label="Configurer le Studio Ordonnance"
-                        icon={<Settings size={16} strokeWidth={2} aria-hidden="true" />}
-                        onClick={() => setIsPersonalizerOpen(true)}
-                      />
-                    </div>
+                    {!isReadOnlyAuditor && (
+                      <div className="mt-2">
+                        <InspectorWideButton
+                          label="Configurer le Studio Ordonnance"
+                          icon={<Settings size={16} strokeWidth={2} aria-hidden="true" />}
+                          onClick={() => setIsPersonalizerOpen(true)}
+                        />
+                      </div>
+                    )}
                     <div
                       className={`printable-document mt-3 p-4 rounded-[var(--r-card,16px)] border bg-white text-black shadow-sm relative overflow-hidden t-cap font-sans ${
                         currentDoctorConfig.usePreprintedStationery
@@ -1431,21 +1459,23 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                           icon={<Pin size={16} strokeWidth={2} aria-hidden="true" />}
                           onClick={() => handleTogglePin(rx.id)}
                         />
-                        <InspectorWideButton
-                          label="Renouveler / Dupliquer traitement"
-                          icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
-                          onClick={() => {
-                            const renewed: MedicalPrescription = {
-                              ...rx,
-                              id: `rx_${Date.now()}`,
-                              prescriptionDate: new Date().toISOString().slice(0, 10),
-                              items: rx.items.map((it) => ({ ...it })),
-                              qrCodeHash: createPrescriptionHash(),
-                            };
-                            addPrescription(renewed);
-                            setInspectedRx(renewed);
-                          }}
-                        />
+                        {!isReadOnlyAuditor && (
+                          <InspectorWideButton
+                            label="Renouveler / Dupliquer traitement"
+                            icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
+                            onClick={() => {
+                              const renewed: MedicalPrescription = {
+                                ...rx,
+                                id: `rx_${Date.now()}`,
+                                prescriptionDate: new Date().toISOString().slice(0, 10),
+                                items: rx.items.map((it) => ({ ...it })),
+                                qrCodeHash: createPrescriptionHash(),
+                              };
+                              addPrescription(renewed);
+                              setInspectedRx(renewed);
+                            }}
+                          />
+                        )}
                       </div>
                     </InspectorSection>
                   </>

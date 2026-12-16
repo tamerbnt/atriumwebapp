@@ -9,6 +9,7 @@ import type {
 import { formatRealEstateSequentialCode } from '../../../utils/realEstateDepth';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
@@ -51,6 +52,8 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
     shallowEqualObjects
   );
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
@@ -76,6 +79,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const prop = properties.find((p) => p.id === propertyId) || properties[0];
     if (!prop || !title.trim()) {
       showToast(L('Select property and enter issue title.', 'Sélectionnez le bien et décrivez le sinistre.', 'اختر العقار وأدخل وصف العطل.'), 'warning');
@@ -129,6 +133,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
   };
 
   const handleResolve = (t: RealEstateMaintenanceTicket) => {
+    if (isReadOnlyAuditor) return;
     onUpdateTicket({
       ...t,
       status: 'Resolved',
@@ -146,9 +151,11 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
             <span>{L('Maintenance Tickets & Owner Chargebacks', 'Sinistres, Travaux & Imputation Bailleur', 'تذاكر الصيانة والخصم على الملاك')}</span>
           </h2>
-          <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
-            {L('New Maintenance Ticket', 'Nouveau Ticket Travaux', 'تذكرة صيانة جديدة')}
-          </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsModalOpen(true)}>
+              {L('New Maintenance Ticket', 'Nouveau Ticket Travaux', 'تذكرة صيانة جديدة')}
+            </AtriumButton>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
@@ -164,7 +171,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
           </div>
           <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             <span className="t-cap text-[var(--muted)] block">{L('Owner Ledger Debits', 'Débits Imputés Bailleurs', 'خصومات حسابات الملاك')}</span>
-            <span className="t-card font-semibold text-amber-700 dark:text-amber-400">{formatMoney(ownerDebitsTotal, language)}</span>
+            <span className="t-card font-semibold text-amber-700 dark:text-amber-400">{formatMoney(ownerDebitsTotal, businessCurrency)}</span>
           </div>
         </div>
 
@@ -211,7 +218,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right font-semibold text-[var(--ink)]">
-                      {formatMoney(t.actualCostDzd || t.estimatedCostDzd, language)}
+                      {formatMoney(t.actualCostDzd || t.estimatedCostDzd, businessCurrency)}
                     </td>
                     <td className="py-2.5 px-3">
                       {t.status === 'Resolved' || t.status === 'Closed' ? (
@@ -219,10 +226,12 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
                           <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
                           {t.status}
                         </span>
-                      ) : (
+                      ) : !isReadOnlyAuditor ? (
                         <AtriumButton variant="secondary" size="sm" onClick={() => handleResolve(t)}>
                           {L('Mark Resolved', 'Clôturer', 'إغلاق')}
                         </AtriumButton>
+                      ) : (
+                        <span className="text-[var(--muted)]">{t.status}</span>
                       )}
                     </td>
                   </tr>
@@ -304,7 +313,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
                     { value: 'Urgent', label: L('Urgent', 'Urgente', 'عاجل') },
                   ]}
                 />
-                <LabelInput type="number" label={L('Cost (DZD)', 'Coût (DA)', 'التكلفة (دج)')} value={estimatedCostDzd} onChange={setEstimatedCostDzd} />
+                <LabelInput type="number" label={L(`Cost (${businessCurrency})`, `Coût (${businessCurrency})`, `التكلفة (${businessCurrency})`)} value={estimatedCostDzd} onChange={setEstimatedCostDzd} />
               </div>
             </div>
             <div className="border-t border-[var(--atr-divider)] pt-3">

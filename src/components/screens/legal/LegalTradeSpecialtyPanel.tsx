@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   Scale,
@@ -14,8 +14,9 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
-import { showToast } from '../../../services/store';
+import { selectCurrentBusinessConfigFromState, showToast, useAtriumSelector } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import {
   computeCarpaReconciliation,
   computeClientG50Declaration,
@@ -103,7 +104,33 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
 }) => {
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
-  const defaultTab =
+  const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const categoryCaps = useMemo(
+    () => resolveCategoryCapabilities('legal_accounting', activeLegalRole, currentBusinessConfig),
+    [activeLegalRole, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      (Array.isArray(currentBusinessConfig?.enabledModules) && currentBusinessConfig.enabledModules.length > 0)
+  );
+  const isCarpaEnabled = categoryCaps.isModuleEnabled('carpa_escrow');
+  const isBailiffEnabled =
+    (categoryCaps.isModuleEnabled('bailiff_significations') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('bailiff_significations');
+  const isG50Enabled =
+    (categoryCaps.isModuleEnabled('g50_liasse_prep') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('g50_liasse_prep');
+
+  const enabledTabs = useMemo<Array<'g50' | 'bailiff' | 'arbitration' | 'carpa'>>(() => {
+    const list: Array<'g50' | 'bailiff' | 'arbitration' | 'carpa'> = [];
+    if (isG50Enabled) list.push('g50');
+    if (isBailiffEnabled) list.push('bailiff');
+    list.push('arbitration');
+    if (isCarpaEnabled) list.push('carpa');
+    return list;
+  }, [isG50Enabled, isBailiffEnabled, isCarpaEnabled]);
+
+  const preferredTab: 'g50' | 'bailiff' | 'arbitration' | 'carpa' =
     activeLegalRole === 'expert_comptable'
       ? 'g50'
       : activeLegalRole === 'notaire_titulaire'
@@ -113,7 +140,13 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
       : practiceMode === 'Notaire'
       ? 'carpa'
       : 'bailiff';
+  const defaultTab = enabledTabs.includes(preferredTab) ? preferredTab : enabledTabs[0] || 'arbitration';
   const [tab, setTab] = useState<'g50' | 'bailiff' | 'arbitration' | 'carpa'>(defaultTab);
+  useEffect(() => {
+    if (!enabledTabs.includes(tab)) {
+      setTab(enabledTabs[0] || 'arbitration');
+    }
+  }, [enabledTabs, tab]);
   const tabTransition = useTabTransition(tab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
 
@@ -343,10 +376,10 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
             onTransitionSettle={tabTransition.notifySettled}
             aria-label={language === 'ar' ? 'التخصصات القانونية' : 'Spécialités Juridiques'}
             options={[
-              { value: 'g50', icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_g50', language) },
-              { value: 'bailiff', icon: <Gavel size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_bailiff', language) },
+              ...(isG50Enabled ? [{ value: 'g50', icon: <Calculator size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_g50', language) }] : []),
+              ...(isBailiffEnabled ? [{ value: 'bailiff', icon: <Gavel size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_bailiff', language) }] : []),
               { value: 'arbitration', icon: <Scale size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_arbitration', language) },
-              { value: 'carpa', icon: <Landmark size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_carpa_holidays', language) },
+              ...(isCarpaEnabled ? [{ value: 'carpa', icon: <Landmark size={16} strokeWidth={2} aria-hidden="true" />, label: t('legal_depth_tab_carpa_holidays', language) }] : []),
             ]}
           />
         </div>
@@ -369,7 +402,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
           />
         }
       >
-      {displayTab === 'g50' && (
+      {displayTab === 'g50' && isG50Enabled && (
         <div className="space-y-4">
           {!isReadOnlyAuditor && (
           <form onSubmit={handleSaveG50} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
@@ -398,7 +431,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
             </AtriumButton>
 
             <div>
-              <label className="block text-[11px] text-stone-500 mb-1">TVA Collectée (DZD)</label>
+              <label className="block text-[11px] text-stone-500 mb-1">TVA Collectée ({businessCurrency})</label>
               <input
                 type="number"
                 min={0}
@@ -408,7 +441,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               />
             </div>
             <div>
-              <label className="block text-[11px] text-stone-500 mb-1">TVA Déductible (DZD)</label>
+              <label className="block text-[11px] text-stone-500 mb-1">TVA Déductible ({businessCurrency})</label>
               <input
                 type="number"
                 min={0}
@@ -418,7 +451,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               />
             </div>
             <div>
-              <label className="block text-[11px] text-stone-500 mb-1">IRG Salaires (DZD)</label>
+              <label className="block text-[11px] text-stone-500 mb-1">IRG Salaires ({businessCurrency})</label>
               <input
                 type="number"
                 min={0}
@@ -428,7 +461,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               />
             </div>
             <div>
-              <label className="block text-[11px] text-stone-500 mb-1">Acompte IBS / Précompte (DZD)</label>
+              <label className="block text-[11px] text-stone-500 mb-1">Acompte IBS / Précompte ({businessCurrency})</label>
               <input
                 type="number"
                 min={0}
@@ -485,7 +518,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
       )}
 
-      {displayTab === 'bailiff' && (
+      {displayTab === 'bailiff' && isBailiffEnabled && (
         <div className="space-y-4">
           {!isReadOnlyAuditor && (
           <form onSubmit={handleSaveBailiffAct} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
@@ -547,7 +580,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               min={0}
               value={bailiffFeeDzd}
               onChange={(e) => setBailiffFeeDzd(Number(e.target.value) || 0)}
-              placeholder="Émoluments DZD"
+              placeholder={`Émoluments (${businessCurrency})`}
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 tabular-nums"
             />
             <AtriumButton type="submit" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
@@ -612,7 +645,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               min={0}
               value={arbAmountDzd}
               onChange={(e) => setArbAmountDzd(Number(e.target.value) || 0)}
-              placeholder="Montant en litige DZD"
+              placeholder={`Montant en litige (${businessCurrency})`}
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 tabular-nums"
             />
             <AtriumButton type="submit" variant="primary" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
@@ -686,7 +719,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
       )}
 
-      {displayTab === 'carpa' && (
+      {displayTab === 'carpa' && isCarpaEnabled && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* CARPA Bank Statement Reconciliation & Escrow PIN Hash Setup */}
           <div className="space-y-3">

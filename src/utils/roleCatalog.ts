@@ -1332,6 +1332,19 @@ const GARAGE_ROLES: RoleDefinition[] = [
     label: { en: 'B2B Fleet Account Manager', fr: 'Responsable Comptes Flottes B2B', ar: 'مدير حسابات أساطيل الشركات' },
     description: { en: 'Corporate fleet contracts, periodic statements & BI KPIs', fr: 'Contrats flottes B2B, facturation périodique et rapports BI', ar: 'متابعة عقود أساطيل الشركات وتقاريرها' },
   },
+  {
+    key: 'auditeur_atelier',
+    category: 'auto_garage',
+    tier: 'large',
+    rank: 4,
+    isReadOnlyAuditor: true,
+    biReportsDefault: true,
+    switcherRole: 'auditeur_atelier',
+    staffRoleValue: 'auditeur_atelier',
+    allowedScreens: ['home', 'dashboard', 'scheduler', 'members', 'clients', 'shop', 'history', 'bi_reports', 'preferences'],
+    label: { en: 'Workshop Compliance Auditor', fr: 'Auditeur Atelier & Conformité', ar: 'مدقق الورشة والامتثال' },
+    description: { en: 'Read/export review of repair orders, stock, billing & audit history', fr: 'Audit lecture/export des OR, stocks, facturation et journaux', ar: 'مراجعة أوامر الإصلاح والمخزون والفوترة للقراءة فقط' },
+  },
 ];
 
 const REAL_ESTATE_ROLES: RoleDefinition[] = [

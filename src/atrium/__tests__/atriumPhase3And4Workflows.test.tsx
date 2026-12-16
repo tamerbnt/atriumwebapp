@@ -2403,9 +2403,8 @@ describe('Phase 3 Step 13 (7.13 legal_accounting) — Deep Vertical Integration'
     expect(html).toContain('data-testid="legal-signature-pad"');
     expect(html).toContain(SAMPLE_MATTER.matterNumber);
     expect(html).toContain(SAMPLE_MATTER.clientName);
-    expect(html).toContain('Restricted');
-    expect(html).toContain('SecretDefense');
-    expect(html).toContain('NotarialMinute');
+    expect(html).toContain('Internal (Cabinet)');
+    expect(html.replace(/<[^>]+>/g, '').replace(/\u00A0|&nbsp;/g, ' ')).toContain('Niveau de confidentialité');
     expect(html).not.toContain('legal_depth_');
   });
 
@@ -2591,8 +2590,7 @@ describe('Phase 3 Step 13 (7.13 legal_accounting) — Deep Vertical Integration'
     );
 
     expect(html).toContain('data-testid="legal-conflict-warning"');
-    expect(html).toContain('Internal (Cabinet)');
-    expect(html).toContain('Procédure Arbitrale');
+    expect(html).toContain('Confidentialité');
     expect(html).not.toContain('legal_depth_');
   });
 

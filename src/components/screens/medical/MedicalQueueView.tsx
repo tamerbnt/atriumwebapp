@@ -21,7 +21,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalConsultation } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -95,6 +95,9 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
   );
   const { retryCloudSync, setScreen } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canDeleteConsultation =
+    !isReadOnlyAuditor && activeMedicalRole !== 'infirmier' && activeMedicalRole !== 'doctor';
   const canAccessFinance = useCanAccessScreen('finance');
   const canViewBillingTab =
     canAccessFinance && activeMedicalRole !== 'infirmier' && activeMedicalRole !== 'cadre_sante';
@@ -109,6 +112,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
     updateConsultationStatus,
     markConsultationPaid,
     addConsultation,
+    deleteConsultation,
   } = useMedicalData();
 
   const [activeMainTab, setActiveMainTab] = useState<'queue' | 'billing'>(
@@ -309,7 +313,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
       'Doctor',
       'Complaint',
       'Status',
-      'Fee DZD',
+      `Fee (${businessCurrency})`,
       'Date',
     ];
     const rows = sortedConsultations.map((c) => [
@@ -597,7 +601,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
           ) : undefined
         }
         primaryAction={
-          activeMainTab === 'queue'
+          activeMainTab === 'queue' && !isReadOnlyAuditor
             ? {
                 label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
                 onClick: () => setIsConsultModalOpen(true),
@@ -809,22 +813,26 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                   detailCol3: { heading: isAr ? 'التاريخ' : 'Date', primaryText: c.consultationDate.split('T')[0] },
                 })}
                 getFanActions={(c): KineticRowFanAction<MedicalConsultation>[] => [
-                  {
-                    id: 'exam',
-                    label:
-                      c.status === 'InWaitingQueue'
-                        ? isAr
-                          ? 'بدء الفحص'
-                          : 'Consulter'
-                        : isAr
-                        ? 'إنهاء'
-                        : 'Clôturer',
-                    icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      if (c.status === 'InWaitingQueue') handleStartExam(c);
-                      else handleFinishExam(c);
-                    },
-                  },
+                  ...(!isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'exam',
+                          label:
+                            c.status === 'InWaitingQueue'
+                              ? isAr
+                                ? 'بدء الفحص'
+                                : 'Consulter'
+                              : isAr
+                              ? 'إنهاء'
+                              : 'Clôturer',
+                          icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => {
+                            if (c.status === 'InWaitingQueue') handleStartExam(c);
+                            else handleFinishExam(c);
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     id: 'pin',
                     label: pinnedIds.has(c.id) ? 'Détacher' : 'Prioriser',
@@ -832,30 +840,34 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                     onClick: () => handleTogglePin(c.id),
                   },
                 ]}
-                getDetailActions={(c): KineticDetailAction[] => [
-                  {
-                    id: 'exam',
-                    label:
-                      c.status === 'InWaitingQueue'
-                        ? isAr
-                          ? 'استدعاء'
-                          : 'Appeler'
-                        : isAr
-                        ? 'إنهاء'
-                        : 'Clôturer',
-                    icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      if (c.status === 'InWaitingQueue') handleStartExam(c);
-                      else handleFinishExam(c);
-                    },
-                  },
-                ]}
+                getDetailActions={(c): KineticDetailAction[] =>
+                  !isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'exam',
+                          label:
+                            c.status === 'InWaitingQueue'
+                              ? isAr
+                                ? 'استدعاء'
+                                : 'Appeler'
+                              : isAr
+                              ? 'إنهاء'
+                              : 'Clôturer',
+                          icon: <Stethoscope size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => {
+                            if (c.status === 'InWaitingQueue') handleStartExam(c);
+                            else handleFinishExam(c);
+                          },
+                        },
+                      ]
+                    : []
+                }
                 emptyTitle={isAr ? 'لا توجد استشارات مطابقة' : 'Aucune consultation trouvée'}
                 emptyDescription={
                   isAr ? 'قم بقبول مريض جديد للبدء' : "Admettez un premier patient en salle d'attente"
                 }
-                primaryActionLabel={isAr ? 'قبول مريض' : 'Admettre un patient'}
-                onAddFirstItem={() => setIsConsultModalOpen(true)}
+                primaryActionLabel={!isReadOnlyAuditor ? (isAr ? 'قبول مريض' : 'Admettre un patient') : undefined}
+                onAddFirstItem={!isReadOnlyAuditor ? () => setIsConsultModalOpen(true) : undefined}
                 onResetFilters={handleResetFilters}
                 hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
               />
@@ -949,6 +961,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                       <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">
                         {formatMoney(cons.consultationFeeDzd, businessCurrency)}
                       </span>
+                      {!isReadOnlyAuditor && (
                       <button
                         type="button"
                         data-no-liquid="true"
@@ -966,6 +979,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                           ? 'Clôturer'
                           : 'Revoir'}
                       </button>
+                      )}
                     </div>
                     </div>
                   </div>
@@ -1038,6 +1052,15 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
             onTabChange={setActiveInspectorTab}
             onSelectItem={(c) => handleSelectConsultation(c)}
             onClose={() => setInspectedConsultation(null)}
+            onDelete={
+              canDeleteConsultation
+                ? (cons) => {
+                    deleteConsultation(cons.id);
+                    setInspectedConsultation(null);
+                  }
+                : undefined
+            }
+            holdToDelete
             renderBody={(cons, tab) => (
               <div className="space-y-5">
                 {tab === 'fiche' && (
@@ -1048,7 +1071,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                     >
                       <InspectorQuickActions
                         actions={[
-                          ...(cons.status === 'InWaitingQueue'
+                          ...(!isReadOnlyAuditor && cons.status === 'InWaitingQueue'
                             ? [
                                 {
                                   id: 'call',
@@ -1057,7 +1080,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                                   onClick: () => handleStartExam(cons),
                                 },
                               ]
-                            : cons.status === 'InConsultation'
+                            : !isReadOnlyAuditor && cons.status === 'InConsultation'
                             ? [
                                 {
                                   id: 'finish',
@@ -1108,6 +1131,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                       <InspectorNotesField
                         value={quickNote}
                         onSave={(next) => {
+                          if (isReadOnlyAuditor) return;
                           setQuickNote(next);
                           showToast({
                             type: 'success',
@@ -1198,7 +1222,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                       index={1}
                     >
                       <div className="space-y-2">
-                        {!cons.isPaid && (
+                        {!isReadOnlyAuditor && !cons.isPaid && (
                           <InspectorWideButton
                             label="Encaisser la consultation"
                             icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1209,7 +1233,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                             }}
                           />
                         )}
-                        {cons.status === 'InWaitingQueue' && (
+                        {!isReadOnlyAuditor && cons.status === 'InWaitingQueue' && (
                           <InspectorWideButton
                             label="Faire entrer le patient"
                             icon={<Stethoscope size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1217,7 +1241,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                             onClick={() => handleStartExam(cons)}
                           />
                         )}
-                        {cons.status === 'InConsultation' && (
+                        {!isReadOnlyAuditor && cons.status === 'InConsultation' && (
                           <InspectorWideButton
                             label="Clôturer la consultation"
                             icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}

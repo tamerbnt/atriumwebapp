@@ -644,9 +644,9 @@ export function getCategoryScreenDefs(
       ];
 
     case 'legal_accounting': {
-      const mode = options?.legalPracticeMode;
-      const isNotary = mode === 'notary';
-      const isAccounting = mode === 'accounting';
+      const mode = String(options?.legalPracticeMode || '').trim().toLowerCase();
+      const isNotary = mode === 'notary' || mode === 'notaire';
+      const isAccounting = mode === 'accounting' || mode === 'comptable';
       return [
         DASHBOARD_SCREEN,
         {

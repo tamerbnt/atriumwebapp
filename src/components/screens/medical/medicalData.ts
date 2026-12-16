@@ -17,11 +17,12 @@ import {
 import {
   atriumActions,
   getGlobalState,
+  selectCurrentBusinessConfigFromState,
   showToast,
   useAtriumSelector,
 } from '../../../services/store';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
-import { dzdToCentimes } from '../../../utils/money';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
@@ -1854,21 +1855,144 @@ export const useMedicalData = () => {
     const existing = latestRef.current.consultations.find((c) => c.id === id);
     if (!existing) return;
     const prevSnap = cloneSnapshot(existing);
-    const next = withBranch({ ...existing, isPaid: true, paymentMethod: method });
-    const nextSnap = cloneSnapshot(next);
-    setConsultations((prev) => prev.map((c) => (c.id === id ? next : c)));
+    let unifiedDocumentId = existing.unifiedDocumentId;
+    let journalEntryId = existing.journalEntryId;
 
     if (!existing.isPaid) {
       const policy = atriumActions.getRewardsPolicyForContext(medCtx.businessId, activeBranchId);
-      const totalFeeCentimes = dzdToCentimes(Math.max(0, Number(existing.consultationFeeDzd || 0)));
-      const insuranceCentimes =
+      const totalFeeDzd = Math.max(0, Number(existing.consultationFeeDzd || 0));
+      const insuranceDzd =
         method === 'ChifaDirect'
-          ? totalFeeCentimes
-          : dzdToCentimes(Math.max(0, Number(existing.insuranceShareDzd || 0)));
+          ? totalFeeDzd
+          : Math.max(0, Number(existing.insuranceShareDzd || 0));
+      const collectedDzd = Math.max(0, totalFeeDzd - insuranceDzd);
+      const totalFeeCentimes = dzdToCentimes(totalFeeDzd);
+      const insuranceCentimes = dzdToCentimes(insuranceDzd);
+      const collectedCentimes = Math.max(0, totalFeeCentimes - insuranceCentimes);
       const excludedCentimes = policy.excludeChifaThirdParty
         ? Math.min(totalFeeCentimes, insuranceCentimes)
         : 0;
       const patient = latestRef.current.patients.find((p) => p.id === existing.patientId);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const mappedMethod =
+        method === 'Cash'
+          ? 'cash'
+          : method === 'Card'
+          ? 'cib_dahabia'
+          : 'bank_transfer';
+
+      if (totalFeeDzd > 0 && medCtx.businessId && activeBranchId) {
+        try {
+          const partyRes = atriumActions.ensurePartyForEntity({
+            businessId: medCtx.businessId,
+            branchId: activeBranchId,
+            sourceVertical: 'medical_clinic',
+            entityType: 'patient',
+            entityId: existing.patientId || existing.id,
+            partyKind: 'person',
+            displayName: existing.patientName,
+            phone: patient?.phone,
+          });
+          const partyId = partyRes.party.id;
+
+          if (!unifiedDocumentId) {
+            const createdDoc = atriumActions.createUnifiedDocument({
+              docType: 'facture',
+              sourceVertical: 'medical_clinic',
+              partyId,
+              partyName: existing.patientName,
+              partyPhone: patient?.phone,
+              docDate: todayIso,
+              paymentMethod: mappedMethod,
+              isCashFiscalStampEnabled: false,
+              sourceEntityType: 'medical_consultation',
+              sourceEntityId: existing.id,
+              items: [
+                {
+                  description: `Consultation médicale ${existing.ngapCode || 'C'} · ${existing.patientName}${existing.ticketNumber ? ` (${existing.ticketNumber})` : ''}`,
+                  isService: true,
+                  quantity: 1,
+                  unit: 'acte',
+                  unitPriceHt: totalFeeDzd,
+                  tvaPercent: 0,
+                },
+              ],
+              issueImmediately: true,
+            });
+            unifiedDocumentId = createdDoc.id;
+          }
+
+          if (collectedDzd > 0) {
+            atriumActions.recordUnifiedPayment({
+              sourceVertical: 'medical_clinic',
+              partyId,
+              partyName: existing.patientName,
+              method: mappedMethod,
+              direction: 'inflow',
+              amountDzd: collectedDzd,
+              paymentDate: todayIso,
+              allocations: unifiedDocumentId ? [{ documentId: unifiedDocumentId, requestedDzd: collectedDzd }] : [],
+              idempotencyKey: `med_pay_${existing.id}`,
+            });
+          }
+
+          if (!journalEntryId) {
+            const activeCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
+            const lines: Array<{
+              accountCode: string;
+              accountLabel: string;
+              partyName: string;
+              debitCentimes: number;
+              creditCentimes: number;
+            }> = [];
+            if (collectedCentimes > 0) {
+              lines.push({
+                accountCode: method === 'Cash' ? '531000' : '512000',
+                accountLabel: method === 'Cash' ? 'Caisse' : 'Banques comptes courants',
+                partyName: existing.patientName,
+                debitCentimes: collectedCentimes,
+                creditCentimes: 0,
+              });
+            }
+            if (insuranceCentimes > 0) {
+              lines.push({
+                accountCode: '411000',
+                accountLabel: 'Créances Tiers-Payant CNAS',
+                partyName: 'CNAS / Chifa',
+                debitCentimes: insuranceCentimes,
+                creditCentimes: 0,
+              });
+            }
+            lines.push({
+              accountCode: '706000',
+              accountLabel: 'Prestations de services médicaux',
+              partyName: existing.patientName,
+              debitCentimes: 0,
+              creditCentimes: totalFeeCentimes,
+            });
+            const scfRes = atriumActions.postManualJournalEntry({
+              journalCode: method === 'Cash' ? 'CA' : 'BQ',
+              entryDate: todayIso,
+              pieceRef: existing.ticketNumber || existing.id,
+              libelle: `Encaissement consultation ${existing.ngapCode || 'C'} — ${existing.patientName}`,
+              sourceVertical: 'medical_clinic',
+              sourceEventType: 'payment',
+              sourceDocId: existing.id,
+              idempotencyKey: `med:consult-pay:${existing.id}`,
+              currency: activeCurrency,
+              fxRate: 1,
+              lines,
+              silentSuccessToast: true,
+            });
+            if (scfRes?.ok && scfRes.entry) {
+              journalEntryId = scfRes.entry.id;
+            }
+          }
+        } catch {
+          // Best-effort unified finance / SCF link when store context is incomplete
+        }
+      }
+
       atriumActions.emitBusinessRewardEvent({
         eventType: 'appointment_completed',
         sourceVertical: 'medical_clinic',
@@ -1887,6 +2011,16 @@ export const useMedicalData = () => {
         branchId: activeBranchId,
       });
     }
+
+    const next = withBranch({
+      ...existing,
+      isPaid: true,
+      paymentMethod: method,
+      ...(unifiedDocumentId ? { unifiedDocumentId } : {}),
+      ...(journalEntryId ? { journalEntryId } : {}),
+    });
+    const nextSnap = cloneSnapshot(next);
+    setConsultations((prev) => prev.map((c) => (c.id === id ? next : c)));
 
     const opId = generateIdempotencyKey('med');
     const undoEntry = registerUndoEntry({
@@ -2346,23 +2480,23 @@ export const useMedicalData = () => {
       }),
       undo: () => {
         setCashClosures((prev) => prev.filter((c) => c.id !== snap.id));
-        trackMedWrite('medical_invoices', `close_${snap.id}`, snap.date || snap.id, () =>
-          syncCoordinator.softDeleteRow('medical_invoices', `close_${snap.id}`, currentStaffId),
+        trackMedWrite('medical_cash_closures', snap.id, snap.date || snap.id, () =>
+          medicalService.deleteCashClosure(snap.id, currentStaffId),
           { emitPillToast: true }
         );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setCashClosures((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        trackMedWrite('medical_invoices', `close_${re.id}`, re.date || re.id, () =>
+        trackMedWrite('medical_cash_closures', re.id, re.date || re.id, () =>
           syncCoordinator
-            .restoreRow('medical_invoices', `close_${re.id}`, currentStaffId)
+            .restoreRow('medical_cash_closures', re.id, currentStaffId)
             .then(() => medicalService.upsertCashClosure(re, medCtx)),
           { emitPillToast: true }
         );
       },
     });
-    trackMedWrite('medical_invoices', `close_${scoped.id}`, scoped.date || scoped.id, () =>
+    trackMedWrite('medical_cash_closures', scoped.id, scoped.date || scoped.id, () =>
       medicalService.upsertCashClosure(scoped, medCtx),
       { opId, undoEntryId: undoEntry?.id }
     );
@@ -2791,6 +2925,36 @@ export const useMedicalData = () => {
       updated = { ...updated, journalEntryId: scfRes.entry.id };
     }
 
+    if (updated.totalCnasCentimes > 0 && medCtx.businessId && activeBranchId) {
+      try {
+        const cnasParty = atriumActions.ensurePartyForEntity({
+          businessId: medCtx.businessId,
+          branchId: activeBranchId,
+          sourceVertical: 'medical_clinic',
+          entityType: 'b2b_client',
+          entityId: `cnas_${updated.cnasCenterCode || '1601'}`,
+          partyKind: 'company',
+          displayName: `CNAS Centre ${updated.cnasCenterCode || '1601'}`,
+        });
+        const payment = atriumActions.recordUnifiedPayment({
+          sourceVertical: 'medical_clinic',
+          partyId: cnasParty.party.id,
+          partyName: `CNAS Centre ${updated.cnasCenterCode || '1601'}`,
+          method: 'bank_transfer',
+          direction: 'inflow',
+          amountDzd: centimesToDzd(updated.totalCnasCentimes),
+          paymentDate: settledAt.slice(0, 10),
+          allocations: [],
+          idempotencyKey: `med_chifa_pay_${updated.id}`,
+        });
+        if (payment?.id) {
+          updated = { ...updated, unifiedPaymentId: payment.id };
+        }
+      } catch {
+        // Best-effort unified payment link
+      }
+    }
+
     const claimIdSet = new Set(updated.claimIds || []);
     const prevClaimsSnap = cloneSnapshot(
       latestRef.current.chifaClaims.filter((c) => claimIdSet.has(c.id))
@@ -2818,24 +2982,51 @@ export const useMedicalData = () => {
         ar: `تم تحصيل جدول شفاء ${updated.bordereauNumber}`,
       }),
       undo: () => {
-        setChifaBordereaux((prev) => prev.map((b) => (b.id === prevSnap.id ? prevSnap : b)));
+        const prevCopy = cloneSnapshot(prevSnap);
+        setChifaBordereaux((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
         setChifaClaims((prev) =>
           prev.map((c) => prevClaimsSnap.find((p) => p.id === c.id) || c)
         );
+        trackMedWrite('medical_chifa_bordereaux', prevCopy.id, prevCopy.bordereauNumber, () =>
+          medicalService.upsertChifaBordereau(prevCopy),
+          { emitPillToast: true }
+        );
+        prevClaimsSnap.forEach((cl) => {
+          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber || cl.id, () =>
+            medicalService.upsertChifaClaim(cloneSnapshot(cl), medCtx)
+          );
+        });
       },
       redo: () => {
-        setChifaBordereaux((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+        const nextCopy = cloneSnapshot(updated);
+        setChifaBordereaux((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
         setChifaClaims((prev) =>
           prev.map((c) =>
             claimIdSet.has(c.id) ? { ...c, status: 'Reimbursed', isTransmitted: true } : c
           )
         );
+        trackMedWrite('medical_chifa_bordereaux', nextCopy.id, nextCopy.bordereauNumber, () =>
+          medicalService.settleChifaBordereau({
+            bordereauId: nextCopy.id,
+            settlementReference: ref,
+            unifiedPaymentId: nextCopy.unifiedPaymentId,
+            journalEntryId: nextCopy.journalEntryId,
+            expectedVersion: prevSnap.version,
+          }),
+          { emitPillToast: true }
+        );
+        prevClaimsSnap.forEach((cl) => {
+          trackMedWrite('medical_invoices', `chifa_${cl.id}`, cl.claimNumber || cl.id, () =>
+            medicalService.upsertChifaClaim({ ...cloneSnapshot(cl), status: 'Reimbursed', isTransmitted: true }, medCtx)
+          );
+        });
       },
     });
     trackMedWrite('medical_chifa_bordereaux', updated.id, updated.bordereauNumber, () =>
       medicalService.settleChifaBordereau({
         bordereauId: updated.id,
         settlementReference: ref,
+        unifiedPaymentId: updated.unifiedPaymentId,
         journalEntryId: updated.journalEntryId,
         expectedVersion: existing.version,
       }),

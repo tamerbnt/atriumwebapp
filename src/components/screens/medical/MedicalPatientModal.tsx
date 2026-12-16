@@ -9,6 +9,8 @@ import {
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalPatient } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -43,6 +45,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
     shallowEqualObjects
   );
   const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
+  const businessCurrency = useBusinessCurrency();
   const [fullName, setFullName] = useState(patientToEdit?.fullName || '');
   const [nationalId, setNationalId] = useState(patientToEdit?.nationalId || '');
   const [chifaCardNumber, setChifaCardNumber] = useState(patientToEdit?.chifaCardNumber || '');
@@ -328,8 +331,8 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                   </span>
                   <span className="t-cap text-[var(--muted)]">
                     {language === 'ar'
-                      ? 'تطبيق حصة المريض 0 دج تلقائياً في الفوترة'
-                      : 'Ticket modérateur patient automatiquement fixé à 0 DZD'}
+                      ? `تطبيق حصة المريض ${formatMoney(0, businessCurrency)} تلقائياً في الفوترة`
+                      : `Ticket modérateur patient automatiquement fixé à ${formatMoney(0, businessCurrency)}`}
                   </span>
                 </div>
                 <LiveSwitch

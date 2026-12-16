@@ -109,6 +109,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
         amountDzd: ch.chifaShareDzd ?? ch.cnasShareDzd ?? ch.totalAmountDzd,
         status: ch.status || 'Submitted',
         dateStr: ch.submissionDate || ch.claimDate || new Date().toISOString(),
+        branchId: ch.branchId,
       });
     });
     return out;
@@ -318,7 +319,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-medical-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Patient', 'Doctor/Ref', 'Code', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Patient', 'Doctor/Ref', 'Code', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.patientName, i.doctorOrRef, i.codeText, i.amountDzd, i.status, i.dateStr])
         )
       }
