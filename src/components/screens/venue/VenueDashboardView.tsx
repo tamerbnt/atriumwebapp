@@ -16,11 +16,12 @@ import {
   selectCurrentRentableUnitsFromState,
   selectCurrentRentalBookingsFromState,
   selectCurrentSecurityDepositsFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { SkeletonDashboardVenue } from '../../ui/skeleton/StructuralSkeletons';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { BookingModal } from './BookingModal';
@@ -47,6 +48,7 @@ import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboar
 export const VenueDashboardView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canCreateBooking = useCanAccessScreen('registrations') && !isReadOnlyAuditor;
   const businessCurrency = useBusinessCurrency();
   const {
     theme,
@@ -55,11 +57,12 @@ export const VenueDashboardView: React.FC = () => {
     retryCloudSync,
     lastSyncedAt,
   } = useDashboardShellState();
-  const { rentableUnits, rentalBookings, securityDeposits } = useAtriumSelector(
+  const { rentableUnits, rentalBookings, securityDeposits, currentBusinessConfig } = useAtriumSelector(
     (s) => ({
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
       securityDeposits: selectCurrentSecurityDepositsFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -124,8 +127,10 @@ export const VenueDashboardView: React.FC = () => {
         period: '30d',
         cardFilters: filters,
         language,
+        currency: businessCurrency,
+        fxRates: currentBusinessConfig?.categorySettings,
       }),
-    [rentableUnits, rentalBookings, securityDeposits, filters, language]
+    [rentableUnits, rentalBookings, securityDeposits, filters, language, businessCurrency, currentBusinessConfig?.categorySettings]
   );
 
   if (showSkeleton && rentableUnits.length === 0 && rentalBookings.length === 0) {
@@ -150,7 +155,20 @@ export const VenueDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="venue-dashboard"
     >
-      <DashboardHeader />
+      <DashboardHeader
+        extraActions={
+          canCreateBooking ? (
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<CalendarPlus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setIsBookingModalOpen(true)}
+            >
+              {t('venue_btn_new_res')}
+            </AtriumButton>
+          ) : undefined
+        }
+      />
 
       <DashboardPod title={getDashboardPodTitle('venue', 'kpis', language)}>
         <DashboardPodGrid layout="equal">
@@ -352,10 +370,12 @@ export const VenueDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <BookingModal
-        isOpen={isBookingModalOpen}
-        onClose={() => setIsBookingModalOpen(false)}
-      />
+      {canCreateBooking && (
+        <BookingModal
+          isOpen={isBookingModalOpen}
+          onClose={() => setIsBookingModalOpen(false)}
+        />
+      )}
     </DashboardBentoFrame>
   );
 };

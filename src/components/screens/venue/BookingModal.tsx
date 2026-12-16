@@ -23,7 +23,11 @@ import {
   selectCurrentCrmPartyLinksFromState,
   useAtriumActions,
 } from '../../../services/store';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import {
+  useBusinessCurrency,
+  useCanAccessScreen,
+  useIsReadOnlyAuditor,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import { runUndoBatch } from '../../../services/undoEngine';
 import {
   RentalBooking,
@@ -37,6 +41,9 @@ import {
   computeRentalDurationHours,
   computeRentalPricingWithRules,
   detectRentalBookingOverlap,
+  formatIsoToLocalDate,
+  formatIsoToLocalHm,
+  localDateTimeToIso,
   resolveUnitRentalMode,
 } from '../../../utils/rentalDepth';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -99,6 +106,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     shallowEqualObjects
   );
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canMutateBooking = useCanAccessScreen('registrations') && !isReadOnlyAuditor;
   const defaultDepositPercent = Math.max(
     0,
     Number(currentBusinessConfig?.categorySettings?.defaultSecurityDepositPercent ?? 30)
@@ -115,7 +124,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     recordPromotionRedemptions,
   } = useAtriumActions();
 
-  const todayStr = initialDate || new Date().toISOString().split('T')[0];
+  const todayStr = initialDate || formatIsoToLocalDate();
   const startHourStr = initialStartTime || '14:00';
 
   const [selectedUnitId, setSelectedUnitId] = useState<string>(
@@ -195,10 +204,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setRenterCompany(bookingToEdit.renterCompany || '');
       setPurpose(bookingToEdit.purpose);
 
-      const sDate = bookingToEdit.startDateTime.split('T')[0];
-      const sTime = bookingToEdit.startDateTime.split('T')[1]?.slice(0, 5) || '14:00';
-      const eDate = bookingToEdit.endDateTime.split('T')[0] || sDate;
-      const eTime = bookingToEdit.endDateTime.split('T')[1]?.slice(0, 5) || '18:00';
+      const sDate = formatIsoToLocalDate(bookingToEdit.startDateTime);
+      const sTime = formatIsoToLocalHm(bookingToEdit.startDateTime, '14:00');
+      const eDate = formatIsoToLocalDate(bookingToEdit.endDateTime || bookingToEdit.startDateTime) || sDate;
+      const eTime = formatIsoToLocalHm(bookingToEdit.endDateTime, '18:00');
 
       setStartDate(sDate);
       setStartTime(sTime);
@@ -242,7 +251,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       if (rentableUnits.length > 0 && !initialUnitId) {
         setSelectedUnitId(rentableUnits[0].id);
       }
-      const d = initialDate || new Date().toISOString().split('T')[0];
+      const d = initialDate || formatIsoToLocalDate();
       setRenterName('');
       setRenterPhone('');
       setRenterEmail('');
@@ -294,8 +303,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     rentableUnits.find((u) => u.id === selectedUnitId) || rentableUnits[0];
   const unitMode = resolveUnitRentalMode(selectedUnit);
 
-  const startDateTime = `${startDate}T${startTime}:00Z`;
-  const endDateTime = `${endDate}T${endTime}:00Z`;
+  const startDateTime = localDateTimeToIso(startDate, startTime);
+  const endDateTime = localDateTimeToIso(endDate, endTime);
 
   const durationMeta = useMemo(
     () => computeRentalDurationHours(startDateTime, endDateTime),
@@ -419,6 +428,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canMutateBooking) return;
     if (overlapResult.hasOverlap) {
       showToast({
         type: 'error',
@@ -508,7 +518,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         : allocateDocumentNumber('rental_contract', startDate, 'LOC').formattedNumber;
       const promoNote =
         !bookingToEdit && bookingPromoDiscountDzd > 0 && bookingPromoEval.appliedPromotions.length > 0
-          ? `[PROMO: ${bookingPromoEval.appliedPromotions.map((a) => `${a.promotion.name} -${a.discountDzd} DZD`).join(', ')}]`
+          ? `[PROMO: ${bookingPromoEval.appliedPromotions.map((a) => `${a.promotion.name} -${a.discountDzd} ${selectedUnit.currency || businessCurrency}`).join(', ')}]`
           : '';
       const mergedNotes = [
         allocatedContractRef ? `[${allocatedContractRef}]` : '',
@@ -1338,6 +1348,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             entityId={bookingToEdit?.id || 'draft_booking'}
             entityLabel={renterName || purpose || 'Réservation'}
             compact
+            readOnly={!canMutateBooking}
           />
         </form>
 
@@ -1345,16 +1356,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           <AtriumButton type="button" variant="secondary" onClick={onClose}>
             {t('action_cancel')}
           </AtriumButton>
-          <AtriumButton
-            type="submit"
-            form="venue-booking-form"
-            variant="primary"
-            glow
-            disabled={overlapResult.hasOverlap}
-            icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {bookingToEdit ? t('action_save') : t('venue_reserve_space')}
-          </AtriumButton>
+          {canMutateBooking && (
+            <AtriumButton
+              type="submit"
+              form="venue-booking-form"
+              variant="primary"
+              glow
+              disabled={overlapResult.hasOverlap}
+              icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {bookingToEdit ? t('action_save') : t('venue_reserve_space')}
+            </AtriumButton>
+          )}
         </div>
       </div>
     </KineticModalShell>

@@ -19,7 +19,6 @@ export default defineConfig({
         'icons/apple-touch-icon-180.png',
         'icons/icon-192.png',
         'icons/icon-512.png',
-        'icons/pwa-maskable-512.png',
       ],
       manifest: {
         id: '/',
@@ -43,13 +42,7 @@ export default defineConfig({
             src: '/icons/icon-512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icons/pwa-maskable-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
+            purpose: 'any maskable',
           },
         ],
       },

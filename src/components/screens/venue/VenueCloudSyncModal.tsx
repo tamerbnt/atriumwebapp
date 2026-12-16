@@ -23,6 +23,10 @@ import {
   selectCurrentRentalBookingsFromState,
   selectCurrentRentalRentersFromState,
   selectCurrentSecurityDepositsFromState,
+  selectCurrentRentalPricingRulesFromState,
+  selectCurrentRentalContractTemplatesFromState,
+  selectCurrentRentalAssetLogsFromState,
+  selectCurrentRentalCoworkingSubscriptionsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { rentalService } from '../../../lib/supabase/services/rentalService';
@@ -76,6 +80,10 @@ export const VenueCloudSyncModal: React.FC<VenueCloudSyncModalProps> = ({ isOpen
     rentalBookings,
     rentalRenters,
     securityDeposits,
+    rentalPricingRules,
+    rentalContractTemplates,
+    rentalAssetLogs,
+    rentalCoworkingSubscriptions,
   } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || '',
@@ -86,6 +94,10 @@ export const VenueCloudSyncModal: React.FC<VenueCloudSyncModalProps> = ({ isOpen
       rentalBookings: selectCurrentRentalBookingsFromState(s),
       rentalRenters: selectCurrentRentalRentersFromState(s),
       securityDeposits: selectCurrentSecurityDepositsFromState(s),
+      rentalPricingRules: selectCurrentRentalPricingRulesFromState(s),
+      rentalContractTemplates: selectCurrentRentalContractTemplatesFromState(s),
+      rentalAssetLogs: selectCurrentRentalAssetLogsFromState(s),
+      rentalCoworkingSubscriptions: selectCurrentRentalCoworkingSubscriptionsFromState(s),
     }),
     shallowEqualObjects
   );
@@ -119,8 +131,8 @@ export const VenueCloudSyncModal: React.FC<VenueCloudSyncModalProps> = ({ isOpen
 -- Active context: account=${accountId || '<missing>'} business=${businessId || '<missing>'} branch=${branchId || '<missing>'}
 -- ====================================================================
 
-SELECT 'rentable_units' AS table_name, count(*) AS row_count
-FROM public.rentable_units
+SELECT 'rental_units' AS table_name, count(*) AS row_count
+FROM public.rental_units
 WHERE account_id = '${accountId || '<account_uuid>'}'
   AND branch_id = '${branchId || '<branch_uuid>'}'
   AND deleted_at IS NULL
@@ -137,8 +149,8 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
   AND branch_id = '${branchId || '<branch_uuid>'}'
   AND deleted_at IS NULL
 UNION ALL
-SELECT 'security_deposits', count(*)
-FROM public.security_deposits
+SELECT 'rental_security_deposits', count(*)
+FROM public.rental_security_deposits
 WHERE account_id = '${accountId || '<account_uuid>'}'
   AND branch_id = '${branchId || '<branch_uuid>'}'
   AND deleted_at IS NULL;
@@ -150,7 +162,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
     if (!isSupabaseConfigured()) return;
     setIsLoading(true);
     try {
-      const summary = await rentalService.fetchCloudSummary();
+      const summary = await rentalService.fetchCloudSummary(branchId || undefined);
       setCloudCounts(summary.counts);
       if (summary.latestBooking) {
         setLatestBooking(summary.latestBooking);
@@ -190,6 +202,28 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
       // 3. Sync Bookings
       for (const b of rentalBookings) {
         const res = await rentalService.upsertBooking(b);
+        if (res.success) successCount++;
+      }
+      // 4. Sync Security Deposits
+      for (const d of securityDeposits) {
+        const res = await rentalService.upsertDeposit(d);
+        if (res.success) successCount++;
+      }
+      // 5. Sync Depth Tables (Pricing Rules, Contract Templates, Asset Logs, Coworking Subscriptions)
+      for (const pr of rentalPricingRules) {
+        const res = await rentalService.upsertPricingRule(pr);
+        if (res.success) successCount++;
+      }
+      for (const tpl of rentalContractTemplates) {
+        const res = await rentalService.upsertContractTemplate(tpl);
+        if (res.success) successCount++;
+      }
+      for (const log of rentalAssetLogs) {
+        const res = await rentalService.upsertAssetCheckLog(log);
+        if (res.success) successCount++;
+      }
+      for (const sub of rentalCoworkingSubscriptions) {
+        const res = await rentalService.upsertCoworkingSubscription(sub);
         if (res.success) successCount++;
       }
 
@@ -424,7 +458,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                     ({cloudCounts.units !== null ? `${cloudCounts.units} in Cloud` : 'checking...'})
                   </span>
                 </div>
-                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">rentable_units</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">rental_units</span>
               </div>
 
               <div
@@ -475,7 +509,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                     ({cloudCounts.deposits !== null ? `${cloudCounts.deposits} in Cloud` : 'checking...'})
                   </span>
                 </div>
-                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">security_deposits</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">rental_security_deposits</span>
               </div>
             </div>
           </div>

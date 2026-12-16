@@ -9,8 +9,13 @@ import {
   selectCurrentFreelanceInvoicesFromState,
   selectCurrentFreelanceProposalsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { formatDuration, formatMoney } from '../../../utils/rules';
+import {
+  convertFreelanceAmountToTarget,
+  getConfiguredFreelanceFxRates,
+} from '../../../utils/freelanceDepth';
 import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
 import { VerticalHistoryScaffold } from '../../common/history/VerticalHistoryScaffold';
 import { ColumnDefinition } from '../../ui/collection';
@@ -47,6 +52,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
     currentBusinessId,
     currentBranchId,
     currentBranch,
+    currentBusinessConfig,
     language,
   } = useAtriumSelector(
     (s) => ({
@@ -57,6 +63,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       language: s.language,
     }),
     shallowEqualObjects
@@ -133,10 +140,26 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
     return out;
   }, [timeLogs, freelanceInvoices, freelanceProposals, isAr, isEn, businessCurrency]);
 
+  const tenantFxRates = useMemo(
+    () => getConfiguredFreelanceFxRates(currentBusinessConfig?.categorySettings),
+    [currentBusinessConfig?.categorySettings]
+  );
+
   const stats = useMemo(() => {
     const timeCount = allItems.filter((i) => i.group === 'time').length;
     const billingCount = allItems.filter((i) => i.group === 'billing').length;
-    const totalBilled = (freelanceInvoices || []).reduce((s, inv) => s + (inv.totalAmount || 0), 0);
+    const totalBilled = (freelanceInvoices || []).reduce(
+      (s, inv) =>
+        s +
+        convertFreelanceAmountToTarget(
+          inv.totalAmount || 0,
+          inv.currency,
+          businessCurrency,
+          tenantFxRates,
+          inv.fxRateToDzd
+        ),
+      0
+    );
     const branchCounts = new Map<string, number>();
     allItems.forEach((it) => {
       const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
@@ -146,10 +169,10 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
       totalCount: allItems.length,
       timeCount,
       billingCount,
-      totalBilled,
+      totalBilled: Math.round(totalBilled),
       branchOptions: Array.from(branchCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
     };
-  }, [allItems, freelanceInvoices, branchesById, currentBranch, language]);
+  }, [allItems, freelanceInvoices, businessCurrency, tenantFxRates, branchesById, currentBranch, language]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

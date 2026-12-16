@@ -458,7 +458,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       'Numéro CCP',
       'Clé',
       'Wilaya',
-      'Montant DZD',
+      `Montant (${businessCurrency})`,
       'Montant en Lettres',
       'Référence',
       'Imprimé',
@@ -480,7 +480,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
     );
     emitGuideAction('pm_export_report');
     showToast(isAr ? 'تم تصدير جدول صكوك CCP CSV' : 'Export CSV CCP SFP 01 généré', 'info');
-  }, [sortedSlips, isAr]);
+  }, [sortedSlips, isAr, businessCurrency]);
 
   const handleGenerateAllCcpBatch = useCallback(() => {
     const readyBatches = pmPayrollBatches.filter((b) => b.status === 'approved_by_direction');
@@ -698,7 +698,11 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       },
       {
         key: 'amount',
-        header: isAr ? 'المبلغ الصافي دج' : isEn ? 'Net DZD' : 'Montant Net DZD',
+        header: isAr
+          ? `المبلغ الصافي (${businessCurrency})`
+          : isEn
+          ? `Net (${businessCurrency})`
+          : `Montant Net (${businessCurrency})`,
         width: '1.5*',
         minWidth: '140px',
         sortable: true,
@@ -781,7 +785,11 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       },
       {
         key: 'amount',
-        header: isAr ? 'المبلغ دج' : isEn ? 'Amount' : 'Montant DZD',
+        header: isAr
+          ? `المبلغ (${businessCurrency})`
+          : isEn
+          ? `Amount (${businessCurrency})`
+          : `Montant (${businessCurrency})`,
         width: '1.4*',
         minWidth: '130px',
         align: 'right',

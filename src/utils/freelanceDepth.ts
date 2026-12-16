@@ -73,6 +73,25 @@ export function computeInvoiceDzdEquivalentCentimes(
   return Math.round(val * rate * 100);
 }
 
+export function convertFreelanceAmountToTarget(
+  amount: number,
+  fromCurrency?: CurrencyCode | string | null,
+  targetCurrency: CurrencyCode | string = 'DZD',
+  configuredRates?: FreelanceFxRatesConfig | null,
+  explicitFromRateToDzd?: number | null
+): number {
+  const val = Number(amount || 0);
+  if (!Number.isFinite(val) || val === 0) return 0;
+  const from = ((fromCurrency || 'DZD') as string).toUpperCase() as CurrencyCode;
+  const target = ((targetCurrency || 'DZD') as string).toUpperCase() as CurrencyCode;
+  if (from === target) return val;
+  const fromRateToDzd = resolveFreelanceFxRate(from, explicitFromRateToDzd, configuredRates);
+  const amountDzd = val * fromRateToDzd;
+  if (target === 'DZD') return amountDzd;
+  const targetRateToDzd = resolveFreelanceFxRate(target, undefined, configuredRates);
+  return targetRateToDzd > 0 ? amountDzd / targetRateToDzd : amountDzd;
+}
+
 export function computeAuthoritativeElapsedSeconds(
   timer: Pick<
     ActiveTimerState,

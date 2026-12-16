@@ -37,6 +37,8 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline, SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -106,6 +108,7 @@ const getBatStatusBadge = (
 
 export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) => {
   const { t, language, isRtl } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const {
@@ -115,6 +118,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
     businessConfig,
     currentBranch,
     branches,
+    activePmRole,
     pmProjects,
     pmPrintOrders,
     pmBatDeliverables,
@@ -130,6 +134,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       businessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      activePmRole: s.activePmRole,
       pmProjects: selectCurrentPmProjectsFromState(s),
       pmPrintOrders: selectCurrentPmPrintOrdersFromState(s),
       pmBatDeliverables: selectCurrentPmBatDeliverablesFromState(s),
@@ -150,6 +155,16 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
     retryCloudSync,
   } = useAtriumActions();
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+  const pmCapabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'project_milestone',
+        activePmRole || currentUser?.role,
+        businessConfig
+      ),
+    [activePmRole, currentUser?.role, businessConfig]
+  );
+  const batProofingEnabled = pmCapabilities.isModuleEnabled('bat_proofing');
 
   const CREA_VALID_TABS = ['upload', 'livrables', 'production', 'briefs', 'demandes', 'kanban'] as const;
   const resolvedSubTab = CREA_VALID_TABS.includes(
@@ -158,7 +173,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
     ? activePmSubScreen
     : initialTab || 'kanban';
 
-  const activeTab =
+  const rawTab =
     resolvedSubTab === 'upload' || resolvedSubTab === 'livrables'
       ? 'upload'
       : resolvedSubTab === 'production'
@@ -168,6 +183,12 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       : resolvedSubTab === 'demandes'
       ? 'demandes'
       : 'kanban';
+  const activeTab =
+    rawTab === 'upload' && (isReadOnlyAuditor || !batProofingEnabled)
+      ? 'kanban'
+      : !batProofingEnabled && rawTab === 'production'
+      ? 'kanban'
+      : rawTab;
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.activeTab;
 
@@ -566,7 +587,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedPreviewBat(bat),
       },
-      ...(bat.approvalStatus !== 'approved'
+      ...(!isReadOnlyAuditor && batProofingEnabled && bat.approvalStatus !== 'approved'
         ? [
             {
               id: 'approve',
@@ -585,7 +606,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         onClick: () => handleTogglePin(bat),
       },
     ],
-    [isAr, pinnedBatIds, reviewPmBatDeliverable, handleTogglePin]
+    [isAr, pinnedBatIds, reviewPmBatDeliverable, handleTogglePin, isReadOnlyAuditor, batProofingEnabled]
   );
 
   const getDetailActions = useCallback(
@@ -596,16 +617,20 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setSelectedPreviewBat(bat),
       },
-      {
-        id: 'approve',
-        label: isAr ? 'اعتماد BAT' : 'Valider BAT',
-        icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          reviewPmBatDeliverable(bat.id, 'approved');
-        },
-      },
+      ...(!isReadOnlyAuditor && batProofingEnabled
+        ? [
+            {
+              id: 'approve',
+              label: isAr ? 'اعتماد BAT' : 'Valider BAT',
+              icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                reviewPmBatDeliverable(bat.id, 'approved');
+              },
+            },
+          ]
+        : []),
     ],
-    [isAr, reviewPmBatDeliverable]
+    [isAr, reviewPmBatDeliverable, isReadOnlyAuditor, batProofingEnabled]
   );
 
   const handleBatFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -659,6 +684,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor || !batProofingEnabled) return;
     const activeAccountId = (account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId || !currentBusinessId) {
@@ -856,7 +882,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             : 'Briefs'
         }
         primaryAction={
-          activeTab !== 'upload'
+          activeTab !== 'upload' && !isReadOnlyAuditor && batProofingEnabled
             ? {
                 label: isAr ? 'إيداع BAT' : isEn ? 'Upload Proof' : 'Déposer un BAT',
                 icon: <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />,
@@ -886,19 +912,27 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             tooltip: isAr ? 'لوحة الاستوديو' : isEn ? 'Studio Kanban' : 'Kanban Studio',
             icon: <Layers size={16} strokeWidth={2} aria-hidden="true" />,
           },
-          {
-            value: 'production',
-            label: isAr ? 'مخرجات' : isEn ? 'Deliverables' : 'Livrables',
-            tooltip: isAr ? 'ملفات BAT' : isEn ? 'Artwork deliverables' : 'Livrables BAT',
-            icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
-            count: pmBatDeliverables.length,
-          },
-          {
-            value: 'upload',
-            label: isAr ? 'رفع' : isEn ? 'Upload' : 'Importer',
-            tooltip: isAr ? 'رفع ملف مطابق' : isEn ? 'Compliant upload' : 'Uploader Conforme',
-            icon: <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />,
-          },
+          ...(batProofingEnabled
+            ? [
+                {
+                  value: 'production',
+                  label: isAr ? 'مخرجات' : isEn ? 'Deliverables' : 'Livrables',
+                  tooltip: isAr ? 'ملفات BAT' : isEn ? 'Artwork deliverables' : 'Livrables BAT',
+                  icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
+                  count: pmBatDeliverables.length,
+                },
+                ...(!isReadOnlyAuditor
+                  ? [
+                      {
+                        value: 'upload',
+                        label: isAr ? 'رفع' : isEn ? 'Upload' : 'Importer',
+                        tooltip: isAr ? 'رفع ملف مطابق' : isEn ? 'Compliant upload' : 'Uploader Conforme',
+                        icon: <UploadCloud size={16} strokeWidth={2} aria-hidden="true" />,
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
           {
             value: 'briefs',
             label: isAr ? 'موجزات' : 'Briefs',
@@ -941,14 +975,16 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   : 'Commandes print et briefs campagnes transmis par les Chefs de Projet.'}
               </p>
             </div>
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setActiveTab('upload')}
-            >
-              {isAr ? 'رفع BAT جديد' : isEn ? 'Upload BAT' : 'Déposer un BAT'}
-            </AtriumButton>
+            {!isReadOnlyAuditor && batProofingEnabled && (
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => setActiveTab('upload')}
+              >
+                {isAr ? 'رفع BAT جديد' : isEn ? 'Upload BAT' : 'Déposer un BAT'}
+              </AtriumButton>
+            )}
           </div>
           {pmPrintOrders.length === 0 && pmProjects.length === 0 ? (
             <div data-sq="card" data-sq-border="none" className="p-6 bg-[var(--card)] text-center t-cap text-[var(--muted)]">
@@ -974,19 +1010,21 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                           {proj?.clientName || ''} · {totalQty} {isAr ? 'وحدة' : isEn ? 'units' : 'unités'} · {order.items?.[0]?.itemTitle || (isAr ? 'استوديو الطباعة' : isEn ? 'Print studio' : 'Studio Print')}
                         </p>
                       </div>
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                        <AtriumButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            if (order.projectId) setSelectedProjectId(order.projectId);
-                            setSelectedOrderId(order.id);
-                            setActiveTab('upload');
-                          }}
-                        >
-                          {isAr ? 'تجهيز BAT' : isEn ? 'Prepare BAT' : 'Préparer le BAT'}
-                        </AtriumButton>
-                      </div>
+                      {!isReadOnlyAuditor && batProofingEnabled && (
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                          <AtriumButton
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              if (order.projectId) setSelectedProjectId(order.projectId);
+                              setSelectedOrderId(order.id);
+                              setActiveTab('upload');
+                            }}
+                          >
+                            {isAr ? 'تجهيز BAT' : isEn ? 'Prepare BAT' : 'Préparer le BAT'}
+                          </AtriumButton>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -1002,18 +1040,20 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                       <h3 className="t-label font-semibold text-[var(--ink)]">{p.title}</h3>
                       <p className="t-cap text-[var(--atr-ink-2)] line-clamp-2">{p.scopeOfWork}</p>
                     </div>
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                      <AtriumButton
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedProjectId(p.id);
-                          setActiveTab('upload');
-                        }}
-                      >
-                        {isAr ? 'إيداع ملف' : isEn ? 'Deliver Asset' : 'Déposer Livrable'}
-                      </AtriumButton>
-                    </div>
+                    {!isReadOnlyAuditor && batProofingEnabled && (
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                        <AtriumButton
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedProjectId(p.id);
+                            setActiveTab('upload');
+                          }}
+                        >
+                          {isAr ? 'إيداع ملف' : isEn ? 'Deliver Asset' : 'Déposer Livrable'}
+                        </AtriumButton>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1101,21 +1141,23 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                       <div className="t-cap text-[var(--muted)]">
                         {order.items.map((i) => i.itemTitle).join(', ')}
                       </div>
-                      <AtriumButton
-                        type="button"
-                        size="xs"
-                        variant="primary"
-                        className="w-full"
-                        data-guide-action="pm-advance-task"
-                        icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
-                        onClick={() => {
-                          setSelectedOrderId(order.id);
-                          setSelectedProjectId(order.projectId);
-                          setActiveTab('upload');
-                        }}
-                      >
-                        Créer le BAT →
-                      </AtriumButton>
+                      {!isReadOnlyAuditor && batProofingEnabled && (
+                        <AtriumButton
+                          type="button"
+                          size="xs"
+                          variant="primary"
+                          className="w-full"
+                          data-guide-action="pm-advance-task"
+                          icon={<UploadCloud size={16} strokeWidth={2} aria-hidden="true" />}
+                          onClick={() => {
+                            setSelectedOrderId(order.id);
+                            setSelectedProjectId(order.projectId);
+                            setActiveTab('upload');
+                          }}
+                        >
+                          Créer le BAT →
+                        </AtriumButton>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -1309,26 +1351,34 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
               onTogglePin={handleTogglePin}
               onItemClick={handleSelectBat}
               onViewDetails={handleSelectBat}
-              bulkSecondaryAction={{
-                label: 'Valider BAT',
-                icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: (ids) => {
-                  batchReviewPmBatDeliverables(Array.from(ids), 'approved');
-                  setSelectedBatIds(new Set<string>());
-                },
-              }}
-              onBulkDelete={(ids) => {
-                batchDeletePmBatDeliverables(Array.from(ids));
-                setSelectedBatIds(new Set<string>());
-                if (activeInspectedBat && ids.has(activeInspectedBat.id)) setInspectedBat(null);
-              }}
+              bulkSecondaryAction={
+                !isReadOnlyAuditor && batProofingEnabled
+                  ? {
+                      label: 'Valider BAT',
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: (ids) => {
+                        batchReviewPmBatDeliverables(Array.from(ids), 'approved');
+                        setSelectedBatIds(new Set<string>());
+                      },
+                    }
+                  : undefined
+              }
+              onBulkDelete={
+                !isReadOnlyAuditor && batProofingEnabled
+                  ? (ids) => {
+                      batchDeletePmBatDeliverables(Array.from(ids));
+                      setSelectedBatIds(new Set<string>());
+                      if (activeInspectedBat && ids.has(activeInspectedBat.id)) setInspectedBat(null);
+                    }
+                  : undefined
+              }
               getRowMeta={getRowMeta}
               getFanActions={getFanActions}
               getDetailActions={getDetailActions}
               emptyTitle="Aucun livrable BAT"
               emptyDescription="Déposez un fichier CMJN 300 DPI pour démarrer le circuit de validation."
-              primaryActionLabel="Déposer un BAT"
-              onAddFirstItem={() => setActiveTab('upload')}
+              primaryActionLabel={!isReadOnlyAuditor && batProofingEnabled ? 'Déposer un BAT' : undefined}
+              onAddFirstItem={!isReadOnlyAuditor && batProofingEnabled ? () => setActiveTab('upload') : undefined}
               onResetFilters={resetFilters}
               hasActiveFilters={creaSearch.length > 0 || activeFiltersCount > 0}
               renderCard={(bat) => (
@@ -1409,7 +1459,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         </>
       )}
 
-      {displayTab === 'upload' && (
+      {displayTab === 'upload' && !isReadOnlyAuditor && batProofingEnabled && (
         <ScreenPod>
           <div className="sq-elev-card max-w-3xl mx-auto">
             <div
@@ -1717,28 +1767,32 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             <InspectorSection index={1} title="Actions Rapides">
               <InspectorQuickActions
                 actions={[
-                  {
-                    id: 'approve',
-                    label: 'Valider BAT',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: true,
-                    disabled: bat.approvalStatus === 'approved',
-                    onClick: () => {
-                      reviewPmBatDeliverable(bat.id, 'approved');
-                    },
-                  },
-                  {
-                    id: 'revision',
-                    label: 'Correction',
-                    icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      reviewPmBatDeliverable(
-                        bat.id,
-                        'revision_requested',
-                        'Reprise traits de coupe / contraste requise.'
-                      );
-                    },
-                  },
+                  ...(!isReadOnlyAuditor && batProofingEnabled
+                    ? [
+                        {
+                          id: 'approve',
+                          label: 'Valider BAT',
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                          primary: true,
+                          disabled: bat.approvalStatus === 'approved',
+                          onClick: () => {
+                            reviewPmBatDeliverable(bat.id, 'approved');
+                          },
+                        },
+                        {
+                          id: 'revision',
+                          label: 'Correction',
+                          icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => {
+                            reviewPmBatDeliverable(
+                              bat.id,
+                              'revision_requested',
+                              'Reprise traits de coupe / contraste requise.'
+                            );
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     id: 'fullscreen',
                     label: 'Plein Écran',

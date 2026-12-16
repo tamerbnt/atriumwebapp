@@ -914,7 +914,7 @@ export function buildPostingForPmCcpDisbursement(
       : Number(batch.totalAmountDzd || 0);
   const totalCentimes = dzdToCentimes(Math.max(0, slipsTotalDzd));
   return {
-    journalCode: 'BN',
+    journalCode: 'BQ',
     entryDate: (batch.ccpGeneratedAt || new Date().toISOString()).slice(0, 10),
     pieceRef: `CCP-${batch.batchNumber || batch.id.slice(-6).toUpperCase()}`,
     libelle: `Décaissement CCP ${batch.batchNumber} (${slips.length || batch.totalBeneficiaries} bordereaux SFP 01)`,

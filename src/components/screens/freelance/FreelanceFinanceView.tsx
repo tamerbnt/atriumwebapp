@@ -30,9 +30,11 @@ import {
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount } from '../../../utils/rules';
 import {
+  convertFreelanceAmountToTarget,
   evaluateAutoEntrepreneurTurnover,
   getConfiguredFreelanceFxRates,
 } from '../../../utils/freelanceDepth';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { validateFileForBucket } from '../../../lib/supabase';
 import { FreelanceExpense, ExpenseCategory, CurrencyCode } from '../../../types/index';
 import { LabelInput } from '../../ui/LabelInput';
@@ -41,7 +43,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button, notifyModalValidationError } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
-import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -81,6 +83,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency() as CurrencyCode;
 
   const {
     freelanceInvoices,
@@ -89,6 +92,8 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
     timeLogs,
     branches,
     currentBranch,
+    currentUser,
+    activeFreelanceRole,
     currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
@@ -98,6 +103,8 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
       timeLogs: selectCurrentTimeLogsFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      currentUser: s.currentUser,
+      activeFreelanceRole: s.activeFreelanceRole,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
@@ -112,8 +119,19 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
     markFreelanceAeConfigVerified,
   } = useAtriumActions();
 
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'freelance_solo',
+        activeFreelanceRole || currentUser?.role,
+        currentBusinessConfig
+      ),
+    [activeFreelanceRole, currentUser?.role, currentBusinessConfig]
+  );
+  const isAeCeilingEnabled = capabilities.isModuleEnabled('auto_entrepreneur_ceiling');
+
   const defaultTaxReserve = currentBusinessConfig.categorySettings?.taxReservePercent ?? 20;
-  const defaultCurrency = (currentBusinessConfig.currency as CurrencyCode) || 'EUR';
+  const defaultCurrency = (businessCurrency as CurrencyCode) || 'DZD';
   const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 45;
   const configuredAeCeilingDzd =
     currentBusinessConfig.categorySettings?.annualTurnoverCeilingDzd ?? 5000000;
@@ -193,43 +211,57 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
 
   const currencyTotals = useMemo(() => {
     const paid = freelanceInvoices.filter((i) => i.status === 'Paid');
-    const eur = paid.filter((i) => i.currency === 'EUR').reduce((s, i) => s + i.totalAmount, 0);
-    const usd = paid.filter((i) => i.currency === 'USD').reduce((s, i) => s + i.totalAmount, 0);
-    const dzd = paid.filter((i) => i.currency === 'DZD').reduce((s, i) => s + i.totalAmount, 0);
-    const eurRate = tenantFxRates.EUR || 145;
-    const usdToEur = (tenantFxRates.USD || 135) / eurRate;
-    return {
-      eur,
-      usd,
-      dzd,
-      totalEurEquiv: Math.round(eur + usd * usdToEur + dzd / eurRate),
-    };
-  }, [freelanceInvoices, tenantFxRates]);
-
-  const totalExpensesEurEquiv = useMemo(() => {
-    const eurRate = tenantFxRates.EUR || 145;
-    const usdToEur = (tenantFxRates.USD || 135) / eurRate;
-    return Math.round(
-      freelanceExpenses.reduce((sum, exp) => {
-        if (exp.currency === 'EUR') return sum + exp.amount;
-        if (exp.currency === 'USD') return sum + exp.amount * usdToEur;
-        return sum + exp.amount / eurRate;
-      }, 0)
+    const totalBusinessEquiv = Math.round(
+      paid.reduce(
+        (sum, inv) =>
+          sum +
+          convertFreelanceAmountToTarget(
+            inv.totalAmount || 0,
+            inv.currency,
+            defaultCurrency,
+            tenantFxRates,
+            inv.fxRateToDzd
+          ),
+        0
+      )
     );
-  }, [freelanceExpenses, tenantFxRates]);
+    return {
+      totalBusinessEquiv,
+    };
+  }, [freelanceInvoices, defaultCurrency, tenantFxRates]);
 
-  const grossProfitEur = Math.max(0, currencyTotals.totalEurEquiv - totalExpensesEurEquiv);
-  const taxReserveAmount = Math.round(grossProfitEur * (taxRate / 100));
-  const netTakeHomeEur = grossProfitEur - taxReserveAmount;
+  const totalExpensesBusinessEquiv = useMemo(() => {
+    return Math.round(
+      freelanceExpenses.reduce(
+        (sum, exp) =>
+          sum +
+          convertFreelanceAmountToTarget(
+            exp.amount || 0,
+            exp.currency,
+            defaultCurrency,
+            tenantFxRates
+          ),
+        0
+      )
+    );
+  }, [freelanceExpenses, defaultCurrency, tenantFxRates]);
+
+  const grossProfit = Math.max(0, currencyTotals.totalBusinessEquiv - totalExpensesBusinessEquiv);
+  const taxReserveAmount = Math.round(grossProfit * (taxRate / 100));
+  const netTakeHome = grossProfit - taxReserveAmount;
   const totalBillableHours = Number(
     (
       timeLogs.filter((l) => l.isBillable).reduce((sum, l) => sum + l.durationSeconds, 0) / 3600
     ).toFixed(1)
   );
   const grossEhr =
-    totalBillableHours > 0 ? Math.round(currencyTotals.totalEurEquiv / totalBillableHours) : configuredHourlyRate;
+    totalBillableHours > 0
+      ? Math.round(currencyTotals.totalBusinessEquiv / totalBillableHours)
+      : configuredHourlyRate;
   const netEhr =
-    totalBillableHours > 0 ? Math.round(netTakeHomeEur / totalBillableHours) : Math.round(configuredHourlyRate * (1 - taxRate / 100));
+    totalBillableHours > 0
+      ? Math.round(netTakeHome / totalBillableHours)
+      : Math.round(configuredHourlyRate * (1 - taxRate / 100));
 
   const filteredExpenses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -455,7 +487,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         statusVariant: exp.isTaxDeductible ? 'active' : 'warning',
         statusLabel: taxLabel,
         metricPrimary: formatCurrencyAmount(exp.amount, exp.currency),
-        metricSecondary: exp.date || '2026-02-15',
+        metricSecondary: exp.date || exp.createdAt?.slice(0, 10) || '—',
         detailCol1: {
           heading: isAr ? 'المورد والفئة' : isFr ? 'Fournisseur & Catégorie' : 'Vendor & Category',
           primaryText: exp.vendor,
@@ -469,7 +501,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         detailCol3: {
           heading: isAr ? 'الفرع والتاريخ' : isFr ? 'Branche & Date' : 'Branch & Date',
           primaryText: branchInfo.name,
-          secondaryText: exp.date || '2026-02-15',
+          secondaryText: exp.date || exp.createdAt?.slice(0, 10) || '—',
         },
       };
     },
@@ -618,7 +650,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         sortable: true,
         renderCell: (exp) => (
           <span className="t-cap text-[var(--muted)] tabular-nums">
-            {exp.date || '2026-02-15'}
+            {exp.date || exp.createdAt?.slice(0, 10) || '—'}
           </span>
         ),
       },
@@ -834,13 +866,13 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         language={language}
         primaryCard={{
           label: isAr
-            ? 'اليورو المحصّل (SEPA)'
+            ? 'الإيرادات المحصلة'
             : isFr
-            ? 'EUR Encaissé (SEPA)'
-            : 'EUR Collected',
-          badgeText: 'SEPA Wire',
-          count: Math.round(currencyTotals.eur),
-          formatValue: (n) => `€${n.toLocaleString()}`,
+            ? 'Honoraires Encaissés'
+            : 'Collected Revenue',
+          badgeText: defaultCurrency,
+          count: currencyTotals.totalBusinessEquiv,
+          formatValue: (n) => formatCurrencyAmount(n, defaultCurrency),
           tone: 'emerald',
           isActive: deductibleFilter === 'deductible',
           onToggle: () =>
@@ -849,8 +881,8 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         secondaryCard={{
           label: t('free_fin_operational_overhead', language),
           badgeText: `${freelanceExpenses.length} ${isAr ? 'مصاريف' : 'charges'}`,
-          count: totalExpensesEurEquiv,
-          formatValue: (n) => `€${n.toLocaleString()}`,
+          count: totalExpensesBusinessEquiv,
+          formatValue: (n) => formatCurrencyAmount(n, defaultCurrency),
           tone: 'terracotta',
           isActive: categoryFilter === 'Software',
           onToggle: () =>
@@ -865,11 +897,11 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
           badgeCount: taxRate,
           badgePrefix: '',
           badgeSuffix: `% ${isAr ? 'احتياطي' : 'provision'}`,
-          valueCount: netTakeHomeEur,
-          formatValue: (n) => `€${n.toLocaleString()}`,
+          valueCount: netTakeHome,
+          formatValue: (n) => formatCurrencyAmount(n, defaultCurrency),
           caption: isAr
-            ? `احتياطي ضريبي: €${taxReserveAmount.toLocaleString()}`
-            : `Provision fiscale: €${taxReserveAmount.toLocaleString()}`,
+            ? `احتياطي ضريبي: ${formatCurrencyAmount(taxReserveAmount, defaultCurrency)}`
+            : `Provision fiscale: ${formatCurrencyAmount(taxReserveAmount, defaultCurrency)}`,
         }}
       />
 
@@ -892,7 +924,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                 {t('free_fin_tax_reserve', language)}:
               </span>
               <span className="font-semibold text-amber-600 dark:text-amber-400">
-                €{taxReserveAmount.toLocaleString()} ({taxRate}%)
+                {formatCurrencyAmount(taxReserveAmount, defaultCurrency)} ({taxRate}%)
               </span>
             </div>
           </div>
@@ -938,7 +970,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                   {t('free_fin_gross_revenue_equiv', language)}
                 </span>
                 <span className="t-card font-semibold tabular-nums text-[var(--ink)]">
-                  €{currencyTotals.totalEurEquiv.toLocaleString()}
+                  {formatCurrencyAmount(currencyTotals.totalBusinessEquiv, defaultCurrency)}
                 </span>
               </div>
               <div>
@@ -946,7 +978,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                   {t('free_fin_expenses_total', language)}
                 </span>
                 <span className="t-card font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                  -€{totalExpensesEurEquiv.toLocaleString()}
+                  -{formatCurrencyAmount(totalExpensesBusinessEquiv, defaultCurrency)}
                 </span>
               </div>
               <div>
@@ -954,10 +986,10 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                   {t('free_fin_net_hourly_yield', language)}
                 </span>
                 <span className="t-card font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  €{netEhr}
+                  {formatCurrencyAmount(netEhr, defaultCurrency)}
                   {t('free_dash_per_hour', language)}{' '}
                   <span className="t-cap font-normal text-[var(--muted)]">
-                    ({t('free_fin_gross_label', language)} €{grossEhr}
+                    ({t('free_fin_gross_label', language)} {formatCurrencyAmount(grossEhr, defaultCurrency)}
                     {t('free_dash_per_hour', language)})
                   </span>
                 </span>
@@ -969,6 +1001,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
       </ScreenPod>
 
       {/* Auto-Entrepreneur Statutory Ceiling & Rates Pod */}
+      {isAeCeilingEnabled && (
       <ScreenPod>
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
@@ -1100,6 +1133,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
           </div>
         </div>
       </ScreenPod>
+      )}
 
       <ScreenPod>
         <ScreenCollectionToolbar
@@ -1312,14 +1346,14 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
         }
         holdToDelete={true}
         renderBody={(exp, tab) => {
-          const eurRate = tenantFxRates.EUR || 145;
-          const usdToEur = (tenantFxRates.USD || 135) / eurRate;
-          const eurEquiv =
-            exp.currency === 'EUR'
-              ? exp.amount
-              : exp.currency === 'USD'
-              ? Math.round(exp.amount * usdToEur)
-              : Math.round(exp.amount / eurRate);
+          const businessEquiv = Math.round(
+            convertFreelanceAmountToTarget(
+              exp.amount || 0,
+              exp.currency,
+              defaultCurrency,
+              tenantFxRates
+            )
+          );
           if (tab === 'tax') {
             return (
               <>
@@ -1327,7 +1361,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                   <InspectorBigStat
                     value={formatCurrencyAmount(exp.amount, exp.currency)}
                     tone={exp.isTaxDeductible ? 'ok' : 'accent'}
-                    caption={`${isAr ? 'المعادل باليورو' : isFr ? 'Équivalent EUR' : 'EUR Equivalent'}: €${eurEquiv.toLocaleString()}`}
+                    caption={`${isAr ? 'المعادل بعملة النشاط' : isFr ? `Équivalent ${defaultCurrency}` : `${defaultCurrency} Equivalent`}: ${formatCurrencyAmount(businessEquiv, defaultCurrency)}`}
                   />
                 </InspectorSection>
                 <InspectorSection
@@ -1352,7 +1386,11 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                     />
                     <InspectorKeyValue
                       label={isAr ? 'الأثر على الاحتياطي الضريبي' : isFr ? 'Impact provision fiscale' : 'Tax Provision Impact'}
-                      value={exp.isTaxDeductible ? `-€${Math.round(eurEquiv * (taxRate / 100)).toLocaleString()}` : '€0'}
+                      value={
+                        exp.isTaxDeductible
+                          ? `-${formatCurrencyAmount(Math.round(businessEquiv * (taxRate / 100)), defaultCurrency)}`
+                          : formatCurrencyAmount(0, defaultCurrency)
+                      }
                       mono
                       isLast
                     />
@@ -1435,7 +1473,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
                   />
                   <InspectorKeyValue
                     label={isAr ? 'التاريخ' : 'Date'}
-                    value={exp.date || '2026-02-15'}
+                    value={exp.date || exp.createdAt?.slice(0, 10) || '—'}
                     mono
                   />
                   <InspectorKeyValue
@@ -1633,6 +1671,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
       </KineticModalShell>
 
       {/* Auto-Entrepreneur Statutory Config Modal */}
+      {isAeCeilingEnabled && (
       <KineticModalShell
         isOpen={isAeModalOpen}
         onClose={() => setIsAeModalOpen(false)}
@@ -1756,6 +1795,7 @@ export const FreelanceFinanceView: React.FC<FreelanceFinanceViewProps> = ({ embe
           </div>
         </div>
       </KineticModalShell>
+      )}
     </div>
   );
 };

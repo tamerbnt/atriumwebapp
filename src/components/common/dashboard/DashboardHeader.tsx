@@ -14,11 +14,13 @@ export interface DashboardHeaderProps {
   onResetDemoData?: () => void;
   onExportReport?: () => void;
   exportFileName?: string;
+  extraActions?: React.ReactNode;
 }
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   title,
   onExportReport,
+  extraActions,
 }) => {
   const { language } = useTranslation();
 
@@ -79,7 +81,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-
+        {extraActions}
         <LiquidButton
           kind="export"
           size={40}

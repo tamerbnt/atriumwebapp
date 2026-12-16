@@ -29,6 +29,8 @@ import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities
 import { runUndoBatch } from '../../../services/undoEngine';
 import { RentalRenter } from '../../../types/index';
 import { formatCurrencyAmount } from '../../../utils/rules';
+import { convertFreelanceAmountToTarget } from '../../../utils/freelanceDepth';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
@@ -93,6 +95,8 @@ const extractStr = (val: unknown): string => {
 
 export const VenueRentersView: React.FC = () => {
   const { t, language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -271,7 +275,17 @@ export const VenueRentersView: React.FC = () => {
   const totalRentersCount = rentalRenters.length;
   const corporateCount = rentalRenters.filter((r) => Boolean(r.companyName)).length;
   const individualCount = totalRentersCount - corporateCount;
-  const totalRevenue = rentalRenters.reduce((sum, r) => sum + r.totalSpent, 0);
+  const totalRevenue = rentalRenters.reduce(
+    (sum, r) =>
+      sum +
+      convertFreelanceAmountToTarget(
+        r.totalSpent,
+        r.currency || businessCurrency,
+        businessCurrency,
+        currentBusinessConfig?.categorySettings
+      ),
+    0
+  );
 
   const handleOpenAdd = useCallback(() => {
     setRenterToEdit(null);
@@ -310,6 +324,7 @@ export const VenueRentersView: React.FC = () => {
 
   const handleSaveRenter = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!fullName.trim()) {
       showToast({
         type: 'warning',
@@ -351,7 +366,7 @@ export const VenueRentersView: React.FC = () => {
         idDocNumber: idDocNumber.trim() || undefined,
         driverLicenseNumber: driverLicenseNumber.trim() || undefined,
         driverLicenseExpiry: driverLicenseExpiry.trim() || undefined,
-        currency: 'DZD',
+        currency: businessCurrency,
         notes: notes.trim() || undefined,
       });
     }
@@ -622,12 +637,16 @@ export const VenueRentersView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_renters_page_title')}
-        primaryAction={{
-          label: t('venue_renters_btn_add'),
-          onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'new-venue-renter',
-        }}
+        primaryAction={
+          !isReadOnlyAuditor
+            ? {
+                label: t('venue_renters_btn_add'),
+                onClick: handleOpenAdd,
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'new-venue-renter',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -664,7 +683,7 @@ export const VenueRentersView: React.FC = () => {
           badgeSuffix: isAr ? 'شركات' : isFr ? 'comptes pro' : 'corporate',
           valueCount: totalRevenue,
           valuePrefix: '',
-          formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+          formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
           caption: isAr
             ? 'حجم التعاقدات التراكمي'
             : isFr
@@ -745,7 +764,7 @@ export const VenueRentersView: React.FC = () => {
             setDrawerOpenerEl(el || null);
             setSelectedRenter(r);
           }}
-          onEdit={handleOpenEdit}
+          onEdit={!isReadOnlyAuditor ? handleOpenEdit : undefined}
           pinnedIds={pinnedRenterIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -756,14 +775,18 @@ export const VenueRentersView: React.FC = () => {
               return next;
             });
           }}
-          onDelete={(r) => {
-            deleteRentalRenter(r.id);
-            if (selectedRenter?.id === r.id) setSelectedRenter(null);
-          }}
+          onDelete={
+            !isReadOnlyAuditor
+              ? (r) => {
+                  deleteRentalRenter(r.id);
+                  if (selectedRenter?.id === r.id) setSelectedRenter(null);
+                }
+              : undefined
+          }
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
           bulkCustomActions={
-            capabilities.supportsClientCardStudio
+            !isReadOnlyAuditor && capabilities.supportsClientCardStudio
               ? [
                   {
                     id: 'cr80_badges',
@@ -777,25 +800,29 @@ export const VenueRentersView: React.FC = () => {
                 ]
               : undefined
           }
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'rental_booking',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف مستأجرين (${ids.size})`
-                  : isFr
-                  ? `Suppression locataires (${ids.size})`
-                  : `Delete renters (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteRentalRenter(id));
-              }
-            );
-            setSelectedIds(new Set<string>());
-          }}
+          onBulkDelete={
+            !isReadOnlyAuditor
+              ? (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'rental_booking',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف مستأجرين (${ids.size})`
+                        : isFr
+                        ? `Suppression locataires (${ids.size})`
+                        : `Delete renters (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteRentalRenter(id));
+                    }
+                  );
+                  setSelectedIds(new Set<string>());
+                }
+              : undefined
+          }
           getRowMeta={(renter) => {
             const bInfo = resolveRecordBranch(renter, branchesById, currentBranch, language);
             const segmentLabel = renter.companyName
@@ -830,43 +857,71 @@ export const VenueRentersView: React.FC = () => {
               },
             };
           }}
-          getFanActions={(r) => [
-            {
-              id: 'book',
-              label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
-              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => {
-                setBookingRenterId(r.id);
-                setIsBookingModalOpen(true);
-              },
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenEdit(r),
-            },
-          ]}
-          getDetailActions={(r) => [
-            {
-              id: 'book',
-              label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
-              icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => {
-                setBookingRenterId(r.id);
-                setIsBookingModalOpen(true);
-              },
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleOpenEdit(r),
-            },
-          ]}
+          getFanActions={(r) =>
+            isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'caution_print',
+                    label: isAr ? 'وصل الكفالة' : isFr ? 'Reçu Caution' : 'Caution Receipt',
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setCautionPrintFormat('a4');
+                      setCautionPrintRenter(r);
+                    },
+                  },
+                ]
+              : [
+                  {
+                    id: 'book',
+                    label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
+                    icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setBookingRenterId(r.id);
+                      setIsBookingModalOpen(true);
+                    },
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenEdit(r),
+                  },
+                ]
+          }
+          getDetailActions={(r) =>
+            isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'caution_print',
+                    label: isAr ? 'وصل الكفالة' : isFr ? 'Reçu Caution' : 'Caution Receipt',
+                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setCautionPrintFormat('a4');
+                      setCautionPrintRenter(r);
+                    },
+                  },
+                ]
+              : [
+                  {
+                    id: 'book',
+                    label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
+                    icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setBookingRenterId(r.id);
+                      setIsBookingModalOpen(true);
+                    },
+                  },
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleOpenEdit(r),
+                  },
+                ]
+          }
           emptyTitle={isAr ? 'لا يوجد مستأجرون' : isFr ? 'Aucun locataire trouvé' : 'No renters found'}
-          primaryActionLabel={t('venue_renters_btn_add')}
-          onAddFirstItem={handleOpenAdd}
+          primaryActionLabel={!isReadOnlyAuditor ? t('venue_renters_btn_add') : undefined}
+          onAddFirstItem={!isReadOnlyAuditor ? handleOpenAdd : undefined}
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
@@ -924,8 +979,8 @@ export const VenueRentersView: React.FC = () => {
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
         onSelectItem={(r) => setSelectedRenter(r)}
         onClose={() => setSelectedRenter(null)}
-        onDelete={(r) => deleteRentalRenter(r.id)}
-        holdToDelete
+        onDelete={!isReadOnlyAuditor ? (r) => deleteRentalRenter(r.id) : undefined}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(renter, tab) => {
           const renterBookings = rentalBookings.filter((b) => b.renterId === renter.id);
 
@@ -982,15 +1037,17 @@ export const VenueRentersView: React.FC = () => {
                   )}
                 </InspectorSection>
 
-                <InspectorWideButton
-                  label={isAr ? 'حجز قاعة جديدة' : isFr ? 'Nouvelle réservation' : 'New Booking'}
-                  icon={<Calendar size={16} strokeWidth={2} aria-hidden="true" />}
-                  tone="accent"
-                  onClick={() => {
-                    setBookingRenterId(renter.id);
-                    setIsBookingModalOpen(true);
-                  }}
-                />
+                {!isReadOnlyAuditor && (
+                  <InspectorWideButton
+                    label={isAr ? 'حجز قاعة جديدة' : isFr ? 'Nouvelle réservation' : 'New Booking'}
+                    icon={<Calendar size={16} strokeWidth={2} aria-hidden="true" />}
+                    tone="accent"
+                    onClick={() => {
+                      setBookingRenterId(renter.id);
+                      setIsBookingModalOpen(true);
+                    }}
+                  />
+                )}
               </div>
             );
           }
@@ -1098,32 +1155,37 @@ export const VenueRentersView: React.FC = () => {
             <div className="space-y-4">
               <InspectorQuickActions
                 actions={[
-                  {
-                    id: 'book',
-                    label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
-                    icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: true,
-                    onClick: () => {
-                      setBookingRenterId(renter.id);
-                      setIsBookingModalOpen(true);
-                    },
-                  },
-                  {
-                    id: 'edit',
-                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleOpenEdit(renter),
-                  },
+                  ...(!isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'book',
+                          label: isAr ? 'حجز قاعة' : isFr ? 'Réserver' : 'Book',
+                          icon: <Calendar size={16} strokeWidth={2} aria-hidden="true" />,
+                          primary: true,
+                          onClick: () => {
+                            setBookingRenterId(renter.id);
+                            setIsBookingModalOpen(true);
+                          },
+                        },
+                        {
+                          id: 'edit',
+                          label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                          icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => handleOpenEdit(renter),
+                        },
+                      ]
+                    : []),
                   {
                     id: 'caution_print',
                     label: isAr ? 'وصل الكفالة' : isFr ? 'Reçu Caution' : 'Caution Receipt',
                     icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                    primary: isReadOnlyAuditor,
                     onClick: () => {
                       setCautionPrintFormat('a4');
                       setCautionPrintRenter(renter);
                     },
                   },
-                  ...(capabilities.supportsClientCardStudio
+                  ...(!isReadOnlyAuditor && capabilities.supportsClientCardStudio
                     ? [
                         {
                           id: 'smartpass',
@@ -1178,15 +1240,25 @@ export const VenueRentersView: React.FC = () => {
               </InspectorSection>
 
               <InspectorSection index={1} title={isAr ? 'التعليمات والملاحظات' : 'Consignes & Notes'}>
-                <InspectorNotesField
-                  value={renter.notes || ''}
-                  onSave={(val) => updateRentalRenter(renter.id, { notes: val })}
-                  placeholder={
-                    isAr
-                      ? 'متطلبات تقنية، صوتيات، شارات الدخول...'
-                      : 'Exigences techniques, sonorisation, badges sécurité, consignes traiteur...'
-                  }
-                />
+                {isReadOnlyAuditor ? (
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={isAr ? 'ملاحظات' : 'Notes'}
+                      value={renter.notes || '--'}
+                      isLast
+                    />
+                  </InspectorCard>
+                ) : (
+                  <InspectorNotesField
+                    value={renter.notes || ''}
+                    onSave={(val) => updateRentalRenter(renter.id, { notes: val })}
+                    placeholder={
+                      isAr
+                        ? 'متطلبات تقنية، صوتيات، شارات الدخول...'
+                        : 'Exigences techniques, sonorisation, badges sécurité, consignes traiteur...'
+                    }
+                  />
+                )}
               </InspectorSection>
 
               <InspectorSection index={2} title={isAr ? 'المرفقات' : 'Pièces jointes & Identité'}>
@@ -1195,6 +1267,7 @@ export const VenueRentersView: React.FC = () => {
                   entityId={renter.id}
                   entityLabel={renter.fullName}
                   compact
+                  readOnly={isReadOnlyAuditor}
                 />
               </InspectorSection>
             </div>

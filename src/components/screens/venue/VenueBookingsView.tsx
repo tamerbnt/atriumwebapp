@@ -34,14 +34,21 @@ import { RentalBooking, BookingStatus } from '../../../types/index';
 import { formatCurrencyAmount, localizeStatus } from '../../../utils/rules';
 import {
   computeLateReturnFee,
+  formatNowToLocalDatetimeInput,
+  localDateTimeToIso,
   renderRentalContractDocument,
 } from '../../../utils/rentalDepth';
+import { convertFreelanceAmountToTarget } from '../../../utils/freelanceDepth';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { VenueCloudSyncModal, useCanAccessVenueCloudDiagnostics } from './VenueCloudSyncModal';
 import { VenueFinanceView } from './VenueFinanceView';
 import { BeadTabs } from '../../ui/live/BeadTabs';
-import { useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import {
+  useBusinessCurrency,
+  useCanAccessScreen,
+  useIsReadOnlyAuditor,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import {
@@ -118,17 +125,22 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const canAccessBookings = useCanAccessScreen('registrations') && !isReadOnlyAuditor;
   const canViewDeposits = useCanAccessScreen('finance');
   const [activeMainTab, setActiveMainTab] = useState<'bookings' | 'deposits'>(
-    initialTab === 'deposits' && canViewDeposits ? 'deposits' : 'bookings'
+    (initialTab === 'deposits' || !canAccessBookings) && canViewDeposits ? 'deposits' : 'bookings'
   );
   useEffect(() => {
-    if (initialTab === 'deposits' && canViewDeposits) {
+    if (!canAccessBookings && canViewDeposits) {
       setActiveMainTab('deposits');
-    } else if (initialTab === 'bookings') {
+    } else if (initialTab === 'deposits' && canViewDeposits) {
+      setActiveMainTab('deposits');
+    } else if (initialTab === 'bookings' && canAccessBookings) {
       setActiveMainTab('bookings');
     }
-  }, [initialTab, canViewDeposits]);
+  }, [initialTab, canViewDeposits, canAccessBookings]);
   const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
   const settledMainTab = mainTabTransition.settledTab;
 
@@ -220,7 +232,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
     (b: RentalBooking) => {
       const unit = rentableUnits.find((u) => u.id === b.unitId);
       setCheckoutTarget(b);
-      setCheckoutReturnAt(new Date().toISOString().slice(0, 16));
+      setCheckoutReturnAt(formatNowToLocalDatetimeInput());
       setCheckoutMileageIn(
         b.mileageOut !== undefined
           ? String(b.mileageOut)
@@ -365,12 +377,23 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
   const totalBookingsCount = rentalBookings.length;
   const inUseCount = rentalBookings.filter((b) => b.status === 'CheckedIn').length;
   const confirmedCount = rentalBookings.filter((b) => b.status === 'Confirmed').length;
-  const totalRevenue = rentalBookings.reduce((sum, b) => sum + b.totalAmount, 0);
+  const totalRevenue = rentalBookings.reduce(
+    (sum, b) =>
+      sum +
+      convertFreelanceAmountToTarget(
+        b.totalAmount || 0,
+        b.currency || businessCurrency,
+        businessCurrency,
+        currentBusinessConfig?.categorySettings
+      ),
+    0
+  );
 
   const handleNewBooking = useCallback(() => {
+    if (isReadOnlyAuditor) return;
     setBookingToEdit(null);
     setIsBookingModalOpen(true);
-  }, []);
+  }, [isReadOnlyAuditor]);
 
   const handleEdit = useCallback((b: RentalBooking) => {
     setBookingToEdit(b);
@@ -718,7 +741,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             ) : undefined
           }
           primaryAction={
-            activeMainTab === 'bookings'
+            activeMainTab === 'bookings' && !isReadOnlyAuditor
               ? {
                   label: t('venue_btn_new_res'),
                   onClick: handleNewBooking,
@@ -730,7 +753,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         />
       )}
 
-      {!hideHeader && canViewDeposits && (
+      {!hideHeader && canViewDeposits && canAccessBookings && (
         <BeadTabs
           value={activeMainTab}
           onValueChange={(v) => setActiveMainTab(v as 'bookings' | 'deposits')}
@@ -817,7 +840,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             badgeSuffix: isAr ? 'عقود وحجوزات' : isFr ? 'dossiers actifs' : 'total files',
             valueCount: totalRevenue,
             valuePrefix: '',
-            formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+            formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
             caption: currentBranch?.name || (isFr ? 'Complexe Principal' : 'Main Complex'),
           }}
         />
@@ -918,7 +941,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             setDrawerOpenerEl(el || null);
             setInspectedBooking(b);
           }}
-          onEdit={(b) => handleEdit(b)}
+          onEdit={!isReadOnlyAuditor ? (b) => handleEdit(b) : undefined}
           pinnedIds={pinnedBookingIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -942,53 +965,65 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               return next;
             });
           }}
-          onDelete={(b) => {
-            deleteRentalBooking(b.id);
-          }}
+          onDelete={
+            !isReadOnlyAuditor
+              ? (b) => {
+                  deleteRentalBooking(b.id);
+                }
+              : undefined
+          }
           selectedIds={selectedBookingIds}
           onSelectionChange={setSelectedBookingIds}
-          bulkSecondaryAction={{
-            label: isAr ? 'تأكيد المحدد' : isFr ? 'Confirmer sélection' : 'Confirm Selected',
-            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: (ids: Set<string>) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'rental_booking',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `تأكيد حجوزات (${ids.size})`
-                    : isFr
-                    ? `Confirmation réservations (${ids.size})`
-                    : `Confirm bookings (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => updateRentalBooking(id, { status: 'Confirmed' as BookingStatus }));
+          bulkSecondaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'تأكيد المحدد' : isFr ? 'Confirmer sélection' : 'Confirm Selected',
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids: Set<string>) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'rental_booking',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `تأكيد حجوزات (${ids.size})`
+                          : isFr
+                          ? `Confirmation réservations (${ids.size})`
+                          : `Confirm bookings (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => updateRentalBooking(id, { status: 'Confirmed' as BookingStatus }));
+                      }
+                    );
+                    setSelectedBookingIds(new Set<string>());
+                  },
                 }
-              );
-              setSelectedBookingIds(new Set<string>());
-            },
-          }}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'rental_booking',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف حجوزات (${ids.size})`
-                  : isFr
-                  ? `Suppression réservations (${ids.size})`
-                  : `Delete bookings (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteRentalBooking(id));
-              }
-            );
-            setSelectedBookingIds(new Set<string>());
-          }}
+              : undefined
+          }
+          onBulkDelete={
+            !isReadOnlyAuditor
+              ? (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'rental_booking',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف حجوزات (${ids.size})`
+                        : isFr
+                        ? `Suppression réservations (${ids.size})`
+                        : `Delete bookings (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteRentalBooking(id));
+                    }
+                  );
+                  setSelectedBookingIds(new Set<string>());
+                }
+              : undefined
+          }
           getRowMeta={(b) => {
             const bInfo = resolveRecordBranch(b, branchesById, currentBranch, language);
             const statusText =
@@ -1033,7 +1068,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             };
           }}
           getFanActions={(b) => [
-            ...(b.status === 'Confirmed'
+            ...(!isReadOnlyAuditor && b.status === 'Confirmed'
               ? [
                   {
                     id: 'checkin',
@@ -1042,7 +1077,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
-              : b.status === 'CheckedIn'
+              : !isReadOnlyAuditor && b.status === 'CheckedIn'
               ? [
                   {
                     id: 'checkout',
@@ -1052,27 +1087,35 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   },
                 ]
               : []),
-            {
-              id: 'contract',
-              label: t('venue_depth_view_contract_btn'),
-              icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => openContractModal(b),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'contract',
+                    label: t('venue_depth_view_contract_btn'),
+                    icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => openContractModal(b),
+                  },
+                ]
+              : []),
             {
               id: 'print',
               label: t('venue_btn_print_voucher'),
               icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => setPrintedBooking(b),
             },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleEdit(b),
-            },
+            ...(!isReadOnlyAuditor
+              ? [
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleEdit(b),
+                  },
+                ]
+              : []),
           ]}
           getDetailActions={(b) => [
-            ...(b.status === 'Confirmed'
+            ...(!isReadOnlyAuditor && b.status === 'Confirmed'
               ? [
                   {
                     id: 'checkin',
@@ -1081,7 +1124,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
-              : b.status === 'CheckedIn'
+              : !isReadOnlyAuditor && b.status === 'CheckedIn'
               ? [
                   {
                     id: 'checkout',
@@ -1099,8 +1142,8 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             },
           ]}
           emptyTitle={t('venue_no_bookings_match')}
-          primaryActionLabel={t('venue_btn_new_res')}
-          onAddFirstItem={handleNewBooking}
+          primaryActionLabel={!isReadOnlyAuditor ? t('venue_btn_new_res') : undefined}
+          onAddFirstItem={!isReadOnlyAuditor ? handleNewBooking : undefined}
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
@@ -1169,8 +1212,8 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
         onSelectItem={(b) => setInspectedBooking(b)}
         onClose={() => setInspectedBooking(null)}
-        onDelete={(b) => deleteRentalBooking(b.id)}
-        holdToDelete
+        onDelete={!isReadOnlyAuditor ? (b) => deleteRentalBooking(b.id) : undefined}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(booking, tab) => {
           const paidRatio =
             booking.totalAmount > 0
@@ -1266,28 +1309,30 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                 )}
 
                 <div className="space-y-2">
-                  <InspectorWideButton
-                    label={
-                      linkedDoc
-                        ? `${linkedDoc.docNumber} (${linkedDoc.status})`
-                        : t('venue_depth_issue_invoice_btn')
-                    }
-                    icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="accent"
-                    onClick={() => {
-                      if (!linkedDoc) {
-                        const created = createRentalUnifiedInvoice(booking.id);
-                        if (created) {
-                          showToast({
-                            type: 'success',
-                            title: t('venue_depth_issue_invoice_btn'),
-                            message: created.docNumber || created.draftNumber,
-                          });
-                        }
+                  {!isReadOnlyAuditor && (
+                    <InspectorWideButton
+                      label={
+                        linkedDoc
+                          ? `${linkedDoc.docNumber} (${linkedDoc.status})`
+                          : t('venue_depth_issue_invoice_btn')
                       }
-                    }}
-                  />
-                  {booking.balanceDue > 0 && (
+                      icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="accent"
+                      onClick={() => {
+                        if (!linkedDoc) {
+                          const created = createRentalUnifiedInvoice(booking.id);
+                          if (created) {
+                            showToast({
+                              type: 'success',
+                              title: t('venue_depth_issue_invoice_btn'),
+                              message: created.docNumber || created.draftNumber,
+                            });
+                          }
+                        }
+                      }}
+                    />
+                  )}
+                  {!isReadOnlyAuditor && booking.balanceDue > 0 && (
                     <InspectorWideButton
                       label={t('venue_depth_collect_payment_btn')}
                       icon={<CreditCard size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1295,12 +1340,14 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                       onClick={() => openPaymentModal(booking)}
                     />
                   )}
-                  <InspectorWideButton
-                    label={t('venue_depth_view_contract_btn')}
-                    icon={<PenTool size={16} strokeWidth={2} aria-hidden="true" />}
-                    tone="neutral"
-                    onClick={() => openContractModal(booking)}
-                  />
+                  {!isReadOnlyAuditor && (
+                    <InspectorWideButton
+                      label={t('venue_depth_view_contract_btn')}
+                      icon={<PenTool size={16} strokeWidth={2} aria-hidden="true" />}
+                      tone="neutral"
+                      onClick={() => openContractModal(booking)}
+                    />
+                  )}
                   <InspectorWideButton
                     label={t('venue_btn_print_voucher')}
                     icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
@@ -1355,7 +1402,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div className="space-y-4">
               <InspectorQuickActions
                 actions={[
-                  ...(booking.status === 'Confirmed'
+                  ...(!isReadOnlyAuditor && booking.status === 'Confirmed'
                     ? [
                         {
                           id: 'checkin',
@@ -1365,7 +1412,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                           onClick: () => checkInBooking(booking.id),
                         },
                       ]
-                    : booking.status === 'CheckedIn'
+                    : !isReadOnlyAuditor && booking.status === 'CheckedIn'
                     ? [
                         {
                           id: 'checkout',
@@ -1376,23 +1423,28 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                         },
                       ]
                     : []),
-                  {
-                    id: 'contract',
-                    label: t('venue_depth_view_contract_btn'),
-                    icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => openContractModal(booking),
-                  },
-                  {
-                    id: 'edit',
-                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: booking.status !== 'Confirmed' && booking.status !== 'CheckedIn',
-                    onClick: () => handleEdit(booking),
-                  },
+                  ...(!isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'contract',
+                          label: t('venue_depth_view_contract_btn'),
+                          icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => openContractModal(booking),
+                        },
+                        {
+                          id: 'edit',
+                          label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                          icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                          primary: booking.status !== 'Confirmed' && booking.status !== 'CheckedIn',
+                          onClick: () => handleEdit(booking),
+                        },
+                      ]
+                    : []),
                   {
                     id: 'print',
                     label: isAr ? 'وصل' : isFr ? 'Bon' : 'Voucher',
                     icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                    primary: isReadOnlyAuditor,
                     onClick: () => setPrintedBooking(booking),
                   },
                 ]}
@@ -1446,11 +1498,21 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               </InspectorSection>
 
               <InspectorSection index={1} title={isAr ? 'ملاحظات' : 'Notes'}>
-                <InspectorNotesField
-                  value={booking.notes || ''}
-                  onSave={(val) => updateRentalBooking(booking.id, { notes: val })}
-                  placeholder={isAr ? 'إضافة ملاحظة...' : 'Notes de réservation...'}
-                />
+                {isReadOnlyAuditor ? (
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={isAr ? 'ملاحظات' : 'Notes'}
+                      value={booking.notes || '--'}
+                      isLast
+                    />
+                  </InspectorCard>
+                ) : (
+                  <InspectorNotesField
+                    value={booking.notes || ''}
+                    onSave={(val) => updateRentalBooking(booking.id, { notes: val })}
+                    placeholder={isAr ? 'إضافة ملاحظة...' : 'Notes de réservation...'}
+                  />
+                )}
               </InspectorSection>
             </div>
           );
@@ -1706,7 +1768,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
       >
         {checkoutTarget && (() => {
           const unit = rentableUnits.find((u) => u.id === checkoutTarget.unitId);
-          const actualIso = checkoutReturnAt ? `${checkoutReturnAt}:00Z` : new Date().toISOString();
+          const actualIso = checkoutReturnAt ? localDateTimeToIso(checkoutReturnAt) : new Date().toISOString();
           const feePreview = computeLateReturnFee({
             scheduledEndDateTime: checkoutTarget.endDateTime,
             actualReturnDateTime: actualIso,

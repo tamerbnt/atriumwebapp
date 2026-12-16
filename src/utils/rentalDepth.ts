@@ -788,3 +788,45 @@ export function filterBookingSegmentsForDate(
 
   return result;
 }
+
+export function formatIsoToLocalDate(iso?: string): string {
+  if (!iso) return new Date().toLocaleDateString('en-CA');
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) {
+    return iso.slice(0, 10);
+  }
+  const d = new Date(parsed);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function formatIsoToLocalHm(iso?: string, fallback = '14:00'): string {
+  if (!iso) return fallback;
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) {
+    return iso.split('T')[1]?.slice(0, 5) || fallback;
+  }
+  const d = new Date(parsed);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export function formatNowToLocalDatetimeInput(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day}T${hh}:${mm}`;
+}
+
+export function localDateTimeToIso(dateOrDatetime: string, timeHm?: string): string {
+  const combined = timeHm ? `${dateOrDatetime}T${timeHm}:00` : `${dateOrDatetime}:00`;
+  const ms = Date.parse(combined);
+  if (!Number.isFinite(ms)) {
+    return timeHm ? `${dateOrDatetime}T${timeHm}:00Z` : new Date().toISOString();
+  }
+  return new Date(ms).toISOString();
+}
+

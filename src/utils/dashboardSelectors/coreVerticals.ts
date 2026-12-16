@@ -40,8 +40,10 @@ import type {
 import { centimesToDzd } from '../money';
 import { isGymCourtOrResourceUnit } from '../membershipDepth';
 import {
+  convertFreelanceAmountToTarget,
   evaluateAutoEntrepreneurTurnover,
   type AutoEntrepreneurTurnoverSummary,
+  type FreelanceFxRatesConfig,
 } from '../freelanceDepth';
 import type {
   AreaPoint,
@@ -976,12 +978,26 @@ export interface VenueDashboardInput {
   deposits: SecurityDepositRecord[];
   period: DashboardPeriodKey;
   language: SupportedLanguage;
+  currency?: string;
+  fxRates?: { eurToDzdRate?: number | null; usdToDzdRate?: number | null };
   anchorDate?: Date;
   cardFilters?: Record<string, string>;
 }
 
 export function selectVenueDashboard(input: VenueDashboardInput) {
-  const { units, bookings, deposits, period, language, anchorDate = new Date(), cardFilters = {} } = input;
+  const {
+    units,
+    bookings,
+    deposits,
+    period,
+    language,
+    currency = 'DZD',
+    fxRates,
+    anchorDate = new Date(),
+    cardFilters = {},
+  } = input;
+  const norm = (amt: number | undefined, cur?: string) =>
+    convertFreelanceAmountToTarget(Number(amt || 0), cur || 'DZD', currency, fxRates);
   const revPeriod = resolvePeriodKey(cardFilters.revenue, period);
   const trendPeriod = resolvePeriodKey(cardFilters.trend, period);
   const balanceScope = cardFilters.balance || 'all';
@@ -990,11 +1006,11 @@ export function selectVenueDashboard(input: VenueDashboardInput) {
   const donutPeriod = resolvePeriodKey(cardFilters.donut, period);
 
   const activeBookings = bookings.filter((b) => b.status !== 'Cancelled');
-  const revSeries = buildDailySparkSeries(activeBookings, (b) => b.startDateTime || b.createdAt, (b) => b.totalAmount || 0, revPeriod, language, anchorDate);
+  const revSeries = buildDailySparkSeries(activeBookings, (b) => b.startDateTime || b.createdAt, (b) => norm(b.totalAmount, b.currency), revPeriod, language, anchorDate);
   const trendSeries =
     trendPeriod === revPeriod
       ? revSeries
-      : buildDailySparkSeries(activeBookings, (b) => b.startDateTime || b.createdAt, (b) => b.totalAmount || 0, trendPeriod, language, anchorDate);
+      : buildDailySparkSeries(activeBookings, (b) => b.startDateTime || b.createdAt, (b) => norm(b.totalAmount, b.currency), trendPeriod, language, anchorDate);
 
   const scopedUnits =
     capacityScope === 'all'
@@ -1011,15 +1027,18 @@ export function selectVenueDashboard(input: VenueDashboardInput) {
   const fleetAlerts = evaluateVehicleFleetAlerts(units, anchorDate.toISOString());
   const fleetAttentionCount = fleetAlerts.filter((a) => a.needsAttention).length;
 
-  const heldDepositsTotal = deposits.filter((d) => d.status === 'Held').reduce((sum, d) => sum + (d.amount || 0), 0);
+  const heldDepositsTotal = Math.round(
+    deposits.filter((d) => d.status === 'Held').reduce((sum, d) => sum + norm(d.amount, d.currency), 0)
+  );
   const windowBookings = filterByPeriod(activeBookings, (b) => b.startDateTime || b.createdAt, period, anchorDate);
   const nowMs = anchorDate.getTime();
-  const outstandingBalance =
+  const outstandingBalance = Math.round(
     balanceScope === 'overdue'
       ? windowBookings
           .filter((b) => (b.balanceDue || 0) > 0 && ((parseIsoDayMs(b.endDateTime || b.startDateTime) ?? nowMs) < nowMs))
-          .reduce((sum, b) => sum + (b.balanceDue || 0), 0)
-      : windowBookings.reduce((sum, b) => sum + (b.balanceDue || 0), 0);
+          .reduce((sum, b) => sum + norm(b.balanceDue, b.currency), 0)
+      : windowBookings.reduce((sum, b) => sum + norm(b.balanceDue, b.currency), 0)
+  );
 
   const resources: TimelineResource[] = units.slice(0, 6).map((u) => ({
     id: u.id,
@@ -1082,7 +1101,7 @@ export function selectVenueDashboard(input: VenueDashboardInput) {
   const donutBookings = filterByPeriod(activeBookings, (b) => b.startDateTime || b.createdAt, donutPeriod, anchorDate);
   const typeMap = new Map<string, number>();
   for (const b of donutBookings) {
-    typeMap.set(b.unitType, (typeMap.get(b.unitType) || 0) + (b.totalAmount || 0));
+    typeMap.set(b.unitType, (typeMap.get(b.unitType) || 0) + norm(b.totalAmount, b.currency));
   }
   const donutSegments: DonutSegment[] = Array.from(typeMap.entries()).map(([label, value], i) => ({
     id: `venue-t-${i}`,
@@ -1342,6 +1361,8 @@ export interface FreelanceDashboardInput {
   expenses: FreelanceExpense[];
   aeConfigs?: FreelanceAutoEntrepreneurConfig[];
   annualTurnoverCeilingDzd?: number;
+  currency?: string;
+  fxRates?: FreelanceFxRatesConfig | null;
   period: DashboardPeriodKey;
   language: SupportedLanguage;
   anchorDate?: Date;
@@ -1357,6 +1378,8 @@ export function selectFreelanceDashboard(input: FreelanceDashboardInput) {
     proposals,
     expenses,
     aeConfigs = [],
+    currency = 'DZD',
+    fxRates,
     period,
     language,
     anchorDate = new Date(),
@@ -1369,12 +1392,29 @@ export function selectFreelanceDashboard(input: FreelanceDashboardInput) {
   const donutPeriod = resolvePeriodKey(cardFilters.donut, period);
   const dumbbellScope = cardFilters.dumbbell || 'all';
 
+  const toTargetCurrency = (amount: number, fromCurrency?: string, explicitFx?: number) =>
+    convertFreelanceAmountToTarget(amount, fromCurrency, currency, fxRates, explicitFx);
+
   const paidInvoices = invoices.filter((i) => i.status === 'Paid');
-  const revSeries = buildDailySparkSeries(paidInvoices, (i) => i.paidAt || i.issueDate, (i) => i.totalAmount || 0, revPeriod, language, anchorDate);
+  const revSeries = buildDailySparkSeries(
+    paidInvoices,
+    (i) => i.paidAt || i.issueDate,
+    (i) => toTargetCurrency(i.totalAmount || 0, i.currency, i.fxRateToDzd),
+    revPeriod,
+    language,
+    anchorDate
+  );
   const trendSeries =
     trendPeriod === revPeriod
       ? revSeries
-      : buildDailySparkSeries(paidInvoices, (i) => i.paidAt || i.issueDate, (i) => i.totalAmount || 0, trendPeriod, language, anchorDate);
+      : buildDailySparkSeries(
+          paidInvoices,
+          (i) => i.paidAt || i.issueDate,
+          (i) => toTargetCurrency(i.totalAmount || 0, i.currency, i.fxRateToDzd),
+          trendPeriod,
+          language,
+          anchorDate
+        );
 
   const windowLogs = filterByPeriod(timeLogs, (l) => l.date, period, anchorDate);
   const windowInvoices = filterByPeriod(invoices, (i) => i.issueDate, period, anchorDate);
@@ -1399,8 +1439,12 @@ export function selectFreelanceDashboard(input: FreelanceDashboardInput) {
   const billableHours = Math.round((billableLogSec / 3600) * 10) / 10;
   const utilizationPct = totalLoggedHours > 0 ? Math.round((billableHours / totalLoggedHours) * 100) : 0;
 
-  const unpaidAmount = windowUnpaidInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0);
-  const expenseTotal = windowExpenses.reduce((s, e) => s + (e.amount || 0), 0);
+  const unpaidAmount = Math.round(
+    windowUnpaidInvoices.reduce((s, i) => s + toTargetCurrency(i.totalAmount || 0, i.currency, i.fxRateToDzd), 0)
+  );
+  const expenseTotal = Math.round(
+    windowExpenses.reduce((s, e) => s + toTargetCurrency(e.amount || 0, e.currency), 0)
+  );
 
   const gauges: GaugeMetric[] = [
     {
@@ -1450,7 +1494,8 @@ export function selectFreelanceDashboard(input: FreelanceDashboardInput) {
     donutPeriod === period ? windowInvoices : filterByPeriod(invoices, (i) => i.issueDate, donutPeriod, anchorDate);
   const clientTotals = new Map<string, number>();
   for (const inv of donutInvoices) {
-    clientTotals.set(inv.clientName, (clientTotals.get(inv.clientName) || 0) + (inv.totalAmount || 0));
+    const conv = toTargetCurrency(inv.totalAmount || 0, inv.currency, inv.fxRateToDzd);
+    clientTotals.set(inv.clientName, (clientTotals.get(inv.clientName) || 0) + conv);
   }
   const donutSegments: DonutSegment[] = Array.from(clientTotals.entries()).map(([label, value], i) => ({
     id: `fl-cl-${i}`,

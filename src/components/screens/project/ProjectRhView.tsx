@@ -1654,7 +1654,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               <InspectorSection index={3} title="Notes Évaluation RH">
                 <InspectorNotesField
                   value={talent.hrNotes ?? ''}
-                  readOnly={isReadOnlyAuditor}
                   onSave={
                     isReadOnlyAuditor
                       ? undefined

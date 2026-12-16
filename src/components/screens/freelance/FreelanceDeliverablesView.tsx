@@ -31,6 +31,7 @@ import {
   selectCurrentFreelanceTranslationEntriesFromState,
   selectCurrentFreelancePhotoShootsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -39,7 +40,8 @@ import {
   detectPhotoShootOverlap,
   canTransitionGalleryStage,
 } from '../../../utils/freelanceDepth';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   FreelanceProject,
   FreelanceDeliverable,
@@ -139,6 +141,7 @@ export interface FreelanceDeliverablesViewProps {
 export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps> = ({ initialTab }) => {
   const { t, language } = useTranslation();
   const businessCurrency = useBusinessCurrency() as CurrencyCode;
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -149,6 +152,9 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
     photoShoots,
     branches,
     currentBranch,
+    currentUser,
+    activeFreelanceRole,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       freelanceProjects: selectCurrentFreelanceProjectsFromState(s),
@@ -157,6 +163,9 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       photoShoots: selectCurrentFreelancePhotoShootsFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      currentUser: s.currentUser,
+      activeFreelanceRole: s.activeFreelanceRole,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
@@ -179,12 +188,46 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
     setScreen,
   } = useAtriumActions();
 
+  const effectiveRole = activeFreelanceRole || currentUser?.role;
+  const isSubcontractor = effectiveRole === 'subcontractor';
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('freelance_solo', effectiveRole, currentBusinessConfig),
+    [effectiveRole, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      (currentBusinessConfig?.enabledModules && currentBusinessConfig.enabledModules.length > 0)
+  );
+  const isTranslatorEnabled =
+    (capabilities.isModuleEnabled('sworn_translation_register') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('sworn_translation_register');
+  const isPhotoEnabled =
+    (capabilities.isModuleEnabled('photo_shoot_booking') || !hasExplicitModuleOrPreset) &&
+    !currentBusinessConfig?.disabledModules?.includes('photo_shoot_booking');
+
   const [workspaceTab, setWorkspaceTab] = useState<'deliverables' | 'translator' | 'photo' | 'timetracker'>(
-    () => initialTab || 'deliverables'
+    () => {
+      if (initialTab === 'translator' && !isTranslatorEnabled) return 'deliverables';
+      if (initialTab === 'photo' && !isPhotoEnabled) return 'deliverables';
+      return initialTab || 'deliverables';
+    }
   );
   useEffect(() => {
-    if (initialTab) setWorkspaceTab(initialTab);
-  }, [initialTab]);
+    if (initialTab === 'translator' && !isTranslatorEnabled) {
+      setWorkspaceTab('deliverables');
+    } else if (initialTab === 'photo' && !isPhotoEnabled) {
+      setWorkspaceTab('deliverables');
+    } else if (initialTab) {
+      setWorkspaceTab(initialTab);
+    }
+  }, [initialTab, isTranslatorEnabled, isPhotoEnabled]);
+  useEffect(() => {
+    if (workspaceTab === 'translator' && !isTranslatorEnabled) {
+      setWorkspaceTab('deliverables');
+    } else if (workspaceTab === 'photo' && !isPhotoEnabled) {
+      setWorkspaceTab('deliverables');
+    }
+  }, [workspaceTab, isTranslatorEnabled, isPhotoEnabled]);
   const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
   const displayWorkspaceTab = workspaceTransition.settledTab;
   const [isNewTranslationOpen, setIsNewTranslationOpen] = useState(false);
@@ -260,7 +303,14 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   } | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<FreelanceProject | null>(null);
 
-  const [targetProjectId, setTargetProjectId] = useState(freelanceProjects[0]?.id || '');
+  const scopedProjects = useMemo(() => {
+    if (isSubcontractor && currentUser?.id) {
+      return freelanceProjects.filter((p) => !p.staffId || p.staffId === currentUser.id);
+    }
+    return freelanceProjects;
+  }, [freelanceProjects, isSubcontractor, currentUser?.id]);
+
+  const [targetProjectId, setTargetProjectId] = useState(scopedProjects[0]?.id || '');
   const [deliverableTitle, setDeliverableTitle] = useState('');
   const [deliverableDescription, setDeliverableDescription] = useState('');
   const [estimatedHours, setEstimatedHours] = useState(10);
@@ -283,15 +333,15 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
-    freelanceProjects.forEach((p) => {
+    scopedProjects.forEach((p) => {
       const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
       map.set(bName, (map.get(bName) || 0) + p.deliverables.length);
     });
     return map;
-  }, [freelanceProjects, branchesById, currentBranch, language]);
+  }, [scopedProjects, branchesById, currentBranch, language]);
 
   const activeProjects = useMemo(() => {
-    return freelanceProjects.filter((p) => {
+    return scopedProjects.filter((p) => {
       if (selectedProjectId !== 'all' && p.id !== selectedProjectId) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
@@ -299,7 +349,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       }
       return true;
     });
-  }, [freelanceProjects, selectedProjectId, branchFilter, branchesById, currentBranch, language]);
+  }, [scopedProjects, selectedProjectId, branchFilter, branchesById, currentBranch, language]);
 
   const flatDeliverablesList = useMemo<FlatDeliverableItem[]>(() => {
     const list: FlatDeliverableItem[] = [];
@@ -398,7 +448,8 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleCreateDeliverable = (e: React.FormEvent) => {
     e.preventDefault();
-    const projectTarget = targetProjectId || freelanceProjects[0]?.id;
+    if (isReadOnlyAuditor) return;
+    const projectTarget = targetProjectId || scopedProjects[0]?.id;
     if (!deliverableTitle.trim() || !projectTarget) {
       notifyModalValidationError();
       return;
@@ -417,6 +468,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleEditDeliverableSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!deliverableToEdit || !editDeliverableForm.title.trim()) {
       notifyModalValidationError();
       return;
@@ -432,6 +484,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor || isSubcontractor) return;
     if (!newProjectData.title.trim() || !newProjectData.clientId) {
       notifyModalValidationError();
       return;
@@ -457,6 +510,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleStartTimerForDeliverable = useCallback(
     (project: FreelanceProject, deliv: FreelanceDeliverable) => {
+      if (isReadOnlyAuditor) return;
       startTimer(
         project.clientId,
         project.clientName,
@@ -475,7 +529,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         category: 'freelance_solo',
       });
     },
-    [startTimer, t, language]
+    [isReadOnlyAuditor, startTimer, t, language]
   );
 
   const getDeliverableRowMeta = useCallback(
@@ -534,26 +588,34 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           setInspectorTab('details');
         },
       },
-      {
-        id: 'timer',
-        label: t('free_timer_start', language),
-        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () =>
-          setDeliverableToDelete({
-            projectId: item.projectId,
-            deliverableId: item.id,
-            title: item.title,
-          }),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'timer',
+              label: t('free_timer_start', language),
+              icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
+            },
+            ...(!isSubcontractor
+              ? [
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+                    icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+                    isDanger: true,
+                    onClick: () =>
+                      setDeliverableToDelete({
+                        projectId: item.projectId,
+                        deliverableId: item.id,
+                        title: item.title,
+                      }),
+                  },
+                ]
+              : []),
+          ]
+        : []),
     ],
-    [isAr, isFr, language, t, handleStartTimerForDeliverable]
+    [isReadOnlyAuditor, isSubcontractor, isAr, isFr, language, t, handleStartTimerForDeliverable]
   );
 
   const getDeliverableDetailActions = useCallback(
@@ -567,39 +629,51 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           setInspectorTab('details');
         },
       },
-      {
-        id: 'timer',
-        label: t('free_timer_start', language),
-        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
-      },
-      {
-        id: 'edit',
-        label: t('free_deliv_edit', language),
-        icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
-          setEditDeliverableForm({
-            title: item.title,
-            description: item.description || '',
-            estimatedHours: item.estimatedHours,
-            dueDate: item.dueDate,
-          });
-        },
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () =>
-          setDeliverableToDelete({
-            projectId: item.projectId,
-            deliverableId: item.id,
-            title: item.title,
-          }),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'timer',
+              label: t('free_timer_start', language),
+              icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
+            },
+            {
+              id: 'edit',
+              label: t('free_deliv_edit', language),
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
+                setEditDeliverableForm({
+                  title: item.title,
+                  description: item.description || '',
+                  estimatedHours: item.estimatedHours,
+                  dueDate: item.dueDate,
+                });
+              },
+            },
+            ...(!isSubcontractor
+              ? [
+                  {
+                    id: 'del',
+                    label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+                    icon: (
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]">
+                        <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />
+                      </span>
+                    ),
+                    onClick: () =>
+                      setDeliverableToDelete({
+                        projectId: item.projectId,
+                        deliverableId: item.id,
+                        title: item.title,
+                      }),
+                  },
+                ]
+              : []),
+          ]
+        : []),
     ],
-    [isAr, isFr, language, t, handleStartTimerForDeliverable]
+    [isReadOnlyAuditor, isSubcontractor, isAr, isFr, language, t, handleStartTimerForDeliverable]
   );
 
   const deliverableColumns: ColumnDefinition<FlatDeliverableItem>[] = useMemo(
@@ -760,7 +834,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   }, [sortedDeliverables, branchesById, currentBranch, language, isAr, isFr]);
 
   const handleBatchSetStage = (newStage: DeliverableStage) => {
-    if (selectedDeliverableIds.size === 0) return;
+    if (isReadOnlyAuditor || selectedDeliverableIds.size === 0) return;
     const targets = flatDeliverablesList.filter((item) => selectedDeliverableIds.has(item.id));
     if (targets.length === 0) return;
     runUndoBatch(
@@ -784,7 +858,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   };
 
   const handleBatchDeleteDeliverables = () => {
-    if (selectedDeliverableIds.size === 0) return;
+    if (isReadOnlyAuditor || isSubcontractor || selectedDeliverableIds.size === 0) return;
     const targets = flatDeliverablesList.filter((item) => selectedDeliverableIds.has(item.id));
     if (targets.length === 0) return;
     runUndoBatch(
@@ -842,7 +916,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       {
         value: 'All',
         label: isAr ? 'كل الفروع' : isFr ? 'Toutes les branches' : 'All Branches',
-        count: freelanceProjects.reduce((acc, p) => acc + p.deliverables.length, 0),
+        count: scopedProjects.reduce((acc, p) => acc + p.deliverables.length, 0),
       },
       ...Array.from(branchCounts.entries()).map(([name, count]) => ({
         value: name,
@@ -855,9 +929,9 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       {
         value: 'all',
         label: t('free_deliv_all_projects', language),
-        count: freelanceProjects.reduce((acc, p) => acc + p.deliverables.length, 0),
+        count: scopedProjects.reduce((acc, p) => acc + p.deliverables.length, 0),
       },
-      ...freelanceProjects.map((p) => ({
+      ...scopedProjects.map((p) => ({
         value: p.id,
         label: compactFilterLabel(p.title, p.clientName).label,
         sublabel: p.clientName,
@@ -900,7 +974,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   }, [
     isAr,
     isFr,
-    freelanceProjects,
+    scopedProjects,
     branchCounts,
     branchFilter,
     selectedProjectId,
@@ -920,7 +994,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       });
     }
     if (selectedProjectId !== 'all') {
-      const p = freelanceProjects.find((pr) => pr.id === selectedProjectId);
+      const p = scopedProjects.find((pr) => pr.id === selectedProjectId);
       chips.push({
         key: 'project',
         label: p ? p.title : selectedProjectId,
@@ -935,7 +1009,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       });
     }
     return chips;
-  }, [branchFilter, selectedProjectId, stageFilter, freelanceProjects, isAr, isFr, t, language]);
+  }, [branchFilter, selectedProjectId, stageFilter, scopedProjects, isAr, isFr, t, language]);
 
   const activeFiltersCount =
     (branchFilter !== 'All' ? 1 : 0) +
@@ -944,7 +1018,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
-    hasCachedData: freelanceProjects.length > 0,
+    hasCachedData: scopedProjects.length > 0,
   });
 
   const retainedDeliverableToEdit = useRetainedModalValue(deliverableToEdit);
@@ -977,6 +1051,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleSaveTranslationSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const resolvedClient = trClientId || freelanceClients[0]?.id;
     if (!resolvedClient || !trDocTitle.trim()) return;
     upsertTranslationEntry({
@@ -999,6 +1074,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
 
   const handleSavePhotoShootSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (phOverlapCheck.hasConflict) return;
     const resolvedClient = phClientId || freelanceClients[0]?.id;
     if (!resolvedClient || !phTitle.trim()) return;
@@ -1027,7 +1103,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   if (
     workspaceTab === 'deliverables' &&
     showSkeleton &&
-    (freelanceProjects.length === 0 || networkMode === 'force_skeleton')
+    (scopedProjects.length === 0 || networkMode === 'force_skeleton')
   ) {
     return (
       <SkeletonKanbanPipeline
@@ -1078,20 +1154,22 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
               >
                 {isAr ? 'الميقاتي' : isFr ? 'Minuteur' : 'Timer'}
               </AtriumButton>
-              <AtriumButton
-                type="button"
-                variant="secondary"
-                size="md"
-                icon={<Layers size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => setIsAddProjectModalOpen(true)}
-              >
-                {t('free_deliv_field_project', language)}
-              </AtriumButton>
+              {!isReadOnlyAuditor && !isSubcontractor && (
+                <AtriumButton
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  icon={<Layers size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setIsAddProjectModalOpen(true)}
+                >
+                  {t('free_deliv_field_project', language)}
+                </AtriumButton>
+              )}
             </div>
           ) : undefined
         }
         primaryAction={
-          workspaceTab === 'timetracker'
+          isReadOnlyAuditor || workspaceTab === 'timetracker'
             ? undefined
             : {
                 label:
@@ -1132,8 +1210,8 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         options={[
           { value: 'deliverables', label: t('free_depth_tab_deliverables', language) },
           { value: 'timetracker', label: isAr ? 'الميقاتي والساعات' : isFr ? 'Suivi Temps' : 'Time Tracker' },
-          { value: 'translator', label: t('free_depth_tab_translator', language) },
-          { value: 'photo', label: t('free_depth_tab_photo', language) },
+          ...(isTranslatorEnabled ? [{ value: 'translator' as const, label: t('free_depth_tab_translator', language) }] : []),
+          ...(isPhotoEnabled ? [{ value: 'photo' as const, label: t('free_depth_tab_photo', language) }] : []),
         ]}
       />
 
@@ -1148,7 +1226,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       >
       {displayWorkspaceTab === 'timetracker' ? (
         <FreelanceTimeTrackerView embedded />
-      ) : displayWorkspaceTab === 'translator' ? (
+      ) : isTranslatorEnabled && displayWorkspaceTab === 'translator' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1158,18 +1236,20 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                   {t('free_depth_tab_translator', language)} ({translationEntries.length})
                 </h3>
               </div>
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  if (!trClientId && freelanceClients[0]?.id) setTrClientId(freelanceClients[0].id);
-                  setIsNewTranslationOpen(true);
-                }}
-              >
-                {t('free_depth_tr_new', language)}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    if (!trClientId && freelanceClients[0]?.id) setTrClientId(freelanceClients[0].id);
+                    setIsNewTranslationOpen(true);
+                  }}
+                >
+                  {t('free_depth_tr_new', language)}
+                </AtriumButton>
+              )}
             </div>
 
             {translationEntries.length === 0 ? (
@@ -1185,15 +1265,17 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                     ? 'Aucune entrée au registre assermenté pour le moment.'
                     : 'No sworn translation register entries logged yet.'}
                 </p>
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<Languages size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setIsNewTranslationOpen(true)}
-                >
-                  {t('free_depth_tr_new', language)}
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<Languages size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => setIsNewTranslationOpen(true)}
+                  >
+                    {t('free_depth_tr_new', language)}
+                  </AtriumButton>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1234,27 +1316,31 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                           </strong>
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {!entry.invoiceId && (
-                          <AtriumButton
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
-                            onClick={() => billTranslationEntry(entry.id)}
-                          >
-                            {t('free_depth_tr_bill', language)}
-                          </AtriumButton>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => deleteTranslationEntry(entry.id)}
-                          className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
-                          aria-label={`${t('common_delete', language)} ${entry.registerNumber}`}
-                        >
-                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </div>
+                      {!isReadOnlyAuditor && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!entry.invoiceId && !isSubcontractor && (
+                            <AtriumButton
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
+                              onClick={() => billTranslationEntry(entry.id)}
+                            >
+                              {t('free_depth_tr_bill', language)}
+                            </AtriumButton>
+                          )}
+                          {!isSubcontractor && (
+                            <button
+                              type="button"
+                              onClick={() => deleteTranslationEntry(entry.id)}
+                              className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
+                              aria-label={`${t('common_delete', language)} ${entry.registerNumber}`}
+                            >
+                              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)] t-small text-[var(--muted)]">
                       <span>{entry.certificationKind}</span>
@@ -1268,7 +1354,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
             )}
           </div>
         </ScreenPod>
-      ) : workspaceTab === 'photo' ? (
+      ) : isPhotoEnabled && displayWorkspaceTab === 'photo' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1278,18 +1364,20 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                   {t('free_depth_tab_photo', language)} ({photoShoots.length})
                 </h3>
               </div>
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  if (!phClientId && freelanceClients[0]?.id) setPhClientId(freelanceClients[0].id);
-                  setIsNewShootOpen(true);
-                }}
-              >
-                {t('free_depth_ph_new', language)}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    if (!phClientId && freelanceClients[0]?.id) setPhClientId(freelanceClients[0].id);
+                    setIsNewShootOpen(true);
+                  }}
+                >
+                  {t('free_depth_ph_new', language)}
+                </AtriumButton>
+              )}
             </div>
 
             {photoShoots.length === 0 ? (
@@ -1305,15 +1393,17 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                     ? 'Aucune séance photo planifiée pour le moment.'
                     : 'No photo shoots scheduled yet.'}
                 </p>
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<Camera size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setIsNewShootOpen(true)}
-                >
-                  {t('free_depth_ph_new', language)}
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<Camera size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => setIsNewShootOpen(true)}
+                  >
+                    {t('free_depth_ph_new', language)}
+                  </AtriumButton>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1357,27 +1447,31 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                             </strong>
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {!shoot.invoiceId && (
-                            <AtriumButton
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
-                              onClick={() => billPhotoShoot(shoot.id)}
-                            >
-                              {t('free_depth_ph_bill', language)}
-                            </AtriumButton>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => deletePhotoShoot(shoot.id)}
-                            className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
-                            aria-label={`${t('common_delete', language)} ${shoot.shootTitle}`}
-                          >
-                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                          </button>
-                        </div>
+                        {!isReadOnlyAuditor && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!shoot.invoiceId && !isSubcontractor && (
+                              <AtriumButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                icon={<Receipt size={16} strokeWidth={2} aria-hidden="true" />}
+                                onClick={() => billPhotoShoot(shoot.id)}
+                              >
+                                {t('free_depth_ph_bill', language)}
+                              </AtriumButton>
+                            )}
+                            {!isSubcontractor && (
+                              <button
+                                type="button"
+                                onClick={() => deletePhotoShoot(shoot.id)}
+                                className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
+                                aria-label={`${t('common_delete', language)} ${shoot.shootTitle}`}
+                              >
+                                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)]">
                         <div className="flex items-center gap-2">
@@ -1390,7 +1484,9 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                           <select
                             id={`gallery-stage-${shoot.id}`}
                             value={shoot.galleryStatus}
+                            disabled={isReadOnlyAuditor}
                             onChange={(e) =>
+                              !isReadOnlyAuditor &&
                               upsertPhotoShoot({
                                 id: shoot.id,
                                 clientId: shoot.clientId,
@@ -1407,7 +1503,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                                 watermarkEnabled: e.target.value !== 'final_delivered',
                               })
                             }
-                            className="px-2.5 py-1 rounded-lg bg-[var(--chip)] text-[var(--ink)] t-small font-medium"
+                            className="px-2.5 py-1 rounded-lg bg-[var(--chip)] text-[var(--ink)] t-small font-medium disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             {stageOptions.map((st) => (
                               <option
@@ -1528,14 +1624,14 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={collectionViewTransition.notifySettled}
           extraTrailingControls={
-            selectedProjectId !== 'all' ? (
+            !isReadOnlyAuditor && !isSubcontractor && selectedProjectId !== 'all' ? (
               <button
                 type="button"
                 data-no-liquid="true"
                 data-sq="ctl"
                 data-sq-border="none"
                 onClick={() => {
-                  const targetProj = freelanceProjects.find((p) => p.id === selectedProjectId);
+                  const targetProj = scopedProjects.find((p) => p.id === selectedProjectId);
                   if (targetProj) setProjectToDelete(targetProj);
                 }}
                 className="h-10 px-3 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 t-small font-semibold flex items-center gap-1 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer shrink-0"
@@ -1555,7 +1651,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           }}
         />
 
-        {selectedDeliverableIds.size > 0 && (
+        {!isReadOnlyAuditor && selectedDeliverableIds.size > 0 && (
           <div
             data-sq="card"
             data-sq-border="none"
@@ -1613,17 +1709,19 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('free_deliv_stage_delivered', language)}</span>
               </button>
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="ctl-sm"
-                data-sq-border="none"
-                onClick={handleBatchDeleteDeliverables}
-                className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
-              >
-                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Delete'}</span>
-              </button>
+              {!isSubcontractor && (
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  data-sq="ctl-sm"
+                  data-sq-border="none"
+                  onClick={handleBatchDeleteDeliverables}
+                  className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+                >
+                  <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Delete'}</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1646,18 +1744,22 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
             />
           }
         >
-        {freelanceProjects.length === 0 ? (
+        {scopedProjects.length === 0 ? (
           <KineticEmptyStateMotion motionKey="free-deliv-empty">
             <EmptyState
               variant="island"
               icon={<Kanban size={20} strokeWidth={1.8} aria-hidden="true" />}
               title={t('free_deliv_empty_column', language)}
               description={t('free_deliv_modal_add_desc', language)}
-              primaryAction={{
-                label: t('free_deliv_field_project', language),
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setIsAddProjectModalOpen(true),
-              }}
+              primaryAction={
+                isReadOnlyAuditor || isSubcontractor
+                  ? undefined
+                  : {
+                      label: t('free_deliv_field_project', language),
+                      icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => setIsAddProjectModalOpen(true),
+                    }
+              }
               width={500}
             />
           </KineticEmptyStateMotion>
@@ -1694,15 +1796,19 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
             getRowMeta={getDeliverableRowMeta}
             getFanActions={getDeliverableFanActions}
             getDetailActions={getDeliverableDetailActions}
-            onEdit={(item) => {
-              setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
-              setEditDeliverableForm({
-                title: item.title,
-                description: item.description || '',
-                estimatedHours: item.estimatedHours,
-                dueDate: item.dueDate,
-              });
-            }}
+            onEdit={
+              isReadOnlyAuditor
+                ? undefined
+                : (item) => {
+                    setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
+                    setEditDeliverableForm({
+                      title: item.title,
+                      description: item.description || '',
+                      estimatedHours: item.estimatedHours,
+                      dueDate: item.dueDate,
+                    });
+                  }
+            }
             onPinToggle={(idOrItem) => {
               const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
               const target = flatDeliverablesList.find((x) => x.id === id);
@@ -1722,29 +1828,36 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 return next;
               });
             }}
-            onDelete={(item) =>
-              setDeliverableToDelete({
-                projectId: item.projectId,
-                deliverableId: item.id,
-                title: item.title,
-              })
+            onDelete={
+              isReadOnlyAuditor || isSubcontractor
+                ? undefined
+                : (item) =>
+                    setDeliverableToDelete({
+                      projectId: item.projectId,
+                      deliverableId: item.id,
+                      title: item.title,
+                    })
             }
-            customActions={(item) => [
-              {
-                id: 'timer',
-                tooltip: t('free_timer_start', language),
-                icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                iconColor: 'var(--pri)',
-                onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
-              },
-            ]}
+            customActions={
+              isReadOnlyAuditor
+                ? undefined
+                : (item) => [
+                    {
+                      id: 'timer',
+                      tooltip: t('free_timer_start', language),
+                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                      iconColor: 'var(--pri)',
+                      onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
+                    },
+                  ]
+            }
             pinnedIds={pinnedDeliverableIds}
-            selectedIds={selectedDeliverableIds}
-            onSelectionChange={setSelectedDeliverableIds}
+            selectedIds={isReadOnlyAuditor ? undefined : selectedDeliverableIds}
+            onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedDeliverableIds}
             emptyTitle={t('free_deliv_empty_column', language)}
             emptyDescription={t('free_deliv_modal_add_desc', language)}
-            primaryActionLabel={t('free_deliv_btn_new', language)}
-            onAddFirstItem={() => setIsAddDeliverableModalOpen(true)}
+            primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_deliv_btn_new', language)}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsAddDeliverableModalOpen(true)}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 items-start">
@@ -1841,76 +1954,80 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between gap-1 pt-2 border-t border-[var(--atr-divider)]">
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                data-no-liquid="true"
-                                data-sq="ctl-sm"
-                                data-sq-border="none"
-                                onClick={() =>
-                                  handleStartTimerForDeliverable(item.project, item.deliverable)
-                                }
-                                className="h-7 px-2 bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                                title={t('free_btn_log_time', language)}
-                              >
-                                <Play size={16} strokeWidth={2} aria-hidden="true" />
-                                <span>{t('free_btn_log_time', language)}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDeliverableToEdit({
-                                    project: item.project,
-                                    deliverable: item.deliverable,
-                                  });
-                                  setEditDeliverableForm({
-                                    title: item.title,
-                                    description: item.description || '',
-                                    estimatedHours: item.estimatedHours,
-                                    dueDate: item.dueDate,
-                                  });
-                                }}
-                                className="h-7 w-7 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] flex items-center justify-center transition-colors cursor-pointer"
-                                aria-label={t('free_deliv_edit', language)}
-                              >
-                                <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDeliverableToDelete({
-                                    projectId: item.projectId,
-                                    deliverableId: item.id,
-                                    title: item.title,
-                                  })
-                                }
-                                className="h-7 w-7 rounded-full text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-colors cursor-pointer"
-                                aria-label={t('free_deliv_delete', language)}
-                              >
-                                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                              </button>
-                            </div>
+                          {!isReadOnlyAuditor && (
+                            <div className="flex items-center justify-between gap-1 pt-2 border-t border-[var(--atr-divider)]">
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  data-no-liquid="true"
+                                  data-sq="ctl-sm"
+                                  data-sq-border="none"
+                                  onClick={() =>
+                                    handleStartTimerForDeliverable(item.project, item.deliverable)
+                                  }
+                                  className="h-7 px-2 bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                  title={t('free_btn_log_time', language)}
+                                >
+                                  <Play size={16} strokeWidth={2} aria-hidden="true" />
+                                  <span>{t('free_btn_log_time', language)}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeliverableToEdit({
+                                      project: item.project,
+                                      deliverable: item.deliverable,
+                                    });
+                                    setEditDeliverableForm({
+                                      title: item.title,
+                                      description: item.description || '',
+                                      estimatedHours: item.estimatedHours,
+                                      dueDate: item.dueDate,
+                                    });
+                                  }}
+                                  className="h-7 w-7 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] flex items-center justify-center transition-colors cursor-pointer"
+                                  aria-label={t('free_deliv_edit', language)}
+                                >
+                                  <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                                {!isSubcontractor && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDeliverableToDelete({
+                                        projectId: item.projectId,
+                                        deliverableId: item.id,
+                                        title: item.title,
+                                      })
+                                    }
+                                    className="h-7 w-7 rounded-full text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-colors cursor-pointer"
+                                    aria-label={t('free_deliv_delete', language)}
+                                  >
+                                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
 
-                            <FilterSelect
-                              value={item.stage}
-                              onChange={(val) =>
-                                updateDeliverableStage(
-                                  item.projectId,
-                                  item.id,
-                                  val as DeliverableStage
-                                )
-                              }
-                              options={STAGES.map((s) => {
-                                const fullLabel = t(STAGE_KEYS[s.id], language);
-                                return {
-                                  value: s.id,
-                                  label: compactFilterLabel(fullLabel).label,
-                                  tooltip: fullLabel,
-                                };
-                              })}
-                            />
-                          </div>
+                              <FilterSelect
+                                value={item.stage}
+                                onChange={(val) =>
+                                  updateDeliverableStage(
+                                    item.projectId,
+                                    item.id,
+                                    val as DeliverableStage
+                                  )
+                                }
+                                options={STAGES.map((s) => {
+                                  const fullLabel = t(STAGE_KEYS[s.id], language);
+                                  return {
+                                    value: s.id,
+                                    label: compactFilterLabel(fullLabel).label,
+                                    tooltip: fullLabel,
+                                  };
+                                })}
+                              />
+                            </div>
+                          )}
                           </div>
                         </div>
                       );
@@ -1991,12 +2108,15 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           setInspectorTab('details');
         }}
         onClose={() => setSelectedDeliverableItem(null)}
-        onDelete={(item) =>
-          setDeliverableToDelete({
-            projectId: item.projectId,
-            deliverableId: item.id,
-            title: item.title,
-          })
+        onDelete={
+          isReadOnlyAuditor || isSubcontractor
+            ? undefined
+            : (item) =>
+                setDeliverableToDelete({
+                  projectId: item.projectId,
+                  deliverableId: item.id,
+                  title: item.title,
+                })
         }
         holdToDelete={false}
         renderBody={(item, tab) => {
@@ -2051,8 +2171,11 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                         data-no-liquid="true"
                         data-sq="ctl"
                         data-sq-border={active ? 'solid' : 'none'}
-                        onClick={() => updateDeliverableStage(item.projectId, item.id, st.id)}
-                        className={`px-3 py-2 t-small font-semibold cursor-pointer transition-colors ${
+                        disabled={isReadOnlyAuditor}
+                        onClick={() => !isReadOnlyAuditor && updateDeliverableStage(item.projectId, item.id, st.id)}
+                        className={`px-3 py-2 t-small font-semibold transition-colors ${
+                          isReadOnlyAuditor ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
+                        } ${
                           active
                             ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:rgba(201,70,31,0.5)]'
                             : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
@@ -2068,33 +2191,35 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           }
           return (
             <>
-              <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isFr ? 'Actions Rapides' : 'Quick Actions'}>
-                <InspectorQuickActions
-                  actions={[
-                    {
-                      id: 'timer',
-                      label: t('free_timer_start', language),
-                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
-                    },
-                    {
-                      id: 'edit',
-                      label: t('free_deliv_edit', language),
-                      icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
-                        setEditDeliverableForm({
-                          title: item.title,
-                          description: item.description || '',
-                          estimatedHours: item.estimatedHours,
-                          dueDate: item.dueDate,
-                        });
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isFr ? 'Actions Rapides' : 'Quick Actions'}>
+                  <InspectorQuickActions
+                    actions={[
+                      {
+                        id: 'timer',
+                        label: t('free_timer_start', language),
+                        icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                        primary: true,
+                        onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
                       },
-                    },
-                  ]}
-                />
-              </InspectorSection>
+                      {
+                        id: 'edit',
+                        label: t('free_deliv_edit', language),
+                        icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          setDeliverableToEdit({ project: item.project, deliverable: item.deliverable });
+                          setEditDeliverableForm({
+                            title: item.title,
+                            description: item.description || '',
+                            estimatedHours: item.estimatedHours,
+                            dueDate: item.dueDate,
+                          });
+                        },
+                      },
+                    ]}
+                  />
+                </InspectorSection>
+              )}
               <InspectorSection index={1} title={isAr ? 'معلومات التسليمة' : isFr ? 'Détails Livrable' : 'Deliverable Details'}>
                 <InspectorCard>
                   <InspectorKeyValue label={t('free_deliv_field_project', language)} value={item.projectTitle} />
@@ -2103,12 +2228,22 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
                 </InspectorCard>
               </InspectorSection>
               <InspectorSection index={2} title={t('free_deliv_field_tags', language)}>
-                <InspectorNotesField
-                  value={item.description || ''}
-                  onSave={(next) =>
-                    updateDeliverable(item.projectId, item.id, { description: next })
-                  }
-                />
+                {isReadOnlyAuditor ? (
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={t('free_deliv_field_tags', language)}
+                      value={item.description || '—'}
+                      isLast
+                    />
+                  </InspectorCard>
+                ) : (
+                  <InspectorNotesField
+                    value={item.description || ''}
+                    onSave={(next) =>
+                      updateDeliverable(item.projectId, item.id, { description: next })
+                    }
+                  />
+                )}
               </InspectorSection>
             </>
           );
@@ -2147,9 +2282,9 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
             <LabelSelect
               field="TargetProject"
               label={`${t('free_deliv_field_project', language)} *`}
-              value={targetProjectId || freelanceProjects[0]?.id || ''}
+              value={targetProjectId || scopedProjects[0]?.id || ''}
               onChange={setTargetProjectId}
-              options={freelanceProjects.map((p) => ({
+              options={scopedProjects.map((p) => ({
                 value: p.id,
                 label: `${p.title} (${p.clientName})`,
               }))}

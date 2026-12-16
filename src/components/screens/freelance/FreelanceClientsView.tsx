@@ -30,8 +30,9 @@ import {
   selectCurrentCrmCredentialsFromState,
   showToast,
 } from '../../../services/store';
-import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { convertFreelanceAmountToTarget, getConfiguredFreelanceFxRates } from '../../../utils/freelanceDepth';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount, formatDuration } from '../../../utils/rules';
 import { FreelanceClient, FreelanceClientStatus, CurrencyCode } from '../../../types/index';
@@ -114,8 +115,13 @@ export const FreelanceClientsView: React.FC = () => {
   );
   const businessCurrency = useBusinessCurrency();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
-  const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 3500;
+  const canAccessInvoices = useCanAccessScreen('shop');
+  const configuredHourlyRate = currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 45;
   const configuredCurrency = (currentBusinessConfig.currency || businessCurrency) as CurrencyCode;
+  const tenantFxRates = useMemo(
+    () => getConfiguredFreelanceFxRates(currentBusinessConfig.categorySettings),
+    [currentBusinessConfig.categorySettings]
+  );
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
   const {
@@ -250,9 +256,22 @@ export const FreelanceClientsView: React.FC = () => {
   const totalClientsCount = freelanceClients.length;
   const activeRetainersCount = freelanceClients.filter((c) => c.status === 'ActiveRetainer').length;
   const projectBasedCount = freelanceClients.filter((c) => c.status === 'ProjectBased').length;
-  const totalBilledEquiv = freelanceInvoices
-    .filter((inv) => inv.status === 'Paid')
-    .reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const totalBilledEquiv = Math.round(
+    freelanceInvoices
+      .filter((inv) => inv.status === 'Paid')
+      .reduce(
+        (sum, inv) =>
+          sum +
+          convertFreelanceAmountToTarget(
+            inv.totalAmount,
+            inv.currency,
+            businessCurrency,
+            tenantFxRates,
+            inv.fxRateToDzd
+          ),
+        0
+      )
+  );
 
   const getClientUnbilledTime = useCallback(
     (clientId: string) => {
@@ -312,6 +331,7 @@ export const FreelanceClientsView: React.FC = () => {
 
   const handleSubmitClient = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const trimmedEmail = formData.email.trim();
     if (!formData.name.trim()) {
       notifyModalValidationError();
@@ -374,6 +394,7 @@ export const FreelanceClientsView: React.FC = () => {
 
   const handleQuickStartTimer = useCallback(
     (client: FreelanceClient) => {
+      if (isReadOnlyAuditor) return;
       const clientProjects = freelanceProjects.filter((p) => p.clientId === client.id);
       const activeProject = clientProjects[0];
       startTimer(
@@ -394,11 +415,12 @@ export const FreelanceClientsView: React.FC = () => {
         category: 'freelance_solo',
       });
     },
-    [freelanceProjects, startTimer, t, language]
+    [isReadOnlyAuditor, freelanceProjects, startTimer, t, language]
   );
 
   const handleQuickBill = useCallback(
     (client: FreelanceClient) => {
+      if (isReadOnlyAuditor || !canAccessInvoices) return;
       try {
         billUnbilledHours(client.id, 0, `Invoice for unbilled hours - ${client.name}`);
         setScreen('shop');
@@ -411,7 +433,7 @@ export const FreelanceClientsView: React.FC = () => {
         });
       }
     },
-    [billUnbilledHours, setScreen, isAr, isFr]
+    [isReadOnlyAuditor, canAccessInvoices, billUnbilledHours, setScreen, isAr, isFr]
   );
 
   const getClientRowMeta = useCallback(
@@ -478,21 +500,25 @@ export const FreelanceClientsView: React.FC = () => {
           setInspectorTab('profile');
         },
       },
-      {
-        id: 'timer',
-        label: t('free_timer_start', language),
-        icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleQuickStartTimer(client),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => setClientToDelete(client),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'timer',
+              label: t('free_timer_start', language),
+              icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleQuickStartTimer(client),
+            },
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => setClientToDelete(client),
+            },
+          ]
+        : []),
     ],
-    [isAr, isFr, language, t, handleQuickStartTimer]
+    [isReadOnlyAuditor, isAr, isFr, language, t, handleQuickStartTimer]
   );
 
   const getClientDetailActions = useCallback(
@@ -508,37 +534,41 @@ export const FreelanceClientsView: React.FC = () => {
             setInspectorTab('profile');
           },
         },
-        {
-          id: 'timer',
-          label: t('free_timer_start', language),
-          icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
-          onClick: () => handleQuickStartTimer(client),
-        },
-        {
-          id: 'edit',
-          label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
-          icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          onClick: () => handleOpenEditModal(client),
-        },
-        ...(unbilled.count > 0
+        ...(!isReadOnlyAuditor
           ? [
               {
-                id: 'bill',
-                label: `${t('free_clients_quick_bill', language)} (${unbilled.hours}h)`,
-                icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-                onClick: () => handleQuickBill(client),
+                id: 'timer',
+                label: t('free_timer_start', language),
+                icon: <Play size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => handleQuickStartTimer(client),
+              },
+              {
+                id: 'edit',
+                label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
+                icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+                onClick: () => handleOpenEditModal(client),
+              },
+              ...(canAccessInvoices && unbilled.count > 0
+                ? [
+                    {
+                      id: 'bill',
+                      label: `${t('free_clients_quick_bill', language)} (${unbilled.hours}h)`,
+                      icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+                      onClick: () => handleQuickBill(client),
+                    },
+                  ]
+                : []),
+              {
+                id: 'del',
+                label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+                icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+                onClick: () => setClientToDelete(client),
               },
             ]
           : []),
-        {
-          id: 'del',
-          label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-          icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-          onClick: () => setClientToDelete(client),
-        },
       ];
     },
-    [getClientUnbilledTime, isAr, isFr, language, t, handleQuickStartTimer, handleOpenEditModal, handleQuickBill]
+    [isReadOnlyAuditor, canAccessInvoices, getClientUnbilledTime, isAr, isFr, language, t, handleQuickStartTimer, handleOpenEditModal, handleQuickBill]
   );
 
   const clientColumns: ColumnDefinition<FreelanceClient>[] = useMemo(
@@ -1090,7 +1120,7 @@ export const FreelanceClientsView: React.FC = () => {
           getRowMeta={getClientRowMeta}
           getFanActions={getClientFanActions}
           getDetailActions={getClientDetailActions}
-          onEdit={(client) => handleOpenEditModal(client)}
+          onEdit={isReadOnlyAuditor ? undefined : (client) => handleOpenEditModal(client)}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
             const target = freelanceClients.find((c) => c.id === id);
@@ -1118,36 +1148,40 @@ export const FreelanceClientsView: React.FC = () => {
               return next;
             });
           }}
-          onDelete={(client) => setClientToDelete(client)}
-          customActions={(client) => {
-            const unbilled = getClientUnbilledTime(client.id);
-            const actions = [
-              {
-                id: 'timer',
-                tooltip: t('free_timer_start', language),
-                icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                iconColor: 'var(--pri)',
-                onClick: () => handleQuickStartTimer(client),
-              },
-            ];
-            if (unbilled.count > 0) {
-              actions.push({
-                id: 'bill',
-                tooltip: `${t('free_clients_quick_bill', language)} (${unbilled.hours}h)`,
-                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                iconColor: '#10B981',
-                onClick: () => handleQuickBill(client),
-              });
-            }
-            return actions;
-          }}
+          onDelete={isReadOnlyAuditor ? undefined : (client) => setClientToDelete(client)}
+          customActions={
+            isReadOnlyAuditor
+              ? undefined
+              : (client) => {
+                  const unbilled = getClientUnbilledTime(client.id);
+                  const actions = [
+                    {
+                      id: 'timer',
+                      tooltip: t('free_timer_start', language),
+                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                      iconColor: 'var(--pri)',
+                      onClick: () => handleQuickStartTimer(client),
+                    },
+                  ];
+                  if (canAccessInvoices && unbilled.count > 0) {
+                    actions.push({
+                      id: 'bill',
+                      tooltip: `${t('free_clients_quick_bill', language)} (${unbilled.hours}h)`,
+                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                      iconColor: '#10B981',
+                      onClick: () => handleQuickBill(client),
+                    });
+                  }
+                  return actions;
+                }
+          }
           pinnedIds={pinnedClientIds}
-          selectedIds={selectedClientIds}
-          onSelectionChange={setSelectedClientIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedClientIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedClientIds}
           emptyTitle={t('free_clients_no_clients', language)}
           emptyDescription={t('free_clients_no_clients_desc', language)}
-          primaryActionLabel={t('free_clients_add_new', language)}
-          onAddFirstItem={handleOpenAddModal}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_clients_add_new', language)}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenAddModal}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1213,7 +1247,7 @@ export const FreelanceClientsView: React.FC = () => {
           setInspectorTab('profile');
         }}
         onClose={() => setSelectedClient(null)}
-        onDelete={(c) => setClientToDelete(c)}
+        onDelete={isReadOnlyAuditor ? undefined : (c) => setClientToDelete(c)}
         holdToDelete={false}
         renderBody={(client, tab) => {
           const clientProjects = freelanceProjects.filter((p) => p.clientId === client.id);
@@ -1289,10 +1323,20 @@ export const FreelanceClientsView: React.FC = () => {
                   )}
                 </InspectorSection>
                 <InspectorSection index={1} title={t('free_clients_notes', language)}>
-                  <InspectorNotesField
-                    value={client.notes || ''}
-                    onSave={(next) => updateFreelanceClient(client.id, { notes: next })}
-                  />
+                  {isReadOnlyAuditor ? (
+                    <InspectorCard>
+                      <InspectorKeyValue
+                        label={t('free_clients_notes', language)}
+                        value={client.notes || '—'}
+                        isLast
+                      />
+                    </InspectorCard>
+                  ) : (
+                    <InspectorNotesField
+                      value={client.notes || ''}
+                      onSave={(next) => updateFreelanceClient(client.id, { notes: next })}
+                    />
+                  )}
                 </InspectorSection>
               </>
             );
@@ -1307,7 +1351,7 @@ export const FreelanceClientsView: React.FC = () => {
                     tone={unbilled.amount > 0 ? 'accent' : 'ok'}
                     caption={`${unbilled.hours}h ${t('free_kpi_unbilled_hours', language)}`}
                     action={
-                      unbilled.count > 0
+                      !isReadOnlyAuditor && canAccessInvoices && unbilled.count > 0
                         ? {
                             label: `${t('free_clients_gen_invoice', language)} (${unbilled.hours}h)`,
                             onClick: () => handleQuickBill(client),
@@ -1342,7 +1386,7 @@ export const FreelanceClientsView: React.FC = () => {
                     </InspectorCard>
                   )}
                 </InspectorSection>
-                {unbilled.count > 0 && (
+                {!isReadOnlyAuditor && canAccessInvoices && unbilled.count > 0 && (
                   <InspectorSection index={2}>
                     <InspectorWideButton
                       label={`${t('free_clients_gen_invoice', language)} (${unbilled.hours}h)`}
@@ -1361,19 +1405,23 @@ export const FreelanceClientsView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isFr ? 'Actions Rapides' : 'Quick Actions'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'timer',
-                      label: t('free_timer_start', language),
-                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleQuickStartTimer(client),
-                    },
-                    {
-                      id: 'edit',
-                      label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
-                      icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleOpenEditModal(client),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'timer',
+                            label: t('free_timer_start', language),
+                            icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleQuickStartTimer(client),
+                          },
+                          {
+                            id: 'edit',
+                            label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenEditModal(client),
+                          },
+                        ]
+                      : []),
                     ...(capabilities.supportsClientCardStudio
                       ? [
                           {
@@ -1384,7 +1432,7 @@ export const FreelanceClientsView: React.FC = () => {
                           },
                         ]
                       : []),
-                    ...(unbilled.count > 0
+                    ...(!isReadOnlyAuditor && canAccessInvoices && unbilled.count > 0
                       ? [
                           {
                             id: 'bill',

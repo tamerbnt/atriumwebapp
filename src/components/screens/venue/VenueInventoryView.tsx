@@ -53,6 +53,9 @@ import {
   RentalMode,
 } from '../../../types/index';
 import { formatCurrencyAmount, localizeStatus } from '../../../utils/rules';
+import { convertFreelanceAmountToTarget } from '../../../utils/freelanceDepth';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   evaluateCoworkingSubscriptionUsage,
   evaluateGearAssetAvailability,
@@ -180,6 +183,29 @@ export const VenueInventoryView: React.FC = () => {
   } = useAtriumActions();
 
   const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const businessCurrency = useBusinessCurrency();
+  const categoryCaps = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        currentBusiness?.category || 'rental_booking',
+        currentBusinessConfig
+      ),
+    [currentBusiness?.category, currentBusinessConfig]
+  );
+  const hasExplicitModuleOrPreset = Boolean(
+    currentBusinessConfig?.tradePresetId ||
+      Array.isArray(currentBusinessConfig?.enabledModules)
+  );
+  const canShowFleetTab =
+    !hasExplicitModuleOrPreset ||
+    categoryCaps.isModuleEnabled('car_fleet_records');
+  const canShowGearTab =
+    !hasExplicitModuleOrPreset ||
+    categoryCaps.isModuleEnabled('asset_serial_checkout');
+  const canShowCoworkingTab =
+    !hasExplicitModuleOrPreset ||
+    categoryCaps.isModuleEnabled('coworking_desks');
+
   const perms = useMemo(
     () =>
       resolveBoutiquePermissions('rental_booking', {
@@ -240,16 +266,29 @@ export const VenueInventoryView: React.FC = () => {
         icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
       });
     }
-    opts.push(
-      { value: 'fleet', label: t('venue_depth_tab_fleet') },
-      { value: 'gear', label: t('venue_depth_tab_gear') },
-      { value: 'coworking', label: t('venue_depth_tab_coworking') }
-    );
-    if (perms.canManageCatalogue || perms.isExecutive) {
+    if (canShowFleetTab) {
+      opts.push({ value: 'fleet', label: t('venue_depth_tab_fleet') });
+    }
+    if (canShowGearTab) {
+      opts.push({ value: 'gear', label: t('venue_depth_tab_gear') });
+    }
+    if (canShowCoworkingTab) {
+      opts.push({ value: 'coworking', label: t('venue_depth_tab_coworking') });
+    }
+    if ((perms.canManageCatalogue || perms.isExecutive) && !perms.isReadOnlyAuditor) {
       opts.push({ value: 'rules', label: t('venue_depth_tab_rules') });
     }
     return opts;
-  }, [perms, rentableUnits, products, boutiqueStrings, t]);
+  }, [
+    perms,
+    rentableUnits,
+    products,
+    boutiqueStrings,
+    t,
+    canShowFleetTab,
+    canShowGearTab,
+    canShowCoworkingTab,
+  ]);
 
   useEffect(() => {
     if (!workspaceTabOptions.some((o) => o.value === activeWorkspaceTab)) {
@@ -499,7 +538,19 @@ export const VenueInventoryView: React.FC = () => {
   const totalCapacity = rentableUnits.reduce((sum, u) => sum + u.capacity, 0);
   const averageHourlyRate =
     totalSpaces > 0
-      ? Math.round(rentableUnits.reduce((sum, u) => sum + u.hourlyRate, 0) / totalSpaces)
+      ? Math.round(
+          rentableUnits.reduce(
+            (sum, u) =>
+              sum +
+              convertFreelanceAmountToTarget(
+                u.hourlyRate,
+                u.currency || businessCurrency,
+                businessCurrency,
+                currentBusinessConfig?.categorySettings
+              ),
+            0
+          ) / totalSpaces
+        )
       : 0;
 
   const handleOpenAdd = useCallback(() => {
@@ -602,8 +653,8 @@ export const VenueInventoryView: React.FC = () => {
         type: 'warning',
         title: isFr ? 'Tarif requis' : 'Rate Required',
         message: isFr
-          ? 'Veuillez saisir au moins un tarif horaire ou journalier (DZD).'
-          : 'Please enter at least an hourly or daily rate (DZD).',
+          ? `Veuillez saisir au moins un tarif horaire ou journalier (${businessCurrency}).`
+          : `Please enter at least an hourly or daily rate (${businessCurrency}).`,
       });
       return;
     }
@@ -654,7 +705,7 @@ export const VenueInventoryView: React.FC = () => {
         surfaceAreaSqm: parsedSurface,
         hourlyRate: parsedHourly,
         dailyRate: parsedDaily,
-        currency: 'DZD',
+        currency: businessCurrency,
         status: 'Available',
         amenities: amenitiesList,
         description: description.trim(),
@@ -1117,7 +1168,7 @@ export const VenueInventoryView: React.FC = () => {
               badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
               valueCount: averageHourlyRate,
               valuePrefix: '',
-              formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+              formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
               caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
             }}
           />
@@ -1415,7 +1466,7 @@ export const VenueInventoryView: React.FC = () => {
         </>
       )}
 
-      {displayTab === 'fleet' && (() => {
+      {displayTab === 'fleet' && canShowFleetTab && (() => {
         const vehicleUnits = rentableUnits.filter((u) => resolveUnitRentalMode(u) === 'vehicle');
         const alerts = evaluateVehicleFleetAlerts(rentableUnits);
         return (
@@ -1596,7 +1647,7 @@ export const VenueInventoryView: React.FC = () => {
         );
       })()}
 
-      {displayTab === 'gear' && (() => {
+      {displayTab === 'gear' && canShowGearTab && (() => {
         const gearUnits = rentableUnits.filter((u) => resolveUnitRentalMode(u) === 'gear');
         return (
           <ScreenPod>
@@ -1704,7 +1755,7 @@ export const VenueInventoryView: React.FC = () => {
         );
       })()}
 
-      {displayTab === 'coworking' && (
+      {displayTab === 'coworking' && canShowCoworkingTab && (
         <ScreenPod>
           <div className="p-6 space-y-6 pb-16">
             <h3 className="t-pod font-semibold text-[var(--ink)]">
@@ -1779,7 +1830,7 @@ export const VenueInventoryView: React.FC = () => {
                         {sub.usedHours}h / {sub.includedHours}h ({check.remainingHours}h left) · {sub.status}
                       </div>
                     </div>
-                    {!perms.isReadOnlyAuditor && (
+                    {!perms.isReadOnlyAuditor && (perms.canUseCaisse || perms.canManageCatalogue) && (
                       <AtriumButton
                         size="sm"
                         variant="secondary"
@@ -1796,7 +1847,7 @@ export const VenueInventoryView: React.FC = () => {
         </ScreenPod>
       )}
 
-      {displayTab === 'rules' && (perms.canManageCatalogue || perms.isExecutive) && (
+      {displayTab === 'rules' && perms.canManageCatalogue && !perms.isReadOnlyAuditor && (
         <ScreenPod>
           <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pb-16">
             <div className="space-y-4">
@@ -2210,7 +2261,7 @@ export const VenueInventoryView: React.FC = () => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--atr-divider)]">
               <LabelInput
-                label={`${t('venue_inv_hourly_rate')} (DZD)`}
+                label={`${t('venue_inv_hourly_rate')} (${businessCurrency})`}
                 type="number"
                 min={0}
                 step="any"
@@ -2219,7 +2270,7 @@ export const VenueInventoryView: React.FC = () => {
                 onChange={(v) => setHourlyRate(extractStr(v))}
               />
               <LabelInput
-                label={`${t('venue_inv_daily_rate')} (DZD)`}
+                label={`${t('venue_inv_daily_rate')} (${businessCurrency})`}
                 type="number"
                 min={0}
                 step="any"
@@ -2261,7 +2312,7 @@ export const VenueInventoryView: React.FC = () => {
                       {formatDisclosureSummary(
                         [
                           weekendMultiplier !== '1' ? `×${weekendMultiplier}` : null,
-                          lateHourlyRate ? `${lateHourlyRate} DZD/h` : null,
+                          lateHourlyRate ? `${lateHourlyRate} ${businessCurrency}/h` : null,
                           amenitiesStr || null,
                         ],
                         isAr ? 'خيارات إضافية للتسعير والوصف' : isFr ? 'Majoration week-end, équipements et notes' : 'Optional multipliers, amenities & description'
@@ -2294,7 +2345,7 @@ export const VenueInventoryView: React.FC = () => {
                       onChange={(v) => setGraceMinutes(extractStr(v))}
                     />
                     <LabelInput
-                      label="Late Rate /h (DZD)"
+                      label={`Late Rate /h (${businessCurrency})`}
                       type="number"
                       value={lateHourlyRate}
                       onChange={(v) => setLateHourlyRate(extractStr(v))}

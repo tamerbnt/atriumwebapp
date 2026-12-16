@@ -26,6 +26,7 @@ interface EntityAttachmentsPodProps {
   entityLabel: string;
   title?: string;
   compact?: boolean;
+  readOnly?: boolean;
 }
 
 function formatBytes(bytes: number): string {
@@ -41,6 +42,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
   entityLabel,
   title,
   compact = false,
+  readOnly = false,
 }) => {
   const { accountId, currentBusiness, currentBranchId, language } = useAtriumSelector(
     (s) => ({
@@ -69,7 +71,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
   const handleFilesSelected = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (readOnly || !files || files.length === 0) return;
     setIsUploading(true);
     let addedCount = 0;
     try {
@@ -159,6 +161,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
   };
 
   const handleDeleteAttachment = (attId: string) => {
+    if (readOnly) return;
     setRemovingId(attId);
     try {
       const res = purgePlatformAttachment(attId);
@@ -196,26 +199,28 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
             · {attachments.length}
           </span>
         </div>
-        <div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.xlsx,.docx"
-            className="hidden"
-            onChange={(e) => void handleFilesSelected(e.target.files)}
-          />
-          <AtriumButton
-            type="button"
-            variant="outline"
-            size="sm"
-            loading={isUploading}
-            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {L('Attach File', 'Joindre un fichier', 'إرفاق ملف')}
-          </AtriumButton>
-        </div>
+        {!readOnly && (
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.xlsx,.docx"
+              className="hidden"
+              onChange={(e) => void handleFilesSelected(e.target.files)}
+            />
+            <AtriumButton
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={isUploading}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {L('Attach File', 'Joindre un fichier', 'إرفاق ملف')}
+            </AtriumButton>
+          </div>
+        )}
       </div>
 
       {attachments.length === 0 ? (
@@ -264,31 +269,35 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                   >
                     <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    title={
-                      att.legalHold
-                        ? L('Release Legal Hold', 'Lever le gel légal', 'إلغاء الحفظ القانوني')
-                        : L('Enable Legal Hold', 'Activer le gel légal', 'تفعيل الحفظ القانوني')
-                    }
-                    onClick={() => toggleAttachmentLegalHold(att.id)}
-                    className={`p-1.5 rounded-[8px] transition-colors ${
-                      att.legalHold
-                        ? 'text-amber-600 dark:text-amber-400 bg-amber-500/12'
-                        : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
-                    }`}
-                  >
-                    {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={removingId === att.id}
-                    title={L('Remove Attachment', 'Supprimer', 'حذف')}
-                    onClick={() => handleDeleteAttachment(att.id)}
-                    className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/12 transition-colors disabled:opacity-40"
-                  >
-                    <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                  </button>
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        title={
+                          att.legalHold
+                            ? L('Release Legal Hold', 'Lever le gel légal', 'إلغاء الحفظ القانوني')
+                            : L('Enable Legal Hold', 'Activer le gel légal', 'تفعيل الحفظ القانوني')
+                        }
+                        onClick={() => toggleAttachmentLegalHold(att.id)}
+                        className={`p-1.5 rounded-[8px] transition-colors ${
+                          att.legalHold
+                            ? 'text-amber-600 dark:text-amber-400 bg-amber-500/12'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
+                        }`}
+                      >
+                        {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={removingId === att.id}
+                        title={L('Remove Attachment', 'Supprimer', 'حذف')}
+                        onClick={() => handleDeleteAttachment(att.id)}
+                        className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/12 transition-colors disabled:opacity-40"
+                      >
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );

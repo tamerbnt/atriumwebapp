@@ -29,7 +29,16 @@ import {
   buildRentalBookingsIcs,
   computeLateReturnFee,
   filterBookingSegmentsForDate,
+  formatIsoToLocalDate,
+  formatNowToLocalDatetimeInput,
+  localDateTimeToIso,
 } from '../../../utils/rentalDepth';
+import { convertFreelanceAmountToTarget } from '../../../utils/freelanceDepth';
+import {
+  useBusinessCurrency,
+  useCanAccessScreen,
+  useIsReadOnlyAuditor,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { VenueCloudSyncModal, useCanAccessVenueCloudDiagnostics } from './VenueCloudSyncModal';
@@ -77,6 +86,11 @@ const HOURS = Array.from({ length: 16 }, (_, i) => i + 8);
 
 export const VenueTimelineView: React.FC = () => {
   const { t, language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const canEditBookings = useCanAccessScreen('registrations') && !isReadOnlyAuditor;
+  const canTurnaround = !isReadOnlyAuditor;
+  const canInspectFinances = useCanAccessScreen('finance');
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -108,7 +122,7 @@ export const VenueTimelineView: React.FC = () => {
     retryCloudSync,
   } = useAtriumActions();
 
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => formatIsoToLocalDate());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
@@ -153,7 +167,7 @@ export const VenueTimelineView: React.FC = () => {
 
   const openCheckoutModal = useCallback((b: RentalBooking) => {
     setCheckoutTarget(b);
-    setCheckoutReturnAt(new Date().toISOString().slice(0, 16));
+    setCheckoutReturnAt(formatNowToLocalDatetimeInput());
     setCheckoutMileageIn(b.mileageOut ? String(b.mileageOut) : '');
     setCheckoutFuelIn(b.fuelOutPct !== undefined ? String(b.fuelOutPct) : '');
     setCheckoutDamageDetected(false);
@@ -300,7 +314,17 @@ export const VenueTimelineView: React.FC = () => {
     () => selectedDateSegments.map((s) => s.booking),
     [selectedDateSegments]
   );
-  const selectedDateVolume = selectedDateBookings.reduce((sum, b) => sum + b.totalAmount, 0);
+  const selectedDateVolume = selectedDateBookings.reduce(
+    (sum, b) =>
+      sum +
+      convertFreelanceAmountToTarget(
+        b.totalAmount,
+        b.currency || businessCurrency,
+        businessCurrency,
+        currentBusinessConfig?.categorySettings
+      ),
+    0
+  );
   const occupiedSpacesCount = new Set(selectedDateBookings.map((b) => b.unitId)).size;
 
   const handleExportIcs = useCallback(() => {
@@ -323,22 +347,23 @@ export const VenueTimelineView: React.FC = () => {
   }, [sortedBookings, currentBranch?.name, selectedDate, t]);
 
   const handlePrevDay = () => {
-    const d = new Date(selectedDate);
+    const d = new Date(`${selectedDate}T12:00:00`);
     d.setDate(d.getDate() - 1);
-    setSelectedDate(d.toISOString().split('T')[0]);
+    setSelectedDate(formatIsoToLocalDate(d.toISOString()));
   };
 
   const handleNextDay = () => {
-    const d = new Date(selectedDate);
+    const d = new Date(`${selectedDate}T12:00:00`);
     d.setDate(d.getDate() + 1);
-    setSelectedDate(d.toISOString().split('T')[0]);
+    setSelectedDate(formatIsoToLocalDate(d.toISOString()));
   };
 
   const handleToday = () => {
-    setSelectedDate(new Date().toISOString().split('T')[0]);
+    setSelectedDate(formatIsoToLocalDate());
   };
 
   const handleSlotClick = (unitId: string, hour: number) => {
+    if (!canEditBookings) return;
     const hourStr = hour < 10 ? `0${hour}:00` : `${hour}:00`;
     setBookingToEdit(null);
     setModalInitialUnitId(unitId);
@@ -685,16 +710,21 @@ export const VenueTimelineView: React.FC = () => {
                           <button
                             key={hour}
                             type="button"
+                            disabled={!canEditBookings}
                             onClick={() => handleSlotClick(unit.id, hour)}
-                            className="h-full cursor-pointer hover:bg-[var(--hover)] transition-colors text-left"
+                            className={`h-full transition-colors text-left ${canEditBookings ? 'cursor-pointer hover:bg-[var(--hover)]' : 'cursor-default'}`}
                             aria-label={t('venue_slot_tooltip', language, {
                               name: unit.name,
                               time: `${hour}:00`,
                             })}
-                            title={t('venue_slot_tooltip', language, {
-                              name: unit.name,
-                              time: `${hour}:00`,
-                            })}
+                            title={
+                              canEditBookings
+                                ? t('venue_slot_tooltip', language, {
+                                    name: unit.name,
+                                    time: `${hour}:00`,
+                                  })
+                                : undefined
+                            }
                           />
                         ))}
                         {unitSegments.map((seg) => {
@@ -748,7 +778,7 @@ export const VenueTimelineView: React.FC = () => {
         </div>
       </div>
     ),
-    [selectedDate, filteredUnits, rentalBookings, language, t]
+    [selectedDate, filteredUnits, rentalBookings, language, t, canEditBookings]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -783,19 +813,21 @@ export const VenueTimelineView: React.FC = () => {
               <Download size={16} strokeWidth={2} aria-hidden="true" />
               <span>{t('venue_depth_ical_export')}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIcsResult(null);
-                setIsIcsModalOpen(true);
-              }}
-              data-sq="ctl"
-              data-sq-border="none"
-              className="h-10 px-3 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{t('venue_depth_ical_import')}</span>
-            </button>
+            {canEditBookings && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIcsResult(null);
+                  setIsIcsModalOpen(true);
+                }}
+                data-sq="ctl"
+                data-sq-border="none"
+                className="h-10 px-3 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Upload size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{t('venue_depth_ical_import')}</span>
+              </button>
+            )}
             {canAccessCloudDiagnostics && (
               <button
                 type="button"
@@ -812,17 +844,21 @@ export const VenueTimelineView: React.FC = () => {
             )}
           </div>
         }
-        primaryAction={{
-          label: t('venue_btn_new_booking'),
-          onClick: () => {
-            setBookingToEdit(null);
-            setModalInitialUnitId(undefined);
-            setModalInitialHour(undefined);
-            setIsBookingModalOpen(true);
-          },
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: 'new-timeline-booking',
-        }}
+        primaryAction={
+          canEditBookings
+            ? {
+                label: t('venue_btn_new_booking'),
+                onClick: () => {
+                  setBookingToEdit(null);
+                  setModalInitialUnitId(undefined);
+                  setModalInitialHour(undefined);
+                  setIsBookingModalOpen(true);
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'new-timeline-booking',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -869,7 +905,7 @@ export const VenueTimelineView: React.FC = () => {
           badgeSuffix: isAr ? 'حجوزات اليوم' : isFr ? 'sessions' : 'sessions',
           valueCount: selectedDateVolume,
           valuePrefix: '',
-          formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+          formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
           caption: currentBranch?.name || (isFr ? 'Chiffre prévisionnel' : 'Booked Turnover'),
         }}
       />
@@ -958,10 +994,14 @@ export const VenueTimelineView: React.FC = () => {
             setDrawerOpenerEl(el || null);
             setInspectedBooking(b);
           }}
-          onEdit={(b) => {
-            setBookingToEdit(b);
-            setIsBookingModalOpen(true);
-          }}
+          onEdit={
+            canEditBookings
+              ? (b) => {
+                  setBookingToEdit(b);
+                  setIsBookingModalOpen(true);
+                }
+              : undefined
+          }
           pinnedIds={pinnedBookingIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -1004,7 +1044,7 @@ export const VenueTimelineView: React.FC = () => {
             };
           }}
           getFanActions={(b) => [
-            ...(b.status === 'Confirmed'
+            ...(canTurnaround && b.status === 'Confirmed'
               ? [
                   {
                     id: 'checkin',
@@ -1013,7 +1053,7 @@ export const VenueTimelineView: React.FC = () => {
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
-              : b.status === 'CheckedIn'
+              : canTurnaround && b.status === 'CheckedIn'
               ? [
                   {
                     id: 'checkout',
@@ -1023,18 +1063,22 @@ export const VenueTimelineView: React.FC = () => {
                   },
                 ]
               : []),
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => {
-                setBookingToEdit(b);
-                setIsBookingModalOpen(true);
-              },
-            },
+            ...(canEditBookings
+              ? [
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setBookingToEdit(b);
+                      setIsBookingModalOpen(true);
+                    },
+                  },
+                ]
+              : []),
           ]}
           getDetailActions={(b) => [
-            ...(b.status === 'Confirmed'
+            ...(canTurnaround && b.status === 'Confirmed'
               ? [
                   {
                     id: 'checkin',
@@ -1043,7 +1087,7 @@ export const VenueTimelineView: React.FC = () => {
                     onClick: () => checkInBooking(b.id),
                   },
                 ]
-              : b.status === 'CheckedIn'
+              : canTurnaround && b.status === 'CheckedIn'
               ? [
                   {
                     id: 'checkout',
@@ -1053,22 +1097,30 @@ export const VenueTimelineView: React.FC = () => {
                   },
                 ]
               : []),
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => {
-                setBookingToEdit(b);
-                setIsBookingModalOpen(true);
-              },
-            },
+            ...(canEditBookings
+              ? [
+                  {
+                    id: 'edit',
+                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setBookingToEdit(b);
+                      setIsBookingModalOpen(true);
+                    },
+                  },
+                ]
+              : []),
           ]}
           emptyTitle={t('venue_no_bookings_match')}
-          primaryActionLabel={t('venue_btn_new_booking')}
-          onAddFirstItem={() => {
-            setBookingToEdit(null);
-            setIsBookingModalOpen(true);
-          }}
+          primaryActionLabel={canEditBookings ? t('venue_btn_new_booking') : undefined}
+          onAddFirstItem={
+            canEditBookings
+              ? () => {
+                  setBookingToEdit(null);
+                  setIsBookingModalOpen(true);
+                }
+              : undefined
+          }
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
@@ -1130,14 +1182,16 @@ export const VenueTimelineView: React.FC = () => {
         tabs={[
           { id: 'session', label: isAr ? 'الجلسة' : isFr ? 'Créneau' : 'Session' },
           { id: 'client', label: isAr ? 'المنظم' : isFr ? 'Organisateur' : 'Organizer' },
-          { id: 'finances', label: isAr ? 'المالية والضمان' : isFr ? 'Finances' : 'Financials' },
+          ...(canInspectFinances
+            ? [{ id: 'finances', label: isAr ? 'المالية والضمان' : isFr ? 'Finances' : 'Financials' }]
+            : []),
         ]}
-        activeTab={drawerTab}
+        activeTab={!canInspectFinances && drawerTab === 'finances' ? 'session' : drawerTab}
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
         onSelectItem={(b) => setInspectedBooking(b)}
         onClose={() => setInspectedBooking(null)}
-        onDelete={(b) => deleteRentalBooking(b.id)}
-        holdToDelete
+        onDelete={canEditBookings ? (b) => deleteRentalBooking(b.id) : undefined}
+        holdToDelete={canEditBookings}
         renderBody={(booking, tab) => {
           if (tab === 'client') {
             return (
@@ -1214,41 +1268,47 @@ export const VenueTimelineView: React.FC = () => {
 
           return (
             <div className="space-y-4">
-              <InspectorQuickActions
-                actions={[
-                  ...(booking.status === 'Confirmed'
-                    ? [
-                        {
-                          id: 'checkin',
-                          label: t('venue_btn_checkin_guest'),
-                          icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
-                          primary: true,
-                          onClick: () => checkInBooking(booking.id),
-                        },
-                      ]
-                    : booking.status === 'CheckedIn'
-                    ? [
-                        {
-                          id: 'checkout',
-                          label: t('venue_btn_checkout_space'),
-                          icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
-                          primary: true,
-                          onClick: () => openCheckoutModal(booking),
-                        },
-                      ]
-                    : []),
-                  {
-                    id: 'edit',
-                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: booking.status !== 'Confirmed' && booking.status !== 'CheckedIn',
-                    onClick: () => {
-                      setBookingToEdit(booking);
-                      setIsBookingModalOpen(true);
-                    },
-                  },
-                ]}
-              />
+              {(canTurnaround || canEditBookings) && (
+                <InspectorQuickActions
+                  actions={[
+                    ...(canTurnaround && booking.status === 'Confirmed'
+                      ? [
+                          {
+                            id: 'checkin',
+                            label: t('venue_btn_checkin_guest'),
+                            icon: <LogIn size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => checkInBooking(booking.id),
+                          },
+                        ]
+                      : canTurnaround && booking.status === 'CheckedIn'
+                      ? [
+                          {
+                            id: 'checkout',
+                            label: t('venue_btn_checkout_space'),
+                            icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => openCheckoutModal(booking),
+                          },
+                        ]
+                      : []),
+                    ...(canEditBookings
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: booking.status !== 'Confirmed' && booking.status !== 'CheckedIn',
+                            onClick: () => {
+                              setBookingToEdit(booking);
+                              setIsBookingModalOpen(true);
+                            },
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              )}
 
               <InspectorSection index={0} title={isAr ? 'ملخص الحجز' : 'Détails du créneau'}>
                 <InspectorCard>
@@ -1378,7 +1438,7 @@ export const VenueTimelineView: React.FC = () => {
       >
         {checkoutTarget && (() => {
           const unit = rentableUnits.find((u) => u.id === checkoutTarget.unitId);
-          const actualIso = checkoutReturnAt ? `${checkoutReturnAt}:00Z` : new Date().toISOString();
+          const actualIso = checkoutReturnAt ? localDateTimeToIso(checkoutReturnAt) : new Date().toISOString();
           const feePreview = computeLateReturnFee({
             scheduledEndDateTime: checkoutTarget.endDateTime,
             actualReturnDateTime: actualIso,

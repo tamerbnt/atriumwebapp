@@ -75,7 +75,8 @@ import { FilterSelect } from '../../ui/FilterSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -221,6 +222,7 @@ const getBatStatusBadge = (
 export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ initialTab }) => {
   const { t, language, isRtl } = useTranslation();
   const businessCurrency = useBusinessCurrency();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -231,6 +233,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
     businessConfig,
     currentBranch,
     branches,
+    activePmRole,
     pmProjects,
     pmMilestones,
     pmCollateralCatalog,
@@ -257,6 +260,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       businessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      activePmRole: s.activePmRole,
       pmProjects: selectCurrentPmProjectsFromState(s),
       pmMilestones: selectCurrentPmMilestonesFromState(s),
       pmCollateralCatalog: selectCurrentPmCollateralCatalogFromState(s),
@@ -306,6 +310,25 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
     () => pmProjects.find((p) => p.id === selectedProjectId) || pmProjects[0],
     [pmProjects, selectedProjectId]
   );
+
+  const pmCapabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'project_milestone',
+        activePmRole || currentUser?.role,
+        businessConfig
+      ),
+    [activePmRole, currentUser?.role, businessConfig]
+  );
+  const hasExplicitPrintPresetOrModules = Boolean(
+    businessConfig?.tradePresetId ||
+      (businessConfig?.enabledModules && businessConfig.enabledModules.length > 0)
+  );
+  const posmPrintEnabled =
+    (pmCapabilities.isModuleEnabled('posm_print') || !hasExplicitPrintPresetOrModules) &&
+    !businessConfig?.disabledModules?.includes('posm_print');
+  const batProofingEnabled = pmCapabilities.isModuleEnabled('bat_proofing');
+  const ganttEnabled = pmCapabilities.isModuleEnabled('gantt_timeline');
 
   const isNonPrintMode = useMemo(
     () =>
@@ -366,7 +389,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       : 'portfolio';
 
   const activeTab =
-    isNonPrintMode && (rawTab === 'catalog' || rawTab === 'orders') ? 'portfolio' : rawTab;
+    ((isNonPrintMode || !posmPrintEnabled) && (rawTab === 'catalog' || rawTab === 'orders')) ||
+    (!ganttEnabled && rawTab === 'gantt') ||
+    (!batProofingEnabled && rawTab === 'bat')
+      ? 'portfolio'
+      : rawTab;
 
   const setActiveTab = useCallback(
     (tab: string) => {
@@ -616,6 +643,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   const handleAddToCart = useCallback(
     (item: PMCollateralItem) => {
+      if (isReadOnlyAuditor || !posmPrintEnabled) return;
       setCartItems((prev) => {
         if (prev.find((i) => i.item.id === item.id)) {
           return prev.map((i) =>
@@ -630,7 +658,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         'info'
       );
     },
-    [isAr]
+    [isAr, isReadOnlyAuditor, posmPrintEnabled]
   );
 
   const handleUpdateQuantity = (itemId: string, delta: number) => {
@@ -648,6 +676,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   const cartTotalDzd = cartItems.reduce((acc, i) => acc + i.item.unitCostDzd * i.quantity, 0);
 
   const handleTransmitToCrea = () => {
+    if (isReadOnlyAuditor || !posmPrintEnabled) return;
     if (cartItems.length === 0 || !selectedProject) return;
     const activeAccountId = (account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
@@ -688,12 +717,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   const handleApproveBat = useCallback(
     (batId: string) => {
+      if (isReadOnlyAuditor || !batProofingEnabled) return;
       reviewPmBatDeliverable(batId, 'approved');
     },
-    [reviewPmBatDeliverable]
+    [reviewPmBatDeliverable, isReadOnlyAuditor, batProofingEnabled]
   );
 
   const handleRequestRevision = () => {
+    if (isReadOnlyAuditor || !batProofingEnabled) return;
     if (activeBatId) {
       reviewPmBatDeliverable(activeBatId, 'revision_requested', correctionNote);
       setIsCorrectionModalOpen(false);
@@ -732,6 +763,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   const handleDeclarePurchase = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const activeAccountId = (account?.id || '').trim();
     const activeBranchId = (currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId || !currentBusinessId) {
@@ -908,7 +940,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   }, []);
 
   const handleExportOrdersCsv = useCallback(() => {
-    const headers = ['N° Commande', 'Projet', 'Nombre Articles', 'Montant Total DZD', 'Statut', 'Verification Link'];
+    const headers = ['N° Commande', 'Projet', 'Nombre Articles', `Montant Total (${businessCurrency})`, 'Statut', 'Verification Link'];
     const rows = sortedOrders.map((o) => [
       o.orderNumber,
       o.projectTitle,
@@ -919,7 +951,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
     ]);
     downloadCsvSafe(`commandes_print_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير طلبات الطباعة CSV' : 'Export CSV commandes généré', 'info');
-  }, [sortedOrders, isAr]);
+  }, [sortedOrders, isAr, businessCurrency]);
 
   // Kinetic Row Metadata
   const getCatalogRowMeta = useCallback(
@@ -1000,7 +1032,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         },
       };
     },
-    [branchesById, currentBranch, language, pinnedOrderIds, isAr, isEn]
+    [branchesById, currentBranch, language, pinnedOrderIds, isAr, isEn, businessCurrency]
   );
 
   const getBatRowMeta = useCallback(
@@ -1151,7 +1183,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       },
       {
         key: 'cost',
-        header: isAr ? 'التكلفة الفردية' : isEn ? 'Unit Cost' : 'Coût Unitaire DZD',
+        header: isAr
+          ? `التكلفة الفردية (${businessCurrency})`
+          : isEn
+          ? `Unit Cost (${businessCurrency})`
+          : `Coût Unitaire (${businessCurrency})`,
         width: '1.2*',
         minWidth: '130px',
         align: 'right',
@@ -1161,30 +1197,34 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           </div>
         ),
       },
-      {
-        key: 'actions',
-        header: isAr ? 'طلب' : isEn ? 'Order' : 'Commande',
-        width: '1*',
-        minWidth: '120px',
-        align: 'right',
-        renderCell: (item) => (
-          <AtriumButton
-            type="button"
-            size="xs"
-            variant="primary"
-            icon={<ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAddToCart(item);
-            }}
-            className="ml-auto"
-          >
-            {isAr ? 'إضافة' : isEn ? 'Add' : 'Ajouter'}
-          </AtriumButton>
-        ),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              key: 'actions',
+              header: isAr ? 'طلب' : isEn ? 'Order' : 'Commande',
+              width: '1*',
+              minWidth: '120px',
+              align: 'right' as const,
+              renderCell: (item: PMCollateralItem) => (
+                <AtriumButton
+                  type="button"
+                  size="xs"
+                  variant="primary"
+                  icon={<ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleAddToCart(item);
+                  }}
+                  className="ml-auto"
+                >
+                  {isAr ? 'إضافة' : isEn ? 'Add' : 'Ajouter'}
+                </AtriumButton>
+              ),
+            },
+          ]
+        : []),
     ],
-    [handleAddToCart, isAr, isEn]
+    [handleAddToCart, isAr, isEn, isReadOnlyAuditor, businessCurrency]
   );
 
   const orderColumns = useMemo<ColumnDefinition<PMPrintOrder>[]>(
@@ -1276,7 +1316,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         },
       },
     ],
-    [pinnedOrderIds, handleTogglePinOrder, language, isAr, isEn]
+    [pinnedOrderIds, handleTogglePinOrder, language, isAr, isEn, businessCurrency]
   );
 
   const batColumns = useMemo<ColumnDefinition<PMBatDeliverable>[]>(
@@ -1370,7 +1410,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       },
       {
         key: 'amount',
-        header: isAr ? 'المبلغ' : isEn ? 'Amount' : 'Montant DZD',
+        header: isAr
+          ? `المبلغ (${businessCurrency})`
+          : isEn
+          ? `Amount (${businessCurrency})`
+          : `Montant (${businessCurrency})`,
         width: '1.2*',
         minWidth: '130px',
         align: 'right',
@@ -1402,7 +1446,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           ) : null,
       },
     ],
-    [isAr, isEn]
+    [isAr, isEn, businessCurrency]
   );
 
   const retainedReceiptUrl = useRetainedModalValue(selectedReceiptUrl);
@@ -1502,7 +1546,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           </AtriumButton>
         }
         primaryAction={
-          !isNonPrintMode
+          !isReadOnlyAuditor && !isNonPrintMode && posmPrintEnabled
             ? {
                 label: `${isAr ? 'سلة الطباعة' : isEn ? 'Print Cart' : 'Panier Print'}${
                   cartCount > 0 ? ` (${cartCount})` : ''
@@ -1527,12 +1571,16 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             tooltip: isAr ? 'متابعة المشاريع والتنفيذ' : isEn ? 'Portfolio oversight' : 'Pilotage du portefeuille',
             count: pmProjects.length,
           },
-          {
-            value: 'gantt',
-            label: t('pm_depth_tab_gantt'),
-            tooltip: t('pm_depth_gantt_title'),
-            count: pmMilestones.length,
-          },
+          ...(ganttEnabled
+            ? [
+                {
+                  value: 'gantt',
+                  label: t('pm_depth_tab_gantt'),
+                  tooltip: t('pm_depth_gantt_title'),
+                  count: pmMilestones.length,
+                },
+              ]
+            : []),
           {
             value: 'billing',
             label: t('pm_depth_tab_billing_short'),
@@ -1545,7 +1593,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             tooltip: t('pm_depth_tab_timesheets'),
             count: pmTimesheets.length,
           },
-          ...(!isNonPrintMode
+          ...(!isNonPrintMode && posmPrintEnabled
             ? [
                 {
                   value: 'catalog',
@@ -1561,18 +1609,22 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 },
               ]
             : []),
-          {
-            value: 'bat',
-            label: isNonPrintMode
-              ? t('pm_depth_nav_deliverables')
-              : isAr
-              ? 'الاعتماد'
-              : isEn
-              ? 'Proofs'
-              : 'BAT',
-            tooltip: isAr ? 'مراجعة المخرجات' : isEn ? 'Deliverables review' : 'Revue Livrables',
-            count: pmBatDeliverables.length,
-          },
+          ...(batProofingEnabled
+            ? [
+                {
+                  value: 'bat',
+                  label: isNonPrintMode
+                    ? t('pm_depth_nav_deliverables')
+                    : isAr
+                    ? 'الاعتماد'
+                    : isEn
+                    ? 'Proofs'
+                    : 'BAT',
+                  tooltip: isAr ? 'مراجعة المخرجات' : isEn ? 'Deliverables review' : 'Revue Livrables',
+                  count: pmBatDeliverables.length,
+                },
+              ]
+            : []),
           {
             value: 'expenses',
             label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Dépenses',
@@ -1682,7 +1734,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <ListAdvancedMenuButton language={language} />
               </div>
             )}
-          {displayTab === 'gantt' && (
+          {displayTab === 'gantt' && ganttEnabled && (
             <ProjectGanttPanel
               projects={pmProjects}
               milestones={pmMilestones}
@@ -1690,6 +1742,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               onSelectProjectId={setSelectedProjectId}
               onUpsertMilestone={upsertPmMilestone}
               onApproveMilestonePartial={approvePmMilestonePartial}
+              isViewOnly={isReadOnlyAuditor}
             />
           )}
 
@@ -1701,6 +1754,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               portalReviews={pmClientPortalReviews}
               selectedProjectId={selectedProject?.id}
               onSelectProjectId={setSelectedProjectId}
+              isViewOnly={isReadOnlyAuditor}
             />
           )}
 
@@ -1717,6 +1771,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               onRecordTimesheet={recordPmTimesheet}
               onApproveTimesheet={approvePmTimesheet}
               onDeleteTimesheet={deletePmTimesheet}
+              isViewOnly={isReadOnlyAuditor}
             />
           )}
 
@@ -1765,7 +1820,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           ? 'Field Expense Burn-Rate Control'
                           : 'Contrôle des Plafonds Dépenses Terrain'}
                       </span>
-                      {selectedProject && (
+                      {selectedProject && !isReadOnlyAuditor && (
                         <button
                           type="button"
                           onClick={() =>
@@ -1951,22 +2006,30 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   setInspectedCatalog(item);
                 }}
                 getRowMeta={getCatalogRowMeta}
-                getFanActions={(item): KineticRowFanAction[] => [
-                  {
-                    id: 'add-cart',
-                    label: isAr ? 'أضف' : isEn ? 'Add' : 'Ajouter',
-                    icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleAddToCart(item),
-                  },
-                ]}
-                getDetailActions={(item): KineticDetailAction[] => [
-                  {
-                    id: 'add-cart',
-                    label: isAr ? 'إضافة للسلة' : isEn ? 'Add to Print Cart' : 'Ajouter au Panier',
-                    icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleAddToCart(item),
-                  },
-                ]}
+                getFanActions={(item): KineticRowFanAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'add-cart',
+                          label: isAr ? 'أضف' : isEn ? 'Add' : 'Ajouter',
+                          icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => handleAddToCart(item),
+                        },
+                      ]
+                }
+                getDetailActions={(item): KineticDetailAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'add-cart',
+                          label: isAr ? 'إضافة للسلة' : isEn ? 'Add to Print Cart' : 'Ajouter au Panier',
+                          icon: <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => handleAddToCart(item),
+                        },
+                      ]
+                }
                 renderCard={(item) => (
                   <div className="flex flex-col justify-between h-full space-y-3">
                     <div className="space-y-2">
@@ -2003,18 +2066,20 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
                         {formatMoney(item.unitCostDzd, businessCurrency)}
                       </span>
-                      <AtriumButton
-                        type="button"
-                        size="xs"
-                        variant="primary"
-                        icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleAddToCart(item);
-                        }}
-                      >
-                        {isAr ? 'طلب' : isEn ? 'Order' : 'Commander'}
-                      </AtriumButton>
+                      {!isReadOnlyAuditor && (
+                        <AtriumButton
+                          type="button"
+                          size="xs"
+                          variant="primary"
+                          icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAddToCart(item);
+                          }}
+                        >
+                          {isAr ? 'طلب' : isEn ? 'Order' : 'Commander'}
+                        </AtriumButton>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2100,47 +2165,63 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   if (el) setOrderOpenerEl(el);
                   setInspectedOrder(order);
                 }}
-                bulkSecondaryAction={{
-                  label: isAr ? 'تحديد كمُسلم' : isEn ? 'Mark Delivered' : 'Marquer Livré',
-                  icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => {
-                    batchUpdatePmPrintOrderStatus(Array.from(selectedOrderIds), 'delivered');
-                    setSelectedOrderIds(new Set<string>());
-                  },
-                }}
-                onBulkDelete={(ids) => {
-                  batchDeletePmPrintOrders(Array.from(ids));
-                  setSelectedOrderIds(new Set<string>());
-                }}
+                bulkSecondaryAction={
+                  !isReadOnlyAuditor
+                    ? {
+                        label: isAr ? 'تحديد كمُسلم' : isEn ? 'Mark Delivered' : 'Marquer Livré',
+                        icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          batchUpdatePmPrintOrderStatus(Array.from(selectedOrderIds), 'delivered');
+                          setSelectedOrderIds(new Set<string>());
+                        },
+                      }
+                    : undefined
+                }
+                onBulkDelete={
+                  !isReadOnlyAuditor
+                    ? (ids) => {
+                        batchDeletePmPrintOrders(Array.from(ids));
+                        setSelectedOrderIds(new Set<string>());
+                      }
+                    : undefined
+                }
                 getRowMeta={getOrderRowMeta}
-                getFanActions={(order): KineticRowFanAction[] => [
-                  {
-                    id: 'print',
-                    label: isAr ? 'للمطبعة' : isEn ? 'To Print' : 'Imprimeur',
-                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
-                  },
-                  {
-                    id: 'deliver',
-                    label: isAr ? 'مُسلّم' : isEn ? 'Delivered' : 'Livré',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
-                  },
-                ]}
-                getDetailActions={(order): KineticDetailAction[] => [
-                  {
-                    id: 'print',
-                    label: isAr ? 'إرسال للمطبعة' : isEn ? 'Send to Printer' : 'Envoyer Imprimeur',
-                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
-                  },
-                  {
-                    id: 'deliver',
-                    label: isAr ? 'تأكيد الاستلام' : isEn ? 'Mark Delivered' : 'Marquer Livré',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
-                  },
-                ]}
+                getFanActions={(order): KineticRowFanAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'print',
+                          label: isAr ? 'للمطبعة' : isEn ? 'To Print' : 'Imprimeur',
+                          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
+                        },
+                        {
+                          id: 'deliver',
+                          label: isAr ? 'مُسلّم' : isEn ? 'Delivered' : 'Livré',
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
+                        },
+                      ]
+                }
+                getDetailActions={(order): KineticDetailAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'print',
+                          label: isAr ? 'إرسال للمطبعة' : isEn ? 'Send to Printer' : 'Envoyer Imprimeur',
+                          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
+                        },
+                        {
+                          id: 'deliver',
+                          label: isAr ? 'تأكيد الاستلام' : isEn ? 'Mark Delivered' : 'Marquer Livré',
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
+                        },
+                      ]
+                }
                 renderCard={(order) => (
                   <div className="flex flex-col justify-between h-full space-y-3">
                     <div>
@@ -2257,53 +2338,69 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   if (el) setBatOpenerEl(el);
                   setInspectedBat(bat);
                 }}
-                bulkSecondaryAction={{
-                  label: isAr ? 'اعتماد BAT' : isEn ? 'Approve BAT' : 'Valider BAT',
-                  icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => {
-                    batchReviewPmBatDeliverables(Array.from(selectedBatIds), 'approved');
-                    setSelectedBatIds(new Set<string>());
-                  },
-                }}
-                onBulkDelete={(ids) => {
-                  batchDeletePmBatDeliverables(Array.from(ids));
-                  setSelectedBatIds(new Set<string>());
-                }}
+                bulkSecondaryAction={
+                  !isReadOnlyAuditor
+                    ? {
+                        label: isAr ? 'اعتماد BAT' : isEn ? 'Approve BAT' : 'Valider BAT',
+                        icon: <FileCheck2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          batchReviewPmBatDeliverables(Array.from(selectedBatIds), 'approved');
+                          setSelectedBatIds(new Set<string>());
+                        },
+                      }
+                    : undefined
+                }
+                onBulkDelete={
+                  !isReadOnlyAuditor
+                    ? (ids) => {
+                        batchDeletePmBatDeliverables(Array.from(ids));
+                        setSelectedBatIds(new Set<string>());
+                      }
+                    : undefined
+                }
                 getRowMeta={getBatRowMeta}
-                getFanActions={(bat): KineticRowFanAction[] => [
-                  {
-                    id: 'approve',
-                    label: isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleApproveBat(bat.id),
-                  },
-                  {
-                    id: 'revise',
-                    label: isAr ? 'تعديل' : isEn ? 'Revise' : 'Révision',
-                    icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      setActiveBatId(bat.id);
-                      setIsCorrectionModalOpen(true);
-                    },
-                  },
-                ]}
-                getDetailActions={(bat): KineticDetailAction[] => [
-                  {
-                    id: 'approve',
-                    label: isAr ? 'اعتماد BAT' : isEn ? 'Approve BAT' : 'Valider BAT',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleApproveBat(bat.id),
-                  },
-                  {
-                    id: 'revise',
-                    label: isAr ? 'طلب تصحيح' : isEn ? 'Request Revision' : 'Demander Révision',
-                    icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      setActiveBatId(bat.id);
-                      setIsCorrectionModalOpen(true);
-                    },
-                  },
-                ]}
+                getFanActions={(bat): KineticRowFanAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'approve',
+                          label: isAr ? 'اعتماد' : isEn ? 'Approve' : 'Valider',
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => handleApproveBat(bat.id),
+                        },
+                        {
+                          id: 'revise',
+                          label: isAr ? 'تعديل' : isEn ? 'Revise' : 'Révision',
+                          icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => {
+                            setActiveBatId(bat.id);
+                            setIsCorrectionModalOpen(true);
+                          },
+                        },
+                      ]
+                }
+                getDetailActions={(bat): KineticDetailAction[] =>
+                  isReadOnlyAuditor
+                    ? []
+                    : [
+                        {
+                          id: 'approve',
+                          label: isAr ? 'اعتماد BAT' : isEn ? 'Approve BAT' : 'Valider BAT',
+                          icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => handleApproveBat(bat.id),
+                        },
+                        {
+                          id: 'revise',
+                          label: isAr ? 'طلب تصحيح' : isEn ? 'Request Revision' : 'Demander Révision',
+                          icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => {
+                            setActiveBatId(bat.id);
+                            setIsCorrectionModalOpen(true);
+                          },
+                        },
+                      ]
+                }
                 renderCard={(bat) => {
                   const badge = getBatStatusBadge(bat.approvalStatus, language);
                   return (
@@ -2364,33 +2461,35 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           Note CDP : {bat.revisionComments}
                         </div>
                       )}
-                      <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveBatId(bat.id);
-                            setIsCorrectionModalOpen(true);
-                          }}
-                          data-sq="ctl"
-                          data-sq-border="none"
-                          className="px-3 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
-                        >
-                          {isAr ? 'طلب تعديل' : isEn ? 'Revision' : 'Demander Révision'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleApproveBat(bat.id);
-                          }}
-                          data-guide-action="pm-approve"
-                          data-sq="ctl"
-                          className="px-3 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors cursor-pointer"
-                        >
-                          {isAr ? 'اعتماد BAT' : isEn ? 'Approve' : 'Valider BAT'}
-                        </button>
-                      </div>
+                      {!isReadOnlyAuditor && (
+                        <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveBatId(bat.id);
+                              setIsCorrectionModalOpen(true);
+                            }}
+                            data-sq="ctl"
+                            data-sq-border="none"
+                            className="px-3 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                          >
+                            {isAr ? 'طلب تعديل' : isEn ? 'Revision' : 'Demander Révision'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleApproveBat(bat.id);
+                            }}
+                            data-guide-action="pm-approve"
+                            data-sq="ctl"
+                            className="px-3 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors cursor-pointer"
+                          >
+                            {isAr ? 'اعتماد BAT' : isEn ? 'Approve' : 'Valider BAT'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 }}
@@ -2401,7 +2500,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
           {displayTab === 'expenses' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 space-y-4">
+              <div className={isReadOnlyAuditor ? 'lg:col-span-12 space-y-4' : 'lg:col-span-7 space-y-4'}>
                 <ScreenCollectionToolbar
                   title={isAr ? 'مصاريف الحملة الميدانية' : isEn ? 'Project Field Expenses' : 'Dépenses Terrain Projet'}
                   liveRegionText={`${filteredProjectExpenses.length} ${isAr ? 'مصاريف' : isEn ? 'expenses' : 'dépenses'}`}
@@ -2429,10 +2528,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   columns={expenseColumns}
                   selectedIds={selectedExpenseIds}
                   onSelectionChange={setSelectedExpenseIds}
-                  onBulkDelete={(ids) => {
-                    batchDeletePmExpenses(Array.from(ids));
-                    setSelectedExpenseIds(new Set<string>());
-                  }}
+                  onBulkDelete={
+                    !isReadOnlyAuditor
+                      ? (ids) => {
+                          batchDeletePmExpenses(Array.from(ids));
+                          setSelectedExpenseIds(new Set<string>());
+                        }
+                      : undefined
+                  }
                   openItemId={inspectedExpense?.id || null}
                   onItemClick={(exp, el) => {
                     if (el) setExpenseOpenerEl(el);
@@ -2501,6 +2604,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 </TabTransitionPanel>
               </div>
 
+              {!isReadOnlyAuditor && (
               <div className="lg:col-span-5 sq-elev-card self-start">
                 <div
                   data-sq="card"
@@ -2537,7 +2641,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   />
                   <LabelInput
                     field="PurchaseAmount"
-                    label={isAr ? 'المبلغ (دج)' : isEn ? 'Amount TTC (DZD)' : 'Montant TTC (DZD)'}
+                    label={isAr ? `المبلغ (${businessCurrency})` : isEn ? `Amount TTC (${businessCurrency})` : `Montant TTC (${businessCurrency})`}
                     type="number"
                     placeholder="8400"
                     value={purchaseAmount}
@@ -2625,6 +2729,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 </form>
                 </div>
               </div>
+              )}
             </div>
           )}
           </div>
@@ -2773,12 +2878,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <InspectorKeyValue label="Matière" value={item.material} mono={false} isLast />
               </InspectorCard>
             </InspectorSection>
-            <InspectorSection index={3}>
-              <InspectorWideButton
-                label={isAr ? '+ إضافة إلى سلة الطباعة' : '+ Ajouter au Bon de Commande Print'}
-                onClick={() => handleAddToCart(item)}
-              />
-            </InspectorSection>
+            {!isReadOnlyAuditor && (
+              <InspectorSection index={3}>
+                <InspectorWideButton
+                  label={isAr ? '+ إضافة إلى سلة الطباعة' : '+ Ajouter au Bon de Commande Print'}
+                  onClick={() => handleAddToCart(item)}
+                />
+              </InspectorSection>
+            )}
           </>
         )}
       />
@@ -2798,38 +2905,44 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         statusClassName={activeOrder ? getOrderStatusBadge(activeOrder.status, language).pillClass : undefined}
         onClose={() => setInspectedOrder(null)}
         onSelectItem={(o) => setInspectedOrder(o)}
-        onDelete={(o) => {
-          batchDeletePmPrintOrders([o.id]);
-          setInspectedOrder(null);
-        }}
+        onDelete={
+          !isReadOnlyAuditor
+            ? (o) => {
+                batchDeletePmPrintOrders([o.id]);
+                setInspectedOrder(null);
+              }
+            : undefined
+        }
         holdToDelete
         renderBody={(order) => (
           <>
-            <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
-              <InspectorQuickActions
-                actions={[
-                  {
-                    id: 'print',
-                    label: isAr ? 'للمطبعة' : 'Imprimeur',
-                    icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: true,
-                    onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
-                  },
-                  {
-                    id: 'deliver',
-                    label: isAr ? 'تم التسليم' : 'Livré',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
-                  },
-                  {
-                    id: 'pin',
-                    label: pinnedOrderIds.has(order.id) ? 'Désépingler' : 'Épingler',
-                    icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleTogglePinOrder(order),
-                  },
-                ]}
-              />
-            </InspectorSection>
+            {!isReadOnlyAuditor && (
+              <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
+                <InspectorQuickActions
+                  actions={[
+                    {
+                      id: 'print',
+                      label: isAr ? 'للمطبعة' : 'Imprimeur',
+                      icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                      primary: true,
+                      onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
+                    },
+                    {
+                      id: 'deliver',
+                      label: isAr ? 'تم التسليم' : 'Livré',
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'delivered'),
+                    },
+                    {
+                      id: 'pin',
+                      label: pinnedOrderIds.has(order.id) ? 'Désépingler' : 'Épingler',
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleTogglePinOrder(order),
+                    },
+                  ]}
+                />
+              </InspectorSection>
+            )}
             <InspectorSection index={1}>
               <InspectorBigStat
                 value={formatMoney(order.totalCostDzd, businessCurrency)}
@@ -2951,10 +3064,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         statusClassName={activeBat ? getBatStatusBadge(activeBat.approvalStatus, language).pillClass : undefined}
         onClose={() => setInspectedBat(null)}
         onSelectItem={(b) => setInspectedBat(b)}
-        onDelete={(b) => {
-          batchDeletePmBatDeliverables([b.id]);
-          setInspectedBat(null);
-        }}
+        onDelete={
+          !isReadOnlyAuditor
+            ? (b) => {
+                batchDeletePmBatDeliverables([b.id]);
+                setInspectedBat(null);
+              }
+            : undefined
+        }
         holdToDelete
         renderBody={(bat) => (
           <>
@@ -2983,34 +3100,36 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 )}
               </div>
             </InspectorSection>
-            <InspectorSection index={1} title={isAr ? 'إجراءات الاعتماد' : 'Contrôle Qualité BAT'}>
-              <InspectorQuickActions
-                actions={[
-                  {
-                    id: 'approve',
-                    label: isAr ? 'اعتماد' : 'Valider BAT',
-                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: true,
-                    onClick: () => handleApproveBat(bat.id),
-                  },
-                  {
-                    id: 'revision',
-                    label: isAr ? 'تصحيح' : 'Corrections',
-                    icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      setActiveBatId(bat.id);
-                      setIsCorrectionModalOpen(true);
+            {!isReadOnlyAuditor && (
+              <InspectorSection index={1} title={isAr ? 'إجراءات الاعتماد' : 'Contrôle Qualité BAT'}>
+                <InspectorQuickActions
+                  actions={[
+                    {
+                      id: 'approve',
+                      label: isAr ? 'اعتماد' : 'Valider BAT',
+                      icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                      primary: true,
+                      onClick: () => handleApproveBat(bat.id),
                     },
-                  },
-                  {
-                    id: 'pin',
-                    label: pinnedBatIds.has(bat.id) ? 'Désépingler' : 'Épingler',
-                    icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => handleTogglePinBat(bat),
-                  },
-                ]}
-              />
-            </InspectorSection>
+                    {
+                      id: 'revision',
+                      label: isAr ? 'تصحيح' : 'Corrections',
+                      icon: <MessageSquare size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        setActiveBatId(bat.id);
+                        setIsCorrectionModalOpen(true);
+                      },
+                    },
+                    {
+                      id: 'pin',
+                      label: pinnedBatIds.has(bat.id) ? 'Désépingler' : 'Épingler',
+                      icon: <Pin size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleTogglePinBat(bat),
+                    },
+                  ]}
+                />
+              </InspectorSection>
+            )}
             <InspectorSection index={2} title={isAr ? 'المواصفات الفنية' : 'Spécifications Prépresse'}>
               <InspectorCard>
                 <InspectorKeyValue label="Espace Couleur" value={bat.colorSpace} />
@@ -3045,10 +3164,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         avatarText="EX"
         onClose={() => setInspectedExpense(null)}
         onSelectItem={(e) => setInspectedExpense(e)}
-        onDelete={(e) => {
-          batchDeletePmExpenses([e.id]);
-          setInspectedExpense(null);
-        }}
+        onDelete={
+          !isReadOnlyAuditor
+            ? (e) => {
+                batchDeletePmExpenses([e.id]);
+                setInspectedExpense(null);
+              }
+            : undefined
+        }
         holdToDelete
         renderBody={(exp) => (
           <>
@@ -3088,7 +3211,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       />
 
       {/* Print Cart Drawer */}
-      {isCartOpen && (
+      {isCartOpen && !isReadOnlyAuditor && !isNonPrintMode && posmPrintEnabled && (
         <div
           dir={isRtl ? 'rtl' : 'ltr'}
           role="dialog"

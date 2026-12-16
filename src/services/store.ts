@@ -26926,8 +26926,10 @@ function createAtriumActions() {
     const taxAmount = Math.round((roundedSubtotal * (taxPercent / 100)) * 100) / 100;
     const totalAmount = roundedSubtotal + taxAmount;
 
-    const invoiceNum = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-    const freelanceCatSettings = selectCurrentBusinessConfigFromState(globalState).categorySettings;
+    const issueDate = new Date().toISOString().split('T')[0];
+    const invoiceNum = allocateDocumentNumberAction('free_fee_note', issueDate, 'NH').formattedNumber;
+    const currentBizCfg = selectCurrentBusinessConfigFromState(globalState);
+    const freelanceCatSettings = currentBizCfg.categorySettings;
     const termsDays = Math.max(0, Number(freelanceCatSettings?.invoicePaymentTermsDays ?? 15));
     const fxRateToDzd = resolveFreelanceFxRate(client.currency, undefined, freelanceCatSettings);
     const totalAmountDzdCentimes = computeInvoiceDzdEquivalentCentimes(totalAmount, client.currency, fxRateToDzd);
@@ -26945,7 +26947,7 @@ function createAtriumActions() {
       fxRateToDzd,
       totalAmountDzdCentimes,
       shareToken: `share_${Date.now()}`,
-      issueDate: new Date().toISOString().split('T')[0],
+      issueDate,
       dueDate: new Date(Date.now() + termsDays * 86400000).toISOString().split('T')[0],
       status: 'Sent',
       items: unbilled.map((t) => ({
@@ -26961,9 +26963,17 @@ function createAtriumActions() {
       totalAmount,
       notes: notes || (globalState.language === 'ar' ? `فاتورة مفصلة عن ${totalHours.toFixed(1)} ساعة من الخدمات الاحترافية.` : globalState.language === 'fr' ? `Facturation détaillée pour ${totalHours.toFixed(1)} heures de prestations professionnelles.` : `Itemized bill for ${totalHours.toFixed(1)} hours of professional services.`),
       paymentDetails: {
-        bankName: 'BEA / International Wire or Algérie Poste',
-        accountHolder: globalState.account.fullName,
-        ribOrIban: '002 00012 34567890 12',
+        bankName: currentBizCfg?.fiscalProfile?.ccp
+          ? 'Algérie Poste / CCP'
+          : currentBizCfg?.fiscalProfile?.rib || currentBizCfg?.fiscalProfile?.ribCcp
+            ? 'RIB / Virement Bancaire'
+            : '—',
+        accountHolder: currentBizCfg?.fiscalProfile?.companyLegalName || globalState.account.fullName || '—',
+        ribOrIban:
+          currentBizCfg?.fiscalProfile?.rib ||
+          currentBizCfg?.fiscalProfile?.ribCcp ||
+          currentBizCfg?.fiscalProfile?.ccp ||
+          '—',
       },
       createdAt: new Date().toISOString(),
     };
@@ -26992,6 +27002,9 @@ function createAtriumActions() {
         freelanceService.upsertTimeLog({ ...t, isInvoiced: true }).catch((err) => {
           console.warn('[store] Failed to update time log in Supabase:', err);
         });
+      });
+      freelanceService.upsertClient(updatedClient).catch((err) => {
+        console.warn('[store] Failed to sync client lifetimeBilled in Supabase:', err);
       });
     }
 
@@ -27071,13 +27084,18 @@ function createAtriumActions() {
     };
     notify();
 
+    const updatedClient = updatedClients.find((c) => c.id === newInv.clientId);
     if (isSupabaseConfigured()) {
       freelanceService.upsertInvoice(newInv).catch((err) => {
         console.warn('[store] Supabase upsertInvoice notice:', err);
       });
+      if (updatedClient) {
+        freelanceService.upsertClient(updatedClient).catch((err) => {
+          console.warn('[store] Supabase upsertClient notice:', err);
+        });
+      }
     }
 
-    const updatedClient = updatedClients.find((c) => c.id === newInv.clientId);
     const after = captureStoreSlices(['freelanceInvoices', 'freelanceClients']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -27229,11 +27247,21 @@ function createAtriumActions() {
     };
     notify();
 
+    const prevClient = globalState.freelanceClients.find((c) => c.id === prev.clientId);
+    const updatedClient =
+      deltaAmount !== 0 ? updatedClients.find((c) => c.id === prev.clientId) : undefined;
     const target = updatedInvoices.find((inv) => inv.id === invoiceId);
-    if (target && isSupabaseConfigured()) {
-      freelanceService.upsertInvoice(target).catch((err) => {
-        console.warn('[store] Supabase updateFreelanceInvoice notice:', err);
-      });
+    if (isSupabaseConfigured()) {
+      if (target) {
+        freelanceService.upsertInvoice(target).catch((err) => {
+          console.warn('[store] Supabase updateFreelanceInvoice notice:', err);
+        });
+      }
+      if (updatedClient) {
+        freelanceService.upsertClient(updatedClient).catch((err) => {
+          console.warn('[store] Supabase updateFreelanceInvoice client notice:', err);
+        });
+      }
     }
 
     const after = captureStoreSlices(['freelanceInvoices', 'freelanceClients']);
@@ -27251,12 +27279,14 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           freelanceService.upsertInvoice(prev).catch(() => {});
+          if (prevClient && deltaAmount !== 0) freelanceService.upsertClient(prevClient).catch(() => {});
         }
       },
       redo: () => {
         restoreStoreSlices(after);
-        if (target && isSupabaseConfigured()) {
-          freelanceService.upsertInvoice(target).catch(() => {});
+        if (isSupabaseConfigured()) {
+          if (target) freelanceService.upsertInvoice(target).catch(() => {});
+          if (updatedClient) freelanceService.upsertClient(updatedClient).catch(() => {});
         }
       },
     });
@@ -27295,18 +27325,27 @@ function createAtriumActions() {
     };
     notify();
 
+    const updatedClient = updatedClients.find((c) => c.id === target.clientId);
     if (isSupabaseConfigured()) {
       const logIdArr = Array.from(loggedIds);
       const runDelete = async () => {
         if (logIdArr.length > 0) {
-          await freelanceService.uninvoiceTimeLogs(invoiceId, logIdArr).catch(() => {});
+          await freelanceService.uninvoiceTimeLogs(invoiceId, logIdArr).catch((err) => {
+            console.warn('[store] Supabase uninvoiceTimeLogs notice:', err);
+          });
         }
-        await freelanceService.deleteInvoice(invoiceId, globalState.currentUser?.id).catch(() => {});
+        await freelanceService.deleteInvoice(invoiceId, globalState.currentUser?.id).catch((err) => {
+          console.warn('[store] Supabase deleteInvoice notice:', err);
+        });
+        if (updatedClient) {
+          await freelanceService.upsertClient(updatedClient).catch((err) => {
+            console.warn('[store] Supabase deleteInvoice client notice:', err);
+          });
+        }
       };
       void runDelete();
     }
 
-    const updatedClient = updatedClients.find((c) => c.id === target.clientId);
     const after = captureStoreSlices(['freelanceInvoices', 'timeLogs', 'freelanceClients']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -27606,7 +27645,7 @@ function createAtriumActions() {
   };
 
   const addFreelanceExpense = (expenseData: Omit<FreelanceExpense, 'id' | 'tenantId' | 'facilityId' | 'createdAt'>) => {
-    const before = captureStoreSlices(['freelanceExpenses']);
+    const before = captureStoreSlices(['freelanceExpenses', 'unifiedPayments', 'scfJournalEntries']);
     const newExp: FreelanceExpense = {
       ...getTraceContext(),
       ...expenseData,
@@ -27627,7 +27666,25 @@ function createAtriumActions() {
       });
     }
 
-    const after = captureStoreSlices(['freelanceExpenses']);
+    const freelanceCatSettings = selectCurrentBusinessConfigFromState(globalState).categorySettings;
+    const fxRate = resolveFreelanceFxRate(newExp.currency, undefined, freelanceCatSettings);
+    const amountDzd = Math.round(Number(newExp.amount || 0) * fxRate * 100) / 100;
+    if (amountDzd > 0) {
+      recordUnifiedPayment({
+        sourceVertical: 'freelance_solo',
+        partyName: newExp.vendor || 'Supplier',
+        method: 'bank_transfer',
+        direction: 'outflow',
+        amountDzd,
+        currency: (newExp.currency as UnifiedCurrency) || 'DZD',
+        fxRate,
+        paymentDate: newExp.date || newExp.createdAt.slice(0, 10),
+        notes: `${newExp.category}${newExp.notes ? ` — ${newExp.notes}` : ''}`,
+        skipRewardEvent: true,
+      });
+    }
+
+    const after = captureStoreSlices(['freelanceExpenses', 'unifiedPayments', 'scfJournalEntries']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'create',
@@ -27699,7 +27756,7 @@ function createAtriumActions() {
     const source = globalState.freelanceInvoices.find((inv) => inv.id === sourceInvoiceId);
     if (!source || !source.recurrenceInterval) return null;
     const issueDate = new Date().toISOString().slice(0, 10);
-    const nextNum = `INV-${new Date().getFullYear()}-${String(globalState.freelanceInvoices.length + 101).padStart(3, '0')}`;
+    const nextNum = allocateDocumentNumberAction('free_fee_note', issueDate, 'NH').formattedNumber;
     const termsDays = selectCurrentBusinessConfigFromState(globalState).categorySettings?.invoicePaymentTermsDays ?? 15;
     const draftPayload = buildRecurringDraftFromInvoice(source, nextNum, issueDate, termsDays);
     const created = createFreelanceInvoice(draftPayload);
@@ -28236,7 +28293,8 @@ function createAtriumActions() {
     const entry = (globalState.freelanceTranslationEntries || []).find((e) => e.id === entryId);
     if (!entry) return null;
     const client = globalState.freelanceClients.find((c) => c.id === entry.clientId);
-    const invNum = `INV-TR-${new Date().getFullYear()}-${String(globalState.freelanceInvoices.length + 1).padStart(3, '0')}`;
+    const issueDate = new Date().toISOString().slice(0, 10);
+    const invNum = allocateDocumentNumberAction('free_fee_note', issueDate, 'NH').formattedNumber;
     const termsDays = Math.max(0, Number(selectCurrentBusinessConfigFromState(globalState).categorySettings?.invoicePaymentTermsDays ?? 15));
     const inv = createFreelanceInvoice({
       clientId: entry.clientId,
@@ -28245,7 +28303,7 @@ function createAtriumActions() {
       clientEmail: client?.email || '',
       invoiceNumber: invNum,
       currency: entry.currency,
-      issueDate: new Date().toISOString().slice(0, 10),
+      issueDate,
       dueDate: new Date(Date.now() + termsDays * 86400000).toISOString().slice(0, 10),
       status: 'Sent',
       items: [
@@ -28275,7 +28333,9 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      freelanceService.upsertTranslationRegister(updated).catch(() => {});
+      freelanceService.upsertTranslationRegister(updated).catch((err) => {
+        console.warn('[store] Supabase upsertTranslationRegister notice:', err);
+      });
     }
     return inv;
   };
@@ -28390,7 +28450,8 @@ function createAtriumActions() {
     const shoot = (globalState.freelancePhotoShoots || []).find((s) => s.id === shootId);
     if (!shoot) return null;
     const client = globalState.freelanceClients.find((c) => c.id === shoot.clientId);
-    const invNum = `INV-PH-${new Date().getFullYear()}-${String(globalState.freelanceInvoices.length + 1).padStart(3, '0')}`;
+    const issueDate = new Date().toISOString().slice(0, 10);
+    const invNum = allocateDocumentNumberAction('free_fee_note', issueDate, 'NH').formattedNumber;
     const termsDays = Math.max(0, Number(selectCurrentBusinessConfigFromState(globalState).categorySettings?.invoicePaymentTermsDays ?? 15));
     const inv = createFreelanceInvoice({
       clientId: shoot.clientId,
@@ -28399,7 +28460,7 @@ function createAtriumActions() {
       clientEmail: client?.email || '',
       invoiceNumber: invNum,
       currency: shoot.currency,
-      issueDate: new Date().toISOString().slice(0, 10),
+      issueDate,
       dueDate: new Date(Date.now() + termsDays * 86400000).toISOString().slice(0, 10),
       status: 'Sent',
       items: [
@@ -28425,7 +28486,9 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      freelanceService.upsertPhotoShoot(updated).catch(() => {});
+      freelanceService.upsertPhotoShoot(updated).catch((err) => {
+        console.warn('[store] Supabase upsertPhotoShoot notice:', err);
+      });
     }
     return inv;
   };
@@ -28464,6 +28527,9 @@ function createAtriumActions() {
       'rentableUnits',
       'rentalAssetLogs',
       'rentalRenters',
+      'unifiedPayments',
+      'crmParties',
+      'crmPartyLinks',
     ]);
     const bookingId =
       typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `bk_${Date.now()}`;
@@ -28533,18 +28599,25 @@ function createAtriumActions() {
       };
     }
 
-    const updatedRenters =
-      newBooking.renterId && (newBooking.driverLicenseNumber || newBooking.driverLicenseExpiry)
-        ? globalState.rentalRenters.map((r) =>
-            r.id === newBooking.renterId
-              ? {
-                  ...r,
-                  driverLicenseNumber: r.driverLicenseNumber || newBooking.driverLicenseNumber,
-                  driverLicenseExpiry: r.driverLicenseExpiry || newBooking.driverLicenseExpiry,
-                }
-              : r
-          )
-        : globalState.rentalRenters;
+    const prevRenter = newBooking.renterId
+      ? globalState.rentalRenters.find((r) => r.id === newBooking.renterId)
+      : undefined;
+    const updatedRenters = prevRenter
+      ? globalState.rentalRenters.map((r) =>
+          r.id === prevRenter.id
+            ? {
+                ...r,
+                totalBookings: (r.totalBookings || 0) + 1,
+                totalSpent: (r.totalSpent || 0) + Number(newBooking.paidAmount || 0),
+                driverLicenseNumber: r.driverLicenseNumber || newBooking.driverLicenseNumber,
+                driverLicenseExpiry: r.driverLicenseExpiry || newBooking.driverLicenseExpiry,
+              }
+            : r
+        )
+      : globalState.rentalRenters;
+    const nextRenter = prevRenter
+      ? updatedRenters.find((r) => r.id === prevRenter.id)
+      : undefined;
 
     const prevUnit = targetUnit;
     const updatedUnits = globalState.rentableUnits.map((u) => {
@@ -28568,13 +28641,41 @@ function createAtriumActions() {
     };
     notify();
 
+    if (newDeposit && newDeposit.status === 'Held' && newDeposit.amount > 0) {
+      const partyLink = ensurePartyForEntity({
+        sourceVertical: 'rental_booking',
+        entityType: 'renter',
+        entityId: prevRenter?.id || newBooking.renterId || newBooking.id,
+        partyKind: prevRenter?.companyName || newBooking.renterCompany ? 'company' : 'person',
+        displayName: newBooking.renterName,
+        phone: newBooking.renterPhone || prevRenter?.phone,
+        email: newBooking.renterEmail || prevRenter?.email,
+      });
+      recordUnifiedPayment({
+        sourceVertical: 'rental_booking',
+        partyId: partyLink.party.id,
+        partyName: newBooking.renterName,
+        method: 'cash',
+        direction: 'inflow',
+        amountDzd: newDeposit.amount,
+        currency: (newDeposit.currency as UnifiedCurrency) || 'DZD',
+        notes: `Deposit Held · ${newBooking.unitName}`,
+        idempotencyKey: `dep_hold_${newDeposit.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+
     if (isSupabaseConfigured()) {
-      rentalService.upsertBooking(newBooking).catch(() => {});
+      rentalService.upsertBooking(newBooking).catch((err) => console.warn('[store] Supabase upsertBooking notice:', err));
+      if (nextRenter) {
+        rentalService.upsertRenter(nextRenter).catch((err) => console.warn('[store] Supabase upsertRenter notice:', err));
+      }
       if (newDeposit) {
         rentalService.upsertDeposit(newDeposit).catch((err) => console.warn('[store] Supabase upsertDeposit notice:', err));
       }
       if (initialCheckLog) {
-        rentalService.upsertAssetCheckLog(initialCheckLog).catch(() => {});
+        rentalService.upsertAssetCheckLog(initialCheckLog).catch((err) => console.warn('[store] Supabase upsertAssetCheckLog notice:', err));
       }
       const chgUnit = updatedUnits.find((u) => u.id === newBooking.unitId);
       if (chgUnit && newBooking.status === 'CheckedIn') {
@@ -28589,6 +28690,9 @@ function createAtriumActions() {
       'rentableUnits',
       'rentalAssetLogs',
       'rentalRenters',
+      'unifiedPayments',
+      'crmParties',
+      'crmPartyLinks',
     ]);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -28603,10 +28707,11 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          rentalService.deleteBooking(newBooking.id, globalState.currentUser?.id).catch(() => {});
-          if (newDeposit) rentalService.deleteDeposit(newDeposit.id, globalState.currentUser?.id).catch(() => {});
-          if (initialCheckLog) rentalService.deleteAssetCheckLog(initialCheckLog.id, globalState.currentUser?.id).catch(() => {});
-          if (prevUnit && newBooking.status === 'CheckedIn') rentalService.upsertUnit(prevUnit).catch(() => {});
+          rentalService.deleteBooking(newBooking.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo deleteBooking:', err));
+          if (prevRenter) rentalService.upsertRenter(prevRenter).catch((err) => console.warn('[store] undo upsertRenter:', err));
+          if (newDeposit) rentalService.deleteDeposit(newDeposit.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo deleteDeposit:', err));
+          if (initialCheckLog) rentalService.deleteAssetCheckLog(initialCheckLog.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo deleteAssetCheckLog:', err));
+          if (prevUnit && newBooking.status === 'CheckedIn') rentalService.upsertUnit(prevUnit).catch((err) => console.warn('[store] undo upsertUnit:', err));
         }
       },
       redo: () => {
@@ -28614,17 +28719,20 @@ function createAtriumActions() {
         if (isSupabaseConfigured()) {
           syncCoordinator.restoreRow('rental_bookings', newBooking.id, globalState.currentUser?.id)
             .then(() => rentalService.upsertBooking(newBooking))
-            .catch(() => {});
+            .catch((err) => console.warn('[store] redo upsertBooking:', err));
+          if (nextRenter) {
+            rentalService.upsertRenter(nextRenter).catch((err) => console.warn('[store] redo upsertRenter:', err));
+          }
           if (newDeposit) {
             syncCoordinator.restoreRow('rental_security_deposits', newDeposit.id, globalState.currentUser?.id)
               .then(() => rentalService.upsertDeposit(newDeposit!))
-              .catch(() => {});
+              .catch((err) => console.warn('[store] redo upsertDeposit:', err));
           }
           if (initialCheckLog) {
-            rentalService.upsertAssetCheckLog(initialCheckLog).catch(() => {});
+            rentalService.upsertAssetCheckLog(initialCheckLog).catch((err) => console.warn('[store] redo upsertAssetCheckLog:', err));
           }
           if (chgUnit && newBooking.status === 'CheckedIn') {
-            rentalService.upsertUnit(chgUnit).catch(() => {});
+            rentalService.upsertUnit(chgUnit).catch((err) => console.warn('[store] redo upsertUnit:', err));
           }
         }
       },
@@ -28723,18 +28831,37 @@ function createAtriumActions() {
   const deleteRentalBooking = (id: string) => {
     const target = globalState.rentalBookings.find((b) => b.id === id);
     if (!target) return;
-    const before = captureStoreSlices(['rentalBookings']);
+    const before = captureStoreSlices(['rentalBookings', 'rentalRenters']);
+    const prevRenter = target.renterId
+      ? globalState.rentalRenters.find((r) => r.id === target.renterId)
+      : undefined;
+    const updatedRenters = prevRenter
+      ? globalState.rentalRenters.map((r) =>
+          r.id === prevRenter.id
+            ? {
+                ...r,
+                totalBookings: Math.max(0, (r.totalBookings || 0) - 1),
+                totalSpent: Math.max(0, (r.totalSpent || 0) - Number(target.paidAmount || 0)),
+              }
+            : r
+        )
+      : globalState.rentalRenters;
+    const nextRenter = prevRenter ? updatedRenters.find((r) => r.id === prevRenter.id) : undefined;
     globalState = {
       ...globalState,
       rentalBookings: globalState.rentalBookings.filter((b) => b.id !== id),
+      rentalRenters: updatedRenters,
     };
     notify();
 
     if (isSupabaseConfigured()) {
       rentalService.deleteBooking(id, globalState.currentUser?.id).catch((err) => console.warn('[store] Supabase deleteRentalBooking notice:', err));
+      if (nextRenter) {
+        rentalService.upsertRenter(nextRenter).catch((err) => console.warn('[store] Supabase deleteRentalBooking renter notice:', err));
+      }
     }
 
-    const after = captureStoreSlices(['rentalBookings']);
+    const after = captureStoreSlices(['rentalBookings', 'rentalRenters']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'delete',
@@ -28748,13 +28875,15 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('rental_bookings', id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.restoreRow('rental_bookings', id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo restore booking:', err));
+          if (prevRenter) rentalService.upsertRenter(prevRenter).catch((err) => console.warn('[store] undo restore renter:', err));
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          rentalService.deleteBooking(id, globalState.currentUser?.id).catch(() => {});
+          rentalService.deleteBooking(id, globalState.currentUser?.id).catch((err) => console.warn('[store] redo delete booking:', err));
+          if (nextRenter) rentalService.upsertRenter(nextRenter).catch((err) => console.warn('[store] redo renter:', err));
         }
       },
     });
@@ -28961,13 +29090,13 @@ function createAtriumActions() {
       operationType: 'status',
       summary: ul(
         lateFeeDzd > 0
-          ? `Checked out: ${booking.renterName} (+${lateFeeDzd.toLocaleString()} DZD late fee)`
+          ? `Checked out: ${booking.renterName} (+${lateFeeDzd.toLocaleString()} ${booking.currency || 'DZD'} late fee)`
           : `Checked out: ${booking.renterName} (${booking.unitName})`,
         lateFeeDzd > 0
-          ? `Sortie terminée : ${booking.renterName} (+${lateFeeDzd.toLocaleString()} DZD retard)`
+          ? `Sortie terminée : ${booking.renterName} (+${lateFeeDzd.toLocaleString()} ${booking.currency || 'DZD'} retard)`
           : `Sortie terminée : ${booking.renterName} (${booking.unitName})`,
         lateFeeDzd > 0
-          ? `تسجيل خروج: ${booking.renterName} (+${lateFeeDzd.toLocaleString()} دج تأخير)`
+          ? `تسجيل خروج: ${booking.renterName} (+${lateFeeDzd.toLocaleString()} ${booking.currency || 'DZD'} تأخير)`
           : `تسجيل خروج: ${booking.renterName} (${booking.unitName})`
       ),
       entityLabel: booking.unitName,
@@ -29372,7 +29501,13 @@ function createAtriumActions() {
     const prevBooking = target.bookingId
       ? globalState.rentalBookings.find((b) => b.id === target.bookingId)
       : undefined;
-    const before = captureStoreSlices(['securityDeposits', 'rentalBookings']);
+    const before = captureStoreSlices([
+      'securityDeposits',
+      'rentalBookings',
+      'unifiedPayments',
+      'crmParties',
+      'crmPartyLinks',
+    ]);
 
     const updatedDeposits = globalState.securityDeposits.map((d) =>
       d.id === depositId
@@ -29392,6 +29527,34 @@ function createAtriumActions() {
     };
     notify();
 
+    if (target.status === 'Held' && target.amount > 0) {
+      const renter = prevBooking?.renterId
+        ? globalState.rentalRenters.find((r) => r.id === prevBooking.renterId)
+        : undefined;
+      const partyLink = ensurePartyForEntity({
+        sourceVertical: 'rental_booking',
+        entityType: 'renter',
+        entityId: renter?.id || target.bookingId || target.id,
+        partyKind: renter?.companyName || prevBooking?.renterCompany ? 'company' : 'person',
+        displayName: target.renterName,
+        phone: prevBooking?.renterPhone || renter?.phone,
+        email: prevBooking?.renterEmail || renter?.email,
+      });
+      recordUnifiedPayment({
+        sourceVertical: 'rental_booking',
+        partyId: partyLink.party.id,
+        partyName: target.renterName,
+        method: (target.paymentMethod || 'cash').toLowerCase(),
+        direction: 'outflow',
+        amountDzd: target.amount,
+        currency: (target.currency as UnifiedCurrency) || 'DZD',
+        notes: `Deposit Refund · ${target.unitName}`,
+        idempotencyKey: `dep_rel_${target.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+
     const nextDeposit = updatedDeposits.find((d) => d.id === depositId);
     const nextBooking = target.bookingId ? updatedBookings.find((b) => b.id === target.bookingId) : undefined;
     if (isSupabaseConfigured()) {
@@ -29399,7 +29562,13 @@ function createAtriumActions() {
       if (nextBooking) rentalService.upsertBooking(nextBooking).catch(console.warn);
     }
 
-    const after = captureStoreSlices(['securityDeposits', 'rentalBookings']);
+    const after = captureStoreSlices([
+      'securityDeposits',
+      'rentalBookings',
+      'unifiedPayments',
+      'crmParties',
+      'crmPartyLinks',
+    ]);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'status',
@@ -29413,15 +29582,15 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          rentalService.upsertDeposit(target).catch(() => {});
-          if (prevBooking) rentalService.upsertBooking(prevBooking).catch(() => {});
+          rentalService.upsertDeposit(target).catch((err) => console.warn('[store] undo upsertDeposit:', err));
+          if (prevBooking) rentalService.upsertBooking(prevBooking).catch((err) => console.warn('[store] undo upsertBooking:', err));
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          if (nextDeposit) rentalService.upsertDeposit(nextDeposit).catch(() => {});
-          if (nextBooking) rentalService.upsertBooking(nextBooking).catch(() => {});
+          if (nextDeposit) rentalService.upsertDeposit(nextDeposit).catch((err) => console.warn('[store] redo upsertDeposit:', err));
+          if (nextBooking) rentalService.upsertBooking(nextBooking).catch((err) => console.warn('[store] redo upsertBooking:', err));
         }
       },
     });
@@ -29454,7 +29623,13 @@ function createAtriumActions() {
     const prevBooking = target.bookingId
       ? globalState.rentalBookings.find((b) => b.id === target.bookingId)
       : undefined;
-    const before = captureStoreSlices(['securityDeposits', 'rentalBookings']);
+    const before = captureStoreSlices([
+      'securityDeposits',
+      'rentalBookings',
+      'unifiedPayments',
+      'crmParties',
+      'crmPartyLinks',
+    ]);
 
     const updatedDeposits = globalState.securityDeposits.map((d) =>
       d.id === depositId
@@ -29482,6 +29657,35 @@ function createAtriumActions() {
     };
     notify();
 
+    const refundRemainderDzd = Math.max(0, heldAmount - validation.clampedAmount);
+    if (refundRemainderDzd > 0) {
+      const renter = prevBooking?.renterId
+        ? globalState.rentalRenters.find((r) => r.id === prevBooking.renterId)
+        : undefined;
+      const partyLink = ensurePartyForEntity({
+        sourceVertical: 'rental_booking',
+        entityType: 'renter',
+        entityId: renter?.id || target.bookingId || target.id,
+        partyKind: renter?.companyName || prevBooking?.renterCompany ? 'company' : 'person',
+        displayName: target.renterName,
+        phone: prevBooking?.renterPhone || renter?.phone,
+        email: prevBooking?.renterEmail || renter?.email,
+      });
+      recordUnifiedPayment({
+        sourceVertical: 'rental_booking',
+        partyId: partyLink.party.id,
+        partyName: target.renterName,
+        method: (target.paymentMethod || 'cash').toLowerCase(),
+        direction: 'outflow',
+        amountDzd: refundRemainderDzd,
+        currency: (target.currency as UnifiedCurrency) || 'DZD',
+        notes: `Deposit Remainder Refund · ${target.unitName}`,
+        idempotencyKey: `dep_ded_ref_${target.id}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+    }
+
     const nextDeposit = updatedDeposits.find((d) => d.id === depositId);
     const nextBooking = target.bookingId ? updatedBookings.find((b) => b.id === target.bookingId) : undefined;
     if (isSupabaseConfigured()) {
@@ -29489,7 +29693,13 @@ function createAtriumActions() {
       if (nextBooking) rentalService.upsertBooking(nextBooking).catch(console.warn);
     }
 
-    const after = captureStoreSlices(['securityDeposits', 'rentalBookings']);
+    const after = captureStoreSlices([
+      'securityDeposits',
+      'rentalBookings',
+      'unifiedPayments',
+      'crmParties',
+      'crmPartyLinks',
+    ]);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'status',
@@ -29503,15 +29713,15 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          rentalService.upsertDeposit(target).catch(() => {});
-          if (prevBooking) rentalService.upsertBooking(prevBooking).catch(() => {});
+          rentalService.upsertDeposit(target).catch((err) => console.warn('[store] undo upsertDeposit:', err));
+          if (prevBooking) rentalService.upsertBooking(prevBooking).catch((err) => console.warn('[store] undo upsertBooking:', err));
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          if (nextDeposit) rentalService.upsertDeposit(nextDeposit).catch(() => {});
-          if (nextBooking) rentalService.upsertBooking(nextBooking).catch(() => {});
+          if (nextDeposit) rentalService.upsertDeposit(nextDeposit).catch((err) => console.warn('[store] redo upsertDeposit:', err));
+          if (nextBooking) rentalService.upsertBooking(nextBooking).catch((err) => console.warn('[store] redo upsertBooking:', err));
         }
       },
     });
@@ -29537,15 +29747,11 @@ function createAtriumActions() {
         }
       }
       if (!allocatedNumber) {
-        const year = new Date().getFullYear();
-        const existingSeqs = globalState.securityDeposits
-          .map((d) => {
-            const match = String(d.depositReceiptNumber || '').match(/(\d+)$/);
-            return match ? Number(match[1]) : 0;
-          })
-          .filter((n) => n > 0);
-        const nextNum = (existingSeqs.length > 0 ? Math.max(...existingSeqs) : 0) + 1;
-        allocatedNumber = `DR-${year}-${String(nextNum).padStart(5, '0')}`;
+        allocatedNumber = allocateDocumentNumberAction(
+          'deposit_receipt',
+          new Date().toISOString().slice(0, 10),
+          'DR'
+        ).formattedNumber;
       }
     }
 
@@ -29632,6 +29838,18 @@ function createAtriumActions() {
     };
     notify();
 
+    if (isSupabaseConfigured()) {
+      runWithConcurrency(
+        [
+          ...freshUnits.map((u) => () => rentalService.upsertUnit(u)),
+          ...freshRenters.map((r) => () => rentalService.upsertRenter(r)),
+          ...freshBookings.map((b) => () => rentalService.upsertBooking(b)),
+          ...freshDeposits.map((d) => () => rentalService.upsertDeposit(d)),
+        ],
+        4
+      ).catch((err) => console.warn('[store] resetVenueMockData Supabase sync notice:', err));
+    }
+
     const after = captureStoreSlices(['rentableUnits', 'rentalRenters', 'rentalBookings', 'securityDeposits']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
@@ -29655,6 +29873,7 @@ function createAtriumActions() {
   const upsertRentalPricingRule = (
     input: Omit<RentalPricingRule, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ): RentalPricingRule => {
+    const before = captureStoreSlices(['rentalPricingRules']);
     const existing = input.id
       ? (globalState.rentalPricingRules || []).find((r) => r.id === input.id)
       : undefined;
@@ -29675,8 +29894,35 @@ function createAtriumActions() {
     globalState = { ...globalState, rentalPricingRules: nextList };
     notify();
     if (isSupabaseConfigured()) {
-      rentalService.upsertPricingRule(record).catch(() => {});
+      rentalService.upsertPricingRule(record).catch((err) => console.warn('[store] upsertPricingRule:', err));
     }
+    const after = captureStoreSlices(['rentalPricingRules']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: existing ? 'edit' : 'create',
+      summary: ul(
+        `Saved pricing rule: ${record.name}`,
+        `Règle tarifaire enregistrée : ${record.name}`,
+        `حفظ قاعدة التسعير: ${record.name}`
+      ),
+      entityLabel: record.name,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          if (existing) rentalService.upsertPricingRule(existing).catch((err) => console.warn('[store] undo pricingRule:', err));
+          else rentalService.deletePricingRule(record.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo delete pricingRule:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('rental_pricing_rules', record.id, globalState.currentUser?.id)
+            .then(() => rentalService.upsertPricingRule(record))
+            .catch((err) => console.warn('[store] redo pricingRule:', err));
+        }
+      },
+    });
     showToast({
       type: 'success',
       title: record.name,
@@ -29688,19 +29934,47 @@ function createAtriumActions() {
   const deleteRentalPricingRule = (id: string) => {
     const existing = (globalState.rentalPricingRules || []).find((r) => r.id === id);
     if (!existing) return;
+    const before = captureStoreSlices(['rentalPricingRules']);
     globalState = {
       ...globalState,
       rentalPricingRules: (globalState.rentalPricingRules || []).filter((r) => r.id !== id),
     };
     notify();
     if (isSupabaseConfigured()) {
-      rentalService.deletePricingRule(id, globalState.currentUser?.id).catch(() => {});
+      rentalService.deletePricingRule(id, globalState.currentUser?.id).catch((err) => console.warn('[store] deletePricingRule:', err));
     }
+    const after = captureStoreSlices(['rentalPricingRules']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'delete',
+      summary: ul(
+        `Deleted pricing rule: ${existing.name}`,
+        `Règle tarifaire supprimée : ${existing.name}`,
+        `حذف قاعدة التسعير: ${existing.name}`
+      ),
+      entityLabel: existing.name,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('rental_pricing_rules', id, globalState.currentUser?.id)
+            .then(() => rentalService.upsertPricingRule(existing))
+            .catch((err) => console.warn('[store] undo deletePricingRule:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          rentalService.deletePricingRule(id, globalState.currentUser?.id).catch((err) => console.warn('[store] redo deletePricingRule:', err));
+        }
+      },
+    });
   };
 
   const upsertRentalContractTemplate = (
     input: Omit<RentalContractTemplate, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ): RentalContractTemplate => {
+    const before = captureStoreSlices(['rentalContractTemplates']);
     const existing = input.id
       ? (globalState.rentalContractTemplates || []).find((tpl) => tpl.id === input.id)
       : undefined;
@@ -29726,8 +30000,35 @@ function createAtriumActions() {
     globalState = { ...globalState, rentalContractTemplates: nextList };
     notify();
     if (isSupabaseConfigured()) {
-      rentalService.upsertContractTemplate(record).catch(() => {});
+      rentalService.upsertContractTemplate(record).catch((err) => console.warn('[store] upsertContractTemplate:', err));
     }
+    const after = captureStoreSlices(['rentalContractTemplates']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: existing ? 'edit' : 'create',
+      summary: ul(
+        `Saved contract template: ${record.name}`,
+        `Modèle de contrat enregistré : ${record.name}`,
+        `حفظ نموذج العقد: ${record.name}`
+      ),
+      entityLabel: record.name,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          if (existing) rentalService.upsertContractTemplate(existing).catch((err) => console.warn('[store] undo contractTemplate:', err));
+          else rentalService.deleteContractTemplate(record.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo delete contractTemplate:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('rental_contract_templates', record.id, globalState.currentUser?.id)
+            .then(() => rentalService.upsertContractTemplate(record))
+            .catch((err) => console.warn('[store] redo contractTemplate:', err));
+        }
+      },
+    });
     showToast({
       type: 'success',
       title: record.name,
@@ -29739,6 +30040,7 @@ function createAtriumActions() {
   const deleteRentalContractTemplate = (id: string) => {
     const existing = (globalState.rentalContractTemplates || []).find((tpl) => tpl.id === id);
     if (!existing) return;
+    const before = captureStoreSlices(['rentalContractTemplates']);
     globalState = {
       ...globalState,
       rentalContractTemplates: (globalState.rentalContractTemplates || []).filter(
@@ -29747,8 +30049,34 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      rentalService.deleteContractTemplate(id, globalState.currentUser?.id).catch(() => {});
+      rentalService.deleteContractTemplate(id, globalState.currentUser?.id).catch((err) => console.warn('[store] deleteContractTemplate:', err));
     }
+    const after = captureStoreSlices(['rentalContractTemplates']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'delete',
+      summary: ul(
+        `Deleted contract template: ${existing.name}`,
+        `Modèle de contrat supprimé : ${existing.name}`,
+        `حذف نموذج العقد: ${existing.name}`
+      ),
+      entityLabel: existing.name,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('rental_contract_templates', id, globalState.currentUser?.id)
+            .then(() => rentalService.upsertContractTemplate(existing))
+            .catch((err) => console.warn('[store] undo deleteContractTemplate:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          rentalService.deleteContractTemplate(id, globalState.currentUser?.id).catch((err) => console.warn('[store] redo deleteContractTemplate:', err));
+        }
+      },
+    });
   };
 
   const signRentalBookingContract = (
@@ -29787,6 +30115,8 @@ function createAtriumActions() {
       loggedAt?: string;
     }
   ): RentalAssetCheckLog => {
+    const before = captureStoreSlices(['rentalAssetLogs', 'rentableUnits']);
+    const prevUnit = globalState.rentableUnits.find((u) => u.id === input.unitId);
     const nowIso = new Date().toISOString();
     const log: RentalAssetCheckLog = {
       ...getTraceContext(),
@@ -29824,9 +30154,37 @@ function createAtriumActions() {
     notify();
     const updatedUnit = nextUnits.find((u) => u.id === log.unitId);
     if (isSupabaseConfigured()) {
-      rentalService.upsertAssetCheckLog(log).catch(() => {});
-      if (updatedUnit) rentalService.upsertUnit(updatedUnit).catch(() => {});
+      rentalService.upsertAssetCheckLog(log).catch((err) => console.warn('[store] upsertAssetCheckLog:', err));
+      if (updatedUnit) rentalService.upsertUnit(updatedUnit).catch((err) => console.warn('[store] upsertUnit:', err));
     }
+    const after = captureStoreSlices(['rentalAssetLogs', 'rentableUnits']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'create',
+      summary: ul(
+        `Asset log (${log.logType}): ${log.unitName}`,
+        `Journal matériel (${log.logType}) : ${log.unitName}`,
+        `سجل الأصل: ${log.unitName}`
+      ),
+      entityLabel: log.unitName,
+      toastType: log.damageDetected ? 'warning' : 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          rentalService.deleteAssetCheckLog(log.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo assetLog:', err));
+          if (prevUnit) rentalService.upsertUnit(prevUnit).catch((err) => console.warn('[store] undo unit:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('rental_asset_check_logs', log.id, globalState.currentUser?.id)
+            .then(() => rentalService.upsertAssetCheckLog(log))
+            .catch((err) => console.warn('[store] redo assetLog:', err));
+          if (updatedUnit) rentalService.upsertUnit(updatedUnit).catch((err) => console.warn('[store] redo unit:', err));
+        }
+      },
+    });
     showToast({
       type: log.damageDetected ? 'warning' : 'success',
       title: log.unitName,
@@ -29838,6 +30196,7 @@ function createAtriumActions() {
   const upsertRentalCoworkingSubscription = (
     input: Omit<RentalCoworkingSubscription, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ): RentalCoworkingSubscription => {
+    const before = captureStoreSlices(['rentalCoworkingSubscriptions']);
     const existing = input.id
       ? (globalState.rentalCoworkingSubscriptions || []).find((s) => s.id === input.id)
       : undefined;
@@ -29856,8 +30215,35 @@ function createAtriumActions() {
     globalState = { ...globalState, rentalCoworkingSubscriptions: nextSubs };
     notify();
     if (isSupabaseConfigured()) {
-      rentalService.upsertCoworkingSubscription(sub).catch(() => {});
+      rentalService.upsertCoworkingSubscription(sub).catch((err) => console.warn('[store] upsertCoworkingSub:', err));
     }
+    const after = captureStoreSlices(['rentalCoworkingSubscriptions']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: existing ? 'edit' : 'create',
+      summary: ul(
+        `Coworking pass: ${sub.renterName}`,
+        `Abonnement coworking : ${sub.renterName}`,
+        `اشتراك مساحة العمل: ${sub.renterName}`
+      ),
+      entityLabel: sub.renterName,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          if (existing) rentalService.upsertCoworkingSubscription(existing).catch((err) => console.warn('[store] undo coworking:', err));
+          else syncCoordinator.softDeleteRow('rental_coworking_subscriptions', sub.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo delete coworking:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('rental_coworking_subscriptions', sub.id, globalState.currentUser?.id)
+            .then(() => rentalService.upsertCoworkingSubscription(sub))
+            .catch((err) => console.warn('[store] redo coworking:', err));
+        }
+      },
+    });
     showToast({
       type: 'success',
       title: sub.renterName,
@@ -29895,6 +30281,7 @@ function createAtriumActions() {
       return { success: false, remainingHours: remaining, reason: 'INSUFFICIENT_HOURS' };
     }
 
+    const before = captureStoreSlices(['rentalCoworkingSubscriptions']);
     const nextUsed = Math.round((Number(sub.usedHours) + req) * 100) / 100;
     const updatedSub: RentalCoworkingSubscription = {
       ...sub,
@@ -29909,8 +30296,32 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      rentalService.upsertCoworkingSubscription(updatedSub).catch(() => {});
+      rentalService.upsertCoworkingSubscription(updatedSub).catch((err) => console.warn('[store] consumeCoworkingHours:', err));
     }
+    const after = captureStoreSlices(['rentalCoworkingSubscriptions']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'edit',
+      summary: ul(
+        `Consumed ${req}h coworking (${sub.renterName})`,
+        `Décompte ${req}h coworking (${sub.renterName})`,
+        `استهلاك ${req} ساعات (${sub.renterName})`
+      ),
+      entityLabel: sub.renterName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          rentalService.upsertCoworkingSubscription(sub).catch((err) => console.warn('[store] undo consumeCoworking:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          rentalService.upsertCoworkingSubscription(updatedSub).catch((err) => console.warn('[store] redo consumeCoworking:', err));
+        }
+      },
+    });
     showToast({
       type: 'success',
       title: sub.renterName,
@@ -30066,6 +30477,11 @@ function createAtriumActions() {
         balanceDue: nextBalance,
         stagedPaymentSchedule: nextSchedule,
       });
+      if (renter) {
+        updateRentalRenter(renter.id, {
+          totalSpent: Number(renter.totalSpent || 0) + amountDzd,
+        });
+      }
 
       if (payment.status === 'posted') {
         const policy = getRewardsPolicyForContext(
@@ -30138,10 +30554,16 @@ function createAtriumActions() {
         pricingRules: globalState.rentalPricingRules || [],
       });
 
+      const summaryName = (ev.summary || 'iCal Guest').trim();
+      const matchedRenter =
+        globalState.rentalRenters.find(
+          (r) => r.fullName.trim().toLowerCase() === summaryName.toLowerCase()
+        ) || createRentalRenter({ fullName: summaryName, phone: '' });
+
       const created = createRentalBooking({
-        renterId: globalState.rentalRenters[0]?.id || '',
-        renterName: ev.summary || 'iCal Import',
-        renterPhone: '+213 550 00 00 00',
+        renterId: matchedRenter.id,
+        renterName: matchedRenter.fullName,
+        renterPhone: matchedRenter.phone || '',
         unitId: matchedUnit.id,
         unitName: matchedUnit.name,
         unitType: matchedUnit.type,
@@ -30938,6 +31360,14 @@ function createAtriumActions() {
       const rate = Math.round((presentCount / studentRecords.length) * 1000) / 10;
       return { ...st, attendanceRatePercent: rate };
     });
+    const prevStudentsById = new Map((globalState.eduStudents || []).map((st) => [st.id, st]));
+    const changedStudents = updatedStudents.filter((st) => {
+      const prevSt = prevStudentsById.get(st.id);
+      return prevSt && prevSt.attendanceRatePercent !== st.attendanceRatePercent;
+    });
+    const prevChangedStudents = changedStudents
+      .map((st) => prevStudentsById.get(st.id))
+      .filter((st): st is EduStudent => Boolean(st));
 
     globalState = {
       ...globalState,
@@ -30952,11 +31382,12 @@ function createAtriumActions() {
       runWithConcurrency(
         [
           ...newRecords.map((rec) => () => educationService.upsertAttendance(rec)),
+          ...changedStudents.map((st) => () => educationService.upsertStudent(st)),
           ...(targetSession ? [() => educationService.upsertSession(targetSession)] : []),
         ],
         4
       ).catch((err) => {
-        console.error('[Atrium Sync] Failed to sync batch edu_attendance:', err);
+        console.warn('[Atrium Sync] Failed to sync batch edu_attendance:', err);
       });
     }
 
@@ -30982,10 +31413,11 @@ function createAtriumActions() {
                 .filter((rec) => !prevIds.has(rec.id))
                 .map((rec) => () => syncCoordinator.softDeleteRow('edu_attendance', rec.id, globalState.currentUser?.id)),
               ...prevAttendanceForSession.map((rec) => () => educationService.upsertAttendance(rec)),
+              ...prevChangedStudents.map((st) => () => educationService.upsertStudent(st)),
               ...(prevSession ? [() => educationService.upsertSession(prevSession)] : []),
             ],
             4
-          ).catch(() => {});
+          ).catch((err) => console.warn('[store] undo batchRecordAttendance:', err));
         }
       },
       redo: () => {
@@ -30997,10 +31429,11 @@ function createAtriumActions() {
                 syncCoordinator.restoreRow('edu_attendance', rec.id, globalState.currentUser?.id)
                   .then(() => educationService.upsertAttendance(rec))
               ),
+              ...changedStudents.map((st) => () => educationService.upsertStudent(st)),
               ...(targetSession ? [() => educationService.upsertSession(targetSession)] : []),
             ],
             4
-          ).catch(() => {});
+          ).catch((err) => console.warn('[store] redo batchRecordAttendance:', err));
         }
       },
     });
@@ -31100,7 +31533,13 @@ function createAtriumActions() {
   ) => {
     const prevEn = (globalState.eduEnrollments || []).find((e) => e.id === enrollmentId);
     if (!prevEn) return;
-    const before = captureStoreSlices(['eduEnrollments']);
+    const before = captureStoreSlices([
+      'eduEnrollments',
+      'unifiedPayments',
+      'unifiedDocuments',
+      'crmParties',
+      'crmPartyLinks',
+    ]);
     const nowIso = new Date().toISOString();
     const promoDiscountDzd = Math.max(0, Math.round(Number(options?.promoDiscountDzd || 0)));
     const updatedEnrollments = (globalState.eduEnrollments || []).map((en) => {
@@ -31140,11 +31579,34 @@ function createAtriumActions() {
     notify();
     const updatedEn = updatedEnrollments.find((e) => e.id === enrollmentId);
     if (updatedEn && isSupabaseConfigured()) {
-      educationService.upsertEnrollment(updatedEn).catch(() => {});
+      educationService.upsertEnrollment(updatedEn).catch((err) => console.warn('[store] upsertEnrollment tuition:', err));
     }
     const student = (globalState.eduStudents || []).find((s) => s.id === prevEn.studentId);
     const tuitionSourceId = `${enrollmentId}_${installmentIndex}`;
     if (amount > 0) {
+      const partyRes = ensurePartyForEntity({
+        sourceVertical: 'education_cohort',
+        entityType: 'student',
+        entityId: prevEn.studentId,
+        displayName: student?.guardianName || prevEn.studentName,
+        phone: student?.guardianPhone || student?.phone,
+        email: student?.email,
+      });
+      recordUnifiedPayment({
+        sourceVertical: 'education_cohort',
+        partyId: partyRes.party.id,
+        partyName: student?.guardianName || prevEn.studentName,
+        method: paymentMethod.toLowerCase(),
+        direction: 'inflow',
+        amountDzd: amount,
+        currency: (prevEn.currency as UnifiedCurrency) || 'DZD',
+        allocations: updatedEn?.unifiedDocumentId
+          ? [{ documentId: updatedEn.unifiedDocumentId, requestedDzd: amount }]
+          : undefined,
+        notes: `Tuition · ${prevEn.cohortName} · ${prevEn.studentName}`,
+        idempotencyKey: `tuition_pay_${tuitionSourceId}_${Math.round(amount)}`,
+        skipRewardEvent: true,
+      });
       emitBusinessRewardEvent({
         eventType: 'tuition_paid',
         sourceVertical: 'education_cohort',
@@ -31162,14 +31624,21 @@ function createAtriumActions() {
       });
     }
 
-    const after = captureStoreSlices(['eduEnrollments']);
+    const currencyCode = prevEn.currency || 'DZD';
+    const after = captureStoreSlices([
+      'eduEnrollments',
+      'unifiedPayments',
+      'unifiedDocuments',
+      'crmParties',
+      'crmPartyLinks',
+    ]);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'status',
       summary: ul(
-        `Tuition payment: ${prevEn.studentName} (${amount.toLocaleString()} DZD · ${paymentMethod})`,
-        `Paiement scolarité : ${prevEn.studentName} (${amount.toLocaleString()} DZD)`,
-        `دفع رسوم: ${prevEn.studentName} (${amount.toLocaleString()} دج)`
+        `Tuition payment: ${prevEn.studentName} (${amount.toLocaleString()} ${currencyCode} · ${paymentMethod})`,
+        `Paiement scolarité : ${prevEn.studentName} (${amount.toLocaleString()} ${currencyCode})`,
+        `دفع رسوم: ${prevEn.studentName} (${amount.toLocaleString()} ${currencyCode})`
       ),
       entityLabel: prevEn.studentName,
       toastType: 'success',
@@ -31177,13 +31646,13 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         reverseRewardEventsForSource('edu_tuition', tuitionSourceId, 'Tuition payment undone');
         if (isSupabaseConfigured()) {
-          educationService.upsertEnrollment(prevEn).catch(() => {});
+          educationService.upsertEnrollment(prevEn).catch((err) => console.warn('[store] undo tuition:', err));
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (updatedEn && isSupabaseConfigured()) {
-          educationService.upsertEnrollment(updatedEn).catch(() => {});
+          educationService.upsertEnrollment(updatedEn).catch((err) => console.warn('[store] redo tuition:', err));
         }
       },
     });
@@ -31605,14 +32074,24 @@ function createAtriumActions() {
     certData: Omit<EduCertificate, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'certificateNumber' | 'verificationHash' | 'issueDate'> & { issueDate?: string }
   ) => {
     const before = captureStoreSlices(['eduCertificates']);
-    const certNum = `ATRIUM-CERT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const hash = '0x' + Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
     const nowIso = new Date().toISOString();
+    const issueDate = certData.issueDate || nowIso.slice(0, 10);
+    const certNum = allocateDocumentNumberAction('edu_certificate', issueDate, 'CERT').formattedNumber;
+    const certId = generateClientUuid();
+    const seed = `${certId}:${certNum}:${certData.studentId}:${nowIso}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < seed.length; i++) {
+      const ch = seed.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0;
+    }
+    const hash = `0x${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
     const newCert: EduCertificate = {
       ...getTraceContext(),
       ...certData,
-      issueDate: certData.issueDate || nowIso.slice(0, 10),
-      id: `cert_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      issueDate,
+      id: certId,
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       certificateNumber: certNum,
@@ -31625,7 +32104,7 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertCertificate(newCert).catch(() => {});
+      educationService.upsertCertificate(newCert).catch((err) => console.warn('[store] upsertCertificate:', err));
     }
     const after = captureStoreSlices(['eduCertificates']);
     registerUndoEntry({
@@ -31641,7 +32120,7 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('edu_certificates', newCert.id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.softDeleteRow('edu_certificates', newCert.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo cert:', err));
         }
       },
       redo: () => {
@@ -31649,7 +32128,7 @@ function createAtriumActions() {
         if (isSupabaseConfigured()) {
           syncCoordinator.restoreRow('edu_certificates', newCert.id, globalState.currentUser?.id)
             .then(() => educationService.upsertCertificate(newCert))
-            .catch(() => {});
+            .catch((err) => console.warn('[store] redo cert:', err));
         }
       },
     });
@@ -31861,26 +32340,56 @@ function createAtriumActions() {
         .transferCohortAtomic({
           enrollmentId: sourceEn.id,
           targetCohortId: targetCohort.id,
+          newEnrollmentId: newEnrollment.id,
           transferDate,
           allowWaitlist: Boolean(options?.allowWaitlist),
           reason: options?.reason,
         })
-        .catch(() => {});
+        .catch((err) => console.warn('[store] transferCohortAtomic:', err));
     }
 
+    const updatedSourceCohort = updatedCohorts.find((c) => c.id === sourceCohort.id);
+    const updatedTargetCohort = updatedCohorts.find((c) => c.id === targetCohort.id);
+    const targetCurrency = targetCohort.currency || 'DZD';
     const after = captureStoreSlices(['eduEnrollments', 'eduCohorts']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'status',
       summary: ul(
-        `Transferred ${sourceEn.studentName} → ${targetCohort.name} (credit ${proration.carriedCreditDzd.toLocaleString()} DZD)`,
-        `Transfert ${sourceEn.studentName} → ${targetCohort.name} (crédit ${proration.carriedCreditDzd.toLocaleString()} DZD)`,
-        `نقل ${sourceEn.studentName} إلى ${targetCohort.name} (رصيد ${proration.carriedCreditDzd.toLocaleString()} دج)`
+        `Transferred ${sourceEn.studentName} → ${targetCohort.name} (credit ${proration.carriedCreditDzd.toLocaleString()} ${targetCurrency})`,
+        `Transfert ${sourceEn.studentName} → ${targetCohort.name} (crédit ${proration.carriedCreditDzd.toLocaleString()} ${targetCurrency})`,
+        `نقل ${sourceEn.studentName} إلى ${targetCohort.name} (رصيد ${proration.carriedCreditDzd.toLocaleString()} ${targetCurrency})`
       ),
       entityLabel: sourceEn.studentName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          runWithConcurrency(
+            [
+              () => syncCoordinator.softDeleteRow('edu_enrollments', newEnrollment.id, globalState.currentUser?.id),
+              () => educationService.upsertEnrollment(sourceEn),
+              () => educationService.upsertCohort(sourceCohort),
+              () => educationService.upsertCohort(targetCohort),
+            ],
+            4
+          ).catch((err) => console.warn('[store] undo transferStudentCohort:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          runWithConcurrency(
+            [
+              () => syncCoordinator.restoreRow('edu_enrollments', newEnrollment.id, globalState.currentUser?.id).then(() => educationService.upsertEnrollment(newEnrollment)),
+              () => educationService.upsertEnrollment(updatedSourceEn),
+              ...(updatedSourceCohort ? [() => educationService.upsertCohort(updatedSourceCohort)] : []),
+              ...(updatedTargetCohort ? [() => educationService.upsertCohort(updatedTargetCohort)] : []),
+            ],
+            4
+          ).catch((err) => console.warn('[store] redo transferStudentCohort:', err));
+        }
+      },
     });
 
     return newEnrollment;
@@ -32063,24 +32572,35 @@ function createAtriumActions() {
     }
 
     const after = captureStoreSlices(['eduEnrollments', 'unifiedDocuments', 'unifiedPayments']);
+    const enCurrency = en.currency || 'DZD';
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'edit',
       summary: ul(
         additionalRefundDzd > 0
-          ? `Tuition refund ${additionalRefundDzd.toLocaleString()} DZD (${en.studentName})`
+          ? `Tuition refund ${additionalRefundDzd.toLocaleString()} ${enCurrency} (${en.studentName})`
           : `Updated tuition discount (${en.studentName})`,
         additionalRefundDzd > 0
-          ? `Remboursement scolarité ${additionalRefundDzd.toLocaleString()} DZD (${en.studentName})`
+          ? `Remboursement scolarité ${additionalRefundDzd.toLocaleString()} ${enCurrency} (${en.studentName})`
           : `Remise / bourse appliquée (${en.studentName})`,
         additionalRefundDzd > 0
-          ? `استرداد رسوم ${additionalRefundDzd.toLocaleString()} دج (${en.studentName})`
+          ? `استرداد رسوم ${additionalRefundDzd.toLocaleString()} ${enCurrency} (${en.studentName})`
           : `تطبيق تخفيض / منحة (${en.studentName})`
       ),
       entityLabel: en.studentName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertEnrollment(en).catch((err) => console.warn('[store] undo discount/refund:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService.upsertEnrollment(updatedEn).catch((err) => console.warn('[store] redo discount/refund:', err));
+        }
+      },
     });
 
     return { enrollment: updatedEn, creditNote };
@@ -32102,7 +32622,7 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertEnrollment(updated).catch(() => {});
+      educationService.upsertEnrollment(updated).catch((err) => console.warn('[store] signEduEnrollmentContract:', err));
     }
     const after = captureStoreSlices(['eduEnrollments']);
     registerUndoEntry({
@@ -32115,8 +32635,18 @@ function createAtriumActions() {
       ),
       entityLabel: en.studentName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertEnrollment(en).catch((err) => console.warn('[store] undo sign contract:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService.upsertEnrollment(updated).catch((err) => console.warn('[store] redo sign contract:', err));
+        }
+      },
     });
     return updated;
   };
@@ -33045,8 +33575,18 @@ function createAtriumActions() {
       ),
       entityLabel: student.fullName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertStudent(student).catch((err) => console.warn('[store] undo issueStudentCardQr:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService.upsertStudent(updated).catch((err) => console.warn('[store] redo issueStudentCardQr:', err));
+        }
+      },
     });
     return updated;
   };
@@ -33061,7 +33601,7 @@ function createAtriumActions() {
   }): EduParentCommunication | null => {
     const student = (globalState.eduStudents || []).find((s) => s.id === input.studentId);
     if (!student) return null;
-    const before = captureStoreSlices(['eduParentComms', 'crmParties', 'crmPartyLinks', 'crmCommunicationLogs']);
+    const before = captureStoreSlices(['eduParentComms', 'eduStudents', 'crmParties', 'crmPartyLinks', 'crmCommunicationLogs']);
     const trace = getTraceContext();
     const nowIso = new Date().toISOString();
 
@@ -33109,22 +33649,25 @@ function createAtriumActions() {
       updatedAt: nowIso,
     };
 
+    const updatedStudent = !student.portalToken || !student.crmPartyId
+      ? { ...student, portalToken, crmPartyId: partyRes.party.id, portalAccessEnabled: true }
+      : null;
+
     globalState = {
       ...globalState,
       eduParentComms: [comm, ...(globalState.eduParentComms || [])],
-      eduStudents: (globalState.eduStudents || []).map((s) =>
-        s.id === student.id && (!s.portalToken || !s.crmPartyId)
-          ? { ...s, portalToken, crmPartyId: partyRes.party.id, portalAccessEnabled: true }
-          : s
-      ),
+      eduStudents: updatedStudent
+        ? (globalState.eduStudents || []).map((s) => (s.id === student.id ? updatedStudent : s))
+        : globalState.eduStudents,
     };
     notify();
 
     if (isSupabaseConfigured()) {
-      educationService.upsertParentCommunication(comm).catch(() => {});
+      educationService.upsertParentCommunication(comm).catch((err) => console.warn('[store] upsertParentComm:', err));
+      if (updatedStudent) educationService.upsertStudent(updatedStudent).catch((err) => console.warn('[store] upsertStudent portal:', err));
     }
 
-    const after = captureStoreSlices(['eduParentComms', 'crmParties', 'crmPartyLinks', 'crmCommunicationLogs']);
+    const after = captureStoreSlices(['eduParentComms', 'eduStudents', 'crmParties', 'crmPartyLinks', 'crmCommunicationLogs']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'create',
@@ -33135,8 +33678,22 @@ function createAtriumActions() {
       ),
       entityLabel: student.fullName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.softDeleteRow('edu_parent_communications', comm.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo parentComm:', err));
+          if (updatedStudent) educationService.upsertStudent(student).catch((err) => console.warn('[store] undo student portal:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('edu_parent_communications', comm.id, globalState.currentUser?.id)
+            .then(() => educationService.upsertParentCommunication(comm))
+            .catch((err) => console.warn('[store] redo parentComm:', err));
+          if (updatedStudent) educationService.upsertStudent(updatedStudent).catch((err) => console.warn('[store] redo student portal:', err));
+        }
+      },
     });
 
     return comm;
@@ -33153,7 +33710,7 @@ function createAtriumActions() {
     notify();
     const updated = (globalState.eduParentComms || []).find((c) => c.id === commId);
     if (updated && isSupabaseConfigured()) {
-      educationService.upsertParentCommunication(updated).catch(() => {});
+      educationService.upsertParentCommunication(updated).catch((err) => console.warn('[store] markEduParentCommRead:', err));
     }
   };
 
@@ -33195,10 +33752,12 @@ function createAtriumActions() {
       ? runReminderEngineScan({ nowIso, showSummaryToast: false })
       : { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] as ReminderDeliveryLog[] };
     const createdLogs: ReminderDeliveryLog[] = [...scanRes.logs];
+    const prevEvaluatedEnrollments = evals.map(({ en }) => en);
     const updatedMap = new Map<string, EduEnrollment>();
 
     for (const { en, ev } of evals) {
       const level = Math.max(1, ev.escalationLevel) as 1 | 2 | 3;
+      const enCurr = en.currency || 'DZD';
       const student = (globalState.eduStudents || []).find((s) => s.id === en.studentId);
       if (student) {
         sendEduParentCommunication({
@@ -33211,9 +33770,9 @@ function createAtriumActions() {
             `تذكير بدفع الرسوم (مستوى ${level}) — ${en.cohortName}`
           ),
           body: ul(
-            `Outstanding tuition balance: ${ev.overdueAmountDzd.toLocaleString()} DZD for ${en.studentName}.`,
-            `Solde scolarité restant dû : ${ev.overdueAmountDzd.toLocaleString()} DZD pour ${en.studentName}.`,
-            `المبلغ المتبقي المستحق: ${ev.overdueAmountDzd.toLocaleString()} دج للطالب ${en.studentName}.`
+            `Outstanding tuition balance: ${ev.overdueAmountDzd.toLocaleString()} ${enCurr} for ${en.studentName}.`,
+            `Solde scolarité restant dû : ${ev.overdueAmountDzd.toLocaleString()} ${enCurr} pour ${en.studentName}.`,
+            `المبلغ المتبقي المستحق: ${ev.overdueAmountDzd.toLocaleString()} ${enCurr} للطالب ${en.studentName}.`
           ),
         });
       }
@@ -33232,7 +33791,7 @@ function createAtriumActions() {
 
     if (isSupabaseConfigured()) {
       for (const updated of updatedMap.values()) {
-        educationService.upsertEnrollment(updated).catch(() => {});
+        educationService.upsertEnrollment(updated).catch((err) => console.warn('[store] dunning upsertEnrollment:', err));
       }
     }
 
@@ -33254,8 +33813,24 @@ function createAtriumActions() {
         `إرسال ${evals.length} إشعار(ات) تحصيل`
       ),
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          runWithConcurrency(
+            prevEvaluatedEnrollments.map((prevEn) => () => educationService.upsertEnrollment(prevEn)),
+            4
+          ).catch((err) => console.warn('[store] undo dunning:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          runWithConcurrency(
+            Array.from(updatedMap.values()).map((updEn) => () => educationService.upsertEnrollment(updEn)),
+            4
+          ).catch((err) => console.warn('[store] redo dunning:', err));
+        }
+      },
     });
 
     return { dispatchedCount: evals.length, logs: createdLogs };
@@ -33299,7 +33874,7 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertVacataireLog(newLog).catch(() => {});
+      educationService.upsertVacataireLog(newLog).catch((err) => console.warn('[store] upsertVacataireLog:', err));
     }
     const after = captureStoreSlices(['eduVacataireLogs']);
     registerUndoEntry({
@@ -33312,8 +33887,20 @@ function createAtriumActions() {
       ),
       entityLabel: newLog.instructorName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.softDeleteRow('edu_vacataire_logs', newLog.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo vacataireLog:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('edu_vacataire_logs', newLog.id, globalState.currentUser?.id)
+            .then(() => educationService.upsertVacataireLog(newLog))
+            .catch((err) => console.warn('[store] redo vacataireLog:', err));
+        }
+      },
     });
     return newLog;
   };
@@ -33323,6 +33910,11 @@ function createAtriumActions() {
     payrollRunId?: string
   ): EduVacataireLog[] => {
     const idSet = new Set(logIds);
+    const pendingLogs = (globalState.eduVacataireLogs || []).filter(
+      (v) => idSet.has(v.id) && v.status === 'pending'
+    );
+    if (pendingLogs.length === 0) return [];
+    const before = captureStoreSlices(['eduVacataireLogs', 'eduSessions']);
     const posted: EduVacataireLog[] = [];
     const nowIso = new Date().toISOString();
     const nextLogs = (globalState.eduVacataireLogs || []).map((v) => {
@@ -33336,21 +33928,58 @@ function createAtriumActions() {
       posted.push(updated);
       return updated;
     });
-    if (posted.length === 0) return [];
     const postedSessionIds = new Set(posted.map((p) => p.sessionId).filter(Boolean) as string[]);
+    const prevAffectedSessions = (globalState.eduSessions || []).filter((s) =>
+      postedSessionIds.has(s.id)
+    );
+    const nextSessions = (globalState.eduSessions || []).map((s) =>
+      postedSessionIds.has(s.id)
+        ? { ...s, payrollPosted: true, payrollRunId: payrollRunId || s.payrollRunId }
+        : s
+    );
     globalState = {
       ...globalState,
       eduVacataireLogs: nextLogs,
-      eduSessions: (globalState.eduSessions || []).map((s) =>
-        postedSessionIds.has(s.id)
-          ? { ...s, payrollPosted: true, payrollRunId: payrollRunId || s.payrollRunId }
-          : s
-      ),
+      eduSessions: nextSessions,
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.postVacataireLogsToPayroll(posted.map((p) => p.id), payrollRunId).catch(() => {});
+      educationService
+        .postVacataireLogsToPayroll(posted.map((p) => p.id), payrollRunId)
+        .catch((err) => console.warn('[store] postVacataireLogsToPayroll:', err));
     }
+    const after = captureStoreSlices(['eduVacataireLogs', 'eduSessions']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'bulk',
+      affectedCount: posted.length,
+      summary: ul(
+        `Posted ${posted.length} vacataire log(s) to payroll`,
+        `${posted.length} vacation(s) envoyée(s) en paie`,
+        `ترحيل ${posted.length} سجل(ات) للرواتب`
+      ),
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          runWithConcurrency(
+            [
+              ...pendingLogs.map((orig) => () => educationService.upsertVacataireLog(orig)),
+              ...prevAffectedSessions.map((se) => () => educationService.upsertSession(se)),
+            ],
+            4
+          ).catch((err) => console.warn('[store] undo postVacataireLogsToPayroll:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService
+            .postVacataireLogsToPayroll(posted.map((p) => p.id), payrollRunId)
+            .catch((err) => console.warn('[store] redo postVacataireLogsToPayroll:', err));
+        }
+      },
+    });
     showToast({
       type: 'success',
       title: ul('Vacataire Payroll Ready', 'Vacations transférées en paie', 'تم تحويل الساعات للرواتب'),
@@ -33388,7 +34017,7 @@ function createAtriumActions() {
     if (isSupabaseConfigured()) {
       educationService
         .reissueOrRevokeCertificate({ certificateId: source.id, action: 'reissue' })
-        .catch(() => {});
+        .catch((err) => console.warn('[store] reissueEduCertificate:', err));
     }
     const after = captureStoreSlices(['eduCertificates']);
     registerUndoEntry({
@@ -33401,8 +34030,20 @@ function createAtriumActions() {
       ),
       entityLabel: reissued.studentName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.softDeleteRow('edu_certificates', reissued.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo reissue cert:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('edu_certificates', reissued.id, globalState.currentUser?.id)
+            .then(() => educationService.upsertCertificate(reissued))
+            .catch((err) => console.warn('[store] redo reissue cert:', err));
+        }
+      },
     });
     return reissued;
   };
@@ -33428,7 +34069,7 @@ function createAtriumActions() {
     if (isSupabaseConfigured()) {
       educationService
         .reissueOrRevokeCertificate({ certificateId, action: 'revoke', reason })
-        .catch(() => {});
+        .catch((err) => console.warn('[store] revokeEduCertificate:', err));
     }
     const after = captureStoreSlices(['eduCertificates']);
     registerUndoEntry({
@@ -33441,8 +34082,20 @@ function createAtriumActions() {
       ),
       entityLabel: source.studentName,
       toastType: 'warning',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertCertificate(source).catch((err) => console.warn('[store] undo revoke cert:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService
+            .reissueOrRevokeCertificate({ certificateId, action: 'revoke', reason })
+            .catch((err) => console.warn('[store] redo revoke cert:', err));
+        }
+      },
     });
     return true;
   };
@@ -33482,7 +34135,7 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertDrivingLog(log).catch(() => {});
+      educationService.upsertDrivingLog(log).catch((err) => console.warn('[store] upsertDrivingLog:', err));
     }
     const after = captureStoreSlices(['eduDrivingLogs']);
     registerUndoEntry({
@@ -33495,8 +34148,20 @@ function createAtriumActions() {
       ),
       entityLabel: log.studentName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.softDeleteRow('edu_driving_logs', log.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo drivingLog:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('edu_driving_logs', log.id, globalState.currentUser?.id)
+            .then(() => educationService.upsertDrivingLog(log))
+            .catch((err) => console.warn('[store] redo drivingLog:', err));
+        }
+      },
     });
     return log;
   };
@@ -33504,6 +34169,7 @@ function createAtriumActions() {
   const updateEduDrivingLog = (logId: string, updates: Partial<EduDrivingLog>) => {
     const prev = (globalState.eduDrivingLogs || []).find((l) => l.id === logId);
     if (!prev) return;
+    const before = captureStoreSlices(['eduDrivingLogs']);
     const nowIso = new Date().toISOString();
     const updated: EduDrivingLog = { ...prev, ...updates, updatedAt: nowIso };
     globalState = {
@@ -33512,8 +34178,32 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertDrivingLog(updated).catch(() => {});
+      educationService.upsertDrivingLog(updated).catch((err) => console.warn('[store] updateEduDrivingLog:', err));
     }
+    const after = captureStoreSlices(['eduDrivingLogs']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'edit',
+      summary: ul(
+        `Updated driving log: ${updated.studentName}`,
+        `Suivi auto-école mis à jour : ${updated.studentName}`,
+        `تحديث سجل السياقة: ${updated.studentName}`
+      ),
+      entityLabel: updated.studentName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertDrivingLog(prev).catch((err) => console.warn('[store] undo updateDrivingLog:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService.upsertDrivingLog(updated).catch((err) => console.warn('[store] redo updateDrivingLog:', err));
+        }
+      },
+    });
   };
 
   const upsertEduK12Service = (
@@ -33542,7 +34232,7 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertK12Service(record).catch(() => {});
+      educationService.upsertK12Service(record).catch((err) => console.warn('[store] upsertK12Service:', err));
     }
     const after = captureStoreSlices(['eduK12Services']);
     registerUndoEntry({
@@ -33555,8 +34245,21 @@ function createAtriumActions() {
       ),
       entityLabel: record.studentName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          if (existing) educationService.upsertK12Service(existing).catch((err) => console.warn('[store] undo k12:', err));
+          else syncCoordinator.softDeleteRow('edu_k12_services', record.id, globalState.currentUser?.id).catch((err) => console.warn('[store] undo delete k12:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.restoreRow('edu_k12_services', record.id, globalState.currentUser?.id)
+            .then(() => educationService.upsertK12Service(record))
+            .catch((err) => console.warn('[store] redo k12:', err));
+        }
+      },
     });
     return record;
   };
@@ -33564,6 +34267,7 @@ function createAtriumActions() {
   const toggleK12ServiceCheckIn = (serviceId: string) => {
     const prev = (globalState.eduK12Services || []).find((s) => s.id === serviceId);
     if (!prev) return;
+    const before = captureStoreSlices(['eduK12Services']);
     const nowIso = new Date().toISOString();
     const nextVal = !prev.checkInToday;
     const updated: EduK12Service = {
@@ -33578,8 +34282,32 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      educationService.upsertK12Service(updated).catch(() => {});
+      educationService.upsertK12Service(updated).catch((err) => console.warn('[store] toggleK12ServiceCheckIn:', err));
     }
+    const after = captureStoreSlices(['eduK12Services']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'status',
+      summary: ul(
+        `K-12 check-in: ${prev.studentName}`,
+        `Pointage K-12 : ${prev.studentName}`,
+        `تسجيل K-12: ${prev.studentName}`
+      ),
+      entityLabel: prev.studentName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertK12Service(prev).catch((err) => console.warn('[store] undo toggle k12:', err));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          educationService.upsertK12Service(updated).catch((err) => console.warn('[store] redo toggle k12:', err));
+        }
+      },
+    });
   };
 
   // ============================================================

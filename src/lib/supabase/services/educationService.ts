@@ -1170,6 +1170,7 @@ export const educationService = {
   async transferCohortAtomic(params: {
     enrollmentId: string;
     targetCohortId: string;
+    newEnrollmentId?: string;
     transferDate?: string;
     allowWaitlist?: boolean;
     reason?: string;
@@ -1177,6 +1178,7 @@ export const educationService = {
     const res = await syncCoordinator.rpcOrQueue('edu_transfer_student_cohort_atomic', {
       p_enrollment_id: toValidUuid(params.enrollmentId),
       p_target_cohort_id: toValidUuid(params.targetCohortId),
+      p_new_enrollment_id: params.newEnrollmentId ? toValidUuid(params.newEnrollmentId) : null,
       p_transfer_date: params.transferDate || new Date().toISOString().slice(0, 10),
       p_allow_waitlist: Boolean(params.allowWaitlist),
       p_reason: params.reason || null,

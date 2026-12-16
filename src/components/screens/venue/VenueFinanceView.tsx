@@ -15,15 +15,17 @@ import {
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentUnifiedPaymentsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { SecurityDepositRecord } from '../../../types/index';
 import { emitGuideAction } from '../../../guide/guideStore';
 import { formatCurrencyAmount, localizeStatus } from '../../../utils/rules';
 import { validateDepositDeduction } from '../../../utils/rentalDepth';
+import { convertFreelanceAmountToTarget } from '../../../utils/freelanceDepth';
 import { t as i18nT } from '../../../utils/i18n';
 import { useTranslation } from '../../../utils/useTranslation';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
@@ -75,6 +77,7 @@ export interface VenueFinanceViewProps {
 
 export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -85,6 +88,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
     unifiedDocuments,
     unifiedPayments,
     currentBranch,
+    currentBusinessConfig,
     branches,
     isSyncing,
     networkMode,
@@ -95,6 +99,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -134,10 +139,10 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
 
   const handleOpenDepositReceipt = useCallback(
     async (dep: SecurityDepositRecord) => {
-      const res = await issueDepositReceiptPrint(dep.id);
+      const res = isReadOnlyAuditor ? null : await issueDepositReceiptPrint(dep.id);
       const receiptNumber = res?.depositReceiptNumber || dep.depositReceiptNumber || `DEP-${dep.id.slice(0, 8).toUpperCase()}`;
       const isDuplicate = res?.isDuplicate ?? ((dep.printedCount || 0) >= 1);
-      const count = res?.printedCount || (dep.printedCount || 0) + 1;
+      const count = res?.printedCount || (dep.printedCount || 0);
       setDepositPrintPage({
         id: dep.id,
         title: isAr ? `وصل ضمان — ${receiptNumber}` : isFr ? `Reçu de Séquestre Caution — ${receiptNumber}` : `Security Deposit Receipt — ${receiptNumber}`,
@@ -176,7 +181,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
           : 'Original copy',
       });
     },
-    [issueDepositReceiptPrint, isAr, isFr, language]
+    [issueDepositReceiptPrint, isReadOnlyAuditor, isAr, isFr, language]
   );
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -196,13 +201,44 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
   }, [selectedDeposit, securityDeposits]);
 
   const totalHeldCount = securityDeposits.filter((d) => d.status === 'Held').length;
+  const fxRates = currentBusinessConfig?.categorySettings;
   const totalHeld = securityDeposits
     .filter((d) => d.status === 'Held')
-    .reduce((sum, d) => sum + d.amount, 0);
+    .reduce(
+      (sum, d) =>
+        sum +
+        convertFreelanceAmountToTarget(
+          d.amount,
+          d.currency || businessCurrency,
+          businessCurrency,
+          fxRates
+        ),
+      0
+    );
   const totalReleased = securityDeposits
     .filter((d) => d.status === 'Released')
-    .reduce((sum, d) => sum + d.amount, 0);
-  const totalBookingRevenue = rentalBookings.reduce((sum, b) => sum + b.totalAmount, 0);
+    .reduce(
+      (sum, d) =>
+        sum +
+        convertFreelanceAmountToTarget(
+          d.amount,
+          d.currency || businessCurrency,
+          businessCurrency,
+          fxRates
+        ),
+      0
+    );
+  const totalBookingRevenue = rentalBookings.reduce(
+    (sum, b) =>
+      sum +
+      convertFreelanceAmountToTarget(
+        b.totalAmount,
+        b.currency || businessCurrency,
+        businessCurrency,
+        fxRates
+      ),
+    0
+  );
 
   const filteredDeposits = useMemo(() => {
     return securityDeposits.filter((d) => {
@@ -763,7 +799,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
             };
           }}
           getFanActions={(dep) => [
-            ...(dep.status === 'Held'
+            ...(!isReadOnlyAuditor && dep.status === 'Held'
               ? [
                   {
                     id: 'release',
@@ -788,7 +824,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
             },
           ]}
           getDetailActions={(dep) => [
-            ...(dep.status === 'Held'
+            ...(!isReadOnlyAuditor && dep.status === 'Held'
               ? [
                   {
                     id: 'release',
@@ -959,7 +995,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
                   </InspectorCard>
                 </InspectorSection>
 
-                {dep.status === 'Held' && (
+                {!isReadOnlyAuditor && dep.status === 'Held' && (
                   <InspectorSection index={1} title={isAr ? 'إجراء الاقتطاع' : 'Retenue sur caution'}>
                     <InspectorWideButton
                       label={
@@ -1010,7 +1046,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
             <div className="space-y-4">
               <InspectorQuickActions
                 actions={[
-                  ...(dep.status === 'Held'
+                  ...(!isReadOnlyAuditor && dep.status === 'Held'
                     ? [
                         {
                           id: 'release',
@@ -1031,7 +1067,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
                     id: 'receipt',
                     label: isAr ? 'وصل الضمان' : 'Reçu',
                     icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: dep.status !== 'Held',
+                    primary: isReadOnlyAuditor || dep.status !== 'Held',
                     onClick: () => void handleOpenDepositReceipt(dep),
                   },
                 ]}
@@ -1073,6 +1109,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
                 entityId={dep.bookingId || dep.id}
                 entityLabel={dep.renterName}
                 compact
+                readOnly={isReadOnlyAuditor}
               />
             </div>
           );
@@ -1131,10 +1168,10 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
               <LabelInput
                 label={
                   isAr
-                    ? `المبلغ المقتطع (${businessCurrency})`
+                    ? `المبلغ المقتطع (${retainedDeductionTarget.currency || businessCurrency})`
                     : isFr
-                    ? `Montant à Retenir (${businessCurrency})`
-                    : `Deduction Amount (${businessCurrency})`
+                    ? `Montant à Retenir (${retainedDeductionTarget.currency || businessCurrency})`
+                    : `Deduction Amount (${retainedDeductionTarget.currency || businessCurrency})`
                 }
                 type="number"
                 value={deductionAmount.toString()}

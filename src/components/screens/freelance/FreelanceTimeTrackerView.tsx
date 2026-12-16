@@ -29,6 +29,7 @@ import {
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatDuration, formatCurrencyAmount } from '../../../utils/rules';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { CurrencyCode, TimeLogEntry } from '../../../types/index';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -73,6 +74,9 @@ export interface FreelanceTimeTrackerViewProps {
 
 export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessInvoices = useCanAccessScreen('shop');
+  const businessCurrency = useBusinessCurrency() as CurrencyCode;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -424,6 +428,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
 
   const handleManualLogSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!manualForm.taskDescription.trim()) {
       notifyModalValidationError();
       return;
@@ -440,7 +445,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
       durationSeconds,
       isBillable: manualForm.isBillable,
       rateAtMoment: client?.hourlyRate ?? currentBusinessConfig.categorySettings?.defaultHourlyRate ?? 45,
-      currency: client?.currency || (currentBusinessConfig.currency as CurrencyCode) || 'EUR',
+      currency: client?.currency || businessCurrency || 'DZD',
       date: manualForm.date,
     });
     setManualForm({
@@ -457,6 +462,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
 
   const handleBillClientUnbilled = useCallback(
     (clientId: string) => {
+      if (isReadOnlyAuditor || !canAccessInvoices) return;
       try {
         billUnbilledHours(clientId, 0);
         setScreen('shop');
@@ -468,7 +474,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
         });
       }
     },
-    [billUnbilledHours, setScreen, t, language, isAr, isFr]
+    [isReadOnlyAuditor, canAccessInvoices, billUnbilledHours, setScreen, isAr, isFr]
   );
 
   const openEditFromEntry = useCallback((entry: TimeLogEntry) => {
@@ -531,7 +537,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           setInspectorTab('session');
         },
       },
-      ...(!entry.isInvoiced
+      ...(!isReadOnlyAuditor && !entry.isInvoiced
         ? [
             {
               id: 'edit',
@@ -549,7 +555,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           ]
         : []),
     ],
-    [isAr, isFr, language, t, openEditFromEntry]
+    [isReadOnlyAuditor, isAr, isFr, language, t, openEditFromEntry]
   );
 
   const getTimeLogDetailActions = useCallback(
@@ -563,7 +569,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           setInspectorTab('session');
         },
       },
-      ...(!entry.isInvoiced
+      ...(!isReadOnlyAuditor && !entry.isInvoiced
         ? [
             {
               id: 'edit',
@@ -573,7 +579,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
             },
           ]
         : []),
-      ...(entry.isBillable && !entry.isInvoiced
+      ...(!isReadOnlyAuditor && canAccessInvoices && entry.isBillable && !entry.isInvoiced
         ? [
             {
               id: 'bill',
@@ -583,7 +589,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
             },
           ]
         : []),
-      ...(!entry.isInvoiced
+      ...(!isReadOnlyAuditor && !entry.isInvoiced
         ? [
             {
               id: 'del',
@@ -594,7 +600,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           ]
         : []),
     ],
-    [isAr, isFr, language, t, openEditFromEntry, handleBillClientUnbilled]
+    [isReadOnlyAuditor, canAccessInvoices, isAr, isFr, language, t, openEditFromEntry, handleBillClientUnbilled]
   );
 
   const timeLogColumns: ColumnDefinition<TimeLogEntry>[] = useMemo(
@@ -876,26 +882,32 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
         <ScreenHeaderBar
           icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={t('free_time_title', language)}
-          primaryAction={{
-            label: t('free_time_btn_manual', language),
-            onClick: handleOpenManualModal,
-            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-            dataAction: 'add-manual-time',
-          }}
+          primaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label: t('free_time_btn_manual', language),
+                  onClick: handleOpenManualModal,
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 'add-manual-time',
+                }
+          }
         />
       ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <AtriumButton
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={handleOpenManualModal}
-            icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-            data-guide-action="add-manual-time"
-          >
-            {t('free_time_btn_manual', language)}
-          </AtriumButton>
-        </div>
+        !isReadOnlyAuditor && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleOpenManualModal}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              data-guide-action="add-manual-time"
+            >
+              {t('free_time_btn_manual', language)}
+            </AtriumButton>
+          </div>
+        )
       )}
 
       {/* Live Focus Timer Hero Widget */}
@@ -962,6 +974,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
             )}
           </div>
 
+          {!isReadOnlyAuditor && (
           <div className="flex flex-col sm:flex-row items-center gap-3">
             {!activeTimer.isRunning ? (
               <button
@@ -1030,9 +1043,10 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
               </div>
             )}
           </div>
+          )}
         </div>
 
-        {!activeTimer.isRunning && (
+        {!isReadOnlyAuditor && !activeTimer.isRunning && (
           <div className="mt-8 pt-6 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-4 gap-3 t-cap">
             <LabelSelect
               field="Client"
@@ -1161,7 +1175,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
           extraTrailingControls={
-            unbilledLogs.length > 0 ? (
+            !isReadOnlyAuditor && canAccessInvoices && unbilledLogs.length > 0 ? (
               <button
                 type="button"
                 data-no-liquid="true"
@@ -1187,7 +1201,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           }}
         />
 
-        {selectedLogIds.size > 0 && (
+        {!isReadOnlyAuditor && selectedLogIds.size > 0 && (
           <div className="sq-elev-pop animate-in fade-in slide-in-from-bottom-2 duration-150">
             <div
               data-sq="card"
@@ -1262,8 +1276,8 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           isTimedOut={isSyncTimeout}
           lastSyncedAt={lastSyncedAt}
           onRetrySync={retryCloudSync}
-          selectedIds={selectedLogIds}
-          onSelectionChange={setSelectedLogIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedLogIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedLogIds}
           pinnedIds={pinnedLogIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -1294,16 +1308,24 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           getRowMeta={getTimeLogRowMeta}
           getFanActions={getTimeLogFanActions}
           getDetailActions={getTimeLogDetailActions}
-          onEdit={(entry) => {
-            if (!entry.isInvoiced) openEditFromEntry(entry);
-          }}
-          onDelete={(entry) => {
-            if (!entry.isInvoiced) setLogToDelete(entry);
-          }}
+          onEdit={
+            isReadOnlyAuditor
+              ? undefined
+              : (entry) => {
+                  if (!entry.isInvoiced) openEditFromEntry(entry);
+                }
+          }
+          onDelete={
+            isReadOnlyAuditor
+              ? undefined
+              : (entry) => {
+                  if (!entry.isInvoiced) setLogToDelete(entry);
+                }
+          }
           emptyTitle={t('free_time_empty_logs', language)}
           emptyDescription={t('free_time_empty_logs_desc', language)}
-          primaryActionLabel={t('free_time_btn_manual', language)}
-          onAddFirstItem={handleOpenManualModal}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_time_btn_manual', language)}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenManualModal}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1333,7 +1355,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
         language={language}
         title={activeLog?.taskDescription || ''}
         subtitle={activeLog ? `${activeLog.clientName} · ${activeLog.projectTitle}` : ''}
-        categoryLabel={activeLog?.currency || 'EUR'}
+        categoryLabel={activeLog?.currency || businessCurrency}
         avatarText={activeLog ? activeLog.clientName.slice(0, 2).toUpperCase() : 'TL'}
         avatarColor="var(--pri)"
         branchName={
@@ -1360,7 +1382,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
         tabs={[
           { id: 'session', label: isAr ? 'الجلسة' : isFr ? 'Session' : 'Session' },
           { id: 'billing', label: isAr ? 'الفوترة' : isFr ? 'Facturation' : 'Billing' },
-          { id: 'actions', label: isAr ? 'إجراءات' : 'Actions' },
+          ...(!isReadOnlyAuditor ? [{ id: 'actions', label: isAr ? 'إجراءات' : 'Actions' }] : []),
         ]}
         activeTab={inspectorTab}
         onTabChange={setInspectorTab}
@@ -1369,9 +1391,13 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           setInspectorTab('session');
         }}
         onClose={() => setSelectedLog(null)}
-        onDelete={(l) => {
-          if (!l.isInvoiced) setLogToDelete(l);
-        }}
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (l) => {
+                if (!l.isInvoiced) setLogToDelete(l);
+              }
+        }
         holdToDelete={false}
         renderBody={(entry, tab) => {
           const val = Math.round((entry.durationSeconds / 3600) * entry.rateAtMoment);
@@ -1384,7 +1410,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                     tone={entry.isInvoiced ? 'ok' : entry.isBillable ? 'accent' : 'default'}
                     caption={`${formatCurrencyAmount(entry.rateAtMoment, entry.currency)}/h · ${formatDuration(entry.durationSeconds)}`}
                     action={
-                      entry.isBillable && !entry.isInvoiced
+                      !isReadOnlyAuditor && canAccessInvoices && entry.isBillable && !entry.isInvoiced
                         ? {
                             label: t('free_clients_quick_bill', language),
                             onClick: () => handleBillClientUnbilled(entry.clientId),
@@ -1419,7 +1445,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
               </>
             );
           }
-          if (tab === 'actions') {
+          if (tab === 'actions' && !isReadOnlyAuditor) {
             return (
               <>
                 <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isFr ? 'Actions Rapides' : 'Quick Actions'}>
@@ -1436,7 +1462,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                             },
                           ]
                         : []),
-                      ...(entry.isBillable && !entry.isInvoiced
+                      ...(canAccessInvoices && entry.isBillable && !entry.isInvoiced
                         ? [
                             {
                               id: 'bill',

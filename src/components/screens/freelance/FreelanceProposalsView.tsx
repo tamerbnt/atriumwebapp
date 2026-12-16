@@ -24,13 +24,16 @@ import {
   selectCurrentFreelanceContractTemplatesFromState,
   selectCurrentFreelanceClientContractsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatCurrencyAmount } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   buildDefaultFreelanceContractTemplates,
+  convertFreelanceAmountToTarget,
+  getConfiguredFreelanceFxRates,
   renderFreelanceContractBody,
 } from '../../../utils/freelanceDepth';
 import { BeadTabs } from '../../ui/live/BeadTabs';
@@ -88,6 +91,7 @@ export interface FreelanceProposalsViewProps {
 export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ embedded = false }) => {
   const { t, language } = useTranslation();
   const businessCurrency = useBusinessCurrency() as CurrencyCode;
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -99,6 +103,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
     account,
     branches,
     currentBranch,
+    currentBusinessConfig,
   } = useAtriumSelector(
     (s) => ({
       freelanceProposals: selectCurrentFreelanceProposalsFromState(s),
@@ -108,8 +113,13 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
       account: s.account,
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
+  );
+  const tenantFxRates = useMemo(
+    () => getConfiguredFreelanceFxRates(currentBusinessConfig?.categorySettings),
+    [currentBusinessConfig?.categorySettings]
   );
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
@@ -321,12 +331,34 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
     [freelanceProposals]
   );
   const pipelineValue = useMemo(
-    () => draftOrPendingProposals.reduce((sum, p) => sum + (Number(p.proposedBudget) || 0), 0),
-    [draftOrPendingProposals]
+    () =>
+      draftOrPendingProposals.reduce(
+        (sum, p) =>
+          sum +
+          convertFreelanceAmountToTarget(
+            Number(p.proposedBudget) || 0,
+            p.currency,
+            businessCurrency,
+            tenantFxRates
+          ),
+        0
+      ),
+    [draftOrPendingProposals, businessCurrency, tenantFxRates]
   );
   const wonValue = useMemo(
-    () => acceptedProposals.reduce((sum, p) => sum + (Number(p.proposedBudget) || 0), 0),
-    [acceptedProposals]
+    () =>
+      acceptedProposals.reduce(
+        (sum, p) =>
+          sum +
+          convertFreelanceAmountToTarget(
+            Number(p.proposedBudget) || 0,
+            p.currency,
+            businessCurrency,
+            tenantFxRates
+          ),
+        0
+      ),
+    [acceptedProposals, businessCurrency, tenantFxRates]
   );
 
   const handleScopeItemChange = (index: number, val: string) => {
@@ -348,6 +380,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
 
   const handleSubmitProposal = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!formData.clientName.trim() || !formData.title.trim()) {
       notifyModalValidationError();
       return;
@@ -370,6 +403,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
   };
 
   const handleOpenEditModal = useCallback((prop: FreelanceProposal) => {
+    if (isReadOnlyAuditor) return;
     setProposalToEdit(prop);
     setEditFormData({
       clientName: prop.clientName,
@@ -384,10 +418,11 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
       estimatedTimelineWeeks: prop.estimatedTimelineWeeks,
       validUntil: prop.validUntil,
     });
-  }, []);
+  }, [isReadOnlyAuditor]);
 
   const handleEditProposalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (!proposalToEdit || !editFormData.clientName.trim() || !editFormData.title.trim()) {
       notifyModalValidationError();
       return;
@@ -410,6 +445,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
 
   const handleConvert = useCallback(
     (proposalId: string) => {
+      if (isReadOnlyAuditor) return;
       try {
         convertProposalToProject(proposalId);
         setScreen('scheduler');
@@ -421,7 +457,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
         });
       }
     },
-    [convertProposalToProject, setScreen, isAr, isFr]
+    [isReadOnlyAuditor, convertProposalToProject, setScreen, isAr, isFr]
   );
 
   const getProposalRowMeta = useCallback(
@@ -485,21 +521,25 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           setInspectorTab('summary');
         },
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-        icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditModal(proposal),
-      },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => setProposalToDelete(proposal),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditModal(proposal),
+            },
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => setProposalToDelete(proposal),
+            },
+          ]
+        : []),
     ],
-    [isAr, isFr, handleOpenEditModal]
+    [isReadOnlyAuditor, isAr, isFr, handleOpenEditModal]
   );
 
   const getProposalDetailActions = useCallback(
@@ -513,30 +553,34 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           setInspectorTab('summary');
         },
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-        icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditModal(proposal),
-      },
-      ...(proposal.status === 'Pending'
+      ...(!isReadOnlyAuditor
         ? [
             {
-              id: 'convert',
-              label: t('free_prop_btn_convert', language),
-              icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
-              onClick: () => handleConvert(proposal.id),
+              id: 'edit',
+              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+              icon: <Edit2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditModal(proposal),
+            },
+            ...(proposal.status === 'Pending'
+              ? [
+                  {
+                    id: 'convert',
+                    label: t('free_prop_btn_convert', language),
+                    icon: <CheckCircle size={20} strokeWidth={1.8} aria-hidden="true" />,
+                    onClick: () => handleConvert(proposal.id),
+                  },
+                ]
+              : []),
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => setProposalToDelete(proposal),
             },
           ]
         : []),
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => setProposalToDelete(proposal),
-      },
     ],
-    [isAr, isFr, language, t, handleOpenEditModal, handleConvert]
+    [isReadOnlyAuditor, isAr, isFr, language, t, handleOpenEditModal, handleConvert]
   );
 
   const proposalColumns: ColumnDefinition<FreelanceProposal>[] = useMemo(
@@ -932,25 +976,29 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               ? t('free_depth_tab_contracts', language)
               : t('free_prop_title', language)
           }
-          primaryAction={{
-            label:
-              activeWorkspaceTab === 'contracts'
-                ? t('free_depth_ctr_new', language)
-                : t('free_prop_btn_new', language),
-            onClick: () => {
-              if (activeWorkspaceTab === 'contracts') {
-                if (!contractClientId && freelanceClients[0]?.id) {
-                  setContractClientId(freelanceClients[0].id);
+          primaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : {
+                  label:
+                    activeWorkspaceTab === 'contracts'
+                      ? t('free_depth_ctr_new', language)
+                      : t('free_prop_btn_new', language),
+                  onClick: () => {
+                    if (activeWorkspaceTab === 'contracts') {
+                      if (!contractClientId && freelanceClients[0]?.id) {
+                        setContractClientId(freelanceClients[0].id);
+                      }
+                      setIsNewContractOpen(true);
+                    } else {
+                      setIsDraftModalOpen(true);
+                    }
+                  },
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction:
+                    activeWorkspaceTab === 'contracts' ? 'add-freelance-contract' : 'add-freelance-proposal',
                 }
-                setIsNewContractOpen(true);
-              } else {
-                setIsDraftModalOpen(true);
-              }
-            },
-            icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-            dataAction:
-              activeWorkspaceTab === 'contracts' ? 'add-freelance-contract' : 'add-freelance-proposal',
-          }}
+          }
         />
       )}
 
@@ -965,7 +1013,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
             { value: 'contracts', label: t('free_depth_tab_contracts', language) },
           ]}
         />
-        {embedded && (
+        {embedded && !isReadOnlyAuditor && (
           <AtriumButton
             type="button"
             variant="primary"
@@ -1008,20 +1056,22 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                   {t('free_depth_tab_contracts', language)} ({clientContracts.length})
                 </h3>
               </div>
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  if (!contractClientId && freelanceClients[0]?.id) {
-                    setContractClientId(freelanceClients[0].id);
-                  }
-                  setIsNewContractOpen(true);
-                }}
-              >
-                {t('free_depth_ctr_new', language)}
-              </AtriumButton>
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    if (!contractClientId && freelanceClients[0]?.id) {
+                      setContractClientId(freelanceClients[0].id);
+                    }
+                    setIsNewContractOpen(true);
+                  }}
+                >
+                  {t('free_depth_ctr_new', language)}
+                </AtriumButton>
+              )}
             </div>
 
             {clientContracts.length === 0 ? (
@@ -1037,15 +1087,17 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                     ? 'Aucun contrat client généré pour l’instant. Créez-en un depuis les modèles.'
                     : 'No client contracts drafted yet. Generate an MSA, NDA, or release from presets.'}
                 </p>
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<FileSignature size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => setIsNewContractOpen(true)}
-                >
-                  {t('free_depth_ctr_new', language)}
-                </AtriumButton>
+                {!isReadOnlyAuditor && (
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<FileSignature size={16} strokeWidth={2} aria-hidden="true" />}
+                    onClick={() => setIsNewContractOpen(true)}
+                  >
+                    {t('free_depth_ctr_new', language)}
+                  </AtriumButton>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1089,32 +1141,34 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                             </span>
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {!isSigned && (
-                            <AtriumButton
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              icon={<FileSignature size={16} strokeWidth={2} aria-hidden="true" />}
-                              onClick={() => {
-                                setContractToSign(ctr);
-                                setSignerNameInput(ctr.clientName);
-                              }}
-                            >
-                              {t('free_depth_ctr_sign_btn', language)}
-                            </AtriumButton>
-                          )}
-                          {!isSigned && (
-                            <button
-                              type="button"
-                              onClick={() => deleteFreelanceContract(ctr.id)}
-                              className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
-                              aria-label={`${t('common_delete', language)} ${ctr.contractNumber}`}
-                            >
-                              <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
+                        {!isReadOnlyAuditor && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!isSigned && (
+                              <AtriumButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                icon={<FileSignature size={16} strokeWidth={2} aria-hidden="true" />}
+                                onClick={() => {
+                                  setContractToSign(ctr);
+                                  setSignerNameInput(ctr.clientName);
+                                }}
+                              >
+                                {t('free_depth_ctr_sign_btn', language)}
+                              </AtriumButton>
+                            )}
+                            {!isSigned && (
+                              <button
+                                type="button"
+                                onClick={() => deleteFreelanceContract(ctr.id)}
+                                className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
+                                aria-label={`${t('common_delete', language)} ${ctr.contractNumber}`}
+                              >
+                                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <pre className="whitespace-pre-wrap font-sans t-small text-[var(--atr-ink-2)] bg-[var(--panel)] p-3 rounded-xl max-h-36 overflow-y-auto">
                         {ctr.renderedBody}
@@ -1169,7 +1223,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
             : 'Active Pipeline',
           badgeText: `${draftOrPendingProposals.length} ${isAr ? 'عرض' : 'devis'}`,
           count: Math.round(pipelineValue),
-          formatValue: (n) => formatCurrencyAmount(n, 'EUR'),
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
           tone: 'terracotta',
           isActive: statusFilter === 'Accepted',
           onToggle: () => setStatusFilter((prev) => (prev === 'Accepted' ? 'all' : 'Accepted')),
@@ -1184,7 +1238,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           badgePrefix: '',
           badgeSuffix: isAr ? 'عقد' : isFr ? 'gagnés' : 'won',
           valueCount: Math.round(wonValue),
-          formatValue: (n) => formatCurrencyAmount(n, 'EUR'),
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
           caption: isAr
             ? 'قيمة المشاريع المحولة للإنتاج'
             : isFr
@@ -1227,7 +1281,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           }}
         />
 
-        {selectedProposalIds.size > 0 && (
+        {!isReadOnlyAuditor && selectedProposalIds.size > 0 && (
           <div
             data-sq="card"
             data-sq-border="none"
@@ -1334,7 +1388,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           getRowMeta={getProposalRowMeta}
           getFanActions={getProposalFanActions}
           getDetailActions={getProposalDetailActions}
-          onEdit={(proposal) => handleOpenEditModal(proposal)}
+          onEdit={isReadOnlyAuditor ? undefined : (proposal) => handleOpenEditModal(proposal)}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
             const target = freelanceProposals.find((p) => p.id === id);
@@ -1362,23 +1416,27 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
               return next;
             });
           }}
-          onDelete={(proposal) => setProposalToDelete(proposal)}
-          customActions={(proposal) => [
-            {
-              id: 'convert',
-              tooltip: t('free_prop_btn_convert', language),
-              icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-              iconColor: '#10B981',
-              onClick: () => handleConvert(proposal.id),
-            },
-          ]}
+          onDelete={isReadOnlyAuditor ? undefined : (proposal) => setProposalToDelete(proposal)}
+          customActions={
+            isReadOnlyAuditor
+              ? undefined
+              : (proposal) => [
+                  {
+                    id: 'convert',
+                    tooltip: t('free_prop_btn_convert', language),
+                    icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                    iconColor: '#10B981',
+                    onClick: () => handleConvert(proposal.id),
+                  },
+                ]
+          }
           pinnedIds={pinnedProposalIds}
-          selectedIds={selectedProposalIds}
-          onSelectionChange={setSelectedProposalIds}
+          selectedIds={isReadOnlyAuditor ? undefined : selectedProposalIds}
+          onSelectionChange={isReadOnlyAuditor ? undefined : setSelectedProposalIds}
           emptyTitle={t('free_prop_empty_title', language)}
           emptyDescription={t('free_prop_empty_desc', language)}
-          primaryActionLabel={t('free_prop_btn_new', language)}
-          onAddFirstItem={() => setIsDraftModalOpen(true)}
+          primaryActionLabel={isReadOnlyAuditor ? undefined : t('free_prop_btn_new', language)}
+          onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsDraftModalOpen(true)}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1460,7 +1518,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           setInspectorTab('summary');
         }}
         onClose={() => setSelectedProposal(null)}
-        onDelete={(p) => setProposalToDelete(p)}
+        onDelete={isReadOnlyAuditor ? undefined : (p) => setProposalToDelete(p)}
         holdToDelete={false}
         renderBody={(proposal, tab) => {
           if (tab === 'scope') {
@@ -1485,10 +1543,20 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                   index={1}
                   title={isAr ? 'نظرة عامة على العرض' : isFr ? 'Présentation du Devis' : 'Proposal Overview'}
                 >
-                  <InspectorNotesField
-                    value={proposal.overview || ''}
-                    onSave={(next) => updateFreelanceProposal(proposal.id, { overview: next })}
-                  />
+                  {isReadOnlyAuditor ? (
+                    <InspectorCard>
+                      <InspectorKeyValue
+                        label={isAr ? 'نظرة عامة' : isFr ? 'Présentation' : 'Overview'}
+                        value={proposal.overview || '—'}
+                        isLast
+                      />
+                    </InspectorCard>
+                  ) : (
+                    <InspectorNotesField
+                      value={proposal.overview || ''}
+                      onSave={(next) => updateFreelanceProposal(proposal.id, { overview: next })}
+                    />
+                  )}
                 </InspectorSection>
               </>
             );
@@ -1524,7 +1592,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
                     />
                   </InspectorCard>
                 </InspectorSection>
-                {proposal.status === 'Pending' && (
+                {!isReadOnlyAuditor && proposal.status === 'Pending' && (
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={t('free_prop_btn_convert', language)}
@@ -1539,40 +1607,42 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           }
           return (
             <>
-              <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isFr ? 'Actions Rapides' : 'Quick Actions'}>
-                <InspectorQuickActions
-                  actions={[
-                    ...(proposal.status === 'Pending'
-                      ? [
-                          {
-                            id: 'convert',
-                            label: t('free_prop_btn_convert', language),
-                            icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                            primary: true,
-                            onClick: () => handleConvert(proposal.id),
-                          },
-                        ]
-                      : []),
-                    {
-                      id: 'edit',
-                      label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
-                      icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: proposal.status !== 'Pending',
-                      onClick: () => handleOpenEditModal(proposal),
-                    },
-                    ...(proposal.status === 'Pending'
-                      ? [
-                          {
-                            id: 'decline',
-                            label: t('free_prop_status_rejected', language),
-                            icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
-                            onClick: () => updateFreelanceProposal(proposal.id, { status: 'Declined' }),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </InspectorSection>
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isFr ? 'Actions Rapides' : 'Quick Actions'}>
+                  <InspectorQuickActions
+                    actions={[
+                      ...(proposal.status === 'Pending'
+                        ? [
+                            {
+                              id: 'convert',
+                              label: t('free_prop_btn_convert', language),
+                              icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                              primary: true,
+                              onClick: () => handleConvert(proposal.id),
+                            },
+                          ]
+                        : []),
+                      {
+                        id: 'edit',
+                        label: t('common_edit', language) || (isFr ? 'Modifier' : 'Edit'),
+                        icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                        primary: proposal.status !== 'Pending',
+                        onClick: () => handleOpenEditModal(proposal),
+                      },
+                      ...(proposal.status === 'Pending'
+                        ? [
+                            {
+                              id: 'decline',
+                              label: t('free_prop_status_rejected', language),
+                              icon: <XCircle size={16} strokeWidth={2} aria-hidden="true" />,
+                              onClick: () => updateFreelanceProposal(proposal.id, { status: 'Declined' }),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                </InspectorSection>
+              )}
               <InspectorSection index={1}>
                 <InspectorBigStat
                   value={formatCurrencyAmount(proposal.proposedBudget, proposal.currency)}

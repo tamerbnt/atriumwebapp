@@ -821,7 +821,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   );
 
   const handleExportApprovalsCsv = useCallback(() => {
-    const headers = ['Type', 'Référence', 'Libellé', 'Projet', 'Montant DZD', 'Statut', 'Seuil DG'];
+    const headers = ['Type', 'Référence', 'Libellé', 'Projet', `Montant (${businessCurrency})`, 'Statut', 'Seuil DG'];
     const rows = sortedApprovalItems.map((item) => [
       item.kind === 'payroll' ? 'Lot Paie' : 'Frais Terrain',
       item.reference,
@@ -845,7 +845,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       ),
       'info'
     );
-  }, [sortedApprovalItems, language]);
+  }, [sortedApprovalItems, language, businessCurrency]);
 
   const filteredReportProjects = useMemo(() => {
     const q = reportsSearch.toLowerCase().trim();
@@ -1133,8 +1133,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       'ID Projet',
       'Titre de la Campagne',
       'Client',
-      'Plafond Budgétaire DZD',
-      'Dépenses Terrain Max DZD',
+      `Plafond Budgétaire (${businessCurrency})`,
+      `Dépenses Terrain Max (${businessCurrency})`,
       'Marge Cible %',
       'Date Début',
       'Date Fin',
@@ -1169,12 +1169,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       ),
       'info'
     );
-  }, [sortedProjects, language]);
+  }, [sortedProjects, language, businessCurrency]);
 
   const handleExportAuditCsv = useCallback(() => {
     const headers = ['Section', 'Année / Ref', 'Libellé', 'Montant / Valeur', 'Statut / Part'];
     const rows: Array<Array<string | number>> = [
-      ['KPI', String(auditSummary.year), 'CA Engagé DZD', auditSummary.totalRevenueDzd, `${pmProjects.length} projets`],
+      ['KPI', String(auditSummary.year), `CA Engagé (${businessCurrency})`, auditSummary.totalRevenueDzd, `${pmProjects.length} projets`],
       ['KPI', String(auditSummary.year), 'Marge Moyenne %', auditSummary.avgMarginPct, 'Consolidated'],
       ['KPI', String(auditSummary.year), 'Missions Clôturées', auditSummary.closedMissionsCount, `${auditSummary.activeWilayasCount} wilayas`],
       ['KPI', String(auditSummary.year), 'Assiduité Pointage %', auditSummary.attendanceCompliancePct, `${auditSummary.avgMissionRating.toFixed(1)}★`],
@@ -1222,7 +1222,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       ),
       'info'
     );
-  }, [auditSummary, pmProjects.length, pendingPayrollBatches, pendingExpenses, language]);
+  }, [auditSummary, pmProjects.length, pendingPayrollBatches, pendingExpenses, language, businessCurrency]);
 
   const projectColumns = useMemo<ColumnDefinition<PMProject>[]>(
     () => [
@@ -1537,7 +1537,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       },
       {
         key: 'amount',
-        header: localizeText(language, 'Montant DZD', 'Amount DZD', 'المبلغ'),
+        header: localizeText(
+          language,
+          `Montant (${businessCurrency})`,
+          `Amount (${businessCurrency})`,
+          `المبلغ (${businessCurrency})`
+        ),
         width: '1.4*',
         minWidth: '150px',
         sortable: true,
@@ -3459,13 +3464,21 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: (ids) => {
                     const selected = sortedReportProjects.filter((p) => ids.has(p.id));
-                    const headers = ['Projet', 'Client', 'Devise', 'CA Facturé DZD', 'Coûts Réels DZD', 'Marge Réelle DZD', 'Marge %'];
+                    const headers = [
+                      'Projet',
+                      'Client',
+                      'Devise',
+                      `CA Facturé (${businessCurrency})`,
+                      `Coûts Réels (${businessCurrency})`,
+                      `Marge Réelle (${businessCurrency})`,
+                      'Marge %',
+                    ];
                     const rows = selected.map((p) => {
                       const prof = profitabilityByProjectId.get(p.id);
                       return [
                         p.title,
                         p.clientName,
-                        prof?.currency || p.currency || 'DZD',
+                        prof?.currency || p.currency || businessCurrency,
                         prof?.invoicedRevenueDzd || 0,
                         prof?.totalRealCostDzd || 0,
                         prof?.realProfitDzd || 0,

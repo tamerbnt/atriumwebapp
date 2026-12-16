@@ -274,7 +274,7 @@ export const TradingDashboardView: React.FC = () => {
             state={resolveChartState(data.waterfallSteps.length > 0)}
             steps={data.waterfallSteps}
             format="currency"
-            currency="DZD"
+            currency={businessCurrency}
             filter={makeFilter('waterfall', compactTf)}
             emptyMessage={localizeText(
               language,

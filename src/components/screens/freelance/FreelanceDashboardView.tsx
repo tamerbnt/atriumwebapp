@@ -49,6 +49,7 @@ import {
   resolveChartState,
 } from '../../../utils/dashboardSelectors/common';
 import { selectFreelanceDashboard } from '../../../utils/dashboardSelectors/coreVerticals';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
 
@@ -73,6 +74,8 @@ export const FreelanceDashboardView: React.FC = () => {
     freelanceExpenses,
     freelanceAeConfigs,
     currentBusinessConfig,
+    currentUser,
+    activeFreelanceRole,
     isTimerRunning,
     isTimerPaused,
   } = useAtriumSelector(
@@ -85,11 +88,24 @@ export const FreelanceDashboardView: React.FC = () => {
       freelanceExpenses: selectCurrentFreelanceExpensesFromState(s),
       freelanceAeConfigs: selectCurrentFreelanceAeConfigsFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentUser: s.currentUser,
+      activeFreelanceRole: s.activeFreelanceRole,
       isTimerRunning: Boolean(s.activeTimer?.isRunning),
       isTimerPaused: Boolean(s.activeTimer?.isPaused),
     }),
     shallowEqualObjects
   );
+
+  const capabilities = useMemo(
+    () =>
+      resolveCategoryCapabilities(
+        'freelance_solo',
+        activeFreelanceRole || currentUser?.role,
+        currentBusinessConfig
+      ),
+    [activeFreelanceRole, currentUser?.role, currentBusinessConfig]
+  );
+  const isAeCeilingEnabled = capabilities.isModuleEnabled('auto_entrepreneur_ceiling');
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -147,11 +163,13 @@ export const FreelanceDashboardView: React.FC = () => {
         aeConfigs: freelanceAeConfigs,
         annualTurnoverCeilingDzd:
           currentBusinessConfig?.categorySettings?.annualTurnoverCeilingDzd,
+        currency: businessCurrency,
+        fxRates: currentBusinessConfig?.categorySettings,
         period: '30d',
         cardFilters: filters,
         language,
       }),
-    [freelanceClients, freelanceProjects, timeLogs, freelanceInvoices, freelanceProposals, freelanceExpenses, freelanceAeConfigs, currentBusinessConfig?.categorySettings?.annualTurnoverCeilingDzd, filters, language]
+    [freelanceClients, freelanceProjects, timeLogs, freelanceInvoices, freelanceProposals, freelanceExpenses, freelanceAeConfigs, currentBusinessConfig?.categorySettings, businessCurrency, filters, language]
   );
 
   if (showSkeleton && freelanceClients.length === 0 && freelanceInvoices.length === 0) {
@@ -166,6 +184,7 @@ export const FreelanceDashboardView: React.FC = () => {
   }
 
   const handleTimerToggle = () => {
+    if (isReadOnlyAuditor) return;
     if (isTimerRunning && !isTimerPaused) {
       pauseTimer();
     } else if (isTimerRunning && isTimerPaused) {
@@ -256,6 +275,7 @@ export const FreelanceDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
+      {isAeCeilingEnabled && (
       <DashboardPod title={t('free_depth_ae_pod_title', language)}>
         <div
           data-testid="freelance-ae-threshold-pod"
@@ -367,6 +387,7 @@ export const FreelanceDashboardView: React.FC = () => {
           </div>
         </div>
       </DashboardPod>
+      )}
 
       <DashboardPod title={getDashboardPodTitle('freelance', 'utilization', language)}>
         <DashboardPodGrid layout="split84">

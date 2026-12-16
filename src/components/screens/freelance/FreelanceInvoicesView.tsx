@@ -38,6 +38,7 @@ import { formatCurrencyAmount } from '../../../utils/rules';
 import {
   computeInvoiceDzdEquivalent,
   computeNextRecurrenceDate,
+  convertFreelanceAmountToTarget,
   getConfiguredFreelanceFxRates,
   normalizeFreelanceRecurrenceInterval,
   resolveFreelanceFxRate,
@@ -107,6 +108,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
   const isFr = language === 'fr';
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const canAccessFinance = useCanAccessScreen('finance');
+  const canAccessInvoices = useCanAccessScreen('shop');
   const businessCurrency = useBusinessCurrency();
 
   const {
@@ -173,7 +175,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [currencyFilter, setCurrencyFilter] = useState<string>('All');
   const [activeMainTab, setActiveMainTab] = useState<'invoices' | 'proposals' | 'taxes'>(() => {
-    if (initialTab === 'proposals') return 'proposals';
+    if (initialTab === 'proposals' || !canAccessInvoices) return 'proposals';
     if (initialTab === 'taxes' && canAccessFinance) return 'taxes';
     return 'invoices';
   });
@@ -182,15 +184,17 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       setActiveMainTab('proposals');
     } else if (initialTab === 'taxes' && canAccessFinance) {
       setActiveMainTab('taxes');
-    } else if (initialTab === 'invoices') {
+    } else if (initialTab === 'invoices' && canAccessInvoices) {
       setActiveMainTab('invoices');
     }
-  }, [initialTab, canAccessFinance]);
+  }, [initialTab, canAccessFinance, canAccessInvoices]);
   useEffect(() => {
     if (!canAccessFinance && activeMainTab === 'taxes') {
-      setActiveMainTab('invoices');
+      setActiveMainTab(canAccessInvoices ? 'invoices' : 'proposals');
+    } else if (!canAccessInvoices && activeMainTab === 'invoices') {
+      setActiveMainTab('proposals');
     }
-  }, [canAccessFinance, activeMainTab]);
+  }, [canAccessFinance, canAccessInvoices, activeMainTab]);
   const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
   const displayMainTab = mainTabTransition.settledTab;
 
@@ -211,9 +215,10 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
   const [invoiceToShare, setInvoiceToShare] = useState<FreelanceInvoice | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
+  const defaultCurrency = (businessCurrency as CurrencyCode) || 'DZD';
   const [targetClientId, setTargetClientId] = useState(freelanceClients[0]?.id || '');
-  const [currency, setCurrency] = useState<CurrencyCode>('EUR');
-  const [fxRateToDzd, setFxRateToDzd] = useState<number>(tenantFxRates.EUR);
+  const [currency, setCurrency] = useState<CurrencyCode>(() => defaultCurrency);
+  const [fxRateToDzd, setFxRateToDzd] = useState<number>(() => tenantFxRates[defaultCurrency] ?? 1);
   const [initialStatus, setInitialStatus] = useState<'Draft' | 'Sent'>('Sent');
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurrenceInterval, setRecurrenceInterval] =
@@ -235,8 +240,8 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
   ]);
 
   const [editDueDate, setEditDueDate] = useState('');
-  const [editCurrency, setEditCurrency] = useState<CurrencyCode>('EUR');
-  const [editFxRateToDzd, setEditFxRateToDzd] = useState<number>(tenantFxRates.EUR);
+  const [editCurrency, setEditCurrency] = useState<CurrencyCode>(() => defaultCurrency);
+  const [editFxRateToDzd, setEditFxRateToDzd] = useState<number>(() => tenantFxRates[defaultCurrency] ?? 1);
   const [editTaxPercent, setEditTaxPercent] = useState(0);
   const [editNotes, setEditNotes] = useState('');
   const [editStatus, setEditStatus] = useState<InvoiceStatus>('Draft');
@@ -400,13 +405,14 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       notifyModalValidationError();
       return;
     }
-    const taxAmt = (invoiceToEdit.subtotal * Number(editTaxPercent)) / 100;
+    const effectiveTaxPct = taxContext.isZeroTva ? 0 : Number(editTaxPercent || 0);
+    const taxAmt = (invoiceToEdit.subtotal * effectiveTaxPct) / 100;
     const totalAmt = invoiceToEdit.subtotal + taxAmt;
     updateFreelanceInvoice(invoiceToEdit.id, {
       dueDate: editDueDate,
       currency: editCurrency,
       fxRateToDzd: editCurrency === 'DZD' ? 1 : Number(editFxRateToDzd),
-      taxPercent: Number(editTaxPercent),
+      taxPercent: effectiveTaxPct,
       taxAmount: taxAmt,
       totalAmount: totalAmt,
       notes: editNotes,
@@ -441,12 +447,15 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
     [items]
   );
   const createTotalPreview = useMemo(
-    () => createSubtotalPreview + (createSubtotalPreview * Number(taxPercent || 0)) / 100,
-    [createSubtotalPreview, taxPercent]
+    () =>
+      createSubtotalPreview +
+      (createSubtotalPreview * (taxContext.isZeroTva ? 0 : Number(taxPercent || 0))) / 100,
+    [createSubtotalPreview, taxPercent, taxContext.isZeroTva]
   );
 
   const handleCreateInvoiceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor || !canAccessInvoices) return;
     const client = freelanceClients.find((c) => c.id === targetClientId);
     if (!client) return;
     const formattedItems = items.map((item, idx) => ({
@@ -461,10 +470,8 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
     const taxAmt = (subtotal * effectiveTaxPct) / 100;
     const totalAmt = subtotal + taxAmt;
     const issueDate = new Date().toISOString().split('T')[0];
-    const resolvedFx = resolveFreelanceFxRate(currency, fxRateToDzd);
-    const invoiceNumber =
-      allocateDocumentNumber('free_fee_note', issueDate, 'NH')?.formattedNumber ||
-      `INV-${new Date().getFullYear()}-${String(freelanceInvoices.length + 1).padStart(3, '0')}`;
+    const resolvedFx = resolveFreelanceFxRate(currency, fxRateToDzd, currentBusinessConfig.categorySettings);
+    const invoiceNumber = allocateDocumentNumber('free_fee_note', issueDate, 'NH').formattedNumber;
     const created = createFreelanceInvoice({
       clientId: client.id,
       clientName: client.name,
@@ -977,17 +984,50 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
   const paidCount = freelanceInvoices.filter((i) => i.status === 'Paid').length;
   const paidTotal = freelanceInvoices
     .filter((i) => i.status === 'Paid')
-    .reduce((acc, i) => acc + (i.totalAmount || 0), 0);
+    .reduce(
+      (acc, i) =>
+        acc +
+        convertFreelanceAmountToTarget(
+          i.totalAmount || 0,
+          i.currency,
+          businessCurrency,
+          tenantFxRates,
+          i.fxRateToDzd
+        ),
+      0
+    );
   const pendingCount = freelanceInvoices.filter(
     (i) => i.status === 'Sent' || i.status === 'Draft'
   ).length;
   const pendingTotal = freelanceInvoices
     .filter((i) => i.status === 'Sent' || i.status === 'Draft')
-    .reduce((acc, i) => acc + (i.totalAmount || 0), 0);
+    .reduce(
+      (acc, i) =>
+        acc +
+        convertFreelanceAmountToTarget(
+          i.totalAmount || 0,
+          i.currency,
+          businessCurrency,
+          tenantFxRates,
+          i.fxRateToDzd
+        ),
+      0
+    );
   const overdueCount = freelanceInvoices.filter((i) => i.status === 'Overdue').length;
   const overdueTotal = freelanceInvoices
     .filter((i) => i.status === 'Overdue')
-    .reduce((acc, i) => acc + (i.totalAmount || 0), 0);
+    .reduce(
+      (acc, i) =>
+        acc +
+        convertFreelanceAmountToTarget(
+          i.totalAmount || 0,
+          i.currency,
+          businessCurrency,
+          tenantFxRates,
+          i.fxRateToDzd
+        ),
+      0
+    );
 
   const statusOptions = useMemo(
     () => [
@@ -1136,7 +1176,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
             : 'Commercial, Billing & Taxes'
         }
         secondaryActions={
-          !isReadOnlyAuditor && activeMainTab === 'invoices' ? (
+          !isReadOnlyAuditor && canAccessInvoices && activeMainTab === 'invoices' ? (
             <AtriumButton
               type="button"
               variant="secondary"
@@ -1149,7 +1189,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
           ) : undefined
         }
         primaryAction={
-          !isReadOnlyAuditor && activeMainTab === 'invoices'
+          !isReadOnlyAuditor && canAccessInvoices && activeMainTab === 'invoices'
             ? {
                 label: t('free_inv_btn_new', language),
                 onClick: () => setIsCreateModalOpen(true),
@@ -1166,7 +1206,9 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
         onTransitionSettle={mainTabTransition.notifySettled}
         aria-label={isAr ? 'التجارة والفوترة' : isFr ? 'Commercial & Facturation' : 'Commercial & Billing'}
         options={[
-          { value: 'invoices', label: t('free_inv_title', language), count: freelanceInvoices.length },
+          ...(canAccessInvoices
+            ? [{ value: 'invoices' as const, label: t('free_inv_title', language), count: freelanceInvoices.length }]
+            : []),
           { value: 'proposals', label: t('free_prop_title', language) },
           ...(canAccessFinance
             ? [{ value: 'taxes' as const, label: isAr ? 'الضرائب و CASNOS' : isFr ? 'Impôts, CASNOS & SCF' : 'Taxes, CASNOS & SCF' }]
@@ -1179,7 +1221,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
         revealKey={mainTabTransition.revealKey}
         skeleton={<VerticalTabSkeleton preset={activeMainTab === 'taxes' ? 'finance_ledger' : 'collection_table'} />}
       >
-      {displayMainTab === 'proposals' ? (
+      {displayMainTab === 'proposals' || !canAccessInvoices ? (
         <FreelanceProposalsView embedded />
       ) : canAccessFinance && displayMainTab === 'taxes' ? (
         <FreelanceFinanceView embedded />
@@ -1462,7 +1504,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
               }`
             : ''
         }
-        categoryLabel={activeInspectorInvoice?.currency || 'EUR'}
+        categoryLabel={activeInspectorInvoice?.currency || businessCurrency || 'DZD'}
         avatarText={
           activeInspectorInvoice
             ? activeInspectorInvoice.clientName.slice(0, 2).toUpperCase()
@@ -1548,7 +1590,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isAr ? 'البنك' : isFr ? 'Banque' : 'Bank'}
-                      value={inv.paymentDetails?.bankName || 'BEA / Euro Wire'}
+                      value={inv.paymentDetails?.bankName || '—'}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'صاحب الحساب' : isFr ? 'Titulaire' : 'Account Holder'}
@@ -1562,7 +1604,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                     />
                     <InspectorKeyValue
                       label="SWIFT / BIC"
-                      value={inv.paymentDetails?.swift || 'BEXADZAL'}
+                      value={inv.paymentDetails?.swift || '—'}
                       mono
                       isLast
                     />
@@ -1786,7 +1828,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
           <form id="free-create-invoice-form" onSubmit={handleCreateInvoiceSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap">
             <FiscalDateWarningBanner dateIso={new Date().toISOString().split('T')[0]} compact />
             <div className="flex items-center justify-between text-xs text-[var(--muted)] bg-[var(--panel)] px-3 py-1.5 rounded-lg">
-              <span>{isFr ? 'Prochain N° :' : isAr ? 'الرقم التالي:' : 'Next Ref:'} <strong className="font-mono">{previewFor('free_fee_note') || `INV-${new Date().getFullYear()}-...`}</strong></span>
+              <span>{isFr ? 'Prochain N° :' : isAr ? 'الرقم التالي:' : 'Next Ref:'} <strong className="font-mono">{previewFor('free_fee_note') || `NH-${new Date().getFullYear()}-...`}</strong></span>
               {taxContext.isZeroTva && (
                 <span className="text-amber-700 dark:text-amber-300 font-medium">{taxContext.shortBadge}</span>
               )}
@@ -1871,8 +1913,9 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                 type="number"
                 min={0}
                 max={100}
-                value={String(taxPercent)}
-                onChange={(val) => setTaxPercent(Number(val) || 0)}
+                disabled={taxContext.isZeroTva}
+                value={String(taxContext.isZeroTva ? 0 : taxPercent)}
+                onChange={(val) => setTaxPercent(taxContext.isZeroTva ? 0 : Number(val) || 0)}
                 width="100%"
                 height={40}
                 corner={12}
@@ -2212,8 +2255,9 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
                   type="number"
                   min={0}
                   max={100}
-                  value={String(editTaxPercent)}
-                  onChange={(v) => setEditTaxPercent(Number(v) || 0)}
+                  disabled={taxContext.isZeroTva}
+                  value={String(taxContext.isZeroTva ? 0 : editTaxPercent)}
+                  onChange={(v) => setEditTaxPercent(taxContext.isZeroTva ? 0 : Number(v) || 0)}
                   width="100%"
                   height={40}
                   corner={12}

@@ -1642,7 +1642,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 />
                 <LabelInput
                   field="ExpAmount"
-                  label={isAr ? 'المبلغ (دج)' : isEn ? `Amount (${businessCurrency})` : `Montant (${businessCurrency})`}
+                  label={isAr ? `المبلغ (${businessCurrency})` : isEn ? `Amount (${businessCurrency})` : `Montant (${businessCurrency})`}
                   type="number"
                   placeholder="2500"
                   value={expenseAmount}
