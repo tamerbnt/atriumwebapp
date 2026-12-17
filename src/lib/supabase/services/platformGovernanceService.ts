@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { syncCoordinator } from '../syncCoordinator';
+import { recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   ApprovalActionScope,
   ApprovalRequestStatus,
@@ -254,58 +254,65 @@ export const platformGovernanceService = {
       };
     }
     const bizUuid = toValidUuid(businessId);
-    try {
-      const fetchTable = (tbl: string, orderCol = 'created_at') =>
-        fetchAllPages<any>((from, to) =>
-          (client as any)
-            .from(tbl)
-            .select('*')
-            .eq('business_id', bizUuid)
-            .is('deleted_at', null)
-            .order(orderCol, { ascending: false })
-            .range(from, to)
+    const fetchTable = async (tbl: string, orderCol = 'created_at'): Promise<any[]> => {
+      try {
+        return await fetchAllPages<any>(
+          (from, to) =>
+            (client as any)
+              .from(tbl)
+              .select('*')
+              .eq('business_id', bizUuid)
+              .is('deleted_at', null)
+              .order(orderCol, { ascending: false })
+              .range(from, to),
+          { throwOnError: true }
         );
-      const [
-        ruleRows,
-        reqRows,
-        attRows,
-        cfRows,
-        ptRows,
-        keyRows,
-        whRows,
-        delivRows,
-      ] = await Promise.all([
-        fetchTable('platform_approval_rules'),
-        fetchTable('platform_approval_requests'),
-        fetchTable('platform_attachments'),
-        fetchTable('platform_custom_fields'),
-        fetchTable('platform_print_templates'),
-        fetchTable('platform_api_keys'),
-        fetchTable('platform_webhooks'),
-        fetchTable('platform_webhook_deliveries'),
-      ]);
-      return {
-        rules: ruleRows.map(mapApprovalRuleFromDb),
-        requests: reqRows.map(mapApprovalRequestFromDb),
-        attachments: attRows.map(mapAttachmentFromDb),
-        customFields: cfRows.map(mapCustomFieldFromDb),
-        printTemplates: ptRows.map(mapPrintTemplateFromDb),
-        apiKeys: keyRows.map(mapApiKeyFromDb),
-        webhooks: whRows.map(mapWebhookFromDb),
-        webhookDeliveries: delivRows.map(mapWebhookDeliveryFromDb),
-      };
-    } catch {
-      return {
-        rules: [],
-        requests: [],
-        attachments: [],
-        customFields: [],
-        printTemplates: [],
-        apiKeys: [],
-        webhooks: [],
-        webhookDeliveries: [],
-      };
-    }
+      } catch (err: any) {
+        const code = String(err?.code || '');
+        const msg = err?.message || String(err);
+        const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+        console[permanentError ? 'error' : 'warn'](
+          `[platformGovernanceService] fetch ${tbl} failed${code ? ` (${code})` : ''}:`,
+          msg
+        );
+        recordSyncOutcome(tbl, undefined, {
+          success: false,
+          queued: false,
+          permanentError,
+          error: msg,
+        });
+        return [];
+      }
+    };
+    const [
+      ruleRows,
+      reqRows,
+      attRows,
+      cfRows,
+      ptRows,
+      keyRows,
+      whRows,
+      delivRows,
+    ] = await Promise.all([
+      fetchTable('platform_approval_rules'),
+      fetchTable('platform_approval_requests'),
+      fetchTable('platform_attachments'),
+      fetchTable('platform_custom_fields'),
+      fetchTable('platform_print_templates'),
+      fetchTable('platform_api_keys'),
+      fetchTable('platform_webhooks'),
+      fetchTable('platform_webhook_deliveries'),
+    ]);
+    return {
+      rules: ruleRows.map(mapApprovalRuleFromDb),
+      requests: reqRows.map(mapApprovalRequestFromDb),
+      attachments: attRows.map(mapAttachmentFromDb),
+      customFields: cfRows.map(mapCustomFieldFromDb),
+      printTemplates: ptRows.map(mapPrintTemplateFromDb),
+      apiKeys: keyRows.map(mapApiKeyFromDb),
+      webhooks: whRows.map(mapWebhookFromDb),
+      webhookDeliveries: delivRows.map(mapWebhookDeliveryFromDb),
+    };
   },
 
   async upsertApprovalRule(rule: PlatformApprovalRule, staffId?: string): Promise<void> {

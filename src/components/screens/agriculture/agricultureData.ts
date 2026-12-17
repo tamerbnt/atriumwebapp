@@ -16,7 +16,7 @@ import {
   AgriTradeBatch,
   AgriTradeGapMode,
 } from '../../../types/index';
-import { atriumActions, getGlobalState, showToast, useAtriumSelector } from '../../../services/store';
+import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, showToast, useAtriumSelector } from '../../../services/store';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
@@ -1413,6 +1413,103 @@ export const useAgricultureData = () => {
     });
   };
 
+  const allocAgriDocNumber = (docType: string, prefix: string, dateIso?: string): string => {
+    const d = (dateIso || new Date().toISOString().split('T')[0]).slice(0, 10);
+    try {
+      const res = atriumActions.allocateDocumentNumber(docType as never, d, prefix);
+      if (res?.formattedNumber) return res.formattedNumber;
+    } catch {
+      // Fallback below
+    }
+    return `${prefix}-${d.replace(/-/g, '')}-${String(Math.floor(Date.now() % 10000)).padStart(4, '0')}`;
+  };
+
+  const postWeighbridgeFinancials = (ticket: AgriWeighbridgeTicket, paidAmount: number, refKey: string) => {
+    if (paidAmount <= 0) return;
+    const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+    const paymentDate = (ticket.date || ticket.harvestDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const isBank = ticket.paymentMethod === 'bank' || ticket.paymentMethod === 'transfer' || ticket.paymentMethod === 'cheque';
+    const treasuryCode = isBank ? '512000' : '531000';
+    const treasuryLabel = isBank ? 'Banque Domaine' : 'Caisse Domaine';
+    const paidC = dzdToCentimes(paidAmount);
+    try {
+      atriumActions.recordUnifiedPayment({
+        sourceVertical: 'agriculture_farming',
+        partyId: ticket.crmPartyId,
+        partyName: ticket.buyerName || ticket.destinationWholesaleMarket || 'Mandataire Gros',
+        method: isBank ? 'transfer' : 'cash',
+        direction: 'inflow',
+        amountDzd: paidAmount,
+        currency: activeCurrency,
+        paymentDate,
+        notes: `Vente gros ${ticket.ticketNumber} · ${ticket.cropDesignation}`,
+        idempotencyKey: `agri_wb_pay_${ticket.id}_${refKey}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+      atriumActions.postManualJournalEntry({
+        journalCode: isBank ? 'BQ' : 'CA',
+        entryDate: paymentDate,
+        pieceRef: ticket.ticketNumber || `PES-${ticket.id.slice(0, 8)}`,
+        libelle: `Encaissement vente gros ${ticket.cropDesignation} — ${ticket.buyerName || ticket.destinationWholesaleMarket}`,
+        sourceVertical: 'agriculture_farming',
+        sourceEventType: 'wholesale_receipt',
+        sourceDocId: ticket.id,
+        idempotencyKey: `agri_wb_scf_${ticket.id}_${refKey}`,
+        currency: activeCurrency,
+        fxRate: 1,
+        lines: [
+          { accountCode: treasuryCode, accountLabel: treasuryLabel, debitCentimes: paidC, creditCentimes: 0 },
+          { accountCode: '701000', accountLabel: `Ventes produits agricoles — ${ticket.cropDesignation}`, debitCentimes: 0, creditCentimes: paidC },
+        ],
+        silentSuccessToast: true,
+      });
+    } catch {
+      // Non-blocking finance hook
+    }
+  };
+
+  const postPointagePayrollFinancials = (pointage: AgriDailyPointage, paidAmount: number, suffix: string) => {
+    if (paidAmount <= 0) return;
+    const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+    const payDate = (pointage.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const amountC = dzdToCentimes(paidAmount);
+    try {
+      atriumActions.recordUnifiedPayment({
+        sourceVertical: 'agriculture_farming',
+        partyName: pointage.workerName,
+        method: 'cash',
+        direction: 'outflow',
+        amountDzd: paidAmount,
+        currency: activeCurrency,
+        paymentDate: payDate,
+        notes: `Paie tâcheron ${pointage.workerName} (${pointage.cratesCollected} caisses)`,
+        idempotencyKey: `agri_pnt_pay_${pointage.id}_${suffix}`,
+        skipRewardEvent: true,
+        skipScfPosting: true,
+      });
+      atriumActions.postManualJournalEntry({
+        journalCode: 'CA',
+        entryDate: payDate,
+        pieceRef: `PNT-${pointage.id.slice(0, 8)}`,
+        libelle: `Règlement main-d'œuvre récolte — ${pointage.workerName}`,
+        sourceVertical: 'agriculture_farming',
+        sourceEventType: 'payroll_run',
+        sourceDocId: pointage.id,
+        idempotencyKey: `agri_pnt_scf_${pointage.id}_${suffix}`,
+        currency: activeCurrency,
+        fxRate: 1,
+        lines: [
+          { accountCode: '631000', accountLabel: `Rémunération tâcherons — ${pointage.workerName}`, debitCentimes: amountC, creditCentimes: 0 },
+          { accountCode: '531000', accountLabel: `Caisse exploitation — ${pointage.workerName}`, debitCentimes: 0, creditCentimes: amountC },
+        ],
+        silentSuccessToast: true,
+      });
+    } catch {
+      // Non-blocking finance hook
+    }
+  };
+
   // Parcel handlers
   const parcelsContract = useMemo(
     () =>
@@ -1888,6 +1985,7 @@ export const useAgricultureData = () => {
     const scoped = withBranch(pointage);
     const worker = latestRef.current.workers.find((w) => w.id === scoped.workerId);
     const pieceRate = worker?.workerType === 'seasonal_piecework' ? (worker.defaultPieceRateDzd ?? 40) : undefined;
+    const pointageCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
     if (pieceRate !== undefined) {
       const check = validateWorkerPointageAdvance({
         cratesCollected: scoped.cratesCollected,
@@ -1903,9 +2001,9 @@ export const useAgricultureData = () => {
             ar: 'تم رفض التسبيق',
           }),
           message: pickLocalizedText(language, {
-            fr: `L'avance (${scoped.cashAdvancePaidDzd} DZD) dépasse le gain journalier (${check.grossWageDzd} DZD).`,
-            en: `Cash advance (${scoped.cashAdvancePaidDzd} DZD) exceeds daily earnings (${check.grossWageDzd} DZD).`,
-            ar: `التسبيق (${scoped.cashAdvancePaidDzd} دج) يتجاوز الأجر المستحق (${check.grossWageDzd} دج).`,
+            fr: `L'avance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) dépasse le gain journalier (${check.grossWageDzd} ${pointageCurrency}).`,
+            en: `Cash advance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) exceeds daily earnings (${check.grossWageDzd} ${pointageCurrency}).`,
+            ar: `التسبيق (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) يتجاوز الأجر المستحق (${check.grossWageDzd} ${pointageCurrency}).`,
           }),
         });
         return { ok: false, code: check.code };
@@ -1921,9 +2019,9 @@ export const useAgricultureData = () => {
           ar: 'تم رفض التسبيق',
         }),
         message: pickLocalizedText(language, {
-          fr: `L'avance (${scoped.cashAdvancePaidDzd} DZD) dépasse le salaire (${scoped.calculatedWageDzd} DZD).`,
-          en: `Cash advance (${scoped.cashAdvancePaidDzd} DZD) exceeds wage (${scoped.calculatedWageDzd} DZD).`,
-          ar: `التسبيق (${scoped.cashAdvancePaidDzd} دج) يتجاوز الأجر (${scoped.calculatedWageDzd} دج).`,
+          fr: `L'avance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) dépasse le salaire (${scoped.calculatedWageDzd} ${pointageCurrency}).`,
+          en: `Cash advance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) exceeds wage (${scoped.calculatedWageDzd} ${pointageCurrency}).`,
+          ar: `التسبيق (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) يتجاوز الأجر (${scoped.calculatedWageDzd} ${pointageCurrency}).`,
         }),
       });
       return { ok: false, code: 'ADVANCE_EXCEEDS_EARNINGS' };
@@ -1933,6 +2031,13 @@ export const useAgricultureData = () => {
     setPointages((prev) => [scoped, ...prev]);
     emitGuideAction('agri_record_pointage');
     void agricultureService.upsertPointage(scoped, pieceRate).catch(() => {});
+
+    const initialOutflow = scoped.isPaid
+      ? Math.max(0, Number(scoped.calculatedWageDzd || 0))
+      : Math.max(0, Number(scoped.cashAdvancePaidDzd || 0));
+    if (initialOutflow > 0) {
+      postPointagePayrollFinancials(scoped, initialOutflow, `init_${Math.round(initialOutflow)}`);
+    }
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -1965,6 +2070,7 @@ export const useAgricultureData = () => {
     const scoped = withBranch(pointage);
     const worker = latestRef.current.workers.find((w) => w.id === scoped.workerId);
     const pieceRate = worker?.workerType === 'seasonal_piecework' ? (worker.defaultPieceRateDzd ?? 40) : undefined;
+    const pointageCurrency = selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD';
     if (pieceRate !== undefined) {
       const check = validateWorkerPointageAdvance({
         cratesCollected: scoped.cratesCollected,
@@ -1980,9 +2086,9 @@ export const useAgricultureData = () => {
             ar: 'تم رفض التسبيق',
           }),
           message: pickLocalizedText(language, {
-            fr: `L'avance (${scoped.cashAdvancePaidDzd} DZD) dépasse le gain journalier (${check.grossWageDzd} DZD).`,
-            en: `Cash advance (${scoped.cashAdvancePaidDzd} DZD) exceeds daily earnings (${check.grossWageDzd} DZD).`,
-            ar: `التسبيق (${scoped.cashAdvancePaidDzd} دج) يتجاوز الأجر المستحق (${check.grossWageDzd} دج).`,
+            fr: `L'avance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) dépasse le gain journalier (${check.grossWageDzd} ${pointageCurrency}).`,
+            en: `Cash advance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) exceeds daily earnings (${check.grossWageDzd} ${pointageCurrency}).`,
+            ar: `التسبيق (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) يتجاوز الأجر المستحق (${check.grossWageDzd} ${pointageCurrency}).`,
           }),
         });
         return { ok: false, code: check.code };
@@ -1998,9 +2104,9 @@ export const useAgricultureData = () => {
           ar: 'تم رفض التسبيق',
         }),
         message: pickLocalizedText(language, {
-          fr: `L'avance (${scoped.cashAdvancePaidDzd} DZD) dépasse le salaire (${scoped.calculatedWageDzd} DZD).`,
-          en: `Cash advance (${scoped.cashAdvancePaidDzd} DZD) exceeds wage (${scoped.calculatedWageDzd} DZD).`,
-          ar: `التسبيق (${scoped.cashAdvancePaidDzd} دج) يتجاوز الأجر (${scoped.calculatedWageDzd} دج).`,
+          fr: `L'avance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) dépasse le salaire (${scoped.calculatedWageDzd} ${pointageCurrency}).`,
+          en: `Cash advance (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) exceeds wage (${scoped.calculatedWageDzd} ${pointageCurrency}).`,
+          ar: `التسبيق (${scoped.cashAdvancePaidDzd} ${pointageCurrency}) يتجاوز الأجر (${scoped.calculatedWageDzd} ${pointageCurrency}).`,
         }),
       });
       return { ok: false, code: 'ADVANCE_EXCEEDS_EARNINGS' };
@@ -2011,6 +2117,14 @@ export const useAgricultureData = () => {
     const nextSnap = cloneSnapshot(scoped);
     setPointages((prev) => prev.map((p) => (p.id === scoped.id ? scoped : p)));
     void agricultureService.upsertPointage(scoped, pieceRate).catch(() => {});
+
+    const deltaAdvance = Math.max(0, Number(scoped.cashAdvancePaidDzd || 0) - Number(existing?.cashAdvancePaidDzd || 0));
+    if (scoped.isPaid && !existing?.isPaid) {
+      const balancePaid = Math.max(0, Number(scoped.netDueDzd ?? (scoped.calculatedWageDzd - scoped.cashAdvancePaidDzd)));
+      postPointagePayrollFinancials(scoped, balancePaid + deltaAdvance, `settled_${Math.round(balancePaid + deltaAdvance)}`);
+    } else if (deltaAdvance > 0) {
+      postPointagePayrollFinancials(scoped, deltaAdvance, `adv_${Math.round(Number(scoped.cashAdvancePaidDzd || 0))}`);
+    }
 
     if (prevSnap) {
       registerUndoEntry({
@@ -2344,23 +2458,26 @@ export const useAgricultureData = () => {
     emitGuideAction('agri_add_ticket');
     void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
 
-    if (Number(scoped.paidAmountDzd || 0) > 0 && (scoped.crmPartyId || scoped.buyerName)) {
-      atriumActions.emitBusinessRewardEvent({
-        eventType: 'agri_wholesale_settled',
-        sourceVertical: 'agriculture_farming',
-        partyId: scoped.crmPartyId,
-        customerLookup: {
-          entityType: 'agri_client',
-          entityId: scoped.buyerName || scoped.id,
-          displayName: scoped.buyerName,
-        },
-        amountCentimes: dzdToCentimes(Number(scoped.paidAmountDzd || 0)),
-        sourceRecordType: 'agri_weighbridge',
-        sourceRecordId: scoped.id,
-        idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-      });
+    if (Number(scoped.paidAmountDzd || 0) > 0) {
+      postWeighbridgeFinancials(scoped, Number(scoped.paidAmountDzd || 0), `init_${Math.round(Number(scoped.paidAmountDzd || 0))}`);
+      if (scoped.crmPartyId || scoped.buyerName) {
+        atriumActions.emitBusinessRewardEvent({
+          eventType: 'agri_wholesale_settled',
+          sourceVertical: 'agriculture_farming',
+          partyId: scoped.crmPartyId,
+          customerLookup: {
+            entityType: 'agri_client',
+            entityId: scoped.buyerName || scoped.id,
+            displayName: scoped.buyerName,
+          },
+          amountCentimes: dzdToCentimes(Number(scoped.paidAmountDzd || 0)),
+          sourceRecordType: 'agri_weighbridge',
+          sourceRecordId: scoped.id,
+          idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+        });
+      }
     }
 
     registerUndoEntry({
@@ -2405,23 +2522,26 @@ export const useAgricultureData = () => {
     void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
 
     const deltaPaid = Math.max(0, Number(scoped.paidAmountDzd || 0) - Number(existing?.paidAmountDzd || 0));
-    if (deltaPaid > 0 && (scoped.crmPartyId || scoped.buyerName)) {
-      atriumActions.emitBusinessRewardEvent({
-        eventType: 'agri_wholesale_settled',
-        sourceVertical: 'agriculture_farming',
-        partyId: scoped.crmPartyId,
-        customerLookup: {
-          entityType: 'agri_client',
-          entityId: scoped.buyerName || scoped.id,
-          displayName: scoped.buyerName,
-        },
-        amountCentimes: dzdToCentimes(deltaPaid),
-        sourceRecordType: 'agri_weighbridge',
-        sourceRecordId: scoped.id,
-        idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-      });
+    if (deltaPaid > 0) {
+      postWeighbridgeFinancials(scoped, deltaPaid, `delta_${Math.round(Number(scoped.paidAmountDzd || 0))}`);
+      if (scoped.crmPartyId || scoped.buyerName) {
+        atriumActions.emitBusinessRewardEvent({
+          eventType: 'agri_wholesale_settled',
+          sourceVertical: 'agriculture_farming',
+          partyId: scoped.crmPartyId,
+          customerLookup: {
+            entityType: 'agri_client',
+            entityId: scoped.buyerName || scoped.id,
+            displayName: scoped.buyerName,
+          },
+          amountCentimes: dzdToCentimes(deltaPaid),
+          sourceRecordType: 'agri_weighbridge',
+          sourceRecordId: scoped.id,
+          idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
+          businessId: activeBusinessId,
+          branchId: activeBranchId,
+        });
+      }
     }
 
     if (prevSnap) {
@@ -2523,31 +2643,169 @@ export const useAgricultureData = () => {
   const updateColdStorageChamber = (chamber: AgriColdStorageChamber) => {
     const evalCh = evaluateColdStorageChamber(chamber);
     const scoped = withBranch({ ...chamber, alertStatus: evalCh.alertStatus });
+    const existing = latestRef.current.coldStorageChambers.find((c) => c.id === scoped.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
+    const nextSnap = cloneSnapshot(scoped);
     setColdStorageChambers((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
     void agricultureService.upsertColdStorage(scoped).catch(() => {});
+
+    if (prevSnap) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: nextSnap.chamberCode || nextSnap.name,
+        summary: pickLocalizedText(language, {
+          fr: `Chambre froide ${nextSnap.name} mise à jour`,
+          en: `Cold storage ${nextSnap.name} updated`,
+          ar: `تم تحديث غرفة التبريد ${nextSnap.name}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setColdStorageChambers((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+          void agricultureService.upsertColdStorage(withBranch(prevCopy)).catch(() => {});
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setColdStorageChambers((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
+          void agricultureService.upsertColdStorage(nextCopy).catch(() => {});
+        },
+      });
+    }
   };
 
   const deleteColdStorageChamber = (id: string) => {
+    const idx = latestRef.current.coldStorageChambers.findIndex((c) => c.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.coldStorageChambers[idx]) : null;
     setColdStorageChambers((prev) => prev.filter((c) => c.id !== id));
     void agricultureService.deleteColdStorage(id, currentStaffId).catch(() => {});
+
+    if (existing) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.chamberCode || existing.name,
+        summary: pickLocalizedText(language, {
+          fr: `Chambre froide ${existing.name} supprimée`,
+          en: `Cold storage ${existing.name} deleted`,
+          ar: `تم حذف غرفة التبريد ${existing.name}`,
+        }),
+        undo: () => {
+          restoreAt(setColdStorageChambers, existing, idx);
+          void syncCoordinator
+            .restoreRow('agri_cold_storage', existing.id, currentStaffId)
+            .then(() => agricultureService.upsertColdStorage(withBranch(cloneSnapshot(existing))))
+            .catch(() => {});
+        },
+        redo: () => {
+          setColdStorageChambers((prev) => prev.filter((c) => c.id !== existing.id));
+          void agricultureService.deleteColdStorage(existing.id, currentStaffId).catch(() => {});
+        },
+      });
+    }
   };
 
   // Inputs Stock & Consumption handlers
   const addStockItem = (item: AgriStockItem) => {
     const scoped = withBranch(item);
+    const snap = cloneSnapshot(scoped);
     setStockItems((prev) => [scoped, ...prev]);
     void agricultureService.upsertStockItem(scoped).catch(() => {});
+
+    registerUndoEntry({
+      vertical: 'agriculture_farming',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.name,
+      summary: pickLocalizedText(language, {
+        fr: `Intrant ${scoped.name} ajouté au stock`,
+        en: `Input ${scoped.name} added to stock`,
+        ar: `تمت إضافة المدخل ${scoped.name} للمخزون`,
+      }),
+      undo: () => {
+        setStockItems((prev) => prev.filter((s) => s.id !== snap.id));
+        void agricultureService.deleteStockItem(snap.id, currentStaffId).catch(() => {});
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setStockItems((prev) => (prev.some((s) => s.id === re.id) ? prev : [re, ...prev]));
+        void syncCoordinator
+          .restoreRow('agri_stock_items', re.id, currentStaffId)
+          .then(() => agricultureService.upsertStockItem(re))
+          .catch(() => {});
+      },
+    });
   };
 
   const updateStockItem = (item: AgriStockItem) => {
     const scoped = withBranch(item);
+    const existing = latestRef.current.stockItems.find((s) => s.id === scoped.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
+    const nextSnap = cloneSnapshot(scoped);
     setStockItems((prev) => prev.map((s) => (s.id === scoped.id ? scoped : s)));
     void agricultureService.upsertStockItem(scoped).catch(() => {});
+
+    if (prevSnap) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: nextSnap.name,
+        summary: pickLocalizedText(language, {
+          fr: `Intrant ${nextSnap.name} modifié`,
+          en: `Input ${nextSnap.name} updated`,
+          ar: `تم تعديل المدخل ${nextSnap.name}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setStockItems((prev) => prev.map((s) => (s.id === prevCopy.id ? prevCopy : s)));
+          void agricultureService.upsertStockItem(withBranch(prevCopy)).catch(() => {});
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setStockItems((prev) => prev.map((s) => (s.id === nextCopy.id ? nextCopy : s)));
+          void agricultureService.upsertStockItem(nextCopy).catch(() => {});
+        },
+      });
+    }
   };
 
   const deleteStockItem = (id: string) => {
+    const idx = latestRef.current.stockItems.findIndex((s) => s.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.stockItems[idx]) : null;
     setStockItems((prev) => prev.filter((s) => s.id !== id));
     void agricultureService.deleteStockItem(id, currentStaffId).catch(() => {});
+
+    if (existing) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.name,
+        summary: pickLocalizedText(language, {
+          fr: `Intrant ${existing.name} supprimé`,
+          en: `Input ${existing.name} deleted`,
+          ar: `تم حذف المدخل ${existing.name}`,
+        }),
+        undo: () => {
+          restoreAt(setStockItems, existing, idx);
+          void syncCoordinator
+            .restoreRow('agri_stock_items', existing.id, currentStaffId)
+            .then(() => agricultureService.upsertStockItem(withBranch(cloneSnapshot(existing))))
+            .catch(() => {});
+        },
+        redo: () => {
+          setStockItems((prev) => prev.filter((s) => s.id !== existing.id));
+          void agricultureService.deleteStockItem(existing.id, currentStaffId).catch(() => {});
+        },
+      });
+    }
   };
 
   const consumeStockItem = (params: {
@@ -2578,6 +2836,7 @@ export const useAgricultureData = () => {
       return { ok: false, code: evalStock.code };
     }
 
+    const prevItemSnap = cloneSnapshot(item);
     const updatedItem: AgriStockItem = { ...item, stockQuantity: evalStock.newQuantity };
     const movementDate = params.movementDate || new Date().toISOString().split('T')[0];
     const movement: AgriStockMovement = withBranch({
@@ -2594,25 +2853,29 @@ export const useAgricultureData = () => {
       totalCostDzd: evalStock.totalCostDzd,
       parcelId: params.parcelId,
       cropCycleId: params.cropCycleId,
-      referenceCode: `BS-${Date.now().toString().slice(-6)}`,
+      referenceCode: allocAgriDocNumber('mouvement_stock', 'BS', movementDate),
       movementDate,
       notes: params.notes,
       createdAt: new Date().toISOString(),
     });
 
+    const cyc = params.cropCycleId
+      ? latestRef.current.cropCycles.find((c) => c.id === params.cropCycleId)
+      : undefined;
+    const prevCycleSnap = cyc ? cloneSnapshot(cyc) : null;
+    const updatedCycle: AgriCropCycle | null = cyc
+      ? {
+          ...cyc,
+          totalInputCostDzd: (cyc.totalInputCostDzd || 0) + evalStock.totalCostDzd,
+        }
+      : null;
+
     setStockItems((prev) => prev.map((s) => (s.id === updatedItem.id ? updatedItem : s)));
     setStockMovements((prev) => [movement, ...prev]);
 
-    if (params.cropCycleId) {
-      const cyc = latestRef.current.cropCycles.find((c) => c.id === params.cropCycleId);
-      if (cyc) {
-        const updatedCycle: AgriCropCycle = {
-          ...cyc,
-          totalInputCostDzd: (cyc.totalInputCostDzd || 0) + evalStock.totalCostDzd,
-        };
-        setCropCycles((prev) => prev.map((c) => (c.id === updatedCycle.id ? updatedCycle : c)));
-        void agricultureService.upsertCropCycle(updatedCycle).catch(() => {});
-      }
+    if (updatedCycle) {
+      setCropCycles((prev) => prev.map((c) => (c.id === updatedCycle.id ? updatedCycle : c)));
+      void agricultureService.upsertCropCycle(updatedCycle).catch(() => {});
     }
 
     void agricultureService.upsertStockItem(updatedItem).catch(() => {});
@@ -2631,14 +2894,29 @@ export const useAgricultureData = () => {
         ar: `صرف مخزون ${item.name} (-${params.quantity} ${item.unit})`,
       }),
       undo: () => {
-        setStockItems((prev) => prev.map((s) => (s.id === item.id ? item : s)));
+        const origItem = cloneSnapshot(prevItemSnap);
+        setStockItems((prev) => prev.map((s) => (s.id === origItem.id ? origItem : s)));
         setStockMovements((prev) => prev.filter((m) => m.id !== movement.id));
-        void agricultureService.upsertStockItem(item).catch(() => {});
+        void agricultureService.upsertStockItem(origItem).catch(() => {});
+        void agricultureService.deleteStockMovement(movement.id, currentStaffId).catch(() => {});
+        if (prevCycleSnap) {
+          const origCyc = cloneSnapshot(prevCycleSnap);
+          setCropCycles((prev) => prev.map((c) => (c.id === origCyc.id ? origCyc : c)));
+          void agricultureService.upsertCropCycle(origCyc).catch(() => {});
+        }
       },
       redo: () => {
         setStockItems((prev) => prev.map((s) => (s.id === updatedItem.id ? updatedItem : s)));
         setStockMovements((prev) => (prev.some((m) => m.id === movement.id) ? prev : [movement, ...prev]));
         void agricultureService.upsertStockItem(updatedItem).catch(() => {});
+        void syncCoordinator
+          .restoreRow('agri_stock_movements', movement.id, currentStaffId)
+          .then(() => agricultureService.upsertStockMovement(movement))
+          .catch(() => {});
+        if (updatedCycle) {
+          setCropCycles((prev) => prev.map((c) => (c.id === updatedCycle.id ? updatedCycle : c)));
+          void agricultureService.upsertCropCycle(updatedCycle).catch(() => {});
+        }
       },
     });
     return { ok: true };
@@ -2647,10 +2925,13 @@ export const useAgricultureData = () => {
   const restockStockItem = (params: { stockItemId: string; quantity: number; notes?: string }) => {
     const item = latestRef.current.stockItems.find((s) => s.id === params.stockItemId);
     if (!item || params.quantity <= 0) return { ok: false };
+    const prevItemSnap = cloneSnapshot(item);
     const updated: AgriStockItem = {
       ...item,
       stockQuantity: Math.round((item.stockQuantity + params.quantity) * 100) / 100,
     };
+    const movementDate = new Date().toISOString().split('T')[0];
+    const totalCostDzd = Math.round(params.quantity * item.unitCostDzd);
     const movement: AgriStockMovement = withBranch({
       id: `mov_${Date.now()}`,
       accountId: item.accountId,
@@ -2662,9 +2943,9 @@ export const useAgricultureData = () => {
       movementType: 'in',
       quantity: params.quantity,
       unitCostDzd: item.unitCostDzd,
-      totalCostDzd: Math.round(params.quantity * item.unitCostDzd),
-      referenceCode: `BE-${Date.now().toString().slice(-6)}`,
-      movementDate: new Date().toISOString().split('T')[0],
+      totalCostDzd,
+      referenceCode: allocAgriDocNumber('mouvement_stock', 'BE', movementDate),
+      movementDate,
       notes: params.notes,
       createdAt: new Date().toISOString(),
     });
@@ -2672,60 +2953,231 @@ export const useAgricultureData = () => {
     setStockMovements((prev) => [movement, ...prev]);
     void agricultureService.upsertStockItem(updated).catch(() => {});
     void agricultureService.upsertStockMovement(movement).catch(() => {});
+
+    if (totalCostDzd > 0) {
+      const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
+      const costC = dzdToCentimes(totalCostDzd);
+      try {
+        atriumActions.recordUnifiedPayment({
+          sourceVertical: 'agriculture_farming',
+          partyName: `Fournisseur Intrants — ${item.name}`,
+          method: 'cash',
+          direction: 'outflow',
+          amountDzd: totalCostDzd,
+          currency: activeCurrency,
+          paymentDate: movementDate,
+          notes: `Réapprovisionnement ${item.name} (+${params.quantity} ${item.unit})`,
+          idempotencyKey: `agri_restock_pay_${movement.id}`,
+          skipRewardEvent: true,
+          skipScfPosting: true,
+        });
+        atriumActions.postManualJournalEntry({
+          journalCode: 'AC',
+          entryDate: movementDate,
+          pieceRef: movement.referenceCode || `BE-${movement.id.slice(0, 8)}`,
+          libelle: `Achat intrants agricoles — ${item.name} (+${params.quantity} ${item.unit})`,
+          sourceVertical: 'agriculture_farming',
+          sourceEventType: 'input_restock',
+          sourceDocId: movement.id,
+          idempotencyKey: `agri_restock_scf_${movement.id}`,
+          currency: activeCurrency,
+          fxRate: 1,
+          lines: [
+            { accountCode: '601000', accountLabel: `Achats intrants — ${item.name}`, debitCentimes: costC, creditCentimes: 0 },
+            { accountCode: '531000', accountLabel: 'Caisse exploitation', debitCentimes: 0, creditCentimes: costC },
+          ],
+          silentSuccessToast: true,
+        });
+      } catch {
+        // Non-blocking finance hook
+      }
+    }
+
+    registerUndoEntry({
+      vertical: 'agriculture_farming',
+      operationType: 'edit',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.name,
+      summary: pickLocalizedText(language, {
+        fr: `Entrée stock ${item.name} (+${params.quantity} ${item.unit})`,
+        en: `Stock restocked ${item.name} (+${params.quantity} ${item.unit})`,
+        ar: `تزويد مخزون ${item.name} (+${params.quantity} ${item.unit})`,
+      }),
+      undo: () => {
+        const origItem = cloneSnapshot(prevItemSnap);
+        setStockItems((prev) => prev.map((s) => (s.id === origItem.id ? origItem : s)));
+        setStockMovements((prev) => prev.filter((m) => m.id !== movement.id));
+        void agricultureService.upsertStockItem(origItem).catch(() => {});
+        void agricultureService.deleteStockMovement(movement.id, currentStaffId).catch(() => {});
+      },
+      redo: () => {
+        setStockItems((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+        setStockMovements((prev) => (prev.some((m) => m.id === movement.id) ? prev : [movement, ...prev]));
+        void agricultureService.upsertStockItem(updated).catch(() => {});
+        void syncCoordinator
+          .restoreRow('agri_stock_movements', movement.id, currentStaffId)
+          .then(() => agricultureService.upsertStockMovement(movement))
+          .catch(() => {});
+      },
+    });
     return { ok: true };
   };
 
   // Herd Health & Vaccination Calendar handlers
   const addHerdHealthEvent = (ev: AgriHerdHealthEvent) => {
     const scoped = withBranch(ev);
+    const snap = cloneSnapshot(scoped);
     setHerdHealthEvents((prev) => [scoped, ...prev]);
     void agricultureService.upsertHerdHealthEvent(scoped).catch(() => {});
 
     const whDays = scoped.withholdingDays ?? 0;
-    if (whDays > 0 && scoped.animalId) {
-      const cow = latestRef.current.dairyCows.find((c) => c.id === scoped.animalId);
-      if (cow) {
-        const baseTs = new Date(scoped.completedDate || scoped.scheduledDate).getTime();
-        const lockUntil = new Date(baseTs + whDays * 86_400_000).toISOString().split('T')[0];
-        const updatedCow: AgriDairyCow = {
-          ...cow,
-          isInWithholdingLockout: true,
-          withholdingLockoutUntil: lockUntil,
-          withholdingReason: scoped.vaccineOrDrug || scoped.title,
-          healthStatus: 'InTreatment',
-        };
-        setDairyCows((prev) => prev.map((c) => (c.id === updatedCow.id ? updatedCow : c)));
-        void agricultureService.upsertLivestock(updatedCow).catch(() => {});
-      }
+    const cow = whDays > 0 && scoped.animalId ? latestRef.current.dairyCows.find((c) => c.id === scoped.animalId) : undefined;
+    const prevCowSnap = cow ? cloneSnapshot(cow) : null;
+    let updatedCow: AgriDairyCow | null = null;
+    if (cow && whDays > 0) {
+      const baseTs = new Date(scoped.completedDate || scoped.scheduledDate).getTime();
+      const lockUntil = new Date(baseTs + whDays * 86_400_000).toISOString().split('T')[0];
+      updatedCow = {
+        ...cow,
+        isInWithholdingLockout: true,
+        withholdingLockoutUntil: lockUntil,
+        withholdingReason: scoped.vaccineOrDrug || scoped.title,
+        healthStatus: 'InTreatment',
+      };
+      setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
+      void agricultureService.upsertLivestock(updatedCow).catch(() => {});
     }
+
+    registerUndoEntry({
+      vertical: 'agriculture_farming',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.title,
+      summary: pickLocalizedText(language, {
+        fr: `Soin sanitaire ${scoped.title} planifié`,
+        en: `Health event ${scoped.title} scheduled`,
+        ar: `تمت جدولة الإجراء الصحي ${scoped.title}`,
+      }),
+      undo: () => {
+        setHerdHealthEvents((prev) => prev.filter((e) => e.id !== snap.id));
+        void agricultureService.deleteHerdHealthEvent(snap.id, currentStaffId).catch(() => {});
+        if (prevCowSnap) {
+          const origCow = cloneSnapshot(prevCowSnap);
+          setDairyCows((prev) => prev.map((c) => (c.id === origCow.id ? origCow : c)));
+          void agricultureService.upsertLivestock(origCow).catch(() => {});
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setHerdHealthEvents((prev) => (prev.some((e) => e.id === re.id) ? prev : [re, ...prev]));
+        void syncCoordinator
+          .restoreRow('agri_herd_health', re.id, currentStaffId)
+          .then(() => agricultureService.upsertHerdHealthEvent(re))
+          .catch(() => {});
+        if (updatedCow) {
+          setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
+          void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+        }
+      },
+    });
   };
 
   const updateHerdHealthEvent = (ev: AgriHerdHealthEvent) => {
     const scoped = withBranch(ev);
+    const existing = latestRef.current.herdHealthEvents.find((x) => x.id === scoped.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
+    const nextSnap = cloneSnapshot(scoped);
     setHerdHealthEvents((prev) => prev.map((x) => (x.id === scoped.id ? scoped : x)));
     void agricultureService.upsertHerdHealthEvent(scoped).catch(() => {});
     const whDays = scoped.withholdingDays ?? 0;
-    if (scoped.status === 'completed' && whDays > 0 && scoped.animalId) {
-      const cow = latestRef.current.dairyCows.find((c) => c.id === scoped.animalId);
-      if (cow) {
-        const baseTs = new Date(scoped.completedDate || scoped.scheduledDate).getTime();
-        const lockUntil = new Date(baseTs + whDays * 86_400_000).toISOString().split('T')[0];
-        const updatedCow: AgriDairyCow = {
-          ...cow,
-          isInWithholdingLockout: true,
-          withholdingLockoutUntil: lockUntil,
-          withholdingReason: scoped.vaccineOrDrug || scoped.title,
-          healthStatus: 'InTreatment',
-        };
-        setDairyCows((prev) => prev.map((c) => (c.id === updatedCow.id ? updatedCow : c)));
-        void agricultureService.upsertLivestock(updatedCow).catch(() => {});
-      }
+    const cow =
+      scoped.status === 'completed' && whDays > 0 && scoped.animalId
+        ? latestRef.current.dairyCows.find((c) => c.id === scoped.animalId)
+        : undefined;
+    const prevCowSnap = cow ? cloneSnapshot(cow) : null;
+    let updatedCow: AgriDairyCow | null = null;
+    if (cow && whDays > 0) {
+      const baseTs = new Date(scoped.completedDate || scoped.scheduledDate).getTime();
+      const lockUntil = new Date(baseTs + whDays * 86_400_000).toISOString().split('T')[0];
+      updatedCow = {
+        ...cow,
+        isInWithholdingLockout: true,
+        withholdingLockoutUntil: lockUntil,
+        withholdingReason: scoped.vaccineOrDrug || scoped.title,
+        healthStatus: 'InTreatment',
+      };
+      setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
+      void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+    }
+
+    if (prevSnap) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: nextSnap.title,
+        summary: pickLocalizedText(language, {
+          fr: `Soin sanitaire ${nextSnap.title} mis à jour`,
+          en: `Health event ${nextSnap.title} updated`,
+          ar: `تم تحديث الإجراء الصحي ${nextSnap.title}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setHerdHealthEvents((prev) => prev.map((x) => (x.id === prevCopy.id ? prevCopy : x)));
+          void agricultureService.upsertHerdHealthEvent(withBranch(prevCopy)).catch(() => {});
+          if (prevCowSnap) {
+            const origCow = cloneSnapshot(prevCowSnap);
+            setDairyCows((prev) => prev.map((c) => (c.id === origCow.id ? origCow : c)));
+            void agricultureService.upsertLivestock(origCow).catch(() => {});
+          }
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setHerdHealthEvents((prev) => prev.map((x) => (x.id === nextCopy.id ? nextCopy : x)));
+          void agricultureService.upsertHerdHealthEvent(nextCopy).catch(() => {});
+          if (updatedCow) {
+            setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
+            void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+          }
+        },
+      });
     }
   };
 
   const deleteHerdHealthEvent = (id: string) => {
+    const idx = latestRef.current.herdHealthEvents.findIndex((e) => e.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.herdHealthEvents[idx]) : null;
     setHerdHealthEvents((prev) => prev.filter((e) => e.id !== id));
     void agricultureService.deleteHerdHealthEvent(id, currentStaffId).catch(() => {});
+
+    if (existing) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.title,
+        summary: pickLocalizedText(language, {
+          fr: `Soin sanitaire ${existing.title} supprimé`,
+          en: `Health event ${existing.title} deleted`,
+          ar: `تم حذف الإجراء الصحي ${existing.title}`,
+        }),
+        undo: () => {
+          restoreAt(setHerdHealthEvents, existing, idx);
+          void syncCoordinator
+            .restoreRow('agri_herd_health', existing.id, currentStaffId)
+            .then(() => agricultureService.upsertHerdHealthEvent(withBranch(cloneSnapshot(existing))))
+            .catch(() => {});
+        },
+        redo: () => {
+          setHerdHealthEvents((prev) => prev.filter((e) => e.id !== existing.id));
+          void agricultureService.deleteHerdHealthEvent(existing.id, currentStaffId).catch(() => {});
+        },
+      });
+    }
   };
 
   // Irrigation & ANRH Quota handlers
@@ -2776,7 +3228,7 @@ export const useAgricultureData = () => {
       parcelId: parcel.id,
       parcelName: parcel.name,
       cropCycleId: params.cropCycleId,
-      scheduleCode: `IRR-${Date.now().toString().slice(-6)}`,
+      scheduleCode: allocAgriDocNumber('agri_irrigation', 'IRR', scheduledDate),
       scheduledDate,
       pumpFlowM3h: params.pumpFlowM3h,
       durationHours: params.durationHours,
@@ -2788,25 +3240,30 @@ export const useAgricultureData = () => {
       createdAt: new Date().toISOString(),
     });
 
+    const prevParcelSnap = cloneSnapshot(parcel);
     const updatedParcel: AgriParcel = {
       ...parcel,
       anrhConsumedM3: Math.round((parcel.anrhConsumedM3 || 0) + check.requestedVolumeM3),
       waterMeterReadingM3: Math.round((parcel.waterMeterReadingM3 || 0) + check.requestedVolumeM3),
     };
 
+    const cyc = params.cropCycleId && (params.energyCostDzd || 0) > 0
+      ? latestRef.current.cropCycles.find((c) => c.id === params.cropCycleId)
+      : undefined;
+    const prevCycleSnap = cyc ? cloneSnapshot(cyc) : null;
+    const nextCyc: AgriCropCycle | null = cyc
+      ? {
+          ...cyc,
+          totalIrrigationCostDzd: (cyc.totalIrrigationCostDzd || 0) + (params.energyCostDzd || 0),
+        }
+      : null;
+
     setIrrigationSchedules((prev) => [schedule, ...prev]);
     setParcels((prev) => prev.map((p) => (p.id === updatedParcel.id ? updatedParcel : p)));
 
-    if (params.cropCycleId && (params.energyCostDzd || 0) > 0) {
-      const cyc = latestRef.current.cropCycles.find((c) => c.id === params.cropCycleId);
-      if (cyc) {
-        const nextCyc: AgriCropCycle = {
-          ...cyc,
-          totalIrrigationCostDzd: (cyc.totalIrrigationCostDzd || 0) + (params.energyCostDzd || 0),
-        };
-        setCropCycles((prev) => prev.map((c) => (c.id === nextCyc.id ? nextCyc : c)));
-        void agricultureService.upsertCropCycle(nextCyc, parcel.name).catch(() => {});
-      }
+    if (nextCyc) {
+      setCropCycles((prev) => prev.map((c) => (c.id === nextCyc.id ? nextCyc : c)));
+      void agricultureService.upsertCropCycle(nextCyc, parcel.name).catch(() => {});
     }
 
     void agricultureService.upsertIrrigationSchedule(schedule).catch(() => {});
@@ -2836,14 +3293,29 @@ export const useAgricultureData = () => {
         ar: `تم تسجيل سقي ${check.requestedVolumeM3} م³ في ${parcel.name}`,
       }),
       undo: () => {
+        const origParcel = cloneSnapshot(prevParcelSnap);
         setIrrigationSchedules((prev) => prev.filter((s) => s.id !== schedule.id));
-        setParcels((prev) => prev.map((p) => (p.id === parcel.id ? parcel : p)));
-        void agricultureService.upsertParcel(parcel).catch(() => {});
+        setParcels((prev) => prev.map((p) => (p.id === origParcel.id ? origParcel : p)));
+        void agricultureService.upsertParcel(origParcel).catch(() => {});
+        void agricultureService.deleteIrrigationSchedule(schedule.id, currentStaffId).catch(() => {});
+        if (prevCycleSnap) {
+          const origCyc = cloneSnapshot(prevCycleSnap);
+          setCropCycles((prev) => prev.map((c) => (c.id === origCyc.id ? origCyc : c)));
+          void agricultureService.upsertCropCycle(origCyc, origParcel.name).catch(() => {});
+        }
       },
       redo: () => {
         setIrrigationSchedules((prev) => (prev.some((s) => s.id === schedule.id) ? prev : [schedule, ...prev]));
         setParcels((prev) => prev.map((p) => (p.id === updatedParcel.id ? updatedParcel : p)));
         void agricultureService.upsertParcel(updatedParcel).catch(() => {});
+        void syncCoordinator
+          .restoreRow('agri_irrigation_schedules', schedule.id, currentStaffId)
+          .then(() => agricultureService.upsertIrrigationSchedule(schedule))
+          .catch(() => {});
+        if (nextCyc) {
+          setCropCycles((prev) => prev.map((c) => (c.id === nextCyc.id ? nextCyc : c)));
+          void agricultureService.upsertCropCycle(nextCyc, parcel.name).catch(() => {});
+        }
       },
     });
     return { ok: true };
@@ -2852,19 +3324,101 @@ export const useAgricultureData = () => {
   // Multi-Trade Batches ([trade gap])
   const addTradeBatch = (batch: AgriTradeBatch) => {
     const scoped = withBranch(batch);
+    const snap = cloneSnapshot(scoped);
     setTradeBatches((prev) => [scoped, ...prev]);
     void agricultureService.upsertTradeBatch(scoped).catch(() => {});
+
+    registerUndoEntry({
+      vertical: 'agriculture_farming',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.batchCode || scoped.title,
+      summary: pickLocalizedText(language, {
+        fr: `Lot filière ${scoped.title} créé`,
+        en: `Trade batch ${scoped.title} created`,
+        ar: `تم إنشاء دفعة ${scoped.title}`,
+      }),
+      undo: () => {
+        setTradeBatches((prev) => prev.filter((b) => b.id !== snap.id));
+        void agricultureService.deleteTradeBatch(snap.id, currentStaffId).catch(() => {});
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setTradeBatches((prev) => (prev.some((b) => b.id === re.id) ? prev : [re, ...prev]));
+        void syncCoordinator
+          .restoreRow('agri_trade_batches', re.id, currentStaffId)
+          .then(() => agricultureService.upsertTradeBatch(re))
+          .catch(() => {});
+      },
+    });
   };
 
   const updateTradeBatch = (batch: AgriTradeBatch) => {
     const scoped = withBranch(batch);
+    const existing = latestRef.current.tradeBatches.find((b) => b.id === scoped.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
+    const nextSnap = cloneSnapshot(scoped);
     setTradeBatches((prev) => prev.map((b) => (b.id === scoped.id ? scoped : b)));
     void agricultureService.upsertTradeBatch(scoped).catch(() => {});
+
+    if (prevSnap) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: nextSnap.batchCode || nextSnap.title,
+        summary: pickLocalizedText(language, {
+          fr: `Lot filière ${nextSnap.title} mis à jour`,
+          en: `Trade batch ${nextSnap.title} updated`,
+          ar: `تم تحديث الدفعة ${nextSnap.title}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setTradeBatches((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
+          void agricultureService.upsertTradeBatch(withBranch(prevCopy)).catch(() => {});
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setTradeBatches((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
+          void agricultureService.upsertTradeBatch(nextCopy).catch(() => {});
+        },
+      });
+    }
   };
 
   const deleteTradeBatch = (id: string) => {
+    const idx = latestRef.current.tradeBatches.findIndex((b) => b.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.tradeBatches[idx]) : null;
     setTradeBatches((prev) => prev.filter((b) => b.id !== id));
     void agricultureService.deleteTradeBatch(id, currentStaffId).catch(() => {});
+
+    if (existing) {
+      registerUndoEntry({
+        vertical: 'agriculture_farming',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.batchCode || existing.title,
+        summary: pickLocalizedText(language, {
+          fr: `Lot filière ${existing.title} supprimé`,
+          en: `Trade batch ${existing.title} deleted`,
+          ar: `تم حذف الدفعة ${existing.title}`,
+        }),
+        undo: () => {
+          restoreAt(setTradeBatches, existing, idx);
+          void syncCoordinator
+            .restoreRow('agri_trade_batches', existing.id, currentStaffId)
+            .then(() => agricultureService.upsertTradeBatch(withBranch(cloneSnapshot(existing))))
+            .catch(() => {});
+        },
+        redo: () => {
+          setTradeBatches((prev) => prev.filter((b) => b.id !== existing.id));
+          void agricultureService.deleteTradeBatch(existing.id, currentStaffId).catch(() => {});
+        },
+      });
+    }
   };
 
   // Reset active branch data to empty state

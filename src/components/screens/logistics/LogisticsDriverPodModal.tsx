@@ -4,6 +4,7 @@ import { LogisticsShipment } from '../../../types';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface LogisticsDriverPodModalProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
 }) => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const shipment = useRetainedModalValue(isOpen ? rawShipment : null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -158,7 +160,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!shipment) return;
+    if (isReadOnlyAuditor || !shipment) return;
     const signatureSvg = buildSvgSignature();
     onSubmitPod({
       parcelId: shipment.id,
@@ -379,10 +381,12 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
             <AtriumButton type="button" variant="ghost" size="sm" onClick={onClose}>
               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
             </AtriumButton>
-            <AtriumButton type="submit" form="logistics-pod-form" variant="primary" size="sm">
-              <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
-              <span>{isAr ? 'حفظ إثبات التسليم' : isEn ? 'Save POD & Update Status' : 'Valider POD & Mettre à jour'}</span>
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton type="submit" form="logistics-pod-form" variant="primary" size="sm">
+                <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />
+                <span>{isAr ? 'حفظ إثبات التسليم' : isEn ? 'Save POD & Update Status' : 'Valider POD & Mettre à jour'}</span>
+              </AtriumButton>
+            )}
           </div>
         </div>
       )}

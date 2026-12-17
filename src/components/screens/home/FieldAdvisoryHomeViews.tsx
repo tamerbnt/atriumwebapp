@@ -28,6 +28,7 @@ import {
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatMoney } from '../../../utils/rules';
+import { useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   HomeShell,
   HomeHeroRow,
@@ -58,6 +59,12 @@ import {
 // ============================================================================
 export const LegalHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessRegistrations = useCanAccessScreen('registrations');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeLegalRole || 'avocat_associe',
@@ -221,36 +228,56 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
   const isSecretary = role === 'secretaire_caisse';
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'legal-matters',
-      label: isNotary
-        ? l3(language, 'Répertoire des Actes', 'Deeds Registry', 'سجل العقود')
-        : l3(language, 'Dossiers & Affaires', 'Active Matters', 'الملفات والقضايا'),
-      icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'members',
-      onClick: () => setScreenAction('members'),
-    },
-    {
-      id: 'legal-hearings',
-      label: isNotary
-        ? l3(language, 'Conservation Foncière', 'Land Registry', 'المحافظة العقارية')
-        : isAccountant
-        ? l3(language, 'Échéances Fiscales G50', 'Tax Calendar', 'المواعيد الجبائية')
-        : l3(language, 'Rôle des Audiences', 'Court Hearings', 'جدول الجلسات'),
-      icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'scheduler',
-      onClick: () => setScreenAction('scheduler'),
-    },
-    {
-      id: 'legal-trust',
-      label: isNotary
-        ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الودائع')
-        : l3(language, 'Honoraires & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
-      icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'finance',
-      onClick: () => setScreenAction('finance'),
-    },
+    ...(canAccessMembers
+      ? [
+          {
+            id: 'legal-matters',
+            label: isNotary
+              ? l3(language, 'Répertoire des Actes', 'Deeds Registry', 'سجل العقود')
+              : l3(language, 'Dossiers & Affaires', 'Active Matters', 'الملفات والقضايا'),
+            icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'members' as const,
+            onClick: () => setScreenAction('members'),
+          },
+        ]
+      : []),
+    ...(canAccessScheduler
+      ? [
+          {
+            id: 'legal-hearings',
+            label: isNotary
+              ? l3(language, 'Conservation Foncière', 'Land Registry', 'المحافظة العقارية')
+              : isAccountant
+              ? l3(language, 'Échéances Fiscales G50', 'Tax Calendar', 'المواعيد الجبائية')
+              : l3(language, 'Rôle des Audiences', 'Court Hearings', 'جدول الجلسات'),
+            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'scheduler' as const,
+            onClick: () => setScreenAction('scheduler'),
+          },
+        ]
+      : []),
+    ...(canAccessFinance
+      ? [
+          {
+            id: 'legal-trust',
+            label: isNotary
+              ? l3(language, 'Comptes Séquestre', 'Escrow Accounts', 'حسابات الودائع')
+              : l3(language, 'Honoraires & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
+            icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'finance' as const,
+            onClick: () => setScreenAction('finance'),
+          },
+        ]
+      : []),
   ];
+
+  const legalPriorityTarget = isNotary && canAccessFinance
+    ? ('finance' as const)
+    : canAccessScheduler
+    ? ('scheduler' as const)
+    : canAccessMembers
+    ? ('members' as const)
+    : ('dashboard' as const);
 
   const priorityCardNode = (
     <HomePreviewCard
@@ -263,18 +290,24 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         icon: isNotary ? <Lock size={20} strokeWidth={1.8} aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: isNotary ? escrowAccounts.length : deadlines.length,
         items: isNotary ? escrowRows : deadlineRows,
-        targetScreen: isNotary ? 'finance' : 'scheduler',
+        targetScreen: legalPriorityTarget,
         emptyTitle: l3(language, 'Aucune échéance urgente.', 'No urgent deadlines.', 'لا توجد مواعيد طارئة.'),
         emptyCtaLabel: l3(language, 'Ouvrir suivi', 'Open schedule', 'فتح المتابعة'),
       }}
     />
   );
 
+  const legalHomeTarget = isSecretary && canAccessFinance
+    ? ('finance' as const)
+    : canAccessDashboard
+    ? ('dashboard' as const)
+    : legalPriorityTarget;
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget={isSecretary ? 'finance' : 'dashboard'}
+      dashboardTarget={legalHomeTarget}
       dashboardLabel={
         isSecretary
           ? l3(language, 'Caisse & Formalités', 'Cashier & Desk', 'الصندوق والاستقبال')
@@ -384,7 +417,7 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
                     },
                   ]
             }
-            targetScreen={isSecretary ? 'finance' : 'dashboard'}
+            targetScreen={legalHomeTarget}
           />
         }
         priorityTitle={
@@ -401,85 +434,93 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces du Cabinet', 'Cabinet Spaces', 'أقسام المكتب')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'legal-matters',
-            tone: 'terracotta',
-            title: isNotary
-              ? l3(language, 'Répertoire des Actes', 'Notary Deeds Registry', 'فهرس العقود')
-              : isAccountant
-              ? l3(language, 'Mandats & Sociétés', 'Client Mandates', 'الشركات الموكلة')
-              : l3(language, 'Dossiers & Contentieux', 'Matters & Cases', 'القضايا والملفات'),
-            icon: isNotary ? <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /> : <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: isNotary ? notaryDeeds.length : matters.length,
-            items: isNotary ? deedRows : matterRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun dossier ouvert.', 'No active matters.', 'لا توجد ملفات.'),
-            emptyCtaLabel: l3(language, 'Nouveau dossier', 'Open registry', 'فتح السجل'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'legal-matters',
+              tone: 'terracotta',
+              title: isNotary
+                ? l3(language, 'Répertoire des Actes', 'Notary Deeds Registry', 'فهرس العقود')
+                : isAccountant
+                ? l3(language, 'Mandats & Sociétés', 'Client Mandates', 'الشركات الموكلة')
+                : l3(language, 'Dossiers & Contentieux', 'Matters & Cases', 'القضايا والملفات'),
+              icon: isNotary ? <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" /> : <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: isNotary ? notaryDeeds.length : matters.length,
+              items: isNotary ? deedRows : matterRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun dossier ouvert.', 'No active matters.', 'لا توجد ملفات.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouveau dossier', 'Open registry', 'فتح السجل') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'legal-hearings',
-            tone: 'lavender',
-            title: isNotary
-              ? l3(language, 'Conservation & Cadastre', 'Land & Registry', 'الشهر العقاري')
-              : isAccountant
-              ? l3(language, 'Échéances G50 & Bilans', 'Tax & Audit Dates', 'مواعيد الجباية')
-              : l3(language, 'Audiences & Rôles', 'Court Calendar', 'جدول الجلسات'),
-            icon: isNotary ? <Landmark size={20} strokeWidth={1.8} aria-hidden="true" /> : <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: hearings.length,
-            items: hearingRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucune audience planifiée.', 'No scheduled hearings.', 'لا توجد جلسات.'),
-            emptyCtaLabel: l3(language, 'Voir calendrier', 'Open calendar', 'فتح التقويم'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'legal-hearings',
+              tone: 'lavender',
+              title: isNotary
+                ? l3(language, 'Conservation & Cadastre', 'Land & Registry', 'الشهر العقاري')
+                : isAccountant
+                ? l3(language, 'Échéances G50 & Bilans', 'Tax & Audit Dates', 'مواعيد الجباية')
+                : l3(language, 'Audiences & Rôles', 'Court Calendar', 'جدول الجلسات'),
+              icon: isNotary ? <Landmark size={20} strokeWidth={1.8} aria-hidden="true" /> : <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: hearings.length,
+              items: hearingRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucune audience planifiée.', 'No scheduled hearings.', 'لا توجد جلسات.'),
+              emptyCtaLabel: l3(language, 'Voir calendrier', 'Open calendar', 'فتح التقويم'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'legal-vault',
-            tone: 'brown',
-            title: isSecretary
-              ? l3(language, 'Accueil & Dépôts', 'Client Intake & Filing', 'الاستقبال والإيداع')
-              : l3(language, 'Coffre & Pièces', 'Document Vault', 'أرشيف المستندات'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: isSecretary
-              ? cashReceipts.length
-              : isAccountant
-              ? scfEntries.length
-              : notaryDeeds.length + matters.length,
-            items: isSecretary
-              ? receiptRows
-              : isAccountant
-              ? scfRows
-              : deedRows.slice(0, 3),
-            targetScreen: 'registrations',
-            emptyTitle: isSecretary
-              ? l3(language, 'Aucun dépôt enregistré.', 'No filing deposits.', 'لا توجد إيداعات.')
-              : l3(language, 'Aucun document archivé.', 'No archived files.', 'لا توجد وثائق.'),
-            emptyCtaLabel: isSecretary
-              ? l3(language, 'Ouvrir dépôts', 'Open filing', 'فتح الإيداع')
-              : l3(language, 'Ouvrir coffre', 'Open vault', 'فتح الأرشيف'),
-          }}
-        />
+        {canAccessRegistrations && (
+          <HomePreviewCard
+            config={{
+              id: 'legal-vault',
+              tone: 'brown',
+              title: isSecretary
+                ? l3(language, 'Accueil & Dépôts', 'Client Intake & Filing', 'الاستقبال والإيداع')
+                : l3(language, 'Coffre & Pièces', 'Document Vault', 'أرشيف المستندات'),
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: isSecretary
+                ? cashReceipts.length
+                : isAccountant
+                ? scfEntries.length
+                : notaryDeeds.length + matters.length,
+              items: isSecretary
+                ? receiptRows
+                : isAccountant
+                ? scfRows
+                : deedRows.slice(0, 3),
+              targetScreen: 'registrations',
+              emptyTitle: isSecretary
+                ? l3(language, 'Aucun dépôt enregistré.', 'No filing deposits.', 'لا توجد إيداعات.')
+                : l3(language, 'Aucun document archivé.', 'No archived files.', 'لا توجد وثائق.'),
+              emptyCtaLabel: isSecretary
+                ? l3(language, 'Ouvrir dépôts', 'Open filing', 'فتح الإيداع')
+                : l3(language, 'Ouvrir coffre', 'Open vault', 'فتح الأرشيف'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'legal-finance',
-            tone: 'sage',
-            title: isAccountant
-              ? l3(language, 'Grand Livre SCF', 'SCF General Ledger', 'اليومية العامة SCF')
-              : l3(language, 'Honoraires, Séquestre & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
-            icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: isAccountant ? scfEntries.length : cashReceipts.length,
-            items: isAccountant ? scfRows : receiptRows,
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucune écriture comptable.', 'No accounting entries.', 'لا توجد قيود مالية.'),
-            emptyCtaLabel: l3(language, 'Ouvrir caisse', 'Open trust desk', 'فتح المالية'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'legal-finance',
+              tone: 'sage',
+              title: isAccountant
+                ? l3(language, 'Grand Livre SCF', 'SCF General Ledger', 'اليومية العامة SCF')
+                : l3(language, 'Honoraires, Séquestre & Caisse', 'Trust & Cashier', 'الأتعاب والصندوق'),
+              icon: <Scale size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: isAccountant ? scfEntries.length : cashReceipts.length,
+              items: isAccountant ? scfRows : receiptRows,
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucune écriture comptable.', 'No accounting entries.', 'لا توجد قيود مالية.'),
+              emptyCtaLabel: l3(language, 'Ouvrir caisse', 'Open trust desk', 'فتح المالية'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );
@@ -490,6 +531,12 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessRegistrations = useCanAccessScreen('registrations');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeLogisticsRole || 'gerant',
@@ -588,31 +635,49 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
   );
 
   const isFieldScanRole = role === 'hub_sorter' || role === 'stop_desk_agent';
-  const canOpenCod = role === 'gerant' || role === 'stop_desk_agent';
+  const canOpenCod = canAccessFinance && !['livreur', 'hub_sorter', 'fleet_manager'].includes(role);
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'log-scanner',
-      label: l3(language, 'Scanner Hub & Sacs', 'Hub Scanner', 'ماسح الفرز'),
-      icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'registrations',
-      onClick: () => setScreenAction('registrations'),
-    },
-    {
-      id: 'log-manifests',
-      label: l3(language, 'Tournées & Feuilles de Route', 'Driver Manifests', 'مسارات التوزيع'),
-      icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'scheduler',
-      onClick: () => setScreenAction('scheduler'),
-    },
-    {
-      id: 'log-shipments',
-      label: l3(language, 'Colis & Expéditions', 'All Parcels', 'الطرود والشحنات'),
-      icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'members',
-      onClick: () => setScreenAction('members'),
-    },
+    ...(canAccessRegistrations
+      ? [
+          {
+            id: 'log-scanner',
+            label: l3(language, 'Scanner Hub & Sacs', 'Hub Scanner', 'ماسح الفرز'),
+            icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'registrations' as const,
+            onClick: () => setScreenAction('registrations'),
+          },
+        ]
+      : []),
+    ...(canAccessScheduler
+      ? [
+          {
+            id: 'log-manifests',
+            label: l3(language, 'Tournées & Feuilles de Route', 'Driver Manifests', 'مسارات التوزيع'),
+            icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'scheduler' as const,
+            onClick: () => setScreenAction('scheduler'),
+          },
+        ]
+      : []),
+    ...(canAccessMembers
+      ? [
+          {
+            id: 'log-shipments',
+            label: l3(language, 'Colis & Expéditions', 'All Parcels', 'الطرود والشحنات'),
+            icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'members' as const,
+            onClick: () => setScreenAction('members'),
+          },
+        ]
+      : []),
   ];
+
+  const logPriorityTarget = canAccessRegistrations
+    ? ('registrations' as const)
+    : canAccessMembers
+    ? ('members' as const)
+    : ('dashboard' as const);
 
   const priorityCardNode = (
     <HomePreviewCard
@@ -623,18 +688,24 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
         icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: bags.length,
         items: bagRows,
-        targetScreen: 'registrations',
+        targetScreen: logPriorityTarget,
         emptyTitle: l3(language, 'Aucun sac en transit.', 'No shuttle bags open.', 'لا توجد أكياس فرز.'),
         emptyCtaLabel: l3(language, 'Ouvrir scanner', 'Open scanner', 'فتح الماسح'),
       }}
     />
   );
 
+  const logHomeTarget = isFieldScanRole && canAccessRegistrations
+    ? ('registrations' as const)
+    : canAccessDashboard
+    ? ('dashboard' as const)
+    : logPriorityTarget;
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget={isFieldScanRole ? 'registrations' : 'dashboard'}
+      dashboardTarget={logHomeTarget}
       dashboardLabel={
         isFieldScanRole
           ? l3(language, 'Poste Scanner', 'Scanner Desk', 'محطة المسح')
@@ -722,7 +793,7 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
                     : l3(language, 'Tournées', 'Manifests', 'المسارات'),
               },
             ]}
-            targetScreen={isFieldScanRole ? 'registrations' : 'dashboard'}
+            targetScreen={logHomeTarget}
           />
         }
         priorityTitle={l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags Priority', 'أولويات الأكياس والفرز')}
@@ -735,34 +806,38 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Dispatch & Guichet', 'Dispatch Spaces', 'أقسام التوزيع')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'log-shipments',
-            tone: 'terracotta',
-            title: l3(language, 'Colis & Stop-Desk', 'Parcels & Stop-Desk', 'الطرود ونقاط الاستلام'),
-            icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: shipments.length,
-            countLabel: `${outForDeliveryCount} ${l3(language, 'en tournée', 'out', 'قيد التوصيل')}`,
-            items: shipmentRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun colis enregistré.', 'No parcels logged.', 'لا توجد طرود.'),
-            emptyCtaLabel: l3(language, 'Nouvel envoi', 'View parcels', 'عرض الطرود'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'log-shipments',
+              tone: 'terracotta',
+              title: l3(language, 'Colis & Stop-Desk', 'Parcels & Stop-Desk', 'الطرود ونقاط الاستلام'),
+              icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: shipments.length,
+              countLabel: `${outForDeliveryCount} ${l3(language, 'en tournée', 'out', 'قيد التوصيل')}`,
+              items: shipmentRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun colis enregistré.', 'No parcels logged.', 'لا توجد طرود.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouvel envoi', 'View parcels', 'عرض الطرود') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'log-manifests',
-            tone: 'lavender',
-            title: l3(language, 'Feuilles de Route Chauffeurs', 'Driver Manifests', 'جداول السائقين'),
-            icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: manifests.length,
-            items: manifestRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucune tournée émise.', 'No manifests created.', 'لا توجد جداول توصيل.'),
-            emptyCtaLabel: l3(language, 'Créer tournée', 'Open manifests', 'فتح المسارات'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'log-manifests',
+              tone: 'lavender',
+              title: l3(language, 'Feuilles de Route Chauffeurs', 'Driver Manifests', 'جداول السائقين'),
+              icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: manifests.length,
+              items: manifestRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucune tournée émise.', 'No manifests created.', 'لا توجد جداول توصيل.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer tournée', 'Open manifests', 'فتح المسارات') : undefined,
+            }}
+          />
+        )}
 
         {canOpenCod && (
           <HomePreviewCard
@@ -789,6 +864,12 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const ContractorHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeContractorRole || 'gerant',
@@ -871,28 +952,48 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
   );
 
   const isForeman = role === 'chef_chantier';
+  const contractorPriorityTarget = canAccessMembers
+    ? ('members' as const)
+    : canAccessScheduler
+    ? ('scheduler' as const)
+    : canAccessShop
+    ? ('shop' as const)
+    : ('dashboard' as const);
+
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'btp-sites',
-      label: l3(language, 'Marchés & Ordres de Service', 'Sites & Orders', 'المشاريع والأوامر'),
-      icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'members',
-      onClick: () => setScreenAction('members'),
-    },
-    {
-      id: 'btp-boq',
-      label: l3(language, 'Métrés & DQE', 'BOQ & Quantities', 'جدول الكميات'),
-      icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'shop',
-      onClick: () => setScreenAction('shop'),
-    },
-    {
-      id: 'btp-logs',
-      label: l3(language, 'Journal de Chantier & Béton', 'Daily Site Logs', 'اليومية والخرسانة'),
-      icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'scheduler',
-      onClick: () => setScreenAction('scheduler'),
-    },
+    ...(canAccessMembers
+      ? [
+          {
+            id: 'btp-sites',
+            label: l3(language, 'Marchés & Ordres de Service', 'Sites & Orders', 'المشاريع والأوامر'),
+            icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'members' as const,
+            onClick: () => setScreenAction('members'),
+          },
+        ]
+      : []),
+    ...(canAccessShop
+      ? [
+          {
+            id: 'btp-boq',
+            label: l3(language, 'Métrés & DQE', 'BOQ & Quantities', 'جدول الكميات'),
+            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'shop' as const,
+            onClick: () => setScreenAction('shop'),
+          },
+        ]
+      : []),
+    ...(canAccessScheduler
+      ? [
+          {
+            id: 'btp-logs',
+            label: l3(language, 'Journal de Chantier & Béton', 'Daily Site Logs', 'اليومية والخرسانة'),
+            icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'scheduler' as const,
+            onClick: () => setScreenAction('scheduler'),
+          },
+        ]
+      : []),
   ];
 
   const priorityCardNode = (
@@ -910,18 +1011,24 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
           trailing: os.status,
           statusTone: os.status === 'Executed' ? 'positive' : 'warning',
         })),
-        targetScreen: 'members',
+        targetScreen: contractorPriorityTarget,
         emptyTitle: l3(language, 'Aucun ordre de service.', 'No service orders logged.', 'لا توجد أوامر خدمة.'),
         emptyCtaLabel: l3(language, 'Voir chantiers', 'Open sites', 'فتح الورشات'),
       }}
     />
   );
 
+  const contractorHomeTarget = isForeman && canAccessScheduler
+    ? ('scheduler' as const)
+    : canAccessDashboard
+    ? ('dashboard' as const)
+    : contractorPriorityTarget;
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget={isForeman ? 'scheduler' : 'dashboard'}
+      dashboardTarget={contractorHomeTarget}
       dashboardLabel={
         isForeman
           ? l3(language, 'Journal Chantier', 'Open Site Log', 'فتح اليومية')
@@ -974,7 +1081,7 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
                 { value: boqItems.length, label: l3(language, 'Postes DQE', 'BOQ lines', 'بنود DQE') },
                 { value: openDgpCount, label: l3(language, 'DGP en cours', 'Open DGP', 'كشوف جارية') },
               ]}
-              targetScreen={isForeman ? 'scheduler' : 'dashboard'}
+              targetScreen={contractorHomeTarget}
             />
           );
         })()}
@@ -988,61 +1095,69 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Chantiers & Études', 'Site Workspaces', 'أقسام الأشغال')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'btp-projects',
-            tone: 'terracotta',
-            title: l3(language, 'Chantiers & Marchés', 'Active Sites', 'الورشات الجارية'),
-            icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: projects.length,
-            items: projectRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun chantier actif.', 'No active projects.', 'لا توجد ورشات.'),
-            emptyCtaLabel: l3(language, 'Nouveau marché', 'Open sites', 'فتح المشاريع'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'btp-projects',
+              tone: 'terracotta',
+              title: l3(language, 'Chantiers & Marchés', 'Active Sites', 'الورشات الجارية'),
+              icon: <HardHat size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: projects.length,
+              items: projectRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun chantier actif.', 'No active projects.', 'لا توجد ورشات.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouveau marché', 'Open sites', 'فتح المشاريع') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'btp-boq',
-            tone: 'lavender',
-            title: l3(language, 'DQE & Attachements', 'BOQ & Quantities', 'جدول الكميات والأسعار'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: boqItems.length,
-            items: boqRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Aucun poste DQE saisi.', 'No BOQ lines added.', 'لا توجد بنود كمية.'),
-            emptyCtaLabel: l3(language, 'Ouvrir DQE', 'Open BOQ', 'فتح الكميات'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'btp-boq',
+              tone: 'lavender',
+              title: l3(language, 'DQE & Attachements', 'BOQ & Quantities', 'جدول الكميات والأسعار'),
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: boqItems.length,
+              items: boqRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Aucun poste DQE saisi.', 'No BOQ lines added.', 'لا توجد بنود كمية.'),
+              emptyCtaLabel: l3(language, 'Ouvrir DQE', 'Open BOQ', 'فتح الكميات'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'btp-logs',
-            tone: 'brown',
-            title: l3(language, 'Journal de Chantier & Météo', 'Daily Logs & CACOBATPH', 'يومية الورشة والأحوال'),
-            icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: dailyLogs.length,
-            items: logRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucun rapport journalier.', 'No daily site logs.', 'لا توجد تقارير يومية.'),
-            emptyCtaLabel: l3(language, 'Saisir journal', 'Log daily report', 'إضافة يومية'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'btp-logs',
+              tone: 'brown',
+              title: l3(language, 'Journal de Chantier & Météo', 'Daily Logs & CACOBATPH', 'يومية الورشة والأحوال'),
+              icon: <CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: dailyLogs.length,
+              items: logRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucun rapport journalier.', 'No daily site logs.', 'لا توجد تقارير يومية.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Saisir journal', 'Log daily report', 'إضافة يومية') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'btp-billing',
-            tone: 'sage',
-            title: l3(language, 'Situations Mensuelles (DGP)', 'Progress Billings (DGP)', 'كشوف الأشغال الشهرية'),
-            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: dgps.length,
-            items: dgpRows,
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucune situation émise.', 'No DGP statements.', 'لا توجد كشوف شهرية.'),
-            emptyCtaLabel: l3(language, 'Ouvrir décomptes', 'Open billing', 'فتح الكشوف'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'btp-billing',
+              tone: 'sage',
+              title: l3(language, 'Situations Mensuelles (DGP)', 'Progress Billings (DGP)', 'كشوف الأشغال الشهرية'),
+              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: dgps.length,
+              items: dgpRows,
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucune situation émise.', 'No DGP statements.', 'لا توجد كشوف شهرية.'),
+              emptyCtaLabel: l3(language, 'Ouvrir décomptes', 'Open billing', 'فتح الكشوف'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );
@@ -1053,6 +1168,14 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessRegistrations = useCanAccessScreen('registrations');
+  const canAccessClients = useCanAccessScreen('clients');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeAgriRole || 'gerant',
@@ -1177,15 +1300,18 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
     [language, currency, branchName, role, pointages, milkingRecords, weighbridgeTickets, cropCycles, parcels, dairyCows, workers]
   );
 
-  const isGerant = role === 'gerant';
-  const isChefCulture = role === 'chef_culture';
-  const isZootech = role === 'zootechnicien';
-  const isMagasinier = role === 'magasinier';
   const roleStr = String(role);
+  const isGerant = roleStr === 'gerant' || roleStr === 'regisseur_domaine';
+  const isChefExploitation = roleStr === 'chef_exploitation';
+  const isChefCulture = roleStr === 'chef_culture';
+  const isZootech = roleStr === 'zootechnicien';
+  const isMagasinier = roleStr === 'magasinier';
+  const isCommercialGros = roleStr === 'commercial_gros';
   const isComptableAgri = roleStr === 'comptable_agricole' || roleStr === 'comptable';
+  const isHqAgroFinance = roleStr === 'hq_agro_finance';
 
   const quickActions: HomeQuickAction[] = [
-    ...(!isZootech && !isMagasinier
+    ...(canAccessMembers
       ? [
           {
             id: 'agri-parcels',
@@ -1194,6 +1320,10 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
             targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
+        ]
+      : []),
+    ...(canAccessScheduler
+      ? [
           {
             id: 'agri-cycles',
             label: l3(language, 'Cultures & Phytosanitaire', 'Crop Cycles', 'المواسم والمعالجة'),
@@ -1203,7 +1333,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           },
         ]
       : []),
-    ...(isGerant || isZootech
+    ...(canAccessRegistrations
       ? [
           {
             id: 'agri-livestock',
@@ -1214,7 +1344,29 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           },
         ]
       : []),
-    ...(isGerant || isMagasinier || isComptableAgri
+    ...(canAccessShop && !canAccessMembers
+      ? [
+          {
+            id: 'agri-harvest-qa',
+            label: l3(language, 'Récoltes & Chambres Froides', 'Harvest & Cold Store', 'المحاصيل والتبريد'),
+            icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'shop' as const,
+            onClick: () => setScreenAction('shop'),
+          },
+        ]
+      : []),
+    ...(canAccessClients && !canAccessFinance
+      ? [
+          {
+            id: 'agri-clients-qa',
+            label: l3(language, 'Clients & Mandataires', 'Wholesale & ONIL', 'العملاء والتسويق'),
+            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'clients' as const,
+            onClick: () => setScreenAction('clients'),
+          },
+        ]
+      : []),
+    ...(canAccessFinance
       ? [
           {
             id: 'agri-weighbridge',
@@ -1229,7 +1381,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
 
   const primaryCards: HomePreviewCardConfig[] = useMemo(() => {
     const cards: HomePreviewCardConfig[] = [];
-    if (isGerant || isChefCulture || isComptableAgri) {
+    if (canAccessMembers) {
       cards.push({
         id: 'agri-parcels',
         tone: 'terracotta',
@@ -1242,6 +1394,8 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         emptyTitle: l3(language, 'Aucune parcelle enregistrée.', 'No parcels added.', 'لا توجد قطع أرضية.'),
         emptyCtaLabel: l3(language, 'Voir parcelles', 'Open parcels', 'فتح القطع'),
       });
+    }
+    if (canAccessScheduler) {
       cards.push({
         id: 'agri-cycles',
         tone: 'lavender',
@@ -1254,20 +1408,22 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         emptyCtaLabel: l3(language, 'Voir cultures', 'Open cycles', 'فتح المحاصيل'),
       });
     }
-    if (isGerant || isChefCulture || isMagasinier || isComptableAgri) {
+    if (canAccessShop) {
       cards.push({
         id: 'agri-harvest',
         tone: 'brown',
-        title: l3(language, 'Récoltes & Pointage Saisonnier', 'Harvest & Piecework', 'الجني وعمال الموسم'),
+        title: isMagasinier
+          ? l3(language, 'Intrants, Stocks & Récoltes', 'Inputs, Storage & Harvest', 'المدخلات والتبريد')
+          : l3(language, 'Récoltes & Pointage Saisonnier', 'Harvest & Piecework', 'الجني وعمال الموسم'),
         icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: pointages.length,
         items: pointageRows,
         targetScreen: 'shop',
         emptyTitle: l3(language, 'Aucun pointage de récolte.', 'No harvest logs yet.', 'لا توجد سجلات جني.'),
-        emptyCtaLabel: l3(language, 'Ouvrir pointage', 'Open harvest', 'فتح الجني'),
+        emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ouvrir pointage', 'Open harvest', 'فتح الجني') : undefined,
       });
     }
-    if (isGerant || isZootech) {
+    if (canAccessRegistrations) {
       cards.push({
         id: 'agri-livestock',
         tone: 'sage',
@@ -1280,7 +1436,20 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         emptyCtaLabel: l3(language, 'Voir cheptel', 'Open livestock', 'فتح القطيع'),
       });
     }
-    if (isGerant || isMagasinier || isComptableAgri) {
+    if (canAccessClients && !isChefCulture) {
+      cards.push({
+        id: 'agri-clients',
+        tone: 'terracotta',
+        title: l3(language, 'Clients Gros & Mandataires', 'Wholesale & ONIL Clients', 'عملاء الجملة والتسويق'),
+        icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: weighbridgeTickets.length,
+        items: weighRows,
+        targetScreen: 'clients',
+        emptyTitle: l3(language, 'Aucune expédition enregistrée.', 'No wholesale dispatches.', 'لا توجد شحنات.'),
+        emptyCtaLabel: l3(language, 'Voir clients', 'Open wholesale', 'فتح العملاء'),
+      });
+    }
+    if (canAccessFinance) {
       cards.push({
         id: 'agri-weighbridge',
         tone: 'terracotta',
@@ -1290,39 +1459,59 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         items: weighRows,
         targetScreen: 'finance',
         emptyTitle: l3(language, 'Aucun ticket de pesée.', 'No weighbridge tickets.', 'لا توجد تذاكر وزن.'),
-        emptyCtaLabel: l3(language, 'Ouvrir bascule', 'Open weighbridge', 'فتح الميزان'),
+        emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ouvrir bascule', 'Open weighbridge', 'فتح الميزان') : undefined,
       });
     }
     return cards;
   }, [
-    isGerant,
+    canAccessMembers,
+    canAccessScheduler,
+    canAccessShop,
+    canAccessRegistrations,
+    canAccessClients,
+    canAccessFinance,
     isChefCulture,
-    isZootech,
     isMagasinier,
-    isComptableAgri,
+    isReadOnlyAuditor,
     language,
     parcels.length,
     totalHectares,
     parcelRows,
     cropCycles.length,
     cycleRows,
-    workers.length,
     pointages.length,
     pointageRows,
-    milkingRecords.length,
     dairyCows.length,
     cowRows,
     weighbridgeTickets.length,
     weighRows,
   ]);
 
-  const roleTargetScreen = isZootech
+  const roleTargetScreen = isZootech && canAccessRegistrations
     ? ('registrations' as const)
-    : isChefCulture
+    : (isChefCulture || isChefExploitation) && canAccessMembers
     ? ('members' as const)
-    : isMagasinier || isComptableAgri
+    : isCommercialGros && canAccessClients
+    ? ('clients' as const)
+    : isMagasinier && canAccessShop
+    ? ('shop' as const)
+    : canAccessDashboard
+    ? ('dashboard' as const)
+    : canAccessFinance
     ? ('finance' as const)
-    : ('dashboard' as const);
+    : canAccessShop
+    ? ('shop' as const)
+    : ('clients' as const);
+
+  const agriPriorityTarget = isZootech && canAccessRegistrations
+    ? ('registrations' as const)
+    : canAccessFinance
+    ? ('finance' as const)
+    : canAccessClients
+    ? ('clients' as const)
+    : canAccessShop
+    ? ('shop' as const)
+    : ('members' as const);
 
   const priorityCardNode = (
     <HomePreviewCard
@@ -1343,7 +1532,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
               statusTone: m.rejectedWithholdingLiters > 0 ? 'warning' : 'positive',
             }))
           : weighRows,
-        targetScreen: isZootech ? 'registrations' : isChefCulture ? 'shop' : 'finance',
+        targetScreen: agriPriorityTarget,
         emptyTitle: l3(language, 'Aucune opération récente.', 'No recent activity.', 'لا توجد عمليات حديثة.'),
         emptyCtaLabel: l3(language, 'Ouvrir module', 'Open workspace', 'فتح القسم'),
       }}
@@ -1354,9 +1543,9 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget={isGerant ? 'dashboard' : roleTargetScreen}
+      dashboardTarget={canAccessDashboard ? 'dashboard' : roleTargetScreen}
       dashboardLabel={
-        !isGerant
+        !isGerant && !isHqAgroFinance && !isComptableAgri
           ? l3(language, 'Ouvrir Poste Métier', 'Open Role Space', 'فتح مساحة الدور')
           : undefined
       }

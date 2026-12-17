@@ -1,6 +1,6 @@
 import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type { CardEventRecord, CardRecord, CardStatus } from '../../cards/types';
 
 export function mapCardFromDb(row: any): CardRecord {
@@ -71,7 +71,19 @@ export const cardService = {
       );
       return rows.map(mapCardFromDb);
     } catch (err: any) {
-      console.warn('[cardService] fetchCards failed:', err?.message || err);
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[cardService] fetchCards failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('card', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },
@@ -96,7 +108,19 @@ export const cardService = {
       );
       return rows.map(mapCardEventFromDb);
     } catch (err: any) {
-      console.warn('[cardService] fetchCardEvents failed:', err?.message || err);
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[cardService] fetchCardEvents failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('card_event', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },

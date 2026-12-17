@@ -57,6 +57,7 @@ import {
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatMoney } from '../../../utils/rules';
+import { useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   HomeShell,
   HomeHeroRow,
@@ -84,6 +85,10 @@ import type { HomeViewProps } from './CoreServiceHomeViews';
 // ============================================================================
 export const ProjectHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('pm_dir_dashboard');
+  const canAccessNewProject = useCanAccessScreen('pm_dir_new_project');
+  const canAccessStaff = useCanAccessScreen('staff');
   const {
     role,
     currency,
@@ -820,8 +825,12 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           targetScreen: 'pm_dir_projects',
           targetPmSubScreen: 'projects',
           emptyTitle: l3(language, 'Aucun projet créé.', 'No projects created.', 'لا توجد مشاريع بعد.'),
-          emptyCtaLabel: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
-          onEmptyAction: () => goPm('pm_dir_new_project', 'new_project'),
+          ...(!isReadOnlyAuditor && canAccessNewProject
+            ? {
+                emptyCtaLabel: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
+                onEmptyAction: () => goPm('pm_dir_new_project', 'new_project'),
+              }
+            : {}),
         },
         primaryCards: [
           {
@@ -846,26 +855,34 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients yet.', 'لا يوجد عملاء.'),
             emptyCtaLabel: l3(language, 'Voir clients', 'Open clients', 'عرض العملاء'),
           },
-          {
-            id: 'pm-ad-new',
-            title: l3(language, 'Nouveau Brief Client', 'New Client Brief', 'مشروع جديد'),
-            icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: bats.length,
-            items: batRows.slice(0, 3),
-            targetScreen: 'pm_dir_new_project',
-            targetPmSubScreen: 'new_project',
-            emptyTitle: l3(language, 'Prêt pour un nouveau brief.', 'Ready for a new brief.', 'جاهز لمشروع جديد.'),
-            emptyCtaLabel: l3(language, 'Lancer projet', 'Launch project', 'إطلاق مشروع'),
-          },
+          ...(!isReadOnlyAuditor && canAccessNewProject
+            ? [
+                {
+                  id: 'pm-ad-new',
+                  title: l3(language, 'Nouveau Brief Client', 'New Client Brief', 'مشروع جديد'),
+                  icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  count: bats.length,
+                  items: batRows.slice(0, 3),
+                  targetScreen: 'pm_dir_new_project' as const,
+                  targetPmSubScreen: 'new_project',
+                  emptyTitle: l3(language, 'Prêt pour un nouveau brief.', 'Ready for a new brief.', 'جاهز لمشروع جديد.'),
+                  emptyCtaLabel: l3(language, 'Lancer projet', 'Launch project', 'إطلاق مشروع'),
+                },
+              ]
+            : []),
         ],
         quickActions: [
-          {
-            id: 'ad-new-project',
-            label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
-            icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-            targetScreen: 'pm_dir_new_project',
-            onClick: () => goPm('pm_dir_new_project', 'new_project'),
-          },
+          ...(!isReadOnlyAuditor && canAccessNewProject
+            ? [
+                {
+                  id: 'ad-new-project',
+                  label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
+                  icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  targetScreen: 'pm_dir_new_project' as const,
+                  onClick: () => goPm('pm_dir_new_project', 'new_project'),
+                },
+              ]
+            : []),
           {
             id: 'ad-reports',
             label: l3(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
@@ -1034,8 +1051,12 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           targetScreen: 'pm_dir_projects',
           targetPmSubScreen: 'projects',
           emptyTitle: l3(language, 'Aucun projet créé.', 'No projects created.', 'لا توجد مشاريع بعد.'),
-          emptyCtaLabel: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
-          onEmptyAction: () => goPm('pm_dir_new_project', 'new_project'),
+          ...(!isReadOnlyAuditor && canAccessNewProject
+            ? {
+                emptyCtaLabel: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
+                onEmptyAction: () => goPm('pm_dir_new_project', 'new_project'),
+              }
+            : {}),
         },
         {
           id: 'pm-dir-reports',
@@ -1061,13 +1082,17 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         },
       ],
       quickActions: [
-        {
-          id: 'dir-new-project',
-          label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
-          icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-          targetScreen: 'pm_dir_new_project',
-          onClick: () => goPm('pm_dir_new_project', 'new_project'),
-        },
+        ...(!isReadOnlyAuditor && canAccessNewProject
+          ? [
+              {
+                id: 'dir-new-project',
+                label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
+                icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+                targetScreen: 'pm_dir_new_project' as const,
+                onClick: () => goPm('pm_dir_new_project', 'new_project'),
+              },
+            ]
+          : []),
         {
           id: 'dir-approvals',
           label: l3(language, 'File des validations', 'Approvals queue', 'قائمة الموافقات'),
@@ -1075,17 +1100,24 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           targetScreen: 'pm_dir_projects',
           onClick: () => goPm('pm_dir_projects', 'approvals'),
         },
-        {
-          id: 'dir-agency-team',
-          label: l3(language, 'Équipe Agence', 'Agency Team', 'فريق الوكالة'),
-          icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-          targetScreen: 'staff',
-          onClick: () => setScreenAction('staff'),
-        },
+        ...(canAccessStaff
+          ? [
+              {
+                id: 'dir-agency-team',
+                label: l3(language, 'Équipe Agence', 'Agency Team', 'فريق الوكالة'),
+                icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+                targetScreen: 'staff' as const,
+                onClick: () => setScreenAction('staff'),
+              },
+            ]
+          : []),
       ],
     };
   }, [
     role,
+    isReadOnlyAuditor,
+    canAccessNewProject,
+    canAccessStaff,
     language,
     currency,
     projects,
@@ -1137,9 +1169,9 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     <HomeShell
       roleKey={role}
       quickActions={roleConfig.quickActions}
-      dashboardTarget={roleConfig.dashboardTarget}
+      dashboardTarget={canAccessDashboard ? roleConfig.dashboardTarget : null}
       onNavigateDashboard={
-        roleConfig.dashboardTarget
+        canAccessDashboard && roleConfig.dashboardTarget
           ? () => {
               setScreenAction('pm_dir_dashboard');
               setActivePmSubScreenAction('dashboard');
@@ -1189,6 +1221,13 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const VenueHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessRegistrations = useCanAccessScreen('registrations');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName, units, bookings, renters, deposits } = useAtriumSelector(
     (s) => ({
       role: s.activeRentalRole || 'owner',
@@ -1270,20 +1309,28 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
   );
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'venue-booking',
-      label: l3(language, 'Nouvelle réservation', 'New booking', 'حجز جديد'),
-      icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'registrations',
-      onClick: () => setScreenAction('registrations'),
-    },
-    {
-      id: 'venue-timeline',
-      label: l3(language, 'Planning des salles', 'Venue timeline', 'مخطط القاعات'),
-      icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'scheduler',
-      onClick: () => setScreenAction('scheduler'),
-    },
+    ...(!isReadOnlyAuditor && canAccessRegistrations
+      ? [
+          {
+            id: 'venue-booking',
+            label: l3(language, 'Nouvelle réservation', 'New booking', 'حجز جديد'),
+            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'registrations' as const,
+            onClick: () => setScreenAction('registrations'),
+          },
+        ]
+      : []),
+    ...(canAccessScheduler
+      ? [
+          {
+            id: 'venue-timeline',
+            label: l3(language, 'Planning des salles', 'Venue timeline', 'مخطط القاعات'),
+            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'scheduler' as const,
+            onClick: () => setScreenAction('scheduler'),
+          },
+        ]
+      : []),
   ];
 
   const priorityCardNode = (
@@ -1307,7 +1354,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget="dashboard"
+      dashboardTarget={canAccessDashboard ? 'dashboard' : 'scheduler'}
       testId="home-venue"
     >
       <HomeHeroRow
@@ -1364,7 +1411,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               { value: units.filter((u) => u.status === 'Available').length, label: l3(language, 'Libres', 'Available', 'المتاحة') },
               { value: deposits.filter((d) => d.status === 'Held').length, label: l3(language, 'Cautions', 'Deposits', 'الضمانات') },
             ]}
-            targetScreen="dashboard"
+            targetScreen={canAccessDashboard ? 'dashboard' : 'scheduler'}
           />
         }
         priorityTitle={l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني')}
@@ -1377,65 +1424,73 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces & Locations', 'Venue Spaces', 'مساحات التأجير')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'venue-bookings',
-            tone: 'terracotta',
-            title: l3(language, 'Réservations', 'Bookings', 'الحجوزات'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: bookings.length,
-            countLabel: `${bookings.length} ${l3(language, 'dossiers', 'bookings', 'حجز')}`,
-            items: bookingRows,
-            targetScreen: 'registrations',
-            emptyTitle: l3(language, 'Aucune réservation.', 'No bookings yet.', 'لا توجد حجوزات بعد.'),
-            emptyCtaLabel: l3(language, 'Créer réservation', 'New booking', 'إنشاء حجز'),
-          }}
-        />
+        {canAccessRegistrations && (
+          <HomePreviewCard
+            config={{
+              id: 'venue-bookings',
+              tone: 'terracotta',
+              title: l3(language, 'Réservations', 'Bookings', 'الحجوزات'),
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: bookings.length,
+              countLabel: `${bookings.length} ${l3(language, 'dossiers', 'bookings', 'حجز')}`,
+              items: bookingRows,
+              targetScreen: 'registrations',
+              emptyTitle: l3(language, 'Aucune réservation.', 'No bookings yet.', 'لا توجد حجوزات بعد.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer réservation', 'New booking', 'إنشاء حجز') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'venue-units',
-            tone: 'lavender',
-            title: l3(language, 'Salles & Équipements', 'Rentable Units', 'القاعات والوحدات'),
-            icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: units.length,
-            countLabel: `${units.filter((u) => u.status === 'Available').length} ${l3(language, 'disponibles', 'available', 'متاحة')}`,
-            items: unitRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Aucun espace configuré.', 'No rentable units yet.', 'لا توجد قاعات مضافة.'),
-            emptyCtaLabel: l3(language, 'Ajouter espace', 'Add unit', 'إضافة وحدة'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'venue-units',
+              tone: 'lavender',
+              title: l3(language, 'Salles & Équipements', 'Rentable Units', 'القاعات والوحدات'),
+              icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: units.length,
+              countLabel: `${units.filter((u) => u.status === 'Available').length} ${l3(language, 'disponibles', 'available', 'متاحة')}`,
+              items: unitRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Aucun espace configuré.', 'No rentable units yet.', 'لا توجد قاعات مضافة.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ajouter espace', 'Add unit', 'إضافة وحدة') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'venue-renters',
-            tone: 'brown',
-            title: l3(language, 'Locataires & Organisateurs', 'Renters Directory', 'دليل المستأجرين'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: renters.length,
-            countLabel: `${renters.length} ${l3(language, 'comptes', 'renters', 'مستأجر')}`,
-            items: renterRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun locataire.', 'No renters listed.', 'لا يوجد مستأجرون.'),
-            emptyCtaLabel: l3(language, 'Voir répertoire', 'Open directory', 'فتح الدليل'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'venue-renters',
+              tone: 'brown',
+              title: l3(language, 'Locataires & Organisateurs', 'Renters Directory', 'دليل المستأجرين'),
+              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: renters.length,
+              countLabel: `${renters.length} ${l3(language, 'comptes', 'renters', 'مستأجر')}`,
+              items: renterRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun locataire.', 'No renters listed.', 'لا يوجد مستأجرون.'),
+              emptyCtaLabel: l3(language, 'Voir répertoire', 'Open directory', 'فتح الدليل'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'venue-finance',
-            tone: 'lavender',
-            title: l3(language, 'Cautions & Finance', 'Deposits & Cash', 'الضمانات والمالية'),
-            icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: deposits.length,
-            countLabel: formatMoney(heldDepositsTotal, currency),
-            items: depositRows,
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucune caution active.', 'No deposits recorded.', 'لا توجد ضمانات.'),
-            emptyCtaLabel: l3(language, 'Gérer cautions', 'Open finance', 'فتح المالية'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'venue-finance',
+              tone: 'lavender',
+              title: l3(language, 'Cautions & Finance', 'Deposits & Cash', 'الضمانات والمالية'),
+              icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: deposits.length,
+              countLabel: formatMoney(heldDepositsTotal, currency),
+              items: depositRows,
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucune caution active.', 'No deposits recorded.', 'لا توجد ضمانات.'),
+              emptyCtaLabel: l3(language, 'Gérer cautions', 'Open finance', 'فتح المالية'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );
@@ -1446,6 +1501,13 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessAnalytics = useCanAccessScreen('analytics');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessRegistrations = useCanAccessScreen('registrations');
+  const canAccessMembers = useCanAccessScreen('members');
   const {
     role,
     currency,
@@ -1550,27 +1612,39 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
   );
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'solo-timer',
-      label: l3(language, 'Chronomètre & Temps', 'Time Tracker', 'مؤقت العمل'),
-      icon: <Timer size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'analytics',
-      onClick: () => setScreenAction('analytics'),
-    },
-    {
-      id: 'solo-invoice',
-      label: l3(language, 'Factures clients', 'Invoices', 'الفواتير'),
-      icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'shop',
-      onClick: () => setScreenAction('shop'),
-    },
-    {
-      id: 'solo-proposal',
-      label: l3(language, 'Devis & Propositions', 'Proposals', 'عروض الأسعار'),
-      icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'registrations',
-      onClick: () => setScreenAction('registrations'),
-    },
+    ...(canAccessAnalytics
+      ? [
+          {
+            id: 'solo-timer',
+            label: l3(language, 'Chronomètre & Temps', 'Time Tracker', 'مؤقت العمل'),
+            icon: <Timer size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'analytics' as const,
+            onClick: () => setScreenAction('analytics'),
+          },
+        ]
+      : []),
+    ...(canAccessShop
+      ? [
+          {
+            id: 'solo-invoice',
+            label: l3(language, 'Factures clients', 'Invoices', 'الفواتير'),
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'shop' as const,
+            onClick: () => setScreenAction('shop'),
+          },
+        ]
+      : []),
+    ...(canAccessRegistrations
+      ? [
+          {
+            id: 'solo-proposal',
+            label: l3(language, 'Devis & Propositions', 'Proposals', 'عروض الأسعار'),
+            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'registrations' as const,
+            onClick: () => setScreenAction('registrations'),
+          },
+        ]
+      : []),
   ];
 
   const elapsedMinutes = timerPreview.elapsedMinutes;
@@ -1591,9 +1665,9 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
           trailing: `${(tl.durationSeconds / 3600).toFixed(1)}h`,
           statusTone: tl.isInvoiced ? 'positive' : 'warning',
         })),
-        targetScreen: 'analytics',
+        targetScreen: canAccessAnalytics ? 'analytics' : 'scheduler',
         emptyTitle: l3(language, 'Aucune session chronométrée.', 'No time logs yet.', 'لا توجد ساعات مسجلة.'),
-        emptyCtaLabel: l3(language, 'Lancer chrono', 'Start timer', 'بدء المؤقت'),
+        emptyCtaLabel: !isReadOnlyAuditor && canAccessAnalytics ? l3(language, 'Lancer chrono', 'Start timer', 'بدء المؤقت') : undefined,
       }}
     />
   );
@@ -1602,7 +1676,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget="dashboard"
+      dashboardTarget={canAccessDashboard ? 'dashboard' : 'shop'}
       testId="home-freelance"
     >
       <HomeHeroRow
@@ -1686,7 +1760,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
               { value: timeLogs.filter((t) => !t.isInvoiced).length, label: l3(language, 'Non facturées', 'Unbilled', 'غير مفوترة') },
             ]}
-            targetScreen={timerPreview.isRunning ? 'analytics' : 'dashboard'}
+            targetScreen={timerPreview.isRunning && canAccessAnalytics ? 'analytics' : canAccessDashboard ? 'dashboard' : 'shop'}
           />
         }
         priorityTitle={l3(language, 'Chronomètre & Feuilles de Temps', 'Recent Billable Hours', 'سجل الساعات')}
@@ -1699,65 +1773,73 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Studio Solo', 'Studio Spaces', 'أقسام المكتب')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'solo-projects',
-            tone: 'terracotta',
-            title: l3(language, 'Projets & Livrables', 'Projects & Deliverables', 'المشاريع والتسليمات'),
-            icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: projects.length,
-            countLabel: `${projects.length} ${l3(language, 'projets', 'projects', 'مشروع')}`,
-            items: projectRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucun projet actif.', 'No active projects.', 'لا توجد مشاريع.'),
-            emptyCtaLabel: l3(language, 'Voir livrables', 'Open projects', 'فتح المشاريع'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'solo-projects',
+              tone: 'terracotta',
+              title: l3(language, 'Projets & Livrables', 'Projects & Deliverables', 'المشاريع والتسليمات'),
+              icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: projects.length,
+              countLabel: `${projects.length} ${l3(language, 'projets', 'projects', 'مشروع')}`,
+              items: projectRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucun projet actif.', 'No active projects.', 'لا توجد مشاريع.'),
+              emptyCtaLabel: l3(language, 'Voir livrables', 'Open projects', 'فتح المشاريع'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'solo-invoices',
-            tone: 'lavender',
-            title: l3(language, 'Factures Clients', 'Invoices & Payments', 'فواتير العملاء'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: invoices.length,
-            countLabel: formatMoney(unpaidTotal, currency),
-            items: invoiceRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Aucune facture émise.', 'No invoices issued.', 'لا توجد فواتير.'),
-            emptyCtaLabel: l3(language, 'Créer facture', 'Open invoices', 'فتح الفواتير'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'solo-invoices',
+              tone: 'lavender',
+              title: l3(language, 'Factures Clients', 'Invoices & Payments', 'فواتير العملاء'),
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: invoices.length,
+              countLabel: formatMoney(unpaidTotal, currency),
+              items: invoiceRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Aucune facture émise.', 'No invoices issued.', 'لا توجد فواتير.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer facture', 'Open invoices', 'فتح الفواتير') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'solo-proposals',
-            tone: 'brown',
-            title: l3(language, 'Devis & Propositions', 'Proposals & Quotes', 'عروض الأسعار'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: proposals.length,
-            countLabel: `${proposals.filter((p) => p.status === 'Pending').length} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
-            items: proposalRows,
-            targetScreen: 'registrations',
-            emptyTitle: l3(language, 'Aucun devis actif.', 'No proposals yet.', 'لا توجد عروض.'),
-            emptyCtaLabel: l3(language, 'Nouveau devis', 'Create proposal', 'إنشاء عرض'),
-          }}
-        />
+        {canAccessRegistrations && (
+          <HomePreviewCard
+            config={{
+              id: 'solo-proposals',
+              tone: 'brown',
+              title: l3(language, 'Devis & Propositions', 'Proposals & Quotes', 'عروض الأسعار'),
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: proposals.length,
+              countLabel: `${proposals.filter((p) => p.status === 'Pending').length} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
+              items: proposalRows,
+              targetScreen: 'registrations',
+              emptyTitle: l3(language, 'Aucun devis actif.', 'No proposals yet.', 'لا توجد عروض.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouveau devis', 'Create proposal', 'إنشاء عرض') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'solo-clients-fin',
-            tone: 'lavender',
-            title: l3(language, 'Clients & Dépenses', 'Clients & Finance', 'العملاء والمالية'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: clients.length,
-            countLabel: `${clients.length} ${l3(language, 'clients', 'clients', 'عملاء')}`,
-            items: clientRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients added.', 'لا يوجد عملاء.'),
-            emptyCtaLabel: l3(language, 'Voir clients', 'Open clients', 'عرض العملاء'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'solo-clients-fin',
+              tone: 'lavender',
+              title: l3(language, 'Clients & Dépenses', 'Clients & Finance', 'العملاء والمالية'),
+              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: clients.length,
+              countLabel: `${clients.length} ${l3(language, 'clients', 'clients', 'عملاء')}`,
+              items: clientRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients added.', 'لا يوجد عملاء.'),
+              emptyCtaLabel: l3(language, 'Voir clients', 'Open clients', 'عرض العملاء'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );
@@ -1768,6 +1850,13 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const TradingHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('trading_dashboard');
+  const canAccessSales = useCanAccessScreen('trading_sales');
+  const canAccessPurchases = useCanAccessScreen('trading_purchases');
+  const canAccessInventory = useCanAccessScreen('trading_inventory');
+  const canAccessDirectory = useCanAccessScreen('trading_directory');
+  const canAccessFinance = useCanAccessScreen('trading_finance');
   const {
     role,
     currency,
@@ -1860,28 +1949,46 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
   );
 
   const quickActions: HomeQuickAction[] = [
-    {
-      id: 'trd-sales',
-      label: l3(language, 'Facturation & Devis B2B', 'Sales & Invoices', 'المبيعات والفواتير'),
-      icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'trading_sales',
-      onClick: () => setScreenAction('trading_sales'),
-    },
-    {
-      id: 'trd-purchases',
-      label: l3(language, 'Achats & Réceptions', 'Purchases & PO', 'المشتريات والاستلام'),
-      icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'trading_purchases',
-      onClick: () => setScreenAction('trading_purchases'),
-    },
-    {
-      id: 'trd-inventory',
-      label: l3(language, 'Dépôts & Bons de Stock', 'Warehouse Stock', 'المخازن والسندات'),
-      icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-      targetScreen: 'trading_inventory',
-      onClick: () => setScreenAction('trading_inventory'),
-    },
+    ...(canAccessSales
+      ? [
+          {
+            id: 'trd-sales',
+            label: l3(language, 'Facturation & Devis B2B', 'Sales & Invoices', 'المبيعات والفواتير'),
+            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'trading_sales' as const,
+            onClick: () => setScreenAction('trading_sales'),
+          },
+        ]
+      : []),
+    ...(canAccessPurchases
+      ? [
+          {
+            id: 'trd-purchases',
+            label: l3(language, 'Achats & Réceptions', 'Purchases & PO', 'المشتريات والاستلام'),
+            icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'trading_purchases' as const,
+            onClick: () => setScreenAction('trading_purchases'),
+          },
+        ]
+      : []),
+    ...(canAccessInventory
+      ? [
+          {
+            id: 'trd-inventory',
+            label: l3(language, 'Dépôts & Bons de Stock', 'Warehouse Stock', 'المخازن والسندات'),
+            icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+            targetScreen: 'trading_inventory' as const,
+            onClick: () => setScreenAction('trading_inventory'),
+          },
+        ]
+      : []),
   ];
+
+  const tradingPriorityTarget = canAccessInventory
+    ? ('trading_inventory' as const)
+    : canAccessSales
+    ? ('trading_sales' as const)
+    : ('trading_finance' as const);
 
   const priorityCardNode = (
     <HomePreviewCard
@@ -1893,7 +2000,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
         count: warehouses.length,
         countLabel: `${products.length} ${l3(language, 'articles', 'SKUs', 'صنف')}`,
         items: warehouseRows,
-        targetScreen: 'trading_inventory',
+        targetScreen: tradingPriorityTarget,
         emptyTitle: l3(language, 'Aucun dépôt configuré.', 'No warehouses configured.', 'لا توجد مخازن.'),
         emptyCtaLabel: l3(language, 'Gérer dépôts', 'Open stock', 'فتح المخزون'),
       }}
@@ -1904,7 +2011,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget="trading_dashboard"
+      dashboardTarget={canAccessDashboard ? 'trading_dashboard' : tradingPriorityTarget}
       testId="home-trading"
     >
       <HomeHeroRow
@@ -1960,7 +2067,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               { value: purchaseDocs.length, label: l3(language, 'Achats', 'Purchases', 'المشتريات') },
               { value: warehouses.length, label: l3(language, 'Dépôts', 'Depots', 'المخازن') },
             ]}
-            targetScreen="trading_dashboard"
+            targetScreen={canAccessDashboard ? 'trading_dashboard' : tradingPriorityTarget}
           />
         }
         priorityTitle={l3(language, 'Dépôts & Valorisation Stock', 'Warehouses & Stock', 'المخازن والسلع')}
@@ -1973,65 +2080,73 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Cycle Commercial B2B', 'Commercial Modules', 'أقسام التجارة والجملة')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'trd-sales',
-            tone: 'terracotta',
-            title: l3(language, 'Ventes · Devis / BL / Factures', 'Commercial Sales Docs', 'المبيعات والفواتير'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: salesDocs.length,
-            countLabel: `${salesDocs.length} ${l3(language, 'documents', 'docs', 'وثيقة')}`,
-            items: salesRows,
-            targetScreen: 'trading_sales',
-            emptyTitle: l3(language, 'Aucune pièce de vente.', 'No sales documents.', 'لا توجد فواتير بيع.'),
-            emptyCtaLabel: l3(language, 'Créer facture', 'New document', 'وثيقة جديدة'),
-          }}
-        />
+        {canAccessSales && (
+          <HomePreviewCard
+            config={{
+              id: 'trd-sales',
+              tone: 'terracotta',
+              title: l3(language, 'Ventes · Devis / BL / Factures', 'Commercial Sales Docs', 'المبيعات والفواتير'),
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: salesDocs.length,
+              countLabel: `${salesDocs.length} ${l3(language, 'documents', 'docs', 'وثيقة')}`,
+              items: salesRows,
+              targetScreen: 'trading_sales',
+              emptyTitle: l3(language, 'Aucune pièce de vente.', 'No sales documents.', 'لا توجد فواتير بيع.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer facture', 'New document', 'وثيقة جديدة') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'trd-purchases',
-            tone: 'lavender',
-            title: l3(language, 'Achats & Fournisseurs', 'Purchases & Receiving', 'المشتريات والموردون'),
-            icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: purchaseDocs.length,
-            countLabel: `${purchaseDocs.length} ${l3(language, 'commandes', 'POs', 'طلب شراء')}`,
-            items: purchaseRows,
-            targetScreen: 'trading_purchases',
-            emptyTitle: l3(language, 'Aucun bon d’achat.', 'No purchase orders yet.', 'لا توجد مشتريات.'),
-            emptyCtaLabel: l3(language, 'Nouvel achat', 'New PO', 'طلب شراء'),
-          }}
-        />
+        {canAccessPurchases && (
+          <HomePreviewCard
+            config={{
+              id: 'trd-purchases',
+              tone: 'lavender',
+              title: l3(language, 'Achats & Fournisseurs', 'Purchases & Receiving', 'المشتريات والموردون'),
+              icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: purchaseDocs.length,
+              countLabel: `${purchaseDocs.length} ${l3(language, 'commandes', 'POs', 'طلب شراء')}`,
+              items: purchaseRows,
+              targetScreen: 'trading_purchases',
+              emptyTitle: l3(language, 'Aucun bon d’achat.', 'No purchase orders yet.', 'لا توجد مشتريات.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouvel achat', 'New PO', 'طلب شراء') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'trd-directory',
-            tone: 'brown',
-            title: l3(language, 'Répertoire Clients & NIF', 'B2B Partners Directory', 'دليل الشركاء'),
-            icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: clients.length,
-            countLabel: `${clients.length} ${l3(language, 'comptes', 'partners', 'شريك')}`,
-            items: partnerRows,
-            targetScreen: 'trading_directory',
-            emptyTitle: l3(language, 'Aucun partenaire B2B.', 'No B2B partners yet.', 'لا يوجد شركاء.'),
-            emptyCtaLabel: l3(language, 'Ajouter partenaire', 'Open directory', 'فتح الدليل'),
-          }}
-        />
+        {canAccessDirectory && (
+          <HomePreviewCard
+            config={{
+              id: 'trd-directory',
+              tone: 'brown',
+              title: l3(language, 'Répertoire Clients & NIF', 'B2B Partners Directory', 'دليل الشركاء'),
+              icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: clients.length,
+              countLabel: `${clients.length} ${l3(language, 'comptes', 'partners', 'شريك')}`,
+              items: partnerRows,
+              targetScreen: 'trading_directory',
+              emptyTitle: l3(language, 'Aucun partenaire B2B.', 'No B2B partners yet.', 'لا يوجد شركاء.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ajouter partenaire', 'Open directory', 'فتح الدليل') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'trd-finance',
-            tone: 'lavender',
-            title: l3(language, 'Trésorerie & Échéances', 'Treasury & Catalog', 'الخزينة والكتالوج'),
-            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: formatMoney(receivablesTotal, currency),
-            countLabel: l3(language, 'À recouvrer', 'Outstanding', 'مستحق التحصيل'),
-            items: salesRows.slice(0, 3),
-            targetScreen: 'trading_finance',
-            emptyTitle: l3(language, 'Aucune écriture active.', 'No treasury entries.', 'لا توجد قيود.'),
-            emptyCtaLabel: l3(language, 'Ouvrir trésorerie', 'Open finance', 'فتح الخزينة'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'trd-finance',
+              tone: 'lavender',
+              title: l3(language, 'Trésorerie & Échéances', 'Treasury & Catalog', 'الخزينة والكتالوج'),
+              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: formatMoney(receivablesTotal, currency),
+              countLabel: l3(language, 'À recouvrer', 'Outstanding', 'مستحق التحصيل'),
+              items: salesRows.slice(0, 3),
+              targetScreen: 'trading_finance',
+              emptyTitle: l3(language, 'Aucune écriture active.', 'No treasury entries.', 'لا توجد قيود.'),
+              emptyCtaLabel: l3(language, 'Ouvrir trésorerie', 'Open finance', 'فتح الخزينة'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );

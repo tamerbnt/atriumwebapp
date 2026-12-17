@@ -124,7 +124,7 @@ export interface CategoryHomeViewProps extends HomeViewProps {
 
 export const CategoryHomeView: React.FC<CategoryHomeViewProps> = ({ onHomeReady, ...props }) => {
   const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
-  const category = currentBusiness?.category || 'membership_session';
+  const category = normalizeBusinessCategory(currentBusiness?.category || 'membership_session');
 
   const renderHomeForCategory = () => {
     switch (category) {

@@ -9,7 +9,8 @@ import {
   RadarBalanceChart,
   SquarifiedTreemap,
 } from '@/atrium';
-import { useDashboardShellState } from '../../../services/store';
+import { useDashboardShellState, useAtriumSelector, shallowEqualObjects, selectCurrentBusinessConfigFromState } from '../../../services/store';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useAgricultureData } from './agricultureData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -47,8 +48,20 @@ export const AgricultureDashboardView: React.FC = () => {
     retryCloudSync,
     lastSyncedAt,
   } = useDashboardShellState();
+  const { currentUser, currentBusinessConfig } = useAtriumSelector(
+    (s) => ({
+      currentUser: s.currentUser,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
+    shallowEqualObjects
+  );
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('agriculture_farming', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const showColdStorageCard = capabilities.isModuleEnabled('cold_storage');
 
   const {
     parcels,
@@ -198,7 +211,20 @@ export const AgricultureDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="agriculture-dashboard"
     >
-      <DashboardHeader />
+      <DashboardHeader
+        actions={
+          !isReadOnlyAuditor ? (
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setIsModalOpen(true)}
+            >
+              {localizeText(language, 'Nouvelle Parcelle', 'New Parcel', 'قطعة جديدة')}
+            </AtriumButton>
+          ) : undefined
+        }
+      />
 
       <DashboardPod title={getDashboardPodTitle('agriculture', 'kpis', language)}>
         <DashboardPodGrid layout="equal">
@@ -420,7 +446,7 @@ export const AgricultureDashboardView: React.FC = () => {
           'الربحية الصافية، المدخلات وسلسلة التبريد'
         )}
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 ${showColdStorageCard ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3`}>
           <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
             <div className="t-cap text-[var(--muted)]">
               {localizeText(language, 'Marge Nette Parcellaire (P&L)', 'Parcel Net Margin (P&L)', 'صافي هامش القطع الفلاحية')}
@@ -444,17 +470,19 @@ export const AgricultureDashboardView: React.FC = () => {
               </span>
             </div>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
-            <div className="t-cap text-[var(--muted)]">
-              {localizeText(language, 'Chambres Froides Stockage', 'Cold Storage Chambers', 'غرف التبريد والتخزين')}
+          {showColdStorageCard && (
+            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
+              <div className="t-cap text-[var(--muted)]">
+                {localizeText(language, 'Chambres Froides Stockage', 'Cold Storage Chambers', 'غرف التبريد والتخزين')}
+              </div>
+              <div className="t-pod font-semibold tabular-nums mt-1 text-[var(--ink)]">
+                {coldStorageChambers.length} {localizeText(language, 'actives', 'active', 'نشطة')}{' '}
+                <span className={coldDeviationCount > 0 ? 'text-red-600' : 'text-emerald-600'}>
+                  ({coldDeviationCount} {localizeText(language, 'dérive temp.', 'temp alert', 'تنبيه حرارة')})
+                </span>
+              </div>
             </div>
-            <div className="t-pod font-semibold tabular-nums mt-1 text-[var(--ink)]">
-              {coldStorageChambers.length} {localizeText(language, 'actives', 'active', 'نشطة')}{' '}
-              <span className={coldDeviationCount > 0 ? 'text-red-600' : 'text-emerald-600'}>
-                ({coldDeviationCount} {localizeText(language, 'dérive temp.', 'temp alert', 'تنبيه حرارة')})
-              </span>
-            </div>
-          </div>
+          )}
         </div>
       </DashboardPod>
 

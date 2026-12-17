@@ -9,6 +9,7 @@ import {
   selectCurrentBranchFromState,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AgriParcel, AgriTenureType, AgriIrrigationType, AgriParcelStatus } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -44,6 +45,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const waterQuotaPerHa = currentBusinessConfig.categorySettings?.waterQuotaM3PerHa ?? 4500;
 
   const [name, setName] = useState('');
@@ -107,6 +109,7 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const surfaceVal = parseFloat(surfaceHectares);
     if (!name.trim() || !currentCrop.trim() || isNaN(surfaceVal) || surfaceVal <= 0) {
       showToast(
@@ -433,11 +436,13 @@ export const AgricultureParcelModal: React.FC<AgricultureParcelModalProps> = ({
             <Button type="button" onClick={onClose} tone="soft" size={40}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button tone="accent" size={40} type="submit">
-              {initialData
-                ? (isAr ? 'حفظ التعديلات' : 'Enregistrer les Modifications')
-                : (isAr ? 'تأكيد وحفظ القطعة' : 'Créer le Passeport Parcelle')}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button tone="accent" size={40} type="submit">
+                {initialData
+                  ? (isAr ? 'حفظ التعديلات' : 'Enregistrer les Modifications')
+                  : (isAr ? 'تأكيد وحفظ القطعة' : 'Créer le Passeport Parcelle')}
+              </Button>
+            )}
           </div>
         </form>
       </div>

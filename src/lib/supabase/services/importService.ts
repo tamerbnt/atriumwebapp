@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   ImportColumnMapping,
   ImportDelimiter,
@@ -73,17 +73,32 @@ export const importService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('import_column_mappings')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('updated_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('import_column_mappings')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('updated_at', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map(mapImportMappingFromDb);
-    } catch {
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[importService] fetch import_column_mappings failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('import_column_mappings', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },
@@ -92,17 +107,32 @@ export const importService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('import_jobs')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('import_jobs')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map(mapImportJobFromDb);
-    } catch {
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[importService] fetch import_jobs failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('import_jobs', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },

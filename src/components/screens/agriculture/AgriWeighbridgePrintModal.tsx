@@ -8,6 +8,7 @@ import {
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { AgriWeighbridgeTicket } from '../../../types';
@@ -51,6 +52,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
     language as 'fr' | 'en' | 'ar'
   );
   const isAr = language === 'ar';
+  const businessCurrency = useBusinessCurrency();
   const ticket = useRetainedModalValue(isOpen ? rawTicket : null);
   const [signedToken, setSignedToken] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
@@ -96,7 +98,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
           `Produit: ${ticket.cropDesignation}`,
           `Acheteur: ${ticket.buyerName}`,
           `Véhicule: ${ticket.truckPlate} · ${ticket.date}`,
-          `Net à régler: ${formatMoney(ticket.totalAmountDzd)}`,
+          `Net à régler: ${formatMoney(ticket.totalAmountDzd, businessCurrency)}`,
         ]
       : [],
     qrValue: verifyUrl,
@@ -272,10 +274,10 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
           <div className="p-4 rounded-[var(--r-ctl,12px)] bg-neutral-50 border border-black/[0.09] space-y-2">
             <div className="flex justify-between items-center t-cap">
               <span className="text-black/75">
-                Prix Unitaire Convenu ({ticket.unitPriceDzdPerKg} DA/kg) :
+                Prix Unitaire Convenu ({ticket.unitPriceDzdPerKg} {businessCurrency}/kg) :
               </span>
               <span className="tabular-nums font-semibold text-black">
-                {formatMoney(ticket.subtotalProduceDzd)}
+                {formatMoney(ticket.subtotalProduceDzd, businessCurrency)}
               </span>
             </div>
 
@@ -284,7 +286,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
                 <span>Droit de Timbre Fiscal (Art. 317 Code du Timbre) :</span>
                 {isCash ? (
                   <span className="t-small px-2 py-1 rounded-full bg-neutral-200 text-black font-medium">
-                    Espèces (Plafond 2 500 DA)
+                    Espèces (Plafond {formatMoney(2500, businessCurrency)})
                   </span>
                 ) : (
                   <span className="t-small px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 font-medium">
@@ -293,7 +295,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
                 )}
               </span>
               <span className="tabular-nums font-semibold text-black">
-                {ticket.timbreFiscalDzd > 0 ? formatMoney(ticket.timbreFiscalDzd) : '0,00 DA'}
+                {ticket.timbreFiscalDzd > 0 ? formatMoney(ticket.timbreFiscalDzd, businessCurrency) : formatMoney(0, businessCurrency)}
               </span>
             </div>
 
@@ -302,7 +304,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
                 Total Net Reçu / À Régler :
               </span>
               <span className="tabular-nums font-semibold t-label text-[var(--brand-text)]">
-                {formatMoney(ticket.totalAmountDzd)}
+                {formatMoney(ticket.totalAmountDzd, businessCurrency)}
               </span>
             </div>
           </div>
@@ -350,7 +352,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
         language={language as 'fr' | 'en' | 'ar'}
         title={`Ticket Pesée ${ticket.ticketNumber}`}
         subtitle={`${ticket.cropDesignation} · ${ticket.netWeightKg.toLocaleString()} kg`}
-        shareText={`Ticket Pont-Bascule N° ${ticket.ticketNumber}\nProduit: ${ticket.cropDesignation}\nPoids Net: ${ticket.netWeightKg.toLocaleString()} kg\nAcheteur: ${ticket.buyerName}\nTotal: ${formatMoney(ticket.totalAmountDzd)}`}
+        shareText={`Ticket Pont-Bascule N° ${ticket.ticketNumber}\nProduit: ${ticket.cropDesignation}\nPoids Net: ${ticket.netWeightKg.toLocaleString()} kg\nAcheteur: ${ticket.buyerName}\nTotal: ${formatMoney(ticket.totalAmountDzd, businessCurrency)}`}
         verifyUrl={verifyUrl}
         qrValue={verifyUrl}
         pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}

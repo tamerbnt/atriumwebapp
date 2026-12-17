@@ -83,6 +83,7 @@ import {
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../../utils/staffRules';
 import { getRoleDefinition } from '../../../utils/roleCatalog';
 import type { RolePermissionState } from '../../../utils/routePermissions';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 
 const loadTaskSlideOverInspector = () => import('./TaskSlideOverInspector');
 const loadRoutineConfigModal = () => import('./RoutineConfigModal');
@@ -180,10 +181,16 @@ export const TasksWorkspace: React.FC = () => {
     [isAr, isFr]
   );
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const tasksAccessMode = useScreenAccessMode('tasks');
+  const isReadOnly = isReadOnlyAuditor || tasksAccessMode === 'view_only';
+
   const permState: RolePermissionState = useMemo(
     () => ({
       currentUser,
+      accountId: currentBusiness.accountId,
       businessId: currentBusiness.id,
+      branchId: currentBranchId,
       activePmRole,
       activeGarageRole,
       activeRealEstateRole,
@@ -204,7 +211,9 @@ export const TasksWorkspace: React.FC = () => {
     }),
     [
       currentUser,
+      currentBusiness.accountId,
       currentBusiness.id,
+      currentBranchId,
       activePmRole,
       activeGarageRole,
       activeRealEstateRole,
@@ -312,6 +321,15 @@ export const TasksWorkspace: React.FC = () => {
   useEffect(() => {
     reloadWorkspace();
   }, [reloadWorkspace]);
+
+  useEffect(() => {
+    if (!currentBusiness?.id) return;
+    void notificationsService.fetchPrefsForBusiness(
+      currentBusiness.id,
+      actorStaffId,
+      currentBusiness.accountId
+    );
+  }, [currentBusiness.id, currentBusiness.accountId, actorStaffId]);
 
   // Listen to global QuickTaskModal create/update events
   useEffect(() => {
@@ -679,6 +697,7 @@ export const TasksWorkspace: React.FC = () => {
   // Task CRUD Handlers
   const handleStatusTransition = useCallback(
     (task: AtriumTask, nextStatus: TaskStatus) => {
+      if (isReadOnly) return;
       extendActingStaffActivity();
       if (nextStatus === 'blocked') {
         setBlockTargetTaskId(task.id);
@@ -705,12 +724,12 @@ export const TasksWorkspace: React.FC = () => {
         });
       }
     },
-    [extendActingStaffActivity, actorStaffId, reloadWorkspace, L, statusLabel]
+    [isReadOnly, extendActingStaffActivity, actorStaffId, reloadWorkspace, L, statusLabel]
   );
 
   const handleConfirmBlockedReason = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!blockTargetTaskId || !blockReasonInput.trim()) return;
+    if (isReadOnly || !blockTargetTaskId || !blockReasonInput.trim()) return;
     const res = tasksService.updateTaskStatus({
       taskId: blockTargetTaskId,
       status: 'blocked',
@@ -731,6 +750,7 @@ export const TasksWorkspace: React.FC = () => {
 
   const handleDeleteTask = useCallback(
     (task: AtriumTask) => {
+      if (isReadOnly) return;
       const res = tasksService.deleteTask({ taskId: task.id, actorStaffId });
       if (res.ok) {
         setDetailTaskId((prev) => (prev === task.id ? null : prev));
@@ -753,20 +773,22 @@ export const TasksWorkspace: React.FC = () => {
         });
       }
     },
-    [actorStaffId, reloadWorkspace, L]
+    [isReadOnly, actorStaffId, reloadWorkspace, L]
   );
 
   const handleToggleChecklist = useCallback(
     (task: AtriumTask, itemId: string) => {
+      if (isReadOnly) return;
       extendActingStaffActivity();
       tasksService.toggleChecklistItem({ taskId: task.id, itemId, actorStaffId });
       reloadWorkspace();
     },
-    [extendActingStaffActivity, actorStaffId, reloadWorkspace]
+    [isReadOnly, extendActingStaffActivity, actorStaffId, reloadWorkspace]
   );
 
   const handleClaimTask = useCallback(
     (task: AtriumTask) => {
+      if (isReadOnly) return;
       extendActingStaffActivity();
       const res = tasksService.claimTeamTask({ taskId: task.id, staffId: actorStaffId });
       if (res.ok) {
@@ -784,11 +806,12 @@ export const TasksWorkspace: React.FC = () => {
         });
       }
     },
-    [extendActingStaffActivity, actorStaffId, reloadWorkspace, L]
+    [isReadOnly, extendActingStaffActivity, actorStaffId, reloadWorkspace, L]
   );
 
   const handleToggleAssignee = useCallback(
     (task: AtriumTask, staffId: string) => {
+      if (isReadOnly) return;
       const currentIds = task.assignees.map((a) => a.staffId);
       const nextIds = currentIds.includes(staffId)
         ? currentIds.filter((id) => id !== staffId)
@@ -801,11 +824,12 @@ export const TasksWorkspace: React.FC = () => {
       });
       reloadWorkspace();
     },
-    [actorStaffId, reloadWorkspace]
+    [isReadOnly, actorStaffId, reloadWorkspace]
   );
 
   const handleAddComment = useCallback(
     async (task: AtriumTask, body: string, mentionStaffId?: string) => {
+      if (isReadOnly) return;
       extendActingStaffActivity();
       const mentions = mentionStaffId ? [mentionStaffId] : [];
       const { comment } = tasksService.addComment({
@@ -842,6 +866,7 @@ export const TasksWorkspace: React.FC = () => {
       reloadWorkspace();
     },
     [
+      isReadOnly,
       extendActingStaffActivity,
       actorStaffId,
       staffList,
@@ -857,6 +882,7 @@ export const TasksWorkspace: React.FC = () => {
   // Bulk Actions
   const handleBulkAction = useCallback(
     (action: 'mark_done' | 'set_high_priority' | 'cancel' | 'delete') => {
+      if (isReadOnly) return;
       const ids = Array.from(selectedTaskIds);
       if (ids.length === 0) return;
       const count = tasksService.bulkUpdateTasks({
@@ -872,11 +898,12 @@ export const TasksWorkspace: React.FC = () => {
         message: `${count} ${L('tasks updated', 'tâches traitées', 'مهام')}`,
       });
     },
-    [selectedTaskIds, actorStaffId, reloadWorkspace, L]
+    [isReadOnly, selectedTaskIds, actorStaffId, reloadWorkspace, L]
   );
 
   const handleConfirmBulkReassign = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) return;
     const ids = Array.from(selectedTaskIds);
     if (ids.length === 0 || bulkReassignStaffIds.length === 0) return;
     const count = tasksService.bulkUpdateTasks({
@@ -919,6 +946,7 @@ export const TasksWorkspace: React.FC = () => {
   }, [filteredTasks, staffList, activeTab, L]);
 
   const handleArchiveOld = () => {
+    if (isReadOnly) return;
     const count = tasksService.archiveOldCompletedTasks(currentBusiness.id);
     reloadWorkspace();
     showToast({
@@ -937,7 +965,7 @@ export const TasksWorkspace: React.FC = () => {
 
   const handleSaveCurrentFilter = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newFilterName.trim()) return;
+    if (isReadOnly || !newFilterName.trim()) return;
     const created = tasksService.saveFilter({
       businessId: currentBusiness.id,
       staffId: actorStaffId,
@@ -966,6 +994,7 @@ export const TasksWorkspace: React.FC = () => {
 
   const handleExecuteAutomation = useCallback(
     (rule: AutomationRule) => {
+      if (isReadOnly) return;
       const presets = getTaskPresetsForCategory(category);
       const sampleCandidates = [
         {
@@ -1006,7 +1035,7 @@ export const TasksWorkspace: React.FC = () => {
         message: `${res.log.previewItems.length} ${L('matched', 'correspondances', 'مطابقات')} · ${res.createdTasks.length} ${L('created', 'créées', 'منشأة')}`,
       });
     },
-    [category, currentBusiness.accountId, currentBusiness.id, currentBranchId, actorStaffId, reloadWorkspace, L]
+    [isReadOnly, category, currentBusiness.accountId, currentBusiness.id, currentBranchId, actorStaffId, reloadWorkspace, L]
   );
 
   // Kinetic Collection Stage Configuration for Tasks
@@ -1098,34 +1127,37 @@ export const TasksWorkspace: React.FC = () => {
   );
 
   const getTaskFanActions = useCallback(
-    (task: AtriumTask): KineticRowFanAction[] => [
-      {
-        id: 'edit',
-        label: L('Edit', 'Modifier', 'تعديل'),
-        icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: (e) => {
-          panelOpenerRef.current = e.currentTarget;
-          openQuickTaskModal({ editTaskId: task.id });
-        },
-      },
-      {
-        id: 'done',
-        label:
-          task.status === 'done'
-            ? L('Reopen', 'Réouvrir', 'إعادة فتح')
-            : L('Complete', 'Terminer', 'إنجاز'),
-        icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
-        onClick: () => handleStatusTransition(task, task.status === 'done' ? 'todo' : 'done'),
-      },
-      {
-        id: 'delete',
-        label: L('Delete', 'Supprimer', 'حذف'),
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => handleDeleteTask(task),
-      },
-    ],
-    [L, openQuickTaskModal, handleStatusTransition, handleDeleteTask]
+    (task: AtriumTask): KineticRowFanAction[] =>
+      isReadOnly
+        ? []
+        : [
+            {
+              id: 'edit',
+              label: L('Edit', 'Modifier', 'تعديل'),
+              icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: (e) => {
+                panelOpenerRef.current = e.currentTarget;
+                openQuickTaskModal({ editTaskId: task.id });
+              },
+            },
+            {
+              id: 'done',
+              label:
+                task.status === 'done'
+                  ? L('Reopen', 'Réouvrir', 'إعادة فتح')
+                  : L('Complete', 'Terminer', 'إنجاز'),
+              icon: <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />,
+              onClick: () => handleStatusTransition(task, task.status === 'done' ? 'todo' : 'done'),
+            },
+            {
+              id: 'delete',
+              label: L('Delete', 'Supprimer', 'حذف'),
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => handleDeleteTask(task),
+            },
+          ],
+    [isReadOnly, L, openQuickTaskModal, handleStatusTransition, handleDeleteTask]
   );
 
   const getTaskDetailActions = useCallback(
@@ -1136,28 +1168,30 @@ export const TasksWorkspace: React.FC = () => {
           label: L('Open Inspector', 'Ouvrir tiroir', 'فتح التفاصيل'),
           onClick: () => setDetailTaskId(task.id),
         },
-        {
+      ];
+      if (!isReadOnly) {
+        actions.push({
           id: 'edit',
           label: L('Edit Task', 'Modifier', 'تعديل'),
           onClick: () => openQuickTaskModal({ editTaskId: task.id }),
-        },
-      ];
-      if (task.assignees.length === 0) {
-        actions.push({
-          id: 'claim',
-          label: L('Claim', 'Prendre', 'استلام'),
-          onClick: () => handleClaimTask(task),
         });
-      } else if (task.status !== 'blocked') {
-        actions.push({
-          id: 'block',
-          label: L('Block', 'Bloquer', 'تعليق'),
-          onClick: () => handleStatusTransition(task, 'blocked'),
-        });
+        if (task.assignees.length === 0) {
+          actions.push({
+            id: 'claim',
+            label: L('Claim', 'Prendre', 'استلام'),
+            onClick: () => handleClaimTask(task),
+          });
+        } else if (task.status !== 'blocked') {
+          actions.push({
+            id: 'block',
+            label: L('Block', 'Bloquer', 'تعليق'),
+            onClick: () => handleStatusTransition(task, 'blocked'),
+          });
+        }
       }
       return actions;
     },
-    [L, openQuickTaskModal, handleClaimTask, handleStatusTransition]
+    [isReadOnly, L, openQuickTaskModal, handleClaimTask, handleStatusTransition]
   );
 
   const renderTaskCustomDetail = useCallback(
@@ -1183,8 +1217,9 @@ export const TasksWorkspace: React.FC = () => {
               <button
                 key={step.id}
                 type="button"
+                disabled={isReadOnly}
                 onClick={() => handleToggleChecklist(task, step.id)}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--card)] flex items-center gap-2 text-left rtl:text-right cursor-pointer hover:opacity-90"
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--card)] flex items-center gap-2 text-left rtl:text-right cursor-pointer hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <span
                   className={`w-4 h-4 rounded grid place-items-center shrink-0 border ${
@@ -1208,7 +1243,7 @@ export const TasksWorkspace: React.FC = () => {
         </div>
       );
     },
-    [L, handleToggleChecklist]
+    [isReadOnly, L, handleToggleChecklist]
   );
 
   // Automation stage row mapper
@@ -1617,9 +1652,12 @@ export const TasksWorkspace: React.FC = () => {
               type="button"
               tone="soft"
               size="md"
+              disabled={isReadOnly}
               leading={<Settings2 size={16} strokeWidth={2} aria-hidden="true" />}
               onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
-              onClick={() => setIsRoutineConfigOpen(true)}
+              onClick={() => {
+                if (!isReadOnly) setIsRoutineConfigOpen(true);
+              }}
               data-testid="tasks-configure-routines-btn"
             >
               {L('Configure Routines', 'Configurer les routines', 'إعداد الروتين')}
@@ -1628,6 +1666,7 @@ export const TasksWorkspace: React.FC = () => {
               type="button"
               tone="soft"
               size="md"
+              disabled={isReadOnly}
               leading={<Archive size={16} strokeWidth={2} aria-hidden="true" />}
               onClick={handleArchiveOld}
             >
@@ -1638,7 +1677,10 @@ export const TasksWorkspace: React.FC = () => {
         primaryAction={{
           label: L('New Task', 'Nouvelle tâche', 'مهمة جديدة'),
           icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => openQuickTaskModal(),
+          onClick: () => {
+            if (!isReadOnly) openQuickTaskModal();
+          },
+          disabled: isReadOnly,
           dataAction: 'add-task',
         }}
       />
@@ -1735,9 +1777,12 @@ export const TasksWorkspace: React.FC = () => {
                   data-sq="ctl"
                   data-sq-border="none"
                   data-testid="routines-config-toolbar-btn"
+                  disabled={isReadOnly}
                   onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
-                  onClick={() => setIsRoutineConfigOpen(true)}
-                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                  onClick={() => {
+                    if (!isReadOnly) setIsRoutineConfigOpen(true);
+                  }}
+                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Settings2 size={16} strokeWidth={2} aria-hidden="true" /></span>
                   <span>{L('Configure Routines', 'Configurer routines', 'إعداد الروتين')}</span>
@@ -1748,8 +1793,11 @@ export const TasksWorkspace: React.FC = () => {
                   data-no-liquid="true"
                   data-sq="ctl"
                   data-sq-border="none"
-                  onClick={() => setIsSaveFilterOpen(true)}
-                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                  disabled={isReadOnly}
+                  onClick={() => {
+                    if (!isReadOnly) setIsSaveFilterOpen(true);
+                  }}
+                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   title={L('Save current filter view', 'Enregistrer la vue actuelle', 'حفظ الفلتر الحالي')}
                 >
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Bookmark size={16} strokeWidth={2} aria-hidden="true" /></span>
@@ -1778,9 +1826,9 @@ export const TasksWorkspace: React.FC = () => {
                 searchQuery.trim() || statusFilter !== 'All' || hasActiveAdvancedFilters
               )}
               onOpenTask={(task, openerEl) => handleOpenTaskDetails(task.id, openerEl)}
-              onCreateForDate={(dateStr) =>
-                openQuickTaskModal({ dueAt: `${dateStr}T17:00:00` })
-              }
+              onCreateForDate={(dateStr) => {
+                if (!isReadOnly) openQuickTaskModal({ dueAt: `${dateStr}T17:00:00` });
+              }}
               onResetFilters={handleResetFilters}
             />
           ) : mountStage ? (
@@ -1806,21 +1854,33 @@ export const TasksWorkspace: React.FC = () => {
               onSelectRow={handleSelectTaskRow}
               onToggleExpand={handleToggleExpandTask}
               onOpenDetails={handleOpenTaskDetails}
-              onEdit={(id, originEl) => {
-                if (originEl) panelOpenerRef.current = originEl;
-                openQuickTaskModal({ editTaskId: id });
-              }}
-              onSecondaryAction={(id) => {
-                const target = filteredTasks.find((t) => t.id === id);
-                if (target) handleStatusTransition(target, target.status === 'done' ? 'todo' : 'done');
-              }}
+              onEdit={
+                isReadOnly
+                  ? undefined
+                  : (id, originEl) => {
+                      if (originEl) panelOpenerRef.current = originEl;
+                      openQuickTaskModal({ editTaskId: id });
+                    }
+              }
+              onSecondaryAction={
+                isReadOnly
+                  ? undefined
+                  : (id) => {
+                      const target = filteredTasks.find((t) => t.id === id);
+                      if (target) handleStatusTransition(target, target.status === 'done' ? 'todo' : 'done');
+                    }
+              }
               secondaryIcon={<CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" />}
               secondaryLabel={L('Toggle Done', 'Terminer / Réouvrir', 'إنجاز / فتح')}
-              onDelete={(id) => {
-                const target = filteredTasks.find((t) => t.id === id);
-                if (target) handleDeleteTask(target);
-              }}
-              getFanActions={getTaskFanActions}
+              onDelete={
+                isReadOnly
+                  ? undefined
+                  : (id) => {
+                      const target = filteredTasks.find((t) => t.id === id);
+                      if (target) handleDeleteTask(target);
+                    }
+              }
+              getFanActions={isReadOnly ? undefined : getTaskFanActions}
               getDetailActions={getTaskDetailActions}
               renderCustomRowDetail={renderTaskCustomDetail}
             />
@@ -1955,26 +2015,31 @@ export const TasksWorkspace: React.FC = () => {
                 if (openerEl) panelOpenerRef.current = openerEl;
                 setDetailRuleId(id);
               }}
-              getFanActions={(rule) => [
-                {
-                  id: 'run',
-                  label: rule.dryRun
-                    ? L('Simulate', 'Simuler', 'معاينة')
-                    : L('Run', 'Exécuter', 'تشغيل'),
-                  icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                  tone: 'accent',
-                  onClick: () => handleExecuteAutomation(rule),
-                },
-                {
-                  id: 'toggle',
-                  label: rule.isEnabled ? L('Pause', 'Pause', 'إيقاف') : L('Enable', 'Activer', 'تفعيل'),
-                  icon: <ShieldOff size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => {
-                    tasksService.updateAutomationRule(rule.id, { isEnabled: !rule.isEnabled });
-                    reloadWorkspace();
-                  },
-                },
-              ]}
+              getFanActions={(rule) =>
+                isReadOnly
+                  ? []
+                  : [
+                      {
+                        id: 'run',
+                        label: rule.dryRun
+                          ? L('Simulate', 'Simuler', 'معاينة')
+                          : L('Run', 'Exécuter', 'تشغيل'),
+                        icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                        tone: 'accent',
+                        onClick: () => handleExecuteAutomation(rule),
+                      },
+                      {
+                        id: 'toggle',
+                        label: rule.isEnabled ? L('Pause', 'Pause', 'إيقاف') : L('Enable', 'Activer', 'تفعيل'),
+                        icon: <ShieldOff size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => {
+                          if (isReadOnly) return;
+                          tasksService.updateAutomationRule(rule.id, { isEnabled: !rule.isEnabled });
+                          reloadWorkspace();
+                        },
+                      },
+                    ]
+              }
               getDetailActions={(rule) => [
                 {
                   id: 'inspect',
@@ -1982,13 +2047,17 @@ export const TasksWorkspace: React.FC = () => {
                   primary: true,
                   onClick: () => setDetailRuleId(rule.id),
                 },
-                {
-                  id: 'run',
-                  label: rule.dryRun
-                    ? L('Preview Run', 'Simuler', 'معاينة')
-                    : L('Run Now', 'Exécuter', 'تشغيل'),
-                  onClick: () => handleExecuteAutomation(rule),
-                },
+                ...(!isReadOnly
+                  ? [
+                      {
+                        id: 'run',
+                        label: rule.dryRun
+                          ? L('Preview Run', 'Simuler', 'معاينة')
+                          : L('Run Now', 'Exécuter', 'تشغيل'),
+                        onClick: () => handleExecuteAutomation(rule),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ) : (
@@ -2022,12 +2091,16 @@ export const TasksWorkspace: React.FC = () => {
             staffList={staffList}
             openerElement={panelOpenerRef.current}
             language={language}
+            isReadOnly={isReadOnly}
             canJumpToLink={(task) => canJumpToTaskLink(category, permState, task.linkType).allowed}
             onClose={() => setDetailTaskId(null)}
             onSelectTask={(t) => setDetailTaskId(t.id)}
-            onEditModal={(t) => openQuickTaskModal({ editTaskId: t.id })}
+            onEditModal={(t) => {
+              if (!isReadOnly) openQuickTaskModal({ editTaskId: t.id });
+            }}
             onStatusChange={handleStatusTransition}
             onPriorityChange={(t, nextPriority) => {
+              if (isReadOnly) return;
               tasksService.updateTask({
                 taskId: t.id,
                 priority: nextPriority,
@@ -2038,6 +2111,7 @@ export const TasksWorkspace: React.FC = () => {
             onToggleAssignee={handleToggleAssignee}
             onClaimTask={handleClaimTask}
             onUpdateNotes={(t, notes) => {
+              if (isReadOnly) return;
               tasksService.updateTask({
                 taskId: t.id,
                 description: notes,
@@ -2047,10 +2121,12 @@ export const TasksWorkspace: React.FC = () => {
             }}
             onToggleChecklist={handleToggleChecklist}
             onAddChecklistItem={(t, label) => {
+              if (isReadOnly) return;
               tasksService.addChecklistItem({ taskId: t.id, label, actorStaffId });
               reloadWorkspace();
             }}
             onRemoveChecklistItem={(t, itemId) => {
+              if (isReadOnly) return;
               tasksService.removeChecklistItem({ taskId: t.id, itemId, actorStaffId });
               reloadWorkspace();
             }}
@@ -2099,32 +2175,35 @@ export const TasksWorkspace: React.FC = () => {
           const logs = runLogs.filter((l) => l.ruleId === rule.id);
           return (
             <div className="flex flex-col gap-[var(--s4,16px)]">
-              <InspectorQuickActions
-                actions={[
-                  {
-                    id: 'run',
-                    label: rule.dryRun
-                      ? L('Preview Run', 'Simuler', 'معاينة التشغيل')
-                      : L('Run Live', 'Exécuter', 'تشغيل الآن'),
-                    icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
-                    primary: true,
-                    onClick: () => handleExecuteAutomation(rule),
-                  },
-                  {
-                    id: 'killswitch',
-                    label: rule.killSwitched
-                      ? L('Reset Kill Switch', 'Réarmer', 'إعادة التفعيل')
-                      : L('Kill Switch', 'Coupe-circuit', 'إيقاف طارئ'),
-                    icon: <ShieldOff size={16} strokeWidth={2} aria-hidden="true" />,
-                    onClick: () => {
-                      tasksService.updateAutomationRule(rule.id, {
-                        killSwitched: !rule.killSwitched,
-                      });
-                      reloadWorkspace();
+              {!isReadOnly && (
+                <InspectorQuickActions
+                  actions={[
+                    {
+                      id: 'run',
+                      label: rule.dryRun
+                        ? L('Preview Run', 'Simuler', 'معاينة التشغيل')
+                        : L('Run Live', 'Exécuter', 'تشغيل الآن'),
+                      icon: <Play size={16} strokeWidth={2} aria-hidden="true" />,
+                      primary: true,
+                      onClick: () => handleExecuteAutomation(rule),
                     },
-                  },
-                ]}
-              />
+                    {
+                      id: 'killswitch',
+                      label: rule.killSwitched
+                        ? L('Reset Kill Switch', 'Réarmer', 'إعادة التفعيل')
+                        : L('Kill Switch', 'Coupe-circuit', 'إيقاف طارئ'),
+                      icon: <ShieldOff size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => {
+                        if (isReadOnly) return;
+                        tasksService.updateAutomationRule(rule.id, {
+                          killSwitched: !rule.killSwitched,
+                        });
+                        reloadWorkspace();
+                      },
+                    },
+                  ]}
+                />
+              )}
 
               <InspectorSection
                 index={1}
@@ -2137,7 +2216,9 @@ export const TasksWorkspace: React.FC = () => {
                     </span>
                     <Toggle
                       checked={rule.isEnabled}
+                      disabled={isReadOnly}
                       onCheckedChange={(v) => {
+                        if (isReadOnly) return;
                         tasksService.updateAutomationRule(rule.id, { isEnabled: v });
                         reloadWorkspace();
                       }}
@@ -2149,7 +2230,9 @@ export const TasksWorkspace: React.FC = () => {
                     </span>
                     <Toggle
                       checked={rule.dryRun}
+                      disabled={isReadOnly}
                       onCheckedChange={(v) => {
+                        if (isReadOnly) return;
                         tasksService.updateAutomationRule(rule.id, { dryRun: v });
                         reloadWorkspace();
                       }}
@@ -2158,9 +2241,11 @@ export const TasksWorkspace: React.FC = () => {
                   <div className="pt-2 border-t border-[var(--atr-divider)]">
                     <LabelInput
                       type="number"
+                      disabled={isReadOnly}
                       label={L('Daily Task Cap', 'Plafond journalier max', 'الحد اليومي للمهام')}
                       value={String(rule.dailyCap)}
                       onChange={(val) => {
+                        if (isReadOnly) return;
                         tasksService.updateAutomationRule(rule.id, {
                           dailyCap: Number(val || 10),
                         });
@@ -2223,9 +2308,9 @@ export const TasksWorkspace: React.FC = () => {
       <KineticFloatingBulkBar
         selectedCount={selectedTaskIds.size}
         language={language}
-        actions={bulkActions}
+        actions={isReadOnly ? [] : bulkActions}
         onExport={handleExportTasksCsv}
-        onDelete={() => handleBulkAction('delete')}
+        onDelete={isReadOnly ? undefined : () => handleBulkAction('delete')}
         onClear={() => setSelectedTaskIds(new Set())}
       />
 
@@ -2241,6 +2326,7 @@ export const TasksWorkspace: React.FC = () => {
             category={category}
             defaultWorkweekMode={getDefaultWorkweekMode(category)}
             language={language}
+            isReadOnly={isReadOnly}
             onSaveTemplate={(payload) => {
               const { template, syncedTask } = tasksService.upsertRoutineTemplate({
                 ...payload,

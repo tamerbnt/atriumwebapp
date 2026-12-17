@@ -55,7 +55,23 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	const onilSubsidyRate = currentBusinessConfig?.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
 	const onilMilkPrice = currentBusinessConfig?.categorySettings?.onilMilkPricePerLiterDzd ?? 48;
 	const businessCurrency = currentBusinessConfig?.currency || "DZD";
-	const primaryDairyName = milkingRecords[0]?.destinationDairy || "Laiterie Publique Giplait Draa Ben Khedda";
+	const primaryDairyName = milkingRecords[0]?.destinationDairy || currentBusinessConfig?.name || "Laiterie Agréée";
+	const dsvAgrementNo =
+		currentBusinessConfig?.fiscalProfile?.agrement ||
+		currentBusinessConfig?.fiscalProfile?.nis ||
+		currentBranch?.code ||
+		"—";
+	const deliveryPeriodLabel = (() => {
+		const rawDate = milkingRecords[0]?.sessionDate || new Date().toISOString().slice(0, 10);
+		const parsed = new Date(`${rawDate.slice(0, 7)}-01T00:00:00Z`);
+		return Number.isNaN(parsed.getTime())
+			? rawDate.slice(0, 7)
+			: parsed.toLocaleDateString(language === "ar" ? "ar-DZ" : language === "en" ? "en-US" : "fr-FR", { month: "long", year: "numeric" });
+	})();
+	const mgSamples = milkingRecords.map((m) => m.fatContentMg).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+	const densitySamples = milkingRecords.map((m) => m.density).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+	const avgMgLabel = mgSamples.length > 0 ? `${(mgSamples.reduce((a, b) => a + b, 0) / mgSamples.length).toFixed(1)} g/L` : "—";
+	const avgDensityLabel = densitySamples.length > 0 ? (densitySamples.reduce((a, b) => a + b, 0) / densitySamples.length).toFixed(3) : "—";
 	const totalGrossLiters = milkingRecords.reduce((acc, m) => acc + m.totalTankLiters, 0);
 	const totalRejectedLiters = milkingRecords.reduce((acc, m) => acc + m.rejectedWithholdingLiters, 0);
 	const totalConformingLiters = milkingRecords.reduce((acc, m) => acc + m.conformingLiters, 0);
@@ -94,11 +110,11 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	const buildCardParams = () => ({
 		title: `Bordereau ONIL ${bordereauRef}`,
 		subtitle: currentBusiness?.name || "ÉLEVAGE LAITIER · ONIL",
-		badgeText: formatMoney(totalSubsidyDzd),
+		badgeText: formatMoney(totalSubsidyDzd, businessCurrency),
 		metaLines: [
 			`Sessions: ${milkingRecords.length} · Vaches: ${dairyCows.length}`,
 			`Volume conforme: ${totalConformingLiters} L`,
-			`Subvention ONIL: ${formatMoney(totalSubsidyDzd)}`,
+			`Subvention ONIL: ${formatMoney(totalSubsidyDzd, businessCurrency)}`,
 		],
 		qrValue: verifyUrl,
 		barcodeValue: bordereauRef,
@@ -173,7 +189,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 <p className="font-semibold text-black t-label">{primaryDairyName}</p>
 <p className="text-black/75">
 {"Agrément Sanitaire N°: "}
-<span className="tabular-nums font-semibold">DSV-15-LAIT-084</span>
+<span className="tabular-nums font-semibold">{dsvAgrementNo}</span>
 </p>
 <p className="text-black/75">
 {"Taux de Subvention État: "}
@@ -181,7 +197,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 </p>
 <p className="text-black/75">
 {"Période de Livraison: "}
-<span className="font-medium">Mois de Mai 2026</span>
+<span className="font-medium capitalize">{deliveryPeriodLabel}</span>
 </p>
 </div>
 </div>
@@ -213,7 +229,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 {m.conformingLiters}
 {" L"}
 </td>
-<td className="border border-black/[0.14] p-2 text-right tabular-nums font-semibold text-emerald-700">{formatMoney(m.onilTotalSubsidyDzd)}</td>
+<td className="border border-black/[0.14] p-2 text-right tabular-nums font-semibold text-emerald-700">{formatMoney(m.onilTotalSubsidyDzd, businessCurrency)}</td>
 </tr>)}
 </tbody>
 <tfoot>
@@ -250,7 +266,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 {" vaches identifiées par boucles DZ). Zéro résidu d'antibiotique dans les volumes conformes certifiés."}
 </span>
 </div>
-<span className="tabular-nums font-semibold text-emerald-800">MG Moyenne : 35.8 g/L · Densité : 1.029</span>
+<span className="tabular-nums font-semibold text-emerald-800">MG Moyenne : {avgMgLabel} · Densité : {avgDensityLabel}</span>
 </div>
 <div className="grid grid-cols-3 gap-4 pt-4 border-t border-black/[0.14] text-center">
 <div className="space-y-12">

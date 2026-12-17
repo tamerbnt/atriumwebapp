@@ -20,6 +20,7 @@ import { evaluateMilkingBatchCompliance } from '../../../utils/agricultureDepth'
 import { formatMoney } from '../../../utils/rules';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 interface AgriMilkingModalProps {
   isOpen: boolean;
@@ -45,6 +46,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const onilSubsidyRate = currentBusinessConfig.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
@@ -94,6 +96,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     if (total <= 0) {
       showToast({
         type: 'error',
@@ -103,6 +106,18 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
           : isEn
           ? 'Please enter total milking volume'
           : 'Veuillez saisir le volume total trait',
+      });
+      return;
+    }
+    if (!isTempEntered) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'درجة الحرارة مطلوبة' : isEn ? 'Temperature Required' : 'Température requise',
+        message: isAr
+          ? 'يرجى إدخال درجة حرارة الخزان المقاسة [2.0°C – 6.0°C]'
+          : isEn
+          ? 'Please enter the measured refrigerated tank temperature (°C)'
+          : 'Veuillez saisir la température mesurée du tank réfrigéré (°C)',
       });
       return;
     }
@@ -155,7 +170,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       totalTankLiters: total,
       rejectedWithholdingLiters: rejected,
       conformingLiters: subsidy.conformingLiters,
-      tankTemperatureCelsius: isTempEntered ? parsedTemp : 4.0,
+      tankTemperatureCelsius: parsedTemp,
       destinationDairy: resolvedDairyName,
       dairyDeliverySlipNo: dairyDeliverySlipNo.trim() || undefined,
       fatContentMg: parseFloat(fatContentMg) || undefined,
@@ -282,7 +297,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                 />
                 <LabelInput
                   field="TankTemperature"
-                  label={isAr ? 'حرارة الخزان (°C)' : 'Température Tank Réfrigéré (°C)'}
+                  label={isAr ? 'حرارة الخزان (°C) *' : 'Température Tank Réfrigéré (°C) *'}
                   type="number"
                   step="0.1"
                   placeholder="3.8"
@@ -291,6 +306,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                   width="100%"
                   height={40}
                   corner={12}
+                  required
                 />
               </div>
 
@@ -484,11 +500,13 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
 
           <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)]">
             <Button tone="soft" size={40} onClick={onClose} type="button">
-              {isAr ? 'إلغاء' : 'Annuler'}
+              {isAr ? 'إغلاق' : 'Fermer'}
             </Button>
-            <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
-              {isAr ? 'تأكيد وقيد جلسة الحلب' : 'Valider la Session de Traite'}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+                {isAr ? 'تأكيد وقيد جلسة الحلب' : 'Valider la Session de Traite'}
+              </Button>
+            )}
           </div>
         </form>
       </div>

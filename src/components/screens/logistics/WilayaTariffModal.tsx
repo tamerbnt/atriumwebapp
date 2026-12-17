@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, X, Save, RotateCcw } from 'lucide-react';
 import { showToast, useAtriumSelector, selectCurrentBusinessConfigFromState } from '../../../services/store';
 import { DEFAULT_TARIFF_RULES, TariffRule, WilayaZone } from '../../../utils/logisticsRules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { isSupabaseConfigured, logisticsService, referenceDataService, syncCoordinator } from '../../../lib/supabase';
@@ -37,6 +37,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
   const currentAccountId = useAtriumSelector((s) => s.account?.id || '');
   const currentStaffId = useAtriumSelector((s) => s.currentUser?.id || '');
   const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const baseWeightThresholdKg = businessConfig?.categorySettings?.baseWeightThresholdKg ?? 5;
   const activeBranchId = currentBranchId || '';
@@ -104,6 +105,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
   };
 
   const handleSave = () => {
+    if (isReadOnlyAuditor) return;
     if (!upsertCtx.accountId || !upsertCtx.businessId || !upsertCtx.branchId) {
       showToast({
         type: 'error',
@@ -151,6 +153,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
   };
 
   const handleReset = () => {
+    if (isReadOnlyAuditor) return;
     if (!upsertCtx.accountId || !upsertCtx.businessId || !upsertCtx.branchId) {
       showToast({
         type: 'error',
@@ -346,17 +349,23 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
 
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0">
-          <AtriumButton variant="ghost" size="sm" onClick={handleReset} icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}>
-            {isAr ? 'إعادة ضبط افتراضي' : 'Réinitialiser'}
-          </AtriumButton>
+          {!isReadOnlyAuditor ? (
+            <AtriumButton variant="ghost" size="sm" onClick={handleReset} icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}>
+              {isAr ? 'إعادة ضبط افتراضي' : 'Réinitialiser'}
+            </AtriumButton>
+          ) : (
+            <div />
+          )}
 
           <div className="flex items-center gap-2">
             <AtriumButton variant="outline" size="sm" onClick={onClose}>
               {isAr ? 'إلغاء' : 'Fermer'}
             </AtriumButton>
-            <AtriumButton variant="primary" size="sm" onClick={handleSave} icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
-              {isAr ? 'حفظ التسعيرات' : 'Enregistrer la Grille'}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton variant="primary" size="sm" onClick={handleSave} icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}>
+                {isAr ? 'حفظ التسعيرات' : 'Enregistrer la Grille'}
+              </AtriumButton>
+            )}
           </div>
         </div>
       </div>

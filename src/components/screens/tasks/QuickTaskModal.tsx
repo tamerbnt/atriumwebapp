@@ -27,6 +27,7 @@ import {
   toAlgiersDateString,
 } from '../../../utils/categoryContextRegistry';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import type {
   BusinessCategory,
   ShiftAssignmentMode,
@@ -62,6 +63,9 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
     shallowEqualObjects
   );
   const { closeQuickTaskModal } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const tasksAccessMode = useScreenAccessMode('tasks');
+  const isReadOnly = isReadOnlyAuditor || tasksAccessMode === 'view_only';
 
   const category = normalizeBusinessCategory(currentBusiness?.category) as BusinessCategory;
   const presets = useMemo(() => getTaskPresetsForCategory(category), [category]);
@@ -218,6 +222,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!title.trim()) {
       notifyModalValidationError();
       showToast({
@@ -299,38 +304,42 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
       const recipients =
         effectiveStaffIds.length > 0
           ? effectiveStaffIds
-          : [currentUser?.id || 'staff_owner'];
+          : currentUser?.id
+          ? [currentUser.id]
+          : [];
 
-      await Promise.all(
-        recipients.map((sid) => {
-          const targetStaff = staffList.find((s) => s.id === sid);
-          return notificationsService.dispatchUnifiedNotification({
-            notificationId: `notif_task_${created.task.id}_${sid}`,
-            accountId: currentBusiness.accountId,
-            businessId: currentBusiness.id,
-            category,
-            staffId: sid,
-            kind: 'task_assigned',
-            title: L('New task assigned', 'Nouvelle tâche assignée', 'تم إسناد مهمة جديدة'),
-            body: created.task.title,
-            recipientEmail: targetStaff?.email,
-            language,
-            linkUrl: '/tasks',
-            emitInApp:
-              sid === recipients[0]
-                ? (msg) => {
-                    addNotification({
-                      title: msg.title,
-                      message: msg.body,
-                      type: 'info',
-                      category: 'activity',
-                      targetScreen: 'tasks',
-                    });
-                  }
-                : undefined,
-          });
-        })
-      );
+      if (recipients.length > 0) {
+        await Promise.all(
+          recipients.map((sid) => {
+            const targetStaff = staffList.find((s) => s.id === sid);
+            return notificationsService.dispatchUnifiedNotification({
+              notificationId: `notif_task_${created.task.id}_${sid}`,
+              accountId: currentBusiness.accountId,
+              businessId: currentBusiness.id,
+              category,
+              staffId: sid,
+              kind: 'task_assigned',
+              title: L('New task assigned', 'Nouvelle tâche assignée', 'تم إسناد مهمة جديدة'),
+              body: created.task.title,
+              recipientEmail: targetStaff?.email,
+              language,
+              linkUrl: '/tasks',
+              emitInApp:
+                sid === recipients[0]
+                  ? (msg) => {
+                      addNotification({
+                        title: msg.title,
+                        message: msg.body,
+                        type: 'info',
+                        category: 'activity',
+                        targetScreen: 'tasks',
+                      });
+                    }
+                  : undefined,
+            });
+          })
+        );
+      }
 
       window.dispatchEvent(new CustomEvent('atrium-task-created', { detail: created.task }));
       showToast({
@@ -768,7 +777,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
             <Button type="button" tone="soft" size={40} onClick={closeQuickTaskModal}>
               {L('Cancel', 'Annuler', 'إلغاء')}
             </Button>
-            <AtriumButton type="submit" size="md">
+            <AtriumButton type="submit" size="md" disabled={isReadOnly}>
               {editingTask
                 ? L('Save Changes', 'Enregistrer', 'حفظ التعديلات')
                 : L('Create Task', 'Créer la tâche', 'إنشاء المهمة')}

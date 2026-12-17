@@ -50,6 +50,7 @@ export interface RoutineConfigModalProps {
     isActive: boolean;
   }) => void;
   onDeleteTemplate: (templateId: string) => void;
+  isReadOnly?: boolean;
 }
 
 export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
@@ -62,6 +63,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
   language,
   onSaveTemplate,
   onDeleteTemplate,
+  isReadOnly = false,
 }) => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -147,7 +149,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || steps.length === 0) return;
+    if (isReadOnly || !title.trim() || steps.length === 0) return;
     onSaveTemplate({
       id: selectedId === 'new' ? undefined : selectedId,
       title: title.trim(),
@@ -527,7 +529,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
         {/* Pinned Footer */}
         <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div>
-            {selectedId !== 'new' && (
+            {selectedId !== 'new' && !isReadOnly && (
               <Button
                 type="button"
                 tone="soft"
@@ -546,7 +548,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             <Button type="button" tone="soft" size={40} onClick={onClose}>
               {L('Close', 'Fermer', 'إغلاق')}
             </Button>
-            <AtriumButton type="submit" form="routine-config-form" size="md" disabled={!title.trim() || steps.length === 0}>
+            <AtriumButton type="submit" form="routine-config-form" size="md" disabled={isReadOnly || !title.trim() || steps.length === 0}>
               {L('Save & Sync Routine', 'Enregistrer & Synchroniser', 'حفظ ومزامنة الروتين')}
             </AtriumButton>
           </div>

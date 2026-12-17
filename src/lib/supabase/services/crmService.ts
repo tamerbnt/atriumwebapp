@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   CrmChannel,
   CrmCommunicationLog,
@@ -246,25 +246,45 @@ export function mapCrmCommunicationLogFromDb(row: any): CrmCommunicationLog {
   };
 }
 
+function reportCrmReadError(table: string, err: any): void {
+  const code = String(err?.code || '');
+  const msg = err?.message || String(err);
+  const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+  console[permanentError ? 'error' : 'warn'](
+    `[crmService] fetch ${table} failed${code ? ` (${code})` : ''}:`,
+    msg
+  );
+  recordSyncOutcome(table, undefined, {
+    success: false,
+    queued: false,
+    permanentError,
+    error: msg,
+  });
+}
+
 export const crmService = {
   async fetchParties(businessId: string, updatedAfter?: string | null): Promise<CrmParty[]> {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('crm_parties')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('updated_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('crm_parties')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('updated_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapCrmPartyFromDb);
-    } catch {
+    } catch (err) {
+      reportCrmReadError('crm_parties', err);
       return [];
     }
   },
@@ -273,20 +293,24 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('crm_party_links')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('updated_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('crm_party_links')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('updated_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapCrmPartyLinkFromDb);
-    } catch {
+    } catch (err) {
+      reportCrmReadError('crm_party_links', err);
       return [];
     }
   },
@@ -295,20 +319,24 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('crm_party_notes')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('crm_party_notes')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapCrmPartyNoteFromDb);
-    } catch {
+    } catch (err) {
+      reportCrmReadError('crm_party_notes', err);
       return [];
     }
   },
@@ -320,20 +348,24 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('crm_follow_up_tasks')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('due_at', { ascending: true })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('crm_follow_up_tasks')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('due_at', { ascending: true })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapCrmFollowUpTaskFromDb);
-    } catch {
+    } catch (err) {
+      reportCrmReadError('crm_follow_up_tasks', err);
       return [];
     }
   },
@@ -348,9 +380,11 @@ export const crmService = {
         .eq('business_id', toValidUuid(businessId))
         .is('deleted_at', null)
         .order('code', { ascending: true });
-      if (error || !Array.isArray(data)) return [];
+      if (error) throw error;
+      if (!Array.isArray(data)) return [];
       return data.map(mapCrmMessageTemplateFromDb);
-    } catch {
+    } catch (err) {
+      reportCrmReadError('crm_message_templates', err);
       return [];
     }
   },
@@ -362,20 +396,24 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('crm_communication_logs')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('last_attempt_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('crm_communication_logs')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('last_attempt_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapCrmCommunicationLogFromDb);
-    } catch {
+    } catch (err) {
+      reportCrmReadError('crm_communication_logs', err);
       return [];
     }
   },
@@ -622,18 +660,20 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('crm_credentials')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('crm_credentials')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map(mapCrmCredentialFromDb);
     } catch (err) {
-      void err;
+      reportCrmReadError('crm_credentials', err);
       return [];
     }
   },
@@ -675,18 +715,20 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('crm_party_relationships')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('crm_party_relationships')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map(mapCrmRelationshipFromDb);
     } catch (err) {
-      void err;
+      reportCrmReadError('crm_party_relationships', err);
       return [];
     }
   },
@@ -723,18 +765,20 @@ export const crmService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('crm_wallets')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('crm_wallets')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map(mapCrmWalletEntryFromDb);
     } catch (err) {
-      void err;
+      reportCrmReadError('crm_wallets', err);
       return [];
     }
   },

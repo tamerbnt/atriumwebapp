@@ -66,11 +66,14 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AgricultureParcelsView: React.FC = () => {
   const {
     account,
     language,
+    currentUser,
     currentBranch,
     currentBusinessConfig,
     branches,
@@ -81,6 +84,7 @@ export const AgricultureParcelsView: React.FC = () => {
     (s) => ({
       account: s.account,
       language: s.language,
+      currentUser: s.currentUser,
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
@@ -91,6 +95,13 @@ export const AgricultureParcelsView: React.FC = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('agriculture_farming', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const isIrrigationEnabled = capabilities.isModuleEnabled('irrigation_anrh');
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const waterQuotaPerHa = currentBusinessConfig.categorySettings?.waterQuotaM3PerHa ?? 4500;
@@ -112,6 +123,11 @@ export const AgricultureParcelsView: React.FC = () => {
   } = useAgricultureData();
 
   const [activeSection, setActiveSection] = useState<'parcelles' | 'irrigation' | 'profitability'>('parcelles');
+  useEffect(() => {
+    if (!isIrrigationEnabled && activeSection === 'irrigation') {
+      setActiveSection('parcelles');
+    }
+  }, [isIrrigationEnabled, activeSection]);
   const sectionTransition = useTabTransition(activeSection, { kind: 'bead' });
   const displaySection = sectionTransition.settledTab;
   const [irrParcelId, setIrrParcelId] = useState<string>(() => parcels[0]?.id || 'parc_01');
@@ -686,18 +702,22 @@ export const AgricultureParcelsView: React.FC = () => {
 
   const getFanActions = useCallback(
     (p: AgriParcel): KineticRowFanAction[] => [
-      {
-        id: 'treat',
-        label: isAr ? 'معالجة' : 'Phyto',
-        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleQuickTreatmentLog(p),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleEdit(p),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'treat',
+              label: isAr ? 'معالجة' : 'Phyto',
+              icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleQuickTreatmentLog(p),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleEdit(p),
+            },
+          ]
+        : []),
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
@@ -705,7 +725,7 @@ export const AgricultureParcelsView: React.FC = () => {
         onClick: (e) => handleSelectParcel(p, e.currentTarget),
       },
     ],
-    [handleQuickTreatmentLog, handleEdit, handleSelectParcel, isAr, isEn]
+    [handleQuickTreatmentLog, handleEdit, handleSelectParcel, isAr, isEn, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
@@ -716,20 +736,24 @@ export const AgricultureParcelsView: React.FC = () => {
         icon: <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectParcel(p),
       },
-      {
-        id: 'cycle',
-        label: isAr ? 'تغيير الطور' : 'Avancer stade',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => handleQuickCycle(p),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleEdit(p),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'cycle',
+              label: isAr ? 'تغيير الطور' : 'Avancer stade',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => handleQuickCycle(p),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleEdit(p),
+            },
+          ]
+        : []),
     ],
-    [handleSelectParcel, handleQuickCycle, handleEdit, isAr, isEn]
+    [handleSelectParcel, handleQuickCycle, handleEdit, isAr, isEn, isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -762,11 +786,15 @@ export const AgricultureParcelsView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles'}
-        primaryAction={{
-          label: isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle',
-          onClick: handleOpenAdd,
-          dataAction: 'add-parcel',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label: isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle',
+                onClick: handleOpenAdd,
+                dataAction: 'add-parcel',
+              }
+        }
       />
 
       <BeadTabs
@@ -783,12 +811,16 @@ export const AgricultureParcelsView: React.FC = () => {
             label: isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles',
             count: parcels.length,
           },
-          {
-            id: 'irrigation',
-            value: 'irrigation',
-            label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
-            count: irrigationSchedules.length,
-          },
+          ...(isIrrigationEnabled
+            ? [
+                {
+                  id: 'irrigation',
+                  value: 'irrigation',
+                  label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
+                  count: irrigationSchedules.length,
+                },
+              ]
+            : []),
           {
             id: 'profitability',
             value: 'profitability',
@@ -953,31 +985,35 @@ export const AgricultureParcelsView: React.FC = () => {
               icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'agriculture_farming',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} parcelles supprimées`,
-                    en: `${count} parcels deleted`,
-                    ar: `تم حذف ${count} قطع فلاحية`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Parcellaire agricole',
-                    en: 'Farm Parcels',
-                    ar: 'سجل القطع الفلاحية',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteParcel(id));
-                }
-              );
-              setSelectedIds(new Set<string>());
-              if (selectedParcel && ids.has(selectedParcel.id)) setSelectedParcel(null);
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'agriculture_farming',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} parcelles supprimées`,
+                          en: `${count} parcels deleted`,
+                          ar: `تم حذف ${count} قطع فلاحية`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Parcellaire agricole',
+                          en: 'Farm Parcels',
+                          ar: 'سجل القطع الفلاحية',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteParcel(id));
+                      }
+                    );
+                    setSelectedIds(new Set<string>());
+                    if (selectedParcel && ids.has(selectedParcel.id)) setSelectedParcel(null);
+                  }
+            }
             isPinned={(p) => pinnedIds.has(p.id)}
             onTogglePin={handleTogglePin}
             sortBy={sortBy}
@@ -992,8 +1028,8 @@ export const AgricultureParcelsView: React.FC = () => {
             getRowMeta={getRowMeta}
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
+            onEdit={isReadOnlyAuditor ? undefined : handleEdit}
+            onDelete={isReadOnlyAuditor ? undefined : handleDelete}
             emptyTitle={isAr ? 'لا توجد قطع فلاحية' : isEn ? 'No parcels found' : 'Aucune parcelle trouvée'}
             emptyDescription={
               searchQuery
@@ -1001,25 +1037,29 @@ export const AgricultureParcelsView: React.FC = () => {
                 : isAr ? 'قم بإضافة أول قطعة زراعية للبدء' : isEn ? 'Create your first farm parcel' : 'Créez votre première parcelle de culture'
             }
             primaryActionLabel={isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle'}
-            onAddFirstItem={handleOpenAdd}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenAdd}
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
-            customActions={(p) => [
-              {
-                id: 'treatment',
-                label: isAr ? 'معالجة نباتية' : 'Traitement Phyto',
-                icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleQuickTreatmentLog(p),
-              },
-              {
-                id: 'cycle',
-                label: isAr ? 'تغيير الطور' : 'Avancer Stade',
-                icon: <Activity size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleQuickCycle(p),
-              },
-            ]}
+            customActions={
+              isReadOnlyAuditor
+                ? undefined
+                : (p) => [
+                    {
+                      id: 'treatment',
+                      label: isAr ? 'معالجة نباتية' : 'Traitement Phyto',
+                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleQuickTreatmentLog(p),
+                    },
+                    {
+                      id: 'cycle',
+                      label: isAr ? 'تغيير الطور' : 'Avancer Stade',
+                      icon: <Activity size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleQuickCycle(p),
+                    },
+                  ]
+            }
           />
-        ) : displaySection === 'irrigation' ? (
+        ) : displaySection === 'irrigation' && isIrrigationEnabled ? (
           <div className="space-y-5">
             {/* ANRH Quota Bars */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1064,7 +1104,7 @@ export const AgricultureParcelsView: React.FC = () => {
             </div>
 
             {/* Borehole Pump Calculator & Log Run Form */}
-            {(() => {
+            {!isReadOnlyAuditor && (() => {
               const selectedIrrParcel = parcels.find((p) => p.id === irrParcelId) || parcels[0];
               const irrParcelWithQuota = selectedIrrParcel
                 ? {
@@ -1087,7 +1127,7 @@ export const AgricultureParcelsView: React.FC = () => {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!selectedIrrParcel) return;
+                    if (isReadOnlyAuditor || !selectedIrrParcel) return;
                     const res = logIrrigationSchedule({
                       parcelId: selectedIrrParcel.id,
                       cropCycleId: irrCycleId || undefined,
@@ -1172,7 +1212,7 @@ export const AgricultureParcelsView: React.FC = () => {
                     />
                     <LabelInput
                       field="EnergyCost"
-                      label={isAr ? 'تكلفة الطاقة (دج)' : 'Coût Énergie (DZD)'}
+                      label={isAr ? `تكلفة الطاقة (${businessCurrency})` : `Coût Énergie (${businessCurrency})`}
                       type="number"
                       value={irrEnergyCost}
                       onChange={setIrrEnergyCost}
@@ -1254,7 +1294,7 @@ export const AgricultureParcelsView: React.FC = () => {
                     </div>
                   </div>
                   <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
-                    {formatMoney(sch.energyCostDzd || 0, language)}
+                    {formatMoney(sch.energyCostDzd || 0, businessCurrency)}
                   </div>
                 </div>
               ))}
@@ -1277,7 +1317,7 @@ export const AgricultureParcelsView: React.FC = () => {
                         {rep.label}
                       </div>
                       <div className="t-cap text-[var(--muted)]">
-                        {rep.surfaceHa} ha · Coût/ha: {formatMoney(rep.costPerHaDzd, language)}
+                        {rep.surfaceHa} ha · Coût/ha: {formatMoney(rep.costPerHaDzd, businessCurrency)}
                       </div>
                     </div>
                     <span
@@ -1293,16 +1333,16 @@ export const AgricultureParcelsView: React.FC = () => {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 t-cap tabular-nums">
                     <div>
                       <span className="text-[var(--muted)] block">Intrants</span>
-                      <span className="font-semibold">{formatMoney(rep.inputCostDzd, language)}</span>
+                      <span className="font-semibold">{formatMoney(rep.inputCostDzd, businessCurrency)}</span>
                     </div>
                     <div>
                       <span className="text-[var(--muted)] block">Main d&apos;œuvre</span>
-                      <span className="font-semibold">{formatMoney(rep.laborCostDzd, language)}</span>
+                      <span className="font-semibold">{formatMoney(rep.laborCostDzd, businessCurrency)}</span>
                     </div>
                     <div>
                       <span className="text-[var(--muted)] block">Engins &amp; Eau</span>
                       <span className="font-semibold">
-                        {formatMoney(rep.machineryCostDzd + rep.irrigationCostDzd, language)}
+                        {formatMoney(rep.machineryCostDzd + rep.irrigationCostDzd, businessCurrency)}
                       </span>
                     </div>
                   </div>
@@ -1310,7 +1350,7 @@ export const AgricultureParcelsView: React.FC = () => {
                     <div>
                       <span className="text-[var(--muted)]">Recettes: </span>
                       <span className="font-semibold text-[var(--ink)]">
-                        {formatMoney(rep.revenueDzd, language)}
+                        {formatMoney(rep.revenueDzd, businessCurrency)}
                       </span>
                     </div>
                     <div>
@@ -1322,7 +1362,7 @@ export const AgricultureParcelsView: React.FC = () => {
                             : 'text-red-600 dark:text-red-400'
                         }`}
                       >
-                        {formatMoney(rep.grossMarginDzd, language)} ({formatMoney(rep.profitPerHaDzd, language)}/ha)
+                        {formatMoney(rep.grossMarginDzd, businessCurrency)} ({formatMoney(rep.profitPerHaDzd, businessCurrency)}/ha)
                       </span>
                     </div>
                   </div>
@@ -1399,8 +1439,8 @@ export const AgricultureParcelsView: React.FC = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => handleSelectParcel(item)}
         onClose={() => setSelectedParcel(null)}
-        onDelete={handleDelete}
-        holdToDelete
+        onDelete={isReadOnlyAuditor ? undefined : handleDelete}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(item, tab) => {
           if (tab === 'treatments') {
             return (
@@ -1414,10 +1454,14 @@ export const AgricultureParcelsView: React.FC = () => {
                         icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                         title={isAr ? 'لا توجد معالجات مسجلة' : 'Aucun traitement phytosanitaire consigné'}
                         description="Historique INPV vierge"
-                        secondaryAction={{
-                          label: isAr ? 'قيد معالجة' : 'Consigner un traitement',
-                          onClick: () => handleQuickTreatmentLog(item),
-                        }}
+                        secondaryAction={
+                          isReadOnlyAuditor
+                            ? undefined
+                            : {
+                                label: isAr ? 'قيد معالجة' : 'Consigner un traitement',
+                                onClick: () => handleQuickTreatmentLog(item),
+                              }
+                        }
                       />
                     </KineticEmptyStateMotion>
                   ) : (
@@ -1435,7 +1479,7 @@ export const AgricultureParcelsView: React.FC = () => {
                     </InspectorCard>
                   )}
                 </InspectorSection>
-                {currentTreatments.length > 0 && (
+                {!isReadOnlyAuditor && currentTreatments.length > 0 && (
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={isAr ? '+ قيد معالجة جديدة' : '+ Consigner un traitement phyto'}
@@ -1482,25 +1526,29 @@ export const AgricultureParcelsView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleEdit(item),
-                    },
-                    {
-                      id: 'treat',
-                      label: isAr ? 'معالجة' : 'Traitement',
-                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleQuickTreatmentLog(item),
-                    },
-                    {
-                      id: 'cycle',
-                      label: isAr ? 'الطور التالي' : 'Stade +',
-                      icon: <Activity size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleQuickCycle(item),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleEdit(item),
+                          },
+                          {
+                            id: 'treat',
+                            label: isAr ? 'معالجة' : 'Traitement',
+                            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleQuickTreatmentLog(item),
+                          },
+                          {
+                            id: 'cycle',
+                            label: isAr ? 'الطور التالي' : 'Stade +',
+                            icon: <Activity size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleQuickCycle(item),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(item.id)
@@ -1527,7 +1575,7 @@ export const AgricultureParcelsView: React.FC = () => {
               <InspectorSection index={2} title={isAr ? 'كراس الحقل' : isEn ? 'Agronomy Notebook' : 'Cahier agronomique'}>
                 <InspectorNotesField
                   value={inspectorNotes}
-                  onSave={handleSaveNotes}
+                  onSave={isReadOnlyAuditor ? undefined : handleSaveNotes}
                   placeholder={
                     isAr
                       ? 'سجل ملاحظات التربة، رطوبة الحقل، مكافحة الأعشاب الضارة...'
@@ -1542,6 +1590,7 @@ export const AgricultureParcelsView: React.FC = () => {
                   entityId={item.id}
                   entityLabel={item.code || item.name}
                   compact
+                  readOnly={isReadOnlyAuditor}
                 />
               </InspectorSection>
             </>

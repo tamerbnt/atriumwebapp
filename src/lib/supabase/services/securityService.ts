@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { syncCoordinator } from '../syncCoordinator';
+import { recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   DataConsentStatus,
   DataConsentSubjectType,
@@ -99,42 +99,68 @@ export const securityService = {
       return { policy: null, consents: [], requests: [] };
     }
     const bizUuid = toValidUuid(businessId);
-    try {
-      const [policyRes, consentRows, dsrRows] = await Promise.all([
-        (client as any)
+    const reportFailure = (table: string, err: any) => {
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[securityService] fetch ${table} failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome(table, undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
+    };
+
+    const fetchPolicy = async () => {
+      try {
+        const res = await (client as any)
           .from('security_workspace_policies')
           .select('*')
           .eq('business_id', bizUuid)
           .is('deleted_at', null)
-          .maybeSingle(),
-        fetchAllPages<any>((from, to) =>
-          (client as any)
-            .from('data_protection_consents')
-            .select('*')
-            .eq('business_id', bizUuid)
-            .is('deleted_at', null)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-        ),
-        fetchAllPages<any>((from, to) =>
-          (client as any)
-            .from('data_subject_requests')
-            .select('*')
-            .eq('business_id', bizUuid)
-            .is('deleted_at', null)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-        ),
-      ]);
+          .maybeSingle();
+        if (res?.error) throw res.error;
+        return res?.data ? mapSecurityPolicyFromDb(res.data) : null;
+      } catch (err) {
+        reportFailure('security_workspace_policies', err);
+        return null;
+      }
+    };
 
-      return {
-        policy: policyRes?.data ? mapSecurityPolicyFromDb(policyRes.data) : null,
-        consents: consentRows.map(mapConsentFromDb),
-        requests: dsrRows.map(mapDsrFromDb),
-      };
-    } catch {
-      return { policy: null, consents: [], requests: [] };
-    }
+    const fetchPaged = async (table: string) => {
+      try {
+        return await fetchAllPages<any>(
+          (from, to) =>
+            (client as any)
+              .from(table)
+              .select('*')
+              .eq('business_id', bizUuid)
+              .is('deleted_at', null)
+              .order('created_at', { ascending: false })
+              .range(from, to),
+          { throwOnError: true }
+        );
+      } catch (err) {
+        reportFailure(table, err);
+        return [];
+      }
+    };
+
+    const [policy, consentRows, dsrRows] = await Promise.all([
+      fetchPolicy(),
+      fetchPaged('data_protection_consents'),
+      fetchPaged('data_subject_requests'),
+    ]);
+
+    return {
+      policy,
+      consents: consentRows.map(mapConsentFromDb),
+      requests: dsrRows.map(mapDsrFromDb),
+    };
   },
 
   async upsertSecurityPolicy(policy: SecurityWorkspacePolicy, staffId?: string): Promise<void> {

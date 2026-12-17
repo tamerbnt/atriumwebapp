@@ -33,7 +33,11 @@ import {
   getDefaultFiscalLicenseLabel,
   validateFiscalProfile,
 } from '../../../utils/businessConfig';
-import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import {
   BUSINESS_SIZE_TIERS,
   getBusinessSizeMeta,
@@ -148,6 +152,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveRoleKey = useEffectiveRoleKey();
   const settingsMode = useScreenAccessMode('settings');
   const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
   const category = currentBusiness.category;
@@ -207,8 +212,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   );
 
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
-    [currentBusiness.category, currentBusinessConfig]
+    () => resolveCategoryCapabilities(currentBusiness.category, effectiveRoleKey, currentBusinessConfig),
+    [currentBusiness.category, effectiveRoleKey, currentBusinessConfig]
   );
   const orgContext = useMemo(
     () =>
@@ -616,12 +621,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           <FiscalCalendarClosurePod
             key={`fiscal:${currentBusiness.id}:${category}`}
             highlighted={highlighted === 'fiscal_closure'}
+            isViewOnly={!canEdit}
           />
         </React.Suspense>
       )}
       {displaySubTab === 'numbering' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <DocumentNumberingPod key={`numbering:${currentBusiness.id}:${category}`} />
+          <DocumentNumberingPod
+            key={`numbering:${currentBusiness.id}:${category}`}
+            isViewOnly={!canEdit}
+          />
         </React.Suspense>
       )}
       {displaySubTab === 'templates' && (
@@ -631,12 +640,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             initialView={
               settingsBusinessSubTab === 'template_defaults' ? 'defaults' : templateInitialView
             }
+            isViewOnly={!canEdit}
           />
         </React.Suspense>
       )}
       {displaySubTab === 'attachments' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
-          <OrganizationAttachmentsPod key={`attachments:${currentBusiness.id}:${category}`} />
+          <OrganizationAttachmentsPod
+            key={`attachments:${currentBusiness.id}:${category}`}
+            isViewOnly={!canEdit}
+          />
         </React.Suspense>
       )}
 
@@ -1263,7 +1276,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     disabled={!canEdit}
                     value={fiscal.capitalSocial || ''}
                     onChange={(val) => setFiscal((p) => ({ ...p, capitalSocial: val }))}
-                    placeholder="1 000 000 DZD"
+                    placeholder={`1 000 000 ${currency}`}
                   />
                 )}
 
@@ -1403,7 +1416,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={50}
                     disabled={!canEdit}
-                    label={L('Default Walk-in Day Pass', 'Tarif Séance Libre (DZD)', 'سعر الحصة اليومية')}
+                    label={L(`Default Walk-in Day Pass (${currency})`, `Tarif Séance Libre (${currency})`, `سعر الحصة اليومية (${currency})`)}
                     value={catSettings.defaultDayPassDzd ?? 1000}
                     onChange={(val) => updateSetting('defaultDayPassDzd', Number(val) || 0)}
                   />
@@ -1484,7 +1497,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={500}
                     disabled={!canEdit}
-                    label={L('Opening Cash Float (DZD)', 'Fond de caisse initial (DZD)', 'رصيد افتتاح الصندوق')}
+                    label={L(`Opening Cash Float (${currency})`, `Fond de caisse initial (${currency})`, `رصيد افتتاح الصندوق (${currency})`)}
                     value={catSettings.openingCashFloatDzd ?? 15000}
                     onChange={(val) => updateSetting('openingCashFloatDzd', Number(val) || 0)}
                   />
@@ -1502,9 +1515,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     step={5000}
                     disabled={!canEdit}
                     label={L(
-                      'Default Carnet Credit Limit (DZD)',
-                      'Plafond Carnet client par défaut (DZD)',
-                      'سقف دفتر الديون الافتراضي (د.ج)'
+                      `Default Carnet Credit Limit (${currency})`,
+                      `Plafond Carnet client par défaut (${currency})`,
+                      `سقف دفتر الديون الافتراضي (${currency})`
                     )}
                     value={catSettings.defaultCarnetCreditLimitDzd ?? 50000}
                     onChange={(val) =>
@@ -1517,9 +1530,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     step={50}
                     disabled={!canEdit}
                     label={L(
-                      'Z-Report Negative Variance PIN Threshold (DZD)',
-                      'Seuil PIN écart négatif Z (DZD)',
-                      'عتبة رمز PIN لعجز تقرير Z (د.ج)'
+                      `Z-Report Negative Variance PIN Threshold (${currency})`,
+                      `Seuil PIN écart négatif Z (${currency})`,
+                      `عتبة رمز PIN لعجز تقرير Z (${currency})`
                     )}
                     value={negVariancePinThresholdDzd}
                     onChange={(val) =>
@@ -1562,7 +1575,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={5000}
                     disabled={!canEdit}
-                    label={L('Direction Approval Threshold (DZD)', 'Seuil validation Direction (DZD)', 'سقف مصادقة الإدارة')}
+                    label={L(`Direction Approval Threshold (${currency})`, `Seuil validation Direction (${currency})`, `سقف مصادقة الإدارة (${currency})`)}
                     value={catSettings.directionApprovalThresholdDzd ?? 100000}
                     onChange={(val) => updateSetting('directionApprovalThresholdDzd', Number(val) || 0)}
                   />
@@ -1615,7 +1628,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={500}
                     disabled={!canEdit}
-                    label={L('Overtime Hourly Surcharge (DZD)', 'Majoration heure supp. (DZD)', 'تعريفة الساعة الإضافية')}
+                    label={L(`Overtime Hourly Surcharge (${currency})`, `Majoration heure supp. (${currency})`, `تعريفة الساعة الإضافية (${currency})`)}
                     value={catSettings.overtimeHourlyFeeDzd ?? 3500}
                     onChange={(val) => updateSetting('overtimeHourlyFeeDzd', Number(val) || 0)}
                   />
@@ -1629,7 +1642,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={500}
                     disabled={!canEdit}
-                    label={L('Default Registration Fee (DZD)', "Frais d'inscription dossier (DZD)", 'رسوم التسجيل الافتراضية')}
+                    label={L(`Default Registration Fee (${currency})`, `Frais d'inscription dossier (${currency})`, `رسوم التسجيل الافتراضية (${currency})`)}
                     value={catSettings.registrationFeeDzd ?? 2500}
                     onChange={(val) => updateSetting('registrationFeeDzd', Number(val) || 0)}
                   />
@@ -1726,7 +1739,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={10000}
                     disabled={!canEdit}
-                    label={L('Default Client Credit Limit (DZD)', 'Plafond crédit client B2B (DZD)', 'سقف الائتمان للعميل')}
+                    label={L(`Default Client Credit Limit (${currency})`, `Plafond crédit client B2B (${currency})`, `سقف الائتمان للعميل (${currency})`)}
                     value={catSettings.defaultCreditLimitDzd ?? 500000}
                     onChange={(val) => updateSetting('defaultCreditLimitDzd', Number(val) || 0)}
                   />
@@ -1802,7 +1815,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={100}
                     disabled={!canEdit}
-                    label={L('Workshop Hourly Labor Rate (DZD/h)', "Taux horaire main-d'œuvre (DZD/h)", 'سعر ساعة اليد العاملة')}
+                    label={L(`Workshop Hourly Labor Rate (${currency}/h)`, `Taux horaire main-d'œuvre (${currency}/h)`, `سعر ساعة اليد العاملة (${currency})`)}
                     value={catSettings.workshopHourlyRateDzd ?? 2500}
                     onChange={(val) => updateSetting('workshopHourlyRateDzd', Number(val) || 0)}
                   />
@@ -2008,7 +2021,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={1}
                     disabled={!canEdit}
-                    label={L('ONIL Milk Price (DZD/L)', 'Prix lait collecte ONIL (DZD/L)', 'سعر لتر الحليب المرجعي')}
+                    label={L(`ONIL Milk Price (${currency}/L)`, `Prix lait collecte ONIL (${currency}/L)`, `سعر لتر الحليب المرجعي (${currency})`)}
                     value={catSettings.onilMilkPricePerLiterDzd ?? 48}
                     onChange={(val) => updateSetting('onilMilkPricePerLiterDzd', Number(val) || 0)}
                   />
@@ -2017,7 +2030,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     min={0}
                     step={1}
                     disabled={!canEdit}
-                    label={L('ONIL State Subsidy (DZD/L)', 'Prime État ONIL (DZD/L)', 'منحة دعم الدولة (دج/ل)')}
+                    label={L(`ONIL State Subsidy (${currency}/L)`, `Prime État ONIL (${currency}/L)`, `منحة دعم الدولة (${currency}/ل)`)}
                     value={catSettings.onilSubsidyPerLiterDzd ?? 12}
                     onChange={(val) => updateSetting('onilSubsidyPerLiterDzd', Number(val) || 0)}
                   />

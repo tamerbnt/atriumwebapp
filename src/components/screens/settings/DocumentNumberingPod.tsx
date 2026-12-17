@@ -23,8 +23,12 @@ import type {
   DocumentNumberingSeries,
   DocumentResetCadence,
 } from '../../../types/index';
-import { isExecutiveRole } from '../../../utils/businessConfig';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import {
   buildDefaultNumberingSeriesForBusiness,
   formatDocumentNumberPattern,
@@ -56,30 +60,34 @@ const DOMAIN_ORDER: DocumentNumberingDomain[] = [
   'vertical',
 ];
 
-export const DocumentNumberingPod: React.FC = () => {
-  const { currentBusiness, currentBusinessConfig, currentBranch, currentUser, language } =
+export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
+  isViewOnly = false,
+}) => {
+  const { currentBusiness, currentBusinessConfig, currentBranch, language } =
     useAtriumSelector(
       (s) => ({
         currentBusiness: selectCurrentBusinessFromState(s),
         currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
         currentBranch: (s.branches || []).find((b) => b.id === s.currentBranchId),
-        currentUser: s.currentUser,
         language: s.language,
       }),
       shallowEqualObjects
     );
   const { updateDocumentNumberingSeries } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveRoleKey = useEffectiveRoleKey();
+  const settingsMode = useScreenAccessMode('settings');
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
   const branchCode = (currentBranch?.code || currentBranch?.name || 'HQ').slice(0, 6);
   const blueprint = getCategoryGovernanceBlueprint(currentBusiness.category);
 
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
-    [currentBusiness.category, currentBusinessConfig]
+    () => resolveCategoryCapabilities(currentBusiness.category, effectiveRoleKey, currentBusinessConfig),
+    [currentBusiness.category, effectiveRoleKey, currentBusinessConfig]
   );
   const orgContext = useMemo(
     () =>

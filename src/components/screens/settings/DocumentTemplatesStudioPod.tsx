@@ -30,7 +30,6 @@ import type {
   PrintTemplateLegalIdKey,
   PrintTemplatePaperFormat,
 } from '../../../types/index';
-import { isExecutiveRole } from '../../../utils/businessConfig';
 import {
   ALL_PRINT_COLUMNS,
   CORE_DOCUMENT_TEMPLATE_CATALOG,
@@ -39,6 +38,12 @@ import {
   isTaxRegimeIfu,
 } from '../../../utils/organizationGovernanceEngine';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -79,16 +84,17 @@ const COLUMN_LABELS: Record<PrintTemplateColumnKey, { en: string; fr: string; ar
 
 interface DocumentTemplatesStudioPodProps {
   initialView?: 'templates' | 'defaults';
+  isViewOnly?: boolean;
 }
 
 export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProps> = ({
   initialView = 'templates',
+  isViewOnly = false,
 }) => {
-  const { currentBusiness, currentBusinessConfig, currentUser, language } = useAtriumSelector(
+  const { currentBusiness, currentBusinessConfig, language } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
-      currentUser: s.currentUser,
       language: s.language,
     }),
     shallowEqualObjects
@@ -96,17 +102,21 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
   const { templates, defaultTemplateIds } = useBusinessTemplatesCatalog();
   const { upsertPlatformPrintTemplate, setDefaultPrintTemplate, deletePlatformPrintTemplate } =
     useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveRoleKey = useEffectiveRoleKey();
+  const settingsMode = useScreenAccessMode('settings');
+  const businessCurrency = currentBusinessConfig.currency || 'DZD';
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
 
   const blueprint = getCategoryGovernanceBlueprint(currentBusiness.category);
   const ifuActive = isTaxRegimeIfu(currentBusinessConfig.fiscalProfile);
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
-    [currentBusiness.category, currentBusinessConfig]
+    () => resolveCategoryCapabilities(currentBusiness.category, effectiveRoleKey, currentBusinessConfig),
+    [currentBusiness.category, effectiveRoleKey, currentBusinessConfig]
   );
   const orgContext = useMemo(
     () =>
@@ -962,17 +972,17 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
 
                   {/* Totals summary */}
                   <div className="mt-3 flex flex-col items-end text-[11px] gap-0.5 tabular-nums">
-                    <div>Total HT : <strong>20 000,00 DZD</strong></div>
+                    <div>Total HT : <strong>{formatMoney(20000, businessCurrency)}</strong></div>
                     {!(ifuActive && editorTemplate.respectIfuZeroTva) ? (
-                      <div>TVA (19%) : <strong>3 800,00 DZD</strong></div>
+                      <div>TVA (19%) : <strong>{formatMoney(3800, businessCurrency)}</strong></div>
                     ) : (
                       <div className="text-neutral-500">TVA non applicable (Régime IFU)</div>
                     )}
                     {editorTemplate.showTimbreFiscal && (
-                      <div>Timbre fiscal (espèces) : <strong>238,00 DZD</strong></div>
+                      <div>Timbre fiscal (espèces) : <strong>{formatMoney(238, businessCurrency)}</strong></div>
                     )}
                     {editorTemplate.showRetenueGarantie && (
-                      <div>Retenue garantie (5%) : <strong>-1 190,00 DZD</strong></div>
+                      <div>Retenue garantie (5%) : <strong>-{formatMoney(1190, businessCurrency)}</strong></div>
                     )}
                   </div>
 

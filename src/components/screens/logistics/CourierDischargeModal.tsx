@@ -12,7 +12,7 @@ import { computeCourierDischargeWithVariance } from '../../../utils/logisticsDep
 import { dzdToCentimes } from '../../../utils/money';
 import { logisticsService } from '../../../lib/supabase';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -38,6 +38,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const { allocateDocumentNumber } = useAtriumActions();
@@ -109,6 +110,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
 
     if (!courierSigned) {
       showToast(
@@ -340,9 +342,11 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             <AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>
               {isAr ? 'إلغاء' : 'Annuler'}
             </AtriumButton>
-            <AtriumButton variant="primary" size="sm" type="submit" form="courier-discharge-form" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
-              {isAr ? 'تأكيد وإغلاق العهدة' : 'Valider la Décharge'}
-            </AtriumButton>
+            {!isReadOnlyAuditor && (
+              <AtriumButton variant="primary" size="sm" type="submit" form="courier-discharge-form" icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
+                {isAr ? 'تأكيد وإغلاق العهدة' : 'Valider la Décharge'}
+              </AtriumButton>
+            )}
           </div>
         </div>
       </div>

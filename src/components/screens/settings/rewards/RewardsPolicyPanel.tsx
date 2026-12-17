@@ -23,6 +23,7 @@ interface RewardsPolicyPanelProps {
   policy: RewardsPolicyConfig;
   category: BusinessCategory;
   language: SupportedLanguage;
+  currency?: string;
   canEdit: boolean;
   onSavePolicy: (patch: Partial<RewardsPolicyConfig>) => void;
 }
@@ -31,6 +32,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
   policy,
   category,
   language,
+  currency = 'DZD',
   canEdit,
   onSavePolicy,
 }) => {
@@ -52,6 +54,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     setErrorMsg(null);
     if (isRegulated && draft.regulatedVerticalUnlocked && !attestationInput.trim()) {
       setErrorMsg(
@@ -270,7 +273,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
           />
           <LabelInput
             field="offlineWalletCapDzd"
-            label={L('Offline Redemption Cap (DZD)', 'Plafond utilisation hors-ligne (DA)', 'سقف الاستبدال دون اتصال (دج)')}
+            label={L(`Offline Redemption Cap (${currency})`, `Plafond utilisation hors-ligne (${currency})`, `سقف الاستبدال دون اتصال (${currency})`)}
             type="number"
             min={0}
             value={String(centimesToDzd(draft.offlineWalletCapCentimes))}
@@ -301,12 +304,12 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
             options={[
               { value: 'points', label: L('Points', 'Points', 'نقاط') },
               { value: 'stamps', label: L('Stamps', 'Tampons', 'أختام') },
-              { value: 'credit_centimes', label: L('Reward Credit (DZD)', 'Crédit Récompense (DA)', 'رصيد مكافآت (دج)') },
+              { value: 'credit_centimes', label: L(`Reward Credit (${currency})`, `Crédit Récompense (${currency})`, `رصيد مكافآت (${currency})`) },
             ]}
           />
           <LabelInput
             field="pointUnitValueDzd"
-            label={L('1 Point Value (DZD)', 'Valeur d’1 point (DA)', 'قيمة النقطة الواحدة (دج)')}
+            label={L(`1 Point Value (${currency})`, `Valeur d’1 point (${currency})`, `قيمة النقطة الواحدة (${currency})`)}
             type="number"
             min={0}
             step={1}
@@ -320,7 +323,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
           />
           <LabelInput
             field="manualGrantApprovalThresholdDzd"
-            label={L('Approval Threshold (DZD)', 'Seuil approbation gérant (DA)', 'حد موافقة المدير (دج)')}
+            label={L(`Approval Threshold (${currency})`, `Seuil approbation gérant (${currency})`, `حد موافقة المدير (${currency})`)}
             type="number"
             min={0}
             value={String(centimesToDzd(draft.manualGrantApprovalThresholdCentimes))}
@@ -336,7 +339,7 @@ export const RewardsPolicyPanel: React.FC<RewardsPolicyPanelProps> = ({
           />
           <LabelInput
             field="staffDailyGrantCapDzd"
-            label={L('Staff Daily Grant Cap (DZD)', 'Plafond journalier employé (DA)', 'سقف المنح اليومي للموظف (دج)')}
+            label={L(`Staff Daily Grant Cap (${currency})`, `Plafond journalier employé (${currency})`, `سقف المنح اليومي للموظف (${currency})`)}
             type="number"
             min={0}
             value={String(centimesToDzd(draft.staffDailyGrantCapCentimes))}

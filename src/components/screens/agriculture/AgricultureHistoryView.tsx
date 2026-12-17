@@ -333,7 +333,7 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
       onExportCsv={() =>
         downloadCsvSafe(
           `atrium-agriculture-history-${new Date().toISOString().slice(0, 10)}.csv`,
-          ['Type', 'Title', 'Parcel/Buyer', 'Metric', 'Amount DZD', 'Status', 'Date'],
+          ['Type', 'Title', 'Parcel/Buyer', 'Metric', `Amount (${businessCurrency})`, 'Status', 'Date'],
           sortedItems.map((i) => [i.kindLabel, i.title, i.actorOrParcel, i.metricText, i.amountDzd, i.status, i.dateStr])
         )
       }

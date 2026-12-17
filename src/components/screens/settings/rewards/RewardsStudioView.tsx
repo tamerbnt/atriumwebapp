@@ -22,7 +22,11 @@ import {
   isRegulatedRewardCategory,
   isRewardsActiveForBusiness,
 } from '../../../../utils/rewardsEngine';
-import { isExecutiveRole } from '../../../../utils/businessConfig';
+import {
+  useBusinessCurrency,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../../hooks/useIsReadOnlyAuditor';
 import { BeadTabs } from '../../../ui/live/BeadTabs';
 import { useTabTransition } from '../../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../../ui/skeleton/TabTransitionPanel';
@@ -34,12 +38,13 @@ import { RewardsAnalyticsPanel } from './RewardsAnalyticsPanel';
 
 type RewardsStudioSubTab = 'programs' | 'policy' | 'simulator' | 'analytics';
 
-export const RewardsStudioView: React.FC = () => {
+export const RewardsStudioView: React.FC<{ isViewOnly?: boolean }> = ({
+  isViewOnly = false,
+}) => {
   const {
     currentBusiness,
     currentBranchId,
     branches,
-    currentUser,
     language,
     isSupabaseConfigured,
     rewardsPolicy,
@@ -59,7 +64,6 @@ export const RewardsStudioView: React.FC = () => {
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranchId: s.currentBranchId,
       branches: (s.branches || []).filter((b) => b.businessId === s.currentBusinessId && !b.archivedAt),
-      currentUser: s.currentUser,
       language: s.language,
       isSupabaseConfigured: Boolean(s.supabaseStatus && s.supabaseStatus !== 'unconfigured'),
       rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
@@ -91,12 +95,15 @@ export const RewardsStudioView: React.FC = () => {
     processRewardExpiryNotifications,
     processRewardExpiryBatch,
   } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const businessCurrency = useBusinessCurrency();
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
   const category = currentBusiness.category;
   const isRegulated = isRegulatedRewardCategory(category);
   const isActive = isRewardsActiveForBusiness(category, rewardsPolicy);
@@ -188,6 +195,7 @@ export const RewardsStudioView: React.FC = () => {
           <RewardsProgramsRulesPanel
             category={category}
             language={language}
+            currency={businessCurrency}
             canEdit={canEdit}
             policy={rewardsPolicy}
             programs={rewardPrograms}
@@ -214,6 +222,7 @@ export const RewardsStudioView: React.FC = () => {
             policy={rewardsPolicy}
             category={category}
             language={language}
+            currency={businessCurrency}
             canEdit={canEdit}
             onSavePolicy={(patch) => upsertRewardPolicy(patch)}
           />
@@ -225,6 +234,7 @@ export const RewardsStudioView: React.FC = () => {
             branchId={currentBranchId}
             category={category}
             language={language}
+            currency={businessCurrency}
             policy={rewardsPolicy}
             programs={rewardPrograms}
             rules={rewardRules}
@@ -238,6 +248,7 @@ export const RewardsStudioView: React.FC = () => {
         {displaySubTab === 'analytics' && (
           <RewardsAnalyticsPanel
             language={language}
+            currency={businessCurrency}
             canEdit={canEdit}
             policy={rewardsPolicy}
             wallets={rewardWallets}

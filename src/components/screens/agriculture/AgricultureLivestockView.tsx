@@ -99,6 +99,8 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AgricultureLivestockView: React.FC = () => {
   const {
@@ -128,10 +130,17 @@ export const AgricultureLivestockView: React.FC = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
+  const capabilities = useMemo(
+    () => resolveCategoryCapabilities('agriculture_farming', currentUser?.role, currentBusinessConfig),
+    [currentUser?.role, currentBusinessConfig]
+  );
+  const isOnilDairyEnabled = capabilities.isModuleEnabled('onil_dairy_milk_tank');
+  const isColdStorageEnabled = capabilities.isModuleEnabled('cold_storage');
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const onilSubsidyRate = currentBusinessConfig.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
-  const businessCurrency = currentBusinessConfig.currency || 'DZD';
 
   const {
     livestock,
@@ -159,9 +168,22 @@ export const AgricultureLivestockView: React.FC = () => {
   const [activeTabMode, setActiveTabMode] = useState<
     'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
   >('cheptel');
+  useEffect(() => {
+    if (!isOnilDairyEnabled && activeTabMode === 'milking') {
+      setActiveTabMode('cheptel');
+    } else if (!isColdStorageEnabled && activeTabMode === 'cold_storage') {
+      setActiveTabMode('cheptel');
+    }
+  }, [isOnilDairyEnabled, isColdStorageEnabled, activeTabMode]);
   useGuideEnsureTab(
     ['registrations'],
-    ['cheptel', 'milking', 'health', 'cold_storage', 'multi_trade'],
+    [
+      'cheptel',
+      ...(isOnilDairyEnabled ? (['milking'] as const) : []),
+      'health',
+      ...(isColdStorageEnabled ? (['cold_storage'] as const) : []),
+      'multi_trade',
+    ],
     setActiveTabMode
   );
   const tabTransition = useTabTransition(activeTabMode, { kind: 'bead' });
@@ -214,17 +236,17 @@ export const AgricultureLivestockView: React.FC = () => {
   const [sortBy, setSortBy] = useState<string>('earTagNumber');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
-  const [earTag, setEarTag] = useState('DZ-16-');
-  const [nameOrNumber, setNameOrNumber] = useState('La Noire');
+  const [earTag, setEarTag] = useState('');
+  const [nameOrNumber, setNameOrNumber] = useState('');
   const [species, setSpecies] = useState<'Bovine' | 'Ovine' | 'Caprine' | 'Other'>('Bovine');
   const [breed, setBreed] = useState('Holstein');
   const [gender, setGender] = useState<'Female' | 'Male'>('Female');
   const [reproStatus, setReproStatus] = useState<CowReproStatus>('Lactation');
-  const [lactationNumber, setLactationNumber] = useState('2');
-  const [birthDate, setBirthDate] = useState('2023-05-10');
-  const [milkProduction, setMilkProduction] = useState('25.0');
+  const [lactationNumber, setLactationNumber] = useState('1');
+  const [birthDate, setBirthDate] = useState('');
+  const [milkProduction, setMilkProduction] = useState('');
   const [healthStatus, setHealthStatus] = useState<'Healthy' | 'InTreatment' | 'Quarantine' | 'Sick'>('Healthy');
-  const [notes, setNotes] = useState('Vaccination à jour. Bon état corporel.');
+  const [notes, setNotes] = useState('');
 
   const [selectedAnimal, setSelectedAnimal] = useState<AgriLivestock | null>(null);
   const [selectedMilking, setSelectedMilking] = useState<AgriMilkingRecord | null>(null);
@@ -338,17 +360,17 @@ export const AgricultureLivestockView: React.FC = () => {
 
   const openCreateModal = useCallback(() => {
     setAnimalToEdit(null);
-    setEarTag(`DZ-16-${Math.floor(10000 + Math.random() * 90000)}`);
-    setNameOrNumber('Vache Laitière');
+    setEarTag('');
+    setNameOrNumber('');
     setSpecies('Bovine');
     setBreed('Holstein');
     setGender('Female');
     setReproStatus('Lactation');
-    setLactationNumber('2');
-    setBirthDate('2023-05-10');
-    setMilkProduction('25.0');
+    setLactationNumber('1');
+    setBirthDate(new Date().toISOString().split('T')[0]);
+    setMilkProduction('');
     setHealthStatus('Healthy');
-    setNotes('Vaccination à jour. Bon état corporel.');
+    setNotes('');
     setShowAnimalNotes(false);
     setIsAnimalModalOpen(true);
   }, []);
@@ -734,6 +756,8 @@ export const AgricultureLivestockView: React.FC = () => {
       return;
     }
     const tradeMode = activeTradeMode === 'dairy_cattle' ? 'poultry' : activeTradeMode;
+    const parsedInitial = Math.max(1, parseInt(batchInitialCount, 10) || 100);
+    const parsedCurrent = Math.max(0, parseInt(batchCurrentCount, 10) || parsedInitial);
     const newBatch: AgriTradeBatch = {
       id: `trb_${Date.now()}`,
       accountId: activeAccountId,
@@ -744,9 +768,9 @@ export const AgricultureLivestockView: React.FC = () => {
       batchCode: batchCode.trim() || `LOT-${tradeBatches.length + 10}`,
       title: batchTitle.trim(),
       startDate: new Date().toISOString().split('T')[0],
-      initialCount: Math.max(1, parseInt(batchInitialCount, 10) || 100),
-      currentCount: Math.max(0, parseInt(batchCurrentCount, 10) || 95),
-      lossCount: 12,
+      initialCount: parsedInitial,
+      currentCount: parsedCurrent,
+      lossCount: Math.max(0, parsedInitial - parsedCurrent),
       inputWeightOrFeedKg: Math.max(0, parseFloat(batchInputKg) || 0),
       outputWeightOrUnits: Math.max(0, parseFloat(batchOutputUnits) || 0),
       qualityMetricNumeric: 0.4,
@@ -1127,7 +1151,7 @@ export const AgricultureLivestockView: React.FC = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-small tabular-nums font-semibold text-[var(--brand-text)]">
-            +{formatMoney(m.onilTotalSubsidyDzd, language)}
+            +{formatMoney(m.onilTotalSubsidyDzd, businessCurrency)}
           </div>
         ),
       },
@@ -1202,18 +1226,22 @@ export const AgricultureLivestockView: React.FC = () => {
 
   const getAnimalFanActions = useCallback(
     (a: AgriLivestock): KineticRowFanAction[] => [
-      {
-        id: 'health',
-        label: isAr ? 'تبديل الصحة' : 'Statut santé',
-        icon: <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleToggleHealth(a),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openEditModal(a),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'health',
+              label: isAr ? 'تبديل الصحة' : 'Statut santé',
+              icon: <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleToggleHealth(a),
+            },
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openEditModal(a),
+            },
+          ]
+        : []),
       {
         id: 'label',
         label: isAr ? 'بطاقة الحلقة' : isEn ? 'Ear-Tag' : 'Boucle / NFC',
@@ -1233,7 +1261,7 @@ export const AgricultureLivestockView: React.FC = () => {
         },
       },
     ],
-    [handleToggleHealth, openEditModal, animalToLabelTarget, isAr, isEn]
+    [isReadOnlyAuditor, handleToggleHealth, openEditModal, animalToLabelTarget, isAr, isEn]
   );
 
   const getAnimalDetailActions = useCallback(
@@ -1255,14 +1283,18 @@ export const AgricultureLivestockView: React.FC = () => {
         icon: <Printer size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openEditModal(a),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openEditModal(a),
+            },
+          ]
+        : []),
     ],
-    [openEditModal, animalToLabelTarget, isAr, isEn]
+    [isReadOnlyAuditor, openEditModal, animalToLabelTarget, isAr, isEn]
   );
 
   const getMilkingRowMeta = useCallback(
@@ -1275,7 +1307,7 @@ export const AgricultureLivestockView: React.FC = () => {
         statusLabel: `+${m.tankTemperatureCelsius}°C`,
         statusVariant: tempOk ? 'active' : 'warning',
         metricPrimary: `${m.conformingLiters.toLocaleString()} L`,
-        metricSecondary: `+${formatMoney(m.onilTotalSubsidyDzd, language)}`,
+        metricSecondary: `+${formatMoney(m.onilTotalSubsidyDzd, businessCurrency)}`,
         detailCol1: {
           heading: isAr ? 'الملبنة والوصل' : isEn ? 'Dairy & Slip' : 'Laiterie & BL',
           primaryText: m.destinationDairy,
@@ -1290,7 +1322,7 @@ export const AgricultureLivestockView: React.FC = () => {
         },
         detailCol3: {
           heading: isAr ? 'دعم الدولة ONIL' : isEn ? 'ONIL Subsidy' : `Prime ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
-          primaryText: `+${formatMoney(m.onilTotalSubsidyDzd, language)}`,
+          primaryText: `+${formatMoney(m.onilTotalSubsidyDzd, businessCurrency)}`,
           secondaryText: m.sessionPeriod === 'morning' ? 'Collecte du Matin' : 'Collecte du Soir',
         },
       };
@@ -1300,12 +1332,16 @@ export const AgricultureLivestockView: React.FC = () => {
 
   const getMilkingFanActions = useCallback(
     (m: AgriMilkingRecord): KineticRowFanAction[] => [
-      {
-        id: 'onil',
-        label: 'ONIL',
-        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => setIsOnilModalOpen(true),
-      },
+      ...(isOnilDairyEnabled
+        ? [
+            {
+              id: 'onil',
+              label: 'ONIL',
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => setIsOnilModalOpen(true),
+            },
+          ]
+        : []),
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
@@ -1318,7 +1354,7 @@ export const AgricultureLivestockView: React.FC = () => {
         },
       },
     ],
-    [isAr, isEn]
+    [isOnilDairyEnabled, isAr, isEn]
   );
 
   const getMilkingDetailActions = useCallback(
@@ -1333,14 +1369,18 @@ export const AgricultureLivestockView: React.FC = () => {
           setMilkingTab('overview');
         },
       },
-      {
-        id: 'onil',
-        label: 'Bordereau ONIL',
-        icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => setIsOnilModalOpen(true),
-      },
+      ...(isOnilDairyEnabled
+        ? [
+            {
+              id: 'onil',
+              label: 'Bordereau ONIL',
+              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => setIsOnilModalOpen(true),
+            },
+          ]
+        : []),
     ],
-    [isAr, isEn]
+    [isOnilDairyEnabled, isAr, isEn]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -1387,30 +1427,36 @@ export const AgricultureLivestockView: React.FC = () => {
             >
               {isAr ? 'مسح حلقة الأذن / NFC' : isEn ? 'Scan Ear-Tag' : 'Scanner Boucle NFC'}
             </AtriumButton>
-            <AtriumButton
-              variant="outline"
-              size="sm"
-              onClick={() => setIsOnilModalOpen(true)}
-              icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Milk size={16} strokeWidth={2} aria-hidden="true" /></span>}
-            >
-              {isAr ? 'جدول دعم ONIL' : `Bordereau ONIL (${onilSubsidyRate} ${businessCurrency}/L)`}
-            </AtriumButton>
+            {isOnilDairyEnabled && (
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                onClick={() => setIsOnilModalOpen(true)}
+                icon={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Milk size={16} strokeWidth={2} aria-hidden="true" /></span>}
+              >
+                {isAr ? 'جدول دعم ONIL' : `Bordereau ONIL (${onilSubsidyRate} ${businessCurrency}/L)`}
+              </AtriumButton>
+            )}
           </div>
         }
-        primaryAction={{
-          label:
-            activeTabMode === 'cheptel'
-              ? isAr
-                ? 'تسجيل رأس بقر'
-                : 'Ajouter Animal'
-              : isAr
-              ? 'تسجيل جلسة حلب'
-              : 'Session de Traite',
-          onClick:
-            activeTabMode === 'cheptel' ? openCreateModal : () => setIsMilkingModalOpen(true),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: activeTabMode === 'cheptel' ? 'add-animal' : 'add-milking',
-        }}
+        primaryAction={
+          isReadOnlyAuditor || (activeTabMode !== 'cheptel' && !(activeTabMode === 'milking' && isOnilDairyEnabled))
+            ? undefined
+            : {
+                label:
+                  activeTabMode === 'cheptel'
+                    ? isAr
+                      ? 'تسجيل رأس بقر'
+                      : 'Ajouter Animal'
+                    : isAr
+                    ? 'تسجيل جلسة حلب'
+                    : 'Session de Traite',
+                onClick:
+                  activeTabMode === 'cheptel' ? openCreateModal : () => setIsMilkingModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: activeTabMode === 'cheptel' ? 'add-animal' : 'add-milking',
+              }
+        }
       />
 
       <BeadTabs
@@ -1430,24 +1476,32 @@ export const AgricultureLivestockView: React.FC = () => {
             label: isAr ? 'القطيع' : 'Cheptel',
             count: livestock.length,
           },
-          {
-            id: 'milking',
-            value: 'milking',
-            label: isAr ? 'الحلب' : 'Traite',
-            count: milkingRecords.length,
-          },
+          ...(isOnilDairyEnabled
+            ? [
+                {
+                  id: 'milking',
+                  value: 'milking',
+                  label: isAr ? 'الحلب' : 'Traite',
+                  count: milkingRecords.length,
+                },
+              ]
+            : []),
           {
             id: 'health',
             value: 'health',
             label: t('agri_depth_tab_herd_health', language),
             count: herdHealthEvents.length,
           },
-          {
-            id: 'cold_storage',
-            value: 'cold_storage',
-            label: t('agri_depth_tab_cold_storage', language),
-            count: coldStorageChambers.length,
-          },
+          ...(isColdStorageEnabled
+            ? [
+                {
+                  id: 'cold_storage',
+                  value: 'cold_storage',
+                  label: t('agri_depth_tab_cold_storage', language),
+                  count: coldStorageChambers.length,
+                },
+              ]
+            : []),
           {
             id: 'multi_trade',
             value: 'multi_trade',
@@ -1546,7 +1600,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 badgeSuffix: 'L',
                 valueCount: Math.round(totalMonthlyOnilSubsidyDzd),
                 valuePrefix: '',
-                formatValue: (v) => formatMoney(v, language),
+                formatValue: (v) => formatMoney(v, businessCurrency),
                 caption: `${milkingRecords.length} ${
                   isAr ? 'وصولات تسليم مسجلة' : 'bons de livraison enregistrés'
                 }`,
@@ -1656,31 +1710,35 @@ export const AgricultureLivestockView: React.FC = () => {
                 },
               },
             ]}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'agriculture_farming',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} têtes retirées du cheptel`,
-                    en: `${count} livestock records deleted`,
-                    ar: `تم حذف ${count} رؤوس ماشية`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Cheptel & Lait',
-                    en: 'Livestock & Dairy',
-                    ar: 'الثروة الحيوانية',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteLivestock(id));
-                }
-              );
-              setSelectedIds(new Set<string>());
-              if (selectedAnimal && ids.has(selectedAnimal.id)) setSelectedAnimal(null);
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'agriculture_farming',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} têtes retirées du cheptel`,
+                          en: `${count} livestock records deleted`,
+                          ar: `تم حذف ${count} رؤوس ماشية`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Cheptel & Lait',
+                          en: 'Livestock & Dairy',
+                          ar: 'الثروة الحيوانية',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteLivestock(id));
+                      }
+                    );
+                    setSelectedIds(new Set<string>());
+                    if (selectedAnimal && ids.has(selectedAnimal.id)) setSelectedAnimal(null);
+                  }
+            }
             isPinned={(a) => pinnedIds.has(a.id)}
             onTogglePin={handlePin}
             sortBy={sortBy}
@@ -1707,11 +1765,11 @@ export const AgricultureLivestockView: React.FC = () => {
             getRowMeta={getAnimalRowMeta}
             getFanActions={getAnimalFanActions}
             getDetailActions={getAnimalDetailActions}
-            onEdit={openEditModal}
-            onDelete={handleDelete}
+            onEdit={isReadOnlyAuditor ? undefined : openEditModal}
+            onDelete={isReadOnlyAuditor ? undefined : handleDelete}
             emptyTitle={isAr ? 'لا توجد مواشي مسجلة' : 'Aucun animal enregistré'}
             primaryActionLabel={isAr ? 'تسجيل رأس بقر' : 'Ajouter Animal'}
-            onAddFirstItem={openCreateModal}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : openCreateModal}
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
             customActions={(a) => [
@@ -1721,22 +1779,26 @@ export const AgricultureLivestockView: React.FC = () => {
                 icon: <Tag size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
               },
-              {
-                id: 'toggleHealth',
-                label:
-                  !a.isInWithholdingLockout && (!a.healthStatus || a.healthStatus === 'Healthy')
-                    ? isAr
-                      ? 'حجز دوائي'
-                      : 'Retrait Vétérinaire'
-                    : isAr
-                    ? 'إنهاء الحجز'
-                    : 'Rétablir Sain',
-                icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => handleToggleHealth(a),
-              },
+              ...(!isReadOnlyAuditor
+                ? [
+                    {
+                      id: 'toggleHealth',
+                      label:
+                        !a.isInWithholdingLockout && (!a.healthStatus || a.healthStatus === 'Healthy')
+                          ? isAr
+                            ? 'حجز دوائي'
+                            : 'Retrait Vétérinaire'
+                          : isAr
+                          ? 'إنهاء الحجز'
+                          : 'Rétablir Sain',
+                      icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
+                      onClick: () => handleToggleHealth(a),
+                    },
+                  ]
+                : []),
             ]}
           />
-        ) : (
+        ) : displayTabMode === 'milking' ? (
           <UniversalDataCollection<AgriMilkingRecord>
             hideToolbar
             items={sortedMilking}
@@ -1746,31 +1808,35 @@ export const AgricultureLivestockView: React.FC = () => {
             defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'agriculture_farming',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} sessions de traite supprimées`,
-                    en: `${count} milking sessions deleted`,
-                    ar: `تم حذف ${count} جلسات حلب`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Cheptel & Lait',
-                    en: 'Livestock & Dairy',
-                    ar: 'الثروة الحيوانية',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteMilkingRecord(id));
-                }
-              );
-              setSelectedIds(new Set<string>());
-              if (selectedMilking && ids.has(selectedMilking.id)) setSelectedMilking(null);
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'agriculture_farming',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} sessions de traite supprimées`,
+                          en: `${count} milking sessions deleted`,
+                          ar: `تم حذف ${count} جلسات حلب`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Cheptel & Lait',
+                          en: 'Livestock & Dairy',
+                          ar: 'الثروة الحيوانية',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteMilkingRecord(id));
+                      }
+                    );
+                    setSelectedIds(new Set<string>());
+                    if (selectedMilking && ids.has(selectedMilking.id)) setSelectedMilking(null);
+                  }
+            }
             isPinned={(m) => pinnedIds.has(m.id)}
             onTogglePin={handlePin}
             sortBy={sortBy}
@@ -1795,22 +1861,27 @@ export const AgricultureLivestockView: React.FC = () => {
             getRowMeta={getMilkingRowMeta}
             getFanActions={getMilkingFanActions}
             getDetailActions={getMilkingDetailActions}
-            onDelete={(m) => {
-              deleteMilkingRecord(m.id);
-              if (selectedMilking?.id === m.id) setSelectedMilking(null);
-            }}
+            onDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (m) => {
+                    deleteMilkingRecord(m.id);
+                    if (selectedMilking?.id === m.id) setSelectedMilking(null);
+                  }
+            }
             emptyTitle={
               isAr ? 'لا توجد جلسات حلب مسجلة' : 'Aucune session de traite enregistrée'
             }
             primaryActionLabel={isAr ? 'تسجيل جلسة حلب' : 'Enregistrer Session'}
-            onAddFirstItem={() => setIsMilkingModalOpen(true)}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : () => setIsMilkingModalOpen(true)}
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
-        )}
+        ) : null}
 
         {displayTabMode === 'health' && (
           <div className="space-y-4">
+            {!isReadOnlyAuditor && (
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -1896,6 +1967,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 </div>
               </div>
             </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {evaluateHerdHealthCalendar(herdHealthEvents).map((ev) => (
@@ -1948,7 +2020,7 @@ export const AgricultureLivestockView: React.FC = () => {
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                    {ev.status !== 'completed' ? (
+                    {ev.status !== 'completed' && !isReadOnlyAuditor ? (
                       <AtriumButton
                         variant="outline"
                         size="sm"
@@ -1968,14 +2040,16 @@ export const AgricultureLivestockView: React.FC = () => {
                         {ev.completedDate || ev.scheduledDate}
                       </span>
                     )}
-                    <button
-                      type="button"
-                      aria-label={isAr ? 'حذف' : 'Supprimer'}
-                      onClick={() => deleteHerdHealthEvent(ev.id)}
-                      className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
-                    >
-                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                    </button>
+                    {!isReadOnlyAuditor && (
+                      <button
+                        type="button"
+                        aria-label={isAr ? 'حذف' : 'Supprimer'}
+                        onClick={() => deleteHerdHealthEvent(ev.id)}
+                        className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1983,8 +2057,9 @@ export const AgricultureLivestockView: React.FC = () => {
           </div>
         )}
 
-        {displayTabMode === 'cold_storage' && (
+        {displayTabMode === 'cold_storage' && isColdStorageEnabled && (
           <div className="space-y-4">
+            {!isReadOnlyAuditor && (
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -2070,6 +2145,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 </div>
               </div>
             </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {coldStorageChambers.map((ch) => {
@@ -2118,42 +2194,44 @@ export const AgricultureLivestockView: React.FC = () => {
                         />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                      <div className="flex items-center gap-1.5">
-                        <AtriumButton
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            updateColdStorageChamber({
-                              ...ch,
-                              currentTempC: Math.round((ch.currentTempC - 0.5) * 10) / 10,
-                            })
-                          }
+                    {!isReadOnlyAuditor && (
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                        <div className="flex items-center gap-1.5">
+                          <AtriumButton
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              updateColdStorageChamber({
+                                ...ch,
+                                currentTempC: Math.round((ch.currentTempC - 0.5) * 10) / 10,
+                              })
+                            }
+                          >
+                            -0.5°C
+                          </AtriumButton>
+                          <AtriumButton
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              updateColdStorageChamber({
+                                ...ch,
+                                currentTempC: Math.round((ch.currentTempC + 0.5) * 10) / 10,
+                              })
+                            }
+                          >
+                            +0.5°C
+                          </AtriumButton>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={isAr ? 'حذف' : 'Supprimer'}
+                          onClick={() => deleteColdStorageChamber(ch.id)}
+                          className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
                         >
-                          -0.5°C
-                        </AtriumButton>
-                        <AtriumButton
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            updateColdStorageChamber({
-                              ...ch,
-                              currentTempC: Math.round((ch.currentTempC + 0.5) * 10) / 10,
-                            })
-                          }
-                        >
-                          +0.5°C
-                        </AtriumButton>
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={isAr ? 'حذف' : 'Supprimer'}
-                        onClick={() => deleteColdStorageChamber(ch.id)}
-                        className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
-                      >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
+                    )}
                   </div>
                 );
               })}
@@ -2186,6 +2264,7 @@ export const AgricultureLivestockView: React.FC = () => {
               </span>
             </div>
 
+            {!isReadOnlyAuditor && (
             <div
               data-sq="card"
               data-sq-border="solid"
@@ -2259,6 +2338,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 </div>
               </div>
             </div>
+            )}
 
             <TabTransitionPanel
               isSwitching={tradeModeTransition.isSwitching}
@@ -2288,14 +2368,16 @@ export const AgricultureLivestockView: React.FC = () => {
                             {batch.facilityOrZone || batch.tradeMode} · {batch.startDate}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          aria-label={isAr ? 'حذف' : 'Supprimer'}
-                          onClick={() => deleteTradeBatch(batch.id)}
-                          className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
-                        >
-                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                        </button>
+                        {!isReadOnlyAuditor && (
+                          <button
+                            type="button"
+                            aria-label={isAr ? 'حذف' : 'Supprimer'}
+                            onClick={() => deleteTradeBatch(batch.id)}
+                            className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                       <div className="p-2.5 rounded-lg bg-[var(--panel)] space-y-1">
                         <div className="t-small font-semibold text-[var(--brand-text)]">
@@ -2372,8 +2454,8 @@ export const AgricultureLivestockView: React.FC = () => {
           setAnimalNotesDraft(a.notes || '');
         }}
         onClose={() => setSelectedAnimal(null)}
-        onDelete={handleDelete}
-        holdToDelete
+        onDelete={isReadOnlyAuditor ? undefined : handleDelete}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(animal, tab) => {
           const isLocked =
             animal.isInWithholdingLockout ||
@@ -2395,12 +2477,14 @@ export const AgricultureLivestockView: React.FC = () => {
                     }
                   />
                 </InspectorSection>
-                <InspectorSection index={1}>
-                  <InspectorWideButton
-                    label={!isLocked ? 'Mettre en retrait antibiotique' : 'Rétablir animal sain'}
-                    onClick={() => handleToggleHealth(animal)}
-                  />
-                </InspectorSection>
+                {!isReadOnlyAuditor && (
+                  <InspectorSection index={1}>
+                    <InspectorWideButton
+                      label={!isLocked ? 'Mettre en retrait antibiotique' : 'Rétablir animal sain'}
+                      onClick={() => handleToggleHealth(animal)}
+                    />
+                  </InspectorSection>
+                )}
               </>
             );
           }
@@ -2410,12 +2494,16 @@ export const AgricultureLivestockView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'الملاحظات البيطرية' : isEn ? 'Veterinary Notes' : 'Observations & Prophylaxie'}>
                 <InspectorNotesField
                   value={animalNotesDraft}
-                  onSave={(next) => {
-                    setAnimalNotesDraft(next);
-                    const updated: AgriLivestock = { ...animal, notes: next };
-                    updateLivestock(updated);
-                    setSelectedAnimal(updated);
-                  }}
+                  onSave={
+                    isReadOnlyAuditor
+                      ? undefined
+                      : (next) => {
+                          setAnimalNotesDraft(next);
+                          const updated: AgriLivestock = { ...animal, notes: next };
+                          updateLivestock(updated);
+                          setSelectedAnimal(updated);
+                        }
+                  }
                   placeholder="Vaccinations, vermifuges, dates d'insémination..."
                 />
               </InspectorSection>
@@ -2427,19 +2515,23 @@ export const AgricultureLivestockView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => openEditModal(animal),
-                    },
-                    {
-                      id: 'health',
-                      label: !isLocked ? 'Soins / Retrait' : 'Rétablir Sain',
-                      icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleToggleHealth(animal),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => openEditModal(animal),
+                          },
+                          {
+                            id: 'health',
+                            label: !isLocked ? 'Soins / Retrait' : 'Rétablir Sain',
+                            icon: <AlertTriangle size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleToggleHealth(animal),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(animal.id)
@@ -2583,23 +2675,29 @@ export const AgricultureLivestockView: React.FC = () => {
             : undefined
         }
         statusLabel={
-          activeMilking ? `+${formatMoney(activeMilking.onilTotalSubsidyDzd, language)}` : undefined
+          activeMilking ? `+${formatMoney(activeMilking.onilTotalSubsidyDzd, businessCurrency)}` : undefined
         }
         statusClassName="bg-[var(--ok-bg)] text-[var(--ok-fg)]"
         tabs={[
           { id: 'overview', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Traite' },
           { id: 'tank', label: isAr ? 'خزان التبريد' : isEn ? 'Cooling Tank' : 'Tank & Qualité' },
-          { id: 'onil', label: isAr ? 'دعم ONIL' : isEn ? 'ONIL Subsidy' : 'Prime ONIL' },
+          ...(isOnilDairyEnabled
+            ? [{ id: 'onil', label: isAr ? 'دعم ONIL' : isEn ? 'ONIL Subsidy' : 'Prime ONIL' }]
+            : []),
         ]}
         activeTab={milkingTab}
         onTabChange={setMilkingTab}
         onSelectItem={(m) => setSelectedMilking(m)}
         onClose={() => setSelectedMilking(null)}
-        onDelete={(m) => {
-          deleteMilkingRecord(m.id);
-          if (selectedMilking?.id === m.id) setSelectedMilking(null);
-        }}
-        holdToDelete
+        onDelete={
+          isReadOnlyAuditor
+            ? undefined
+            : (m) => {
+                deleteMilkingRecord(m.id);
+                if (selectedMilking?.id === m.id) setSelectedMilking(null);
+              }
+        }
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(milk, tab) => {
           if (tab === 'tank') {
             return (
@@ -2622,12 +2720,12 @@ export const AgricultureLivestockView: React.FC = () => {
             );
           }
 
-          if (tab === 'onil') {
+          if (tab === 'onil' && isOnilDairyEnabled) {
             return (
               <>
                 <InspectorSection index={0} title={`Subvention ONIL (${milk.onilSubsidyRateDzd ?? onilSubsidyRate} ${businessCurrency}/L)`}>
                   <InspectorBigStat
-                    value={`+${formatMoney(milk.onilTotalSubsidyDzd, language)}`}
+                    value={`+${formatMoney(milk.onilTotalSubsidyDzd, businessCurrency)}`}
                     tone="accent"
                     caption={`${milk.conformingLiters} L conformes · ${milk.destinationDairy}`}
                   />
@@ -2647,13 +2745,17 @@ export const AgricultureLivestockView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'onil',
-                      label: isAr ? 'كشف ONIL' : 'Bordereau ONIL',
-                      icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => setIsOnilModalOpen(true),
-                    },
+                    ...(isOnilDairyEnabled
+                      ? [
+                          {
+                            id: 'onil',
+                            label: isAr ? 'كشف ONIL' : 'Bordereau ONIL',
+                            icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => setIsOnilModalOpen(true),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'export',
                       label: 'CSV',

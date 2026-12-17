@@ -27,6 +27,7 @@ import {
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatMoney } from '../../../utils/rules';
+import { useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   HomeShell,
   HomeHeroRow,
@@ -57,6 +58,13 @@ import {
 // ============================================================================
 export const MedicalHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessDashboard = useCanAccessScreen('dashboard');
+  const canAccessAgenda = useCanAccessScreen('agenda');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeMedicalRole || 'medecin_chef',
@@ -267,7 +275,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
               { value: appointments.length, label: l3(language, 'Rendez-vous', 'Appointments', 'المواعيد') },
               { value: patients.length > 0 ? patients.length : chifaClaims.length, label: patients.length > 0 ? l3(language, 'Patients', 'Patients', 'المرضى') : l3(language, 'Chifa', 'Chifa claims', 'الشفاء') },
             ]}
-            targetScreen="dashboard"
+            targetScreen={canAccessDashboard ? 'dashboard' : 'scheduler'}
           />
         }
         priorityTitle={l3(language, 'Agenda & Rendez-vous du Jour', 'Doctor Priority Agenda', 'أولويات مواعيد الأطباء')}
@@ -280,62 +288,70 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Cliniques', 'Clinical Spaces', 'أقسام العيادة')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'med-queue',
-            tone: 'terracotta',
-            title: l3(language, 'Salle d’Attente & Consultations', 'Queue & Consultations', 'الانتظار والفحوصات'),
-            icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: consultations.length,
-            countLabel: `${waitingCount} ${l3(language, 'en attente', 'waiting', 'في الانتظار')}`,
-            items: queueRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'File d’attente vide.', 'Waiting room is empty.', 'قاعة الانتظار فارغة.'),
-            emptyCtaLabel: l3(language, 'Ouvrir accueil', 'Open queue', 'فتح الانتظار'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'med-queue',
+              tone: 'terracotta',
+              title: l3(language, 'Salle d’Attente & Consultations', 'Queue & Consultations', 'الانتظار والفحوصات'),
+              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: consultations.length,
+              countLabel: `${waitingCount} ${l3(language, 'en attente', 'waiting', 'في الانتظار')}`,
+              items: queueRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'File d’attente vide.', 'Waiting room is empty.', 'قاعة الانتظار فارغة.'),
+              emptyCtaLabel: l3(language, 'Ouvrir accueil', 'Open queue', 'فتح الانتظار'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'med-patients',
-            tone: 'lavender',
-            title: l3(language, 'Dossiers Patients (DMP)', 'Patient Records', 'ملفات المرضى'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: patients.length,
-            items: patientRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun patient enregistré.', 'No patients registered.', 'لا يوجد مرضى.'),
-            emptyCtaLabel: l3(language, 'Créer dossier', 'Add patient', 'إضافة مريض'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'med-patients',
+              tone: 'lavender',
+              title: l3(language, 'Dossiers Patients (DMP)', 'Patient Records', 'ملفات المرضى'),
+              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: patients.length,
+              items: patientRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun patient enregistré.', 'No patients registered.', 'لا يوجد مرضى.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer dossier', 'Add patient', 'إضافة مريض') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'med-prescriptions',
-            tone: 'brown',
-            title: l3(language, 'Ordonnances & Labo', 'Prescriptions & Lab', 'الوصفات والتحاليل'),
-            icon: <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: prescriptions.length,
-            items: rxRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Aucune ordonnance émise.', 'No prescriptions issued.', 'لا توجد وصفات.'),
-            emptyCtaLabel: l3(language, 'Nouvelle ordonnance', 'Open prescriptions', 'فتح الوصفات'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'med-prescriptions',
+              tone: 'brown',
+              title: l3(language, 'Ordonnances & Labo', 'Prescriptions & Lab', 'الوصفات والتحاليل'),
+              icon: <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: prescriptions.length,
+              items: rxRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Aucune ordonnance émise.', 'No prescriptions issued.', 'لا توجد وصفات.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouvelle ordonnance', 'Open prescriptions', 'فتح الوصفات') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'med-billing',
-            tone: 'sage',
-            title: l3(language, 'Caisse & Bordereaux Chifa', 'Chifa & Clinic Cashier', 'الصندوق وتعويضات الشفاء'),
-            icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: chifaClaims.length,
-            items: chifaRows,
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucun bordereau Chifa.', 'No Chifa claims logged.', 'لا توجد فواتير شفاء.'),
-            emptyCtaLabel: l3(language, 'Ouvrir caisse', 'Open billing', 'فتح الفوترة'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'med-billing',
+              tone: 'sage',
+              title: l3(language, 'Caisse & Bordereaux Chifa', 'Chifa & Clinic Cashier', 'الصندوق وتعويضات الشفاء'),
+              icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: chifaClaims.length,
+              items: chifaRows,
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucun bordereau Chifa.', 'No Chifa claims logged.', 'لا توجد فواتير شفاء.'),
+              emptyCtaLabel: canAccessAgenda || !isReadOnlyAuditor ? l3(language, 'Ouvrir caisse', 'Open billing', 'فتح الفوترة') : undefined,
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );
@@ -346,6 +362,11 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeGarageRole || 'gerant',
@@ -598,21 +619,23 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Atelier Auto', 'Garage Workspaces', 'أقسام الورشة')}
         displacedPriorityCard={priorityCardNode}
       >
-        <HomePreviewCard
-          config={{
-            id: 'gar-orders',
-            tone: 'terracotta',
-            title: l3(language, 'Ordres de Réparation (OR)', 'Repair Orders', 'أوامر التصليح'),
-            icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: orders.length,
-            items: orderRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucun ordre de réparation.', 'No repair orders open.', 'لا توجد أوامر تصليح.'),
-            emptyCtaLabel: l3(language, 'Nouvel OR', 'Open orders', 'فتح الأوامر'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'gar-orders',
+              tone: 'terracotta',
+              title: l3(language, 'Ordres de Réparation (OR)', 'Repair Orders', 'أوامر التصليح'),
+              icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: orders.length,
+              items: orderRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucun ordre de réparation.', 'No repair orders open.', 'لا توجد أوامر تصليح.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouvel OR', 'Open orders', 'فتح الأوامر') : l3(language, 'Voir OR', 'Open orders', 'عرض الأوامر'),
+            }}
+          />
+        )}
 
-        {!isParts && (
+        {!isParts && canAccessMembers && (
           <HomePreviewCard
             config={{
               id: 'gar-vehicles',
@@ -623,27 +646,29 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
               items: vehicleRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun véhicule référencé.', 'No vehicles registered.', 'لا توجد مركبات.'),
-              emptyCtaLabel: l3(language, 'Ajouter véhicule', 'Open vehicles', 'عرض المركبات'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ajouter véhicule', 'Open vehicles', 'عرض المركبات') : undefined,
             }}
           />
         )}
 
-        <HomePreviewCard
-          config={{
-            id: 'gar-parts',
-            tone: 'brown',
-            title: l3(language, 'Magasin Pièces Détachées', 'Spare Parts Inventory', 'مخزن قطع الغيار'),
-            icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: parts.length,
-            countLabel: `${lowPartsCount} ${l3(language, 'critiques', 'low', 'منخفضة')}`,
-            items: partRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Aucune pièce en stock.', 'No spare parts listed.', 'المخزن فارغ.'),
-            emptyCtaLabel: l3(language, 'Gérer pièces', 'Open parts', 'فتح المخزن'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'gar-parts',
+              tone: 'brown',
+              title: l3(language, 'Magasin Pièces Détachées', 'Spare Parts Inventory', 'مخزن قطع الغيار'),
+              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: parts.length,
+              countLabel: `${lowPartsCount} ${l3(language, 'critiques', 'low', 'منخفضة')}`,
+              items: partRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Aucune pièce en stock.', 'No spare parts listed.', 'المخزن فارغ.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Gérer pièces', 'Open parts', 'فتح المخزن') : l3(language, 'Voir pièces', 'Open parts', 'عرض المخزن'),
+            }}
+          />
+        )}
 
-        {!isTech && !isParts && (
+        {!isTech && !isParts && canAccessFinance && (
           <HomePreviewCard
             config={{
               id: 'gar-billing',
@@ -668,6 +693,11 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessMandates = useCanAccessScreen('realestate_mandates');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeRealEstateRole || 'direction',
@@ -899,7 +929,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
                       `${properties.length} properties listed, ${visits.length} visit slip(s), and ${mandates.length} mandate(s).`,
                       `${properties.length} عقارات، ${visits.length} وصولات زيارة و${mandates.length} وكالات.`
                     )
-                  : isNegociateur
+                  : isNotaireCompta
                   ? l3(
                       language,
                       `${properties.length} bien(s) en vitrine, ${mandates.length} mandat(s) et ${visits.length} visite(s) terrain.`,
@@ -944,7 +974,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Agence Immobilière', 'Real Estate Spaces', 'أقسام الوكالة')}
         displacedPriorityCard={priorityCardNode}
       >
-        {!isLocatif && (
+        {!isLocatif && canAccessMandates && (
           <HomePreviewCard
             config={{
               id: 're-mandates',
@@ -955,12 +985,12 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               items: mandateRows,
               targetScreen: 'realestate_mandates',
               emptyTitle: l3(language, 'Aucun mandat enregistré.', 'No mandates registered.', 'لا توجد وكالات.'),
-              emptyCtaLabel: l3(language, 'Nouveau mandat', 'Add mandate', 'إضافة وكالة'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouveau mandat', 'Add mandate', 'إضافة وكالة') : undefined,
             }}
           />
         )}
 
-        {!isNotaireCompta && (
+        {!isNotaireCompta && canAccessMembers && (
           <HomePreviewCard
             config={{
               id: 're-properties',
@@ -971,12 +1001,12 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               items: propertyRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun bien répertorié.', 'No properties listed.', 'لا توجد عقارات.'),
-              emptyCtaLabel: l3(language, 'Ajouter bien', 'Add property', 'إضافة عقار'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ajouter bien', 'Add property', 'إضافة عقار') : undefined,
             }}
           />
         )}
 
-        {!isNegociateur && (
+        {!isNegociateur && canAccessScheduler && (
           <HomePreviewCard
             config={{
               id: 're-leases',
@@ -987,12 +1017,12 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               items: leaseRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun bail actif.', 'No active leases.', 'لا توجد عقود إيجار.'),
-              emptyCtaLabel: l3(language, 'Créer bail', 'Open leases', 'فتح العقود'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer bail', 'Open leases', 'فتح العقود') : undefined,
             }}
           />
         )}
 
-        {!isNegociateur && (
+        {!isNegociateur && canAccessFinance && (
           <HomePreviewCard
             config={{
               id: 're-finance',
@@ -1017,6 +1047,11 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessFinance = useCanAccessScreen('finance');
   const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
       role: s.activeManufacturingRole || 'gerant',
@@ -1383,7 +1418,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Atelier & Stock', 'Factory Spaces', 'أقسام المصنع')}
         displacedPriorityCard={priorityCardNode}
       >
-        {!isStorekeeper && (
+        {!isStorekeeper && canAccessScheduler && (
           <HomePreviewCard
             config={{
               id: 'mfg-orders',
@@ -1394,12 +1429,12 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               items: orderRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun OF planifié.', 'No production orders.', 'لا توجد أوامر تصنيع.'),
-              emptyCtaLabel: l3(language, 'Lancer un OF', 'Create order', 'إنشاء أمر'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Lancer un OF', 'Create order', 'إنشاء أمر') : undefined,
             }}
           />
         )}
 
-        {!isQuality && (
+        {!isQuality && canAccessMembers && (
           <HomePreviewCard
             config={{
               id: 'mfg-materials',
@@ -1416,7 +1451,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           />
         )}
 
-        {!isStorekeeper && !isQuality && (
+        {!isStorekeeper && !isQuality && canAccessShop && (
           <HomePreviewCard
             config={{
               id: 'mfg-bom-card',
@@ -1427,12 +1462,12 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               items: bomRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune nomenclature.', 'No BOMs created.', 'لا توجد وصفات.'),
-              emptyCtaLabel: l3(language, 'Créer BOM', 'Open BOMs', 'فتح الوصفات'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer BOM', 'Open BOMs', 'فتح الوصفات') : undefined,
             }}
           />
         )}
 
-        {!isStorekeeper && (
+        {!isStorekeeper && canAccessFinance && (
           <HomePreviewCard
             config={{
               id: 'mfg-qc',

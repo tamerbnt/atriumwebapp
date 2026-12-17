@@ -15,6 +15,7 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import {
   formatDisclosureSummary,
   resolveInitialDisclosureState,
@@ -107,6 +108,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
 
   const [parcelId, setParcelId] = useState(parcels[0]?.id || 'parc_01');
@@ -118,9 +120,9 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
   const [dosage, setDosage] = useState('2.5 kg/ha');
   const [totalQuantityUsed, setTotalQuantityUsed] = useState('20');
   const [darDays, setDarDays] = useState('7');
-  const [operator, setOperator] = useState('Abdelkader (Chef Culture)');
+  const [operator, setOperator] = useState(currentUser?.fullName || '');
   const [safetyGearConfirmed, setSafetyGearConfirmed] = useState(true);
-  const [notes, setNotes] = useState('Pulvérisation matinale par temps calme. Vitesse tracteur 6 km/h.');
+  const [notes, setNotes] = useState('');
   const [showOperatorAndNotes, setShowOperatorAndNotes] = useState(false);
 
   useEffect(() => {
@@ -150,12 +152,12 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
       setDosage(INPV_PRESETS[0].dosage);
       setTotalQuantityUsed('20');
       setDarDays(String(INPV_PRESETS[0].darDays));
-      setOperator('Abdelkader (Chef Culture)');
+      setOperator(currentUser?.fullName || '');
       setSafetyGearConfirmed(true);
-      setNotes('Pulvérisation matinale par temps calme. Vitesse tracteur 6 km/h.');
+      setNotes('');
       setShowOperatorAndNotes(false);
     }
-  }, [logToEdit, parcels]);
+  }, [logToEdit, parcels, currentUser?.fullName]);
 
   const handleApplyPreset = (preset: InpvPreset) => {
     setProductName(preset.name);
@@ -167,6 +169,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const activeAccountId = (logToEdit?.accountId || currentBranch?.accountId || account?.id || '').trim();
     const activeBranchId = (logToEdit?.branchId || currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {
@@ -553,11 +556,13 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
             <Button tone="soft" size={40} onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
-              {logToEdit
-                ? (isAr ? 'حفظ التعديلات' : 'Enregistrer')
-                : (isAr ? 'تأكيد وقيد المعالجة' : 'Consigner le Traitement Phyto')}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+                {logToEdit
+                  ? (isAr ? 'حفظ التعديلات' : 'Enregistrer')
+                  : (isAr ? 'تأكيد وقيد المعالجة' : 'Consigner le Traitement Phyto')}
+              </Button>
+            )}
           </div>
         </form>
       </div>

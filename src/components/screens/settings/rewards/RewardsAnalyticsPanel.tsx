@@ -12,10 +12,12 @@ import {
   computeOutstandingLiabilityCentimes,
 } from '../../../../utils/rewardsEngine';
 import { centimesToDzd } from '../../../../utils/money';
+import { formatMoney } from '../../../../utils/rules';
 import { AtriumButton } from '../../../ui/AtriumButton';
 
 interface RewardsAnalyticsPanelProps {
   language: SupportedLanguage;
+  currency?: string;
   canEdit: boolean;
   policy: RewardsPolicyConfig;
   wallets: RewardWallet[];
@@ -27,6 +29,7 @@ interface RewardsAnalyticsPanelProps {
 
 export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
   language,
+  currency = 'DZD',
   canEdit,
   policy,
   wallets,
@@ -89,13 +92,13 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
         <div data-sq="card" className="p-3 bg-[var(--card)] border border-[var(--line)]">
           <div className="t-cap text-[var(--muted)]">{L('Prepaid Cash Avoir', 'Avoir Cash Déposé', 'الرصيد المسبق الدفع')}</div>
           <div className="t-kpi-s font-bold tabular-nums text-[var(--ink)]">
-            {centimesToDzd(metrics.totalPrepaidAvoirCentimes).toLocaleString('en-US')} DZD
+            {formatMoney(centimesToDzd(metrics.totalPrepaidAvoirCentimes), currency)}
           </div>
         </div>
         <div data-sq="card" className="p-3 bg-[var(--card)] border border-[var(--line)]">
           <div className="t-cap text-[var(--muted)]">{L('Promo Liability (SCF)', 'Engagement Fidélité', 'الالتزام الترويجي')}</div>
           <div className="t-kpi-s font-bold tabular-nums text-[var(--brand-text)]">
-            {centimesToDzd(metrics.outstandingLiabilityCentimes).toLocaleString('en-US')} DZD
+            {formatMoney(centimesToDzd(metrics.outstandingLiabilityCentimes), currency)}
           </div>
         </div>
         <div data-sq="card" className="p-3 bg-[var(--card)] border border-[var(--line)]">
@@ -107,7 +110,7 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
         <div data-sq="card" className="p-3 bg-[var(--card)] border border-[var(--line)]">
           <div className="t-cap text-[var(--muted)]">{L('Total Redeemed', 'Total Utilisé', 'إجمالي المستبدل')}</div>
           <div className="t-kpi-s font-bold tabular-nums text-[var(--ok-fg)]">
-            {centimesToDzd(metrics.totalRedeemedCentimes).toLocaleString('en-US')} DZD
+            {formatMoney(centimesToDzd(metrics.totalRedeemedCentimes), currency)}
           </div>
         </div>
       </div>
@@ -126,7 +129,9 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
                 variant="ghost"
                 disabled={metrics.unnotifiedIds.length === 0}
                 icon={<BellRing size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => onMarkExpiryNotified(metrics.unnotifiedIds)}
+                onClick={() => {
+                  if (canEdit) onMarkExpiryNotified(metrics.unnotifiedIds);
+                }}
               >
                 {L(
                   `Send Notice (${metrics.unnotifiedIds.length})`,
@@ -137,7 +142,9 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
               <AtriumButton
                 size="sm"
                 variant="primary"
-                onClick={() => onProcessExpiryBatch()}
+                onClick={() => {
+                  if (canEdit) onProcessExpiryBatch();
+                }}
               >
                 {L('Process Eligible Expiry', 'Expirer Lots Éligibles', 'معالجة الانتهاء المؤهل')}
               </AtriumButton>
@@ -163,7 +170,7 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
                 <div>
                   <span className="font-semibold text-[var(--ink)]">
                     {lot.currencyKind === 'reward_credit'
-                      ? `${centimesToDzd(lot.remainingUnits)} DZD`
+                      ? formatMoney(centimesToDzd(lot.remainingUnits), currency)
                       : `${lot.remainingUnits} ${lot.currencyKind}`}
                   </span>
                   <span className="t-cap text-[var(--muted)] ms-2">
@@ -202,8 +209,8 @@ export const RewardsAnalyticsPanel: React.FC<RewardsAnalyticsPanelProps> = ({
                 {line.accountCode} · <span className="font-sans font-normal">{line.label}</span>
               </span>
               <span className="text-[var(--muted)]">
-                D: {centimesToDzd(line.debitCentimes).toLocaleString('en-US')} DZD · C:{' '}
-                {centimesToDzd(line.creditCentimes).toLocaleString('en-US')} DZD
+                D: {formatMoney(centimesToDzd(line.debitCentimes), currency)} · C:{' '}
+                {formatMoney(centimesToDzd(line.creditCentimes), currency)}
               </span>
             </div>
           ))}

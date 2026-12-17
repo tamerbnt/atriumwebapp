@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { syncCoordinator } from '../syncCoordinator';
+import { recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   BiDateRangePreset,
   BiKpiCategory,
@@ -89,30 +89,46 @@ export const biService = {
       return { definitions: [], savedReports: [], snapshots: [] };
     }
     const bizUuid = toValidUuid(businessId);
-    try {
-      const fetchTable = (tbl: string) =>
-        fetchAllPages<any>((from, to) =>
-          (client as any)
-            .from(tbl)
-            .select('*')
-            .eq('business_id', bizUuid)
-            .is('deleted_at', null)
-            .order('created_at', { ascending: false })
-            .range(from, to)
+    const fetchTable = async (tbl: string): Promise<any[]> => {
+      try {
+        return await fetchAllPages<any>(
+          (from, to) =>
+            (client as any)
+              .from(tbl)
+              .select('*')
+              .eq('business_id', bizUuid)
+              .is('deleted_at', null)
+              .order('created_at', { ascending: false })
+              .range(from, to),
+          { throwOnError: true }
         );
-      const [defRows, repRows, snapRows] = await Promise.all([
-        fetchTable('bi_kpi_definitions'),
-        fetchTable('bi_saved_reports'),
-        fetchTable('bi_report_snapshots'),
-      ]);
-      return {
-        definitions: defRows.map(mapBiKpiDefinitionFromDb),
-        savedReports: repRows.map(mapBiSavedReportFromDb),
-        snapshots: snapRows.map(mapBiReportSnapshotFromDb),
-      };
-    } catch {
-      return { definitions: [], savedReports: [], snapshots: [] };
-    }
+      } catch (err: any) {
+        const code = String(err?.code || '');
+        const msg = err?.message || String(err);
+        const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+        console[permanentError ? 'error' : 'warn'](
+          `[biService] fetch ${tbl} failed${code ? ` (${code})` : ''}:`,
+          msg
+        );
+        recordSyncOutcome(tbl, undefined, {
+          success: false,
+          queued: false,
+          permanentError,
+          error: msg,
+        });
+        return [];
+      }
+    };
+    const [defRows, repRows, snapRows] = await Promise.all([
+      fetchTable('bi_kpi_definitions'),
+      fetchTable('bi_saved_reports'),
+      fetchTable('bi_report_snapshots'),
+    ]);
+    return {
+      definitions: defRows.map(mapBiKpiDefinitionFromDb),
+      savedReports: repRows.map(mapBiSavedReportFromDb),
+      snapshots: snapRows.map(mapBiReportSnapshotFromDb),
+    };
   },
 
   async upsertKpiDefinition(def: BiKpiDefinition): Promise<void> {

@@ -27,6 +27,7 @@ import {
 import { LogisticsShipment } from '../../../types';
 import { localizeStatus } from '../../../utils/rules';
 import { detectDuplicateParcelScan } from '../../../utils/logisticsDepth';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { logisticsService } from '../../../lib/supabase';
 import { useLogisticsData } from './logisticsData';
 import { LogisticsTrackingDrawer } from './LogisticsTrackingDrawer';
@@ -99,7 +100,7 @@ const playSound = (type: 'success' | 'error') => {
 };
 
 export const LogisticsScannerView: React.FC = () => {
-  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode, activeLogisticsRole } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
@@ -107,10 +108,15 @@ export const LogisticsScannerView: React.FC = () => {
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeLogisticsRole: s.activeLogisticsRole,
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canSealBag =
+    !isReadOnlyAuditor &&
+    !['livreur', 'fleet_manager', 'hq_cod_treasurer'].includes(activeLogisticsRole || '');
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const cleanTrackingPrefix =
@@ -118,7 +124,7 @@ export const LogisticsScannerView: React.FC = () => {
       .trim()
       .replace(/-+$/, '')
       .toUpperCase() || 'ATR';
-  const { shipments, bags, parcelEvents, updateShipmentStatus, sealBag, addParcelEvent } =
+  const { shipments, bags, parcelEvents, updateShipment, updateShipmentStatus, addBag, sealBag, addParcelEvent } =
     useLogisticsData();
 
   const [scanMode, setScanMode] = useState<'Intake' | 'Bagging' | 'Unbagging'>('Bagging');
@@ -208,10 +214,17 @@ export const LogisticsScannerView: React.FC = () => {
       const now = new Date().toLocaleTimeString();
 
       if (found) {
+        if (isReadOnlyAuditor) {
+          showToast(isAr ? 'وضع التدقيق للقراءة فقط' : 'Mode auditeur : lecture seule', 'info');
+          setSelectedShipment(found);
+          setScannedCode('');
+          return;
+        }
         const dup = detectDuplicateParcelScan({
           trackingCode: clean,
           stage: scanMode,
           shipmentStatus: found.status,
+          currentBagId: found.bagId,
           targetBagId: scanMode === 'Bagging' ? activeBag?.id : undefined,
           recentSessionScans: scanHistory,
         });
@@ -238,7 +251,13 @@ export const LogisticsScannerView: React.FC = () => {
         }
 
         playSound('success');
-        updateShipmentStatus(found.id, dup.targetStatus);
+        if (scanMode === 'Bagging' && activeBag) {
+          updateShipment({ ...found, status: dup.targetStatus, bagId: activeBag.id });
+        } else if (scanMode === 'Unbagging' && found.bagId) {
+          updateShipment({ ...found, status: dup.targetStatus, bagId: undefined });
+        } else {
+          updateShipmentStatus(found.id, dup.targetStatus);
+        }
         void logisticsService
           .scanParcelGuarded({
             parcelId: found.id,
@@ -286,7 +305,7 @@ export const LogisticsScannerView: React.FC = () => {
       setScannedCode('');
       inputRef.current?.focus();
     },
-    [shipments, updateShipmentStatus, scanMode, isAr, activeBag, scanHistory, allowDuplicateOverride, currentBranch?.name, addParcelEvent]
+    [shipments, isReadOnlyAuditor, updateShipment, updateShipmentStatus, scanMode, isAr, activeBag, scanHistory, allowDuplicateOverride, currentBranch?.name, addParcelEvent]
   );
 
   const handleScanSubmit = (e: React.FormEvent) => {
@@ -323,7 +342,7 @@ export const LogisticsScannerView: React.FC = () => {
 
   const handleSealActiveBag = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBag) return;
+    if (!canSealBag || !activeBag) return;
     if (!securitySealInput.trim()) {
       showToast(
         isAr ? 'يرجى إدخال رقم الختم الأمني' : 'Numéro de scellé obligatoire',
@@ -335,6 +354,26 @@ export const LogisticsScannerView: React.FC = () => {
     sealBag(activeBag.id, securitySealInput.trim());
     setIsSealModalOpen(false);
     setSecuritySealInput('');
+  };
+
+  const handleCreateQuickBag = () => {
+    if (!canSealBag) return;
+    const bagCode = allocateDocumentNumber('log_bag', new Date().toISOString().slice(0, 10), 'SAC').formattedNumber;
+    const newId = `bag_${Date.now()}`;
+    addBag({
+      id: newId,
+      accountId: currentBranch?.accountId || '',
+      businessId: currentBranch?.businessId || '',
+      branchId: currentBranch?.id,
+      bagCode,
+      originHubWilaya: '16',
+      destinationHubWilaya: '31',
+      shipmentIds: [],
+      totalWeightKg: 0,
+      status: 'Open',
+      createdAt: new Date().toISOString(),
+    });
+    setSelectedBagId(newId);
   };
 
   const filteredShipments = useMemo(() => {
@@ -829,7 +868,17 @@ export const LogisticsScannerView: React.FC = () => {
                   }))}
                 />
 
-                {activeBag.status === 'Open' && (
+                {canSealBag && (
+                  <AtriumButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleCreateQuickBag}
+                    icon={<Boxes size={16} strokeWidth={2} aria-hidden="true" />}
+                  >
+                    {isAr ? 'حقيبة جديدة' : 'Nouveau Sac'}
+                  </AtriumButton>
+                )}
+                {canSealBag && activeBag.status === 'Open' && (
                   <AtriumButton
                     variant="primary"
                     size="sm"

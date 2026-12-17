@@ -61,6 +61,7 @@ export interface TaskSlideOverInspectorProps {
   onJumpToLink: (task: AtriumTask) => void;
   onDelete: (task: AtriumTask) => void;
   onCopied?: (text: string) => void;
+  isReadOnly?: boolean;
 }
 
 export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = React.memo(({
@@ -86,6 +87,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
   onJumpToLink,
   onDelete,
   onCopied,
+  isReadOnly = false,
 }) => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -190,8 +192,8 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
       onTabChange={(tabId) => setActiveTab(tabId as 'overview' | 'checklist' | 'activity')}
       onClose={onClose}
       onSelectItem={onSelectTask}
-      onDelete={onDelete}
-      holdToDelete
+      onDelete={isReadOnly ? undefined : onDelete}
+      holdToDelete={!isReadOnly}
       deleteLabel={L('Hold to delete task', 'Maintenir pour supprimer', 'اضغط مطولاً للحذف')}
       renderBody={(item, currentTab, entranceEpoch) => {
         const doneCount = item.checklist.filter((c) => c.done).length;
@@ -230,20 +232,22 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 index={1}
                 title={L('Action Steps', 'Liste des sous-tâches', 'قائمة الخطوات')}
               >
-                <form onSubmit={(e) => handleStepAdd(e, item)} className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <LabelInput
-                      label=""
-                      value={newStepLabel}
-                      onChange={setNewStepLabel}
-                      placeholder={L('New checklist step...', 'Ajouter une sous-tâche...', 'أضف خطوة جديدة...')}
-                      height={38}
-                    />
-                  </div>
-                  <AtriumButton type="submit" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
-                    {L('Add', 'Ajouter', 'إضافة')}
-                  </AtriumButton>
-                </form>
+                {!isReadOnly && (
+                  <form onSubmit={(e) => handleStepAdd(e, item)} className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <LabelInput
+                        label=""
+                        value={newStepLabel}
+                        onChange={setNewStepLabel}
+                        placeholder={L('New checklist step...', 'Ajouter une sous-tâche...', 'أضف خطوة جديدة...')}
+                        height={38}
+                      />
+                    </div>
+                    <AtriumButton type="submit" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
+                      {L('Add', 'Ajouter', 'إضافة')}
+                    </AtriumButton>
+                  </form>
+                )}
 
                 {item.checklist.length === 0 ? (
                   <KineticEmptyStateMotion motionKey={`chk_empty_${item.id}`}>
@@ -269,8 +273,11 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                       >
                         <button
                           type="button"
-                          onClick={() => onToggleChecklist(item, step.id)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-start cursor-pointer"
+                          disabled={isReadOnly}
+                          onClick={() => {
+                            if (!isReadOnly) onToggleChecklist(item, step.id);
+                          }}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-start cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <span
                             className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border transition-colors ${
@@ -291,14 +298,16 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                             {step.label}
                           </span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onRemoveChecklistItem(item, step.id)}
-                          className="text-[var(--text-3)] hover:text-[var(--atr-danger)] cursor-pointer shrink-0 p-1"
-                          aria-label={L('Remove subtask', 'Supprimer étape', 'حذف الخطوة')}
-                        >
-                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                        </button>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveChecklistItem(item, step.id)}
+                            className="text-[var(--text-3)] hover:text-[var(--atr-danger)] cursor-pointer shrink-0 p-1"
+                            aria-label={L('Remove subtask', 'Supprimer étape', 'حذف الخطوة')}
+                          >
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -315,37 +324,39 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 index={0}
                 title={L('Team Comments & @Mentions', 'Commentaires & @Mentions', 'التعليقات والإشارات')}
               >
-                <form
-                  onSubmit={(e) => void handleCommentSubmit(e, item)}
-                  className="flex flex-col gap-2 p-3 rounded-[var(--r-card,16px)] bg-[var(--chip)]"
-                >
-                  <LabelInput
-                    label=""
-                    value={commentDraft}
-                    onChange={setCommentDraft}
-                    placeholder={L('Write an update or @mention...', 'Écrire une note ou un suivi...', 'اكتب تعليقاً أو متابعة...')}
-                    height={38}
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex-1">
-                      <LabelSelect
-                        label=""
-                        value={mentionId}
-                        onChange={setMentionId}
-                        options={[
-                          { value: '', label: L('@Mention staff (optional)', '@Mentionner (optionnel)', 'إشارة لموظف') },
-                          ...activeStaff.map((s) => ({
-                            value: s.id,
-                            label: `@${s.fullName}`,
-                          })),
-                        ]}
-                      />
+                {!isReadOnly && (
+                  <form
+                    onSubmit={(e) => void handleCommentSubmit(e, item)}
+                    className="flex flex-col gap-2 p-3 rounded-[var(--r-card,16px)] bg-[var(--chip)]"
+                  >
+                    <LabelInput
+                      label=""
+                      value={commentDraft}
+                      onChange={setCommentDraft}
+                      placeholder={L('Write an update or @mention...', 'Écrire une note ou un suivi...', 'اكتب تعليقاً أو متابعة...')}
+                      height={38}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex-1">
+                        <LabelSelect
+                          label=""
+                          value={mentionId}
+                          onChange={setMentionId}
+                          options={[
+                            { value: '', label: L('@Mention staff (optional)', '@Mentionner (optionnel)', 'إشارة لموظف') },
+                            ...activeStaff.map((s) => ({
+                              value: s.id,
+                              label: `@${s.fullName}`,
+                            })),
+                          ]}
+                        />
+                      </div>
+                      <AtriumButton type="submit" size="sm" icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}>
+                        {L('Post', 'Publier', 'إرسال')}
+                      </AtriumButton>
                     </div>
-                    <AtriumButton type="submit" size="sm" icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}>
-                      {L('Post', 'Publier', 'إرسال')}
-                    </AtriumButton>
-                  </div>
-                </form>
+                  </form>
+                )}
 
                 {item.comments.length === 0 ? (
                   <KineticEmptyStateMotion motionKey={`cmt_empty_${item.id}`}>
@@ -421,49 +432,51 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
         // OVERVIEW & TEAM TAB
         return (
           <div className="flex flex-col gap-[var(--s4,16px)]">
-            <InspectorQuickActions
-              actions={[
-                {
-                  id: 'toggle-done',
-                  label:
-                    item.status === 'done'
-                      ? L('Reopen Task', 'Réouvrir', 'إعادة فتح')
-                      : L('Mark Done', 'Terminer', 'إنجاز'),
-                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                  primary: item.status !== 'done',
-                  onClick: () => onStatusChange(item, item.status === 'done' ? 'todo' : 'done'),
-                },
-                {
-                  id: 'edit-full',
-                  label: L('Full Edit', 'Modifier', 'تعديل كامل'),
-                  icon: <Pencil size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: (e) => onEditModal(item, e.currentTarget),
-                },
-                item.assignees.length === 0
-                  ? {
-                      id: 'claim',
-                      label: L('Claim Pool', 'Prendre', 'استلام'),
-                      icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => onClaimTask(item),
-                    }
-                  : {
-                      id: 'block',
-                      label: L('Block', 'Bloquer', 'تعليق'),
-                      icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => onStatusChange(item, 'blocked'),
-                    },
-                ...(canJumpToLink(item)
-                  ? [
-                      {
-                        id: 'open-link',
-                        label: L('Open Record', 'Dossier lié', 'فتح السجل'),
-                        icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
-                        onClick: () => onJumpToLink(item),
+            {!isReadOnly && (
+              <InspectorQuickActions
+                actions={[
+                  {
+                    id: 'toggle-done',
+                    label:
+                      item.status === 'done'
+                        ? L('Reopen Task', 'Réouvrir', 'إعادة فتح')
+                        : L('Mark Done', 'Terminer', 'إنجاز'),
+                    icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    primary: item.status !== 'done',
+                    onClick: () => onStatusChange(item, item.status === 'done' ? 'todo' : 'done'),
+                  },
+                  {
+                    id: 'edit-full',
+                    label: L('Full Edit', 'Modifier', 'تعديل كامل'),
+                    icon: <Pencil size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e) => onEditModal(item, e.currentTarget),
+                  },
+                  item.assignees.length === 0
+                    ? {
+                        id: 'claim',
+                        label: L('Claim Pool', 'Prendre', 'استلام'),
+                        icon: <UserPlus size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => onClaimTask(item),
+                      }
+                    : {
+                        id: 'block',
+                        label: L('Block', 'Bloquer', 'تعليق'),
+                        icon: <ShieldAlert size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: () => onStatusChange(item, 'blocked'),
                       },
-                    ]
-                  : []),
-              ]}
-            />
+                  ...(canJumpToLink(item)
+                    ? [
+                        {
+                          id: 'open-link',
+                          label: L('Open Record', 'Dossier lié', 'فتح السجل'),
+                          icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => onJumpToLink(item),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
 
             {item.blockedReason && item.status === 'blocked' && (
               <div
@@ -487,7 +500,10 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 <LabelSelect
                   label={L('Status', 'Statut', 'الحالة')}
                   value={item.status}
-                  onChange={(val) => onStatusChange(item, val as TaskStatus)}
+                  disabled={isReadOnly}
+                  onChange={(val) => {
+                    if (!isReadOnly) onStatusChange(item, val as TaskStatus);
+                  }}
                   options={(
                     ['todo', 'in_progress', 'blocked', 'waiting_external', 'in_review', 'done', 'cancelled'] as TaskStatus[]
                   ).map((st) => ({
@@ -498,7 +514,10 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 <LabelSelect
                   label={L('Priority', 'Priorité', 'الأولوية')}
                   value={item.priority}
-                  onChange={(val) => onPriorityChange(item, val as TaskPriority)}
+                  disabled={isReadOnly}
+                  onChange={(val) => {
+                    if (!isReadOnly) onPriorityChange(item, val as TaskPriority);
+                  }}
                   options={[
                     { value: 'low', label: priorityText('low') },
                     { value: 'normal', label: priorityText('normal') },
@@ -572,11 +591,14 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                       <button
                         key={member.id}
                         type="button"
+                        disabled={isReadOnly}
                         data-no-liquid="true"
                         data-sq="ctl-sm"
                         data-sq-border="solid"
-                        onClick={() => onToggleAssignee(item, member.id)}
-                        className={`px-3 py-2 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors ${
+                        onClick={() => {
+                          if (!isReadOnly) onToggleAssignee(item, member.id);
+                        }}
+                        className={`px-3 py-2 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                           isAssigned
                             ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
                             : 'bg-[var(--chip)] [--sq-stroke:var(--line)] text-[var(--muted)]'
@@ -608,7 +630,9 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
             >
               <InspectorNotesField
                 value={item.description || ''}
-                onSave={(next) => onUpdateNotes(item, next)}
+                onSave={(next) => {
+                  if (!isReadOnly) onUpdateNotes(item, next);
+                }}
                 placeholder={L(
                   'Add task notes or execution instructions…',
                   'Ajouter des précisions pour l’équipe…',
@@ -617,12 +641,14 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               />
             </InspectorSection>
 
-            <InspectorWideButton
-              label={L('Edit All Task Fields', 'Ouvrir l’éditeur complet', 'فتح التعديل الكامل')}
-              icon={<Pencil size={16} strokeWidth={2} aria-hidden="true" />}
-              tone="dark"
-              onClick={() => onEditModal(item)}
-            />
+            {!isReadOnly && (
+              <InspectorWideButton
+                label={L('Edit All Task Fields', 'Ouvrir l’éditeur complet', 'فتح التعديل الكامل')}
+                icon={<Pencil size={16} strokeWidth={2} aria-hidden="true" />}
+                tone="dark"
+                onClick={() => onEditModal(item)}
+              />
+            )}
           </div>
         );
       }}

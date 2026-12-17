@@ -6,9 +6,24 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import type { AgriTradeBatch, AgriWeighbridgeTicket } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
+import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AgricultureClientsView: React.FC = () => {
   const { weighbridgeTickets, tradeBatches } = useAgricultureData();
+  const businessCurrency = useBusinessCurrency();
+
+  const matchClientTickets = (client: { id: string; crmPartyId?: string; fullName: string }) => {
+    const nameLower = client.fullName.trim().toLowerCase();
+    return safeTickets.filter((t) => {
+      if (t.crmPartyId && client.crmPartyId) {
+        return t.crmPartyId === client.crmPartyId;
+      }
+      if (t.crmPartyId && t.crmPartyId === client.id) {
+        return true;
+      }
+      return Boolean(nameLower && t.buyerName?.trim().toLowerCase() === nameLower);
+    });
+  };
 
   const safeTickets: AgriWeighbridgeTicket[] = Array.isArray(weighbridgeTickets) ? weighbridgeTickets : [];
   const safeBatches: AgriTradeBatch[] = Array.isArray(tradeBatches) ? tradeBatches : [];
@@ -41,7 +56,7 @@ export const AgricultureClientsView: React.FC = () => {
       primaryKpiLabel="Acheteurs & Collecteurs actifs"
       secondaryKpiLabel="Créances & Pesées à régler"
       darkKpiLabel="Encours Campagne Agricole"
-      balanceLabel="Solde Campagne (DZD)"
+      balanceLabel={`Solde Campagne (${businessCurrency})`}
       domainTabLabel="Pesées & Lots"
       extraFields={[
         {
@@ -71,10 +86,7 @@ export const AgricultureClientsView: React.FC = () => {
         label: 'Pesées Pont',
         icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Scale size={16} strokeWidth={2} aria-hidden="true" /></span>,
         onTrigger: (client) => {
-          const nameLower = client.fullName.trim().toLowerCase();
-          const matched = safeTickets.filter(
-            (t) => nameLower && t.buyerName?.trim().toLowerCase() === nameLower
-          );
+          const matched = matchClientTickets(client);
           const totalKg = matched.reduce((s, t) => s + Number(t.netWeightKg || 0), 0);
           showToast({
             type: 'info',
@@ -84,10 +96,7 @@ export const AgricultureClientsView: React.FC = () => {
         },
       }}
       formatRowOverrides={(client) => {
-        const nameLower = client.fullName.trim().toLowerCase();
-        const matched = safeTickets.filter(
-          (t) => nameLower && t.buyerName?.trim().toLowerCase() === nameLower
-        );
+        const matched = matchClientTickets(client);
         const totalKg = matched.reduce((s, t) => s + Number(t.netWeightKg || 0), 0);
         return {
           metricSecondary: `${totalKg.toLocaleString('en-US')} kg · ${client.meta?.cold_storage_pref || 'Standard'}`,
@@ -108,10 +117,7 @@ export const AgricultureClientsView: React.FC = () => {
         </InspectorSection>
       )}
       renderDomainTab={(client) => {
-        const nameLower = client.fullName.trim().toLowerCase();
-        const clientTickets = safeTickets.filter(
-          (t) => nameLower && t.buyerName?.trim().toLowerCase() === nameLower
-        );
+        const clientTickets = matchClientTickets(client);
         const totalKg = clientTickets.reduce((s, t) => s + Number(t.netWeightKg || 0), 0);
         const totalRevenue = clientTickets.reduce((s, t) => s + Number(t.totalAmountDzd || 0), 0);
 
@@ -121,7 +127,7 @@ export const AgricultureClientsView: React.FC = () => {
               <InspectorBigStat
                 value={`${totalKg.toLocaleString('en-US')} kg`}
                 tone="ok"
-                caption={`${clientTickets.length} bon(s) de pesée · ${formatMoney(totalRevenue)}`}
+                caption={`${clientTickets.length} bon(s) de pesée · ${formatMoney(totalRevenue, businessCurrency)}`}
               />
             </InspectorSection>
 

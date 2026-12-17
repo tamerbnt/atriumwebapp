@@ -306,8 +306,6 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
     (id: string, merchant: string, netAmount: number) => {
       if (isReadOnlyAuditor) return;
       if (!settledIds.includes(id)) {
-        const prevSettled = cloneSnapshot(settledIds);
-        const nextSettled = [...prevSettled, id];
         toggleSettledId(id);
         registerUndoEntry({
           vertical: 'logistics_delivery',
@@ -319,12 +317,12 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
           }),
           entityLabel: merchant,
           toastType: 'success',
-          undo: () => setSettledIds(cloneSnapshot(prevSettled)),
-          redo: () => setSettledIds(cloneSnapshot(nextSettled)),
+          undo: () => toggleSettledId(id),
+          redo: () => toggleSettledId(id),
         });
       }
     },
-    [isReadOnlyAuditor, settledIds, language, businessCurrency, toggleSettledId, setSettledIds]
+    [isReadOnlyAuditor, settledIds, language, businessCurrency, toggleSettledId]
   );
 
   const handleSelectShipment = useCallback(
@@ -972,22 +970,22 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                     label: isAr ? 'تحويل المستحقات' : 'Virer Net',
                     icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: (ids) => {
-                      const prevSettled = cloneSnapshot(settledIds);
-                      const nextSettled = Array.from(new Set([...prevSettled, ...Array.from(ids)]));
-                      setSettledIds(nextSettled);
+                      const newlySettled = Array.from(ids).filter((id) => !settledIds.includes(id));
+                      if (newlySettled.length === 0) return;
+                      newlySettled.forEach((id) => toggleSettledId(id));
                       setSelectedIds(new Set<string>());
                       registerUndoEntry({
                         vertical: 'logistics_delivery',
                         operationType: 'bulk',
                         summary: pickLocalizedText(language, {
-                          en: `Settled ${ids.size} COD shipment(s)`,
-                          fr: `${ids.size} versement(s) marqués comme virés`,
-                          ar: `تم تحويل مستحقات ${ids.size} شحنة`,
+                          en: `Settled ${newlySettled.length} COD shipment(s)`,
+                          fr: `${newlySettled.length} versement(s) marqués comme virés`,
+                          ar: `تم تحويل مستحقات ${newlySettled.length} شحنة`,
                         }),
-                        affectedCount: ids.size,
+                        affectedCount: newlySettled.length,
                         toastType: 'success',
-                        undo: () => setSettledIds(cloneSnapshot(prevSettled)),
-                        redo: () => setSettledIds(cloneSnapshot(nextSettled)),
+                        undo: () => newlySettled.forEach((id) => toggleSettledId(id)),
+                        redo: () => newlySettled.forEach((id) => toggleSettledId(id)),
                       });
                     },
                   }

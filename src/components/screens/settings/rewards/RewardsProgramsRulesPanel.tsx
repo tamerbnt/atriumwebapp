@@ -32,6 +32,7 @@ import {
   renderRulePlainSentence,
 } from '../../../../utils/rewardsEngine';
 import { centimesToDzd, dzdToCentimes } from '../../../../utils/money';
+import { formatMoney } from '../../../../utils/rules';
 import { AtriumButton } from '../../../ui/AtriumButton';
 import { LabelInput } from '../../../ui/LabelInput';
 import { LabelSelect } from '../../../ui/LabelSelect';
@@ -39,6 +40,7 @@ import { LabelSelect } from '../../../ui/LabelSelect';
 interface RewardsProgramsRulesPanelProps {
   category: BusinessCategory;
   language: SupportedLanguage;
+  currency?: string;
   canEdit: boolean;
   policy: RewardsPolicyConfig;
   programs: RewardProgram[];
@@ -96,6 +98,7 @@ const ALL_TRIGGERS: Array<{ value: RewardTriggerType; en: string; fr: string; ar
 export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps> = ({
   category,
   language,
+  currency = 'DZD',
   canEdit,
   policy,
   programs,
@@ -233,20 +236,20 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
       { value: '', label: L('Any Formule / Cart Item', 'Toutes formules / Articles', 'كل الصيغ والخدمات') },
     ];
     for (const f of formules) {
-      out.push({ value: f.id, label: `${f.name} (${f.priceAmount} DZD)` });
+      out.push({ value: f.id, label: `${f.name} (${formatMoney(f.priceAmount, f.currency || currency)})` });
     }
     for (const p of plans) {
-      out.push({ value: p.id, label: `${p.name} (${p.price.amount} DZD)` });
+      out.push({ value: p.id, label: `${p.name} (${formatMoney(p.price.amount, p.price.currency || currency)})` });
     }
     for (const s of services) {
-      out.push({ value: s.id, label: `${s.name} (${s.price} DZD)` });
+      out.push({ value: s.id, label: `${s.name} (${formatMoney(s.price, currency)})` });
     }
     return out;
-  }, [formules, plans, services, language]);
+  }, [formules, plans, services, language, currency]);
 
   const handleCreateProgram = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!progName.trim() || isLocked) return;
+    if (!canEdit || !progName.trim() || isLocked) return;
     const created = onUpsertProgram({
       name: progName.trim(),
       budgetCapCentimes: Number(progBudgetDzd) > 0 ? dzdToCentimes(Number(progBudgetDzd)) : undefined,
@@ -261,7 +264,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
 
   const handleCreateRule = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked) return;
+    if (!canEdit || isLocked) return;
     let targetProgId = activeProgId;
     if (!targetProgId) {
       const autoProg = onUpsertProgram({
@@ -292,7 +295,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
 
   const handleCreateTier = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tierName.trim() || isLocked) return;
+    if (!canEdit || !tierName.trim() || isLocked) return;
     onUpsertTier({
       name: tierName.trim(),
       rankOrder: tiers.length + 1,
@@ -306,7 +309,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
 
   const handleIssueVoucher = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked) return;
+    if (!canEdit || isLocked) return;
     const rawVal = Math.max(0, Number(voucherValDzd || 0));
     const rewardValue =
       voucherKind === 'discount_fixed_centimes' || voucherKind === 'credit_centimes'
@@ -411,7 +414,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
             />
             <LabelInput
               field="progBudget"
-              label={L('Budget Cap (DZD, optional)', 'Plafond Budget (DA, optionnel)', 'سقف الميزانية (دج)')}
+              label={L(`Budget Cap (${currency}, optional)`, `Plafond Budget (${currency}, optionnel)`, `سقف الميزانية (${currency})`)}
               type="number"
               min={0}
               value={progBudgetDzd}
@@ -453,8 +456,8 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                       </span>
                     </div>
                     <div className="t-cap text-[var(--muted)] tabular-nums">
-                      {prog.scope} · {L('Spent', 'Engagé', 'المصروف')}: {spentDzd.toLocaleString('en-US')} DZD
-                      {capDzd != null ? ` / ${capDzd.toLocaleString('en-US')} DZD (${pct}%)` : ''}
+                      {prog.scope} · {L('Spent', 'Engagé', 'المصروف')}: {formatMoney(spentDzd, currency)}
+                      {capDzd != null ? ` / ${formatMoney(capDzd, currency)} (${pct}%)` : ''}
                     </div>
                     {pct != null && (
                       <div className="h-1.5 w-full max-w-xs rounded-full bg-[var(--line)] overflow-hidden">
@@ -545,7 +548,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--s3,12px)]">
               <LabelInput
                 field="minAmountDzd"
-                label={L('Min Eligible Spend (DZD)', 'Montant minimum (DA)', 'الحد الأدنى للمبلغ (دج)')}
+                label={L(`Min Eligible Spend (${currency})`, `Montant minimum (${currency})`, `الحد الأدنى للمبلغ (${currency})`)}
                 type="number"
                 min={0}
                 value={minAmountDzd}
@@ -602,7 +605,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                 options={[
                   { value: 'points', label: L('Points', 'Points', 'نقاط') },
                   { value: 'stamps', label: L('Stamps', 'Tampons', 'أختام') },
-                  { value: 'credit_centimes', label: L('Reward Credit (DZD)', 'Crédit Récompense (DA)', 'رصيد مكافأة (دج)') },
+                  { value: 'credit_centimes', label: L(`Reward Credit (${currency})`, `Crédit Récompense (${currency})`, `رصيد مكافأة (${currency})`) },
                   { value: 'extra_membership_days', label: L('Extra Membership Days', 'Jours Abonnement Offerts', 'أيام اشتراك إضافية') },
                   { value: 'voucher', label: L('Issue Reward Voucher', 'Émettre Bon Cadeau', 'إصدار قسيمة مكافأة') },
                 ]}
@@ -616,7 +619,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                 height={40}
                 corner={12}
                 options={[
-                  { value: 'per_1000_dzd', label: L('Per 1,000 DZD Spent', 'Par tranche de 1 000 DA', 'لكل 1000 دج مدفوعة') },
+                  { value: 'per_1000_dzd', label: L(`Per 1,000 ${currency} Spent`, `Par tranche de 1 000 ${currency}`, `لكل 1000 ${currency} مدفوعة`) },
                   { value: 'percent_of_spend', label: L('% of Net Spend', '% du montant réglé', '% من المبلغ المدفوع') },
                   { value: 'fixed', label: L('Fixed Grant', 'Montant / Nombre fixe', 'قيمة ثابتة') },
                 ]}
@@ -776,7 +779,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
               />
               <LabelInput
                 field="tierSpend"
-                label={L('Min Spend (DZD)', 'Seuil Dépense (DA)', 'الحد الأدنى (دج)')}
+                label={L(`Min Spend (${currency})`, `Seuil Dépense (${currency})`, `الحد الأدنى (${currency})`)}
                 type="number"
                 value={tierSpendDzd}
                 onChange={setTierSpendDzd}
@@ -811,7 +814,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                 <div key={t.id} className="px-3 py-2 rounded-lg bg-[var(--panel)] flex justify-between items-center t-small tabular-nums">
                   <span className="font-semibold text-[var(--ink)]">{t.name}</span>
                   <span className="text-[var(--muted)]">
-                    ≥ {centimesToDzd(t.minLifetimeSpendCentimes).toLocaleString('en-US')} DZD · {t.pointsMultiplier}x pts
+                    ≥ {formatMoney(centimesToDzd(t.minLifetimeSpendCentimes), currency)} · {t.pointsMultiplier}x pts
                   </span>
                 </div>
               ))
@@ -846,7 +849,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                 height={38}
                 corner={12}
                 options={[
-                  { value: 'discount_fixed_centimes', label: L('Fixed DZD Off', 'Remise fixe DA', 'تخفيض ثابت دج') },
+                  { value: 'discount_fixed_centimes', label: L(`Fixed ${currency} Off`, `Remise fixe ${currency}`, `تخفيض ثابت ${currency}`) },
                   { value: 'discount_percent', label: L('% Discount', 'Remise %', 'تخفيض %') },
                   { value: 'credit_centimes', label: L('Reward Credit', 'Crédit fidélité', 'رصيد مكافأة') },
                 ]}
@@ -854,7 +857,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
               <div className="flex gap-2 items-end">
                 <LabelInput
                   field="voucherVal"
-                  label={voucherKind === 'discount_percent' ? '%' : 'DZD'}
+                  label={voucherKind === 'discount_percent' ? '%' : currency}
                   type="number"
                   min={1}
                   value={voucherValDzd}
@@ -879,7 +882,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                   <span className="text-[var(--muted)]">
                     {v.rewardKind === 'discount_percent'
                       ? `-${v.rewardValue}%`
-                      : `${centimesToDzd(v.rewardValue).toLocaleString('en-US')} DZD`}{' '}
+                      : formatMoney(centimesToDzd(v.rewardValue), currency)}{' '}
                     · {v.status} ({v.usedCount}/{v.maxUses})
                   </span>
                 </div>

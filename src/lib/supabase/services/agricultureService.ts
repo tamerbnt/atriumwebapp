@@ -1569,4 +1569,14 @@ export const agricultureService = {
     const res = await syncCoordinator.softDeleteRow('agri_trade_batches', id, deletedByStaffId);
     return res.success;
   },
+
+  async deleteIrrigationSchedule(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('agri_irrigation_schedules', id, deletedByStaffId);
+    return res.success;
+  },
+
+  async deleteStockMovement(id: string, deletedByStaffId?: string): Promise<boolean> {
+    const res = await syncCoordinator.softDeleteRow('agri_stock_movements', id, deletedByStaffId);
+    return res.success;
+  },
 };

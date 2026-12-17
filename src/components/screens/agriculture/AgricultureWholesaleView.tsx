@@ -92,7 +92,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { harvestTickets, deleteHarvestTicket, parcelProfitabilities, coldStorageChambers } = useAgricultureData();
+  const { harvestTickets, updateHarvestTicket, deleteHarvestTicket, parcelProfitabilities, coldStorageChambers } = useAgricultureData();
 
   const totalDomainCosts = useMemo(
     () => parcelProfitabilities.reduce((s, r) => s + r.totalCostDzd, 0),
@@ -114,9 +114,6 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const [settledTickets, setSettledTickets] = useState<string[]>(() =>
-    isDemoModeEnabled() ? ['pes_01'] : []
-  );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() =>
     new Set<string>(isDemoModeEnabled() ? ['pes_01'] : [])
@@ -159,15 +156,18 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
     [getTicketGross, getTicketFeePct]
   );
 
-  const settledSet = useMemo(() => new Set(settledTickets), [settledTickets]);
+  const isTicketSettled = useCallback(
+    (t: AgriHarvestTicket) => (t.remainingDueDzd ?? 0) <= 0 && (t.paidAmountDzd ?? 0) > 0,
+    []
+  );
 
   const settledCount = useMemo(
-    () => harvestTickets.filter((t) => settledSet.has(t.id)).length,
-    [harvestTickets, settledSet]
+    () => harvestTickets.filter((t) => isTicketSettled(t)).length,
+    [harvestTickets, isTicketSettled]
   );
   const pendingCount = useMemo(
-    () => harvestTickets.filter((t) => !settledSet.has(t.id)).length,
-    [harvestTickets, settledSet]
+    () => harvestTickets.filter((t) => !isTicketSettled(t)).length,
+    [harvestTickets, isTicketSettled]
   );
 
   const totalGrossSales = useMemo(
@@ -208,7 +208,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
   const filteredTickets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return harvestTickets.filter((t) => {
-      const isSettled = settledSet.has(t.id);
+      const isSettled = isTicketSettled(t);
       if (statusFilter === 'settled' && !isSettled) return false;
       if (statusFilter === 'pending' && isSettled) return false;
 
@@ -234,7 +234,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
     });
   }, [
     harvestTickets,
-    settledSet,
+    isTicketSettled,
     statusFilter,
     paymentFilter,
     branchFilter,
@@ -290,31 +290,31 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
 
   const handleSettle = useCallback(
     (id: string, ticketNumber: string, netAmount: number) => {
-      if (!settledSet.has(id)) {
-        const prevSettled = cloneSnapshot(settledTickets);
-        const nextSettled = [...prevSettled, id];
-        setSettledTickets(nextSettled);
-        registerUndoEntry({
-          vertical: 'agriculture_farming',
-          operationType: 'status',
-          summary: pickLocalizedText(language, {
-            en: `Settled wholesale ticket ${ticketNumber} (${formatMoney(netAmount, language)})`,
-            fr: `Encaissement du net confirmé (${ticketNumber} · ${formatMoney(netAmount, language)})`,
-            ar: `تم استلام صافي الوصل ${ticketNumber} (${formatMoney(netAmount, language)})`,
-          }),
-          entityLabel: ticketNumber,
-          toastType: 'success',
-          undo: () => setSettledTickets(cloneSnapshot(prevSettled)),
-          redo: () => setSettledTickets(cloneSnapshot(nextSettled)),
-        });
-      }
+      if (isReadOnlyAuditor) return;
+      const target = harvestTickets.find((t) => t.id === id);
+      if (!target || isTicketSettled(target)) return;
+      updateHarvestTicket({
+        ...target,
+        paidAmountDzd: Math.max(target.paidAmountDzd || 0, netAmount),
+        remainingDueDzd: 0,
+        netFarmPayoutDzd: netAmount,
+      });
+      showToast(
+        pickLocalizedText(language, {
+          en: `Settled wholesale ticket ${ticketNumber} (${formatMoney(netAmount, businessCurrency)})`,
+          fr: `Encaissement du net confirmé (${ticketNumber} · ${formatMoney(netAmount, businessCurrency)})`,
+          ar: `تم استلام صافي الوصل ${ticketNumber} (${formatMoney(netAmount, businessCurrency)})`,
+        }),
+        'success'
+      );
     },
-    [settledSet, settledTickets, language]
+    [isReadOnlyAuditor, harvestTickets, isTicketSettled, updateHarvestTicket, language, businessCurrency]
   );
 
   const handleBulkSettle = useCallback(
     (ids: Set<string>) => {
-      const newlySettled = Array.from(ids).filter((id) => !settledSet.has(id));
+      if (isReadOnlyAuditor) return;
+      const newlySettled = harvestTickets.filter((t) => ids.has(t.id) && !isTicketSettled(t));
       if (newlySettled.length === 0) {
         showToast(
           isAr ? 'الوصولات المحددة محصلة مسبقاً' : 'Bordereaux sélectionnés déjà encaissés',
@@ -322,25 +322,33 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         );
         return;
       }
-      const prevSettled = cloneSnapshot(settledTickets);
-      const nextSettled = Array.from(new Set([...prevSettled, ...newlySettled]));
-      setSettledTickets(nextSettled);
+      runUndoBatch(
+        {
+          vertical: 'agriculture_farming',
+          operationType: 'bulk',
+          summary: pickLocalizedText(language, {
+            en: `Settled ${newlySettled.length} wholesale ticket(s)`,
+            fr: `${newlySettled.length} bordereau(x) marqués encaissés`,
+            ar: `تم تأكيد قبض ${newlySettled.length} وصولات جملة`,
+          }),
+          affectedCount: newlySettled.length,
+          toastType: 'success',
+        },
+        () => {
+          newlySettled.forEach((t) => {
+            const net = getTicketNet(t);
+            updateHarvestTicket({
+              ...t,
+              paidAmountDzd: Math.max(t.paidAmountDzd || 0, net),
+              remainingDueDzd: 0,
+              netFarmPayoutDzd: net,
+            });
+          });
+        }
+      );
       setSelectedIds(new Set<string>());
-      registerUndoEntry({
-        vertical: 'agriculture_farming',
-        operationType: 'bulk',
-        summary: pickLocalizedText(language, {
-          en: `Settled ${newlySettled.length} wholesale ticket(s)`,
-          fr: `${newlySettled.length} bordereau(x) marqués encaissés`,
-          ar: `تم تأكيد قبض ${newlySettled.length} وصولات جملة`,
-        }),
-        affectedCount: newlySettled.length,
-        toastType: 'success',
-        undo: () => setSettledTickets(cloneSnapshot(prevSettled)),
-        redo: () => setSettledTickets(cloneSnapshot(nextSettled)),
-      });
     },
-    [settledSet, settledTickets, isAr, language]
+    [isReadOnlyAuditor, harvestTickets, isTicketSettled, isAr, language, getTicketNet, updateHarvestTicket]
   );
 
   const handleTogglePin = useCallback(
@@ -408,10 +416,10 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
       'Marche Gros',
       'Branche',
       'Poids Net (kg)',
-      'Prix Criee (DZD/kg)',
-      'Brut (DZD)',
-      'Commission 6% (DZD)',
-      'Net Domaine (DZD)',
+      `Prix Criee (${businessCurrency}/kg)`,
+      `Brut (${businessCurrency})`,
+      `Commission 6% (${businessCurrency})`,
+      `Net Domaine (${businessCurrency})`,
       'Statut',
     ];
     const rows = sortedTickets.map((t) => {
@@ -430,7 +438,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         Math.round(gross),
         Math.round(fee),
         Math.round(net),
-        settledSet.has(t.id) ? 'Encaisse' : 'En attente',
+        isTicketSettled(t) ? 'Encaisse' : 'En attente',
       ];
     });
     downloadCsvSafe(
@@ -450,7 +458,8 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
     branchesById,
     currentBranch,
     language,
-    settledSet,
+    isTicketSettled,
+    businessCurrency,
     isAr,
   ]);
 
@@ -619,7 +628,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         sortable: true,
         renderCell: (t) => (
           <span className="tabular-nums t-small font-semibold text-[var(--atr-ink-2)]">
-            {t.unitPriceDzdPerKg} DZD/kg
+            {t.unitPriceDzdPerKg} {businessCurrency}/kg
           </span>
         ),
       },
@@ -629,7 +638,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         width: '125px',
         renderCell: (t) => (
           <span className="tabular-nums t-small text-amber-600 dark:text-amber-400 font-medium">
-            -{formatMoney((getTicketGross(t) * getTicketFeePct(t)) / 100, language)}
+            -{formatMoney((getTicketGross(t) * getTicketFeePct(t)) / 100, businessCurrency)}
           </span>
         ),
       },
@@ -640,7 +649,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         sortable: true,
         renderCell: (t) => (
           <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
-            {formatMoney(getTicketNet(t), language)}
+            {formatMoney(getTicketNet(t), businessCurrency)}
           </span>
         ),
       },
@@ -649,7 +658,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         header: isAr ? 'الوضعية' : 'Statut Trésorerie',
         width: '125px',
         renderCell: (t) => {
-          const isSettled = settledSet.has(t.id);
+          const isSettled = isTicketSettled(t);
           return (
             <span
               className={`px-2.5 py-1 rounded-full t-small font-semibold inline-flex items-center gap-1 ${
@@ -674,16 +683,17 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
       branchesById,
       currentBranch,
       language,
+      businessCurrency,
       getTicketGross,
       getTicketFeePct,
       getTicketNet,
-      settledSet,
+      isTicketSettled,
     ]
   );
 
   const getRowMeta = useCallback(
     (t: AgriHarvestTicket): Partial<KineticRowData> => {
-      const isSettled = settledSet.has(t.id);
+      const isSettled = isTicketSettled(t);
       const branchName = resolveRecordBranch(t, branchesById, currentBranch, language).name;
       const gross = getTicketGross(t);
       const feePct = getTicketFeePct(t);
@@ -695,7 +705,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
           ? isAr ? 'مقبوض' : isEn ? 'Settled' : 'Encaissé'
           : isAr ? 'في الانتظار' : isEn ? 'Pending' : 'En attente',
         statusVariant: isSettled ? 'active' : 'warning',
-        metricPrimary: formatMoney(net, language),
+        metricPrimary: formatMoney(net, businessCurrency),
         metricSecondary: `${t.netWeightKg.toLocaleString()} kg`,
         detailCol1: {
           heading: isAr ? 'الوصل والسوق' : isEn ? 'Ticket & Market' : 'Bordereau & Criée',
@@ -706,24 +716,24 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         detailCol2: {
           heading: isAr ? 'الوزن والسعر' : isEn ? 'Tonnage & Rate' : 'Poids & Cours Criée',
           primaryText: `${t.netWeightKg.toLocaleString()} kg net`,
-          secondaryText: `Cours ${t.unitPriceDzdPerKg} DZD/kg · Brut ${formatMoney(gross, language)}`,
-          tertiaryText: `Com. ${feePct}% (-${formatMoney((gross * feePct) / 100, language)})`,
+          secondaryText: `Cours ${t.unitPriceDzdPerKg} ${businessCurrency}/kg · Brut ${formatMoney(gross, businessCurrency)}`,
+          tertiaryText: `Com. ${feePct}% (-${formatMoney((gross * feePct) / 100, businessCurrency)})`,
         },
         detailCol3: {
           heading: isAr ? 'التسوية' : isEn ? 'Settlement' : 'Net Domaine',
-          primaryText: formatMoney(net, language),
+          primaryText: formatMoney(net, businessCurrency),
           secondaryText: isSettled
             ? isAr ? 'تم التحصيل بالكامل' : 'Reçu et pointé'
             : isAr ? 'قيد الانتظار' : 'En attente de versement',
         },
       };
     },
-    [settledSet, branchesById, currentBranch, language, getTicketGross, getTicketFeePct, getTicketNet, isAr, isEn]
+    [isTicketSettled, branchesById, currentBranch, language, businessCurrency, getTicketGross, getTicketFeePct, getTicketNet, isAr, isEn]
   );
 
   const getFanActions = useCallback(
     (t: AgriHarvestTicket): KineticRowFanAction[] => {
-      const isSettled = settledSet.has(t.id);
+      const isSettled = isTicketSettled(t);
       return [
         ...(!isReadOnlyAuditor && !isSettled
           ? [
@@ -752,12 +762,12 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         },
       ];
     },
-    [settledSet, handleSettle, getTicketNet, handleSelectTicket, isAr, isReadOnlyAuditor]
+    [isTicketSettled, handleSettle, getTicketNet, handleSelectTicket, isAr, isReadOnlyAuditor]
   );
 
   const getDetailActions = useCallback(
     (t: AgriHarvestTicket): KineticDetailAction[] => {
-      const isSettled = settledSet.has(t.id);
+      const isSettled = isTicketSettled(t);
       return [
         {
           id: 'inspect',
@@ -786,7 +796,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         },
       ];
     },
-    [settledSet, handleSelectTicket, handleSettle, getTicketNet, isAr, isReadOnlyAuditor]
+    [isTicketSettled, handleSelectTicket, handleSettle, getTicketNet, isAr, isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -1037,7 +1047,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
           onResetFilters={resetAllFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           customActions={(t) => {
-            const isSettled = settledSet.has(t.id);
+            const isSettled = isTicketSettled(t);
             return [
               ...(!isReadOnlyAuditor && !isSettled
                 ? [
@@ -1104,13 +1114,13 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         }
         statusLabel={
           activeTicket
-            ? settledSet.has(activeTicket.id)
+            ? isTicketSettled(activeTicket)
               ? isAr ? 'مقبوض' : 'Encaissé'
               : isAr ? 'في الانتظار' : 'En attente'
             : undefined
         }
         statusClassName={
-          activeTicket && settledSet.has(activeTicket.id)
+          activeTicket && isTicketSettled(activeTicket)
             ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
@@ -1126,7 +1136,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         onDelete={isReadOnlyAuditor ? undefined : handleDeleteTicket}
         holdToDelete={!isReadOnlyAuditor}
         renderBody={(item, tab) => {
-          const isSettled = settledSet.has(item.id);
+          const isSettled = isTicketSettled(item);
           const gross = getTicketGross(item);
           const feePct = getTicketFeePct(item);
           const fee = (gross * feePct) / 100;

@@ -46406,31 +46406,27 @@ function createAtriumActions() {
     updateBusinessConfigAction({
       categorySettings: updated.categorySettings,
     });
-    const supabaseClient = getSupabaseClient();
     const accountId = globalState.account?.id;
-    if (supabaseClient && accountId && biz.id && isValidUuidFormat(accountId) && isValidUuidFormat(biz.id)) {
+    if (accountId && biz.id && isValidUuidFormat(accountId) && isValidUuidFormat(biz.id)) {
       const roleKeyLower = String(input.roleKey || '').toLowerCase();
-      (supabaseClient as any)
-        .from('rbac_role_permissions')
-        .upsert(
-          {
-            account_id: accountId,
-            business_id: biz.id,
-            branch_id: null,
-            category: biz.category,
-            role_key: roleKeyLower,
-            resource: input.featureKey,
-            action: 'create',
-            allowed: Boolean(input.allowed),
-            updated_at: new Date().toISOString(),
-            deleted_at: null,
-          },
-          { onConflict: 'business_id,role_key,resource,action' }
-        )
-        .then(
-          () => {},
-          () => {}
-        );
+      const payload = {
+        account_id: accountId,
+        business_id: biz.id,
+        branch_id: null,
+        category: biz.category,
+        role_key: roleKeyLower,
+        resource: input.featureKey,
+        action: 'create',
+        allowed: Boolean(input.allowed),
+        updated_at: new Date().toISOString(),
+        deleted_at: null,
+      };
+      void syncCoordinator.mutateOrQueueUpsert('rbac_role_permissions', payload, {
+        onConflict: 'business_id,role_key,resource,action',
+        entityType: 'RbacRolePermission',
+        entityLabel: `${roleKeyLower}:${input.featureKey}`,
+        localData: payload,
+      });
     }
     return { ok: true };
   };

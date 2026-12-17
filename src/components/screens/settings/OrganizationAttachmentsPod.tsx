@@ -21,6 +21,11 @@ import {
 } from '../../../services/store';
 import { storageService } from '../../../lib/supabase/services/storageService';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -32,7 +37,9 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export const OrganizationAttachmentsPod: React.FC = () => {
+export const OrganizationAttachmentsPod: React.FC<{ isViewOnly?: boolean }> = ({
+  isViewOnly = false,
+}) => {
   const { accountId, currentBusiness, currentBusinessConfig, currentBranchId, attachmentsRaw, language } = useAtriumSelector(
     (s) => ({
       accountId: s.account?.id || '',
@@ -50,14 +57,18 @@ export const OrganizationAttachmentsPod: React.FC = () => {
     issueAttachmentSignedUrl,
     purgePlatformAttachment,
   } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveRoleKey = useEffectiveRoleKey();
+  const settingsMode = useScreenAccessMode('settings');
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
-    [currentBusiness.category, currentBusinessConfig]
+    () => resolveCategoryCapabilities(currentBusiness.category, effectiveRoleKey, currentBusinessConfig),
+    [currentBusiness.category, effectiveRoleKey, currentBusinessConfig]
   );
   const orgContext = useMemo(
     () =>
@@ -131,7 +142,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
   }, [attachmentsRaw, entityFilter, query]);
 
   const handleUploadFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (!canEdit || !files || files.length === 0) return;
     setIsUploading(true);
     let okCount = 0;
     try {
@@ -222,53 +233,55 @@ export const OrganizationAttachmentsPod: React.FC = () => {
         </div>
 
         {/* Upload bar */}
-        <div
-          data-sq="card"
-          className="p-4 bg-[var(--card)] border border-[var(--line)] rounded-[14px] grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
-        >
-          <div className="md:col-span-4">
-            <LabelSelect
-              label={L('Document Scope', 'Catégorie de document', 'نوع السجل')}
-              value={uploadEntityType}
-              onChange={(val) => setUploadEntityType(val)}
-              options={entityOptions}
-            />
-          </div>
-          <div className="md:col-span-5">
-            <label className="flex flex-col gap-1">
-              <span className="t-cap text-[var(--muted)] font-medium">
-                {L('Reference / Label (optional)', 'Référence / Libellé (optionnel)', 'المرجع / الوصف (اختياري)')}
-              </span>
-              <input
-                type="text"
-                value={uploadRefLabel}
-                onChange={(e) => setUploadRefLabel(e.target.value)}
-                placeholder="EX: F-2026-00012 / RC 2026"
-                className="h-10 px-3 rounded-[10px] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]"
+        {canEdit && (
+          <div
+            data-sq="card"
+            className="p-4 bg-[var(--card)] border border-[var(--line)] rounded-[14px] grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+          >
+            <div className="md:col-span-4">
+              <LabelSelect
+                label={L('Document Scope', 'Catégorie de document', 'نوع السجل')}
+                value={uploadEntityType}
+                onChange={(val) => setUploadEntityType(val)}
+                options={entityOptions}
               />
-            </label>
+            </div>
+            <div className="md:col-span-5">
+              <label className="flex flex-col gap-1">
+                <span className="t-cap text-[var(--muted)] font-medium">
+                  {L('Reference / Label (optional)', 'Référence / Libellé (optionnel)', 'المرجع / الوصف (اختياري)')}
+                </span>
+                <input
+                  type="text"
+                  value={uploadRefLabel}
+                  onChange={(e) => setUploadRefLabel(e.target.value)}
+                  placeholder="EX: F-2026-00012 / RC 2026"
+                  className="h-10 px-3 rounded-[10px] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]"
+                />
+              </label>
+            </div>
+            <div className="md:col-span-3 flex justify-end">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.xlsx,.docx"
+                className="hidden"
+                onChange={(e) => void handleUploadFiles(e.target.files)}
+              />
+              <AtriumButton
+                type="button"
+                size="md"
+                loading={isUploading}
+                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full"
+              >
+                {L('Add Attachment', 'Joindre un fichier', 'إضافة مرفق')}
+              </AtriumButton>
+            </div>
           </div>
-          <div className="md:col-span-3 flex justify-end">
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.xlsx,.docx"
-              className="hidden"
-              onChange={(e) => void handleUploadFiles(e.target.files)}
-            />
-            <AtriumButton
-              type="button"
-              size="md"
-              loading={isUploading}
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full"
-            >
-              {L('Add Attachment', 'Joindre un fichier', 'إضافة مرفق')}
-            </AtriumButton>
-          </div>
-        </div>
+        )}
 
         {/* Search & Filter */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
@@ -359,38 +372,42 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                     >
                       <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleAttachmentLegalHold(att.id)}
-                      className={`p-1.5 rounded-[8px] ${
-                        att.legalHold
-                          ? 'text-amber-600 bg-amber-500/10'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
-                      }`}
-                      title={L('Toggle Legal Hold', 'Gel légal', 'الحفظ القانوني')}
-                    >
-                      {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = purgePlatformAttachment(att.id);
-                        if (!res.ok) {
-                          showToast({
-                            type: 'warning',
-                            title: L('Delete Blocked', 'Suppression bloquée', 'تعذر الحذف'),
-                            message:
-                              res.reasonCode === 'LEGAL_HOLD_ACTIVE'
-                                ? L('Unlock legal hold first.', 'Levez le gel légal d’abord.', 'قم بإلغاء الحفظ القانوني أولاً.')
-                                : res.reasonCode || 'BLOCKED',
-                          });
-                        }
-                      }}
-                      className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/10"
-                      title={L('Delete', 'Supprimer', 'حذف')}
-                    >
-                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                    </button>
+                    {canEdit && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => toggleAttachmentLegalHold(att.id)}
+                          className={`p-1.5 rounded-[8px] ${
+                            att.legalHold
+                              ? 'text-amber-600 bg-amber-500/10'
+                              : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
+                          }`}
+                          title={L('Toggle Legal Hold', 'Gel légal', 'الحفظ القانوني')}
+                        >
+                          {att.legalHold ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Unlock size={16} strokeWidth={2} aria-hidden="true" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const res = purgePlatformAttachment(att.id);
+                            if (!res.ok) {
+                              showToast({
+                                type: 'warning',
+                                title: L('Delete Blocked', 'Suppression bloquée', 'تعذر الحذف'),
+                                message:
+                                  res.reasonCode === 'LEGAL_HOLD_ACTIVE'
+                                    ? L('Unlock legal hold first.', 'Levez le gel légal d’abord.', 'قم بإلغاء الحفظ القانوني أولاً.')
+                                    : res.reasonCode || 'BLOCKED',
+                              });
+                            }
+                          }}
+                          className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/10"
+                          title={L('Delete', 'Supprimer', 'حذف')}
+                        >
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );

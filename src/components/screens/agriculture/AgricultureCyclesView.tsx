@@ -58,6 +58,7 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 
 export const AgricultureCyclesView: React.FC = () => {
   const {
@@ -79,6 +80,8 @@ export const AgricultureCyclesView: React.FC = () => {
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -843,12 +846,16 @@ export const AgricultureCyclesView: React.FC = () => {
 
   const getCycleFanActions = useCallback(
     (c: AgriCropCycle): KineticRowFanAction[] => [
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditCycle(c),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditCycle(c),
+            },
+          ]
+        : []),
       {
         id: 'pin',
         label: isAr ? 'تثبيت' : isEn ? 'Pin' : 'Épingler',
@@ -867,7 +874,7 @@ export const AgricultureCyclesView: React.FC = () => {
         },
       },
     ],
-    [handleOpenEditCycle, handleTogglePin, isAr, isEn]
+    [handleOpenEditCycle, handleTogglePin, isAr, isEn, isReadOnlyAuditor]
   );
 
   const getCycleDetailActions = useCallback(
@@ -882,14 +889,18 @@ export const AgricultureCyclesView: React.FC = () => {
           setInspectorTab('details');
         },
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditCycle(c),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditCycle(c),
+            },
+          ]
+        : []),
     ],
-    [handleOpenEditCycle, isAr, isEn]
+    [handleOpenEditCycle, isAr, isEn, isReadOnlyAuditor]
   );
 
   const getTreatmentRowMeta = useCallback(
@@ -932,12 +943,16 @@ export const AgricultureCyclesView: React.FC = () => {
 
   const getTreatmentFanActions = useCallback(
     (t: AgriTreatmentLog): KineticRowFanAction[] => [
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditTreatment(t),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditTreatment(t),
+            },
+          ]
+        : []),
       {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
@@ -950,7 +965,7 @@ export const AgricultureCyclesView: React.FC = () => {
         },
       },
     ],
-    [handleOpenEditTreatment, isAr, isEn]
+    [handleOpenEditTreatment, isAr, isEn, isReadOnlyAuditor]
   );
 
   const getTreatmentDetailActions = useCallback(
@@ -965,14 +980,18 @@ export const AgricultureCyclesView: React.FC = () => {
           setTreatmentInspectorTab('overview');
         },
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEditTreatment(t),
-      },
+      ...(!isReadOnlyAuditor
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEditTreatment(t),
+            },
+          ]
+        : []),
     ],
-    [handleOpenEditTreatment, isAr, isEn]
+    [handleOpenEditTreatment, isAr, isEn, isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -1010,27 +1029,33 @@ export const AgricultureCyclesView: React.FC = () => {
         icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المحاصيل' : isEn ? 'Crops' : 'Cultures'}
         secondaryActions={
-          <AtriumButton
-            variant="outline"
-            size="sm"
-            onClick={activeTabMode === 'cycles' ? handleOpenCreateTreatment : handleOpenCreateCycle}
-            icon={activeTabMode === 'cycles' ? <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" /> : <Sprout size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {activeTabMode === 'cycles'
-              ? isAr ? 'قيد معالجة DAR' : 'Traitement DAR'
-              : isAr ? 'دورة جديدة' : 'Nouveau Cycle'}
-          </AtriumButton>
+          isReadOnlyAuditor ? undefined : (
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={activeTabMode === 'cycles' ? handleOpenCreateTreatment : handleOpenCreateCycle}
+              icon={activeTabMode === 'cycles' ? <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" /> : <Sprout size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {activeTabMode === 'cycles'
+                ? isAr ? 'قيد معالجة DAR' : 'Traitement DAR'
+                : isAr ? 'دورة جديدة' : 'Nouveau Cycle'}
+            </AtriumButton>
+          )
         }
-        primaryAction={{
-          label:
-            activeTabMode === 'cycles'
-              ? isAr ? 'دورة محصول جديدة' : 'Nouveau Cycle de Culture'
-              : isAr ? 'قيد معالجة جديدة' : 'Consigner Traitement Phyto',
-          onClick:
-            activeTabMode === 'cycles' ? handleOpenCreateCycle : handleOpenCreateTreatment,
-          icon: activeTabMode === 'cycles' ? <Plus size={16} strokeWidth={2} aria-hidden="true" /> : <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-          dataAction: activeTabMode === 'cycles' ? 'add-cycle' : 'add-treatment',
-        }}
+        primaryAction={
+          isReadOnlyAuditor
+            ? undefined
+            : {
+                label:
+                  activeTabMode === 'cycles'
+                    ? isAr ? 'دورة محصول جديدة' : 'Nouveau Cycle de Culture'
+                    : isAr ? 'قيد معالجة جديدة' : 'Consigner Traitement Phyto',
+                onClick:
+                  activeTabMode === 'cycles' ? handleOpenCreateCycle : handleOpenCreateTreatment,
+                icon: activeTabMode === 'cycles' ? <Plus size={16} strokeWidth={2} aria-hidden="true" /> : <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: activeTabMode === 'cycles' ? 'add-cycle' : 'add-treatment',
+              }
+        }
       />
 
       <BeadTabs
@@ -1243,31 +1268,35 @@ export const AgricultureCyclesView: React.FC = () => {
               icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'agriculture_farming',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} cycles supprimés`,
-                    en: `${count} crop cycles deleted`,
-                    ar: `تم حذف ${count} دورات محاصيل`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Cycles & Phyto',
-                    en: 'Crop Cycles',
-                    ar: 'دورات المحاصيل',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteCropCycle(id));
-                }
-              );
-              setSelectedIds(new Set<string>());
-              if (selectedCycle && ids.has(selectedCycle.id)) setSelectedCycle(null);
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'agriculture_farming',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} cycles supprimés`,
+                          en: `${count} crop cycles deleted`,
+                          ar: `تم حذف ${count} دورات محاصيل`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Cycles & Phyto',
+                          en: 'Crop Cycles',
+                          ar: 'دورات المحاصيل',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteCropCycle(id));
+                      }
+                    );
+                    setSelectedIds(new Set<string>());
+                    if (selectedCycle && ids.has(selectedCycle.id)) setSelectedCycle(null);
+                  }
+            }
             isPinned={(c) => pinnedIds.has(c.id)}
             onTogglePin={handleTogglePin}
             sortBy={sortBy}
@@ -1292,13 +1321,13 @@ export const AgricultureCyclesView: React.FC = () => {
             getRowMeta={getCycleRowMeta}
             getFanActions={getCycleFanActions}
             getDetailActions={getCycleDetailActions}
-            onEdit={handleOpenEditCycle}
-            onDelete={handleDeleteCycle}
+            onEdit={isReadOnlyAuditor ? undefined : handleOpenEditCycle}
+            onDelete={isReadOnlyAuditor ? undefined : handleDeleteCycle}
             emptyTitle={
               isAr ? 'لا توجد دورات محاصيل مسجلة' : 'Aucun cycle de culture enregistré'
             }
             primaryActionLabel={isAr ? 'دورة محصول جديدة' : 'Nouveau Cycle'}
-            onAddFirstItem={handleOpenCreateCycle}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenCreateCycle}
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
@@ -1317,31 +1346,35 @@ export const AgricultureCyclesView: React.FC = () => {
               icon: <Download size={16} strokeWidth={2} aria-hidden="true" />,
               onClick: () => handleExportCsv(),
             }}
-            onBulkDelete={(ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'agriculture_farming',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} traitements supprimés`,
-                    en: `${count} treatments deleted`,
-                    ar: `تم حذف ${count} معالجات`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Registre Phytosanitaire',
-                    en: 'Phytosanitary Log',
-                    ar: 'السجل الصحي النباتي',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => deleteTreatmentLog(id));
-                }
-              );
-              setSelectedIds(new Set<string>());
-              if (selectedTreatment && ids.has(selectedTreatment.id)) setSelectedTreatment(null);
-            }}
+            onBulkDelete={
+              isReadOnlyAuditor
+                ? undefined
+                : (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'agriculture_farming',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} traitements supprimés`,
+                          en: `${count} treatments deleted`,
+                          ar: `تم حذف ${count} معالجات`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Registre Phytosanitaire',
+                          en: 'Phytosanitary Log',
+                          ar: 'السجل الصحي النباتي',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => deleteTreatmentLog(id));
+                      }
+                    );
+                    setSelectedIds(new Set<string>());
+                    if (selectedTreatment && ids.has(selectedTreatment.id)) setSelectedTreatment(null);
+                  }
+            }
             isPinned={(t) => pinnedIds.has(t.id)}
             onTogglePin={handleTogglePin}
             sortBy={sortBy}
@@ -1366,20 +1399,20 @@ export const AgricultureCyclesView: React.FC = () => {
             getRowMeta={getTreatmentRowMeta}
             getFanActions={getTreatmentFanActions}
             getDetailActions={getTreatmentDetailActions}
-            onEdit={handleOpenEditTreatment}
-            onDelete={handleDeleteTreatment}
+            onEdit={isReadOnlyAuditor ? undefined : handleOpenEditTreatment}
+            onDelete={isReadOnlyAuditor ? undefined : handleDeleteTreatment}
             emptyTitle={
               isAr ? 'لا توجد معالجات مسجلة' : 'Aucun traitement phytosanitaire consigné'
             }
             primaryActionLabel={isAr ? 'قيد معالجة' : 'Consigner Traitement'}
-            onAddFirstItem={handleOpenCreateTreatment}
+            onAddFirstItem={isReadOnlyAuditor ? undefined : handleOpenCreateTreatment}
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
         ) : (
           <div className="space-y-5">
             {/* Inline Allocate Input Stock to Crop Cycle */}
-            {(() => {
+            {!isReadOnlyAuditor && (() => {
               const targetItem = stockItems.find((s) => s.id === allocStockId) || stockItems[0];
               const targetCycle = cropCycles.find((c) => c.id === allocCycleId) || cropCycles[0];
               const qtyNum = parseFloat(allocQty) || 0;
@@ -1387,7 +1420,7 @@ export const AgricultureCyclesView: React.FC = () => {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!targetItem || !targetCycle) return;
+                    if (isReadOnlyAuditor || !targetItem || !targetCycle) return;
                     const res = consumeStockItem({
                       stockItemId: targetItem.id,
                       quantity: qtyNum,
@@ -1420,7 +1453,7 @@ export const AgricultureCyclesView: React.FC = () => {
                     {targetItem && (
                       <span className="t-cap text-[var(--muted)] tabular-nums">
                         Dispo: {targetItem.stockQuantity} {targetItem.unit} · Coût estimé:{' '}
-                        {formatMoney(Math.round(qtyNum * targetItem.unitCostDzd), language)}
+                        {formatMoney(Math.round(qtyNum * targetItem.unitCostDzd), businessCurrency)}
                       </span>
                     )}
                   </div>
@@ -1503,24 +1536,24 @@ export const AgricultureCyclesView: React.FC = () => {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap tabular-nums">
                     <div>
                       <span className="text-[var(--muted)] block">Intrants</span>
-                      <span className="font-semibold">{formatMoney(rep.inputCostDzd, language)}</span>
+                      <span className="font-semibold">{formatMoney(rep.inputCostDzd, businessCurrency)}</span>
                     </div>
                     <div>
                       <span className="text-[var(--muted)] block">Ouvriers</span>
-                      <span className="font-semibold">{formatMoney(rep.laborCostDzd, language)}</span>
+                      <span className="font-semibold">{formatMoney(rep.laborCostDzd, businessCurrency)}</span>
                     </div>
                     <div>
                       <span className="text-[var(--muted)] block">Matériel</span>
-                      <span className="font-semibold">{formatMoney(rep.machineryCostDzd, language)}</span>
+                      <span className="font-semibold">{formatMoney(rep.machineryCostDzd, businessCurrency)}</span>
                     </div>
                     <div>
                       <span className="text-[var(--muted)] block">Irrigation</span>
-                      <span className="font-semibold">{formatMoney(rep.irrigationCostDzd, language)}</span>
+                      <span className="font-semibold">{formatMoney(rep.irrigationCostDzd, businessCurrency)}</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)] t-small tabular-nums">
                     <span>
-                      Coût Total: <strong>{formatMoney(rep.totalCostDzd, language)}</strong>
+                      Coût Total: <strong>{formatMoney(rep.totalCostDzd, businessCurrency)}</strong>
                     </span>
                     <span
                       className={
@@ -1529,7 +1562,7 @@ export const AgricultureCyclesView: React.FC = () => {
                           : 'font-semibold text-red-600 dark:text-red-400'
                       }
                     >
-                      Marge: {formatMoney(rep.grossMarginDzd, language)} ({formatMoney(rep.profitPerHaDzd, language)}/ha)
+                      Marge: {formatMoney(rep.grossMarginDzd, businessCurrency)} ({formatMoney(rep.profitPerHaDzd, businessCurrency)}/ha)
                     </span>
                   </div>
                 </div>
@@ -1554,7 +1587,7 @@ export const AgricultureCyclesView: React.FC = () => {
                       </span>
                     </div>
                     <span className="font-semibold tabular-nums">
-                      {formatMoney(mov.totalCostDzd, language)}
+                      {formatMoney(mov.totalCostDzd, businessCurrency)}
                     </span>
                   </div>
                 ))}
@@ -1616,8 +1649,8 @@ export const AgricultureCyclesView: React.FC = () => {
         onTabChange={setInspectorTab}
         onSelectItem={(c) => setSelectedCycle(c)}
         onClose={() => setSelectedCycle(null)}
-        onDelete={handleDeleteCycle}
-        holdToDelete
+        onDelete={isReadOnlyAuditor ? undefined : handleDeleteCycle}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(cycle, tab) => {
           const yieldPct = Math.min(
             100,
@@ -1668,9 +1701,9 @@ export const AgricultureCyclesView: React.FC = () => {
           if (tab === 'couts') {
             return (
               <>
-                <InspectorSection index={0} title={isAr ? 'إجمالي التكاليف' : isEn ? 'Total Engaged Cost' : 'Coûts engagés'}>
+              <InspectorSection index={0} title={isAr ? 'إجمالي التكاليف' : isEn ? 'Total Engaged Cost' : 'Coûts engagés'}>
                   <InspectorBigStat
-                    value={formatMoney(totalCost, language)}
+                    value={formatMoney(totalCost, businessCurrency)}
                     tone="accent"
                     caption={`${cycle.surfaceAllocatedHa} ha · ${cycle.variety}`}
                   />
@@ -1679,19 +1712,19 @@ export const AgricultureCyclesView: React.FC = () => {
                   <InspectorCard>
                     <InspectorKeyValue
                       label={isAr ? 'البذور والمدخلات' : isEn ? 'Inputs & Seeds' : 'Intrants & Semences'}
-                      value={formatMoney(cycle.totalInputCostDzd || 0, language)}
+                      value={formatMoney(cycle.totalInputCostDzd || 0, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'اليد العاملة' : isEn ? 'Seasonal Labor' : "Main d'œuvre tâcherons"}
-                      value={formatMoney(cycle.totalLaborCostDzd || 0, language)}
+                      value={formatMoney(cycle.totalLaborCostDzd || 0, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'الآلات والوقود' : isEn ? 'Machinery & Fuel' : 'Matériel & Carburant'}
-                      value={formatMoney(cycle.totalMachineryCostDzd || 0, language)}
+                      value={formatMoney(cycle.totalMachineryCostDzd || 0, businessCurrency)}
                     />
                     <InspectorKeyValue
                       label={isAr ? 'الري والضخ' : isEn ? 'Irrigation & Pumping' : 'Irrigation & Pompage'}
-                      value={formatMoney(cycle.totalIrrigationCostDzd || 0, language)}
+                      value={formatMoney(cycle.totalIrrigationCostDzd || 0, businessCurrency)}
                       isLast
                     />
                   </InspectorCard>
@@ -1705,19 +1738,23 @@ export const AgricultureCyclesView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleOpenEditCycle(cycle),
-                    },
-                    {
-                      id: 'treat',
-                      label: isAr ? 'معالجة DAR' : isEn ? 'Log DAR' : 'Traiter DAR',
-                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: handleOpenCreateTreatment,
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleOpenEditCycle(cycle),
+                          },
+                          {
+                            id: 'treat',
+                            label: isAr ? 'معالجة DAR' : isEn ? 'Log DAR' : 'Traiter DAR',
+                            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: handleOpenCreateTreatment,
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(cycle.id)
@@ -1806,8 +1843,8 @@ export const AgricultureCyclesView: React.FC = () => {
         onTabChange={setTreatmentInspectorTab}
         onSelectItem={(t) => setSelectedTreatment(t)}
         onClose={() => setSelectedTreatment(null)}
-        onDelete={handleDeleteTreatment}
-        holdToDelete
+        onDelete={isReadOnlyAuditor ? undefined : handleDeleteTreatment}
+        holdToDelete={!isReadOnlyAuditor}
         renderBody={(treat, tab) => {
           const safety = evaluateDarSafety(treat.treatmentDate, treat.darDays);
 
@@ -1868,13 +1905,17 @@ export const AgricultureCyclesView: React.FC = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : isEn ? 'Quick Actions' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleOpenEditTreatment(treat),
-                    },
+                    ...(!isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleOpenEditTreatment(treat),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'export',
                       label: 'CSV',
@@ -1912,12 +1953,14 @@ export const AgricultureCyclesView: React.FC = () => {
                   />
                 </InspectorCard>
               </InspectorSection>
-              <InspectorSection index={2}>
-                <InspectorWideButton
-                  label={isAr ? 'تعديل سجل المعالجة' : isEn ? 'Edit Treatment Log' : 'Modifier ce traitement'}
-                  onClick={() => handleOpenEditTreatment(treat)}
-                />
-              </InspectorSection>
+              {!isReadOnlyAuditor && (
+                <InspectorSection index={2}>
+                  <InspectorWideButton
+                    label={isAr ? 'تعديل سجل المعالجة' : isEn ? 'Edit Treatment Log' : 'Modifier ce traitement'}
+                    onClick={() => handleOpenEditTreatment(treat)}
+                  />
+                </InspectorSection>
+              )}
             </>
           );
         }}

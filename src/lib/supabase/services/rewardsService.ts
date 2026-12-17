@@ -1,7 +1,7 @@
 import { isPhase2_5RpcQuarantined, isRewardsModuleEnabled } from '../../../config/featureFlags';
 import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   RewardEventItemSnapshot,
   RewardEventRecord,
@@ -332,8 +332,20 @@ export const rewardsService = {
               .range(from, to),
           { throwOnError: true }
         );
-      } catch (err) {
-        console.warn(`[rewardsService] fetch ${table} skipped:`, err instanceof Error ? err.message : err);
+      } catch (err: any) {
+        const code = String(err?.code || '');
+        const msg = err instanceof Error ? err.message : String(err);
+        const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+        console[permanentError ? 'error' : 'warn'](
+          `[rewardsService] fetch ${table} failed${code ? ` (${code})` : ''}:`,
+          msg
+        );
+        recordSyncOutcome(table, undefined, {
+          success: false,
+          queued: false,
+          permanentError,
+          error: msg,
+        });
         return [];
       }
     };
@@ -461,7 +473,7 @@ export const rewardsService = {
       updated_at: new Date().toISOString(),
     };
     return syncCoordinator.mutateOrQueueUpsert('reward_policies', payload, {
-      onConflict: 'id',
+      onConflict: policy.branchId ? 'id' : 'business_id',
       expectedVersion: policy.version,
       entityType: 'RewardPolicy',
       entityLabel: ctx.businessId,
@@ -785,8 +797,16 @@ export const rewardsService = {
       });
       if (error) throw error;
       return data;
-    } catch (err) {
-      console.warn('[rewardsService] replay90dRpc skipped:', err instanceof Error ? err.message : err);
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn('[rewardsService] replay90dRpc failed:', msg, err);
+      recordSyncOutcome('reward_ledger_entries', businessId, {
+        success: false,
+        queued: false,
+        permanentError: ['42883', 'PGRST202', '42501'].includes(code),
+        error: msg,
+      });
       return null;
     }
   },

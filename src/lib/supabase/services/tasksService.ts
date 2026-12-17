@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import { getLocalStorageItem, setLocalStorageItem } from '../../../config/localStorageRegistry';
 import { isTasksModuleEnabled } from '../../../config/featureFlags';
 import {
@@ -239,13 +240,18 @@ function buildStarterTasksForBusiness(params: {
 
 async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
   if (!isSupabaseConfigured() || !isTasksModuleEnabled(task.accountId)) return;
-  const client = getSupabaseClient();
-  if (!client) return;
   try {
-    await (client as any).from('tasks').upsert(
+    const trace = buildTraceEnvelope({
+      accountId: task.accountId,
+      businessId: task.businessId,
+      branchId: task.branchId || task.businessId,
+      staffId: task.actingStaffId || task.createdByStaffId || undefined,
+    });
+    const res = await syncCoordinator.mutateOrQueueUpsert(
+      'tasks',
       {
         id: toValidUuid(task.id),
-        account_id: toValidUuid(task.accountId),
+        account_id: trace.account_id,
         business_id: toValidUuid(task.businessId),
         branch_id: task.branchId ? toValidUuid(task.branchId) : null,
         context: task.context,
@@ -266,6 +272,8 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
         dedupe_key: task.dedupeKey || null,
         resolution_source: task.resolutionSource || null,
         shift_assignment_mode: task.shiftAssignmentMode,
+        assigned_team_id: task.assignedTeamId ? toValidUuid(task.assignedTeamId) : null,
+        recurrence_id: task.recurrenceId ? toValidUuid(task.recurrenceId) : null,
         reassignment_required: Boolean(task.reassignmentRequired),
         reassignment_reason: task.reassignmentReason || null,
         created_by_staff_id: task.createdByStaffId ? toValidUuid(task.createdByStaffId) : null,
@@ -277,10 +285,230 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
         updated_at: task.updatedAt,
         deleted_at: task.deletedAt || null,
       },
-      { onConflict: 'id' }
+      {
+        onConflict: 'id',
+        expectedVersion: task.version,
+        branchId: task.branchId || undefined,
+        category: task.context,
+        entityType: 'AtriumTask',
+        entityLabel: task.title,
+      }
     );
-  } catch (err) {
-    console.warn('[tasksService] Supabase mirror skipped:', err);
+    if (res.permanentError) {
+      recordSyncOutcome('tasks', task.id, res);
+    }
+
+    const taskUuid = toValidUuid(task.id);
+    const branchUuid = task.branchId ? toValidUuid(task.branchId) : null;
+    await Promise.all([
+      ...task.assignees.map((a) =>
+        syncCoordinator.mutateOrQueueUpsert(
+          'task_assignees',
+          {
+            id: toValidUuid(a.id),
+            account_id: trace.account_id,
+            business_id: toValidUuid(task.businessId),
+            branch_id: branchUuid,
+            task_id: taskUuid,
+            staff_id: toValidUuid(a.staffId),
+            role: a.role,
+            accepted_at: a.acceptedAt || null,
+            updated_at: task.updatedAt,
+            deleted_at: task.deletedAt || null,
+          },
+          { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskAssignee' }
+        )
+      ),
+      ...task.checklist.map((c) =>
+        syncCoordinator.mutateOrQueueUpsert(
+          'task_checklist_items',
+          {
+            id: toValidUuid(c.id),
+            account_id: trace.account_id,
+            business_id: toValidUuid(task.businessId),
+            branch_id: branchUuid,
+            task_id: taskUuid,
+            label: c.label,
+            done: Boolean(c.done),
+            done_at: c.doneAt || null,
+            done_by: c.doneBy ? toValidUuid(c.doneBy) : null,
+            sort_order: c.sortOrder,
+            updated_at: task.updatedAt,
+            deleted_at: task.deletedAt || null,
+          },
+          { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskChecklistItem' }
+        )
+      ),
+      ...task.comments.slice(-5).map((cmt) =>
+        syncCoordinator.mutateOrQueueUpsert(
+          'task_comments',
+          {
+            id: toValidUuid(cmt.id),
+            account_id: trace.account_id,
+            business_id: toValidUuid(task.businessId),
+            branch_id: branchUuid,
+            task_id: taskUuid,
+            staff_id: cmt.staffId ? toValidUuid(cmt.staffId) : null,
+            body: cmt.body,
+            mentions: cmt.mentions || [],
+            created_at: cmt.createdAt,
+            updated_at: task.updatedAt,
+            deleted_at: task.deletedAt || null,
+          },
+          { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskComment' }
+        )
+      ),
+      ...task.activity.slice(0, 3).map((act) =>
+        syncCoordinator.mutateOrQueueUpsert(
+          'task_activity',
+          {
+            id: toValidUuid(act.id),
+            account_id: trace.account_id,
+            business_id: toValidUuid(task.businessId),
+            branch_id: branchUuid,
+            task_id: taskUuid,
+            actor_staff_id: act.actorStaffId ? toValidUuid(act.actorStaffId) : null,
+            event_type: act.eventType,
+            payload: act.payload || {},
+            created_at: act.createdAt,
+          },
+          { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskActivity' }
+        )
+      ),
+    ]);
+  } catch (err: any) {
+    const msg = err?.message || String(err);
+    console.warn('[tasksService] Supabase mirror failed:', msg);
+    recordSyncOutcome('tasks', task.id, {
+      success: false,
+      queued: false,
+      permanentError: ['42P01', 'PGRST205', '42501', '42703'].includes(String(err?.code || '')),
+      error: msg,
+    });
+  }
+}
+
+async function mirrorRoutineTemplateToSupabase(
+  template: TaskRoutineTemplate,
+  deleted = false
+): Promise<void> {
+  if (!isSupabaseConfigured() || !isTasksModuleEnabled(template.accountId)) return;
+  try {
+    const trace = buildTraceEnvelope({
+      accountId: template.accountId,
+      businessId: template.businessId,
+      branchId: template.branchId || template.businessId,
+    });
+    await syncCoordinator.mutateOrQueueUpsert(
+      'task_recurrences',
+      {
+        id: toValidUuid(template.id),
+        account_id: trace.account_id,
+        business_id: toValidUuid(template.businessId),
+        branch_id: template.branchId ? toValidUuid(template.branchId) : null,
+        context: template.context,
+        title: template.title,
+        description: template.description || null,
+        priority: template.priority,
+        frequency: template.frequency,
+        time_of_day: template.timeOfDay,
+        workweek_mode: template.workweekMode,
+        skip_weekends: Boolean(template.skipWeekends),
+        skip_holidays: Boolean(template.skipHolidays),
+        steps: template.steps,
+        assigned_staff_ids: template.assignedStaffIds,
+        shift_assignment_mode: template.shiftAssignmentMode,
+        is_active: Boolean(template.isActive),
+        updated_at: new Date().toISOString(),
+        deleted_at: deleted ? new Date().toISOString() : null,
+      },
+      {
+        onConflict: 'id',
+        branchId: template.branchId || undefined,
+        category: template.context,
+        entityType: 'TaskRoutineTemplate',
+        entityLabel: template.title,
+      }
+    );
+  } catch (err: any) {
+    console.warn('[tasksService] Routine template mirror failed:', err?.message || err);
+  }
+}
+
+async function mirrorAutomationRuleToSupabase(rule: AutomationRule): Promise<void> {
+  if (!isSupabaseConfigured() || !isTasksModuleEnabled(rule.accountId)) return;
+  try {
+    const trace = buildTraceEnvelope({
+      accountId: rule.accountId,
+      businessId: rule.businessId,
+      branchId: rule.branchId || rule.businessId,
+    });
+    await syncCoordinator.mutateOrQueueUpsert(
+      'automation_rules',
+      {
+        id: toValidUuid(rule.id),
+        account_id: trace.account_id,
+        business_id: toValidUuid(rule.businessId),
+        branch_id: rule.branchId ? toValidUuid(rule.branchId) : null,
+        context: rule.context,
+        trigger_event: rule.triggerEvent,
+        name: rule.name,
+        is_enabled: Boolean(rule.isEnabled),
+        dry_run: Boolean(rule.dryRun),
+        daily_cap: rule.dailyCap,
+        runs_today: rule.runsToday,
+        last_reset_date: rule.lastResetDate,
+        kill_switched: Boolean(rule.killSwitched),
+        rule_config: rule.ruleConfig,
+        updated_at: rule.updatedAt,
+      },
+      {
+        onConflict: 'id',
+        branchId: rule.branchId || undefined,
+        category: rule.context,
+        entityType: 'AutomationRule',
+        entityLabel: rule.name,
+      }
+    );
+  } catch (err: any) {
+    console.warn('[tasksService] Automation rule mirror failed:', err?.message || err);
+  }
+}
+
+async function mirrorAutomationRunLogToSupabase(
+  log: AutomationRunLog,
+  rule: AutomationRule
+): Promise<void> {
+  if (!isSupabaseConfigured() || !isTasksModuleEnabled(rule.accountId)) return;
+  try {
+    const trace = buildTraceEnvelope({
+      accountId: rule.accountId,
+      businessId: rule.businessId,
+      branchId: rule.branchId || rule.businessId,
+    });
+    await syncCoordinator.mutateOrQueueUpsert(
+      'automation_run_logs',
+      {
+        id: toValidUuid(log.id),
+        account_id: trace.account_id,
+        business_id: toValidUuid(rule.businessId),
+        branch_id: rule.branchId ? toValidUuid(rule.branchId) : null,
+        rule_id: toValidUuid(log.ruleId),
+        mode: log.mode,
+        matched_count: log.matchedCount,
+        created_task_count: log.createdTaskCount,
+        preview_items: log.previewItems,
+        created_at: log.createdAt,
+      },
+      {
+        onConflict: 'id',
+        branchId: rule.branchId || undefined,
+        category: rule.context,
+        entityType: 'AutomationRunLog',
+      }
+    );
+  } catch (err: any) {
+    console.warn('[tasksService] Automation run log mirror failed:', err?.message || err);
   }
 }
 
@@ -296,12 +524,25 @@ export const tasksService = {
     const stored = readAllStored();
 
     let bizTasks = stored.tasks.filter(
-      (t) => t.businessId === params.businessId && !t.deletedAt
+      (t) =>
+        t.businessId === params.businessId &&
+        !t.deletedAt &&
+        (!params.branchId || !t.branchId || t.branchId === params.branchId)
     );
-    let bizTeams = stored.teams.filter((tm) => tm.businessId === params.businessId);
-    let bizRules = stored.automationRules.filter((r) => r.businessId === params.businessId);
+    let bizTeams = stored.teams.filter(
+      (tm) =>
+        tm.businessId === params.businessId &&
+        (!params.branchId || !tm.branchId || tm.branchId === params.branchId)
+    );
+    let bizRules = stored.automationRules.filter(
+      (r) =>
+        r.businessId === params.businessId &&
+        (!params.branchId || !r.branchId || r.branchId === params.branchId)
+    );
     let bizTemplates = stored.routineTemplates.filter(
-      (rt) => rt.businessId === params.businessId
+      (rt) =>
+        rt.businessId === params.businessId &&
+        (!params.branchId || !rt.branchId || rt.branchId === params.branchId)
     );
     const bizLogs = stored.runLogs.filter((l) =>
       bizRules.some((r) => r.id === l.ruleId)
@@ -1047,6 +1288,7 @@ export const tasksService = {
     const stored = readAllStored();
     const nowIso = new Date().toISOString();
     let closedCount = 0;
+    const modifiedTasks: AtriumTask[] = [];
     stored.tasks = stored.tasks.map((t) => {
       if (
         t.businessId === params.businessId &&
@@ -1058,7 +1300,7 @@ export const tasksService = {
         t.status !== 'cancelled'
       ) {
         closedCount += 1;
-        return {
+        const nextTask: AtriumTask = {
           ...t,
           status: 'done',
           completedAt: nowIso,
@@ -1081,10 +1323,17 @@ export const tasksService = {
             ...t.activity,
           ],
         };
+        modifiedTasks.push(nextTask);
+        return nextTask;
       }
       return t;
     });
-    if (closedCount > 0) writeAllStored(stored);
+    if (closedCount > 0) {
+      writeAllStored(stored);
+      for (const mt of modifiedTasks) {
+        void mirrorTaskToSupabase(mt);
+      }
+    }
     return closedCount;
   },
 
@@ -1105,19 +1354,19 @@ export const tasksService = {
         : params.targetStaffId
         ? [params.targetStaffId]
         : [];
+    const modifiedTasks: AtriumTask[] = [];
     stored.tasks = stored.tasks.map((t) => {
       if (!ids.has(t.id) || t.deletedAt) return t;
-      count += 1;
+      let nextTask: AtriumTask | null = null;
       if (params.action === 'delete') {
-        return {
+        nextTask = {
           ...t,
           deletedAt: nowIso,
           version: t.version + 1,
           updatedAt: nowIso,
         };
-      }
-      if (params.action === 'mark_done') {
-        return {
+      } else if (params.action === 'mark_done') {
+        nextTask = {
           ...t,
           status: 'done',
           completedAt: nowIso,
@@ -1125,25 +1374,22 @@ export const tasksService = {
           version: t.version + 1,
           updatedAt: nowIso,
         };
-      }
-      if (params.action === 'cancel') {
-        return {
+      } else if (params.action === 'cancel') {
+        nextTask = {
           ...t,
           status: 'cancelled',
           version: t.version + 1,
           updatedAt: nowIso,
         };
-      }
-      if (params.action === 'set_high_priority') {
-        return {
+      } else if (params.action === 'set_high_priority') {
+        nextTask = {
           ...t,
           priority: 'high',
           version: t.version + 1,
           updatedAt: nowIso,
         };
-      }
-      if (params.action === 'reassign' && staffPool.length > 0) {
-        return {
+      } else if (params.action === 'reassign' && staffPool.length > 0) {
+        nextTask = {
           ...t,
           assignees: staffPool.map((sid, i) => ({
             id: makeId('asg'),
@@ -1158,9 +1404,19 @@ export const tasksService = {
           updatedAt: nowIso,
         };
       }
+      if (nextTask) {
+        count += 1;
+        modifiedTasks.push(nextTask);
+        return nextTask;
+      }
       return t;
     });
-    if (count > 0) writeAllStored(stored);
+    if (count > 0) {
+      writeAllStored(stored);
+      for (const mt of modifiedTasks) {
+        void mirrorTaskToSupabase(mt);
+      }
+    }
     return count;
   },
 
@@ -1347,16 +1603,19 @@ export const tasksService = {
     }
 
     writeAllStored(stored);
+    void mirrorRoutineTemplateToSupabase(template);
     if (syncedTask) void mirrorTaskToSupabase(syncedTask);
     return { template, syncedTask };
   },
 
   deleteRoutineTemplate(templateId: string): boolean {
     const stored = readAllStored();
+    const target = stored.routineTemplates.find((rt) => rt.id === templateId);
     const before = stored.routineTemplates.length;
     stored.routineTemplates = stored.routineTemplates.filter((rt) => rt.id !== templateId);
     if (stored.routineTemplates.length !== before) {
       writeAllStored(stored);
+      if (target) void mirrorRoutineTemplateToSupabase(target, true);
       return true;
     }
     return false;
@@ -1367,6 +1626,7 @@ export const tasksService = {
     const cutoffMs = now.getTime() - ARCHIVE_DAYS_THRESHOLD * 86_400_000;
     const nowIso = now.toISOString();
     let archivedCount = 0;
+    const archivedTasks: AtriumTask[] = [];
     stored.tasks = stored.tasks.map((t) => {
       if (
         t.businessId === businessId &&
@@ -1376,11 +1636,18 @@ export const tasksService = {
         new Date(t.completedAt).getTime() <= cutoffMs
       ) {
         archivedCount += 1;
-        return { ...t, archivedAt: nowIso, updatedAt: nowIso };
+        const nextTask: AtriumTask = { ...t, archivedAt: nowIso, updatedAt: nowIso };
+        archivedTasks.push(nextTask);
+        return nextTask;
       }
       return t;
     });
-    if (archivedCount > 0) writeAllStored(stored);
+    if (archivedCount > 0) {
+      writeAllStored(stored);
+      for (const mt of archivedTasks) {
+        void mirrorTaskToSupabase(mt);
+      }
+    }
     return archivedCount;
   },
 
@@ -1420,6 +1687,7 @@ export const tasksService = {
     };
     stored.automationRules[idx] = updated;
     writeAllStored(stored);
+    void mirrorAutomationRuleToSupabase(updated);
     return updated;
   },
 
@@ -1502,6 +1770,8 @@ export const tasksService = {
 
     latestStored.runLogs = [log, ...latestStored.runLogs].slice(0, 50);
     writeAllStored(latestStored);
+    void mirrorAutomationRuleToSupabase(updatedRule);
+    void mirrorAutomationRunLogToSupabase(log, updatedRule);
     return { log, createdTasks, updatedRule };
   },
 

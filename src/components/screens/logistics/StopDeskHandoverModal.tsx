@@ -6,7 +6,7 @@ import { computeAlgerianFiscalStamp } from '../../../utils/logisticsRules';
 import { evaluateOtpAttemptLockout, STOP_DESK_MAX_OTP_ATTEMPTS } from '../../../utils/logisticsDepth';
 import { logisticsService } from '../../../lib/supabase';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -21,6 +21,7 @@ interface StopDeskHandoverModalProps {
 
 export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ isOpen, onClose, shipment: rawShipment, onConfirmDelivery }) => {
 	const language = useAtriumSelector((s) => s.language);
+	const isReadOnlyAuditor = useIsReadOnlyAuditor();
 	const businessCurrency = useBusinessCurrency();
 	const isAr = language === 'ar';
 	const shipment = useRetainedModalValue(isOpen ? rawShipment : null);
@@ -52,7 +53,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 
 	const handleManagerUnlock = (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!shipment) return;
+		if (isReadOnlyAuditor || !shipment) return;
 		if (!idNumber.trim()) {
 			showToast(isAr ? 'يرجى إدخال رقم بطاقة التعريف أولاً' : "Numéro de pièce d'identité requis", 'error');
 			return;
@@ -78,7 +79,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!shipment) return;
+		if (isReadOnlyAuditor || !shipment) return;
 		if (isLockedOut) {
 			setShowManagerUnlock(true);
 			return;
@@ -274,9 +275,11 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 						</div>
 						<div className="flex items-center gap-2 ms-auto">
 							<AtriumButton variant="ghost" size="sm" type="button" onClick={onClose}>{isAr ? 'إلغاء' : 'Annuler'}</AtriumButton>
-							<AtriumButton variant="primary" size="sm" type="submit" form="logistics-stopdesk-form" disabled={isLockedOut} icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
-								{isAr ? 'تسليم الطرد وقبض المبلغ' : 'Valider la Remise'}
-							</AtriumButton>
+							{!isReadOnlyAuditor && (
+								<AtriumButton variant="primary" size="sm" type="submit" form="logistics-stopdesk-form" disabled={isLockedOut} icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>
+									{isAr ? 'تسليم الطرد وقبض المبلغ' : 'Valider la Remise'}
+								</AtriumButton>
+							)}
 						</div>
 					</div>
 				</div>

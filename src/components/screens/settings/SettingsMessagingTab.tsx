@@ -18,6 +18,8 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import type { CrmMessageTemplate } from '../../../types/index';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { Toggle } from '@/atrium/core';
 
 interface SettingsMessagingTabProps {
@@ -57,6 +59,11 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
     upsertCrmMessageTemplate,
     updateWhatsappMessagingPrefs,
   } = useAtriumActions();
+
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
+  const businessCurrency = currentBusinessConfig.currency || 'DZD';
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -128,7 +135,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
 
   const previewText = useMemo(() => {
     const sampleName = editLang === 'ar' ? 'أمين بن علي' : 'Amine Benali';
-    const sampleAmount = '6 500 DZD';
+    const sampleAmount = formatMoney(6500, businessCurrency);
     const sampleDate = '2026-12-20';
     const sampleCard = `${typeof window !== 'undefined' ? window.location.origin : 'https://app.example.com'}/c/AbCd1234Ef`;
     return (currentBody || '')
@@ -138,14 +145,14 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
       .replace(/\{\{\s*due_date\s*\}\}|\{\s*due_date\s*\}/g, sampleDate)
       .replace(/\{\{\s*card_link\s*\}\}|\{\s*card_link\s*\}/g, sampleCard)
       .replace(/\{\{\s*business_name\s*\}\}|\{\s*business_name\s*\}/g, currentBusiness?.name || 'Atrium');
-  }, [currentBody, editLang, currentBusiness?.name]);
+  }, [currentBody, editLang, currentBusiness?.name, businessCurrency]);
 
   const quickPreviewPopover =
     currentBusinessConfig.categorySettings?.whatsappMessaging?.quickPreviewPopover !== false;
 
   const handleSaveTemplate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isViewOnly) return;
+    if (!canEdit) return;
     if (!name.trim() || !currentBody.trim()) {
       showToast({
         type: 'warning',
@@ -234,10 +241,10 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
                 'إظهار معاينة سريعة قبل فتح واتساب'
               )}
               checked={quickPreviewPopover}
-              disabled={isViewOnly}
-              onCheckedChange={(checked) =>
-                updateWhatsappMessagingPrefs({ quickPreviewPopover: checked })
-              }
+              disabled={!canEdit}
+              onCheckedChange={(checked) => {
+                if (canEdit) updateWhatsappMessagingPrefs({ quickPreviewPopover: checked });
+              }}
             />
           </div>
 
@@ -266,7 +273,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
               <h3 className="t-small font-semibold text-[var(--ink)]">
                 {L('Message templates', 'Modèles de messages', 'قوالب الرسائل')}
               </h3>
-              {!isViewOnly && (
+              {canEdit && (
                 <button
                   type="button"
                   onClick={() => loadTemplateIntoForm(null)}
@@ -316,7 +323,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
                 <input
                   type="text"
                   value={name}
-                  disabled={isViewOnly}
+                  disabled={!canEdit}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={L('e.g. Payment reminder', 'Ex: Rappel paiement', 'مثال: تذكير بالدفع')}
                   className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
@@ -355,7 +362,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
                 <button
                   key={tok}
                   type="button"
-                  disabled={isViewOnly}
+                  disabled={!canEdit}
                   onClick={() => insertPlaceholder(tok)}
                   className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)] t-cap font-mono text-[var(--ink)] cursor-pointer"
                 >
@@ -368,7 +375,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
               <textarea
                 ref={bodyTextareaRef}
                 rows={4}
-                disabled={isViewOnly}
+                disabled={!canEdit}
                 dir={editLang === 'ar' ? 'rtl' : 'ltr'}
                 value={currentBody}
                 onChange={(e) => setCurrentBody(e.target.value)}
@@ -423,7 +430,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
                 <span />
               )}
 
-              {!isViewOnly && (
+              {canEdit && (
                 <button
                   type="submit"
                   className="min-h-[44px] px-5 rounded-xl bg-[var(--pri)] text-[var(--on-pri)] t-btn font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"

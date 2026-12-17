@@ -14,6 +14,8 @@ import {
 } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { formatMoney } from '../../../utils/rules';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import {
   formatDisclosureSummary,
@@ -46,6 +48,8 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
     shallowEqualObjects
   );
   const { allocateDocumentNumber } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
 
   const [parcelId, setParcelId] = useState(parcels[0]?.id || '');
@@ -114,6 +118,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyAuditor) return;
     const surfaceVal = parseFloat(surfaceAllocatedHa);
     const projectedVal = projectedYieldQtx.trim() ? parseFloat(projectedYieldQtx) : 0;
     if (
@@ -348,7 +353,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                           seedLotNumber.trim() || null,
                           seedQuantityKg ? `${seedQuantityKg} kg` : null,
                           Number(inputCost) > 0 || Number(laborCost) > 0 || Number(machineryCost) > 0
-                            ? `${(parseFloat(inputCost) || 0) + (parseFloat(laborCost) || 0) + (parseFloat(machineryCost) || 0)} DZD`
+                            ? formatMoney((parseFloat(inputCost) || 0) + (parseFloat(laborCost) || 0) + (parseFloat(machineryCost) || 0), businessCurrency)
                             : null,
                         ],
                         isAr ? 'البذور والميزانية اختياري' : 'Lot semence, campagne et coûts'
@@ -412,7 +417,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                     />
                     <LabelInput
                       field="InputCost"
-                      label={isAr ? 'تكلفة الأسمدة والبذور (دج)' : 'Intrants & Semences (DZD)'}
+                      label={isAr ? `تكلفة الأسمدة والبذور (${businessCurrency})` : `Intrants & Semences (${businessCurrency})`}
                       type="number"
                       placeholder="0"
                       value={inputCost}
@@ -425,7 +430,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
                     <LabelInput
                       field="LaborCost"
-                      label={isAr ? 'أجور العمال والتجميع (دج)' : 'Main d’Œuvre Tâcherons (DZD)'}
+                      label={isAr ? `أجور العمال والتجميع (${businessCurrency})` : `Main d’Œuvre Tâcherons (${businessCurrency})`}
                       type="number"
                       placeholder="0"
                       value={laborCost}
@@ -436,7 +441,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
                     />
                     <LabelInput
                       field="MachineryCost"
-                      label={isAr ? 'الوقود والعتاد (دج)' : 'Carburant & Matériel (DZD)'}
+                      label={isAr ? `الوقود والعتاد (${businessCurrency})` : `Carburant & Matériel (${businessCurrency})`}
                       type="number"
                       placeholder="0"
                       value={machineryCost}
@@ -455,11 +460,13 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
             <Button tone="soft" size={40} onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>
-            <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
-              {cycleToEdit
-                ? (isAr ? 'حفظ التعديلات' : 'Enregistrer Modifications')
-                : (isAr ? 'تأكيد فتح الدورة' : 'Valider le Cycle de Culture')}
-            </Button>
+            {!isReadOnlyAuditor && (
+              <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+                {cycleToEdit
+                  ? (isAr ? 'حفظ التعديلات' : 'Enregistrer Modifications')
+                  : (isAr ? 'تأكيد فتح الدورة' : 'Valider le Cycle de Culture')}
+              </Button>
+            )}
           </div>
         </form>
       </div>

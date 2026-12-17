@@ -7,6 +7,7 @@ import {
 } from '../services/store';
 import {
   canAccessRoute,
+  getEffectivePermissionContext,
   getScreenAccessMode,
   isRoleReadOnlyAuditor,
   isScreenViewOnly,
@@ -80,6 +81,11 @@ function useRolePermissionSnapshot(): {
       businessConfig: snapshot.businessConfig,
     },
   };
+}
+
+export function useEffectiveRoleKey(): string {
+  const { category, permissionState } = useRolePermissionSnapshot();
+  return getEffectivePermissionContext(category, permissionState).effectiveRole;
 }
 
 export function useIsReadOnlyAuditor(): boolean {

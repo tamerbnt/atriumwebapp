@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   ReminderChannel,
   ReminderDeliveryLog,
@@ -89,63 +89,122 @@ export const reminderService = {
         .select('*')
         .eq('business_id', toValidUuid(businessId))
         .is('deleted_at', null);
-      if (error || !Array.isArray(data)) return [];
-      return data.map(mapReminderQuietHoursFromDb);
-    } catch {
+      if (error) throw error;
+      return Array.isArray(data) ? data.map(mapReminderQuietHoursFromDb) : [];
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[reminderService] fetch reminder_quiet_hours_configs failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('reminder_quiet_hours_configs', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },
 
-  async fetchRules(businessId: string, updatedAfter?: string | null): Promise<ReminderRule[]> {
+  async fetchRules(
+    businessId: string,
+    updatedAfter?: string | null,
+    branchId?: string | null
+  ): Promise<ReminderRule[]> {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('reminder_rules')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('event_type', { ascending: true })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('reminder_rules')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('event_type', { ascending: true })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (branchId) {
+            const bUuid = toValidUuid(branchId);
+            query = query.or(`branch_id.is.null,branch_id.eq.${bUuid}`);
+          }
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapReminderRuleFromDb);
-    } catch {
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[reminderService] fetch reminder_rules failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('reminder_rules', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },
 
   async fetchDeliveryLogs(
     businessId: string,
-    updatedAfter?: string | null
+    updatedAfter?: string | null,
+    branchId?: string | null
   ): Promise<ReminderDeliveryLog[]> {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('reminder_delivery_logs')
-          .select('*')
-          .eq('business_id', toValidUuid(businessId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+      const rows = await fetchAllPages<any>(
+        (from, to) => {
+          let query = (client as any)
+            .from('reminder_delivery_logs')
+            .select('*')
+            .eq('business_id', toValidUuid(businessId))
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to);
+          if (branchId) {
+            const bUuid = toValidUuid(branchId);
+            query = query.or(`branch_id.is.null,branch_id.eq.${bUuid}`);
+          }
+          if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+          return query;
+        },
+        { throwOnError: true }
+      );
       return rows.map(mapReminderDeliveryLogFromDb);
-    } catch {
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = err?.message || String(err);
+      const permanentError = ['42P01', 'PGRST205', '42501', '42703'].includes(code);
+      console[permanentError ? 'error' : 'warn'](
+        `[reminderService] fetch reminder_delivery_logs failed${code ? ` (${code})` : ''}:`,
+        msg
+      );
+      recordSyncOutcome('reminder_delivery_logs', undefined, {
+        success: false,
+        queued: false,
+        permanentError,
+        error: msg,
+      });
       return [];
     }
   },
 
   async fetchReminderDataForBusiness(
     businessId: string,
-    updatedAfter?: string | null
+    updatedAfter?: string | null,
+    branchId?: string | null
   ): Promise<{
     quietHours: ReminderQuietHoursConfig[];
     rules: ReminderRule[];
@@ -153,8 +212,8 @@ export const reminderService = {
   }> {
     const [quietHours, rules, logs] = await Promise.all([
       this.fetchQuietHours(businessId),
-      this.fetchRules(businessId, updatedAfter),
-      this.fetchDeliveryLogs(businessId, updatedAfter),
+      this.fetchRules(businessId, updatedAfter, branchId),
+      this.fetchDeliveryLogs(businessId, updatedAfter, branchId),
     ]);
     return { quietHours, rules, logs };
   },

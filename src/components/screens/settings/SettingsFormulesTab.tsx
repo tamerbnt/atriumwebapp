@@ -334,6 +334,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   };
 
   const handleDeletePlan = (plan: MembershipPlan) => {
+    if (!canEdit) return;
     const res = deleteMembershipPlan(plan.id);
     if (!res.success && res.blockedByReferences) {
       setBlockedArchiveTarget({
@@ -347,6 +348,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   };
 
   const handleDeleteFormule = (frm: CategoryFormule) => {
+    if (!canEdit) return;
     const res = deleteCategoryFormule(frm.id);
     if (!res.success && res.blockedByReferences) {
       setBlockedArchiveTarget({
@@ -360,7 +362,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
   };
 
   const handleConfirmArchiveBlocked = () => {
-    if (!blockedArchiveTarget) return;
+    if (!canEdit || !blockedArchiveTarget) return;
     if (blockedArchiveTarget.kind === 'plan') {
       updateMembershipPlan(blockedArchiveTarget.id, { isActive: false });
     } else {
@@ -451,7 +453,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
         className="flex flex-col gap-[var(--card-gap,12px)]"
       >
       {showRewardsStudio && displayStudioSection === 'rewards' ? (
-        <RewardsStudioView />
+        <RewardsStudioView isViewOnly={!canEdit} />
       ) : (
         <>
       {!canEdit && (

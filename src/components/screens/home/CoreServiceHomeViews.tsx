@@ -1134,6 +1134,13 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
 // ============================================================================
 export const PosHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessRegistrations = useCanAccessScreen('registrations');
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canAccessHistory = useCanAccessScreen('history');
+  const canAccessDashboard = useCanAccessScreen('dashboard');
   const { role, currency, branchName, products, sales, parkedOrders, staff, members } = useAtriumSelector(
     (s) => ({
       role: s.activePosRole || 'owner',
@@ -1332,8 +1339,8 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                 items: saleRows,
                 targetScreen: 'registrations',
                 emptyTitle: l3(language, 'Aucune vente enregistrée.', 'No sales recorded yet.', 'لا توجد مبيعات بعد.'),
-                emptyCtaLabel: l3(language, 'Nouvelle vente', 'New sale', 'بيع جديد'),
-                onEmptyAction: () => setScreenAction('shop'),
+                emptyCtaLabel: !isReadOnlyAuditor && canAccessShop ? l3(language, 'Nouvelle vente', 'New sale', 'بيع جديد') : undefined,
+                onEmptyAction: !isReadOnlyAuditor && canAccessShop ? () => setScreenAction('shop') : undefined,
               }}
             />
           }
@@ -1355,39 +1362,43 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
               targetScreen: 'shop',
             }}
           />
-          <HomePreviewCard
-            config={{
-              id: 'pos-stock-staff',
-              tone: 'lavender',
-              title: l3(language, 'État du Stock', 'Inventory Levels', 'حالة المخزون'),
-              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: products.length,
-              countLabel: `${lowStockProducts.length} ${l3(language, 'critiques', 'low', 'منخفضة')}`,
-              items: stockRows,
-              targetScreen: 'scheduler',
-              emptyTitle: l3(language, 'Catalogue vide.', 'No products in stock.', 'لا توجد منتجات.'),
-              emptyCtaLabel: l3(language, 'Voir stock', 'View inventory', 'عرض المخزون'),
-            }}
-          />
-          <HomePreviewCard
-            config={{
-              id: 'pos-parked-staff',
-              tone: 'brown',
-              title: l3(language, 'Paniers Suspendus', 'Parked Orders', 'السلال المعلقة'),
-              icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: parkedOrders.length,
-              items: parkedRows,
-              targetScreen: 'shop',
-              emptyTitle: l3(language, 'Aucun panier suspendu.', 'No parked carts.', 'لا توجد سلال معلقة.'),
-              emptyCtaLabel: l3(language, 'Ouvrir caisse', 'Open POS', 'فتح الصندوق'),
-            }}
-          />
+          {canAccessScheduler && (
+            <HomePreviewCard
+              config={{
+                id: 'pos-stock-staff',
+                tone: 'lavender',
+                title: l3(language, 'État du Stock', 'Inventory Levels', 'حالة المخزون'),
+                icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+                count: products.length,
+                countLabel: `${lowStockProducts.length} ${l3(language, 'critiques', 'low', 'منخفضة')}`,
+                items: stockRows,
+                targetScreen: 'scheduler',
+                emptyTitle: l3(language, 'Catalogue vide.', 'No products in stock.', 'لا توجد منتجات.'),
+                emptyCtaLabel: l3(language, 'Voir stock', 'View inventory', 'عرض المخزون'),
+              }}
+            />
+          )}
+          {canAccessShop && (
+            <HomePreviewCard
+              config={{
+                id: 'pos-parked-staff',
+                tone: 'brown',
+                title: l3(language, 'Paniers Suspendus', 'Parked Orders', 'السلال المعلقة'),
+                icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
+                count: parkedOrders.length,
+                items: parkedRows,
+                targetScreen: 'shop',
+                emptyTitle: l3(language, 'Aucun panier suspendu.', 'No parked carts.', 'لا توجد سلال معلقة.'),
+                emptyCtaLabel: l3(language, 'Ouvrir caisse', 'Open POS', 'فتح الصندوق'),
+              }}
+            />
+          )}
         </HomeOperationalRow>
       </HomeShell>
     );
   }
 
-  const ownerPriorityCard = (
+  const ownerPriorityCard = canAccessShop ? (
     <HomePreviewCard
       config={{
         id: 'pos-parked',
@@ -1399,10 +1410,25 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
         items: parkedRows,
         targetScreen: 'shop',
         emptyTitle: l3(language, 'Aucun panier en attente.', 'No parked carts right now.', 'لا توجد سلال معلقة.'),
-        emptyCtaLabel: l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق'),
+        emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق') : undefined,
       }}
     />
-  );
+  ) : canAccessRegistrations ? (
+    <HomePreviewCard
+      config={{
+        id: 'pos-orders-priority',
+        tone: 'brown',
+        title: l3(language, 'Commandes & Ventes', 'Orders & Receipts', 'الطلبات والمبيعات'),
+        icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+        count: sales.length,
+        countLabel: `${sales.length} ${l3(language, 'ventes', 'sales', 'مبيعات')}`,
+        items: saleRows,
+        targetScreen: 'registrations',
+        emptyTitle: l3(language, 'Aucune commande récente.', 'No recent orders.', 'لا توجد طلبات حديثة.'),
+        emptyCtaLabel: l3(language, 'Voir commandes', 'View orders', 'عرض الطلبات'),
+      }}
+    />
+  ) : null;
 
   return (
     <HomeShell
@@ -1460,7 +1486,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
               { value: lowStockProducts.length, label: l3(language, 'Alertes stock', 'Low stock', 'نقص مخزون') },
               { value: sales.length, label: l3(language, 'Ventes jour', 'Sales', 'المبيعات') },
             ]}
-            targetScreen="dashboard"
+            targetScreen={canAccessDashboard ? 'dashboard' : 'registrations'}
           />
         }
         priorityTitle={l3(language, 'Paniers Suspendus & Comptoir', 'Live Register & Parked', 'الصندوق والطلبات المعلقة')}
@@ -1473,71 +1499,81 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Magasin', 'Store Workspaces', 'أقسام المتجر')}
         displacedPriorityCard={ownerPriorityCard}
       >
-        <HomePreviewCard
-          config={{
-            id: 'pos-inventory',
-            tone: 'terracotta',
-            title: l3(language, 'Stocks & Réassort', 'Inventory & Alerts', 'المخزون والتنبيهات'),
-            icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: products.length,
-            countLabel: `${lowStockProducts.length} ${l3(language, 'à réapprovisionner', 'low stock', 'نقص مخزون')}`,
-            items: stockRows,
-            targetScreen: 'scheduler',
-            emptyTitle: l3(language, 'Aucun article référencé.', 'No inventory items yet.', 'لا توجد أصناف.'),
-            emptyCtaLabel: l3(language, 'Gérer stock', 'Manage stock', 'إدارة المخزون'),
-          }}
-        />
+        {canAccessScheduler && (
+          <HomePreviewCard
+            config={{
+              id: 'pos-inventory',
+              tone: 'terracotta',
+              title: l3(language, 'Stocks & Réassort', 'Inventory & Alerts', 'المخزون والتنبيهات'),
+              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: products.length,
+              countLabel: `${lowStockProducts.length} ${l3(language, 'à réapprovisionner', 'low stock', 'نقص مخزون')}`,
+              items: stockRows,
+              targetScreen: 'scheduler',
+              emptyTitle: l3(language, 'Aucun article référencé.', 'No inventory items yet.', 'لا توجد أصناف.'),
+              emptyCtaLabel: !isReadOnlyAuditor
+                ? l3(language, 'Gérer stock', 'Manage stock', 'إدارة المخزون')
+                : l3(language, 'Voir stock', 'View inventory', 'عرض المخزون'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'pos-orders',
-            tone: 'lavender',
-            title: l3(language, 'Commandes & Ventes', 'Orders & Receipts', 'الطلبات والمبيعات'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: sales.length,
-            countLabel: `${sales.length} ${l3(language, 'ventes', 'sales', 'مبيعات')}`,
-            items: saleRows,
-            targetScreen: 'registrations',
-            emptyTitle: l3(language, 'Aucune commande récente.', 'No recent orders.', 'لا توجد طلبات حديثة.'),
-            emptyCtaLabel: l3(language, 'Voir commandes', 'View orders', 'عرض الطلبات'),
-          }}
-        />
+        {canAccessRegistrations && (
+          <HomePreviewCard
+            config={{
+              id: 'pos-orders',
+              tone: 'lavender',
+              title: l3(language, 'Commandes & Ventes', 'Orders & Receipts', 'الطلبات والمبيعات'),
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: sales.length,
+              countLabel: `${sales.length} ${l3(language, 'ventes', 'sales', 'مبيعات')}`,
+              items: saleRows,
+              targetScreen: 'registrations',
+              emptyTitle: l3(language, 'Aucune commande récente.', 'No recent orders.', 'لا توجد طلبات حديثة.'),
+              emptyCtaLabel: l3(language, 'Voir commandes', 'View orders', 'عرض الطلبات'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'pos-finance',
-            tone: 'brown',
-            title: l3(language, 'Trésorerie & Clôture', 'Finance & Z-Close', 'المالية وإغلاق الصندوق'),
-            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: sales.length,
-            countLabel: formatMoney(totalSalesAmount, currency),
-            items: saleRows.slice(0, 3),
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucun encaissement à afficher.', 'No financial entries yet.', 'لا توجد قيود مالية.'),
-            emptyCtaLabel: l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'pos-finance',
+              tone: 'brown',
+              title: l3(language, 'Trésorerie & Clôture', 'Finance & Z-Close', 'المالية وإغلاق الصندوق'),
+              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: sales.length,
+              countLabel: formatMoney(totalSalesAmount, currency),
+              items: saleRows.slice(0, 3),
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucun encaissement à afficher.', 'No financial entries yet.', 'لا توجد قيود مالية.'),
+              emptyCtaLabel: l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية'),
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'pos-ledger-staff',
-            tone: 'lavender',
-            title: l3(language, 'Journal & Équipe Caisse', 'Ledger & Store Team', 'السجل وفريق المتجر'),
-            icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: staff.length,
-            countLabel: `${staff.filter((s) => s.isClockedInToday).length} ${l3(language, 'en caisse', 'on shift', 'في الخدمة')}`,
-            items: staff.slice(0, 3).map((st) => ({
-              id: st.id,
-              primary: st.fullName,
-              secondary: st.assignedRegisterId || st.role,
-              trailing: st.isClockedInToday ? l3(language, 'En poste', 'Active', 'نشط') : l3(language, 'Fermé', 'Off', 'مغلق'),
-              statusTone: st.isClockedInToday ? 'positive' : 'neutral',
-            })),
-            targetScreen: 'history',
-            emptyTitle: l3(language, 'Aucun journal actif.', 'No ledger logs yet.', 'لا توجد سجلات.'),
-            emptyCtaLabel: l3(language, 'Ouvrir journal', 'Open ledger', 'فتح السجل'),
-          }}
-        />
+        {canAccessHistory && (
+          <HomePreviewCard
+            config={{
+              id: 'pos-ledger-staff',
+              tone: 'lavender',
+              title: l3(language, 'Journal & Équipe Caisse', 'Ledger & Store Team', 'السجل وفريق المتجر'),
+              icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: staff.length,
+              countLabel: `${staff.filter((s) => s.isClockedInToday).length} ${l3(language, 'en caisse', 'on shift', 'في الخدمة')}`,
+              items: staff.slice(0, 3).map((st) => ({
+                id: st.id,
+                primary: st.fullName,
+                secondary: st.assignedRegisterId || st.role,
+                trailing: st.isClockedInToday ? l3(language, 'En poste', 'Active', 'نشط') : l3(language, 'Fermé', 'Off', 'مغلق'),
+                statusTone: st.isClockedInToday ? 'positive' : 'neutral',
+              })),
+              targetScreen: 'history',
+              emptyTitle: l3(language, 'Aucun journal actif.', 'No ledger logs yet.', 'لا توجد سجلات.'),
+              emptyCtaLabel: l3(language, 'Ouvrir journal', 'Open ledger', 'فتح السجل'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );
@@ -1548,6 +1584,13 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const EducationHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const canAccessScheduler = useCanAccessScreen('scheduler');
+  const canAccessMembers = useCanAccessScreen('members');
+  const canAccessShop = useCanAccessScreen('shop');
+  const canAccessWebsite = useCanAccessScreen('website');
+  const canAccessFinance = useCanAccessScreen('finance');
+  const canAccessDashboard = useCanAccessScreen('dashboard');
   const {
     role,
     currency,
@@ -1779,7 +1822,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
     );
   }
 
-  const ownerPriorityCard = (
+  const ownerPriorityCard = canAccessScheduler ? (
     <HomePreviewCard
       config={{
         id: 'edu-sessions',
@@ -1791,15 +1834,17 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
         items: sessionRows,
         targetScreen: 'scheduler',
         emptyTitle: l3(language, 'Aucune séance planifiée.', 'No sessions yet.', 'لا توجد حصص بعد.'),
-        emptyCtaLabel: l3(language, 'Planifier', 'Open timetable', 'فتح الجدول'),
+        emptyCtaLabel: !isReadOnlyAuditor
+          ? l3(language, 'Planifier', 'Open timetable', 'فتح الجدول')
+          : l3(language, 'Voir planning', 'Open timetable', 'عرض الجدول'),
       }}
     />
-  );
+  ) : null;
 
   return (
     <HomeShell
       roleKey="owner"
-      quickActions={quickActions}
+      quickActions={isReadOnlyAuditor ? quickActions.filter((q) => q.id !== 'edu-admissions') : quickActions}
       dashboardTarget="dashboard"
       testId="home-education-owner"
     >
@@ -1865,7 +1910,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
                     : l3(language, 'Séances', 'Sessions', 'الحصص'),
               },
             ]}
-            targetScreen="dashboard"
+            targetScreen={canAccessDashboard ? 'dashboard' : 'scheduler'}
           />
         }
         priorityTitle={l3(language, 'Emploi du Temps & Salles', 'Today Class Schedule', 'جدول الحصص اليوم')}
@@ -1878,72 +1923,80 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
         title={l3(language, 'Espaces Académie', 'Academy Workspaces', 'أقسام الأكاديمية')}
         displacedPriorityCard={ownerPriorityCard}
       >
-        <HomePreviewCard
-          config={{
-            id: 'edu-students',
-            tone: 'terracotta',
-            title: l3(language, 'Étudiants & Dossiers', 'Students Roster', 'سجل الطلبة'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: students.length,
-            countLabel: `${students.filter((s) => s.status === 'Active').length} ${l3(language, 'actifs', 'active', 'نشط')}`,
-            items: studentRows,
-            targetScreen: 'members',
-            emptyTitle: l3(language, 'Aucun apprenant enregistré.', 'No students yet.', 'لا يوجد طلبة مسجلون.'),
-            emptyCtaLabel: l3(language, 'Inscrire un élève', 'Add student', 'إضافة طالب'),
-          }}
-        />
+        {canAccessMembers && (
+          <HomePreviewCard
+            config={{
+              id: 'edu-students',
+              tone: 'terracotta',
+              title: l3(language, 'Étudiants & Dossiers', 'Students Roster', 'سجل الطلبة'),
+              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: students.length,
+              countLabel: `${students.filter((s) => s.status === 'Active').length} ${l3(language, 'actifs', 'active', 'نشط')}`,
+              items: studentRows,
+              targetScreen: 'members',
+              emptyTitle: l3(language, 'Aucun apprenant enregistré.', 'No students yet.', 'لا يوجد طلبة مسجلون.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Inscrire un élève', 'Add student', 'إضافة طالب') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'edu-cohorts',
-            tone: 'lavender',
-            title: l3(language, 'Cohortes & Programmes', 'Cohorts & Batches', 'الأفواج والبرامج'),
-            icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: cohorts.length,
-            countLabel: `${cohorts.filter((c) => c.status === 'InProgress').length} ${l3(language, 'en cours', 'live', 'جارية')}`,
-            items: cohortRows,
-            targetScreen: 'shop',
-            emptyTitle: l3(language, 'Aucune cohorte active.', 'No cohorts created.', 'لا توجد أفواج بعد.'),
-            emptyCtaLabel: l3(language, 'Créer cohorte', 'Create cohort', 'إنشاء فوج'),
-          }}
-        />
+        {canAccessShop && (
+          <HomePreviewCard
+            config={{
+              id: 'edu-cohorts',
+              tone: 'lavender',
+              title: l3(language, 'Cohortes & Programmes', 'Cohorts & Batches', 'الأفواج والبرامج'),
+              icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: cohorts.length,
+              countLabel: `${cohorts.filter((c) => c.status === 'InProgress').length} ${l3(language, 'en cours', 'live', 'جارية')}`,
+              items: cohortRows,
+              targetScreen: 'shop',
+              emptyTitle: l3(language, 'Aucune cohorte active.', 'No cohorts created.', 'لا توجد أفواج بعد.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Créer cohorte', 'Create cohort', 'إنشاء فوج') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'edu-admissions',
-            tone: 'brown',
-            title: l3(language, 'Admissions & Tests', 'Admissions Pipeline', 'طلبات التسجيل'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: admissions.length,
-            countLabel: `${admissions.length} ${l3(language, 'candidats', 'applicants', 'مترشح')}`,
-            items: admissionRows,
-            targetScreen: 'website',
-            onNavigate: () => openWebsiteInboxAction('admissions'),
-            emptyTitle: l3(language, 'Aucune demande d’admission.', 'No admission leads.', 'لا توجد طلبات قبول.'),
-            emptyCtaLabel: l3(language, 'Nouvelle candidature', 'Add applicant', 'إضافة مترشح'),
-          }}
-        />
+        {canAccessWebsite && (
+          <HomePreviewCard
+            config={{
+              id: 'edu-admissions',
+              tone: 'brown',
+              title: l3(language, 'Admissions & Tests', 'Admissions Pipeline', 'طلبات التسجيل'),
+              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: admissions.length,
+              countLabel: `${admissions.length} ${l3(language, 'candidats', 'applicants', 'مترشح')}`,
+              items: admissionRows,
+              targetScreen: 'website',
+              onNavigate: () => openWebsiteInboxAction('admissions'),
+              emptyTitle: l3(language, 'Aucune demande d’admission.', 'No admission leads.', 'لا توجد طلبات قبول.'),
+              emptyCtaLabel: !isReadOnlyAuditor ? l3(language, 'Nouvelle candidature', 'Add applicant', 'إضافة مترشح') : undefined,
+            }}
+          />
+        )}
 
-        <HomePreviewCard
-          config={{
-            id: 'edu-finance',
-            tone: 'lavender',
-            title: l3(language, 'Scolarité & Échéances', 'Tuition & Finance', 'الرسوم والأقساط'),
-            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: formatMoney(outstandingTuition, currency),
-            countLabel: l3(language, 'Reste dû', 'Balance due', 'المتبقي'),
-            items: enrollments.slice(0, 3).map((en) => ({
-              id: en.id,
-              primary: en.studentName,
-              secondary: en.cohortName,
-              trailing: formatMoney(en.balanceDue, currency),
-              statusTone: en.paymentStatus === 'Paid' ? 'positive' : en.paymentStatus === 'Overdue' ? 'danger' : 'warning',
-            })),
-            targetScreen: 'finance',
-            emptyTitle: l3(language, 'Aucune échéance scolaire.', 'No tuition records.', 'لا توجد سجلات رسوم.'),
-            emptyCtaLabel: l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية'),
-          }}
-        />
+        {canAccessFinance && (
+          <HomePreviewCard
+            config={{
+              id: 'edu-finance',
+              tone: 'lavender',
+              title: l3(language, 'Scolarité & Échéances', 'Tuition & Finance', 'الرسوم والأقساط'),
+              icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+              count: formatMoney(outstandingTuition, currency),
+              countLabel: l3(language, 'Reste dû', 'Balance due', 'المتبقي'),
+              items: enrollments.slice(0, 3).map((en) => ({
+                id: en.id,
+                primary: en.studentName,
+                secondary: en.cohortName,
+                trailing: formatMoney(en.balanceDue, currency),
+                statusTone: en.paymentStatus === 'Paid' ? 'positive' : en.paymentStatus === 'Overdue' ? 'danger' : 'warning',
+              })),
+              targetScreen: 'finance',
+              emptyTitle: l3(language, 'Aucune échéance scolaire.', 'No tuition records.', 'لا توجد سجلات رسوم.'),
+              emptyCtaLabel: l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية'),
+            }}
+          />
+        )}
       </HomeOperationalRow>
     </HomeShell>
   );

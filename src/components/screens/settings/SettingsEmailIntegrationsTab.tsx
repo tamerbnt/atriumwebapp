@@ -28,6 +28,7 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { Toggle } from '@/atrium/core';
+import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { Modal } from '../../ui/Modal';
 import { AtriumButton } from '../../ui/AtriumButton';
 
@@ -172,6 +173,9 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
 
   const { getApiAuthHeaders, trackFunnelEventClient, isCurrentSessionOwner } = useAtriumActions();
   const isOwner = isCurrentSessionOwner();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const settingsMode = useScreenAccessMode('settings');
+  const effectiveViewOnly = isViewOnly || isReadOnlyAuditor || settingsMode !== 'full';
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -343,7 +347,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
 
   const saveDraftProgress = useCallback(
     async (nextStep: 1 | 2 | 3, overrides?: Partial<EmailWizardDraft>) => {
-      if (!isOwner || isViewOnly) return;
+      if (!isOwner || effectiveViewOnly) return;
       try {
         const headers = await getApiAuthHeaders();
         const resp = await fetch('/api/integrations/email/draft', {
@@ -394,7 +398,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     },
     [
       isOwner,
-      isViewOnly,
+      effectiveViewOnly,
       getApiAuthHeaders,
       activeConnection?.id,
       brevoOpened,
@@ -448,7 +452,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
 
   const handleTestAndConnect = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!isOwner || isViewOnly) return;
+    if (!isOwner || effectiveViewOnly) return;
     const trimmedKey = apiKeyInput.trim();
     if (!trimmedKey) return;
 
@@ -501,6 +505,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   };
 
   const handleSendTestEmailToMe = async () => {
+    if (!isOwner || effectiveViewOnly) return;
     const targetEmail = (testEmailAddress || account?.email || senderEmail || '').trim();
     if (!targetEmail) {
       setTestEmailStatus({
@@ -559,7 +564,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   };
 
   const handleConfirmModeToggle = async () => {
-    if (confirmGlobalToggle === null) return;
+    if (!isOwner || effectiveViewOnly || confirmGlobalToggle === null) return;
     setTogglingMode(true);
     try {
       const headers = await getApiAuthHeaders();
@@ -600,7 +605,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   };
 
   const handleAssignBusiness = async (businessId: string, branchId: string | null) => {
-    if (!activeConnection) return;
+    if (!isOwner || effectiveViewOnly || !activeConnection) return;
     const headers = await getApiAuthHeaders();
     const resp = await fetch('/api/integrations/email/assignments', {
       method: 'PUT',
@@ -626,7 +631,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   };
 
   const handleConfirmDisconnect = async () => {
-    if (!confirmDisconnectConn) return;
+    if (!isOwner || effectiveViewOnly || !confirmDisconnectConn) return;
     setDisconnecting(true);
     try {
       const headers = await getApiAuthHeaders();
@@ -780,7 +785,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
               </div>
             </div>
 
-            {!wizardOpen && activeConnection?.status !== 'connected' && !isViewOnly && (
+            {!wizardOpen && activeConnection?.status !== 'connected' && !effectiveViewOnly && (
               <button
                 type="button"
                 onClick={() => {
@@ -940,7 +945,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                   />
                   <button
                     type="button"
-                    disabled={sendingTestEmail || isViewOnly}
+                    disabled={sendingTestEmail || effectiveViewOnly}
                     onClick={() => void handleSendTestEmailToMe()}
                     className="min-h-[44px] px-4 rounded-xl bg-[var(--tile)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
                   >
@@ -953,7 +958,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                   </button>
                 </div>
 
-                {!isViewOnly && (
+                {!effectiveViewOnly && (
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
@@ -1027,8 +1032,10 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                     'استخدام اتصال واحد لجميع منشآتي'
                   )}
                   checked={emailState.useOneConnectionForAll}
-                  disabled={isViewOnly || togglingMode}
-                  onCheckedChange={(checked) => setConfirmGlobalToggle(checked)}
+                  disabled={effectiveViewOnly || togglingMode}
+                  onCheckedChange={(checked) => {
+                    if (!effectiveViewOnly) setConfirmGlobalToggle(checked);
+                  }}
                 />
               </div>
 
@@ -1051,8 +1058,9 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                         <div key={biz.id} className="flex flex-col gap-1.5">
                           <button
                             type="button"
+                            disabled={effectiveViewOnly}
                             onClick={() => void handleAssignBusiness(biz.id, null)}
-                            className={`min-h-[44px] px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 cursor-pointer ${
+                            className={`min-h-[44px] px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 cursor-pointer disabled:opacity-60 ${
                               assigned
                                 ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
                                 : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
@@ -1076,6 +1084,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                                   <button
                                     key={br.id}
                                     type="button"
+                                    disabled={effectiveViewOnly}
                                     onClick={() => void handleAssignBusiness(biz.id, br.id)}
                                     className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer ${
                                       branchAssigned
@@ -1520,7 +1529,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
                   <button
                     type="submit"
                     data-testid="brevo-test-connect-btn"
-                    disabled={testingConnect || !apiKeyInput.trim() || isViewOnly}
+                    disabled={testingConnect || !apiKeyInput.trim() || effectiveViewOnly}
                     className="min-h-[44px] px-5 rounded-xl bg-[var(--pri)] text-[var(--on-pri)] t-btn font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {testingConnect ? (

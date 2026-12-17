@@ -44,7 +44,11 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
-import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import {
   SettingsAccordionRow,
   useSettingsExpandGroup,
@@ -121,10 +125,11 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
+  const effectiveRoleKey = useEffectiveRoleKey();
   const category = currentBusiness?.category || 'membership_session';
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(category, 'owner', currentBusinessConfig),
-    [category, currentBusinessConfig]
+    () => resolveCategoryCapabilities(category, effectiveRoleKey, currentBusinessConfig),
+    [category, effectiveRoleKey, currentBusinessConfig]
   );
   const remindersEligible = useMemo(
     () => isRemindersEligibleCategory(category, capabilities),
@@ -209,8 +214,16 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
     return map;
   }, [crmParties]);
 
+  const branchScopedLogs = useMemo(
+    () =>
+      currentBranchId
+        ? logs.filter((l) => !l.branchId || l.branchId === currentBranchId)
+        : logs,
+    [logs, currentBranchId]
+  );
+
   const waChecklistItems = useMemo(() => {
-    return logs
+    return branchScopedLogs
       .filter((l) => l.channel === 'whatsapp' && !l.deletedAt && l.status !== 'blocked_opt_out')
       .map((log) => {
         const party = log.partyId ? partiesById.get(log.partyId) : undefined;
@@ -233,7 +246,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
           waStatus,
         };
       });
-  }, [logs, partiesById, openedWaIds, L]);
+  }, [branchScopedLogs, partiesById, openedWaIds, L]);
 
   const waSentCount = useMemo(
     () => waChecklistItems.filter((item) => item.waStatus === 'sent').length,
@@ -327,20 +340,20 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   }, [rules, eligibleEvents]);
 
   const deferredCount = useMemo(
-    () => logs.filter((l) => l.status === 'deferred_quiet_hours').length,
-    [logs]
+    () => branchScopedLogs.filter((l) => l.status === 'deferred_quiet_hours').length,
+    [branchScopedLogs]
   );
 
   const logCounts = useMemo(() => {
     const counts = {
-      all: logs.length,
+      all: branchScopedLogs.length,
       sent: 0,
       scheduled: 0,
       deferred_quiet_hours: 0,
       blocked_opt_out: 0,
       failed: 0,
     };
-    for (const l of logs) {
+    for (const l of branchScopedLogs) {
       if (l.status === 'sent') counts.sent += 1;
       else if (l.status === 'scheduled') counts.scheduled += 1;
       else if (l.status === 'deferred_quiet_hours') counts.deferred_quiet_hours += 1;
@@ -348,11 +361,11 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
       else if (l.status === 'failed') counts.failed += 1;
     }
     return counts;
-  }, [logs]);
+  }, [branchScopedLogs]);
 
   const filteredLogs = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
-    return logs.filter((l) => {
+    return branchScopedLogs.filter((l) => {
       if (statusFilter !== 'all' && l.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -362,7 +375,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         l.idempotencyKey.toLowerCase().includes(q)
       );
     });
-  }, [logs, statusFilter, logSearch]);
+  }, [branchScopedLogs, statusFilter, logSearch]);
 
   const handleToggleChannel = (
     eventType: ReminderEventType,
@@ -889,9 +902,10 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
                           checked={rule.respectQuietHours}
                           disabled={readOnly}
                           aria-label={`${eventLabel} quiet hours`}
-                          onCheckedChange={(v) =>
-                            upsertReminderRule({ eventType: rule.eventType, respectQuietHours: v })
-                          }
+                          onCheckedChange={(v) => {
+                            if (readOnly) return;
+                            upsertReminderRule({ eventType: rule.eventType, respectQuietHours: v });
+                          }}
                         />
                       </div>
                     </td>

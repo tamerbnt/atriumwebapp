@@ -36,6 +36,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { showToast, useAtriumSelector, selectCurrentBusinessConfigFromState } from '../../../services/store';
 import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 
 interface LogisticsOperationsPanelProps {
   language: string;
@@ -87,6 +88,12 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const businessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const activeLogisticsRole = useAtriumSelector((s) => s.activeLogisticsRole);
+  const logisticsCaps = useMemo(
+    () => resolveCategoryCapabilities('logistics_delivery', activeLogisticsRole, businessConfig),
+    [activeLogisticsRole, businessConfig]
+  );
+  const isColdChainEnabled = logisticsCaps.isModuleEnabled('cold_chain_temp_logs');
   const taxContext = useTaxRegimeContext();
   const codRemittanceFeePercent = businessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
   const [section, setSection] = useState<OpSection>('fleet');
@@ -105,7 +112,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
     [shipments]
   );
   const [selectedMerchant, setSelectedMerchant] = useState(merchantNames[0] || '');
-  const [periodLabel, setPeriodLabel] = useState('2026-05');
+  const [periodLabel, setPeriodLabel] = useState(() => new Date().toISOString().slice(0, 7));
   const [storeName, setStoreName] = useState('');
   const [platform, setPlatform] = useState<LogisticsCarrierIntegration['platform']>('WooCommerce');
   const [webhookUrl, setWebhookUrl] = useState('');
@@ -232,7 +239,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
     { id: 'merchants', label: isAr ? 'التجار و API' : isEn ? 'Merchant SCF & Webhooks' : 'Factures Marchands & API', icon: <Webhook size={20} strokeWidth={1.8} aria-hidden="true" /> },
     { id: 'freight', label: isAr ? 'نقل البضائع LTL/FTL' : isEn ? 'Freight Waybills' : 'Fret & LTL/FTL', icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" /> },
     { id: 'moving', label: isAr ? 'النقل والتأثيث m³' : isEn ? 'Moving m³' : 'Déménagement m³', icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" /> },
-    { id: 'coldchain', label: isAr ? 'سلسلة التبريد' : isEn ? 'Cold Chain' : 'Chaîne du Froid', icon: <ThermometerSnowflake size={20} strokeWidth={1.8} aria-hidden="true" /> },
+    ...(isColdChainEnabled
+      ? [{ id: 'coldchain' as OpSection, label: isAr ? 'سلسلة التبريد' : isEn ? 'Cold Chain' : 'Chaîne du Froid', icon: <ThermometerSnowflake size={20} strokeWidth={1.8} aria-hidden="true" /> }]
+      : []),
     { id: 'customs_towing', label: isAr ? 'الجمارك والقطر' : isEn ? 'Customs D10 & Towing' : 'Douane D10 & Dépannage', icon: <Ship size={20} strokeWidth={1.8} aria-hidden="true" /> },
   ];
 
@@ -597,7 +606,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
       )}
 
       {/* 5. COLD CHAIN [trade gap] */}
-      {section === 'coldchain' && (
+      {section === 'coldchain' && isColdChainEnabled && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <form
             onSubmit={(e) => {

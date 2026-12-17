@@ -21,7 +21,11 @@ import {
   resolveCategoryCapabilities,
   type CaptureCardPrintChannelKey,
 } from '../../../utils/categoryCapabilities';
-import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { TERMINOLOGY_STORE } from '../../../utils/rules';
 import { getAutoIdHardwareProfile, saveAutoIdHardwareProfile } from '../../../services/scanBus';
@@ -68,6 +72,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
   );
   const { updateBusinessConfig } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveRoleKey = useEffectiveRoleKey();
   const settingsAccessMode = useScreenAccessMode('settings');
 
   const isAr = language === 'ar';
@@ -92,8 +97,8 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
   );
 
   const orgCapabilities = useMemo(
-    () => resolveCategoryCapabilities(canonicalCategory, 'owner', currentBusinessConfig),
-    [canonicalCategory, currentBusinessConfig]
+    () => resolveCategoryCapabilities(canonicalCategory, effectiveRoleKey, currentBusinessConfig),
+    [canonicalCategory, effectiveRoleKey, currentBusinessConfig]
   );
 
   const [openInfoCardId, setOpenInfoCardId] = useState<string | null>(null);

@@ -22,7 +22,7 @@ import {
 } from '../../../services/store';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LogisticsShipment } from '../../../types';
 import { useLogisticsData } from './logisticsData';
 import { LogisticsShipmentModal } from './LogisticsShipmentModal';
@@ -66,18 +66,31 @@ import {
 } from '../../ui/kinetic';
 
 export const LogisticsShipmentsView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, branches, isSyncing, networkMode, activeLogisticsRole } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      activeLogisticsRole: s.activeLogisticsRole,
     }),
     shallowEqualObjects
   );
   const { retryCloudSync } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
+  const canManageShipments =
+    !isReadOnlyAuditor &&
+    !['hub_sorter', 'fleet_manager', 'hq_cod_treasurer'].includes(activeLogisticsRole || '');
+  const canEditOrDeleteShipments =
+    !isReadOnlyAuditor &&
+    !['livreur', 'hub_sorter', 'stop_desk_agent', 'fleet_manager', 'hq_cod_treasurer'].includes(
+      activeLogisticsRole || ''
+    );
+  const canPerformFieldDelivery =
+    !isReadOnlyAuditor &&
+    !['hub_sorter', 'fleet_manager', 'hq_cod_treasurer'].includes(activeLogisticsRole || '');
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -250,21 +263,24 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
   }, [filteredShipments, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language]);
 
   const handleOpenAdd = useCallback(() => {
+    if (!canManageShipments) return;
     setShipmentToEdit(null);
     setIsShipmentModalOpen(true);
-  }, []);
+  }, [canManageShipments]);
 
   const handleOpenEdit = useCallback((s: LogisticsShipment) => {
+    if (!canEditOrDeleteShipments) return;
     setShipmentToEdit(s);
     setIsShipmentModalOpen(true);
-  }, []);
+  }, [canEditOrDeleteShipments]);
 
   const handleDelete = useCallback(
     (s: LogisticsShipment) => {
+      if (!canEditOrDeleteShipments) return;
       deleteShipment(s.id);
       if (selectedShipment?.id === s.id) setSelectedShipment(null);
     },
-    [deleteShipment, selectedShipment]
+    [canEditOrDeleteShipments, deleteShipment, selectedShipment]
   );
 
   const handleTogglePin = useCallback((s: LogisticsShipment) => {
@@ -290,6 +306,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
 
   const handleToggleDeliveryStatus = useCallback(
     (s: LogisticsShipment) => {
+      if (!canPerformFieldDelivery) return;
       const nextStatus: LogisticsShipment['status'] =
         s.status === 'ReceivedAtHub'
           ? 'OutForDelivery'
@@ -301,7 +318,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         setSelectedShipment({ ...s, status: nextStatus });
       }
     },
-    [updateShipmentStatus, selectedShipment]
+    [canPerformFieldDelivery, updateShipmentStatus, selectedShipment]
   );
 
   const getShipmentRowMeta = useCallback(
@@ -355,33 +372,41 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: (e) => handleSelectShipment(s, e.currentTarget),
       },
-      {
-        id: 'deliver',
-        label: isAr ? 'تحديث' : 'Statut',
-        icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleToggleDeliveryStatus(s),
-      },
-      {
-        id: 'pod',
-        label: isAr ? 'توقيع' : 'POD',
-        icon: <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => setPodShipment(s),
-      },
+      ...(canPerformFieldDelivery
+        ? [
+            {
+              id: 'deliver',
+              label: isAr ? 'تحديث' : 'Statut',
+              icon: <Send size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleToggleDeliveryStatus(s),
+            },
+            {
+              id: 'pod',
+              label: isAr ? 'توقيع' : 'POD',
+              icon: <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => setPodShipment(s),
+            },
+          ]
+        : []),
       {
         id: 'track',
         label: isAr ? 'تتبع' : 'Suivi',
         icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setTrackingShipment(s),
       },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => handleDelete(s),
-      },
+      ...(canEditOrDeleteShipments
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : 'Supprimer',
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => handleDelete(s),
+            },
+          ]
+        : []),
     ],
-    [isAr, handleSelectShipment, handleToggleDeliveryStatus, handleDelete]
+    [isAr, canPerformFieldDelivery, canEditOrDeleteShipments, handleSelectShipment, handleToggleDeliveryStatus, handleDelete]
   );
 
   const getShipmentDetailActions = useCallback(
@@ -392,12 +417,16 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectShipment(s),
       },
-      {
-        id: 'pod',
-        label: isAr ? 'توثيق التسليم POD' : 'Preuve POD / Signature',
-        icon: <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => setPodShipment(s),
-      },
+      ...(canPerformFieldDelivery
+        ? [
+            {
+              id: 'pod',
+              label: isAr ? 'توثيق التسليم POD' : 'Preuve POD / Signature',
+              icon: <PenTool size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => setPodShipment(s),
+            },
+          ]
+        : []),
       {
         id: 'awb',
         label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
@@ -410,20 +439,24 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         icon: <Share2 size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => setTrackingShipment(s),
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => handleOpenEdit(s),
-      },
-      {
-        id: 'delete',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => handleDelete(s),
-      },
+      ...(canEditOrDeleteShipments
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => handleOpenEdit(s),
+            },
+            {
+              id: 'delete',
+              label: isAr ? 'حذف' : 'Supprimer',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => handleDelete(s),
+            },
+          ]
+        : []),
     ],
-    [isAr, handleSelectShipment, handleOpenEdit, handleDelete]
+    [isAr, canPerformFieldDelivery, canEditOrDeleteShipments, handleSelectShipment, handleOpenEdit, handleDelete]
   );
 
   const handleExportCSV = useCallback(() => {
@@ -702,11 +735,15 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الطرود' : isEn ? 'Shipments' : 'Colis'}
-        primaryAction={{
-          label: isAr ? 'طرد جديد' : isEn ? 'New Shipment' : 'Nouveau Colis',
-          onClick: handleOpenAdd,
-          dataAction: 'add-shipment',
-        }}
+        primaryAction={
+          canManageShipments
+            ? {
+                label: isAr ? 'طرد جديد' : isEn ? 'New Shipment' : 'Nouveau Colis',
+                onClick: handleOpenAdd,
+                dataAction: 'add-shipment',
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -816,8 +853,8 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             setSortBy(key);
             setSortDir(dir);
           }}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          selectedIds={canPerformFieldDelivery ? selectedIds : undefined}
+          onSelectionChange={canPerformFieldDelivery ? setSelectedIds : undefined}
           bulkCustomActions={[
             {
               id: 'batch_awb',
@@ -829,48 +866,56 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
               },
             },
           ]}
-          bulkSecondaryAction={{
-            label: isAr ? 'تحديث مرحلة التوصيل' : 'Mise à jour statut',
-            icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: (ids) => {
-              if (ids.size === 0) return;
-              const batchCheck = resolveBatchSelection(Array.from(ids), shipments, (s) => s.id);
-              const batchWarn = formatBatchSelectionWarning(batchCheck, language);
-              if (batchWarn) {
-                showToast({
-                  type: 'warning',
-                  title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
-                  message: batchWarn,
-                });
-              }
-              setIsBulkStatusModalOpen(true);
-            },
-          }}
-          onBulkDelete={(ids) => {
-            const count = ids.size;
-            runUndoBatch(
-              {
-                operationType: 'bulk',
-                vertical: 'logistics_delivery',
-                affectedCount: count,
-                summary: pickLocalizedText(language, {
-                  fr: `${count} colis supprimés`,
-                  en: `${count} shipments deleted`,
-                  ar: `تم حذف ${count} شحنات`,
-                }),
-                toastTitle: pickLocalizedText(language, {
-                  fr: 'Expéditions & Colis',
-                  en: 'Shipments',
-                  ar: 'إدارة الشحنات',
-                }),
-              },
-              () => {
-                ids.forEach((id) => deleteShipment(id));
-              }
-            );
-            setSelectedIds(new Set<string>());
-            if (selectedShipment && ids.has(selectedShipment.id)) setSelectedShipment(null);
-          }}
+          bulkSecondaryAction={
+            canPerformFieldDelivery
+              ? {
+                  label: isAr ? 'تحديث مرحلة التوصيل' : 'Mise à jour statut',
+                  icon: <Truck size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids) => {
+                    if (ids.size === 0) return;
+                    const batchCheck = resolveBatchSelection(Array.from(ids), shipments, (s) => s.id);
+                    const batchWarn = formatBatchSelectionWarning(batchCheck, language);
+                    if (batchWarn) {
+                      showToast({
+                        type: 'warning',
+                        title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                        message: batchWarn,
+                      });
+                    }
+                    setIsBulkStatusModalOpen(true);
+                  },
+                }
+              : undefined
+          }
+          onBulkDelete={
+            canEditOrDeleteShipments
+              ? (ids) => {
+                  const count = ids.size;
+                  runUndoBatch(
+                    {
+                      operationType: 'bulk',
+                      vertical: 'logistics_delivery',
+                      affectedCount: count,
+                      summary: pickLocalizedText(language, {
+                        fr: `${count} colis supprimés`,
+                        en: `${count} shipments deleted`,
+                        ar: `تم حذف ${count} شحنات`,
+                      }),
+                      toastTitle: pickLocalizedText(language, {
+                        fr: 'Expéditions & Colis',
+                        en: 'Shipments',
+                        ar: 'إدارة الشحنات',
+                      }),
+                    },
+                    () => {
+                      ids.forEach((id) => deleteShipment(id));
+                    }
+                  );
+                  setSelectedIds(new Set<string>());
+                  if (selectedShipment && ids.has(selectedShipment.id)) setSelectedShipment(null);
+                }
+              : undefined
+          }
           isPinned={(s) => pinnedIds.has(s.id)}
           onTogglePin={handleTogglePin}
           openItemId={activeShipment?.id || null}
@@ -879,10 +924,10 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           getRowMeta={getShipmentRowMeta}
           getFanActions={getShipmentFanActions}
           getDetailActions={getShipmentDetailActions}
-          onEdit={handleOpenEdit}
-          onDelete={handleDelete}
+          onEdit={canEditOrDeleteShipments ? handleOpenEdit : undefined}
+          onDelete={canEditOrDeleteShipments ? handleDelete : undefined}
           customActions={(s) => [
-            ...(s.deliveryMode === 'StopDesk' && s.status !== 'Delivered'
+            ...(canPerformFieldDelivery && s.deliveryMode === 'StopDesk' && s.status !== 'Delivered'
               ? [
                   {
                     id: 'stopDeskOtp',
@@ -897,13 +942,17 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                   },
                 ]
               : []),
-            {
-              id: 'pod',
-              label: isAr ? 'إثبات POD' : 'Preuve POD / Signature',
-              tooltip: isAr ? 'توقيع السائق أو رمز التأجيل' : 'Capture signature POD ou motif report/retour',
-              icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => setPodShipment(s),
-            },
+            ...(canPerformFieldDelivery
+              ? [
+                  {
+                    id: 'pod',
+                    label: isAr ? 'إثبات POD' : 'Preuve POD / Signature',
+                    tooltip: isAr ? 'توقيع السائق أو رمز التأجيل' : 'Capture signature POD ou motif report/retour',
+                    icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => setPodShipment(s),
+                  },
+                ]
+              : []),
             {
               id: 'awb',
               label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
@@ -998,7 +1047,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => handleSelectShipment(item)}
         onClose={() => setSelectedShipment(null)}
-        onDelete={handleDelete}
+        onDelete={canEditOrDeleteShipments ? handleDelete : undefined}
         holdToDelete
         renderBody={(s, tab) => {
           if (tab === 'cod') {
@@ -1009,10 +1058,14 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     value={formatMoney(s.codAmountDzd + s.shippingFeeDzd, businessCurrency)}
                     tone="accent"
                     caption={isAr ? 'المبلغ الإجمالي للتحصيل' : 'Total Cash à Récupérer'}
-                    action={{
-                      label: isAr ? 'تحديث التوصيل والتحصيل' : 'Passer au Statut Suivant',
-                      onClick: () => handleToggleDeliveryStatus(s),
-                    }}
+                    action={
+                      canPerformFieldDelivery
+                        ? {
+                            label: isAr ? 'تحديث التوصيل والتحصيل' : 'Passer au Statut Suivant',
+                            onClick: () => handleToggleDeliveryStatus(s),
+                          }
+                        : undefined
+                    }
                   />
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'تفاصيل المبلغ النقدي' : 'Règlement & Encaissement COD'}>
@@ -1056,7 +1109,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     />
                   </InspectorCard>
                 </InspectorSection>
-                {s.deliveryMode === 'StopDesk' && s.status !== 'Delivered' && (
+                {canPerformFieldDelivery && s.deliveryMode === 'StopDesk' && s.status !== 'Delivered' && (
                   <InspectorSection index={1}>
                     <InspectorWideButton
                       label={isAr ? 'تسليم في الشباك (OTP)' : 'Valider Retrait Stop-Desk OTP'}
@@ -1077,32 +1130,36 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions Rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'status',
-                      label: isAr ? 'تحديث الحالة' : 'Statut Suivant',
-                      icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleToggleDeliveryStatus(s),
-                    },
-                    ...(s.deliveryMode === 'StopDesk' && s.status !== 'Delivered'
+                    ...(canPerformFieldDelivery
                       ? [
                           {
-                            id: 'stopdesk',
-                            label: 'Stop-Desk OTP',
-                            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                            onClick: () => {
-                              setShipmentForHandover(s);
-                              setIsHandoverModalOpen(true);
-                            },
+                            id: 'status',
+                            label: isAr ? 'تحديث الحالة' : 'Statut Suivant',
+                            icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleToggleDeliveryStatus(s),
+                          },
+                          ...(s.deliveryMode === 'StopDesk' && s.status !== 'Delivered'
+                            ? [
+                                {
+                                  id: 'stopdesk',
+                                  label: 'Stop-Desk OTP',
+                                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                                  onClick: () => {
+                                    setShipmentForHandover(s);
+                                    setIsHandoverModalOpen(true);
+                                  },
+                                },
+                              ]
+                            : []),
+                          {
+                            id: 'pod',
+                            label: isAr ? 'توقيع POD' : 'Preuve POD',
+                            icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => setPodShipment(s),
                           },
                         ]
                       : []),
-                    {
-                      id: 'pod',
-                      label: isAr ? 'توقيع POD' : 'Preuve POD',
-                      icon: <PenTool size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => setPodShipment(s),
-                    },
                     {
                       id: 'awb',
                       label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
@@ -1115,12 +1172,16 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                       icon: <Share2 size={16} strokeWidth={2} aria-hidden="true" />,
                       onClick: () => setTrackingShipment(s),
                     },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => handleOpenEdit(s),
-                    },
+                    ...(canEditOrDeleteShipments
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => handleOpenEdit(s),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(s.id) ? (isAr ? 'إلغاء' : 'Désépingler') : isAr ? 'تثبيت' : 'Épingler',

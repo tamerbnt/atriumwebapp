@@ -37,6 +37,7 @@ import {
 } from '../../../utils/routePermissions';
 import { getScreenGroupLabel, type CategoryScreenGroup } from '../../../utils/categoryScreens';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
+import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LabelSelect, type SelectOption } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -168,8 +169,10 @@ export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
     ]
   );
 
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const canEdit =
     !isViewOnly &&
+    !isReadOnlyAuditor &&
     getScreenAccessMode(canonicalCategory, permState, 'settings') === 'full';
 
   const standardDefs = useMemo(

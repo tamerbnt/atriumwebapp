@@ -22,7 +22,7 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
-import { useBusinessCurrency, useCanAccessScreen } from '../../../hooks/useIsReadOnlyAuditor';
+import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { LogisticsManifest } from '../../../types';
 import { optimizeManifestRouteStops } from '../../../utils/logisticsDepth';
 import { useLogisticsData } from './logisticsData';
@@ -91,10 +91,15 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
     shallowEqualObjects
   );
   const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const canAccessFinance = useCanAccessScreen('finance');
   const canViewCodTab =
     canAccessFinance && !['livreur', 'hub_sorter', 'fleet_manager'].includes(activeLogisticsRole || '');
+  const canEditManifests =
+    !isReadOnlyAuditor &&
+    !['livreur', 'hub_sorter', 'fleet_manager', 'hq_cod_treasurer'].includes(activeLogisticsRole || '');
+  const canDischargeCod = !isReadOnlyAuditor && canViewCodTab;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -191,6 +196,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
   }, [branches, branchCounts, currentBranch, manifests.length, isAr, isEn]);
 
   const openCreateModal = useCallback(() => {
+    if (!canEditManifests) return;
     setManifestToEdit(null);
     setDriverName('');
     setDriverPhone('');
@@ -198,9 +204,10 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
     setZoneWilaya('');
     setStatus('Dispatched');
     setIsModalOpen(true);
-  }, []);
+  }, [canEditManifests]);
 
   const openEditModal = useCallback((m: LogisticsManifest) => {
+    if (!canEditManifests) return;
     setManifestToEdit(m);
     setDriverName(m.driverName);
     setDriverPhone(m.driverPhone);
@@ -208,10 +215,11 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
     setZoneWilaya(m.zoneWilaya || '');
     setStatus(m.status);
     setIsModalOpen(true);
-  }, []);
+  }, [canEditManifests]);
 
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditManifests) return;
     if (!driverName.trim()) {
       showToast(isAr ? 'يرجى إدخال اسم السائق' : 'Veuillez saisir le nom du chauffeur', 'error');
       return;
@@ -364,14 +372,16 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
 
   const handleDelete = useCallback(
     (m: LogisticsManifest) => {
+      if (!canEditManifests) return;
       deleteManifest(m.id);
       if (selectedManifest?.id === m.id) setSelectedManifest(null);
     },
-    [deleteManifest, selectedManifest]
+    [canEditManifests, deleteManifest, selectedManifest]
   );
 
   const handleCloseTournee = useCallback(
     (m: LogisticsManifest) => {
+      if (!canEditManifests) return;
       const nextStatus: LogisticsManifest['status'] =
         m.status === 'Completed' ? 'Dispatched' : 'Completed';
       const updated: LogisticsManifest = {
@@ -382,7 +392,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
       updateManifest(updated);
       if (selectedManifest?.id === m.id) setSelectedManifest(updated);
     },
-    [updateManifest, selectedManifest]
+    [canEditManifests, updateManifest, selectedManifest]
   );
 
   const handleSelectManifest = useCallback((m: LogisticsManifest, originEl?: HTMLElement | null) => {
@@ -442,15 +452,19 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
           setIsPrintModalOpen(true);
         },
       },
-      {
-        id: 'del',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-        isDanger: true,
-        onClick: () => handleDelete(m),
-      },
+      ...(canEditManifests
+        ? [
+            {
+              id: 'del',
+              label: isAr ? 'حذف' : 'Supprimer',
+              icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+              isDanger: true,
+              onClick: () => handleDelete(m),
+            },
+          ]
+        : []),
     ],
-    [isAr, handleSelectManifest, handleDelete]
+    [isAr, canEditManifests, handleSelectManifest, handleDelete]
   );
 
   const getManifestDetailActions = useCallback(
@@ -461,29 +475,41 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         icon: <Eye size={20} strokeWidth={1.8} aria-hidden="true" />,
         onClick: () => handleSelectManifest(m),
       },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => openEditModal(m),
-      },
-      {
-        id: 'discharge',
-        label: isAr ? 'تصفية الصندوق' : 'Décharge',
-        icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-        onClick: () => {
-          setManifestToDischarge(m);
-          setIsDischargeModalOpen(true);
-        },
-      },
-      {
-        id: 'delete',
-        label: isAr ? 'حذف' : 'Supprimer',
-        icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
-        onClick: () => handleDelete(m),
-      },
+      ...(canEditManifests
+        ? [
+            {
+              id: 'edit',
+              label: isAr ? 'تعديل' : 'Modifier',
+              icon: <Edit size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => openEditModal(m),
+            },
+          ]
+        : []),
+      ...(canDischargeCod
+        ? [
+            {
+              id: 'discharge',
+              label: isAr ? 'تصفية الصندوق' : 'Décharge',
+              icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+              onClick: () => {
+                setManifestToDischarge(m);
+                setIsDischargeModalOpen(true);
+              },
+            },
+          ]
+        : []),
+      ...(canEditManifests
+        ? [
+            {
+              id: 'delete',
+              label: isAr ? 'حذف' : 'Supprimer',
+              icon: <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><Trash2 size={20} strokeWidth={1.8} aria-hidden="true" /></span>,
+              onClick: () => handleDelete(m),
+            },
+          ]
+        : []),
     ],
-    [isAr, handleSelectManifest, openEditModal, handleDelete]
+    [isAr, canEditManifests, canDischargeCod, handleSelectManifest, openEditModal, handleDelete]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -717,7 +743,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المسارات' : isEn ? 'Manifests' : 'Tournées'}
         primaryAction={
-          workspaceTab === 'manifests'
+          workspaceTab === 'manifests' && canEditManifests
             ? {
                 label: isAr ? 'ورقة طريق جديدة' : isEn ? 'New Manifest' : 'Nouveau Manifeste',
                 onClick: openCreateModal,
@@ -852,64 +878,72 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
           keyExtractor={(m) => m.id}
           viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
-          bulkSecondaryAction={{
-            label: isAr ? 'إغلاق المسارات' : 'Clôturer tournées',
-            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: (ids) => {
-              const count = ids.size;
-              runUndoBatch(
-                {
-                  operationType: 'bulk',
-                  vertical: 'logistics_delivery',
-                  affectedCount: count,
-                  summary: pickLocalizedText(language, {
-                    fr: `${count} tournées clôturées`,
-                    en: `${count} routes closed`,
-                    ar: `تم إغلاق ${count} مسارات`,
-                  }),
-                  toastTitle: pickLocalizedText(language, {
-                    fr: 'Feuilles de Route',
-                    en: 'Dispatch Manifests',
-                    ar: 'أوراق الطريق',
-                  }),
-                },
-                () => {
-                  ids.forEach((id) => {
-                    const m = manifests.find((item) => item.id === id);
-                    if (m && m.status !== 'Completed') handleCloseTournee(m);
-                  });
+          selectedIds={canEditManifests ? selectedIds : undefined}
+          onSelectionChange={canEditManifests ? setSelectedIds : undefined}
+          bulkSecondaryAction={
+            canEditManifests
+              ? {
+                  label: isAr ? 'إغلاق المسارات' : 'Clôturer tournées',
+                  icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: (ids) => {
+                    const count = ids.size;
+                    runUndoBatch(
+                      {
+                        operationType: 'bulk',
+                        vertical: 'logistics_delivery',
+                        affectedCount: count,
+                        summary: pickLocalizedText(language, {
+                          fr: `${count} tournées clôturées`,
+                          en: `${count} routes closed`,
+                          ar: `تم إغلاق ${count} مسارات`,
+                        }),
+                        toastTitle: pickLocalizedText(language, {
+                          fr: 'Feuilles de Route',
+                          en: 'Dispatch Manifests',
+                          ar: 'أوراق الطريق',
+                        }),
+                      },
+                      () => {
+                        ids.forEach((id) => {
+                          const m = manifests.find((item) => item.id === id);
+                          if (m && m.status !== 'Completed') handleCloseTournee(m);
+                        });
+                      }
+                    );
+                    setSelectedIds(new Set<string>());
+                  },
                 }
-              );
-              setSelectedIds(new Set<string>());
-            },
-          }}
-          onBulkDelete={(ids) => {
-            const count = ids.size;
-            runUndoBatch(
-              {
-                operationType: 'bulk',
-                vertical: 'logistics_delivery',
-                affectedCount: count,
-                summary: pickLocalizedText(language, {
-                  fr: `${count} manifestes supprimés`,
-                  en: `${count} manifests deleted`,
-                  ar: `تم حذف ${count} أوراق طريق`,
-                }),
-                toastTitle: pickLocalizedText(language, {
-                  fr: 'Feuilles de Route',
-                  en: 'Dispatch Manifests',
-                  ar: 'أوراق الطريق',
-                }),
-              },
-              () => {
-                ids.forEach((id) => deleteManifest(id));
-              }
-            );
-            setSelectedIds(new Set<string>());
-            if (selectedManifest && ids.has(selectedManifest.id)) setSelectedManifest(null);
-          }}
+              : undefined
+          }
+          onBulkDelete={
+            canEditManifests
+              ? (ids) => {
+                  const count = ids.size;
+                  runUndoBatch(
+                    {
+                      operationType: 'bulk',
+                      vertical: 'logistics_delivery',
+                      affectedCount: count,
+                      summary: pickLocalizedText(language, {
+                        fr: `${count} manifestes supprimés`,
+                        en: `${count} manifests deleted`,
+                        ar: `تم حذف ${count} أوراق طريق`,
+                      }),
+                      toastTitle: pickLocalizedText(language, {
+                        fr: 'Feuilles de Route',
+                        en: 'Dispatch Manifests',
+                        ar: 'أوراق الطريق',
+                      }),
+                    },
+                    () => {
+                      ids.forEach((id) => deleteManifest(id));
+                    }
+                  );
+                  setSelectedIds(new Set<string>());
+                  if (selectedManifest && ids.has(selectedManifest.id)) setSelectedManifest(null);
+                }
+              : undefined
+          }
           isPinned={(m) => pinnedIds.has(m.id)}
           onTogglePin={handleTogglePin}
           sortBy={sortBy}
@@ -924,16 +958,16 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
           getRowMeta={getManifestRowMeta}
           getFanActions={getManifestFanActions}
           getDetailActions={getManifestDetailActions}
-          onEdit={openEditModal}
-          onDelete={handleDelete}
+          onEdit={canEditManifests ? openEditModal : undefined}
+          onDelete={canEditManifests ? handleDelete : undefined}
           emptyTitle={isAr ? 'لا توجد أوراق طريق' : 'Aucun manifeste trouvé'}
           emptyDescription={
             searchQuery
               ? isAr ? 'لا توجد نتائج مطابقة لبحثك' : 'Aucun résultat ne correspond à votre recherche'
               : isAr ? 'قم بإنشاء أول ورقة طريق للسائق' : 'Émettez votre premier manifeste de dispatch'
           }
-          primaryActionLabel={isAr ? 'ورقة طريق جديدة' : 'Nouveau Manifeste'}
-          onAddFirstItem={openCreateModal}
+          primaryActionLabel={canEditManifests ? (isAr ? 'ورقة طريق جديدة' : 'Nouveau Manifeste') : undefined}
+          onAddFirstItem={canEditManifests ? openCreateModal : undefined}
           onResetFilters={resetAllFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           customActions={(m) => [
@@ -946,21 +980,29 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
                 setIsPrintModalOpen(true);
               },
             },
-            {
-              id: 'dischargeCash',
-              label: isAr ? 'تصفية الصندوق وتبرئة الذمة' : 'Décharge Caisse',
-              icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => {
-                setManifestToDischarge(m);
-                setIsDischargeModalOpen(true);
-              },
-            },
-            {
-              id: 'closeTournee',
-              label: isAr ? 'تأكيد إتمام المسار' : 'Clôturer Tournée',
-              icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-              onClick: () => handleCloseTournee(m),
-            },
+            ...(canDischargeCod
+              ? [
+                  {
+                    id: 'dischargeCash',
+                    label: isAr ? 'تصفية الصندوق وتبرئة الذمة' : 'Décharge Caisse',
+                    icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => {
+                      setManifestToDischarge(m);
+                      setIsDischargeModalOpen(true);
+                    },
+                  },
+                ]
+              : []),
+            ...(canEditManifests
+              ? [
+                  {
+                    id: 'closeTournee',
+                    label: isAr ? 'تأكيد إتمام المسار' : 'Clôturer Tournée',
+                    icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleCloseTournee(m),
+                  },
+                ]
+              : []),
           ]}
         />
         </TabTransitionPanel>
@@ -1020,7 +1062,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         onTabChange={setActiveTab}
         onSelectItem={(item) => handleSelectManifest(item)}
         onClose={() => setSelectedManifest(null)}
-        onDelete={handleDelete}
+        onDelete={canEditManifests ? handleDelete : undefined}
         holdToDelete
         renderBody={(m, tab) => {
           if (tab === 'colis') {
@@ -1104,13 +1146,17 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
                     value={formatMoney(m.totalCodExpectedDzd, businessCurrency)}
                     tone="accent"
                     caption={isAr ? 'مجموع مبالغ COD المطلوبة' : 'Total COD Attendu'}
-                    action={{
-                      label: isAr ? 'تصفية الصندوق وتبرئة الذمة' : 'Décharge Caisse Chauffeur',
-                      onClick: () => {
-                        setManifestToDischarge(m);
-                        setIsDischargeModalOpen(true);
-                      },
-                    }}
+                    action={
+                      canDischargeCod
+                        ? {
+                            label: isAr ? 'تصفية الصندوق وتبرئة الذمة' : 'Décharge Caisse Chauffeur',
+                            onClick: () => {
+                              setManifestToDischarge(m);
+                              setIsDischargeModalOpen(true);
+                            },
+                          }
+                        : undefined
+                    }
                   />
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'التسوية النقدية' : 'Encaissement Chauffeur'}>
@@ -1135,13 +1181,17 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions Rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'toggle',
-                      label: m.status === 'Completed' ? 'Réouvrir' : 'Clôturer',
-                      icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
-                      primary: true,
-                      onClick: () => handleCloseTournee(m),
-                    },
+                    ...(canEditManifests
+                      ? [
+                          {
+                            id: 'toggle',
+                            label: m.status === 'Completed' ? 'Réouvrir' : 'Clôturer',
+                            icon: <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            primary: true,
+                            onClick: () => handleCloseTournee(m),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'print',
                       label: 'Lettre 05-468',
@@ -1151,21 +1201,29 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
                         setIsPrintModalOpen(true);
                       },
                     },
-                    {
-                      id: 'discharge',
-                      label: isAr ? 'تبرئة الذمة' : 'Décharge',
-                      icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => {
-                        setManifestToDischarge(m);
-                        setIsDischargeModalOpen(true);
-                      },
-                    },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
-                      onClick: () => openEditModal(m),
-                    },
+                    ...(canDischargeCod
+                      ? [
+                          {
+                            id: 'discharge',
+                            label: isAr ? 'تبرئة الذمة' : 'Décharge',
+                            icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              setManifestToDischarge(m);
+                              setIsDischargeModalOpen(true);
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(canEditManifests
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openEditModal(m),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </InspectorSection>

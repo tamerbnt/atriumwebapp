@@ -9,8 +9,12 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import type { FiscalCalendarConfig, FiscalClosureMode, FiscalYearNaming } from '../../../types/index';
-import { isExecutiveRole } from '../../../utils/businessConfig';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import {
+  useEffectiveRoleKey,
+  useIsReadOnlyAuditor,
+  useScreenAccessMode,
+} from '../../../hooks/useIsReadOnlyAuditor';
 import {
   computeFiscalYearForDate,
   createDefaultFiscalCalendar,
@@ -36,28 +40,31 @@ const MONTH_OPTIONS = [
   { value: '12', en: 'December', fr: 'Décembre', ar: 'ديسمبر' },
 ];
 
-export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
-  highlighted = false,
-}) => {
-  const { currentBusiness, currentBusinessConfig, currentUser, language } = useAtriumSelector(
+export const FiscalCalendarClosurePod: React.FC<{
+  highlighted?: boolean;
+  isViewOnly?: boolean;
+}> = ({ highlighted = false, isViewOnly = false }) => {
+  const { currentBusiness, currentBusinessConfig, language } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
-      currentUser: s.currentUser,
       language: s.language,
     }),
     shallowEqualObjects
   );
   const { updateBusinessConfig, executeDefinitiveFiscalClosure } = useAtriumActions();
+  const isReadOnlyAuditor = useIsReadOnlyAuditor();
+  const effectiveRoleKey = useEffectiveRoleKey();
+  const settingsMode = useScreenAccessMode('settings');
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
-  const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
+  const canEdit = !isViewOnly && !isReadOnlyAuditor && settingsMode === 'full';
 
   const capabilities = useMemo(
-    () => resolveCategoryCapabilities(currentBusiness.category, 'owner', currentBusinessConfig),
-    [currentBusiness.category, currentBusinessConfig]
+    () => resolveCategoryCapabilities(currentBusiness.category, effectiveRoleKey, currentBusinessConfig),
+    [currentBusiness.category, effectiveRoleKey, currentBusinessConfig]
   );
   const orgContext = useMemo(
     () =>

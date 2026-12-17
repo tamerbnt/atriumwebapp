@@ -17,6 +17,7 @@ import {
   simulateRewardRuleReplay,
 } from '../../../../utils/rewardsEngine';
 import { centimesToDzd, dzdToCentimes } from '../../../../utils/money';
+import { formatMoney } from '../../../../utils/rules';
 import { rewardsService } from '../../../../lib/supabase/services/rewardsService';
 import { LabelInput } from '../../../ui/LabelInput';
 import { LabelSelect } from '../../../ui/LabelSelect';
@@ -27,6 +28,7 @@ interface RewardsSimulatorPanelProps {
   branchId?: string;
   category: BusinessCategory;
   language: SupportedLanguage;
+  currency?: string;
   policy: RewardsPolicyConfig;
   programs: RewardProgram[];
   rules: RewardRule[];
@@ -41,6 +43,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
   branchId,
   category,
   language,
+  currency = 'DZD',
   policy,
   programs,
   rules,
@@ -213,7 +216,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
           />
           <LabelInput
             field="simAmountDzd"
-            label={L('Gross Settled Amount (DZD)', 'Montant encaissé (DA)', 'المبلغ المدفوع (دج)')}
+            label={L(`Gross Settled Amount (${currency})`, `Montant encaissé (${currency})`, `المبلغ المدفوع (${currency})`)}
             type="number"
             min={0}
             value={sampleAmountDzd}
@@ -252,7 +255,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
             </span>
             <span className="t-small font-bold tabular-nums text-[var(--brand-text)]">
               {L('SCF Liability Impact:', 'Engagement SCF :', 'الالتزام المالي:')}{' '}
-              {totalDryLiabilityDzd.toLocaleString('en-US')} DZD
+              {formatMoney(totalDryLiabilityDzd, currency)}
             </span>
           </div>
           {dryRunGrants.length === 0 ? (
@@ -272,7 +275,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
                     <span className="font-medium text-[var(--ink)]">{ruleObj?.name || g.ruleId}</span>
                     <span className="font-semibold text-[var(--ok-fg)]">
                       {g.currencyKind === 'reward_credit'
-                        ? `+${centimesToDzd(g.centimes).toLocaleString('en-US')} DZD`
+                        ? `+${formatMoney(centimesToDzd(g.centimes), currency)}`
                         : `+${g.units} ${g.currencyKind}`}
                     </span>
                   </div>
@@ -337,7 +340,7 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
               <div className="p-3 rounded-xl bg-[var(--panel)]">
                 <div className="t-cap text-[var(--muted)]">{L('Projected Liability', 'Engagement Projeté', 'الالتزام المتوقع')}</div>
                 <div className="t-kpi-s font-bold tabular-nums text-[var(--brand-text)]">
-                  {centimesToDzd(replayResult.projectedLiabilityCentimes).toLocaleString('en-US')} DZD
+                  {formatMoney(centimesToDzd(replayResult.projectedLiabilityCentimes), currency)}
                 </div>
               </div>
             </div>
