@@ -180,10 +180,6 @@ export const auditService = {
       return { ok: true, persistedRemote: false, queued: false };
     }
 
-    if (isPhase2_5RpcQuarantined('log_sensitive_read_event')) {
-      return { ok: true, persistedRemote: false, queued: false };
-    }
-
     const client = getSupabaseClient();
     const configured = isSupabaseConfigured();
     const isOffline =
@@ -224,6 +220,10 @@ export const auditService = {
     role: string;
     occurredAt: string;
   }): Promise<{ ok: boolean; persistedRemote: boolean; queued?: boolean }> {
+    if (isPhase2_5RpcQuarantined('log_sensitive_read_event')) {
+      return { ok: true, persistedRemote: false, queued: false };
+    }
+
     const businessUuid = toValidUuid(params.businessId);
     const branchUuid = params.branchId ? toValidUuid(params.branchId) : null;
     const rpcArgs = {

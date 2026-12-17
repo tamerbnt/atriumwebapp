@@ -133,21 +133,21 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
               className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
               <span className="t-cap text-[var(--muted)]">{isAr ? 'المقبوضات' : isEn ? 'Cash In' : 'Encaissements'}</span>
-              <span className="t-label font-semibold text-[var(--ok-fg)] tabular-nums">+{formatMoney(closure.totalCashReceivedDzd || 0, language)}</span>
+              <span className="t-label font-semibold text-[var(--ok-fg)] tabular-nums">+{formatMoney(closure.totalCashReceivedDzd || 0, businessCurrency)}</span>
             </div>
             <div
               data-sq="card"
               className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
               <span className="t-cap text-[var(--muted)]">{isAr ? 'رسوم الطابع' : isEn ? 'Stamp Tax' : 'Timbre Fiscal'}</span>
-              <span className="t-label font-semibold text-amber-600 dark:text-amber-400 tabular-nums">{formatMoney(closure.totalTimbreAccruedDzd || 0, language)}</span>
+              <span className="t-label font-semibold text-amber-600 dark:text-amber-400 tabular-nums">{formatMoney(closure.totalTimbreAccruedDzd || 0, businessCurrency)}</span>
             </div>
             <div
               data-sq="card"
               className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
               <span className="t-cap text-[var(--muted)]">{isAr ? 'المتوقع' : isEn ? 'Expected' : 'Théorique'}</span>
-              <span className="t-label font-semibold text-[var(--brand-text)] tabular-nums">{formatMoney(closure.theoreticalCashDzd || 0, language)}</span>
+              <span className="t-label font-semibold text-[var(--brand-text)] tabular-nums">{formatMoney(closure.theoreticalCashDzd || 0, businessCurrency)}</span>
             </div>
           </div>
         </div>
@@ -165,7 +165,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
             <span className={`t-small font-semibold tabular-nums ${isBalanced ? 'text-[var(--ok-fg)]' : 'text-[var(--atr-danger)]'}`}>
               {isBalanced
                 ? (isAr ? 'متطابق' : isEn ? 'Balanced' : 'Conforme')
-                : `${isAr ? 'الفارق' : isEn ? 'Diff' : 'Écart'}: ${discrepancy > 0 ? '+' : ''}${formatMoney(discrepancy, language)}`}
+                : `${isAr ? 'الفارق' : isEn ? 'Diff' : 'Écart'}: ${discrepancy > 0 ? '+' : ''}${formatMoney(discrepancy, businessCurrency)}`}
             </span>
           </div>
 
@@ -186,7 +186,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                   height={40}
                 />
                 <span className="t-cap text-[var(--muted)] text-center tabular-nums">
-                  = {formatMoney(item.value * item.denom, language)}
+                  = {formatMoney(item.value * item.denom, businessCurrency)}
                 </span>
               </div>
             ))}
@@ -201,7 +201,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
               {isAr ? 'العد الفعلي' : isEn ? 'Counted Total' : 'Total Compté'}
             </span>
             <span className="t-unit font-semibold tabular-nums text-[var(--ink)]">
-              {formatMoney(countedTotal, language)}
+              {formatMoney(countedTotal, businessCurrency)}
             </span>
           </div>
         </div>
