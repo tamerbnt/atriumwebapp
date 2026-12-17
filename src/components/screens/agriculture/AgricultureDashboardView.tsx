@@ -212,7 +212,7 @@ export const AgricultureDashboardView: React.FC = () => {
       data-testid="agriculture-dashboard"
     >
       <DashboardHeader
-        actions={
+        extraActions={
           !isReadOnlyAuditor ? (
             <AtriumButton
               variant="primary"

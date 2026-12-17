@@ -364,14 +364,16 @@ export const LogisticsScannerView: React.FC = () => {
       id: newId,
       accountId: currentBranch?.accountId || '',
       businessId: currentBranch?.businessId || '',
-      branchId: currentBranch?.id,
+      branchId: currentBranch?.id || '',
+      staffId: '',
       bagCode,
-      originHubWilaya: '16',
-      destinationHubWilaya: '31',
+      originHubWilaya: 16,
+      destinationHubWilaya: 31,
+      securitySealNumber: '',
       shipmentIds: [],
+      totalItemCount: 0,
       totalWeightKg: 0,
       status: 'Open',
-      createdAt: new Date().toISOString(),
     });
     setSelectedBagId(newId);
   };

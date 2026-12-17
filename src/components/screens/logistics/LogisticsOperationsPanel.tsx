@@ -93,7 +93,13 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
     () => resolveCategoryCapabilities('logistics_delivery', activeLogisticsRole, businessConfig),
     [activeLogisticsRole, businessConfig]
   );
-  const isColdChainEnabled = logisticsCaps.isModuleEnabled('cold_chain_temp_logs');
+  const hasExplicitModuleOrPreset = Boolean(
+    businessConfig?.tradePresetId ||
+      (Array.isArray(businessConfig?.enabledModules) && businessConfig.enabledModules.length > 0)
+  );
+  const isColdChainEnabled =
+    (logisticsCaps.isModuleEnabled('cold_chain_temp_logs') || !hasExplicitModuleOrPreset) &&
+    !businessConfig?.disabledModules?.includes('cold_chain_temp_logs');
   const taxContext = useTaxRegimeContext();
   const codRemittanceFeePercent = businessConfig?.categorySettings?.codRemittanceFeePercent ?? 1.5;
   const [section, setSection] = useState<OpSection>('fleet');

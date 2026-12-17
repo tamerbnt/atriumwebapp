@@ -1428,7 +1428,7 @@ export const useAgricultureData = () => {
     if (paidAmount <= 0) return;
     const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
     const paymentDate = (ticket.date || ticket.harvestDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
-    const isBank = ticket.paymentMethod === 'bank' || ticket.paymentMethod === 'transfer' || ticket.paymentMethod === 'cheque';
+    const isBank = ticket.paymentMethod === 'bank_transfer' || ticket.paymentMethod === 'check' || ticket.paymentMethod === 'baridimob';
     const treasuryCode = isBank ? '512000' : '531000';
     const treasuryLabel = isBank ? 'Banque Domaine' : 'Caisse Domaine';
     const paidC = dzdToCentimes(paidAmount);
@@ -1453,7 +1453,7 @@ export const useAgricultureData = () => {
         pieceRef: ticket.ticketNumber || `PES-${ticket.id.slice(0, 8)}`,
         libelle: `Encaissement vente gros ${ticket.cropDesignation} — ${ticket.buyerName || ticket.destinationWholesaleMarket}`,
         sourceVertical: 'agriculture_farming',
-        sourceEventType: 'wholesale_receipt',
+        sourceEventType: 'sale_invoice',
         sourceDocId: ticket.id,
         idempotencyKey: `agri_wb_scf_${ticket.id}_${refKey}`,
         currency: activeCurrency,
@@ -2343,7 +2343,15 @@ export const useAgricultureData = () => {
     const snap = cloneSnapshot(scoped);
     setMilkingRecords((prev) => [scoped, ...prev]);
     emitGuideAction('agri_add_livestock');
-    void agricultureService.upsertMilkingLog(scoped, cows).catch(() => {});
+    void agricultureService
+      .upsertMilkingLog(scoped, cows)
+      .then((ok) => {
+        if (ok) {
+          return agricultureService.recordMilkingGuarded(scoped, cows);
+        }
+        return false;
+      })
+      .catch(() => {});
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -2977,7 +2985,7 @@ export const useAgricultureData = () => {
           pieceRef: movement.referenceCode || `BE-${movement.id.slice(0, 8)}`,
           libelle: `Achat intrants agricoles — ${item.name} (+${params.quantity} ${item.unit})`,
           sourceVertical: 'agriculture_farming',
-          sourceEventType: 'input_restock',
+          sourceEventType: 'purchase_receipt',
           sourceDocId: movement.id,
           idempotencyKey: `agri_restock_scf_${movement.id}`,
           currency: activeCurrency,

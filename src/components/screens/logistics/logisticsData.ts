@@ -1821,13 +1821,17 @@ export const useLogisticsData = () => {
         const nextCopy = cloneSnapshot(nextSnap);
         setRemittances((prev) => prev.map((r) => (r.id === nextCopy.id ? nextCopy : r)));
         trackLogisticsWrite('logistics_remittances', nextCopy.id, nextCopy.batchNumber, () =>
-          logisticsService.upsertRemittance(nextCopy),
+          logisticsService
+            .upsertRemittance(nextCopy)
+            .then((ok) => (ok ? logisticsService.executeRemittanceValidated(nextCopy.id, true) : false)),
           { emitPillToast: true }
         );
       },
     });
     trackLogisticsWrite('logistics_remittances', executed.id, existing.batchNumber, () =>
-      logisticsService.upsertRemittance(executed),
+      logisticsService
+        .upsertRemittance(executed)
+        .then((ok) => (ok ? logisticsService.executeRemittanceValidated(executed.id, true) : false)),
       { opId, undoEntryId: undoEntry?.id }
     );
     return { ok: true };
@@ -1843,21 +1847,73 @@ export const useLogisticsData = () => {
     [currentAccountId, activeBusinessId, activeBranchId, currentStaffId]
   );
 
-  const toggleSettledId = (shipmentId: string) => {
-    const isAlready = settledIds.includes(shipmentId);
-    const next = isAlready
-      ? settledIds.filter((id) => id !== shipmentId)
-      : [...settledIds, shipmentId];
-    setSettledIds(next);
-    const target = latestRef.current.shipments.find((s) => s.id === shipmentId);
-    if (target) {
-      updateShipment({
-        ...target,
-        isSettled: !isAlready,
-        settledAt: !isAlready ? new Date().toISOString() : undefined,
-      });
-      if (!isAlready) {
-        const policy = atriumActions.getRewardsPolicyForContext(activeBusinessId, activeBranchId);
+  const settleCodShipments = (
+    shipmentIds: string[],
+    options?: {
+      settle?: boolean;
+      skipUndo?: boolean;
+      summary?: string;
+      entityLabel?: string;
+      operationType?: 'status' | 'bulk';
+    }
+  ): string[] => {
+    const uniqueIds = Array.from(new Set(shipmentIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return [];
+    const targetSettle = options?.settle ?? true;
+    const currentSettled = new Set(settledIds);
+    const affectedIds = uniqueIds.filter((id) =>
+      targetSettle ? !currentSettled.has(id) : currentSettled.has(id)
+    );
+    if (affectedIds.length === 0) return [];
+
+    const affectedSet = new Set(affectedIds);
+    const nextSettledIds = targetSettle
+      ? [...settledIds, ...affectedIds]
+      : settledIds.filter((id) => !affectedSet.has(id));
+    setSettledIds(nextSettledIds);
+
+    const cfg = selectCurrentBusinessConfigFromState(getGlobalState());
+    const activeCurrency = (cfg?.currency || 'DZD') as 'DZD';
+    const codFeePct = cfg?.categorySettings?.codRemittanceFeePercent ?? 1.5;
+    const today = new Date().toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
+    const policy = atriumActions.getRewardsPolicyForContext(activeBusinessId, activeBranchId);
+
+    const changedTargets: LogisticsShipment[] = [];
+    setShipments((prev) =>
+      prev.map((s) => {
+        if (!affectedSet.has(s.id)) return s;
+        const updated = withBranch({
+          ...s,
+          isSettled: targetSettle,
+          settledAt: targetSettle ? nowIso : undefined,
+        });
+        changedTargets.push(updated);
+        return updated;
+      })
+    );
+
+    if (changedTargets.length === 0) {
+      for (const id of affectedIds) {
+        const found = latestRef.current.shipments.find((s) => s.id === id);
+        if (found) {
+          changedTargets.push(
+            withBranch({
+              ...found,
+              isSettled: targetSettle,
+              settledAt: targetSettle ? nowIso : undefined,
+            })
+          );
+        }
+      }
+    }
+
+    for (const target of changedTargets) {
+      trackLogisticsWrite('logistics_parcels', target.id, target.trackingCode, () =>
+        logisticsService.upsertShipment(target),
+        { emitPillToast: changedTargets.length === 1 }
+      );
+      if (targetSettle) {
         const feeCentimes = dzdToCentimes(Math.max(0, Number(target.shippingFeeDzd || 0)));
         const codCentimes = dzdToCentimes(Math.max(0, Number(target.codAmountDzd || 0)));
         atriumActions.emitBusinessRewardEvent({
@@ -1877,6 +1933,48 @@ export const useLogisticsData = () => {
           businessId: activeBusinessId,
           branchId: activeBranchId,
         });
+
+        const codFee = Math.round((Math.max(0, Number(target.codAmountDzd || 0)) * Math.max(0, codFeePct)) / 100);
+        const netPayout = Math.max(0, Number(target.codAmountDzd || 0) - Number(target.shippingFeeDzd || 0) - codFee);
+        if (netPayout > 0) {
+          const netC = dzdToCentimes(netPayout);
+          const merchantLabel = target.merchantName || target.recipientName || target.trackingCode;
+          try {
+            atriumActions.recordUnifiedPayment({
+              sourceVertical: 'logistics_delivery',
+              partyId: target.crmPartyId,
+              partyName: merchantLabel,
+              method: 'bank_transfer',
+              direction: 'outflow',
+              amountDzd: netPayout,
+              currency: activeCurrency,
+              paymentDate: today,
+              notes: `Virement net COD ${target.trackingCode}`,
+              idempotencyKey: `log_cod_settle_pay_${target.id}`,
+              skipRewardEvent: true,
+              skipScfPosting: true,
+            });
+            atriumActions.postManualJournalEntry({
+              journalCode: 'BQ',
+              entryDate: today,
+              pieceRef: target.trackingCode,
+              libelle: `Reversement net COD — ${merchantLabel} (${target.trackingCode})`,
+              sourceVertical: 'logistics_delivery',
+              sourceEventType: 'payment',
+              sourceDocId: target.id,
+              idempotencyKey: `log_cod_settle_scf_${target.id}`,
+              currency: activeCurrency,
+              fxRate: 1,
+              lines: [
+                { accountCode: '467000', accountLabel: `COD dû marchand ${merchantLabel}`, debitCentimes: netC, creditCentimes: 0 },
+                { accountCode: '512000', accountLabel: `Banque / CCP — ${target.trackingCode}`, debitCentimes: 0, creditCentimes: netC },
+              ],
+              silentSuccessToast: true,
+            });
+          } catch {
+            // Non-blocking fallback
+          }
+        }
       } else {
         atriumActions.reverseRewardEventsForSource(
           'logistics_shipment',
@@ -1885,6 +1983,42 @@ export const useLogisticsData = () => {
         );
       }
     }
+
+    if (targetSettle && affectedIds.length > 0) {
+      emitGuideAction('log_settle_payout');
+    }
+
+    if (!options?.skipUndo && affectedIds.length > 0) {
+      registerUndoEntry({
+        vertical: 'logistics_delivery',
+        operationType: options?.operationType || (affectedIds.length > 1 ? 'bulk' : 'status'),
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        affectedCount: affectedIds.length,
+        entityLabel: options?.entityLabel || changedTargets[0]?.merchantName || changedTargets[0]?.trackingCode,
+        summary:
+          options?.summary ||
+          pickLocalizedText(language, {
+            en: `${affectedIds.length} COD shipment(s) settled`,
+            fr: `${affectedIds.length} versement(s) COD validés`,
+            ar: `تم تحويل مستحقات ${affectedIds.length} شحنة`,
+          }),
+        toastType: 'success',
+        undo: () => {
+          settleCodShipments(affectedIds, { settle: !targetSettle, skipUndo: true });
+        },
+        redo: () => {
+          settleCodShipments(affectedIds, { settle: targetSettle, skipUndo: true });
+        },
+      });
+    }
+
+    return affectedIds;
+  };
+
+  const toggleSettledId = (shipmentId: string) => {
+    const isAlready = settledIds.includes(shipmentId);
+    settleCodShipments([shipmentId], { settle: !isAlready, skipUndo: true });
   };
 
   const addParcelEvent = (
@@ -2494,6 +2628,7 @@ export const useLogisticsData = () => {
       addRemittance,
       deleteRemittance,
       executeRemittance,
+      settleCodShipments,
       toggleSettledId,
       setSettledIds,
       addParcelEvent,

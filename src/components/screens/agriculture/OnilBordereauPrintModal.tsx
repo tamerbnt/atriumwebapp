@@ -55,9 +55,9 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	const onilSubsidyRate = currentBusinessConfig?.categorySettings?.onilSubsidyPerLiterDzd ?? 12;
 	const onilMilkPrice = currentBusinessConfig?.categorySettings?.onilMilkPricePerLiterDzd ?? 48;
 	const businessCurrency = currentBusinessConfig?.currency || "DZD";
-	const primaryDairyName = milkingRecords[0]?.destinationDairy || currentBusinessConfig?.name || "Laiterie Agréée";
+	const primaryDairyName = milkingRecords[0]?.destinationDairy || currentBusiness?.name || currentBusinessConfig?.fiscalProfile?.companyLegalName || "Laiterie Agréée";
 	const dsvAgrementNo =
-		currentBusinessConfig?.fiscalProfile?.agrement ||
+		currentBusinessConfig?.fiscalProfile?.licenseNumber ||
 		currentBusinessConfig?.fiscalProfile?.nis ||
 		currentBranch?.code ||
 		"—";

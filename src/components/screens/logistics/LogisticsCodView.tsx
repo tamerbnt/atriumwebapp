@@ -110,6 +110,7 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
     coldChainLogs,
     customsDossiers,
     towingDispatches,
+    settleCodShipments,
     toggleSettledId,
     setSettledIds,
     addParcelEvent,
@@ -306,23 +307,19 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
     (id: string, merchant: string, netAmount: number) => {
       if (isReadOnlyAuditor) return;
       if (!settledIds.includes(id)) {
-        toggleSettledId(id);
-        registerUndoEntry({
-          vertical: 'logistics_delivery',
+        settleCodShipments([id], {
+          settle: true,
           operationType: 'status',
+          entityLabel: merchant,
           summary: pickLocalizedText(language, {
             en: `COD settled for ${merchant} (${formatMoney(netAmount, businessCurrency)})`,
             fr: `Virement net validé pour ${merchant} (${formatMoney(netAmount, businessCurrency)})`,
             ar: `تم تحويل مستحقات ${merchant} (${formatMoney(netAmount, businessCurrency)})`,
           }),
-          entityLabel: merchant,
-          toastType: 'success',
-          undo: () => toggleSettledId(id),
-          redo: () => toggleSettledId(id),
         });
       }
     },
-    [isReadOnlyAuditor, settledIds, language, businessCurrency, toggleSettledId]
+    [isReadOnlyAuditor, settledIds, language, businessCurrency, settleCodShipments]
   );
 
   const handleSelectShipment = useCallback(
@@ -972,21 +969,16 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                     onClick: (ids) => {
                       const newlySettled = Array.from(ids).filter((id) => !settledIds.includes(id));
                       if (newlySettled.length === 0) return;
-                      newlySettled.forEach((id) => toggleSettledId(id));
-                      setSelectedIds(new Set<string>());
-                      registerUndoEntry({
-                        vertical: 'logistics_delivery',
+                      settleCodShipments(newlySettled, {
+                        settle: true,
                         operationType: 'bulk',
                         summary: pickLocalizedText(language, {
                           en: `Settled ${newlySettled.length} COD shipment(s)`,
                           fr: `${newlySettled.length} versement(s) marqués comme virés`,
                           ar: `تم تحويل مستحقات ${newlySettled.length} شحنة`,
                         }),
-                        affectedCount: newlySettled.length,
-                        toastType: 'success',
-                        undo: () => newlySettled.forEach((id) => toggleSettledId(id)),
-                        redo: () => newlySettled.forEach((id) => toggleSettledId(id)),
                       });
+                      setSelectedIds(new Set<string>());
                     },
                   }
             }

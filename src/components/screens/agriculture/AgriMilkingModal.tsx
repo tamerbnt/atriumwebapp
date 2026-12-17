@@ -86,7 +86,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
     sessionDate,
     sessionPeriod,
     totalTankLiters: total > 0 ? total : 100,
-    tankTemperatureCelsius: isTempEntered ? parsedTemp : 4.0,
+    tankTemperatureCelsius: isTempEntered ? parsedTemp : Number.NaN,
     manualRejectedLiters: rejectedWithholdingLiters.trim() === '' ? undefined : rejected,
     dairyCows,
     subsidyRateDzd: onilSubsidyRate,

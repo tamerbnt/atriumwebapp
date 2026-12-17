@@ -980,12 +980,31 @@ export const WorkspaceScreen: React.FC = () => {
       if (doc.status === 'Draft' || doc.status === 'Voided' || doc.status === 'Canceled') continue;
       const idx = bucketFor(doc.docDate || doc.createdAt);
       if (idx < 0) continue;
-      const sign = doc.docType === 'avoir' ? -1 : doc.docType === 'facture' ? 1 : 0;
-      if (sign !== 0) {
+      if (
+        doc.docType === 'facture' ||
+        doc.docType === 'avoir' ||
+        doc.docType === 'receipt' ||
+        doc.docType === 'retour'
+      ) {
+        const sign = doc.docType === 'avoir' || doc.docType === 'retour' ? -1 : 1;
         rev[idx] += sign * Math.round((doc.totalTtcCentimes || 0) / 100);
-        if (doc.docType === 'facture' && doc.status !== 'Paid') {
+        if (doc.docType === 'facture' && doc.status !== 'Paid' && (doc.balanceDueCentimes || 0) > 0) {
           rec[idx] += Math.round((doc.balanceDueCentimes || 0) / 100);
         }
+      }
+    }
+
+    const paymentDocsInSales = new Set<string>();
+    for (const pay of state.unifiedPayments) {
+      if (!scopedBizIds.has(pay.businessId)) continue;
+      if (pay.branchId && !scopedBranchIds.has(pay.branchId)) continue;
+      if (pay.direction !== 'inflow') continue;
+      if (pay.status === 'bounced' || pay.status === 'reversed' || pay.status === 'pending_clearance') continue;
+      const idx = bucketFor(pay.paymentDate || pay.createdAt);
+      if (idx < 0) continue;
+      col[idx] += Math.round((pay.amountCentimes || 0) / 100);
+      for (const alloc of pay.allocations || []) {
+        paymentDocsInSales.add(alloc.documentId);
       }
     }
 
@@ -998,28 +1017,70 @@ export const WorkspaceScreen: React.FC = () => {
       if (idx < 0) continue;
       const amt = Math.round(sale.totalAmount || 0);
       rev[idx] += amt;
-      if (sale.paymentMethod !== 'Credit') {
+      if (sale.paymentMethod !== 'Credit' && !paymentDocsInSales.has(sale.id)) {
         col[idx] += amt;
       }
     }
 
-    for (const pay of state.unifiedPayments) {
-      if (!scopedBizIds.has(pay.businessId)) continue;
-      if (pay.branchId && !scopedBranchIds.has(pay.branchId)) continue;
-      if (pay.direction !== 'inflow') continue;
-      if (pay.status === 'bounced' || pay.status === 'reversed' || pay.status === 'pending_clearance') continue;
-      const idx = bucketFor(pay.paymentDate || pay.createdAt);
+    for (const run of state.payrollRuns || []) {
+      if (run.businessId && !scopedBizIds.has(run.businessId)) continue;
+      if (run.branchId && !scopedBranchIds.has(run.branchId)) continue;
+      if (run.status === 'draft') continue;
+      const runDateIso =
+        run.approvedAt ||
+        `${run.periodYear}-${String(run.periodMonth).padStart(2, '0')}-28T12:00:00.000Z`;
+      const idx = bucketFor(runDateIso);
       if (idx < 0) continue;
-      col[idx] += Math.round((pay.amountCentimes || 0) / 100);
+      exp[idx] += Math.round((run.totalGrossCotisable || 0) + (run.totalCnasPatronal || 0));
     }
 
-    for (const po of state.purchaseDocs) {
-      if (po.businessId && !scopedBizIds.has(po.businessId)) continue;
-      if (po.branchId && !scopedBranchIds.has(po.branchId)) continue;
-      if (po.status === 'Draft' || po.status === 'Canceled') continue;
-      const idx = bucketFor(po.orderDate || po.createdAt);
+    let hasScfClass6 = false;
+    for (const entry of state.scfJournalEntries || []) {
+      if (!scopedBizIds.has(entry.businessId)) continue;
+      if (entry.branchId && !scopedBranchIds.has(entry.branchId)) continue;
+      if (entry.status === 'reversed') continue;
+      const idx = bucketFor(entry.entryDate);
       if (idx < 0) continue;
-      exp[idx] += Math.round(po.totalTtc || 0);
+      for (const line of entry.lines || []) {
+        if (line.accountCode.startsWith('6') && line.debitCentimes > 0) {
+          exp[idx] += Math.round(line.debitCentimes / 100);
+          hasScfClass6 = true;
+        }
+      }
+    }
+
+    if (!hasScfClass6) {
+      for (const po of state.purchaseDocs) {
+        if (po.businessId && !scopedBizIds.has(po.businessId)) continue;
+        if (po.branchId && !scopedBranchIds.has(po.branchId)) continue;
+        if (po.status === 'Draft' || po.status === 'Canceled') continue;
+        const idx = bucketFor(po.orderDate || po.createdAt);
+        if (idx < 0) continue;
+        exp[idx] += Math.round((po as any).totalAmount ?? po.totalTtc ?? 0);
+      }
+      for (const pme of state.pmExpenses || []) {
+        if (pme.businessId && !scopedBizIds.has(pme.businessId)) continue;
+        if (pme.branchId && !scopedBranchIds.has(pme.branchId)) continue;
+        const idx = bucketFor(pme.createdAt);
+        if (idx < 0) continue;
+        exp[idx] += Math.round(pme.amountDzd || 0);
+      }
+      for (const fe of state.freelanceExpenses || []) {
+        if (fe.businessId && !scopedBizIds.has(fe.businessId)) continue;
+        if (fe.branchId && !scopedBranchIds.has(fe.branchId)) continue;
+        const idx = bucketFor(fe.date || fe.createdAt);
+        if (idx < 0) continue;
+        const fx =
+          typeof (fe as { fxRate?: number }).fxRate === 'number' &&
+          Number((fe as { fxRate?: number }).fxRate) > 0
+            ? Number((fe as { fxRate?: number }).fxRate)
+            : String((fe as { currency?: string }).currency || 'DZD').toUpperCase() === 'EUR'
+            ? 145
+            : String((fe as { currency?: string }).currency || 'DZD').toUpperCase() === 'USD'
+            ? 135
+            : 1;
+        exp[idx] += Math.round((fe.amount || 0) * fx);
+      }
     }
 
     const labels = Array.from({ length: BUCKETS }, (_, i) => {
@@ -1054,7 +1115,11 @@ export const WorkspaceScreen: React.FC = () => {
     state.unifiedDocuments,
     state.sales,
     state.unifiedPayments,
+    state.payrollRuns,
+    state.scfJournalEntries,
     state.purchaseDocs,
+    state.pmExpenses,
+    state.freelanceExpenses,
   ]);
 
   if (!authScope.canAccessWorkspace) {

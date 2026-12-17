@@ -224,6 +224,38 @@ export const agricultureService = {
     return res.success;
   },
 
+  async recordMilkingGuarded(rec: AgriMilkingRecord, dairyCows: AgriDairyCow[] = []): Promise<boolean> {
+    const check = evaluateMilkingBatchCompliance({
+      sessionDate: rec.sessionDate,
+      sessionPeriod: rec.sessionPeriod,
+      totalTankLiters: rec.totalTankLiters,
+      tankTemperatureCelsius: rec.tankTemperatureCelsius,
+      manualRejectedLiters: rec.rejectedWithholdingLiters,
+      dairyCows,
+      subsidyRateDzd: rec.onilSubsidyRateDzd,
+    });
+    if (!check.approved) {
+      throw new Error(check.rejectionReason || 'AGRI_MILKING_COMPLIANCE_REJECTED');
+    }
+    return invokeRpcOrQueue('agri_record_milking_guarded', {
+      p_id: toValidUuid(rec.id),
+      p_account_id: toValidUuid(rec.accountId),
+      p_business_id: toValidUuid(rec.businessId),
+      p_branch_id: toValidUuid(rec.branchId),
+      p_session_date: rec.sessionDate || new Date().toISOString().split('T')[0],
+      p_session_period: rec.sessionPeriod === 'evening' ? 'Soir' : 'Matin',
+      p_volume_liters: Number(rec.totalTankLiters || 0),
+      p_rejected_withholding_liters: check.enforcedRejectedLiters,
+      p_tank_temperature_c: Number(rec.tankTemperatureCelsius),
+      p_destination_dairy: rec.destinationDairy || 'Laiterie',
+      p_dairy_delivery_slip_no: rec.dairyDeliverySlipNo || null,
+      p_fat_content_mg: rec.fatContentMg ?? null,
+      p_density: rec.density ?? null,
+      p_onil_subsidy_rate_centimes: toCentimes(rec.onilSubsidyRateDzd || 12),
+      p_operator_staff_id: toValidUuid(requireActorStaffId(rec.operatorStaffId, rec.staffId)),
+    });
+  },
+
   async fetchCropCycles(branchId: string, updatedAfter?: string | null): Promise<AgriCropCycle[]> {
     const client = getSupabaseClient();
     if (!client) return [];
