@@ -3322,8 +3322,12 @@ export const useMedicalData = () => {
     return (storeStaff || [])
       .filter((member) => {
         if (!member || member.status === 'terminated' || member.isActive === false) return false;
+        if (member.businessId && medCtx.businessId && member.businessId !== medCtx.businessId) return false;
         const memberBranch = member.branchId || member.facilityId;
         if (memberBranch && memberBranch !== activeBranchId) return false;
+        const catProps = member.categoryProperties as
+          | { medicalSpecialty?: string; orderRegistrationNumber?: string }
+          | undefined;
         const roleText = String(member.role || '').toLowerCase();
         const isClinicalRole =
           roleText.includes('doctor') ||
@@ -3332,31 +3336,55 @@ export const useMedicalData = () => {
           roleText.includes('specialist') ||
           roleText.includes('praticien') ||
           roleText.includes('dentist') ||
+          roleText.includes('dentiste') ||
           roleText.includes('surgeon') ||
+          roleText.includes('chirurgien') ||
           roleText.includes('généraliste') ||
+          roleText.includes('generaliste') ||
           roleText.includes('cardiolog') ||
           roleText.includes('pédiatr') ||
-          roleText.includes('gynéco');
-        return isClinicalRole || Boolean(member.medicalSpecialty) || Boolean(member.orderRegistrationNumber);
+          roleText.includes('gynéco') ||
+          roleText.includes('طبيب') ||
+          roleText.includes('أخصائي');
+        return (
+          isClinicalRole ||
+          Boolean(member.medicalSpecialty) ||
+          Boolean(member.orderRegistrationNumber) ||
+          Boolean(catProps?.medicalSpecialty) ||
+          Boolean(catProps?.orderRegistrationNumber)
+        );
       })
-      .map((member, idx) => ({
-        id: member.id,
-        fullName: member.fullName,
-        specialty: member.medicalSpecialty || member.technicalSpecialty || String(member.role || 'Médecin'),
-        department: 'Cabinet Médical',
-        licenseNumber: member.orderRegistrationNumber || 'CNOM-EN-COURS',
-        roomNumber: `Cabinet ${idx + 1}`,
-        phone: member.phoneNumber || '',
-        email: member.email || '',
-        commissionRatePercent:
-          typeof member.serviceCommissionRate === 'number' && member.serviceCommissionRate > 0
-            ? member.serviceCommissionRate
-            : 70,
-        color: palette[idx % palette.length],
-        isAvailable: member.status !== 'on_leave' && member.status !== 'frozen' && member.status !== 'vacation',
-        branchId: member.branchId || member.facilityId || activeBranchId,
-      }));
-  }, [storeStaff, activeBranchId]);
+      .map((member, idx) => {
+        const catProps = member.categoryProperties as
+          | { medicalSpecialty?: string; orderRegistrationNumber?: string }
+          | undefined;
+        return {
+          id: member.id,
+          fullName: member.fullName,
+          specialty:
+            member.medicalSpecialty ||
+            catProps?.medicalSpecialty ||
+            member.technicalSpecialty ||
+            String(member.role || 'Médecin'),
+          department: 'Cabinet Médical',
+          licenseNumber:
+            member.orderRegistrationNumber || catProps?.orderRegistrationNumber || 'CNOM-EN-COURS',
+          roomNumber: `Cabinet ${idx + 1}`,
+          phone: member.phoneNumber || '',
+          email: member.email || '',
+          commissionRatePercent:
+            typeof member.serviceCommissionRate === 'number' && member.serviceCommissionRate > 0
+              ? member.serviceCommissionRate
+              : 70,
+          color: palette[idx % palette.length],
+          isAvailable:
+            member.status !== 'on_leave' &&
+            member.status !== 'frozen' &&
+            member.status !== 'vacation',
+          branchId: member.branchId || member.facilityId || activeBranchId,
+        };
+      });
+  }, [storeStaff, activeBranchId, medCtx.businessId]);
 
   const scopedPractitioners = useMemo(() => {
     const branchDoctors = practitioners.filter((p) => {

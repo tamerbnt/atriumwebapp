@@ -262,6 +262,13 @@ async function requireValidUserIfConfigured(
 ): Promise<void> {
   const verifier = getSupabaseAuthVerifier();
   if (!verifier) {
+    if (IS_PROD) {
+      res.status(503).json({
+        ok: false,
+        error: 'Authentication service is not configured on this server.',
+      });
+      return;
+    }
     next();
     return;
   }
@@ -310,7 +317,15 @@ async function requireOwnerSession(
       return;
     }
     const headerOwner = typeof req.headers['x-owner-user-id'] === 'string' ? req.headers['x-owner-user-id'].trim() : '';
-    const ownerUserId = authedReq.authUserId || headerOwner || 'demo-owner';
+    const ownerUserId = authedReq.authUserId || headerOwner || (IS_PROD ? '' : 'demo-owner');
+    if (IS_PROD && !ownerUserId) {
+      res.status(401).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Authentication required.',
+      });
+      return;
+    }
     const ownerCheck = await resolveOwnerAccountStatus(ownerUserId);
     if (!ownerCheck.isOwner) {
       res.status(403).json({
@@ -389,7 +404,7 @@ async function resolveBusinessAuthorization(params: {
     typeof params.req.headers['x-owner-user-id'] === 'string'
       ? params.req.headers['x-owner-user-id'].trim()
       : '';
-  let ownerUserId = authedReq.authUserId || headerOwner || 'demo-owner';
+  let ownerUserId = authedReq.authUserId || headerOwner || (IS_PROD ? '' : 'demo-owner');
   let businessName = 'Atrium';
 
   if (admin && UUID_RE.test(params.businessId)) {
@@ -1523,6 +1538,17 @@ async function createApp() {
 
   app.get('/api/public/sites/:slug/track', (req, res) => {
     const slug = String(req.params.slug || '');
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const userAgent = String(req.headers['user-agent'] || '');
+    const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_track`, maxRequests: 30 });
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
     const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ ok: true, ...lookupCustomerTrackingStatus(slug, ref) });
@@ -2632,6 +2658,11 @@ async function createApp() {
     if (missingSecrets.length > 0) {
       console.warn(
         `[Atrium Server] Production startup warning: persistent signing/encryption env vars unset or <16 chars (${missingSecrets.join(', ')}); ephemeral keys will reset across restarts.`
+      );
+    }
+    if (!getSupabaseAuthVerifier()) {
+      console.warn(
+        '[Atrium Server] Production startup warning: Supabase auth verifier env vars (SUPABASE_URL / SUPABASE_ANON_KEY) are missing; protected API routes will reject requests with 503.'
       );
     }
   }

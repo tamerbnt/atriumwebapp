@@ -1,5 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { AlertTriangle, Download, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Home, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { AtriumButton } from '../ui/AtriumButton';
 import {
   exportOfflineQueueSnapshot,
@@ -9,6 +9,8 @@ import { getInitialLanguageConfig, t } from '../../utils/i18n';
 
 interface Props {
   children: ReactNode;
+  variant?: 'fullscreen' | 'inline';
+  onReset?: () => void;
 }
 
 interface State {
@@ -21,6 +23,7 @@ interface State {
  * (atrium_offline_mutation_queue_v1, atrium_offline_quarantine_v1) and device identity.
  */
 export function clearVolatileCachePreservingQueue(storage: Pick<Storage, 'removeItem'>): void {
+  storage.removeItem('atrium_erp_desktop_v2');
   storage.removeItem('atrium_app_state_v2');
   storage.removeItem('atrium_app_state_v1');
 }
@@ -38,6 +41,11 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Unhandled App Error caught by ErrorBoundary:', error, errorInfo);
   }
+
+  handleRetryScreen = () => {
+    this.setState({ hasError: false, error: null });
+    this.props.onReset?.();
+  };
 
   handleReload = () => {
     window.location.reload();
@@ -74,13 +82,18 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       const { language } = getInitialLanguageConfig();
+      const isInline = this.props.variant === 'inline';
       const queueStatus = getOfflineQueueStatus();
       const unsyncedTotal = queueStatus.pendingCount + queueStatus.quarantinedCount;
 
       return (
         <div
           dir={language === 'ar' ? 'rtl' : 'ltr'}
-          className="min-h-dvh w-full flex items-center justify-center bg-[var(--app,#0E0D0C)] text-[var(--ink,#FFFFFF)] p-[var(--s6,24px)] font-sans"
+          className={
+            isInline
+              ? 'min-h-[420px] w-full flex-1 flex items-center justify-center p-[var(--s6,24px)] font-sans'
+              : 'min-h-dvh w-full flex items-center justify-center bg-[var(--app,#0E0D0C)] text-[var(--ink,#FFFFFF)] p-[var(--s6,24px)] font-sans'
+          }
         >
           <div className="max-w-md w-full sq-elev-pop">
             <div
@@ -134,10 +147,43 @@ export class ErrorBoundary extends Component<Props, State> {
               )}
 
               <div className="w-full flex flex-col gap-[var(--s3,12px)]">
+                {isInline && (
+                  <div className="grid grid-cols-2 gap-[var(--s2,8px)]">
+                    <AtriumButton
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      className="w-full"
+                      icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
+                      onClick={() => this.setState({ hasError: false, error: null })}
+                    >
+                      {language === 'ar'
+                        ? 'إعادة المحاولة'
+                        : language === 'fr'
+                        ? 'Réessayer'
+                        : 'Try Again'}
+                    </AtriumButton>
+                    <AtriumButton
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      className="w-full"
+                      icon={<Home size={16} strokeWidth={2} aria-hidden="true" />}
+                      onClick={this.handleRetryScreen}
+                    >
+                      {language === 'ar'
+                        ? 'الرئيسية'
+                        : language === 'fr'
+                        ? 'Accueil'
+                        : 'Dashboard'}
+                    </AtriumButton>
+                  </div>
+                )}
+
                 <AtriumButton
                   type="button"
-                  variant="primary"
-                  size="md"
+                  variant={isInline ? 'secondary' : 'primary'}
+                  size={isInline ? 'sm' : 'md'}
                   className="w-full"
                   icon={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={this.handleReload}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Milk, AlertTriangle, Check, Thermometer, ChevronDown } from 'lucide-react';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -73,6 +73,27 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
   const [rejectedWithholdingLiters, setRejectedWithholdingLiters] = useState(
     estimatedWithholdingLiters > 0 ? String(Math.round(estimatedWithholdingLiters)) : ''
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const estimatedWithholdingRef = useRef(estimatedWithholdingLiters);
+  estimatedWithholdingRef.current = estimatedWithholdingLiters;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSessionDate(new Date().toISOString().split('T')[0]);
+    setSessionPeriod('morning');
+    setTotalTankLiters('');
+    setTankTemperature('');
+    setDestinationDairy(isDemoModeEnabled() ? 'Laiterie Giplait Draa Ben Khedda' : '__custom__');
+    setCustomDairyName('');
+    setDairyDeliverySlipNo('');
+    setFatContentMg('');
+    setDensity('');
+    setShowQualityAndSlip(false);
+    setRejectedWithholdingLiters(
+      estimatedWithholdingRef.current > 0 ? String(Math.round(estimatedWithholdingRef.current)) : ''
+    );
+    setIsSubmitting(false);
+  }, [isOpen]);
 
   const total = parseFloat(totalTankLiters) || 0;
   const rejected = parseFloat(rejectedWithholdingLiters) || 0;
@@ -96,7 +117,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnlyAuditor) return;
+    if (isSubmitting || isReadOnlyAuditor) return;
     if (total <= 0) {
       showToast({
         type: 'error',
@@ -159,30 +180,35 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       destinationDairy === '__custom__'
         ? customDairyName.trim() || 'Laiterie Agréée Régionale'
         : destinationDairy.trim();
-    const payload: AgriMilkingRecord = {
-      id: `milk_${Date.now()}`,
-      accountId: activeAccountId,
-      businessId: currentBusiness?.id || currentBranch?.businessId || '',
-      branchId: activeBranchId,
-      staffId: currentUser?.id || '',
-      sessionDate: sessionDate || new Date().toISOString().split('T')[0],
-      sessionPeriod,
-      totalTankLiters: total,
-      rejectedWithholdingLiters: rejected,
-      conformingLiters: subsidy.conformingLiters,
-      tankTemperatureCelsius: parsedTemp,
-      destinationDairy: resolvedDairyName,
-      dairyDeliverySlipNo: dairyDeliverySlipNo.trim() || undefined,
-      fatContentMg: parseFloat(fatContentMg) || undefined,
-      density: parseFloat(density) || undefined,
-      onilSubsidyRateDzd: onilSubsidyRate,
-      onilTotalSubsidyDzd: subsidy.subsidyAmountDzd,
-      operatorStaffId: currentUser?.id || '',
-      createdAt: new Date().toISOString(),
-    };
-    const res = onSave(payload);
-    if (!res || res.ok !== false) {
-      onClose();
+    setIsSubmitting(true);
+    try {
+      const payload: AgriMilkingRecord = {
+        id: `milk_${Date.now()}`,
+        accountId: activeAccountId,
+        businessId: currentBusiness?.id || currentBranch?.businessId || '',
+        branchId: activeBranchId,
+        staffId: currentUser?.id || '',
+        sessionDate: sessionDate || new Date().toISOString().split('T')[0],
+        sessionPeriod,
+        totalTankLiters: total,
+        rejectedWithholdingLiters: rejected,
+        conformingLiters: subsidy.conformingLiters,
+        tankTemperatureCelsius: parsedTemp,
+        destinationDairy: resolvedDairyName,
+        dairyDeliverySlipNo: dairyDeliverySlipNo.trim() || undefined,
+        fatContentMg: parseFloat(fatContentMg) || undefined,
+        density: parseFloat(density) || undefined,
+        onilSubsidyRateDzd: onilSubsidyRate,
+        onilTotalSubsidyDzd: subsidy.subsidyAmountDzd,
+        operatorStaffId: currentUser?.id || '',
+        createdAt: new Date().toISOString(),
+      };
+      const res = onSave(payload);
+      if (!res || res.ok !== false) {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -503,7 +529,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               {isAr ? 'إغلاق' : 'Fermer'}
             </Button>
             {!isReadOnlyAuditor && (
-              <Button tone="accent" size={40} type="submit" leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
+              <Button tone="accent" size={40} type="submit" disabled={isSubmitting} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>
                 {isAr ? 'تأكيد وقيد جلسة الحلب' : 'Valider la Session de Traite'}
               </Button>
             )}

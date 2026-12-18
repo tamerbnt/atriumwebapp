@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, Printer, X, CheckCircle2, AlertTriangle, Users, Share2 } from 'lucide-react';
 import { showToast, useAtriumSelector } from '../../../services/store';
 import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
@@ -51,6 +51,30 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	const [cacobatphCenter, setCacobatphCenter] = useState("");
 	const [formError, setFormError] = useState<string | null>(null);
 	const [shareOpen, setShareOpen] = useState(false);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const dailyLogRef = useRef(dailyLog);
+	dailyLogRef.current = dailyLog;
+	const siteWorkersCountRef = useRef(siteWorkers.length);
+	siteWorkersCountRef.current = siteWorkers.length;
+
+	useEffect(() => {
+		if (!isOpen) {
+			setShareOpen(false);
+			return;
+		}
+		const dl = dailyLogRef.current;
+		const nextDate = dl?.date || new Date().toISOString().split("T")[0];
+		setOnmBulletin(dl?.onmBulletinReference || "");
+		setStartDate(nextDate);
+		setEndDate(nextDate);
+		setWeatherCondition(dl?.weather || "");
+		setStoppageHours(dl?.stoppageHours ? String(dl.stoppageHours) : "");
+		setWorkerCount(siteWorkersCountRef.current > 0 ? String(siteWorkersCountRef.current) : "");
+		setCacobatphCenter("");
+		setFormError(null);
+		setShareOpen(false);
+		setIsSubmitting(false);
+	}, [isOpen, dailyLog?.id, project?.id]);
 
 	const cacoRef = `${project?.projectCode || 'BTP'}-${startDate.replace(/-/g, '')}`;
 	const cacoVerifyUrl = buildVerificationUrl(`ATRIUM:CACO:${cacoRef}:${onmBulletin || '48H'}`);
@@ -60,7 +84,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	};
 
 	const handleValidateDossier = () => {
-		if (isReadOnlyAuditor) return;
+		if (isSubmitting || isReadOnlyAuditor) return;
 		setFormError(null);
 		if (!onmBulletin.trim() || !weatherCondition.trim() || !cacobatphCenter.trim()) {
 			const msg = isAr
@@ -95,30 +119,35 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 			showToast(isAr ? "يجب تسجيل دخول موظف نشط لإيداع ملف CACOBATPH" : "Un acteur personnel authentifié est requis pour le dossier CACOBATPH", "error");
 			return;
 		}
-		const actorStaffId = requireActorStaffId(rawActorId);
-		addCacobatphDossier({
-			id: `caco_${Date.now()}`,
-			accountId: project?.accountId || accountId,
-			businessId: project?.businessId || 'biz_contractor',
-			branchId: project?.branchId || 'branch_contractor_main',
-			staffId: actorStaffId,
-			projectId: targetProjectId,
-			periodLabel: `Intempéries ${startDate} → ${endDate}`,
-			startDate,
-			endDate,
-			stoppageHours: hoursNum,
-			weatherCondition: weatherCondition.trim() || 'Intempéries',
-			onmBulletinRef: onmBulletin.trim(),
-			cacobatphCenter: cacobatphCenter.trim(),
-			workersDeclared: countNum,
-			workerNames: siteWorkers.map((w) => w.fullName),
-			totalTaxablePayrollDzd: countNum * 2500 * Math.max(1, Math.ceil(hoursNum / 8)),
-			contributionDueDzd: Math.round(countNum * 2500 * 0.0075),
-			status: 'Filed',
-			createdAt: new Date().toISOString(),
-		});
-		showToast(isAr ? "تم اعتماد ملف التعويض عن سوء الأحوال الجوية CACOBATPH بنجاح" : "Dossier CACOBATPH 48h validé et enregistré sans chevauchement", "success");
-		onClose();
+		setIsSubmitting(true);
+		try {
+			const actorStaffId = requireActorStaffId(rawActorId);
+			addCacobatphDossier({
+				id: `caco_${Date.now()}`,
+				accountId: project?.accountId || accountId,
+				businessId: project?.businessId || 'biz_contractor',
+				branchId: project?.branchId || 'branch_contractor_main',
+				staffId: actorStaffId,
+				projectId: targetProjectId,
+				periodLabel: `Intempéries ${startDate} → ${endDate}`,
+				startDate,
+				endDate,
+				stoppageHours: hoursNum,
+				weatherCondition: weatherCondition.trim() || 'Intempéries',
+				onmBulletinRef: onmBulletin.trim(),
+				cacobatphCenter: cacobatphCenter.trim(),
+				workersDeclared: countNum,
+				workerNames: siteWorkers.map((w) => w.fullName),
+				totalTaxablePayrollDzd: countNum * 2500 * Math.max(1, Math.ceil(hoursNum / 8)),
+				contributionDueDzd: Math.round(countNum * 2500 * 0.0075),
+				status: 'Filed',
+				createdAt: new Date().toISOString(),
+			});
+			showToast(isAr ? "تم اعتماد ملف التعويض عن سوء الأحوال الجوية CACOBATPH بنجاح" : "Dossier CACOBATPH 48h validé et enregistré sans chevauchement", "success");
+			onClose();
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 	return (
 <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
@@ -306,7 +335,7 @@ siteWorkers.slice(0, 8).map((member) => (
 <div className="shrink-0 flex justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إلغاء" : "Fermer"}</Button>
 {!isReadOnlyAuditor && (
-<Button tone="accent" size={40} onClick={handleValidateDossier} leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "اعتماد وإرسال إلى CACOBATPH" : "Valider & Enregistrer Dossier"}</Button>
+<Button tone="accent" size={40} disabled={isSubmitting} onClick={handleValidateDossier} leading={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}>{isAr ? "اعتماد وإرسال إلى CACOBATPH" : "Valider & Enregistrer Dossier"}</Button>
 )}
 </div>
 </div>

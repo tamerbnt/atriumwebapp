@@ -70,6 +70,47 @@ export const authService = {
     return { error: error ? new Error(error.message) : null };
   },
 
+  async resetPasswordForEmail(email: string): Promise<{ error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error('Supabase is not configured') };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      return { error: new Error('Email address is required') };
+    }
+    try {
+      const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+      const { error } = await client.auth.resetPasswordForEmail(
+        cleanEmail,
+        redirectTo ? { redirectTo } : undefined
+      );
+      return { error: error ? new Error(error.message) : null };
+    } catch (err: any) {
+      return { error: new Error(err?.message || 'Failed to send password reset email') };
+    }
+  },
+
+  async resendVerificationEmail(email: string): Promise<{ error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error('Supabase is not configured') };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      return { error: new Error('Email address is required') };
+    }
+    try {
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+      });
+      return { error: error ? new Error(error.message) : null };
+    } catch (err: any) {
+      return { error: new Error(err?.message || 'Failed to resend verification email') };
+    }
+  },
+
   async getSession(): Promise<Session | null> {
     const client = getSupabaseClient();
     if (!client) return null;

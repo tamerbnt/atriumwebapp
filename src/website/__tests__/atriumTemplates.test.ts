@@ -110,6 +110,9 @@ describe('Atrium 16-category template & motion system', () => {
 
     expect(sanitizeSvgMarkup('<svg><script>alert(1)</script></svg>').ok).toBe(false);
     expect(sanitizeSvgMarkup('<svg onload="alert(1)"><circle r="5"/></svg>').ok).toBe(false);
+    expect(sanitizeSvgMarkup('<svg/onload=alert(1)><circle r="5"/></svg>').ok).toBe(false);
+    expect(sanitizeSvgMarkup('<svg><set attributeName="href" to="javascript:alert(1)"/></svg>').ok).toBe(false);
+    expect(sanitizeSvgMarkup('<svg><use href="data:image/svg+xml;base64,PHN2Zz4="/></svg>').ok).toBe(false);
     expect(sanitizeSvgMarkup('<svg><a href="javascript:alert(1)">x</a></svg>').ok).toBe(false);
     expect(sanitizeSvgMarkup('<svg viewBox="0 0 10 10"><circle r="4"/></svg>').ok).toBe(true);
   });

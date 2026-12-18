@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Copy,
   Check,
@@ -68,6 +68,19 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
   const [exportingPng, setExportingPng] = useState(false);
   const [emailPanelOpen, setEmailPanelOpen] = useState(false);
   const [waConfirmPending, setWaConfirmPending] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setEmailPanelOpen(false);
+      return;
+    }
+    setCopied(false);
+    setCopiedLink(false);
+    setShareNote(null);
+    setExportingPng(false);
+    setEmailPanelOpen(false);
+    setWaConfirmPending(false);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

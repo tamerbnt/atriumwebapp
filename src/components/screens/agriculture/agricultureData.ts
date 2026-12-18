@@ -28,7 +28,7 @@ import {
 import { isSupabaseConfigured, agricultureService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
-import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
 import {
   hydrateUnifiedSliceFromRemote,
   pruneUnifiedBranchSlice,
@@ -1033,6 +1033,31 @@ export const useAgricultureData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
+  const trackAgriWrite = useCallback(
+    <TResult,>(
+      table: string,
+      recordId: string,
+      entityLabel: string,
+      write: () => Promise<TResult>,
+      opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
+    ) => {
+      void runTrackedSyncWrite<TResult>({
+        branchId: activeBranchId,
+        category: 'agriculture_farming',
+        vertical: 'agriculture_farming',
+        table,
+        recordId,
+        entityLabel,
+        opId: opts?.opId,
+        undoEntryId: opts?.undoEntryId,
+        emitPillToast: opts?.emitPillToast,
+        pillTitle: opts?.pillTitle,
+        write,
+      });
+    },
+    [activeBranchId]
+  );
+
   const [parcels, setParcels] = useUnifiedBranchSlice<AgriParcel[]>(
     'agri_parcels',
     activeBranchId,
@@ -1577,7 +1602,9 @@ export const useAgricultureData = () => {
     const parcelName = latestRef.current.parcels.find((p) => p.id === scoped.parcelId)?.name;
     setCropCycles((prev) => [scoped, ...prev]);
     emitGuideAction('agri_add_crop');
-    void agricultureService.upsertCropCycle(scoped, parcelName).catch(() => {});
+    trackAgriWrite('agri_crop_cycles', scoped.id, scoped.cropName, () =>
+      agricultureService.upsertCropCycle(scoped, parcelName)
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -1592,15 +1619,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setCropCycles((prev) => prev.filter((c) => c.id !== snap.id));
-        void agricultureService.deleteCropCycle(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_crop_cycles', snap.id, snap.cropName, () =>
+          agricultureService.deleteCropCycle(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setCropCycles((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_crop_cycles', re.id, currentStaffId)
-          .then(() => agricultureService.upsertCropCycle(re, parcelName))
-          .catch(() => {});
+        trackAgriWrite('agri_crop_cycles', re.id, re.cropName, () =>
+          syncCoordinator
+            .restoreRow('agri_crop_cycles', re.id, currentStaffId)
+            .then(() => agricultureService.upsertCropCycle(re, parcelName))
+        );
       },
     });
   };
@@ -1612,7 +1642,9 @@ export const useAgricultureData = () => {
     const nextSnap = cloneSnapshot(scoped);
     const parcelName = latestRef.current.parcels.find((p) => p.id === scoped.parcelId)?.name;
     setCropCycles((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
-    void agricultureService.upsertCropCycle(scoped, parcelName).catch(() => {});
+    trackAgriWrite('agri_crop_cycles', scoped.id, scoped.cropName, () =>
+      agricultureService.upsertCropCycle(scoped, parcelName)
+    );
 
     if (prevSnap) {
       registerUndoEntry({
@@ -1629,12 +1661,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setCropCycles((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-          void agricultureService.upsertCropCycle(withBranch(prevCopy), parcelName).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', prevCopy.id, prevCopy.cropName, () =>
+            agricultureService.upsertCropCycle(withBranch(prevCopy), parcelName)
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setCropCycles((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-          void agricultureService.upsertCropCycle(nextCopy, parcelName).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', nextCopy.id, nextCopy.cropName, () =>
+            agricultureService.upsertCropCycle(nextCopy, parcelName)
+          );
         },
       });
     }
@@ -1645,7 +1681,9 @@ export const useAgricultureData = () => {
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.cropCycles[idx]) : null;
     const parcelName = existing ? latestRef.current.parcels.find((p) => p.id === existing.parcelId)?.name : undefined;
     setCropCycles((prev) => prev.filter((c) => c.id !== id));
-    void agricultureService.deleteCropCycle(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_crop_cycles', id, existing?.cropName || id, () =>
+      agricultureService.deleteCropCycle(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -1661,14 +1699,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setCropCycles, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_crop_cycles', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertCropCycle(withBranch(cloneSnapshot(existing)), parcelName))
-            .catch(() => {});
+          trackAgriWrite('agri_crop_cycles', existing.id, existing.cropName, () =>
+            syncCoordinator
+              .restoreRow('agri_crop_cycles', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertCropCycle(withBranch(cloneSnapshot(existing)), parcelName))
+          );
         },
         redo: () => {
           setCropCycles((prev) => prev.filter((c) => c.id !== existing.id));
-          void agricultureService.deleteCropCycle(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', existing.id, existing.cropName, () =>
+            agricultureService.deleteCropCycle(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -1715,15 +1756,21 @@ export const useAgricultureData = () => {
 
     setTreatmentLogs((prev) => [scopedTreatment, ...prev]);
     emitGuideAction('agri_add_crop');
-    void agricultureService.upsertTreatment(scopedTreatment).catch(() => {});
+    trackAgriWrite('agri_treatments', scopedTreatment.id, scopedTreatment.commercialProductName, () =>
+      agricultureService.upsertTreatment(scopedTreatment)
+    );
 
     if (updatedCycle) {
       setCropCycles((prev) => prev.map((c) => (c.id === updatedCycle.id ? updatedCycle : c)));
-      void agricultureService.upsertCropCycle(updatedCycle, targetParcel?.name).catch(() => {});
+      trackAgriWrite('agri_crop_cycles', updatedCycle.id, updatedCycle.cropName, () =>
+        agricultureService.upsertCropCycle(updatedCycle, targetParcel?.name)
+      );
     }
     if (updatedParcel) {
       setParcels((prev) => prev.map((p) => (p.id === updatedParcel.id ? updatedParcel : p)));
-      void agricultureService.upsertParcel(updatedParcel).catch(() => {});
+      trackAgriWrite('agri_parcels', updatedParcel.id, updatedParcel.name, () =>
+        agricultureService.upsertParcel(updatedParcel)
+      );
     }
 
     if (guard.triggeredLockoutOnReadyHarvest) {
@@ -1755,34 +1802,45 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setTreatmentLogs((prev) => prev.filter((t) => t.id !== snapTreatment.id));
-        void agricultureService.deleteTreatment(snapTreatment.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_treatments', snapTreatment.id, snapTreatment.commercialProductName, () =>
+          agricultureService.deleteTreatment(snapTreatment.id, currentStaffId)
+        );
         if (prevCycleSnap) {
           const prevCycleCopy = cloneSnapshot(prevCycleSnap);
           setCropCycles((prev) => prev.map((c) => (c.id === prevCycleCopy.id ? prevCycleCopy : c)));
-          void agricultureService.upsertCropCycle(withBranch(prevCycleCopy), targetParcel?.name).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', prevCycleCopy.id, prevCycleCopy.cropName, () =>
+            agricultureService.upsertCropCycle(withBranch(prevCycleCopy), targetParcel?.name)
+          );
         }
         if (prevParcelSnap) {
           const prevParcelCopy = cloneSnapshot(prevParcelSnap);
           setParcels((prev) => prev.map((p) => (p.id === prevParcelCopy.id ? prevParcelCopy : p)));
-          void agricultureService.upsertParcel(withBranch(prevParcelCopy)).catch(() => {});
+          trackAgriWrite('agri_parcels', prevParcelCopy.id, prevParcelCopy.name, () =>
+            agricultureService.upsertParcel(withBranch(prevParcelCopy))
+          );
         }
       },
       redo: () => {
         const re = cloneSnapshot(snapTreatment);
         setTreatmentLogs((prev) => (prev.some((t) => t.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_treatments', re.id, currentStaffId)
-          .then(() => agricultureService.upsertTreatment(re))
-          .catch(() => {});
+        trackAgriWrite('agri_treatments', re.id, re.commercialProductName, () =>
+          syncCoordinator
+            .restoreRow('agri_treatments', re.id, currentStaffId)
+            .then(() => agricultureService.upsertTreatment(re))
+        );
         if (nextCycleSnap) {
           const nextCycleCopy = cloneSnapshot(nextCycleSnap);
           setCropCycles((prev) => prev.map((c) => (c.id === nextCycleCopy.id ? nextCycleCopy : c)));
-          void agricultureService.upsertCropCycle(withBranch(nextCycleCopy), targetParcel?.name).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', nextCycleCopy.id, nextCycleCopy.cropName, () =>
+            agricultureService.upsertCropCycle(withBranch(nextCycleCopy), targetParcel?.name)
+          );
         }
         if (nextParcelSnap) {
           const nextParcelCopy = cloneSnapshot(nextParcelSnap);
           setParcels((prev) => prev.map((p) => (p.id === nextParcelCopy.id ? nextParcelCopy : p)));
-          void agricultureService.upsertParcel(withBranch(nextParcelCopy)).catch(() => {});
+          trackAgriWrite('agri_parcels', nextParcelCopy.id, nextParcelCopy.name, () =>
+            agricultureService.upsertParcel(withBranch(nextParcelCopy))
+          );
         }
       },
     });
@@ -1807,7 +1865,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setTreatmentLogs((prev) => prev.map((t) => (t.id === scoped.id ? scoped : t)));
-    void agricultureService.upsertTreatment(scoped).catch(() => {});
+    trackAgriWrite('agri_treatments', scoped.id, scoped.commercialProductName, () =>
+      agricultureService.upsertTreatment(scoped)
+    );
 
     if (targetCycle && guard.requiresDarLockout) {
       const lockedCycle: AgriCropCycle = {
@@ -1817,7 +1877,9 @@ export const useAgricultureData = () => {
         activePestWarning: `DAR Actif: ${scoped.commercialProductName} (${scoped.darDays}j)`,
       };
       setCropCycles((prev) => prev.map((c) => (c.id === lockedCycle.id ? lockedCycle : c)));
-      void agricultureService.upsertCropCycle(lockedCycle, targetParcel?.name).catch(() => {});
+      trackAgriWrite('agri_crop_cycles', lockedCycle.id, lockedCycle.cropName, () =>
+        agricultureService.upsertCropCycle(lockedCycle, targetParcel?.name)
+      );
     }
 
     if (prevSnap) {
@@ -1835,12 +1897,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setTreatmentLogs((prev) => prev.map((t) => (t.id === prevCopy.id ? prevCopy : t)));
-          void agricultureService.upsertTreatment(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_treatments', prevCopy.id, prevCopy.commercialProductName, () =>
+            agricultureService.upsertTreatment(withBranch(prevCopy))
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setTreatmentLogs((prev) => prev.map((t) => (t.id === nextCopy.id ? nextCopy : t)));
-          void agricultureService.upsertTreatment(nextCopy).catch(() => {});
+          trackAgriWrite('agri_treatments', nextCopy.id, nextCopy.commercialProductName, () =>
+            agricultureService.upsertTreatment(nextCopy)
+          );
         },
       });
     }
@@ -1851,7 +1917,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.treatmentLogs.findIndex((t) => t.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.treatmentLogs[idx]) : null;
     setTreatmentLogs((prev) => prev.filter((t) => t.id !== id));
-    void agricultureService.deleteTreatment(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_treatments', id, existing?.commercialProductName || id, () =>
+      agricultureService.deleteTreatment(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -1867,14 +1935,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setTreatmentLogs, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_treatments', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertTreatment(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_treatments', existing.id, existing.commercialProductName, () =>
+            syncCoordinator
+              .restoreRow('agri_treatments', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertTreatment(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setTreatmentLogs((prev) => prev.filter((t) => t.id !== existing.id));
-          void agricultureService.deleteTreatment(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_treatments', existing.id, existing.commercialProductName, () =>
+            agricultureService.deleteTreatment(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -1885,7 +1956,9 @@ export const useAgricultureData = () => {
     const scoped = withBranch(worker);
     const snap = cloneSnapshot(scoped);
     setWorkers((prev) => [scoped, ...prev]);
-    void agricultureService.upsertWorker(scoped).catch(() => {});
+    trackAgriWrite('agri_staff', scoped.id, scoped.fullName, () =>
+      agricultureService.upsertWorker(scoped)
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -1900,15 +1973,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setWorkers((prev) => prev.filter((w) => w.id !== snap.id));
-        void agricultureService.deleteWorker(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_staff', snap.id, snap.fullName, () =>
+          agricultureService.deleteWorker(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setWorkers((prev) => (prev.some((w) => w.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_staff', re.id, currentStaffId)
-          .then(() => agricultureService.upsertWorker(re))
-          .catch(() => {});
+        trackAgriWrite('agri_staff', re.id, re.fullName, () =>
+          syncCoordinator
+            .restoreRow('agri_staff', re.id, currentStaffId)
+            .then(() => agricultureService.upsertWorker(re))
+        );
       },
     });
   };
@@ -1919,7 +1995,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setWorkers((prev) => prev.map((w) => (w.id === scoped.id ? scoped : w)));
-    void agricultureService.upsertWorker(scoped).catch(() => {});
+    trackAgriWrite('agri_staff', scoped.id, scoped.fullName, () =>
+      agricultureService.upsertWorker(scoped)
+    );
 
     if (prevSnap) {
       registerUndoEntry({
@@ -1936,12 +2014,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setWorkers((prev) => prev.map((w) => (w.id === prevCopy.id ? prevCopy : w)));
-          void agricultureService.upsertWorker(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_staff', prevCopy.id, prevCopy.fullName, () =>
+            agricultureService.upsertWorker(withBranch(prevCopy))
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setWorkers((prev) => prev.map((w) => (w.id === nextCopy.id ? nextCopy : w)));
-          void agricultureService.upsertWorker(nextCopy).catch(() => {});
+          trackAgriWrite('agri_staff', nextCopy.id, nextCopy.fullName, () =>
+            agricultureService.upsertWorker(nextCopy)
+          );
         },
       });
     }
@@ -1951,7 +2033,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.workers.findIndex((w) => w.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.workers[idx]) : null;
     setWorkers((prev) => prev.filter((w) => w.id !== id));
-    void agricultureService.deleteWorker(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_staff', id, existing?.fullName || id, () =>
+      agricultureService.deleteWorker(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -1967,14 +2051,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setWorkers, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_staff', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertWorker(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_staff', existing.id, existing.fullName, () =>
+            syncCoordinator
+              .restoreRow('agri_staff', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertWorker(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setWorkers((prev) => prev.filter((w) => w.id !== existing.id));
-          void agricultureService.deleteWorker(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_staff', existing.id, existing.fullName, () =>
+            agricultureService.deleteWorker(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2030,7 +2117,9 @@ export const useAgricultureData = () => {
     const snap = cloneSnapshot(scoped);
     setPointages((prev) => [scoped, ...prev]);
     emitGuideAction('agri_record_pointage');
-    void agricultureService.upsertPointage(scoped, pieceRate).catch(() => {});
+    trackAgriWrite('agri_sales', `ptg_${scoped.id}`, scoped.workerName, () =>
+      agricultureService.upsertPointage(scoped, pieceRate)
+    );
 
     const initialOutflow = scoped.isPaid
       ? Math.max(0, Number(scoped.calculatedWageDzd || 0))
@@ -2052,15 +2141,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setPointages((prev) => prev.filter((p) => p.id !== snap.id));
-        void agricultureService.deletePointage(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_sales', `ptg_${snap.id}`, snap.workerName, () =>
+          agricultureService.deletePointage(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setPointages((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_sales', `ptg_${re.id}`, currentStaffId)
-          .then(() => agricultureService.upsertPointage(re, pieceRate))
-          .catch(() => {});
+        trackAgriWrite('agri_sales', `ptg_${re.id}`, re.workerName, () =>
+          syncCoordinator
+            .restoreRow('agri_sales', `ptg_${re.id}`, currentStaffId)
+            .then(() => agricultureService.upsertPointage(re, pieceRate))
+        );
       },
     });
     return { ok: true };
@@ -2116,7 +2208,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setPointages((prev) => prev.map((p) => (p.id === scoped.id ? scoped : p)));
-    void agricultureService.upsertPointage(scoped, pieceRate).catch(() => {});
+    trackAgriWrite('agri_sales', `ptg_${scoped.id}`, scoped.workerName, () =>
+      agricultureService.upsertPointage(scoped, pieceRate)
+    );
 
     const deltaAdvance = Math.max(0, Number(scoped.cashAdvancePaidDzd || 0) - Number(existing?.cashAdvancePaidDzd || 0));
     if (scoped.isPaid && !existing?.isPaid) {
@@ -2141,12 +2235,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setPointages((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
-          void agricultureService.upsertPointage(withBranch(prevCopy), pieceRate).catch(() => {});
+          trackAgriWrite('agri_sales', `ptg_${prevCopy.id}`, prevCopy.workerName, () =>
+            agricultureService.upsertPointage(withBranch(prevCopy), pieceRate)
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setPointages((prev) => prev.map((p) => (p.id === nextCopy.id ? nextCopy : p)));
-          void agricultureService.upsertPointage(nextCopy, pieceRate).catch(() => {});
+          trackAgriWrite('agri_sales', `ptg_${nextCopy.id}`, nextCopy.workerName, () =>
+            agricultureService.upsertPointage(nextCopy, pieceRate)
+          );
         },
       });
     }
@@ -2157,7 +2255,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.pointages.findIndex((p) => p.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.pointages[idx]) : null;
     setPointages((prev) => prev.filter((p) => p.id !== id));
-    void agricultureService.deletePointage(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_sales', `ptg_${id}`, existing?.workerName || id, () =>
+      agricultureService.deletePointage(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -2173,14 +2273,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setPointages, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_sales', `ptg_${existing.id}`, currentStaffId)
-            .then(() => agricultureService.upsertPointage(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_sales', `ptg_${existing.id}`, existing.workerName, () =>
+            syncCoordinator
+              .restoreRow('agri_sales', `ptg_${existing.id}`, currentStaffId)
+              .then(() => agricultureService.upsertPointage(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setPointages((prev) => prev.filter((p) => p.id !== existing.id));
-          void agricultureService.deletePointage(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_sales', `ptg_${existing.id}`, existing.workerName, () =>
+            agricultureService.deletePointage(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2192,7 +2295,9 @@ export const useAgricultureData = () => {
     const snap = cloneSnapshot(scoped);
     setDairyCows((prev) => [scoped, ...prev]);
     emitGuideAction('agri_add_livestock');
-    void agricultureService.upsertLivestock(scoped).catch(() => {});
+    trackAgriWrite('agri_livestock', scoped.id, scoped.earTagNumber, () =>
+      agricultureService.upsertLivestock(scoped)
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -2207,15 +2312,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setDairyCows((prev) => prev.filter((c) => c.id !== snap.id));
-        void agricultureService.deleteLivestock(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_livestock', snap.id, snap.earTagNumber, () =>
+          agricultureService.deleteLivestock(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setDairyCows((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_livestock', re.id, currentStaffId)
-          .then(() => agricultureService.upsertLivestock(re))
-          .catch(() => {});
+        trackAgriWrite('agri_livestock', re.id, re.earTagNumber, () =>
+          syncCoordinator
+            .restoreRow('agri_livestock', re.id, currentStaffId)
+            .then(() => agricultureService.upsertLivestock(re))
+        );
       },
     });
   };
@@ -2226,7 +2334,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setDairyCows((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
-    void agricultureService.upsertLivestock(scoped).catch(() => {});
+    trackAgriWrite('agri_livestock', scoped.id, scoped.earTagNumber, () =>
+      agricultureService.upsertLivestock(scoped)
+    );
 
     if (prevSnap) {
       registerUndoEntry({
@@ -2243,12 +2353,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setDairyCows((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-          void agricultureService.upsertLivestock(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_livestock', prevCopy.id, prevCopy.earTagNumber, () =>
+            agricultureService.upsertLivestock(withBranch(prevCopy))
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setDairyCows((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-          void agricultureService.upsertLivestock(nextCopy).catch(() => {});
+          trackAgriWrite('agri_livestock', nextCopy.id, nextCopy.earTagNumber, () =>
+            agricultureService.upsertLivestock(nextCopy)
+          );
         },
       });
     }
@@ -2258,7 +2372,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.dairyCows.findIndex((c) => c.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.dairyCows[idx]) : null;
     setDairyCows((prev) => prev.filter((c) => c.id !== id));
-    void agricultureService.deleteLivestock(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_livestock', id, existing?.earTagNumber || id, () =>
+      agricultureService.deleteLivestock(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -2274,14 +2390,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setDairyCows, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_livestock', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertLivestock(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_livestock', existing.id, existing.earTagNumber, () =>
+            syncCoordinator
+              .restoreRow('agri_livestock', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertLivestock(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setDairyCows((prev) => prev.filter((c) => c.id !== existing.id));
-          void agricultureService.deleteLivestock(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_livestock', existing.id, existing.earTagNumber, () =>
+            agricultureService.deleteLivestock(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2343,15 +2462,14 @@ export const useAgricultureData = () => {
     const snap = cloneSnapshot(scoped);
     setMilkingRecords((prev) => [scoped, ...prev]);
     emitGuideAction('agri_add_livestock');
-    void agricultureService
-      .upsertMilkingLog(scoped, cows)
-      .then((ok) => {
+    trackAgriWrite('agri_milking_logs', scoped.id, scoped.sessionDate, () =>
+      agricultureService.upsertMilkingLog(scoped, cows).then((ok) => {
         if (ok) {
           return agricultureService.recordMilkingGuarded(scoped, cows);
         }
         return false;
       })
-      .catch(() => {});
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -2366,15 +2484,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setMilkingRecords((prev) => prev.filter((m) => m.id !== snap.id));
-        void agricultureService.deleteMilkingLog(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_milking_logs', snap.id, snap.sessionDate, () =>
+          agricultureService.deleteMilkingLog(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setMilkingRecords((prev) => (prev.some((m) => m.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_milking_logs', re.id, currentStaffId)
-          .then(() => agricultureService.upsertMilkingLog(re, cows))
-          .catch(() => {});
+        trackAgriWrite('agri_milking_logs', re.id, re.sessionDate, () =>
+          syncCoordinator
+            .restoreRow('agri_milking_logs', re.id, currentStaffId)
+            .then(() => agricultureService.upsertMilkingLog(re, cows))
+        );
       },
     });
     return { ok: true };
@@ -2384,7 +2505,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.milkingRecords.findIndex((m) => m.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.milkingRecords[idx]) : null;
     setMilkingRecords((prev) => prev.filter((m) => m.id !== id));
-    void agricultureService.deleteMilkingLog(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_milking_logs', id, existing?.sessionDate || id, () =>
+      agricultureService.deleteMilkingLog(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -2400,14 +2523,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setMilkingRecords, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_milking_logs', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertMilkingLog(withBranch(cloneSnapshot(existing)), latestRef.current.dairyCows))
-            .catch(() => {});
+          trackAgriWrite('agri_milking_logs', existing.id, existing.sessionDate, () =>
+            syncCoordinator
+              .restoreRow('agri_milking_logs', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertMilkingLog(withBranch(cloneSnapshot(existing)), latestRef.current.dairyCows))
+          );
         },
         redo: () => {
           setMilkingRecords((prev) => prev.filter((m) => m.id !== existing.id));
-          void agricultureService.deleteMilkingLog(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_milking_logs', existing.id, existing.sessionDate, () =>
+            agricultureService.deleteMilkingLog(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2464,7 +2590,9 @@ export const useAgricultureData = () => {
     const snap = cloneSnapshot(scoped);
     setWeighbridgeTickets((prev) => [scoped, ...prev]);
     emitGuideAction('agri_add_ticket');
-    void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
+    trackAgriWrite('agri_harvests', scoped.id, scoped.ticketNumber || scoped.cropDesignation, () =>
+      agricultureService.upsertHarvestTicket(scoped, fallbackParcelId)
+    );
 
     if (Number(scoped.paidAmountDzd || 0) > 0) {
       postWeighbridgeFinancials(scoped, Number(scoped.paidAmountDzd || 0), `init_${Math.round(Number(scoped.paidAmountDzd || 0))}`);
@@ -2501,7 +2629,9 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setWeighbridgeTickets((prev) => prev.filter((t) => t.id !== snap.id));
-        void agricultureService.deleteHarvestTicket(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_harvests', snap.id, snap.ticketNumber || snap.cropDesignation, () =>
+          agricultureService.deleteHarvestTicket(snap.id, currentStaffId)
+        );
         atriumActions.reverseRewardEventsForSource(
           'agri_weighbridge',
           snap.id,
@@ -2511,10 +2641,11 @@ export const useAgricultureData = () => {
       redo: () => {
         const re = cloneSnapshot(snap);
         setWeighbridgeTickets((prev) => (prev.some((t) => t.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_harvests', re.id, currentStaffId)
-          .then(() => agricultureService.upsertHarvestTicket(re, fallbackParcelId))
-          .catch(() => {});
+        trackAgriWrite('agri_harvests', re.id, re.ticketNumber || re.cropDesignation, () =>
+          syncCoordinator
+            .restoreRow('agri_harvests', re.id, currentStaffId)
+            .then(() => agricultureService.upsertHarvestTicket(re, fallbackParcelId))
+        );
       },
     });
     return { ok: true };
@@ -2527,7 +2658,9 @@ export const useAgricultureData = () => {
     const nextSnap = cloneSnapshot(scoped);
     const fallbackParcelId = selectedParcelId || latestRef.current.parcels[0]?.id || 'parc_01';
     setWeighbridgeTickets((prev) => prev.map((t) => (t.id === scoped.id ? scoped : t)));
-    void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
+    trackAgriWrite('agri_harvests', scoped.id, scoped.ticketNumber || scoped.cropDesignation, () =>
+      agricultureService.upsertHarvestTicket(scoped, fallbackParcelId)
+    );
 
     const deltaPaid = Math.max(0, Number(scoped.paidAmountDzd || 0) - Number(existing?.paidAmountDzd || 0));
     if (deltaPaid > 0) {
@@ -2567,12 +2700,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setWeighbridgeTickets((prev) => prev.map((t) => (t.id === prevCopy.id ? prevCopy : t)));
-          void agricultureService.upsertHarvestTicket(withBranch(prevCopy), fallbackParcelId).catch(() => {});
+          trackAgriWrite('agri_harvests', prevCopy.id, prevCopy.ticketNumber || prevCopy.cropDesignation, () =>
+            agricultureService.upsertHarvestTicket(withBranch(prevCopy), fallbackParcelId)
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setWeighbridgeTickets((prev) => prev.map((t) => (t.id === nextCopy.id ? nextCopy : t)));
-          void agricultureService.upsertHarvestTicket(nextCopy, fallbackParcelId).catch(() => {});
+          trackAgriWrite('agri_harvests', nextCopy.id, nextCopy.ticketNumber || nextCopy.cropDesignation, () =>
+            agricultureService.upsertHarvestTicket(nextCopy, fallbackParcelId)
+          );
         },
       });
     }
@@ -2584,7 +2721,9 @@ export const useAgricultureData = () => {
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.weighbridgeTickets[idx]) : null;
     const fallbackParcelId = selectedParcelId || latestRef.current.parcels[0]?.id || 'parc_01';
     setWeighbridgeTickets((prev) => prev.filter((t) => t.id !== id));
-    void agricultureService.deleteHarvestTicket(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_harvests', id, existing?.ticketNumber || existing?.cropDesignation || id, () =>
+      agricultureService.deleteHarvestTicket(id, currentStaffId)
+    );
     atriumActions.reverseRewardEventsForSource(
       'agri_weighbridge',
       id,
@@ -2605,14 +2744,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setWeighbridgeTickets, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_harvests', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertHarvestTicket(withBranch(cloneSnapshot(existing)), fallbackParcelId))
-            .catch(() => {});
+          trackAgriWrite('agri_harvests', existing.id, existing.ticketNumber || existing.cropDesignation, () =>
+            syncCoordinator
+              .restoreRow('agri_harvests', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertHarvestTicket(withBranch(cloneSnapshot(existing)), fallbackParcelId))
+          );
         },
         redo: () => {
           setWeighbridgeTickets((prev) => prev.filter((t) => t.id !== existing.id));
-          void agricultureService.deleteHarvestTicket(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_harvests', existing.id, existing.ticketNumber || existing.cropDesignation, () =>
+            agricultureService.deleteHarvestTicket(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2624,7 +2766,9 @@ export const useAgricultureData = () => {
     const scoped = withBranch({ ...chamber, alertStatus: evalCh.alertStatus });
     const snap = cloneSnapshot(scoped);
     setColdStorageChambers((prev) => [scoped, ...prev]);
-    void agricultureService.upsertColdStorage(scoped).catch(() => {});
+    trackAgriWrite('agri_cold_storage', scoped.id, scoped.name || scoped.chamberCode, () =>
+      agricultureService.upsertColdStorage(scoped)
+    );
     registerUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
@@ -2638,12 +2782,16 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setColdStorageChambers((prev) => prev.filter((c) => c.id !== snap.id));
-        void agricultureService.deleteColdStorage(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_cold_storage', snap.id, snap.name || snap.chamberCode, () =>
+          agricultureService.deleteColdStorage(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setColdStorageChambers((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
-        void agricultureService.upsertColdStorage(re).catch(() => {});
+        trackAgriWrite('agri_cold_storage', re.id, re.name || re.chamberCode, () =>
+          agricultureService.upsertColdStorage(re)
+        );
       },
     });
   };
@@ -2655,7 +2803,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setColdStorageChambers((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
-    void agricultureService.upsertColdStorage(scoped).catch(() => {});
+    trackAgriWrite('agri_cold_storage', scoped.id, scoped.name || scoped.chamberCode, () =>
+      agricultureService.upsertColdStorage(scoped)
+    );
 
     if (prevSnap) {
       registerUndoEntry({
@@ -2672,12 +2822,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setColdStorageChambers((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
-          void agricultureService.upsertColdStorage(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_cold_storage', prevCopy.id, prevCopy.name || prevCopy.chamberCode, () =>
+            agricultureService.upsertColdStorage(withBranch(prevCopy))
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setColdStorageChambers((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
-          void agricultureService.upsertColdStorage(nextCopy).catch(() => {});
+          trackAgriWrite('agri_cold_storage', nextCopy.id, nextCopy.name || nextCopy.chamberCode, () =>
+            agricultureService.upsertColdStorage(nextCopy)
+          );
         },
       });
     }
@@ -2687,7 +2841,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.coldStorageChambers.findIndex((c) => c.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.coldStorageChambers[idx]) : null;
     setColdStorageChambers((prev) => prev.filter((c) => c.id !== id));
-    void agricultureService.deleteColdStorage(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_cold_storage', id, existing?.name || existing?.chamberCode || id, () =>
+      agricultureService.deleteColdStorage(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -2703,14 +2859,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setColdStorageChambers, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_cold_storage', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertColdStorage(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_cold_storage', existing.id, existing.name || existing.chamberCode, () =>
+            syncCoordinator
+              .restoreRow('agri_cold_storage', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertColdStorage(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setColdStorageChambers((prev) => prev.filter((c) => c.id !== existing.id));
-          void agricultureService.deleteColdStorage(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_cold_storage', existing.id, existing.name || existing.chamberCode, () =>
+            agricultureService.deleteColdStorage(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2721,7 +2880,9 @@ export const useAgricultureData = () => {
     const scoped = withBranch(item);
     const snap = cloneSnapshot(scoped);
     setStockItems((prev) => [scoped, ...prev]);
-    void agricultureService.upsertStockItem(scoped).catch(() => {});
+    trackAgriWrite('agri_stock_items', scoped.id, scoped.name, () =>
+      agricultureService.upsertStockItem(scoped)
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -2736,15 +2897,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setStockItems((prev) => prev.filter((s) => s.id !== snap.id));
-        void agricultureService.deleteStockItem(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_stock_items', snap.id, snap.name, () =>
+          agricultureService.deleteStockItem(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setStockItems((prev) => (prev.some((s) => s.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_stock_items', re.id, currentStaffId)
-          .then(() => agricultureService.upsertStockItem(re))
-          .catch(() => {});
+        trackAgriWrite('agri_stock_items', re.id, re.name, () =>
+          syncCoordinator
+            .restoreRow('agri_stock_items', re.id, currentStaffId)
+            .then(() => agricultureService.upsertStockItem(re))
+        );
       },
     });
   };
@@ -2755,7 +2919,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setStockItems((prev) => prev.map((s) => (s.id === scoped.id ? scoped : s)));
-    void agricultureService.upsertStockItem(scoped).catch(() => {});
+    trackAgriWrite('agri_stock_items', scoped.id, scoped.name, () =>
+      agricultureService.upsertStockItem(scoped)
+    );
 
     if (prevSnap) {
       registerUndoEntry({
@@ -2772,12 +2938,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setStockItems((prev) => prev.map((s) => (s.id === prevCopy.id ? prevCopy : s)));
-          void agricultureService.upsertStockItem(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_stock_items', prevCopy.id, prevCopy.name, () =>
+            agricultureService.upsertStockItem(withBranch(prevCopy))
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setStockItems((prev) => prev.map((s) => (s.id === nextCopy.id ? nextCopy : s)));
-          void agricultureService.upsertStockItem(nextCopy).catch(() => {});
+          trackAgriWrite('agri_stock_items', nextCopy.id, nextCopy.name, () =>
+            agricultureService.upsertStockItem(nextCopy)
+          );
         },
       });
     }
@@ -2787,7 +2957,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.stockItems.findIndex((s) => s.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.stockItems[idx]) : null;
     setStockItems((prev) => prev.filter((s) => s.id !== id));
-    void agricultureService.deleteStockItem(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_stock_items', id, existing?.name || id, () =>
+      agricultureService.deleteStockItem(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -2803,14 +2975,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setStockItems, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_stock_items', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertStockItem(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_stock_items', existing.id, existing.name, () =>
+            syncCoordinator
+              .restoreRow('agri_stock_items', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertStockItem(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setStockItems((prev) => prev.filter((s) => s.id !== existing.id));
-          void agricultureService.deleteStockItem(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_stock_items', existing.id, existing.name, () =>
+            agricultureService.deleteStockItem(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -2883,12 +3058,17 @@ export const useAgricultureData = () => {
 
     if (updatedCycle) {
       setCropCycles((prev) => prev.map((c) => (c.id === updatedCycle.id ? updatedCycle : c)));
-      void agricultureService.upsertCropCycle(updatedCycle).catch(() => {});
+      trackAgriWrite('agri_crop_cycles', updatedCycle.id, updatedCycle.cropName, () =>
+        agricultureService.upsertCropCycle(updatedCycle)
+      );
     }
 
-    void agricultureService.upsertStockItem(updatedItem).catch(() => {});
-    void agricultureService.upsertStockMovement(movement).catch(() => {});
-    void agricultureService.consumeInputStockGuarded(params).catch(() => {});
+    trackAgriWrite('agri_stock_items', updatedItem.id, updatedItem.name, () =>
+      agricultureService.upsertStockItem(updatedItem)
+    );
+    trackAgriWrite('agri_stock_movements', movement.id, movement.itemName || movement.id, () =>
+      agricultureService.upsertStockMovement(movement).then(() => agricultureService.consumeInputStockGuarded(params))
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -2905,25 +3085,36 @@ export const useAgricultureData = () => {
         const origItem = cloneSnapshot(prevItemSnap);
         setStockItems((prev) => prev.map((s) => (s.id === origItem.id ? origItem : s)));
         setStockMovements((prev) => prev.filter((m) => m.id !== movement.id));
-        void agricultureService.upsertStockItem(origItem).catch(() => {});
-        void agricultureService.deleteStockMovement(movement.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_stock_items', origItem.id, origItem.name, () =>
+          agricultureService.upsertStockItem(origItem)
+        );
+        trackAgriWrite('agri_stock_movements', movement.id, movement.itemName || movement.id, () =>
+          agricultureService.deleteStockMovement(movement.id, currentStaffId)
+        );
         if (prevCycleSnap) {
           const origCyc = cloneSnapshot(prevCycleSnap);
           setCropCycles((prev) => prev.map((c) => (c.id === origCyc.id ? origCyc : c)));
-          void agricultureService.upsertCropCycle(origCyc).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', origCyc.id, origCyc.cropName, () =>
+            agricultureService.upsertCropCycle(origCyc)
+          );
         }
       },
       redo: () => {
         setStockItems((prev) => prev.map((s) => (s.id === updatedItem.id ? updatedItem : s)));
         setStockMovements((prev) => (prev.some((m) => m.id === movement.id) ? prev : [movement, ...prev]));
-        void agricultureService.upsertStockItem(updatedItem).catch(() => {});
-        void syncCoordinator
-          .restoreRow('agri_stock_movements', movement.id, currentStaffId)
-          .then(() => agricultureService.upsertStockMovement(movement))
-          .catch(() => {});
+        trackAgriWrite('agri_stock_items', updatedItem.id, updatedItem.name, () =>
+          agricultureService.upsertStockItem(updatedItem)
+        );
+        trackAgriWrite('agri_stock_movements', movement.id, movement.itemName || movement.id, () =>
+          syncCoordinator
+            .restoreRow('agri_stock_movements', movement.id, currentStaffId)
+            .then(() => agricultureService.upsertStockMovement(movement))
+        );
         if (updatedCycle) {
           setCropCycles((prev) => prev.map((c) => (c.id === updatedCycle.id ? updatedCycle : c)));
-          void agricultureService.upsertCropCycle(updatedCycle).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', updatedCycle.id, updatedCycle.cropName, () =>
+            agricultureService.upsertCropCycle(updatedCycle)
+          );
         }
       },
     });
@@ -2959,8 +3150,12 @@ export const useAgricultureData = () => {
     });
     setStockItems((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
     setStockMovements((prev) => [movement, ...prev]);
-    void agricultureService.upsertStockItem(updated).catch(() => {});
-    void agricultureService.upsertStockMovement(movement).catch(() => {});
+    trackAgriWrite('agri_stock_items', updated.id, updated.name, () =>
+      agricultureService.upsertStockItem(updated)
+    );
+    trackAgriWrite('agri_stock_movements', movement.id, movement.itemName || movement.id, () =>
+      agricultureService.upsertStockMovement(movement)
+    );
 
     if (totalCostDzd > 0) {
       const activeCurrency = (selectCurrentBusinessConfigFromState(getGlobalState())?.currency || 'DZD') as 'DZD';
@@ -3016,17 +3211,24 @@ export const useAgricultureData = () => {
         const origItem = cloneSnapshot(prevItemSnap);
         setStockItems((prev) => prev.map((s) => (s.id === origItem.id ? origItem : s)));
         setStockMovements((prev) => prev.filter((m) => m.id !== movement.id));
-        void agricultureService.upsertStockItem(origItem).catch(() => {});
-        void agricultureService.deleteStockMovement(movement.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_stock_items', origItem.id, origItem.name, () =>
+          agricultureService.upsertStockItem(origItem)
+        );
+        trackAgriWrite('agri_stock_movements', movement.id, movement.itemName || movement.id, () =>
+          agricultureService.deleteStockMovement(movement.id, currentStaffId)
+        );
       },
       redo: () => {
         setStockItems((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
         setStockMovements((prev) => (prev.some((m) => m.id === movement.id) ? prev : [movement, ...prev]));
-        void agricultureService.upsertStockItem(updated).catch(() => {});
-        void syncCoordinator
-          .restoreRow('agri_stock_movements', movement.id, currentStaffId)
-          .then(() => agricultureService.upsertStockMovement(movement))
-          .catch(() => {});
+        trackAgriWrite('agri_stock_items', updated.id, updated.name, () =>
+          agricultureService.upsertStockItem(updated)
+        );
+        trackAgriWrite('agri_stock_movements', movement.id, movement.itemName || movement.id, () =>
+          syncCoordinator
+            .restoreRow('agri_stock_movements', movement.id, currentStaffId)
+            .then(() => agricultureService.upsertStockMovement(movement))
+        );
       },
     });
     return { ok: true };
@@ -3037,7 +3239,9 @@ export const useAgricultureData = () => {
     const scoped = withBranch(ev);
     const snap = cloneSnapshot(scoped);
     setHerdHealthEvents((prev) => [scoped, ...prev]);
-    void agricultureService.upsertHerdHealthEvent(scoped).catch(() => {});
+    trackAgriWrite('agri_herd_health', scoped.id, scoped.title, () =>
+      agricultureService.upsertHerdHealthEvent(scoped)
+    );
 
     const whDays = scoped.withholdingDays ?? 0;
     const cow = whDays > 0 && scoped.animalId ? latestRef.current.dairyCows.find((c) => c.id === scoped.animalId) : undefined;
@@ -3054,7 +3258,9 @@ export const useAgricultureData = () => {
         healthStatus: 'InTreatment',
       };
       setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
-      void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+      trackAgriWrite('agri_livestock', updatedCow.id, updatedCow.earTagNumber, () =>
+        agricultureService.upsertLivestock(updatedCow!)
+      );
     }
 
     registerUndoEntry({
@@ -3070,23 +3276,30 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setHerdHealthEvents((prev) => prev.filter((e) => e.id !== snap.id));
-        void agricultureService.deleteHerdHealthEvent(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_herd_health', snap.id, snap.title, () =>
+          agricultureService.deleteHerdHealthEvent(snap.id, currentStaffId)
+        );
         if (prevCowSnap) {
           const origCow = cloneSnapshot(prevCowSnap);
           setDairyCows((prev) => prev.map((c) => (c.id === origCow.id ? origCow : c)));
-          void agricultureService.upsertLivestock(origCow).catch(() => {});
+          trackAgriWrite('agri_livestock', origCow.id, origCow.earTagNumber, () =>
+            agricultureService.upsertLivestock(origCow)
+          );
         }
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setHerdHealthEvents((prev) => (prev.some((e) => e.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_herd_health', re.id, currentStaffId)
-          .then(() => agricultureService.upsertHerdHealthEvent(re))
-          .catch(() => {});
+        trackAgriWrite('agri_herd_health', re.id, re.title, () =>
+          syncCoordinator
+            .restoreRow('agri_herd_health', re.id, currentStaffId)
+            .then(() => agricultureService.upsertHerdHealthEvent(re))
+        );
         if (updatedCow) {
           setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
-          void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+          trackAgriWrite('agri_livestock', updatedCow.id, updatedCow.earTagNumber, () =>
+            agricultureService.upsertLivestock(updatedCow!)
+          );
         }
       },
     });
@@ -3098,7 +3311,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setHerdHealthEvents((prev) => prev.map((x) => (x.id === scoped.id ? scoped : x)));
-    void agricultureService.upsertHerdHealthEvent(scoped).catch(() => {});
+    trackAgriWrite('agri_herd_health', scoped.id, scoped.title, () =>
+      agricultureService.upsertHerdHealthEvent(scoped)
+    );
     const whDays = scoped.withholdingDays ?? 0;
     const cow =
       scoped.status === 'completed' && whDays > 0 && scoped.animalId
@@ -3117,7 +3332,9 @@ export const useAgricultureData = () => {
         healthStatus: 'InTreatment',
       };
       setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
-      void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+      trackAgriWrite('agri_livestock', updatedCow.id, updatedCow.earTagNumber, () =>
+        agricultureService.upsertLivestock(updatedCow!)
+      );
     }
 
     if (prevSnap) {
@@ -3135,20 +3352,28 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setHerdHealthEvents((prev) => prev.map((x) => (x.id === prevCopy.id ? prevCopy : x)));
-          void agricultureService.upsertHerdHealthEvent(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_herd_health', prevCopy.id, prevCopy.title, () =>
+            agricultureService.upsertHerdHealthEvent(withBranch(prevCopy))
+          );
           if (prevCowSnap) {
             const origCow = cloneSnapshot(prevCowSnap);
             setDairyCows((prev) => prev.map((c) => (c.id === origCow.id ? origCow : c)));
-            void agricultureService.upsertLivestock(origCow).catch(() => {});
+            trackAgriWrite('agri_livestock', origCow.id, origCow.earTagNumber, () =>
+              agricultureService.upsertLivestock(origCow)
+            );
           }
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setHerdHealthEvents((prev) => prev.map((x) => (x.id === nextCopy.id ? nextCopy : x)));
-          void agricultureService.upsertHerdHealthEvent(nextCopy).catch(() => {});
+          trackAgriWrite('agri_herd_health', nextCopy.id, nextCopy.title, () =>
+            agricultureService.upsertHerdHealthEvent(nextCopy)
+          );
           if (updatedCow) {
             setDairyCows((prev) => prev.map((c) => (c.id === updatedCow!.id ? updatedCow! : c)));
-            void agricultureService.upsertLivestock(updatedCow).catch(() => {});
+            trackAgriWrite('agri_livestock', updatedCow.id, updatedCow.earTagNumber, () =>
+              agricultureService.upsertLivestock(updatedCow!)
+            );
           }
         },
       });
@@ -3159,7 +3384,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.herdHealthEvents.findIndex((e) => e.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.herdHealthEvents[idx]) : null;
     setHerdHealthEvents((prev) => prev.filter((e) => e.id !== id));
-    void agricultureService.deleteHerdHealthEvent(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_herd_health', id, existing?.title || id, () =>
+      agricultureService.deleteHerdHealthEvent(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -3175,14 +3402,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setHerdHealthEvents, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_herd_health', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertHerdHealthEvent(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_herd_health', existing.id, existing.title, () =>
+            syncCoordinator
+              .restoreRow('agri_herd_health', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertHerdHealthEvent(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setHerdHealthEvents((prev) => prev.filter((e) => e.id !== existing.id));
-          void agricultureService.deleteHerdHealthEvent(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_herd_health', existing.id, existing.title, () =>
+            agricultureService.deleteHerdHealthEvent(existing.id, currentStaffId)
+          );
         },
       });
     }
@@ -3271,23 +3501,28 @@ export const useAgricultureData = () => {
 
     if (nextCyc) {
       setCropCycles((prev) => prev.map((c) => (c.id === nextCyc.id ? nextCyc : c)));
-      void agricultureService.upsertCropCycle(nextCyc, parcel.name).catch(() => {});
+      trackAgriWrite('agri_crop_cycles', nextCyc.id, nextCyc.cropName, () =>
+        agricultureService.upsertCropCycle(nextCyc, parcel.name)
+      );
     }
 
-    void agricultureService.upsertIrrigationSchedule(schedule).catch(() => {});
-    void agricultureService.upsertParcel(updatedParcel).catch(() => {});
-    void agricultureService
-      .logIrrigationGuarded({
-        parcelId: parcel.id,
-        volumeM3: check.requestedVolumeM3,
-        pumpFlowM3h: params.pumpFlowM3h,
-        durationHours: params.durationHours,
-        scheduledDate,
-        cropCycleId: params.cropCycleId,
-        energyCostDzd: params.energyCostDzd,
-        notes: params.notes,
-      })
-      .catch(() => {});
+    trackAgriWrite('agri_irrigation_schedules', schedule.id, schedule.scheduleCode || parcel.name, () =>
+      agricultureService.upsertIrrigationSchedule(schedule).then(() =>
+        agricultureService.logIrrigationGuarded({
+          parcelId: parcel.id,
+          volumeM3: check.requestedVolumeM3,
+          pumpFlowM3h: params.pumpFlowM3h,
+          durationHours: params.durationHours,
+          scheduledDate,
+          cropCycleId: params.cropCycleId,
+          energyCostDzd: params.energyCostDzd,
+          notes: params.notes,
+        })
+      )
+    );
+    trackAgriWrite('agri_parcels', updatedParcel.id, updatedParcel.name, () =>
+      agricultureService.upsertParcel(updatedParcel)
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -3304,25 +3539,36 @@ export const useAgricultureData = () => {
         const origParcel = cloneSnapshot(prevParcelSnap);
         setIrrigationSchedules((prev) => prev.filter((s) => s.id !== schedule.id));
         setParcels((prev) => prev.map((p) => (p.id === origParcel.id ? origParcel : p)));
-        void agricultureService.upsertParcel(origParcel).catch(() => {});
-        void agricultureService.deleteIrrigationSchedule(schedule.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_parcels', origParcel.id, origParcel.name, () =>
+          agricultureService.upsertParcel(origParcel)
+        );
+        trackAgriWrite('agri_irrigation_schedules', schedule.id, schedule.scheduleCode || parcel.name, () =>
+          agricultureService.deleteIrrigationSchedule(schedule.id, currentStaffId)
+        );
         if (prevCycleSnap) {
           const origCyc = cloneSnapshot(prevCycleSnap);
           setCropCycles((prev) => prev.map((c) => (c.id === origCyc.id ? origCyc : c)));
-          void agricultureService.upsertCropCycle(origCyc, origParcel.name).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', origCyc.id, origCyc.cropName, () =>
+            agricultureService.upsertCropCycle(origCyc, origParcel.name)
+          );
         }
       },
       redo: () => {
         setIrrigationSchedules((prev) => (prev.some((s) => s.id === schedule.id) ? prev : [schedule, ...prev]));
         setParcels((prev) => prev.map((p) => (p.id === updatedParcel.id ? updatedParcel : p)));
-        void agricultureService.upsertParcel(updatedParcel).catch(() => {});
-        void syncCoordinator
-          .restoreRow('agri_irrigation_schedules', schedule.id, currentStaffId)
-          .then(() => agricultureService.upsertIrrigationSchedule(schedule))
-          .catch(() => {});
+        trackAgriWrite('agri_parcels', updatedParcel.id, updatedParcel.name, () =>
+          agricultureService.upsertParcel(updatedParcel)
+        );
+        trackAgriWrite('agri_irrigation_schedules', schedule.id, schedule.scheduleCode || parcel.name, () =>
+          syncCoordinator
+            .restoreRow('agri_irrigation_schedules', schedule.id, currentStaffId)
+            .then(() => agricultureService.upsertIrrigationSchedule(schedule))
+        );
         if (nextCyc) {
           setCropCycles((prev) => prev.map((c) => (c.id === nextCyc.id ? nextCyc : c)));
-          void agricultureService.upsertCropCycle(nextCyc, parcel.name).catch(() => {});
+          trackAgriWrite('agri_crop_cycles', nextCyc.id, nextCyc.cropName, () =>
+            agricultureService.upsertCropCycle(nextCyc, parcel.name)
+          );
         }
       },
     });
@@ -3334,7 +3580,9 @@ export const useAgricultureData = () => {
     const scoped = withBranch(batch);
     const snap = cloneSnapshot(scoped);
     setTradeBatches((prev) => [scoped, ...prev]);
-    void agricultureService.upsertTradeBatch(scoped).catch(() => {});
+    trackAgriWrite('agri_trade_batches', scoped.id, scoped.title || scoped.batchCode, () =>
+      agricultureService.upsertTradeBatch(scoped)
+    );
 
     registerUndoEntry({
       vertical: 'agriculture_farming',
@@ -3349,15 +3597,18 @@ export const useAgricultureData = () => {
       }),
       undo: () => {
         setTradeBatches((prev) => prev.filter((b) => b.id !== snap.id));
-        void agricultureService.deleteTradeBatch(snap.id, currentStaffId).catch(() => {});
+        trackAgriWrite('agri_trade_batches', snap.id, snap.title || snap.batchCode, () =>
+          agricultureService.deleteTradeBatch(snap.id, currentStaffId)
+        );
       },
       redo: () => {
         const re = cloneSnapshot(snap);
         setTradeBatches((prev) => (prev.some((b) => b.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_trade_batches', re.id, currentStaffId)
-          .then(() => agricultureService.upsertTradeBatch(re))
-          .catch(() => {});
+        trackAgriWrite('agri_trade_batches', re.id, re.title || re.batchCode, () =>
+          syncCoordinator
+            .restoreRow('agri_trade_batches', re.id, currentStaffId)
+            .then(() => agricultureService.upsertTradeBatch(re))
+        );
       },
     });
   };
@@ -3368,7 +3619,9 @@ export const useAgricultureData = () => {
     const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextSnap = cloneSnapshot(scoped);
     setTradeBatches((prev) => prev.map((b) => (b.id === scoped.id ? scoped : b)));
-    void agricultureService.upsertTradeBatch(scoped).catch(() => {});
+    trackAgriWrite('agri_trade_batches', scoped.id, scoped.title || scoped.batchCode, () =>
+      agricultureService.upsertTradeBatch(scoped)
+    );
 
     if (prevSnap) {
       registerUndoEntry({
@@ -3385,12 +3638,16 @@ export const useAgricultureData = () => {
         undo: () => {
           const prevCopy = cloneSnapshot(prevSnap);
           setTradeBatches((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
-          void agricultureService.upsertTradeBatch(withBranch(prevCopy)).catch(() => {});
+          trackAgriWrite('agri_trade_batches', prevCopy.id, prevCopy.title || prevCopy.batchCode, () =>
+            agricultureService.upsertTradeBatch(withBranch(prevCopy))
+          );
         },
         redo: () => {
           const nextCopy = cloneSnapshot(nextSnap);
           setTradeBatches((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
-          void agricultureService.upsertTradeBatch(nextCopy).catch(() => {});
+          trackAgriWrite('agri_trade_batches', nextCopy.id, nextCopy.title || nextCopy.batchCode, () =>
+            agricultureService.upsertTradeBatch(nextCopy)
+          );
         },
       });
     }
@@ -3400,7 +3657,9 @@ export const useAgricultureData = () => {
     const idx = latestRef.current.tradeBatches.findIndex((b) => b.id === id);
     const existing = idx >= 0 ? cloneSnapshot(latestRef.current.tradeBatches[idx]) : null;
     setTradeBatches((prev) => prev.filter((b) => b.id !== id));
-    void agricultureService.deleteTradeBatch(id, currentStaffId).catch(() => {});
+    trackAgriWrite('agri_trade_batches', id, existing?.title || existing?.batchCode || id, () =>
+      agricultureService.deleteTradeBatch(id, currentStaffId)
+    );
 
     if (existing) {
       registerUndoEntry({
@@ -3416,14 +3675,17 @@ export const useAgricultureData = () => {
         }),
         undo: () => {
           restoreAt(setTradeBatches, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_trade_batches', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertTradeBatch(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
+          trackAgriWrite('agri_trade_batches', existing.id, existing.title || existing.batchCode, () =>
+            syncCoordinator
+              .restoreRow('agri_trade_batches', existing.id, currentStaffId)
+              .then(() => agricultureService.upsertTradeBatch(withBranch(cloneSnapshot(existing))))
+          );
         },
         redo: () => {
           setTradeBatches((prev) => prev.filter((b) => b.id !== existing.id));
-          void agricultureService.deleteTradeBatch(existing.id, currentStaffId).catch(() => {});
+          trackAgriWrite('agri_trade_batches', existing.id, existing.title || existing.batchCode, () =>
+            agricultureService.deleteTradeBatch(existing.id, currentStaffId)
+          );
         },
       });
     }

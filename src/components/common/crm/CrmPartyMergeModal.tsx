@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { GitMerge, AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { LabelInput } from '../../ui/LabelInput';
@@ -43,6 +43,14 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
   const { mergeCrmParties } = useAtriumActions();
   const [reason, setReason] = useState('Duplicate contact merged');
   const [swapped, setSwapped] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setReason('Duplicate contact merged');
+    setSwapped(false);
+    setIsSubmitting(false);
+  }, [isOpen]);
 
   const effectiveSource = swapped ? targetParty : sourceParty;
   const effectiveTarget = swapped ? sourceParty : targetParty;
@@ -62,11 +70,16 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
   }, [effectiveSource, effectiveTarget, links, notes, tasks, comms]);
 
   const handleConfirm = () => {
-    if (!effectiveSource || !effectiveTarget) return;
-    const res = mergeCrmParties(effectiveSource.id, effectiveTarget.id, reason);
-    if (res.ok) {
-      onMerged?.(effectiveTarget.id);
-      onClose();
+    if (isSubmitting || !effectiveSource || !effectiveTarget) return;
+    setIsSubmitting(true);
+    try {
+      const res = mergeCrmParties(effectiveSource.id, effectiveTarget.id, reason);
+      if (res.ok) {
+        onMerged?.(effectiveTarget.id);
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -213,6 +226,7 @@ export const CrmPartyMergeModal: React.FC<CrmPartyMergeModalProps> = ({
               tone="accent"
               size={40}
               data-testid="crm-confirm-merge-btn"
+              disabled={isSubmitting}
               onClick={handleConfirm}
             >
               {L('Confirm Merge', 'Confirmer la fusion', 'تأكيد الدمج')}

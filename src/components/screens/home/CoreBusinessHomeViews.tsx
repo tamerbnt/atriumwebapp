@@ -2012,6 +2012,13 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget={canAccessDashboard ? 'trading_dashboard' : tradingPriorityTarget}
+      onSetupStepAction={(stepId) => {
+        if (stepId === 'trd_depots' && canAccessInventory) {
+          setScreenAction('trading_inventory');
+          return true;
+        }
+        return false;
+      }}
       testId="home-trading"
     >
       <HomeHeroRow

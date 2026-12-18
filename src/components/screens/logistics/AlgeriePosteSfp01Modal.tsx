@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Copy, Download, Check, X, Building2, AlertTriangle } from 'lucide-react';
 import { showToast, useAtriumSelector } from '../../../services/store';
 import { MerchantRemittanceBatch } from '../../../types';
@@ -24,6 +24,10 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) setCopied(false);
+  }, [isOpen]);
 
   const validation = useMemo(() => validateRemittanceCcpBatch(batches), [batches]);
 

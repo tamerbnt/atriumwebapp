@@ -379,7 +379,8 @@ export const crmService = {
         .select('*')
         .eq('business_id', toValidUuid(businessId))
         .is('deleted_at', null)
-        .order('code', { ascending: true });
+        .order('code', { ascending: true })
+        .limit(500);
       if (error) throw error;
       if (!Array.isArray(data)) return [];
       return data.map(mapCrmMessageTemplateFromDb);

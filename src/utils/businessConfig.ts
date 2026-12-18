@@ -1573,7 +1573,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           description: L('Active stock locations', 'Au moins 1 dépôt de stockage actif', 'مستودع نشط واحد على الأقل'),
           completed: ctx.warehouses.length >= 1,
           targetTab: 'branches_devices',
-          actionLabel: L('Branches', 'Sites', 'الفروع'),
+          actionLabel: L('Depots', 'Dépôts', 'المستودعات'),
         },
         {
           id: 'trd_credit',
@@ -1968,7 +1968,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           description: L('Mapped farm parcels & cold storage', 'Parcelles enregistrées & chambres froides', 'الأراضي الزراعية وغرف التبريد'),
           completed: ctx.agriParcels.length >= 1,
           targetTab: 'branches_devices',
-          actionLabel: L('Review', 'Voir', 'عرض'),
+          actionLabel: L('Parcels', 'Parcelles', 'القطع'),
         },
         {
           id: 'agr_workers',

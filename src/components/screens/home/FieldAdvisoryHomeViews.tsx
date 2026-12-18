@@ -1550,6 +1550,13 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           : undefined
       }
       setupOverrides={{ agriParcels: parcels }}
+      onSetupStepAction={(stepId) => {
+        if (stepId === 'agr_parcels' && canAccessMembers) {
+          setScreenAction('members');
+          return true;
+        }
+        return false;
+      }}
       testId={`home-agriculture-${role}`}
     >
       {/* Standardized 42/58 Hero Left / Priority Right */}

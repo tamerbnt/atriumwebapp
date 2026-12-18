@@ -112,6 +112,7 @@ import {
   TopBarSearchDropdown,
   type TopBarSearchDropdownHandle,
 } from './TopBarSearchDropdown';
+import { installLiquid } from '../../atrium/motion/liquid';
 
 const NON_ORANGE_AVATAR_COLORS = [
   'bg-indigo-600',
@@ -363,6 +364,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const showDevRoleSwitcher = Boolean(import.meta.env.DEV);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => installLiquid(), []);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -1024,13 +1027,15 @@ const TopBarInner: React.FC<TopBarProps> = ({
           <div
             data-sq="bar-ctl"
             data-sq-border="solid"
+            data-atr-liquid=""
             onClick={() => topBarSearchInputRef.current?.focus()}
-            className={`relative w-full h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 ${
+            className={`group relative w-full h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] ${
               searchOpen
                 ? 'bg-[var(--panel)] [--sq-stroke:var(--focus-ring,var(--pri))]'
-                : 'bg-[var(--chip)] hover:bg-[var(--hover)] [--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))]'
+                : 'bg-[var(--chip)] [--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
             }`}
           >
+            <span className="t" data-atr-lq="" aria-hidden="true" />
             <Search
               size={16}
               strokeWidth={2}
@@ -1038,7 +1043,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
               className={`shrink-0 transition-colors ${
                 searchOpen
                   ? 'text-[var(--brand-text)]'
-                  : 'text-[var(--text-3)] dark:text-[var(--text-dark-2)]'
+                  : 'text-[var(--text-3)] dark:text-[var(--text-dark-2)] group-hover:text-[var(--ink)]'
               }`}
             />
             <input

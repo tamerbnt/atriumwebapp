@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { X, Calculator, Printer, Landmark, Building, FileCheck } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -24,6 +24,12 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 	const [priceDzd, setPriceDzd] = React.useState(defaultPriceDzd);
 	const [propertyType, setPropertyType] = React.useState("Residential");
 	const [deboursDzd, setDeboursDzd] = React.useState(25e3);
+	useEffect(() => {
+		if (!isOpen) return;
+		setPriceDzd(defaultPriceDzd);
+		setPropertyType("Residential");
+		setDeboursDzd(25e3);
+	}, [isOpen, defaultPriceDzd]);
 	const sim = calculateNotaryClosingCosts(priceDzd, propertyType as any, deboursDzd);
 	return (
 		<KineticModalShell

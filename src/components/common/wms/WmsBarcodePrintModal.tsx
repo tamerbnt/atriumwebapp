@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Barcode, ChevronDown, Download, FileCode2, Printer, QrCode, Share2, X } from 'lucide-react';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatCentimesDzd } from '../../../utils/wmsEngine';
@@ -81,6 +81,23 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
   );
   const [shareOpen, setShareOpen] = useState(false);
   const [showLabelOptions, setShowLabelOptions] = useState(false);
+  const defaultFormatRef = useRef(defaultFormat);
+  defaultFormatRef.current = defaultFormat;
+  const targetsLengthRef = useRef(targets?.length || 0);
+  targetsLengthRef.current = targets?.length || 0;
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShareOpen(false);
+      return;
+    }
+    setFormatMode(resolveDefaultLabelFormat(defaultFormatRef.current));
+    setSymbology('auto');
+    setIncludeQr(true);
+    setCopies(targetsLengthRef.current > 1 ? 1 : 6);
+    setShareOpen(false);
+    setShowLabelOptions(false);
+  }, [isOpen]);
 
   const labelItems = useMemo(() => {
     const n = Math.min(24, Math.max(1, Number.isFinite(copies) ? Math.round(copies) : 1));

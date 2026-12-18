@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, ArrowRight } from 'lucide-react';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
@@ -27,6 +27,13 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
   const [inputCode, setInputCode] = useState('');
   const [punchType, setPunchType] = useState<'in' | 'out'>('in');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setInputCode('');
+    setPunchType('in');
+    setSuccessMessage(null);
+  }, [isOpen]);
 
   const handleSimulateScan = (token: string) => {
     const member = staffList.find(

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Scale, Trash2, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type {
   ScfAccount,
@@ -63,6 +63,23 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
     { key: 'l2', accountCode: '706000', partyName: '', debitStr: '', creditStr: '' },
   ]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setJournalCode(defaultJournalCode);
+    setEntryDate(new Date().toISOString().slice(0, 10));
+    setPieceRef('');
+    setLibelle('');
+    setCurrency('DZD');
+    setFxRateStr('1');
+    setLines([
+      { key: 'l1', accountCode: '411000', partyName: '', debitStr: '', creditStr: '' },
+      { key: 'l2', accountCode: '706000', partyName: '', debitStr: '', creditStr: '' },
+    ]);
+    setSubmitError(null);
+    setIsSubmitting(false);
+  }, [isOpen, defaultJournalCode]);
 
   const accountOptions = useMemo(
     () =>
@@ -126,6 +143,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setSubmitError(null);
     if (!libelle.trim()) {
       setSubmitError(
@@ -140,31 +158,36 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
       return;
     }
 
-    const res = postManualJournalEntry({
-      journalCode,
-      entryDate,
-      pieceRef: pieceRef.trim() || `MAN-${entryDate}`,
-      libelle: libelle.trim(),
-      currency,
-      fxRate,
-      lines: draftLines,
-      sourceVertical,
-    });
+    setIsSubmitting(true);
+    try {
+      const res = postManualJournalEntry({
+        journalCode,
+        entryDate,
+        pieceRef: pieceRef.trim() || `MAN-${entryDate}`,
+        libelle: libelle.trim(),
+        currency,
+        fxRate,
+        lines: draftLines,
+        sourceVertical,
+      });
 
-    if (res.ok || res.errorCode === 'SCF_PERIOD_CLOSED') {
-      // If queued due to closed period, warning toast + Unposted Queue makes it visible
-      setPieceRef('');
-      setLibelle('');
-      setLines([
-        { key: 'l1', accountCode: '411000', partyName: '', debitStr: '', creditStr: '' },
-        { key: 'l2', accountCode: '706000', partyName: '', debitStr: '', creditStr: '' },
-      ]);
-      onClose();
-      return;
+      if (res.ok || res.errorCode === 'SCF_PERIOD_CLOSED') {
+        // If queued due to closed period, warning toast + Unposted Queue makes it visible
+        setPieceRef('');
+        setLibelle('');
+        setLines([
+          { key: 'l1', accountCode: '411000', partyName: '', debitStr: '', creditStr: '' },
+          { key: 'l2', accountCode: '706000', partyName: '', debitStr: '', creditStr: '' },
+        ]);
+        onClose();
+        return;
+      }
+
+      setSubmitError(res.errorMessage || 'Erreur de comptabilisation SCF.');
+      notifyModalValidationError();
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setSubmitError(res.errorMessage || 'Erreur de comptabilisation SCF.');
-    notifyModalValidationError();
   };
 
   return (
@@ -400,7 +423,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
                 type="submit"
                 variant="primary"
                 size="sm"
-                disabled={!validation.isValid}
+                disabled={!validation.isValid || isSubmitting}
                 data-testid="scf-submit-entry-btn"
               >
                 {isAr ? 'ترحيل القيد' : isEn ? 'Validate & Post' : 'Valider & Comptabiliser'}

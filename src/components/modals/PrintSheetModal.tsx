@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Printer, X, Copy, Check, AlertTriangle, Download, FileCode2, Share2 } from 'lucide-react';
 import { AtriumButton } from '../ui/AtriumButton';
 import { IsoQrSvg, StandardBarcodeSvg } from '../common/autoid/AutoIdSvg';
@@ -72,6 +72,16 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
   const [printFallbackHint, setPrintFallbackHint] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShareOpen(false);
+      return;
+    }
+    setPrintFallbackHint(false);
+    setCopiedAll(false);
+    setShareOpen(false);
+  }, [isOpen]);
   const { currentBusiness, currentBusinessConfig } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),

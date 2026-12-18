@@ -263,6 +263,7 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
       { data: versionRows },
       { data: bizRows },
       { data: subRows },
+      { data: voucherRows },
     ] = await Promise.all([
       admin.from('site_settings').select('*').is('deleted_at', null),
       admin.from('site_catalog_items').select('*').is('deleted_at', null).order('sort_order', { ascending: true }),
@@ -270,6 +271,14 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
       admin.from('site_versions').select('*').order('version_number', { ascending: false }).limit(2000),
       admin.from('businesses').select('id, name, display_name').limit(1000),
       admin.from('site_submissions').select('*').is('deleted_at', null).order('created_at', { ascending: false }).limit(2000),
+      admin
+        .from('reward_vouchers')
+        .select(
+          'id, account_id, business_id, branch_id, party_id, program_id, rule_id, code_display, code_hash, reward_kind, reward_value, target_item_id, max_uses, used_count, status, issued_at, expires_at, redeemed_at, redeemed_branch_id, version, created_at, updated_at, deleted_at'
+        )
+        .eq('status', 'active')
+        .is('deleted_at', null)
+        .limit(5000),
     ]);
 
     const settingsBySite = new Map<string, Record<string, unknown>>();
@@ -475,6 +484,43 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
       const arr = submissionStore.get(sid) || [];
       arr.push(rec);
       submissionStore.set(sid, arr);
+    }
+
+    const vouchersByBiz = new Map<string, RewardVoucher[]>();
+    for (const vr of voucherRows || []) {
+      const bizId = String(vr.business_id || '');
+      if (!bizId) continue;
+      const mapped: RewardVoucher = {
+        id: String(vr.id),
+        accountId: String(vr.account_id),
+        businessId: bizId,
+        branchId: vr.branch_id ? String(vr.branch_id) : undefined,
+        partyId: vr.party_id ? String(vr.party_id) : undefined,
+        programId: vr.program_id ? String(vr.program_id) : undefined,
+        ruleId: vr.rule_id ? String(vr.rule_id) : undefined,
+        codeDisplay: String(vr.code_display || ''),
+        codeHash: String(vr.code_hash || ''),
+        rewardKind: String(vr.reward_kind || 'discount_fixed_centimes') as RewardVoucher['rewardKind'],
+        rewardValue: Number(vr.reward_value ?? 0),
+        targetItemId: vr.target_item_id ? String(vr.target_item_id) : undefined,
+        maxUses: Number(vr.max_uses ?? 1),
+        usedCount: Number(vr.used_count ?? 0),
+        status: String(vr.status || 'active') as RewardVoucher['status'],
+        issuedAt: String(vr.issued_at || vr.created_at || new Date().toISOString()),
+        expiresAt: vr.expires_at ? String(vr.expires_at) : undefined,
+        redeemedAt: vr.redeemed_at ? String(vr.redeemed_at) : undefined,
+        redeemedBranchId: vr.redeemed_branch_id ? String(vr.redeemed_branch_id) : undefined,
+        version: vr.version != null ? Number(vr.version) : undefined,
+        createdAt: String(vr.created_at || new Date().toISOString()),
+        updatedAt: String(vr.updated_at || new Date().toISOString()),
+        deletedAt: vr.deleted_at ? String(vr.deleted_at) : undefined,
+      };
+      const arr = vouchersByBiz.get(bizId) || [];
+      arr.push(mapped);
+      vouchersByBiz.set(bizId, arr);
+    }
+    for (const [bizId, vouchers] of vouchersByBiz.entries()) {
+      syncPublicVouchersForBusiness(bizId, vouchers);
     }
 
     return siteRows.length;
@@ -1097,5 +1143,6 @@ export function resetPublicSiteStoreForTests(): void {
   submissionStore.clear();
   submissionIdempotency.clear();
   parcelLookupStore.clear();
+  publicVoucherStore.clear();
   rateBuckets.clear();
 }

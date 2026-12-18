@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AtriumLaunchLoader } from '../../components/auth/AtriumLaunchLoader';
 import { PowerOnboardingScreen } from '../../components/auth/PowerOnboardingScreen';
+import { LoginScreen } from '../../components/auth/LoginScreen';
+import { clearVolatileCachePreservingQueue } from '../../components/common/ErrorBoundary';
 import {
   ALL_16_ONBOARDING_CATEGORIES,
   scoreOnboardingVerticalRecommendation,
@@ -203,5 +205,33 @@ describe('Onboarding Upgrades: 16-Vertical Inference, Step 8 Gate, Step 10 Parit
     const loadedPack = await loadCategoryGuidePack('medical_clinic');
     expect(loadedPack.category).toBe('medical_clinic');
     expect(getCachedCategoryGuidePack('medical_clinic')).toBe(loadedPack);
+  });
+
+  it('unifies LoginScreen and returning_play onboarding with split showcase imagery, Play button entry, and active cache reset', () => {
+    const loginHtml = renderToStaticMarkup(<LoginScreen onStartOnboarding={() => {}} />);
+    expect(loginHtml).toContain('chaos_archives.webp');
+    expect(loginHtml).toContain('Sign In to Atrium');
+    expect(loginHtml).toContain('Forgot password?');
+
+    const returningPlayHtml = renderToStaticMarkup(
+      <PowerOnboardingScreen
+        authLandingMode="returning_play"
+        onComplete={() => {}}
+        onSkipToDashboard={() => {}}
+      />
+    );
+    expect(returningPlayHtml).toContain('chaos_archives.webp');
+    expect(returningPlayHtml).toContain('onb-returning-play-enter');
+    expect(returningPlayHtml).not.toContain('id="onb-step-0-continue"');
+
+    const removedKeys: string[] = [];
+    clearVolatileCachePreservingQueue({
+      removeItem: (key: string) => {
+        removedKeys.push(key);
+      },
+    });
+    expect(removedKeys).toContain('atrium_erp_desktop_v2');
+    expect(removedKeys).not.toContain('atrium_offline_mutation_queue_v1');
+    expect(removedKeys).not.toContain('atrium_offline_quarantine_v1');
   });
 });

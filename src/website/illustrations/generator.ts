@@ -196,15 +196,17 @@ export function generateCardMotifSvg(
  */
 export function sanitizeSvgMarkup(rawSvg: string): { ok: true; svg: string } | { ok: false; error: string } {
   const trimmed = String(rawSvg || '').trim();
-  if (!trimmed.startsWith('<svg') || !trimmed.includes('</svg>')) {
+  if (!/^<svg\b/i.test(trimmed) || !/<\/svg>/i.test(trimmed)) {
     return { ok: false, error: 'Invalid SVG root element.' };
   }
   if (utf8ByteLength(trimmed) > MAX_SVG_BYTES) {
     return { ok: false, error: 'SVG exceeds 25 KB size limit.' };
   }
-  const forbidden =
-    /<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:|data:text\/html|<iframe\b|<object\b|<embed\b/i;
-  if (forbidden.test(trimmed)) {
+  const normalizedUriScan = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  const forbiddenMarkup =
+    /<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|<meta\b|<base\b|<!(?:ENTITY|DOCTYPE)\b|(?:[\s/"'>])on[a-z]+\s*=|<(?:animate|set|animateTransform|animateMotion)\b[^>]*\battributeName\s*=\s*['"]?\s*(?:href|xlink:href|on[a-z]+)/i;
+  const forbiddenUri = /(?:javascript|vbscript):|data:(?:text\/html|image\/svg\+xml|application\/)/i;
+  if (forbiddenMarkup.test(trimmed) || forbiddenUri.test(normalizedUriScan)) {
     return { ok: false, error: 'SVG contains disallowed script or event attributes.' };
   }
   return { ok: true, svg: trimmed };

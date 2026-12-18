@@ -50,6 +50,9 @@ import {
   ChevronDown,
   Minus,
   Layers,
+  Play,
+  LogOut,
+  Plus,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -228,6 +231,8 @@ interface PowerOnboardingScreenProps {
   onComplete: () => void;
   onSkipToDashboard: () => void;
   onSwitchAccount?: () => void;
+  onSwitchToLogin?: () => void;
+  authLandingMode?: 'onboarding' | 'returning_play';
   onRequestDashboardTransition?: (
     commitEnterDashboard: () => void,
     hint?: DashboardTransitionHint
@@ -289,19 +294,36 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   onComplete,
   onSkipToDashboard,
   onSwitchAccount,
+  onSwitchToLogin,
+  authLandingMode = 'onboarding',
   onRequestDashboardTransition,
 }) => {
   const { completeOnboarding, logout } = useAtriumActions();
-  const { language, isAuthenticated, currentUser, currentBusinessCategory, currentActiveScreen } = useAtriumSelector(
-    (s) => ({
-      language: s.language,
-      isAuthenticated: s.isAuthenticated,
-      currentUser: s.currentUser,
-      currentBusinessCategory: selectCurrentBusinessFromState(s)?.category || 'membership_session',
-      currentActiveScreen: s.activeScreen || 'home',
-    }),
+  const {
+    language,
+    isAuthenticated,
+    currentUser,
+    currentBusinessName,
+    currentBusinessCategory,
+    currentBranchName,
+    currentActiveScreen,
+  } = useAtriumSelector(
+    (s) => {
+      const biz = selectCurrentBusinessFromState(s);
+      const br = (s.branches || []).find((b) => b.id === s.currentBranchId);
+      return {
+        language: s.language,
+        isAuthenticated: s.isAuthenticated,
+        currentUser: s.currentUser,
+        currentBusinessName: biz?.displayName || biz?.name || 'Atrium Workspace',
+        currentBusinessCategory: biz?.category || 'membership_session',
+        currentBranchName: br?.name || '',
+        currentActiveScreen: s.activeScreen || 'home',
+      };
+    },
     shallowEqualObjects
   );
+  const [forceCreateWorkspace, setForceCreateWorkspace] = useState(false);
 
 
   const handleReplayIntro = () => {
@@ -500,8 +522,28 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       document.documentElement.getAttribute('data-atr-motion') === 'off');
 
   const isAuthStage = currentStep === 0;
+  const isReturningPlayStage =
+    isAuthStage && authLandingMode === 'returning_play' && isAuthenticated && !forceCreateWorkspace;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
+
+  const handleEnterWorkspaceDirectly = () => {
+    if (isLaunchingToDashboard || isCurtainLockedRef.current) return;
+    const enterAction = () => {
+      if (onSkipToDashboard) onSkipToDashboard();
+      else onComplete();
+    };
+    if (onRequestDashboardTransition) {
+      setIsLaunchingToDashboard(true);
+      void preloadDashboardDestination(currentActiveScreen, currentBusinessCategory);
+      onRequestDashboardTransition(enterAction, {
+        targetScreen: currentActiveScreen,
+        targetCategory: currentBusinessCategory,
+      });
+    } else {
+      enterAction();
+    }
+  };
 
   const initialDefaults = useMemo(() => getOnboardingInitialDefaults(), []);
 
@@ -1391,8 +1433,23 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     return (
       <div
         style={{ '--cascade-idx': 9, '--cascade-step': '46ms' } as React.CSSProperties}
-        className="onb-cascade-item mt-[clamp(10px,1.5dvh,16px)] pt-[clamp(10px,1.3dvh,14px)] border-t border-white/[0.08] flex items-center justify-end gap-[var(--s3,12px)] shrink-0 w-full"
+        className="onb-cascade-item mt-[clamp(10px,1.5dvh,16px)] pt-[clamp(10px,1.3dvh,14px)] border-t border-white/[0.08] flex items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full"
       >
+        {onSwitchToLogin ? (
+          <button
+            type="button"
+            onClick={onSwitchToLogin}
+            className="t-small font-medium text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer text-start"
+          >
+            {isAr
+              ? 'لديك حساب بالفعل؟ تسجيل الدخول'
+              : isFr
+              ? 'Déjà un compte ? Se connecter'
+              : 'Already have an account? Sign in'}
+          </button>
+        ) : (
+          <span />
+        )}
         <LiquidButton
           key="onb-continue-btn-step0"
           kind="continue"
@@ -1809,7 +1866,161 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               {/* Proportional Blank Center Spacer */}
               <div className="hidden lg:block pointer-events-none" aria-hidden="true" />
 
-              {/* Right Column: Floating Login / Account Form (not counted in the 9 onboarding steps) */}
+              {/* Right Column: Returning User Play-to-Enter OR New Account Form */}
+              {isReturningPlayStage ? (
+                <div className="w-full max-w-[560px] lg:max-w-none mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-between py-[clamp(4px,1dvh,12px)] overflow-visible">
+                  {/* Top: Brand Lockup & Greeting */}
+                  <div className="flex flex-col gap-[clamp(12px,2dvh,22px)] shrink-0">
+                    <div
+                      style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
+                      className="onb-cascade-item flex items-center"
+                    >
+                      <OnboardingBrandLockup
+                        variant="horizontal"
+                        height={isCompactHeight ? 24 : 28}
+                        isReducedMotion={isReducedMotion}
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-[clamp(4px,0.8dvh,10px)] items-start text-start">
+                      <span
+                        style={{ '--cascade-idx': 1, '--cascade-step': '46ms' } as React.CSSProperties}
+                        className="onb-cascade-item onb-cascade-text t-small font-semibold uppercase tracking-[0.08em] text-[var(--ob-amber,#FF8F63)]"
+                      >
+                        {isAr ? 'جلسة نشطة محفوظة' : isFr ? 'Session active reconnue' : 'Session Ready'}
+                      </span>
+                      <h1
+                        style={{ '--cascade-idx': 2, '--cascade-step': '46ms' } as React.CSSProperties}
+                        className="onb-cascade-item onb-cascade-text onboarding-title text-[var(--ob-text-heading,#FFF5EE)]"
+                      >
+                        {(() => {
+                          const first = (currentUser?.fullName || '').trim().split(/\s+/)[0] || '';
+                          if (isAr) return first ? `مرحباً بعودتك يا ${first}` : 'مرحباً بعودتك';
+                          if (isFr) return first ? `Bon retour, ${first}` : 'Bon retour sur Atrium';
+                          return first ? `Welcome back, ${first}` : 'Welcome back to Atrium';
+                        })()}
+                      </h1>
+                      <p
+                        style={{ '--cascade-idx': 3, '--cascade-step': '46ms' } as React.CSSProperties}
+                        className="onb-cascade-item onb-cascade-text t-small sm:text-[15px] leading-snug text-[var(--ob-text-muted,#D9BEB0)] max-w-[50ch]"
+                      >
+                        {isAr
+                          ? 'تم التعرف على حسابك ومساحة عملك. اضغط على زر التشغيل للدخول مباشرة.'
+                          : isFr
+                          ? 'Votre session est prête. Appuyez sur Lancer pour accéder directement à votre espace.'
+                          : 'Your account is remembered on this terminal. Press Play to enter your workspace directly.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Center: Recognized Identity Card + Primary Play Button */}
+                  <div className="w-full flex-1 min-h-0 flex flex-col justify-center py-[clamp(14px,2.4dvh,24px)] gap-[clamp(14px,2.2dvh,22px)]">
+                    <div
+                      data-sq="card"
+                      data-sq-border="solid"
+                      style={{ '--cascade-idx': 4, '--cascade-step': '46ms' } as React.CSSProperties}
+                      className="onb-cascade-item p-[clamp(14px,2.2vh,20px)] rounded-[var(--r-card,18px)] bg-white/[0.05] [--sq-stroke:rgba(255,255,255,0.12)] backdrop-blur-md flex items-center gap-[var(--s4,16px)]"
+                    >
+                      <div
+                        data-sq="tile"
+                        data-sq-border="solid"
+                        className="w-[48px] h-[48px] rounded-[14px] bg-[var(--pri)]/20 [--sq-stroke:rgba(255,143,99,0.4)] text-[var(--brand-on-dark,#FF8F63)] font-bold text-[18px] flex items-center justify-center shrink-0"
+                      >
+                        {(currentUser?.fullName || 'AT')
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((p) => p[0]?.toUpperCase() || '')
+                          .join('') || 'AT'}
+                      </div>
+                      <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                        <div className="t-card font-semibold text-[#FFF5EE] truncate">
+                          {currentUser?.fullName || 'Atrium User'}
+                        </div>
+                        {currentUser?.email && (
+                          <div className="t-small text-[var(--ob-text-muted,#D9BEB0)] truncate">
+                            {currentUser.email}
+                          </div>
+                        )}
+                        <div className="t-cap text-[var(--ob-amber,#FF8F63)] font-medium truncate flex items-center gap-1.5 mt-0.5">
+                          <Building2 size={13} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                          <span className="truncate">
+                            {currentBusinessName}
+                            {currentBranchName ? ` · ${currentBranchName}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid="onb-returning-play-enter"
+                      disabled={isLaunchingToDashboard}
+                      onClick={handleEnterWorkspaceDirectly}
+                      style={{ '--cascade-idx': 5, '--cascade-step': '46ms' } as React.CSSProperties}
+                      className="onb-cascade-item group w-full h-[60px] px-6 rounded-[18px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold text-[18px] inline-flex items-center justify-center gap-3.5 shadow-[0_14px_36px_rgba(201,70,31,0.42)] hover:shadow-[0_18px_44px_rgba(201,70,31,0.56)] active:scale-[0.985] transition-[background-color,box-shadow,transform] duration-200 cursor-pointer disabled:opacity-50"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                        <Play size={18} strokeWidth={2.2} fill="currentColor" aria-hidden="true" className={isAr ? 'rotate-180' : 'translate-x-[1px]'} />
+                      </span>
+                      <span>
+                        {isLaunchingToDashboard
+                          ? isAr
+                            ? 'جارٍ الدخول...'
+                            : isFr
+                            ? 'Ouverture en cours...'
+                            : 'Entering workspace...'
+                          : isAr
+                          ? 'دخول مساحة العمل'
+                          : isFr
+                          ? 'Entrer dans votre espace'
+                          : 'Enter Workspace'}
+                      </span>
+                      <ArrowRight
+                        size={19}
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                        className={`ms-auto opacity-85 transition-transform duration-200 group-hover:translate-x-0.5 ${isAr ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Bottom Quiet Secondary Actions */}
+                  <div
+                    style={{ '--cascade-idx': 6, '--cascade-step': '46ms' } as React.CSSProperties}
+                    className="onb-cascade-item mt-[clamp(8px,1.3dvh,14px)] pt-[clamp(10px,1.3dvh,14px)] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onSwitchAccount) onSwitchAccount();
+                        else logout();
+                      }}
+                      className="t-small font-medium text-[var(--ob-text-muted,#D9BEB0)] hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <LogOut size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {isAr
+                          ? 'تسجيل الدخول بحساب آخر'
+                          : isFr
+                          ? 'Utiliser un autre compte'
+                          : 'Sign in with another account'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setForceCreateWorkspace(true)}
+                      className="t-small font-medium text-[var(--brand-on-dark,#FF8F63)] hover:underline inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {isAr ? 'إنشاء مساحة جديدة' : isFr ? 'Créer un nouvel espace' : 'Create new workspace'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <div
                 className="w-full max-w-[560px] lg:max-w-none mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-between py-[clamp(4px,1dvh,12px)] overflow-visible"
                 onTouchStart={handleTouchStart}
@@ -2004,6 +2215,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 {/* Zone 4: Inline Auth CTA */}
                 {renderStep0BottomNavigation()}
               </div>
+              )}
             </motion.div>
           ) : (
             /* =============================================================== */

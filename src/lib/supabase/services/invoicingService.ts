@@ -174,11 +174,19 @@ export const invoicingService = {
 
       if (payments.length === 0) return [];
       const paymentIds = payments.map((p) => p.id);
-      const { data: allocRows } = await (client as any)
-        .from('unified_payment_allocations')
-        .select('id, payment_id, document_id, allocated_centimes, created_at')
-        .in('payment_id', paymentIds)
-        .is('deleted_at', null);
+      const allocRows: any[] = [];
+      for (let i = 0; i < paymentIds.length; i += 200) {
+        const chunk = paymentIds.slice(i, i + 200);
+        const { data: chunkRows } = await (client as any)
+          .from('unified_payment_allocations')
+          .select('id, payment_id, document_id, allocated_centimes, created_at')
+          .in('payment_id', chunk)
+          .is('deleted_at', null)
+          .limit(2000);
+        if (Array.isArray(chunkRows)) {
+          allocRows.push(...chunkRows);
+        }
+      }
 
       const allocByPayId = new Map<string, UnifiedPaymentAllocation[]>();
       for (const a of allocRows || []) {

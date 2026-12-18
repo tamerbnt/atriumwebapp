@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Shield, Sparkles, CheckCircle2, AlertCircle, KeyRound, Copy } from 'lucide-react';
 import { shallowEqualObjects, useAtriumActions, useAtriumSelector, showToast } from '../../services/store';
 import { Modal } from '../ui/Modal';
@@ -29,6 +29,13 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
     success: boolean;
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setCode('');
+    setIsRedeeming(false);
+    setResultMessage(null);
+  }, [isOpen]);
 
   const sampleVouchers = [
     {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileSignature, UploadCloud, ShieldCheck, X, Eraser, Check } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -69,6 +69,31 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadShaPreview, setUploadShaPreview] = useState<string>('');
   const [uploading, setUploading] = useState(false);
+  const [isSealing, setIsSealing] = useState(false);
+  const templatesRef = useRef(templates);
+  templatesRef.current = templates;
+  const mattersRef = useRef(matters);
+  mattersRef.current = matters;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setMode('template');
+    setSelectedTemplateId(templatesRef.current[0]?.id || '');
+    setSelectedMatterId(mattersRef.current[0]?.id || '');
+    setVarValues({});
+    setDocTitle('');
+    setConfidentiality('Internal');
+    setSignedByName('Maître Titulaire');
+    setPortalShared(false);
+    setPaths([]);
+    currentPathRef.current = '';
+    drawingRef.current = false;
+    setUploadFile(null);
+    setUploadError(null);
+    setUploadShaPreview('');
+    setUploading(false);
+    setIsSealing(false);
+  }, [isOpen]);
 
   const selectedTemplate = useMemo(
     () => templates.find((tpl) => tpl.id === selectedTemplateId) || templates[0],
@@ -146,6 +171,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
   };
 
   const handleSealTemplateDocument = () => {
+    if (isSealing) return;
     const svgMarkup = buildSvgMarkup();
     const sigCheck = validateSignatureSvg(svgMarkup);
     if (!sigCheck.valid) {
@@ -153,45 +179,50 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
       return;
     }
 
-    const title = docTitle.trim() || selectedTemplate?.title || 'Acte Signé';
-    const fullContent = `${title}\n\n${renderedPreview.rendered}\n\nSignedBy:${signedByName}\n${svgMarkup}`;
-    const sha256Hash = computeSha256Hex(fullContent);
-    const nowIso = new Date().toISOString();
+    setIsSealing(true);
+    try {
+      const title = docTitle.trim() || selectedTemplate?.title || 'Acte Signé';
+      const fullContent = `${title}\n\n${renderedPreview.rendered}\n\nSignedBy:${signedByName}\n${svgMarkup}`;
+      const sha256Hash = computeSha256Hex(fullContent);
+      const nowIso = new Date().toISOString();
 
-    onSealVaultDocument({
-      id: `vlt_${Date.now().toString(36)}`,
-      accountId,
-      businessId,
-      branchId,
-      staffId,
-      matterId: selectedMatter?.id,
-      matterReference: selectedMatter?.matterNumber || 'DOSSIER-CABINET',
-      vaultCode: `VLT-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
-      title,
-      docCategory: 'ActeSigné',
-      roleScope: activeRoleScope,
-      vaultStatus:
-        confidentiality === 'SecretDefense' || confidentiality === 'Restricted'
-          ? 'Confidential'
-          : confidentiality === 'NotarialMinute'
-          ? 'MinuteOfficielle'
-          : 'OriginalScanned',
-      confidentialityLevel: confidentiality,
-      sha256Hash,
-      mimeType: 'text/plain',
-      fileSizeBytes: new TextEncoder().encode(fullContent).length,
-      templateId: selectedTemplate?.id,
-      renderedBody: renderedPreview.rendered,
-      signatureSvg: svgMarkup,
-      signedByName: signedByName.trim() || 'Maître',
-      signedAt: nowIso,
-      isPortalShared: portalShared,
-      depositDate: nowIso.split('T')[0],
-      createdAt: nowIso,
-    });
+      onSealVaultDocument({
+        id: `vlt_${Date.now().toString(36)}`,
+        accountId,
+        businessId,
+        branchId,
+        staffId,
+        matterId: selectedMatter?.id,
+        matterReference: selectedMatter?.matterNumber || 'DOSSIER-CABINET',
+        vaultCode: `VLT-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+        title,
+        docCategory: 'ActeSigné',
+        roleScope: activeRoleScope,
+        vaultStatus:
+          confidentiality === 'SecretDefense' || confidentiality === 'Restricted'
+            ? 'Confidential'
+            : confidentiality === 'NotarialMinute'
+            ? 'MinuteOfficielle'
+            : 'OriginalScanned',
+        confidentialityLevel: confidentiality,
+        sha256Hash,
+        mimeType: 'text/plain',
+        fileSizeBytes: new TextEncoder().encode(fullContent).length,
+        templateId: selectedTemplate?.id,
+        renderedBody: renderedPreview.rendered,
+        signatureSvg: svgMarkup,
+        signedByName: signedByName.trim() || 'Maître',
+        signedAt: nowIso,
+        isPortalShared: portalShared,
+        depositDate: nowIso.split('T')[0],
+        createdAt: nowIso,
+      });
 
-    showToast(t('legal_depth_doc_sealed_ok', language), 'success');
-    onClose();
+      showToast(t('legal_depth_doc_sealed_ok', language), 'success');
+      onClose();
+    } finally {
+      setIsSealing(false);
+    }
   };
 
   const handlePickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -219,6 +250,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
   };
 
   const handleUploadAndSeal = async () => {
+    if (uploading) return;
     if (!uploadFile) {
       showToast(t('legal_depth_select_file_first', language), 'error');
       return;
@@ -522,6 +554,7 @@ export const LegalTemplatesAndSignModal: React.FC<LegalTemplatesAndSignModalProp
             <AtriumButton
               variant="primary"
               type="button"
+              disabled={isSealing}
               onClick={handleSealTemplateDocument}
               icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
             >

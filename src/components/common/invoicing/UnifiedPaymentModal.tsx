@@ -93,9 +93,11 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
   const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
     EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    setIsSubmitting(false);
     setMethod('cash');
     setPaymentDate(new Date().toISOString().slice(0, 10));
     setInstrumentNumber('');
@@ -128,6 +130,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) {
       notifyModalValidationError();
       return;
@@ -136,64 +139,69 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
       notifyModalValidationError();
       return;
     }
-    const allocations = Array.from(selectedDocIds).map((docId) => ({ documentId: docId }));
+    setIsSubmitting(true);
+    try {
+      const allocations = Array.from(selectedDocIds).map((docId) => ({ documentId: docId }));
 
-    const targetPartyId = rewardsDraft.resolvedPartyId || resolvedPartyId;
-    if (rewardsDraft.totalDiscountDzd > 0 && targetPartyId) {
-      const docRef = allocations[0]?.documentId || `upay_${Date.now()}`;
-      const res = reserveRewardRedemption({
-        partyId: targetPartyId,
-        sourceDocType: 'unified_payment',
-        sourceDocId: docRef,
-        avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
-        creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
-        points: rewardsDraft.pointsSpent,
-        voucherId: rewardsDraft.voucherId,
-      });
-      if (!res.ok) {
-        showToast({
-          type: 'error',
-          title: isAr ? 'تعذر خصم المكافأة' : isEn ? 'Redemption Failed' : 'Échec de déduction fidélité',
-          message: res.errorMessage,
+      const targetPartyId = rewardsDraft.resolvedPartyId || resolvedPartyId;
+      if (rewardsDraft.totalDiscountDzd > 0 && targetPartyId) {
+        const docRef = allocations[0]?.documentId || `upay_${Date.now()}`;
+        const res = reserveRewardRedemption({
+          partyId: targetPartyId,
+          sourceDocType: 'unified_payment',
+          sourceDocId: docRef,
+          avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+          creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+          points: rewardsDraft.pointsSpent,
+          voucherId: rewardsDraft.voucherId,
         });
-        return;
+        if (!res.ok) {
+          showToast({
+            type: 'error',
+            title: isAr ? 'تعذر خصم المكافأة' : isEn ? 'Redemption Failed' : 'Échec de déduction fidélité',
+            message: res.errorMessage,
+          });
+          return;
+        }
+        commitRewardRedemption(res.redemption.id);
       }
-      commitRewardRedemption(res.redemption.id);
-    }
 
-    const rewardNote =
-      rewardsDraft.totalDiscountDzd > 0
-        ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} ${businessCurrency}${
-            rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''
-          }`
-        : '';
-    const mergedNotes = [notes.trim(), rewardNote].filter(Boolean).join(' · ') || undefined;
+      const rewardNote =
+        rewardsDraft.totalDiscountDzd > 0
+          ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} ${businessCurrency}${
+              rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''
+            }`
+          : '';
+      const mergedNotes = [notes.trim(), rewardNote].filter(Boolean).join(' · ') || undefined;
 
-    if (netCashToCollectDzd > 0) {
-      const payment = recordUnifiedPayment({
-        sourceVertical,
-        partyId: targetPartyId,
-        partyName,
-        method,
-        amountDzd: netCashToCollectDzd,
-        paymentDate,
-        allocations,
-        instrumentNumber: isInstrument ? instrumentNumber.trim() : undefined,
-        instrumentBank: isInstrument ? instrumentBank.trim() || undefined : undefined,
-        instrumentDueDate: isInstrument ? instrumentDueDate || undefined : undefined,
-        notes: mergedNotes,
-      });
-      if (payment) {
-        onRecorded?.(payment);
+      if (netCashToCollectDzd > 0) {
+        const payment = recordUnifiedPayment({
+          sourceVertical,
+          partyId: targetPartyId,
+          partyName,
+          method,
+          amountDzd: netCashToCollectDzd,
+          paymentDate,
+          allocations,
+          instrumentNumber: isInstrument ? instrumentNumber.trim() : undefined,
+          instrumentBank: isInstrument ? instrumentBank.trim() || undefined : undefined,
+          instrumentDueDate: isInstrument ? instrumentDueDate || undefined : undefined,
+          notes: mergedNotes,
+        });
+        if (payment) {
+          onRecorded?.(payment);
+          onClose();
+        }
+      } else if (rewardsDraft.totalDiscountDzd > 0) {
+        showToast({
+          type: 'success',
+          title: isAr ? 'تمت التسوية بالمكافآت / الرصيد' : isEn ? 'Settled via Rewards / Avoir' : 'Réglé par Fidélité / Avoir',
+          message: `${partyName} · -${formatMoney(rewardsDraft.totalDiscountDzd, businessCurrency)}`,
+        });
         onClose();
       }
-    } else if (rewardsDraft.totalDiscountDzd > 0) {
-      showToast({
-        type: 'success',
-        title: isAr ? 'تمت التسوية بالمكافآت / الرصيد' : isEn ? 'Settled via Rewards / Avoir' : 'Réglé par Fidélité / Avoir',
-        message: `${partyName} · -${formatMoney(rewardsDraft.totalDiscountDzd, businessCurrency)}`,
-      });
-      onClose();
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -413,6 +421,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
               size="sm"
               icon={<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />}
               disabled={
+                isSubmitting ||
                 (amountDzd <= 0 && rewardsDraft.totalDiscountDzd <= 0) ||
                 (isInstrument && netCashToCollectDzd > 0 && !instrumentNumber.trim())
               }

@@ -84,7 +84,7 @@ export const notificationsService = {
       if (staffId) {
         query = query.eq('staff_id', toValidUuid(staffId));
       }
-      const { data, error } = await query;
+      const { data, error } = await query.limit(500);
       if (error) throw error;
       const mapped = Array.isArray(data) ? data.map(mapPrefFromDb) : [];
       const others = readAllPrefs().filter((p) =>

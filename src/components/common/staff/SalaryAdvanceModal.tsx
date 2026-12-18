@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, DollarSign, ChevronDown } from 'lucide-react';
 import { StaffMember } from '../../../types/index';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -39,9 +39,23 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'ccp' | 'bank_transfer'>('cash');
   const [reason, setReason] = useState<string>('');
   const [showNote, setShowNote] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const staffListRef = useRef(staffList);
+  staffListRef.current = staffList;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedStaffId(staffListRef.current[0]?.id || '');
+    setAmount('');
+    setPaymentMethod('cash');
+    setReason('');
+    setShowNote(false);
+    setIsSubmitting(false);
+  }, [isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const staff = staffList.find((s) => s.id === selectedStaffId);
     if (!staff) {
       notifyModalValidationError();
@@ -54,14 +68,19 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
       return;
     }
 
-    onCreateAdvance({
-      staffId: staff.id,
-      staffName: staff.fullName,
-      amountDzd: parsedAmount,
-      paymentMethod,
-      reason: reason.trim() || undefined,
-    });
-    onClose();
+    setIsSubmitting(true);
+    try {
+      onCreateAdvance({
+        staffId: staff.id,
+        staffName: staff.fullName,
+        amountDzd: parsedAmount,
+        paymentMethod,
+        reason: reason.trim() || undefined,
+      });
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const selectedStaff = staffList.find((s) => s.id === selectedStaffId);
@@ -199,7 +218,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
             >
               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
             </Button>
-            <AtriumButton type="submit">
+            <AtriumButton type="submit" disabled={isSubmitting}>
               {isAr ? 'تأكيد' : isEn ? 'Confirm' : 'Confirmer'}
             </AtriumButton>
           </div>

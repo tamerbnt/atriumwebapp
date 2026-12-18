@@ -88,7 +88,8 @@ export const reminderService = {
         .from('reminder_quiet_hours_configs')
         .select('*')
         .eq('business_id', toValidUuid(businessId))
-        .is('deleted_at', null);
+        .is('deleted_at', null)
+        .limit(250);
       if (error) throw error;
       return Array.isArray(data) ? data.map(mapReminderQuietHoursFromDb) : [];
     } catch (err: any) {

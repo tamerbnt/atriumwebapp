@@ -2579,7 +2579,9 @@ let globalState: AppState = backfillTraceability((() => {
           categoryFormules:
             Array.isArray(parsed.categoryFormules) && parsed.categoryFormules.length > 0
               ? parsed.categoryFormules
-              : INITIAL_CATEGORY_FORMULES,
+              : isDemoModeEnabled()
+              ? INITIAL_CATEGORY_FORMULES
+              : [],
           categoryPromotions: Array.isArray(parsed.categoryPromotions)
             ? parsed.categoryPromotions
             : [],
@@ -9761,7 +9763,11 @@ export function useAtriumStoreLifecycle() {
           void syncWithSupabaseAction();
         }
       } else if (event === 'SIGNED_OUT') {
+        const hadCloudSession = Boolean(lastSyncedAuthUserId);
         lastSyncedAuthUserId = null;
+        if (hadCloudSession && globalState.isAuthenticated) {
+          logoutAction();
+        }
       }
     });
     return () => {
@@ -16122,15 +16128,15 @@ function createAtriumActions() {
     notify();
 
     const tradingMode = isTradingCategory();
-    if (isSupabaseConfigured()) {
-      (tradingMode
-        ? tradingService.deleteProduct(productId, globalState.currentUser?.id)
-        : posService.deleteProduct(productId, globalState.currentUser?.id)
-      ).catch(() => {});
-    }
+    const productTable = tradingMode ? 'trading_products' : 'pos_products';
+    const cat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const branchScope = globalState.currentBranchId;
+    const opId = generateIdempotencyKey('prod_del');
 
     const after = captureStoreSlices(['products']);
-    registerUndoEntry({
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
       vertical: tradingMode ? 'trading_commercial' : 'pos_inventory',
       operationType: 'delete',
       summary: ul(
@@ -16146,7 +16152,7 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           syncCoordinator
-            .restoreRow(tradingMode ? 'trading_products' : 'pos_products', productId, globalState.currentUser?.id)
+            .restoreRow(productTable, productId, globalState.currentUser?.id)
             .catch(() => {});
         }
       },
@@ -16160,6 +16166,38 @@ function createAtriumActions() {
         }
       },
     });
+
+    if (isSupabaseConfigured()) {
+      beginSyncOperation({
+        opId,
+        branchId: branchScope,
+        category: cat,
+        table: productTable,
+        recordId: productId,
+        entityLabel: target.name,
+      });
+      (tradingMode
+        ? tradingService.deleteProduct(productId, globalState.currentUser?.id)
+        : posService.deleteProduct(productId, globalState.currentUser?.id)
+      )
+        .then((ok) => {
+          settleSyncOperation(opId, ok ? 'synced' : 'error', {
+            category: cat,
+            table: productTable,
+            entityLabel: target.name,
+            errorMessage: ok ? undefined : 'Failed to delete product',
+          });
+        })
+        .catch((err) => {
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(opId, 'error', {
+            category: cat,
+            table: productTable,
+            entityLabel: target.name,
+            errorMessage: err?.message || 'Failed to delete product',
+          });
+        });
+    }
   };
 
   const deleteSale = (saleId: string) => {
@@ -23884,7 +23922,7 @@ function createAtriumActions() {
       currentBusinessId: shouldSwitch ? newBiz.id : globalState.currentBusinessId,
       currentBranchId: shouldSwitch ? newBranch.id : globalState.currentBranchId,
     };
-    if (isPmCategory) {
+    if (isPmCategory && isDemoModeEnabled()) {
       nextState = applyPmSeedScopeToState(nextState, {
         accountId: globalState.account.id,
         businessId: newBiz.id,
@@ -23902,7 +23940,35 @@ function createAtriumActions() {
     }
     notify();
 
+    const opId = generateIdempotencyKey('biz_create');
+    const after = captureStoreSlices(captureKeys);
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
+      vertical: params.category,
+      operationType: 'create',
+      businessId: newBiz.id,
+      branchId: newBranch.id,
+      summary: ul(
+        `Created business: ${cleanName}`,
+        `Établissement créé : ${cleanName}`,
+        `تم إنشاء المنشأة: ${cleanName}`
+      ),
+      entityLabel: cleanName,
+      toastType: 'success',
+      undo: () => restoreStoreSlices(before),
+      redo: () => restoreStoreSlices(after),
+    });
+
     if (isSupabaseConfigured()) {
+      beginSyncOperation({
+        opId,
+        branchId: newBranch.id,
+        category: params.category,
+        table: 'businesses',
+        recordId: newBiz.id,
+        entityLabel: cleanName,
+      });
       tenantService
         .createBusinessAtomic({
           accountId: globalState.account.id,
@@ -23915,25 +23981,24 @@ function createAtriumActions() {
           businessId: newBiz.id,
           branchId: newBranch.id,
         })
+        .then(() => {
+          settleSyncOperation(opId, 'synced', {
+            category: params.category,
+            table: 'businesses',
+            entityLabel: cleanName,
+          });
+        })
         .catch((err) => {
           console.warn('[store] Failed to create business on Supabase:', err);
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(opId, 'error', {
+            category: params.category,
+            table: 'businesses',
+            entityLabel: cleanName,
+            errorMessage: err?.message || 'Failed to create business on Supabase',
+          });
         });
     }
-
-    const after = captureStoreSlices(captureKeys);
-    registerUndoEntry({
-      vertical: params.category,
-      operationType: 'create',
-      summary: ul(
-        `Created business: ${cleanName}`,
-        `Établissement créé : ${cleanName}`,
-        `تم إنشاء المنشأة: ${cleanName}`
-      ),
-      entityLabel: cleanName,
-      toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
-    });
 
     return { business: newBiz, branch: newBranch };
   };
@@ -24049,7 +24114,7 @@ function createAtriumActions() {
       currentBusinessId: shouldSwitch ? targetBizId : globalState.currentBusinessId,
       currentBranchId: shouldSwitch ? newBranch.id : globalState.currentBranchId,
     };
-    if (isPmBranch) {
+    if (isPmBranch && isDemoModeEnabled()) {
       nextState = applyPmSeedScopeToState(nextState, {
         accountId: globalState.account.id,
         businessId: targetBizId,
@@ -26036,7 +26101,7 @@ function createAtriumActions() {
       ...resolveSubRolesForUserGlobal(newCurrentUser),
     };
 
-    if (normalizeBusinessCategory(params.category) === 'project_milestone') {
+    if (normalizeBusinessCategory(params.category) === 'project_milestone' && isDemoModeEnabled()) {
       nextOnboardedState = applyPmSeedScopeToState(nextOnboardedState, {
         accountId,
         businessId,
@@ -31097,12 +31162,14 @@ function createAtriumActions() {
       eduSessions: (globalState.eduSessions || []).filter((s) => s.cohortId !== cohortId),
     };
     notify();
-    if (isSupabaseConfigured()) {
-      educationService.deleteCohort(cohortId, globalState.currentUser?.id).catch(() => {});
-    }
+    const cat = getActiveCategoryForBranch(globalState.currentBranchId);
+    const branchScope = globalState.currentBranchId;
+    const opId = generateIdempotencyKey('edu_cohort_del');
     const after = captureStoreSlices(['eduCohorts', 'eduSessions']);
-    registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: isSupabaseConfigured() ? 'saving' : 'synced',
+      vertical: cat,
       operationType: 'delete',
       summary: ul(
         `Deleted cohort: ${prev.name}`,
@@ -31124,6 +31191,35 @@ function createAtriumActions() {
         }
       },
     });
+    if (isSupabaseConfigured()) {
+      beginSyncOperation({
+        opId,
+        branchId: branchScope,
+        category: cat,
+        table: 'edu_cohorts',
+        recordId: cohortId,
+        entityLabel: prev.name,
+      });
+      educationService
+        .deleteCohort(cohortId, globalState.currentUser?.id)
+        .then((ok) => {
+          settleSyncOperation(opId, ok ? 'synced' : 'error', {
+            category: cat,
+            table: 'edu_cohorts',
+            entityLabel: prev.name,
+            errorMessage: ok ? undefined : 'Failed to delete cohort',
+          });
+        })
+        .catch((err) => {
+          if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
+          settleSyncOperation(opId, 'error', {
+            category: cat,
+            table: 'edu_cohorts',
+            entityLabel: prev.name,
+            errorMessage: err?.message || 'Failed to delete cohort',
+          });
+        });
+    }
   };
 
   const addEduSession = (
@@ -39884,7 +39980,9 @@ function createAtriumActions() {
       },
       categoryFormules: Array.isArray(parsed.categoryFormules)
         ? parsed.categoryFormules
-        : INITIAL_CATEGORY_FORMULES,
+        : isDemoModeEnabled()
+        ? INITIAL_CATEGORY_FORMULES
+        : [],
       categoryPromotions: Array.isArray(parsed.categoryPromotions)
         ? parsed.categoryPromotions
         : [],

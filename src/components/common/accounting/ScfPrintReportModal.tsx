@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Download, FileCode2, Printer, Share2, X } from 'lucide-react';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
@@ -68,6 +68,12 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
   const disclaimer = g50Report?.disclaimer || getG50PreparationDisclaimer(language);
 
   const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShareOpen(false);
+    }
+  }, [isOpen]);
 
   const reportTitle =
     kind === 'trial_balance'

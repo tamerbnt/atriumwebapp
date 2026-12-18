@@ -328,7 +328,8 @@ export const referenceDataService = {
         .from('statutory_rates')
         .select('*')
         .order('effective_from', { ascending: false })
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(200);
 
       if (error || !Array.isArray(data) || data.length === 0) {
         return { rates: [getLocalCodeBaselineStatutoryRate()], source: 'local_fallback' };
@@ -451,7 +452,8 @@ export const referenceDataService = {
       const { data, error } = await (client as any)
         .from('wilayas_ref')
         .select('*')
-        .order('code', { ascending: true });
+        .order('code', { ascending: true })
+        .limit(200);
 
       if (error || !Array.isArray(data) || data.length === 0) {
         return { wilayas: getLocalFallbackWilayasRef(), source: 'local_fallback' };

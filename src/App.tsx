@@ -39,6 +39,7 @@ import { motion } from '@/atrium/motion/env';
 import { setMotionGovernorPaused } from '@/atrium/motion/loop';
 import { ScreenFocusProvider } from './components/ui/kinetic/ScreenFocusContext';
 import { AccessRestrictedView } from './components/common/AccessRestrictedView';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { OfflineIndicator } from './components/common/PWAControls';
 import {
   canAccessRoute,
@@ -453,7 +454,19 @@ export default function App() {
     const handleIntroCompleteEvent = () => {
       setIsIntroActive(false);
       setIsBootIntroPending(false);
-      setShowPowerOnboarding(true);
+      const authed = getGlobalState().isAuthenticated;
+      let hasOnboardedPreviously = false;
+      try {
+        hasOnboardedPreviously =
+          typeof localStorage !== 'undefined' &&
+          localStorage.getItem('atrium_has_onboarded_v1') === 'true';
+      } catch {
+        hasOnboardedPreviously = false;
+      }
+      // Remembered logged-in user -> show split screen with Play button.
+      // Returning logged-out user -> show split Login screen directly.
+      // Brand new user -> show split Onboarding Step 0.
+      setShowPowerOnboarding(authed || !hasOnboardedPreviously);
     };
     const handleReplayIntro = () => {
       try {
@@ -2408,6 +2421,17 @@ export default function App() {
     []
   );
 
+  const hasOnboardedPreviously = (() => {
+    try {
+      return (
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem('atrium_has_onboarded_v1') === 'true'
+      );
+    } catch {
+      return false;
+    }
+  })();
+
   const commitIntroToOnboarding = useCallback(() => {
     try {
       sessionStorage.setItem('atrium-intro-seen', '1');
@@ -2416,7 +2440,16 @@ export default function App() {
     }
     setIsIntroActive(false);
     setIsBootIntroPending(false);
-    setShowPowerOnboarding(true);
+    const authed = getGlobalState().isAuthenticated;
+    let onboardedBefore = false;
+    try {
+      onboardedBefore =
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem('atrium_has_onboarded_v1') === 'true';
+    } catch {
+      onboardedBefore = false;
+    }
+    setShowPowerOnboarding(authed || !onboardedBefore);
     try {
       document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
     } catch (err) {
@@ -2439,7 +2472,16 @@ export default function App() {
   const handleIntroComplete = useCallback(() => {
     setIsIntroActive(false);
     setIsBootIntroPending(false);
-    setShowPowerOnboarding(true);
+    const authed = getGlobalState().isAuthenticated;
+    let onboardedBefore = false;
+    try {
+      onboardedBefore =
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem('atrium_has_onboarded_v1') === 'true';
+    } catch {
+      onboardedBefore = false;
+    }
+    setShowPowerOnboarding(authed || !onboardedBefore);
   }, []);
 
   const handleRequestDashboardTransition = useCallback(
@@ -2585,15 +2627,21 @@ export default function App() {
       ) : showPowerOnboarding || isOnboardingOpen ? (
         <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
           <PowerOnboardingScreen
+            authLandingMode={
+              !isOnboardingOpen && isAuthenticated && hasOnboardedPreviously
+                ? 'returning_play'
+                : 'onboarding'
+            }
             onComplete={handleCompleteOrSkipOnboarding}
             onSkipToDashboard={handleCompleteOrSkipOnboarding}
             onSwitchAccount={handleSwitchAccountFromOnboarding}
+            onSwitchToLogin={handleSwitchAccountFromOnboarding}
             onRequestDashboardTransition={handleRequestDashboardTransition}
           />
         </React.Suspense>
       ) : !isAuthenticated ? (
         <div className="min-h-dvh w-full bg-[#121110]">
-          <React.Suspense fallback={<ScreenSuspenseFallback />}>
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#121110]" />}>
             <LoginScreen onStartOnboarding={openOnboarding} />
           </React.Suspense>
         </div>
@@ -2700,12 +2748,16 @@ export default function App() {
                       screen={resolvedScreen}
                     />
                   ) : (
-                    <>
+                    <ErrorBoundary
+                      key={resolvedScreen}
+                      variant="inline"
+                      onReset={() => setScreenAction('home')}
+                    >
                       {renderedActiveScreen}
                       {resolvedScreen !== 'home' ? (
                         <DashboardSuspenseMountSignal onReady={notifyDashboardContentReady} />
                       ) : null}
-                    </>
+                    </ErrorBoundary>
                   )}
                 </React.Suspense>
               </ScreenFocusProvider>

@@ -142,7 +142,8 @@ export const scfAccountingService = {
         .select('*')
         .eq('business_id', toValidUuid(businessId))
         .is('deleted_at', null)
-        .order('code', { ascending: true });
+        .order('code', { ascending: true })
+        .limit(2000);
       if (error || !Array.isArray(data)) return [];
       return data.map(mapScfAccountFromDb);
     } catch {
@@ -159,7 +160,8 @@ export const scfAccountingService = {
         .select('*')
         .eq('business_id', toValidUuid(businessId))
         .is('deleted_at', null)
-        .order('period_key', { ascending: false });
+        .order('period_key', { ascending: false })
+        .limit(250);
       if (error || !Array.isArray(data)) return [];
       return data.map(mapScfPeriodFromDb);
     } catch {
@@ -190,12 +192,20 @@ export const scfAccountingService = {
       });
       if (entries.length === 0) return [];
       const ids = entries.map((e) => e.id);
-      const { data: lineRows } = await (client as any)
-        .from('journal_lines')
-        .select('*')
-        .in('journal_entry_id', ids)
-        .is('deleted_at', null)
-        .order('line_no', { ascending: true });
+      const lineRows: any[] = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        const { data: chunkRows } = await (client as any)
+          .from('journal_lines')
+          .select('*')
+          .in('journal_entry_id', chunk)
+          .is('deleted_at', null)
+          .order('line_no', { ascending: true })
+          .limit(4000);
+        if (Array.isArray(chunkRows)) {
+          lineRows.push(...chunkRows);
+        }
+      }
 
       const byEntry = new Map<string, ScfJournalLine[]>();
       for (const row of lineRows || []) {
@@ -219,7 +229,8 @@ export const scfAccountingService = {
         .select('*')
         .eq('branch_id', toValidUuid(branchId))
         .is('deleted_at', null)
-        .order('last_attempt_at', { ascending: false });
+        .order('last_attempt_at', { ascending: false })
+        .limit(500);
       if (error || !Array.isArray(data)) return [];
       return data.map(mapScfPostingFailureFromDb);
     } catch {
