@@ -229,7 +229,7 @@ export const AgricultureHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<AgriLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل المزرعة والحصاد', 'Historique Ferme & Bascule', 'Agriculture History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenFinance
           ? {

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   ShoppingBag,
   UtensilsCrossed,
@@ -1451,7 +1453,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     <>
       <BoutiqueWorkspace
         category="pos_inventory"
-        headerTitle={t('shop_title')}
+        headerTitle={resolveScreenTitle('pos_inventory', 'shop', language)}
         headerSubtitle={currentBranch?.name}
         headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
         headerSecondaryActions={headerSecondaryActions}
@@ -1792,7 +1794,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     tone="soft"
                     size={40}
                     leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={() => window.print()}
+                    onClick={() => printActivePrintModal({ title: 'Ticket de Caisse 80mm', format: '80mm' })}
                   >
                     {t('shop_btn_print')}
                   </Button>

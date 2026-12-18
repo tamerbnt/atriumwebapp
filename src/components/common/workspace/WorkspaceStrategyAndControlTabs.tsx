@@ -55,6 +55,7 @@ import {
   buildBiReportPrintHtml,
   type BiPeriodBounds,
 } from '../../../utils/biKpiRegistry';
+import { BiReportPrintPreviewModal } from '../../modals/BiReportPrintPreviewModal';
 import {
   getArchivedBranches,
   getArchivedBusinesses,
@@ -2371,6 +2372,12 @@ export const WorkspaceReportsTab: React.FC<{
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [biPreview, setBiPreview] = useState<{
+    title: string;
+    subtitle?: string;
+    html: string;
+    filenameBase: string;
+  } | null>(null);
 
   const viewTransition = useTabTransition(`${collectionTab}|${viewMode}`, {
     kind: 'segmented',
@@ -2431,7 +2438,12 @@ export const WorkspaceReportsTab: React.FC<{
         printTemplate: activePrintTemplate,
         language,
       });
-      triggerDownload(html, 'text/html;charset=utf-8', `atrium-workspace-${snap.id}.html`);
+      setBiPreview({
+        title: snap.title,
+        subtitle: `${snap.periodStart} → ${snap.periodEnd}`,
+        html,
+        filenameBase: `atrium-workspace-${snap.id}`,
+      });
     },
     [currentBusiness, evaluations, agingBuckets, branchComparison, activePrintTemplate, language]
   );
@@ -2881,7 +2893,7 @@ export const WorkspaceReportsTab: React.FC<{
               getFanActions={(snap) => [
                 {
                   id: 'download',
-                  label: 'A4 HTML',
+                  label: stxt(language, 'Print / A4', 'Imprimer A4', 'طباعة A4'),
                   icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleDownloadSnapshot(snap),
                 },
@@ -2889,7 +2901,7 @@ export const WorkspaceReportsTab: React.FC<{
               getDetailActions={(snap) => [
                 {
                   id: 'download',
-                  label: stxt(language, 'Download A4 HTML', 'Télécharger HTML A4', 'تنزيل A4 HTML'),
+                  label: stxt(language, 'Print / Preview A4', 'Imprimer / Aperçu A4', 'طباعة ومعاينة A4'),
                   icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => handleDownloadSnapshot(snap),
                 },
@@ -3121,6 +3133,17 @@ export const WorkspaceReportsTab: React.FC<{
                 },
               ]
         }
+      />
+
+      <BiReportPrintPreviewModal
+        isOpen={Boolean(biPreview)}
+        onClose={() => setBiPreview(null)}
+        title={biPreview?.title || 'Workspace BI Report'}
+        subtitle={biPreview?.subtitle}
+        html={biPreview?.html || ''}
+        filenameBase={biPreview?.filenameBase || 'atrium-workspace-report'}
+        language={language}
+        onExportCsv={onExportCsv}
       />
     </div>
   );

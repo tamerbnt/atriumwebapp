@@ -44,6 +44,7 @@ import {
   UserCog,
   Mail,
   MessageCircle,
+  User,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
@@ -96,6 +97,7 @@ const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
 const loadSettingsEmailIntegrationsTab = () => import('./settings/SettingsEmailIntegrationsTab');
 const loadSettingsMessagingTab = () => import('./settings/SettingsMessagingTab');
+const loadSettingsProfileTab = () => import('./settings/SettingsProfileTab');
 
 const SettingsBusinessFiscalTab = React.lazy(() =>
   loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
@@ -130,8 +132,12 @@ const SettingsEmailIntegrationsTab = React.lazy(() =>
 const SettingsMessagingTab = React.lazy(() =>
   loadSettingsMessagingTab().then((m) => ({ default: m.SettingsMessagingTab }))
 );
+const SettingsProfileTab = React.lazy(() =>
+  loadSettingsProfileTab().then((m) => ({ default: m.SettingsProfileTab }))
+);
 
 const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>>> = {
+  profile: loadSettingsProfileTab,
   business_fiscal: loadSettingsBusinessFiscalTab,
   formules: loadSettingsFormulesTab,
   modules: loadSettingsModulesTab,
@@ -486,6 +492,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const settingsTabOptions = useMemo(() => {
     const tabs: Array<{ value: SettingsTabId; label: string; icon: React.ReactNode }> = [
+      {
+        value: 'profile',
+        label: language === 'ar' ? 'ملفي الشخصي' : language === 'fr' ? 'Mon Profil' : 'My Profile',
+        icon: <User size={20} strokeWidth={1.8} aria-hidden="true" />,
+      },
       {
         value: 'preferences',
         label: language === 'ar' ? 'التفضيلات' : language === 'fr' ? 'Préférences' : 'Preferences',
@@ -1180,6 +1191,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         skeleton={<SettingsTabSkeleton tab={tabTransition.activeTab} />}
         className="flex flex-col gap-[var(--card-gap,12px)]"
       >
+      {displayTab === 'profile' && (
+        <SettingsProfileTab
+          focusSection={settingsFocusSection}
+          onClearFocus={clearSettingsFocusSection}
+        />
+      )}
       {displayTab === 'business_fiscal' && (
         <SettingsBusinessFiscalTab
           isViewOnly={isSettingsViewOnly}

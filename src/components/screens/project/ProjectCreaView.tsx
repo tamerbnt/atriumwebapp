@@ -854,33 +854,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<Palette size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          activeTab === 'demandes'
-            ? isAr
-              ? 'الطلبات'
-              : isEn
-              ? 'Requests'
-              : 'Demandes Studio'
-            : activeTab === 'kanban'
-            ? isAr
-              ? 'كانبان'
-              : 'Kanban'
-            : activeTab === 'production'
-            ? isAr
-              ? 'الإنتاج'
-              : isEn
-              ? 'Production'
-              : 'Production'
-            : activeTab === 'upload'
-            ? isAr
-              ? 'رفع BAT'
-              : isEn
-              ? 'Upload BAT'
-              : 'Dépôt BAT'
-            : isAr
-            ? 'الموجزات'
-            : 'Briefs'
-        }
+        title={isAr ? 'الاستوديو' : 'Studio'}
         primaryAction={
           activeTab !== 'upload' && !isReadOnlyAuditor && batProofingEnabled
             ? {

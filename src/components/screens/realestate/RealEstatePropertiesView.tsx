@@ -680,7 +680,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'العقارات' : isEn ? 'Properties' : 'Biens Immobiliers'}
+        title={isAr ? 'العقارات' : isEn ? 'Properties' : 'Biens'}
         secondaryActions={
           <AtriumButton
             variant="outline"

@@ -49,7 +49,7 @@ interface SettingsRolesAccessTabProps {
   onClearFocus?: () => void;
 }
 
-const GROUP_ORDER: CategoryScreenGroup[] = ['principal', 'operations', 'gestion', 'systeme'];
+export const GROUP_ORDER: CategoryScreenGroup[] = ['principal', 'operations', 'gestion', 'systeme'];
 
 export const SettingsRolesAccessTab: React.FC<SettingsRolesAccessTabProps> = ({
   isViewOnly = false,

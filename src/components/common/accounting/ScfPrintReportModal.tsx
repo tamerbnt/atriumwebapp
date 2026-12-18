@@ -22,6 +22,7 @@ import {
 } from '../../../utils/autoIdEngine';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 export type ScfPrintReportKind = 'trial_balance' | 'general_ledger' | 'g50_aid';
 
@@ -349,7 +350,14 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
               variant="primary"
               size="sm"
               icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => window.print()}
+              onClick={() =>
+                printActivePrintModal({
+                  title: reportTitle,
+                  format: 'a4',
+                  language: (language === 'ar' || language === 'en' ? language : 'fr'),
+                  direction: isAr ? 'rtl' : 'ltr',
+                })
+              }
             >
               {isAr ? 'طباعة A4' : isEn ? 'Print A4' : 'Imprimer A4'}
             </AtriumButton>
@@ -369,7 +377,14 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
       pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
       svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
       filenameBase={reportCode.toLowerCase()}
-      onOpenPrintPdf={() => window.print()}
+      onOpenPrintPdf={() =>
+        printActivePrintModal({
+          title: reportTitle,
+          format: 'a4',
+          language: (language === 'ar' || language === 'en' ? language : 'fr'),
+          direction: isAr ? 'rtl' : 'ltr',
+        })
+      }
     />
     </>
   );

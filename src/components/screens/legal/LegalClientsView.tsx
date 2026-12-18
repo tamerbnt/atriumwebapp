@@ -9,6 +9,8 @@ import { centimesToDzd } from '../../../utils/money';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
 import { filterMattersByRole, type LegalCabinetRoleKey } from '../../../utils/legalDepth';
+import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 const NON_DELETING_LEGAL_ROLES = new Set([
   'avocat_collaborateur',
@@ -18,6 +20,7 @@ const NON_DELETING_LEGAL_ROLES = new Set([
 ]);
 
 export const LegalClientsView: React.FC = () => {
+  const { language } = useTranslation();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const activeLegalRole = useAtriumSelector((s) => s.activeLegalRole);
@@ -43,7 +46,7 @@ export const LegalClientsView: React.FC = () => {
       entityType="member"
       canDelete={canDeleteLegalRecords}
       headerIcon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="Clients & Mandants Cabinet"
+      title={resolveScreenTitle('legal_accounting', 'clients', language)}
       subtitle="Personnes physiques, sociétés, contrôle conflit d'intérêts, séquestre CARPA & KYC"
       singularLabel="Mandant"
       pluralLabel="Clients & Mandants"

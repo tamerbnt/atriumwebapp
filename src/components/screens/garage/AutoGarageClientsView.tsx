@@ -31,7 +31,7 @@ export const AutoGarageClientsView: React.FC = () => {
       sourceVertical="auto_garage"
       entityType="member"
       headerIcon={<Car size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={L('Garage Clients & Fleets', 'Clients Atelier & Flottes', 'عملاء الورشة والأساطيل')}
+      title={L('Clients', 'Clients', 'العملاء')}
       subtitle={L(
         'Owners, corporate fleets, insurers, linked vehicles & NFC keyfob badges',
         'Propriétaires, flottes entreprises, assurances, véhicules liés & badges NFC clés',

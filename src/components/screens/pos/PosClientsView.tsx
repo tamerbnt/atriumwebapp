@@ -142,7 +142,7 @@ export const PosClientsView: React.FC = () => {
       sourceVertical="pos_inventory"
       entityType="member"
       headerIcon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={L('POS Customers & Carnet CRM', 'Clients POS, Fidélité & Carnet', 'عملاء نقاط البيع ودفتر الديون')}
+      title={L('Customers', 'Clients', 'العملاء')}
       subtitle={L(
         'Loyalty cards, Carnet debt ledger, optical prescriptions & Smart Pass',
         'Cartes de fidélité, carnet de dettes, ordonnances optiques & Smart Pass',

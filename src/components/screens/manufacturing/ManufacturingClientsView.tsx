@@ -6,8 +6,11 @@ import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWo
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import type { ManufacturingBom, ManufacturingOrder, MfgFinishedGoodsLot } from '../../../types/index';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
+import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 export const ManufacturingClientsView: React.FC = () => {
+  const { language } = useTranslation();
   const { orders, boms, finishedGoods } = useManufacturingData();
   const businessCurrency = useBusinessCurrency();
 
@@ -21,7 +24,7 @@ export const ManufacturingClientsView: React.FC = () => {
       sourceVertical="manufacturing_production"
       entityType="member"
       headerIcon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="Donneurs d'Ordres, Distributeurs & Export"
+      title={resolveScreenTitle('manufacturing_production', 'clients', language)}
       subtitle="Comptes usine B2B, Incoterms, niveaux QC, plafonds crédit & badges portail NFC/GS1"
       singularLabel="Client Usine"
       pluralLabel="Clients Production"

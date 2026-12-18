@@ -1,6 +1,7 @@
 import { Spring } from '../../../atrium/motion/spring';
 import { Body, wake, unschedule } from '../../../atrium/motion/loop';
 import { motion } from '../../../atrium/motion/env';
+import { emitPrintFallbackEvent, executePrintElement } from '../../../utils/printEngine';
 
 const f2 = (n: number): string => (Math.round(n * 100) / 100).toString();
 const f3 = (n: number): string => (Math.round(n * 1000) / 1000).toString();
@@ -249,32 +250,39 @@ export function buildCollapseGhostClone(
 }
 
 /**
- * Marks a single list pod as the active print target, invokes `window.print()`,
- * and cleans up print markers via `afterprint`.
+ * Prints a single list pod via the isolated hidden iframe print engine so
+ * AppShell height clipping, dark-mode tokens, and sibling pods never affect output.
  */
 export function printPodElement(podEl?: HTMLElement | null): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  const stale = document.querySelectorAll('[data-printing-pod="true"]');
-  stale.forEach((node) => node.removeAttribute('data-printing-pod'));
-  document.documentElement.removeAttribute('data-printing-active-pod');
+  const target =
+    podEl ||
+    document.querySelector<HTMLElement>('[data-list-pod-root="true"]') ||
+    document.querySelector<HTMLElement>('main');
 
-  if (podEl) {
-    podEl.setAttribute('data-printing-pod', 'true');
-    document.documentElement.setAttribute('data-printing-active-pod', 'true');
-  }
+  if (!target) return;
 
-  const cleanup = () => {
-    if (podEl) podEl.removeAttribute('data-printing-pod');
-    document.documentElement.removeAttribute('data-printing-active-pod');
-    window.removeEventListener('afterprint', cleanup);
-  };
+  const docTitle =
+    target.querySelector('h1, h2, h3')?.textContent?.trim() ||
+    document.title ||
+    'Atrium List';
 
-  window.addEventListener('afterprint', cleanup);
-  try {
-    window.print();
-  } finally {
-    // Fallback cleanup for environments where `afterprint` may be deferred or skipped
-    window.setTimeout(cleanup, 1200);
+  const language = ((document.documentElement.lang || 'fr').slice(0, 2) as 'fr' | 'en' | 'ar');
+  const res = executePrintElement(target, {
+    title: docTitle,
+    format: 'a4',
+    language,
+    direction: document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
+    inlineStylesForExport: true,
+  });
+
+  if (res.isEmbedded || !res.printed || res.error) {
+    emitPrintFallbackEvent({
+      title: docTitle,
+      htmlDocument: res.htmlDocument,
+      format: 'a4',
+      language,
+    });
   }
 }

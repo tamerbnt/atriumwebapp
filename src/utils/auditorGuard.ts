@@ -199,6 +199,7 @@ export const STORE_PASSTHROUGH_ACTION_KEYS = new Set<string>([
   'restoreSetupBanner',
   'setWorkspacePinnedMode',
   'inspectTenantDeletionImpact',
+  'updateMyProfile',
 ]);
 
 export const CFO_EXECUTIVE_APPROVAL_ACTION_KEYS = new Set<string>([

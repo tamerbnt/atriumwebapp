@@ -1486,7 +1486,10 @@ div[tabindex],
   body,
   html,
   #root,
+  #root > div,
   main,
+  [data-list-pod-root="true"],
+  [data-atrium-shell="true"],
   [data-theme="dark"],
   [data-atrium-theme="dark"],
   .dark {
@@ -1496,14 +1499,26 @@ div[tabindex],
     color: #000000 !important;
     overflow: visible !important;
     height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    contain: none !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+
+  /* Unlock AppShell grid/frame containers so direct prints never clip after 100dvh */
+  #root > div > div,
+  #root > div > div > div {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    contain: none !important;
   }
 
   /* When a print modal (#payslip-document or PrintSheetModal) is open, prevent background views from overlapping */
   body:has([data-print-modal="true"]) main,
   body:has([data-print-modal="true"]) [data-list-pod-root="true"],
-  body:has([data-print-modal="true"]) #root > div:not([data-print-modal="true"]) {
+  body:has([data-print-modal="true"]) #root > div:not([data-print-modal="true"]):not(:has([data-print-modal="true"])) {
     display: none !important;
   }
 
@@ -1662,8 +1677,8 @@ div[tabindex],
     margin: 3mm;
   }
 
-  /* Isolate active list pod when triggered from ListAdvancedMenuButton */
-  html[data-printing-active-pod="true"] [data-list-pod-root="true"] > * > *:not([data-printing-pod="true"]):not(:has([data-printing-pod="true"])) {
+  /* Isolate active list pod at any nesting depth when triggered from ListAdvancedMenuButton */
+  html[data-printing-active-pod="true"] [data-list-pod-root="true"] *:not([data-printing-pod="true"]):not(:has([data-printing-pod="true"])):not([data-printing-pod="true"] *) {
     display: none !important;
   }
 
@@ -1673,6 +1688,8 @@ div[tabindex],
     background: #FFFFFF !important;
     height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   html[data-printing-active-pod="true"] .udc-row-item,

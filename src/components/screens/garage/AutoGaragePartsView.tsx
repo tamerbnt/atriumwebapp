@@ -923,7 +923,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'قطع الغيار والبيع المباشر' : isEn ? 'Parts Counter & Stock' : 'Comptoir Pièces & Stock'}
+        title={isAr ? 'القطع' : isEn ? 'Parts' : 'Pièces'}
         secondaryActions={
           perms.canViewSuppliers && !isReadOnlyAuditor ? (
             <AtriumButton

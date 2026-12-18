@@ -229,7 +229,7 @@ export const LogisticsHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<LogisticsLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل الطرود والتوصيل', 'Historique Logistique & COD', 'Logistics & Delivery History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenMembers
           ? {

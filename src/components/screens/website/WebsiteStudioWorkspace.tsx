@@ -2470,8 +2470,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           icon={<Globe size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={
             isScopedInboxOnly
-              ? L('Registrations & Web Requests', 'Inscriptions & Demandes Web', 'التسجيلات وطلبات الموقع')
-              : L('Business Website & Online Orders', 'Site Web & Commandes en ligne', 'الموقع الإلكتروني والطلبات')
+              ? L('Signups', 'Inscriptions', 'التسجيلات')
+              : L('Website', 'Site Web', 'الموقع')
           }
           secondaryActions={
             !isScopedInboxOnly ? (

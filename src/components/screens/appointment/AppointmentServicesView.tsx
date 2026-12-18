@@ -381,7 +381,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
     <>
       <BoutiqueWorkspace
         category="appointment_service"
-        headerTitle={L('Services & Boutique', 'Soins & Boutique', 'الخدمات والمتجر')}
+        headerTitle={L('Services', 'Prestations', 'الخدمات')}
         headerSubtitle={currentBranch?.name}
         headerIcon={<Scissors size={20} strokeWidth={1.8} aria-hidden="true" />}
         catalogItems={catalogItems}

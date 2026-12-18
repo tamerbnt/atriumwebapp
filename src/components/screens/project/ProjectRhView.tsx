@@ -842,13 +842,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
     <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          activeTab === 'talents'
-            ? t('pm_rh_title_talents')
-            : activeTab === 'dossier'
-            ? t('pm_rh_title_dossier', { name: selectedTalent?.fullName || 'Sélection' })
-            : t('pm_rh_title_walkin')
-        }
+        title={isAr ? 'المواهب' : 'Talents'}
         secondaryActions={
           <AtriumButton
             variant="outline"

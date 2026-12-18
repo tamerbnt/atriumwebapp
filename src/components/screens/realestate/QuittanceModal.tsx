@@ -15,6 +15,7 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { KineticModalShell } from '../../ui/kinetic';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import {
@@ -362,6 +363,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
         </div>
 
         <form id="quittance-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 print:p-0 print:overflow-visible">
+          <div className="print:hidden space-y-5">
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           <LabelSelect
             label="Bail Locatif Concerné"
@@ -428,6 +430,18 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
                 { value: 'Virement', label: 'Virement (Exonéré)' },
               ]}
             />
+          </div>
+          </div>
+
+          <div className="hidden print:block border-b-2 border-neutral-900 pb-3 mb-3 space-y-1 text-neutral-900">
+            <div className="flex justify-between items-baseline gap-4">
+              <h1 className="text-lg font-bold">{isAr ? 'وصل إيجار' : isEn ? 'Rent Receipt' : 'Quittance de Loyer'}</h1>
+              <span className="text-xs font-mono font-semibold">{previewQuittanceCode}</span>
+            </div>
+            <p className="text-xs"><strong>{isAr ? 'العقار:' : 'Bien :'}</strong> {activeLease?.propertyTitle || '—'}</p>
+            <p className="text-xs"><strong>{isAr ? 'المستأجر:' : 'Locataire :'}</strong> {activeLease?.tenantName || '—'}</p>
+            <p className="text-xs"><strong>{isAr ? 'الفترة:' : 'Période :'}</strong> {monthNames[Math.max(0, periodMonth - 1)] || periodMonth} {periodYear} · <strong>{isAr ? 'طريقة الدفع:' : 'Règlement :'}</strong> {paymentMethod}</p>
+            <p className="text-xs"><strong>{isAr ? 'الإيجار:' : 'Loyer :'}</strong> {formatMoney(rentAmountDzd, businessCurrency)} · <strong>{isAr ? 'المصاريف:' : 'Charges :'}</strong> {formatMoney(chargesDzd, businessCurrency)}</p>
           </div>
 
           <div className="print:hidden">
@@ -599,7 +613,14 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               variant="secondary"
               size="sm"
               icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
+              onClick={() =>
+                printActivePrintModal({
+                  title: `Quittance ${previewQuittanceCode}`,
+                  format: 'a4',
+                  language: language as 'fr' | 'en' | 'ar',
+                  direction: isAr ? 'rtl' : 'ltr',
+                })
+              }
             >
               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
             </AtriumButton>

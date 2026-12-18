@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   Calendar,
   Clock,
@@ -1715,7 +1716,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Contrat de Réservation', format: 'a4' })}
                   data-sq="ctl"
                   data-sq-border="none"
                   className="px-5 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
@@ -1737,7 +1738,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   recipientPhone={retainedPrintedBooking.renterPhone}
                   onOpenPrintPdf={() => {
                     setShareBookingOpen(false);
-                    window.print();
+                    printActivePrintModal({ title: 'Contrat de Réservation', format: 'a4' });
                   }}
                 />
               )}

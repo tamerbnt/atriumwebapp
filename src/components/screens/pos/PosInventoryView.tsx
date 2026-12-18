@@ -314,7 +314,7 @@ export const PosInventoryView: React.FC<PosInventoryViewProps> = ({
     <>
       <BoutiqueWorkspace
         category="pos_inventory"
-        headerTitle={L('Inventory & Register', 'Stock & Boutique', 'المخزون والكتالوج')}
+        headerTitle={L('Inventory', 'Stock', 'المخزون')}
         headerSubtitle={currentBranch?.name}
         headerIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         catalogItems={catalogItems}

@@ -740,7 +740,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'المسارات' : isEn ? 'Manifests' : 'Tournées'}
+        title={isAr ? 'المسارات' : isEn ? 'Routes' : 'Tournées'}
         primaryAction={
           workspaceTab === 'manifests' && canEditManifests
             ? {

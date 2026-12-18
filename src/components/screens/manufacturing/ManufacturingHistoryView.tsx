@@ -215,7 +215,7 @@ export const ManufacturingHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<MfgLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل التصنيع والجودة', 'Historique Usine & Production', 'Manufacturing History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenScheduler
           ? {

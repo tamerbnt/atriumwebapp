@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   AlertTriangle,
   Ban,
@@ -1873,7 +1874,17 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
             <Button type="button" tone="soft" size={36} onClick={onClose}>
               {L('Close', 'Fermer', 'إغلاق')}
             </Button>
-            <Button type="button" tone="accent" size={36} onClick={() => window.print()}>
+            <Button
+              type="button"
+              tone="accent"
+              size={36}
+              onClick={() =>
+                printActivePrintModal({
+                  title: L('Smart Pass Card', 'Carte Smart Pass', 'بطاقة ذكية'),
+                  format: 'cr80',
+                })
+              }
+            >
               <Printer size={16} strokeWidth={2} aria-hidden="true" className="mr-1.5" />
               {L('Print Card', 'Imprimer', 'طباعة')}
             </Button>

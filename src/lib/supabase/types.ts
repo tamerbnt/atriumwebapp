@@ -105,6 +105,7 @@ export interface Database {
           email: string;
           phone?: string | null;
           phone_number?: string | null;
+          avatar_id?: string | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -115,6 +116,7 @@ export interface Database {
           email: string;
           phone?: string | null;
           phone_number?: string | null;
+          avatar_id?: string | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -400,6 +402,7 @@ export interface Database {
           full_name: string;
           email: string | null;
           phone: string | null;
+          avatar_id?: string | null;
           role: StaffRoleEnum;
           pin_hash: string | null;
           is_active: boolean;
@@ -415,6 +418,7 @@ export interface Database {
           full_name: string;
           email?: string | null;
           phone?: string | null;
+          avatar_id?: string | null;
           role?: StaffRoleEnum;
           pin_hash?: string | null;
           is_active?: boolean;

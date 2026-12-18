@@ -2,6 +2,7 @@ import React from 'react';
 import { Users, Plus } from 'lucide-react';
 import { formatMoney } from '../../../utils/rules';
 import { ScreenHeaderBar, ScreenKpiBanner } from '../../ui/kinetic';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 import { StaffLifecycleStatus } from '../../../types/index';
 
 interface StaffHeaderTrayProps {
@@ -64,8 +65,7 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
   const activePct = totalStaffCount > 0 ? Math.round((activeCount / totalStaffCount) * 100) : 0;
 
   const resolvedPageTitle =
-    headerTitle ||
-    (isAr ? 'الفريق والموارد' : isEn ? 'Team & Staff' : 'Équipe');
+    headerTitle || resolveScreenTitle('membership_session', 'staff', language);
 
   const resolvedBannerHeading =
     categoryTitle ||

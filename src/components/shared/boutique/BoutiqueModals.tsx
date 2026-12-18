@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { Printer, Undo2, Delete, Check, X } from 'lucide-react';
 import {
   selectCurrentSalesFromState,
@@ -468,7 +469,12 @@ export const ThermalReceiptModal: React.FC<{
             variant="primary"
             size="sm"
             icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => window.print()}
+            onClick={() =>
+              printActivePrintModal({
+                title: 'Ticket de Caisse 80mm',
+                format: '80mm',
+              })
+            }
           >
             {strings.printNow}
           </AtriumButton>

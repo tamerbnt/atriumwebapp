@@ -52,10 +52,10 @@ export const MembershipShopView: React.FC = React.memo(() => {
       headerIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
       headerTitle={
         isAr
-          ? 'متجر النادي والصندوق'
+          ? 'المتجر'
           : isEn
-          ? 'Pro-Shop & Register'
-          : 'Boutique Pro-Shop & Caisse'
+          ? 'Shop'
+          : 'Boutique'
       }
       headerSubtitle={
         isAr

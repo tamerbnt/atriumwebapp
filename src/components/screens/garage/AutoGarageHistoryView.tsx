@@ -207,7 +207,7 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<GarageLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل الورشة والمركبات', 'Historique Garage & Atelier', 'Auto Garage History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenScheduler
           ? {

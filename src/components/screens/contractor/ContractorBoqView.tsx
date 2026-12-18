@@ -798,7 +798,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الكميات' : isEn ? 'Quantities' : 'Devis'}
+        title={isAr ? 'الكميات' : isEn ? 'Estimates' : 'Devis'}
         primaryAction={
           canEditBoq
             ? {

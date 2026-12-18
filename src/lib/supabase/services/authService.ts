@@ -194,6 +194,81 @@ export const authService = {
     }
   },
 
+  async fetchAccountProfile(accountId: string): Promise<{
+    id: string;
+    fullName: string;
+    email: string;
+    phone?: string;
+    avatarId?: string;
+    isActive: boolean;
+    createdAt: string;
+  } | null> {
+    const client = getSupabaseClient();
+    if (!client || !accountId) return null;
+    try {
+      const { data, error } = await client
+        .from('accounts')
+        .select('id, full_name, email, phone_number, avatar_id, is_active, created_at')
+        .eq('id', accountId)
+        .maybeSingle();
+
+      if (error || !data) return null;
+      return {
+        id: data.id,
+        fullName: data.full_name || 'Account Owner',
+        email: data.email,
+        phone: (data as any).phone_number || undefined,
+        avatarId: (data as any).avatar_id || undefined,
+        isActive: Boolean(data.is_active),
+        createdAt: data.created_at,
+      };
+    } catch (err) {
+      console.warn('[authService] fetchAccountProfile failed:', err);
+      return null;
+    }
+  },
+
+  async updateOwnerAuthMetadata(meta: {
+    fullName?: string;
+    phoneNumber?: string | null;
+    avatarId?: string | null;
+  }): Promise<{ error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) return { error: null };
+    try {
+      const { data } = await client.auth.getSession();
+      if (!data?.session?.user) return { error: null };
+      const { error } = await client.auth.updateUser({
+        data: {
+          ...(meta.fullName !== undefined ? { full_name: meta.fullName } : {}),
+          ...(meta.phoneNumber !== undefined ? { phone_number: meta.phoneNumber } : {}),
+          ...(meta.avatarId !== undefined ? { avatar_id: meta.avatarId } : {}),
+        },
+      });
+      return { error: error ? new Error(error.message) : null };
+    } catch (err: any) {
+      console.warn('[authService] Failed to sync user profile metadata:', err);
+      return { error: new Error(err?.message || 'Failed to update profile metadata') };
+    }
+  },
+
+  async requestEmailChange(newEmail: string): Promise<{ error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error('Supabase is not configured') };
+    }
+    const clean = newEmail.trim().toLowerCase();
+    if (!clean || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
+      return { error: new Error('Invalid email address') };
+    }
+    try {
+      const { error } = await client.auth.updateUser({ email: clean });
+      return { error: error ? new Error(error.message) : null };
+    } catch (err: any) {
+      return { error: new Error(err?.message || 'Failed to request email change') };
+    }
+  },
+
   async updateUserSoundPreference(
     pref: { muted: boolean; volume: number } | null,
     updatedAt = Date.now()

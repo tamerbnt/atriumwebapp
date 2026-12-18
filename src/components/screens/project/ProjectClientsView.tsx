@@ -16,8 +16,11 @@ import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, 
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 export const ProjectClientsView: React.FC = () => {
+  const { language } = useTranslation();
   const businessCurrency = useBusinessCurrency();
   const {
     account,
@@ -81,7 +84,7 @@ export const ProjectClientsView: React.FC = () => {
       sourceVertical="project_milestone"
       entityType="pm_client"
       headerIcon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="Annonceurs & Clients Agence"
+      title={resolveScreenTitle('project_milestone', 'clients', language)}
       subtitle="Comptes annonceurs, contrats Retainer mensuels, projets & validation BAT"
       singularLabel="Annonceur"
       pluralLabel="Clients Agence"

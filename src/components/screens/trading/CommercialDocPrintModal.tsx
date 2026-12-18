@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   X,
   Printer,
@@ -116,7 +117,10 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 	}, [isOpen, doc?.id, doc?.type, doc?.docNumber, currentBusiness?.id, fiscalHeader.companyName]);
 
 	const handlePrint = () => {
-		window.print();
+		printActivePrintModal({
+			title: doc?.docNumber || 'Document Commercial',
+			format: 'a4',
+		});
 	};
 	const roundedNetToPay = doc ? Math.round(doc.netToPay) : 0;
 	const amountInWordsFr = doc ? numberToWordsFrench(roundedNetToPay) : "";

@@ -1528,45 +1528,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
       <ScreenHeaderBar
         icon={<FolderKanban size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          activeTab === 'portfolio'
-            ? isAr
-              ? 'المشاريع'
-              : isEn
-              ? 'Projects'
-              : 'Projets'
-            : activeTab === 'gantt'
-            ? t('pm_depth_tab_gantt')
-            : activeTab === 'billing'
-            ? t('pm_depth_tab_billing_portal')
-            : activeTab === 'timesheets'
-            ? t('pm_depth_tab_timesheets')
-            : activeTab === 'catalog'
-            ? isAr
-              ? 'الكتالوج'
-              : isEn
-              ? 'Catalog'
-              : 'Catalogue'
-            : activeTab === 'orders'
-            ? isAr
-              ? 'الطلبات'
-              : isEn
-              ? 'Orders'
-              : 'Commandes'
-            : activeTab === 'bat'
-            ? isNonPrintMode
-              ? t('pm_depth_nav_deliverables')
-              : isAr
-              ? 'المراجعات'
-              : isEn
-              ? 'Proofs'
-              : 'Revue BAT'
-            : isAr
-            ? 'المشتريات'
-            : isEn
-            ? 'Purchases'
-            : 'Achats'
-        }
+        title={isAr ? 'المشاريع' : isEn ? 'Projects' : 'Projets'}
         secondaryActions={
           <AtriumButton
             variant="outline"
@@ -2236,7 +2198,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         {
                           id: 'print',
                           label: isAr ? 'للمطبعة' : isEn ? 'To Print' : 'Imprimeur',
-                          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                          icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
                         },
                         {
@@ -2254,7 +2216,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         {
                           id: 'print',
                           label: isAr ? 'إرسال للمطبعة' : isEn ? 'Send to Printer' : 'Envoyer Imprimeur',
-                          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                          icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
                           onClick: () => batchUpdatePmPrintOrderStatus([order.id], 'in_print'),
                         },
                         {

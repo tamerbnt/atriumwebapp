@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 import {
   Scale,
   Calendar,
@@ -992,21 +993,13 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
   const pendingHearingCount = roleScopedMatters.filter((m) => m.status === 'PendingHearing').length;
   const totalCarpaTrust = roleScopedMatters.reduce((acc, m) => acc + (m.trustEscrowBalanceDzd || 0), 0);
 
-  const headerTitle = isNotary
-    ? isAr
-      ? 'العقود'
-      : isEn
-      ? 'Deeds'
-      : 'Actes'
-    : activeLegalRole === 'secretaire_caisse'
-    ? isAr
-      ? 'العملاء'
-      : 'Clients'
-    : isAr
-    ? 'القضايا'
-    : isEn
-    ? 'Cases'
-    : 'Dossiers';
+  const headerTitle = resolveScreenTitle('legal_accounting', 'members', language, {
+    role: activeLegalRole,
+    legalPracticeMode:
+      typeof businessConfig?.categorySettings?.legalPracticeMode === 'string'
+        ? businessConfig.categorySettings.legalPracticeMode
+        : undefined,
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">

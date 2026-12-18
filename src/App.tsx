@@ -41,6 +41,7 @@ import { ScreenFocusProvider } from './components/ui/kinetic/ScreenFocusContext'
 import { AccessRestrictedView } from './components/common/AccessRestrictedView';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { OfflineIndicator } from './components/common/PWAControls';
+import { GlobalPrintRecoveryOverlay } from './components/modals/GlobalPrintRecoveryOverlay';
 import {
   canAccessRoute,
   getEffectivePermissionContext,
@@ -2898,6 +2899,7 @@ export default function App() {
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />
       <OfflineIndicator />
+      <GlobalPrintRecoveryOverlay />
     </AppleOverscrollProvider>
   );
 }

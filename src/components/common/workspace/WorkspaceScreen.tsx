@@ -51,6 +51,7 @@ import {
   evaluateBiKpiRegistry,
   resolveBiPeriodBounds,
 } from '../../../utils/biKpiRegistry';
+import { BiReportPrintPreviewModal } from '../../modals/BiReportPrintPreviewModal';
 import { t } from '../../../utils/i18n';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { getCategoryFiscalDefaults } from '../../../utils/businessConfig';
@@ -301,6 +302,12 @@ export const WorkspaceScreen: React.FC = () => {
   const [basis, setBasis] = useState<WorkspaceAccountingBasis>('accrual');
   const [displayCurrency, setDisplayCurrency] = useState<string>('DZD');
   const [inspectRequest, setInspectRequest] = useState<WorkspaceInspectRequest | null>(null);
+  const [biPreview, setBiPreview] = useState<{
+    title: string;
+    subtitle?: string;
+    html: string;
+    filenameBase: string;
+  } | null>(null);
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = (tabTransition.settledTab || activeTab) as WorkspaceTabId;
@@ -780,7 +787,12 @@ export const WorkspaceScreen: React.FC = () => {
         printTemplate: activePrintTemplate,
         language,
       });
-      triggerClientDownload(html, 'text/html;charset=utf-8', `atrium-workspace-${snap.id}.html`);
+      setBiPreview({
+        title: snap.title,
+        subtitle: `${snap.periodStart} → ${snap.periodEnd}`,
+        html,
+        filenameBase: `atrium-workspace-${snap.id}`,
+      });
     },
     [state.currentBusiness, getEvaluatedBiNow, activePrintTemplate, language]
   );
@@ -824,7 +836,12 @@ export const WorkspaceScreen: React.FC = () => {
         printTemplate: activePrintTemplate,
         language,
       });
-      triggerClientDownload(html, 'text/html;charset=utf-8', `atrium-workspace-a4-${snapshot.periodEnd}.html`);
+      setBiPreview({
+        title: snapshot.title,
+        subtitle: `${biData.bounds.periodStart} → ${biData.bounds.periodEnd}`,
+        html,
+        filenameBase: `atrium-workspace-a4-${snapshot.periodEnd}`,
+      });
       showToast({
         type: 'success',
         title: snapshot.title,
@@ -1458,7 +1475,7 @@ export const WorkspaceScreen: React.FC = () => {
     >
       <ScreenHeaderBar
         icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={wtxt(language, 'Workspace', 'Espace Groupe', 'مساحة العمل')}
+        title={wtxt(language, 'Reports', 'Rapports', 'التقارير')}
         secondaryActions={
           <>
             {authScope.isOwnerOrExecutive && (
@@ -1701,6 +1718,17 @@ export const WorkspaceScreen: React.FC = () => {
         }
         onRemoveRegionalAssignment={(id) => removeRegionalBranchAssignment(id)}
         onDecideApproval={(input) => decidePlatformApprovalRequest(input)}
+      />
+
+      <BiReportPrintPreviewModal
+        isOpen={Boolean(biPreview)}
+        onClose={() => setBiPreview(null)}
+        title={biPreview?.title || 'Workspace BI Report'}
+        subtitle={biPreview?.subtitle}
+        html={biPreview?.html || ''}
+        filenameBase={biPreview?.filenameBase || 'atrium-workspace-report'}
+        language={language}
+        onExportCsv={handleExportCsv}
       />
     </div>
   );

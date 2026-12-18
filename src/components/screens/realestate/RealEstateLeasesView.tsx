@@ -622,7 +622,7 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Key size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'العقود' : isEn ? 'Leases' : 'Baux Locatifs'}
+        title={isAr ? 'العقود' : isEn ? 'Leases' : 'Baux'}
         secondaryActions={
           workspaceTab === 'leases' ? (
             <AtriumButton

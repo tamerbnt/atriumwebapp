@@ -7,8 +7,11 @@ import type { AgriTradeBatch, AgriWeighbridgeTicket } from '../../../types/index
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 export const AgricultureClientsView: React.FC = () => {
+  const { language } = useTranslation();
   const { weighbridgeTickets, tradeBatches } = useAgricultureData();
   const businessCurrency = useBusinessCurrency();
 
@@ -34,7 +37,7 @@ export const AgricultureClientsView: React.FC = () => {
       sourceVertical="agriculture_farming"
       entityType="member"
       headerIcon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="Acheteurs, Coopératives, Abattoirs & Laiteries"
+      title={resolveScreenTitle('agriculture_farming', 'clients', language)}
       subtitle="Carte Fellaḥ, agréments sanitaires, chaîne du froid, pesées pont-bascule & pass QR tare"
       singularLabel="Partenaire Agricole"
       pluralLabel="Clients & Coopératives"

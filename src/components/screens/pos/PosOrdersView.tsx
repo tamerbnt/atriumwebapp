@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   ClipboardList,
   Receipt,
@@ -889,7 +890,19 @@ export const PosOrdersView: React.FC = () => {
 
       <ScreenHeaderBar
         icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الطلبات' : isEn ? 'Orders' : 'Commandes'}
+        title={
+          isKitchenOnlyRole
+            ? isAr
+              ? 'المطبخ'
+              : isEn
+              ? 'Kitchen'
+              : 'Cuisine'
+            : isAr
+            ? 'الطلبات'
+            : isEn
+            ? 'Orders'
+            : 'Commandes'
+        }
         primaryAction={
           isReadOnlyAuditor || isKitchenOnlyRole
             ? undefined
@@ -1975,7 +1988,7 @@ export const PosOrdersView: React.FC = () => {
                   tone="accent"
                   size={40}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Ticket POS 80mm', format: '80mm' })}
                 >
                   {isAr ? 'طباعة الوصل' : isEn ? 'Print 80mm Receipt' : 'Imprimer Ticket 80mm'}
                 </Button>

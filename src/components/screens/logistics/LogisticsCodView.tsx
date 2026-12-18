@@ -23,7 +23,7 @@ import {
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { cloneSnapshot, pickLocalizedText, registerUndoEntry } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { LogisticsShipment } from '../../../types';
+import { CourierCashDischarge, LogisticsShipment } from '../../../types';
 import { useLogisticsData } from './logisticsData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -133,6 +133,7 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
 
   const [isSfp01ModalOpen, setIsSfp01ModalOpen] = useState(false);
   const [receiptShipment, setReceiptShipment] = useState<LogisticsShipment | null>(null);
+  const [receiptDischarge, setReceiptDischarge] = useState<CourierCashDischarge | null>(null);
   const [trackingShipment, setTrackingShipment] = useState<LogisticsShipment | null>(null);
   const [activeTab, setActiveTab] = useState<string>(() =>
     isCodDischargeEnabled ? 'shipments' : isDriverPayrollEnabled ? 'driver_payroll' : 'operations'
@@ -1573,8 +1574,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                 label: 'Reçu',
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
-                  showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression décharge', 'info');
-                  window.print();
+                  setReceiptShipment(null);
+                  setReceiptDischarge(d);
                 },
               },
               {
@@ -1590,8 +1591,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                 label: 'Reçu',
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => {
-                  showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression décharge', 'info');
-                  window.print();
+                  setReceiptShipment(null);
+                  setReceiptDischarge(d);
                 },
               },
               {
@@ -2156,15 +2157,70 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       />
 
       <PrintSheetModal
-        isOpen={Boolean(receiptShipment)}
-        onClose={() => setReceiptShipment(null)}
+        isOpen={Boolean(receiptShipment || receiptDischarge)}
+        onClose={() => {
+          setReceiptShipment(null);
+          setReceiptDischarge(null);
+        }}
         language={language}
         format="80mm"
         docTypeKey="log_cod"
-        title={isAr ? 'وصل تحويل مستحقات التاجر COD' : 'Bordereau de Reversement COD'}
-        subtitle={receiptShipment ? `${receiptShipment.trackingCode} · ${receiptShipment.merchantName || receiptShipment.recipientName}` : undefined}
+        title={
+          receiptDischarge
+            ? isAr
+              ? 'محضر تبرئة ذمة السائق'
+              : 'PV de Décharge Chauffeur'
+            : isAr
+            ? 'وصل تحويل مستحقات التاجر COD'
+            : 'Bordereau de Reversement COD'
+        }
+        subtitle={
+          receiptDischarge
+            ? `${receiptDischarge.dischargeNumber} · ${receiptDischarge.courierStaffId}`
+            : receiptShipment
+            ? `${receiptShipment.trackingCode} · ${receiptShipment.merchantName || receiptShipment.recipientName}`
+            : undefined
+        }
         pages={
-          receiptShipment
+          receiptDischarge
+            ? [
+                {
+                  id: receiptDischarge.id,
+                  title: isAr
+                    ? `محضر تبرئة ${receiptDischarge.dischargeNumber}`
+                    : `PV DÉCHARGE — ${receiptDischarge.dischargeNumber}`,
+                  subtitle: receiptDischarge.courierStaffId,
+                  badgeText:
+                    receiptDischarge.status === 'Clean'
+                      ? isAr
+                        ? 'مطابق'
+                        : 'Conforme'
+                      : isAr
+                      ? 'فارق'
+                      : 'Écart',
+                  sections: [
+                    {
+                      heading: isAr ? 'بيانات التسليم' : 'Références Tournée',
+                      rows: [
+                        { label: isAr ? 'رقم المحضر' : 'N° Décharge', value: receiptDischarge.dischargeNumber },
+                        { label: isAr ? 'السائق' : 'Chauffeur', value: receiptDischarge.courierStaffId },
+                        { label: isAr ? 'التاريخ' : 'Horodatage', value: receiptDischarge.timestamp.replace('T', ' ').slice(0, 16) },
+                      ],
+                    },
+                    {
+                      heading: isAr ? 'مطابقة الصندوق' : 'Rapprochement Caisse',
+                      rows: [
+                        { label: isAr ? 'المبلغ المتوقع' : 'COD Attendu', value: formatMoney(receiptDischarge.expectedCodDzd, businessCurrency) },
+                        { label: isAr ? 'المبلغ المحصل' : 'Espèces Comptées', value: formatMoney(receiptDischarge.actualCashTurnedInDzd, businessCurrency) },
+                        { label: isAr ? 'الفارق' : 'Écart', value: `${receiptDischarge.discrepancyDzd} ${businessCurrency}` },
+                      ],
+                    },
+                  ],
+                  signatureLeft: isAr ? 'أمين الصندوق / المشرف' : 'Caissier / Superviseur Hub',
+                  signatureRight: isAr ? 'توقيع السائق' : 'Signature Chauffeur',
+                },
+              ]
+            : receiptShipment
             ? (() => {
                 const { codFee, net } = computeMerchantCodNet(receiptShipment);
                 const isSettled = settledIds.includes(receiptShipment.id);

@@ -965,31 +965,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
 
       <ScreenHeaderBar
         icon={<Radio size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          activeTab === 'missions'
-            ? isAr
-              ? 'المهام'
-              : isEn
-              ? 'Missions'
-              : 'Missions'
-            : activeTab === 'attendance'
-            ? isAr
-              ? 'الحضور'
-              : isEn
-              ? 'Roll Call'
-              : 'Pointage'
-            : activeTab === 'staffing'
-            ? isAr
-              ? 'التوظيف'
-              : isEn
-              ? 'Staffing'
-              : 'Équipes'
-            : isAr
-            ? 'المصاريف'
-            : isEn
-            ? 'Expenses'
-            : 'Dépenses'
-        }
+        title={isAr ? 'الميدان' : isEn ? 'Field Ops' : 'Missions'}
         secondaryActions={
           <button
             type="button"

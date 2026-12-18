@@ -78,6 +78,7 @@ import {
   getCategoryScreenDefs,
   type CategoryScreenDef,
 } from '../../utils/categoryScreens';
+import { resolveScreenTitle } from '../../utils/screenTitles';
 import { preloadCategoryScreens, preloadScreen } from '../screens/lazyScreens';
 import {
   isPhase2_5Enabled,
@@ -266,10 +267,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
     groupLabel?: string;
   }>>(() => {
     const lang = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
-    const dashboardLabel =
-      lang === 'ar' ? 'التحليلات' : lang === 'fr' ? 'Analytique' : 'Analytics';
-    const pick = (en: string, fr: string, ar: string) =>
-      lang === 'ar' ? ar : lang === 'en' ? en : fr;
 
     const permState: RolePermissionState = {
       currentUser,
@@ -305,11 +302,37 @@ const SidebarInner: React.FC<SidebarProps> = ({
         strokeWidth: 1.8,
       });
 
-    const legalPracticeMode = businessConfig?.categorySettings?.legalPracticeMode;
+    const resolveRoleForTitle = (): string | undefined => {
+      switch (category) {
+        case 'pos_inventory':
+          return activePosRole;
+        case 'legal_accounting':
+          return activeLegalRole;
+        case 'project_milestone':
+          return activePmRole;
+        case 'auto_garage':
+          return activeGarageRole;
+        case 'real_estate':
+          return activeRealEstateRole;
+        case 'manufacturing_production':
+          return activeManufacturingRole;
+        case 'logistics_delivery':
+          return activeLogisticsRole;
+        case 'construction_contractor':
+          return activeContractorRole;
+        default:
+          return undefined;
+      }
+    };
+
+    const legalPracticeModeRaw =
+      typeof businessConfig?.categorySettings?.legalPracticeMode === 'string'
+        ? businessConfig.categorySettings.legalPracticeMode
+        : undefined;
     const isNotary =
-      activeLegalRole === 'notaire_titulaire' || legalPracticeMode === 'Notaire';
-    const isAccounting =
-      activeLegalRole === 'expert_comptable' || legalPracticeMode === 'Comptable';
+      activeLegalRole === 'notaire_titulaire' ||
+      String(legalPracticeModeRaw || '').trim().toLowerCase() === 'notaire' ||
+      String(legalPracticeModeRaw || '').trim().toLowerCase() === 'notary';
 
     const resolveScreenVisuals = (
       def: CategoryScreenDef
@@ -320,506 +343,52 @@ const SidebarInner: React.FC<SidebarProps> = ({
       label: string;
     } => {
       const id = def.id as ActiveScreen;
-      const defaultTitle = def.label[lang] || def.label.fr || def.id;
       let icon = renderIconForKey(def.iconKey, def.id);
-      let title = defaultTitle;
-      let label = defaultTitle;
+      const label = resolveScreenTitle(category, id, language, {
+        role: resolveRoleForTitle(),
+        legalPracticeMode: legalPracticeModeRaw,
+        isWebsiteInboxOnly: id === 'website' && isWebsiteScopedToInboxOnly(category, permState),
+        fallbackLabel: def.label,
+      });
 
-      // Universal cross-category screens
-      if (id === 'staff') {
-        const l =
-          category === 'project_milestone'
-            ? pick('Agency Team', 'Équipe Agence', 'فريق الوكالة')
-            : pick('Staff', 'Équipe', 'الفريق');
-        return { id, icon, title: l, label: l };
-      }
-      if (id === 'history') {
-        const l =
-          category === 'pos_inventory' ? t('nav_pos_ledger', language) : t('nav_history', language);
-        return { id, icon, title: l, label: l };
-      }
-      if (id === 'tasks') {
-        const l = t('nav_tasks', language);
-        return { id, icon, title: l, label: l };
-      }
-      if (id === 'website') {
-        const l = isWebsiteScopedToInboxOnly(category, permState)
-          ? pick('Website · Signups', 'Site Web · Inscriptions', 'الموقع · التسجيلات')
-          : t('nav_website', language);
-        return { id, icon, title: l, label: l };
-      }
-      if (id === 'bi_reports') {
-        const l = t('phase2_bi_nav', language);
-        return { id, icon, title: l, label: l };
-      }
-      if (id === 'settings') {
-        const l = t('nav_settings', language);
-        return { id, icon, title: l, label: l };
-      }
-
-      // Per-category compact rail labels & role-workstation display cues (zero role omission)
-      switch (category) {
-        case 'project_milestone': {
-          const isAcctDir = activePmRole === 'account_director';
-          if (id === 'pm_dir_dashboard') {
-            return {
-              id,
-              icon: <Activity size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: dashboardLabel,
-              label: dashboardLabel,
-            };
-          }
-          if (id === 'pm_cp_projects') {
-            const l = isNonPrintProjectTrade
-              ? pick('Projects & Deliverables', 'Projets & Livrables', 'المشاريع والتسليمات')
-              : t('nav_pm_cp_projects', language);
-            return {
-              id,
-              icon: isAcctDir ? <Layers size={20} strokeWidth={1.8} aria-hidden="true" /> : icon,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'pm_crea_kanban') {
-            const l = t('nav_pm_crea_kanban', language);
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'pm_sup_missions') {
-            const l = t('nav_pm_sup_missions', language);
-            return {
-              id,
-              icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'pm_rh_talents') {
-            const l = pick('Talents & Promoters', 'Talents & Animateurs', 'المواهب والمنشطون');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Clients', 'العملاء');
-            return { id, icon, title: l, label: l };
-          }
-          break;
+      // Preserve category/role-specific visual icons while keeping titles unified
+      if (category === 'project_milestone') {
+        if (id === 'pm_dir_dashboard') {
+          icon = <Activity size={20} strokeWidth={1.8} aria-hidden="true" />;
+        } else if (id === 'pm_cp_projects' && activePmRole === 'account_director') {
+          icon = <Layers size={20} strokeWidth={1.8} aria-hidden="true" />;
+        } else if (id === 'pm_sup_missions') {
+          icon = <Radio size={20} strokeWidth={1.8} aria-hidden="true" />;
         }
-
-        case 'freelance_solo': {
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'members') return { id, icon, title: t('nav_solo_clients', language), label: terminology.members };
-          if (id === 'scheduler') return { id, icon, title: t('nav_solo_deliverables', language), label: terminology.scheduler };
-          if (id === 'shop') {
-            const l = pick('Commercial & Billing', 'Commercial & Facturation', 'التجارة والفوترة');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        case 'pos_inventory': {
-          const isKitchen = activePosRole === 'kitchen';
-          if (id === 'dashboard') {
-            return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          }
-          if (id === 'shop') {
-            const l = pick('Register', 'Caisse', 'الصندوق');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'scheduler') {
-            const l = pick('Inventory', 'Stock', 'المخزون');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'registrations') {
-            const l = isKitchen
-              ? pick('Kitchen Orders', 'Commandes KDS', 'طلبات المطبخ')
-              : pick('Orders', 'Commandes', 'الطلبات');
-            return {
-              id,
-              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Clients', 'العملاء');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        case 'appointment_service': {
-          if (id === 'dashboard') {
-            return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          }
-          if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
-          if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
-          if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };
-          break;
-        }
-
-        case 'rental_booking': {
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
-          if (id === 'registrations') {
-            return {
-              id,
-              icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: terminology.registration,
-              label: terminology.registration,
-            };
-          }
-          if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };
-          if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
-          break;
-        }
-
-        case 'education_cohort': {
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
-          if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
-          if (id === 'shop') return { id, icon, title: terminology.plan, label: terminology.plan };
-          break;
-        }
-
-        case 'trading_commercial': {
-          if (id === 'trading_dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'trading_sales') {
-            const l = pick('Sales', 'Ventes', 'المبيعات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'trading_purchases') {
-            const l = pick('Purchases', 'Achats', 'المشتريات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'trading_inventory') {
-            const l = pick('Stock', 'Stocks', 'المخزون');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'trading_directory') {
-            const l = pick('Directory', 'Contacts', 'الشركاء');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'trading_catalog') {
-            const l = pick('Catalog', 'Articles', 'المنتجات');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        case 'medical_clinic': {
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'scheduler') {
-            const l = pick('Queue', 'Attente', 'الانتظار');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'agenda') {
-            const l = pick('Agenda', 'Agenda', 'المواعيد');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'members') {
-            const l = pick('Patients', 'Patients', 'المرضى');
-            return {
-              id,
-              icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'shop') {
-            const l = pick('Prescriptions', 'Ordonnances', 'الوصفات');
-            return {
-              id,
-              icon: <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'registrations') {
-            const l = pick('Certificates', 'Certificats', 'الشهادات');
-            return {
-              id,
-              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          break;
-        }
-
-        case 'auto_garage': {
-          const gRole = activeGarageRole as string;
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'scheduler') {
-            const l =
-              gRole === 'reception'
-                ? pick('Intake', 'Réception', 'الاستقبال')
-                : gRole === 'mecanicien'
-                ? pick('Bays', 'Ponts', 'الأرصفة')
-                : pick('Repairs', 'Réparations', 'الإصلاحات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'members') {
-            const l =
-              gRole === 'mecanicien'
-                ? pick('Diagnostics', 'Diagnostic', 'الفحص')
-                : pick('Vehicles', 'Véhicules', 'المركبات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Clients', 'العملاء');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'shop') {
-            const l =
-              gRole === 'reception'
-                ? pick('Handover', 'Sorties', 'التسليم')
-                : pick('Parts', 'Pièces', 'قطع الغيار');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        case 'real_estate': {
-          const reRole = activeRealEstateRole as string;
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'realestate_mandates') {
-            const l =
-              reRole === 'notaire_compta'
-                ? pick('Fees', 'Honoraires', 'العمولات')
-                : pick('Mandates', 'Mandats', 'الوكالات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'members') {
-            const l = pick('Properties', 'Biens', 'العقارات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Clients', 'العملاء');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'scheduler') {
-            const l = pick('Leases', 'Contrats', 'العقود');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'registrations') {
-            const l =
-              reRole === 'gestionnaire_locatif'
-                ? pick('Inspections', 'Inspections', 'المعاينة')
-                : pick('Visits', 'Visites', 'الزيارات');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        case 'manufacturing_production': {
-          const mfgRole = activeManufacturingRole as string;
-          if (id === 'dashboard') {
-            return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          }
-          if (id === 'scheduler') {
-            const l =
-              mfgRole === 'qualite'
-                ? pick('Quality & Calibration', 'Qualité & Mesures', 'الجودة والمعايرة')
-                : pick('Orders & QC', 'Production & QC', 'التصنيع والجودة');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'registrations') {
-            const l =
-              mfgRole === 'operateur'
-                ? pick('Workstation', 'Poste Atelier', 'محطة العمل')
-                : pick('Workstation & OF', 'Poste & Ordres OF', 'محطة العمل');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'shop') {
-            const l = pick('Recipes', 'Recettes', 'الوصفات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'members') {
-            const l = pick('Materials', 'Matières', 'المواد');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Clients B2B', 'العملاء');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        case 'legal_accounting': {
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'members') {
-            const l = isNotary
-              ? pick('Deeds & Escrow', 'Actes & Dépôts', 'العقود والودائع')
-              : isAccounting
-              ? pick('Mandates & Ledger', 'Mandats & Compta', 'الشركات والمحاسبة')
-              : pick('Cases & Fees', 'Dossiers & Honoraires', 'القضايا والأتعاب');
-            return {
-              id,
-              icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'clients') {
-            const l = isNotary
-              ? pick('Clients & Parties', 'Parties & Clients', 'الأطراف والعملاء')
-              : isAccounting
-              ? pick('Clients', 'Clients', 'العملاء')
-              : pick('Clients', 'Mandants', 'الموكلون');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'scheduler') {
-            const l = isNotary
-              ? pick('Registry', 'Foncier', 'الشهر العقاري')
-              : isAccounting
-              ? pick('Tax Dates', 'Échéances', 'المواعيد')
-              : pick('Hearings', 'Audiences', 'الجلسات');
-            return {
-              id,
-              icon: isNotary
-                ? <Landmark size={20} strokeWidth={1.8} aria-hidden="true" />
-                : icon,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'registrations') {
-            const l = isNotary
-              ? pick('Archives', 'Archives', 'الأرشيف')
-              : isAccounting
-              ? pick('Audit', 'Audit', 'التدقيق')
-              : pick('Vault', 'Documents', 'المستندات');
-            return {
-              id,
-              icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          break;
-        }
-
-        case 'logistics_delivery': {
-          const isStopDesk = activeLogisticsRole === 'stop_desk_agent';
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'members') {
-            const l = isStopDesk
-              ? pick('Counter', 'Guichet', 'الاستلام')
-              : pick('Parcels', 'Colis', 'الطرود');
-            return {
-              id,
-              icon: <Package size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients & COD', 'Expéditeurs & COD', 'التجار والتحصيل');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'scheduler') {
-            const l = pick('Runs', 'Tournées', 'المسارات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'registrations') {
-            const l = pick('Scanner', 'Scanner', 'الماسح');
-            return {
-              id,
-              icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          break;
-        }
-
-        case 'construction_contractor': {
-          const btpRole = activeContractorRole as string;
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'members') {
-            const l =
-              btpRole === 'gerant'
-                ? pick('Projects', 'Projets', 'المشاريع')
-                : pick('Sites & Billing', 'Chantiers & DGP', 'الورشات والكشوف');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Clients BTP', 'أصحاب المشاريع');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'shop') {
-            const l = pick('Quantities', 'Devis', 'الكميات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'scheduler') {
-            const l =
-              btpRole === 'chef_chantier'
-                ? pick('Attendance', 'Pointage', 'الحضور')
-                : btpRole === 'metreur' || btpRole === 'daf_metreur'
-                ? pick('Statements', 'Situations', 'الكشوف')
-                : pick('Deadlines', 'Délais', 'الآجال');
-            return {
-              id,
-              icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-              title: l,
-              label: l,
-            };
-          }
-          break;
-        }
-
-        case 'agriculture_farming': {
-          if (id === 'dashboard') return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          if (id === 'members') {
-            const l = pick('Parcels', 'Parcelles', 'القطع');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'clients') {
-            const l = pick('Clients', 'Acheteurs & Coop.', 'الزبائن والتعاونيات');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'scheduler') {
-            const l = pick('Crops', 'Cultures', 'المحاصيل');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'shop') {
-            const l = pick('Harvest & Weighbridge', 'Récoltes & Bascule', 'الحصاد والميزان');
-            return { id, icon, title: l, label: l };
-          }
-          if (id === 'registrations') {
-            const l = pick('Livestock', 'Cheptel', 'المواشي');
-            return { id, icon, title: l, label: l };
-          }
-          break;
-        }
-
-        default: {
-          // membership_session & fallback
-          if (id === 'dashboard') {
-            return { id, icon, title: dashboardLabel, label: dashboardLabel };
-          }
-          if (id === 'kiosk') {
-            const l = pick('Check-In', 'Borne Accueil', 'كشك الدخول');
-            return { id, icon, title: pick('Check-In Kiosk', 'Borne d’accueil', 'كشك الدخول'), label: l };
-          }
-          if (id === 'members') return { id, icon, title: terminology.members, label: terminology.members };
-          if (id === 'scheduler') return { id, icon, title: terminology.scheduler, label: terminology.scheduler };
-          if (id === 'shop') return { id, icon, title: terminology.shop, label: terminology.shop };
-          break;
-        }
+      } else if (category === 'pos_inventory' && id === 'registrations') {
+        icon = <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />;
+      } else if (category === 'rental_booking' && id === 'registrations') {
+        icon = <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />;
+      } else if (category === 'medical_clinic') {
+        if (id === 'members') icon = <Users size={20} strokeWidth={1.8} aria-hidden="true" />;
+        else if (id === 'shop') icon = <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />;
+        else if (id === 'registrations') icon = <FileText size={20} strokeWidth={1.8} aria-hidden="true" />;
+      } else if (category === 'legal_accounting') {
+        if (id === 'members') icon = <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />;
+        else if (id === 'scheduler' && isNotary) icon = <Landmark size={20} strokeWidth={1.8} aria-hidden="true" />;
+        else if (id === 'registrations') icon = <FileText size={20} strokeWidth={1.8} aria-hidden="true" />;
+      } else if (category === 'logistics_delivery') {
+        if (id === 'members') icon = <Package size={20} strokeWidth={1.8} aria-hidden="true" />;
+        else if (id === 'registrations') icon = <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />;
+      } else if (category === 'construction_contractor' && id === 'scheduler') {
+        icon = <Clock size={20} strokeWidth={1.8} aria-hidden="true" />;
       }
 
-      return { id, icon, title, label };
+      return { id, icon, title: label, label };
     };
 
     const categoryDefs = getCategoryScreenDefs(category, {
       isNonPrintProjectTrade,
-      legalPracticeMode:
-        typeof businessConfig?.categorySettings?.legalPracticeMode === 'string'
-          ? businessConfig.categorySettings.legalPracticeMode
-          : undefined,
+      legalPracticeMode: legalPracticeModeRaw,
       accountId,
     });
 
+    const homeLabel = resolveScreenTitle(category, 'home', language);
     const items: Array<{
       id: ActiveScreen;
       icon: React.ReactNode;
@@ -829,8 +398,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
       {
         id: 'home',
         icon: <Home size={20} strokeWidth={1.8} aria-hidden="true" />,
-        title: t('nav_home', language),
-        label: t('nav_home', language),
+        title: homeLabel,
+        label: homeLabel,
       },
       ...categoryDefs
         .filter((def) => {
@@ -854,11 +423,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
       !canAccessRoute(category, permState, 'settings') &&
       canAccessRoute(category, permState, 'preferences')
     ) {
+      const prefsLabel = resolveScreenTitle(category, 'preferences', language);
       items.push({
         id: 'preferences',
         icon: <Settings size={20} strokeWidth={1.8} aria-hidden="true" />,
-        title: t('nav_preferences', language),
-        label: t('nav_preferences', language),
+        title: prefsLabel,
+        label: prefsLabel,
       });
     }
 

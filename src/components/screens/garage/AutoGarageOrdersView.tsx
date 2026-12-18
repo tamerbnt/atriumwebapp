@@ -886,17 +886,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          isAr
-            ? 'الإصلاحات'
-            : isEn
-            ? activeGarageRole === 'mecanicien'
-              ? 'Bays'
-              : 'Repairs'
-            : activeGarageRole === 'mecanicien'
-            ? 'Ponts'
-            : 'Réparations'
-        }
+        title={isAr ? 'الإصلاحات' : isEn ? 'Repairs' : 'Réparations'}
         secondaryActions={
           displayMode !== 'billing' ? (
             <Button

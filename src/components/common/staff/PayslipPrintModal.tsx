@@ -22,6 +22,7 @@ import {
 } from '../../../utils/autoIdEngine';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 interface PayslipPrintModalProps {
   isOpen: boolean;
@@ -102,7 +103,14 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
   }, [isOpen, slip, resolvedBusinessName]);
 
   const handlePrint = () => {
-    window.print();
+    printActivePrintModal({
+      title: `${slip?.receiptNumber || 'Payslip'} - ${slip?.staffFullName || ''}`.trim(),
+      format: 'a4',
+      language: (language === 'ar' || language === 'en' ? language : 'fr'),
+      direction: isAr ? 'rtl' : 'ltr',
+      accentColor,
+      targetSelector: '#payslip-document',
+    });
   };
 
   const slipVerifyUrl = slip

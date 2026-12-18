@@ -547,7 +547,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
 
       <ScreenHeaderBar
         icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'المحطة 03' : isEn ? 'Station 03' : 'Poste 03'}
+        title={isAr ? 'الورشة' : isEn ? 'Workstation' : 'Atelier'}
         secondaryActions={
           <LiveSelect
             size="md"

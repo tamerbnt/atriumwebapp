@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { Printer, X, Scale, Download, FileCode2, Share2 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -82,7 +83,10 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
   }, [isOpen, ticket?.id, ticket?.ticketNumber, ticket?.truckPlate, currentBusiness?.id, currentBusiness?.name]);
 
   const handlePrint = () => {
-    window.print();
+    printActivePrintModal({
+      title: 'Ticket Pont-Bascule',
+      format: 'a4',
+    });
   };
 
   const isCash = ticket ? (ticket.paymentMethod === 'cash' || (ticket.paymentMethod as any) === 'especes') : false;

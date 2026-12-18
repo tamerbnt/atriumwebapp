@@ -229,7 +229,7 @@ export const RealEstateHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<RealEstateLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل العقارات والوكالات', 'Historique Immobilier & Gestion', 'Real Estate History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenMembers
           ? {

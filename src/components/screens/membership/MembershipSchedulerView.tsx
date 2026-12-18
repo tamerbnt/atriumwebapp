@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 import {
   Plus,
   Clock,
@@ -865,7 +866,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
     <div className="space-y-6 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
         icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={terminology.scheduler}
+        title={resolveScreenTitle('membership_session', 'scheduler', language)}
         primaryAction={
           isReadOnlyAuditor || !showClasses || displaySectionMode !== 'classes'
             ? undefined

@@ -8,8 +8,11 @@ import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection }
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { ALGERIA_58_WILAYAS } from '../../../utils/algerianWilayas';
+import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 export const RealEstateClientsView: React.FC = () => {
+  const { language } = useTranslation();
   const businessCurrency = useBusinessCurrency();
   const { properties, leases, buyers } = useRealEstateData();
 
@@ -23,7 +26,7 @@ export const RealEstateClientsView: React.FC = () => {
       sourceVertical="real_estate"
       entityType="member"
       headerIcon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="Clients Immobiliers (Acheteurs, Locataires & Bailleurs)"
+      title={resolveScreenTitle('real_estate', 'clients', language)}
       singularLabel="Contact Immo"
       pluralLabel="Clients Immobiliers"
       columns={[

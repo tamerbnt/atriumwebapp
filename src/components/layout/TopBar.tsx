@@ -40,7 +40,9 @@ import {
   Check,
   Globe,
   Layout,
+  User,
 } from 'lucide-react';
+import { Avatar } from '../ui/Avatar';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
 import { PWAInstallButton } from '../common/PWAControls';
 import {
@@ -63,6 +65,7 @@ import {
   stopTimerAction as stopTimer,
   setLanguageAction as setLanguage,
   setDensityAction as setDensity,
+  openSettingsTabAction as openSettingsTab,
   atriumActions,
   useTimerState,
 } from '../../services/store';
@@ -87,6 +90,7 @@ import {
   type RoleDefinition,
 } from '../../utils/roleCatalog';
 import { getCategoryScreenDefs } from '../../utils/categoryScreens';
+import { resolveScreenTitle } from '../../utils/screenTitles';
 import { isNonPrintProjectPreset } from '../../utils/projectDepth';
 import type {
   AgriRole,
@@ -255,6 +259,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     isFocusMode,
     density,
     accountId,
+    accountAvatarId,
     actingStaffSession,
     businessConfig,
     regionalBranchAssignments,
@@ -288,6 +293,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       isFocusMode: s.isFocusMode ?? false,
       density: s.density || 'default',
       accountId: s.account?.id || null,
+      accountAvatarId: s.account?.avatarId || undefined,
       actingStaffSession: s.actingStaffSession || null,
       businessConfig: selectCurrentBusinessConfigFromState(s),
       regionalBranchAssignments: s.regionalBranchAssignments || [],
@@ -922,7 +928,13 @@ const TopBarInner: React.FC<TopBarProps> = ({
       };
       const visibleScreens = categoryScreens
         .filter((scr) => canAccessRoute(canonicalTopBarCategory, roleState, scr.id))
-        .map((scr) => scr.label[langKey] || scr.label.fr || scr.id);
+        .map((scr) =>
+          resolveScreenTitle(canonicalTopBarCategory, scr.id, langKey, {
+            role: def.key,
+            legalPracticeMode,
+            fallbackLabel: scr.label,
+          })
+        );
 
       const canAccessSettingsScreen = canAccessRoute(
         canonicalTopBarCategory,
@@ -1448,6 +1460,18 @@ const TopBarInner: React.FC<TopBarProps> = ({
                       : 'compact'
                   ),
               },
+              {
+                id: 'profile',
+                label: language === 'ar' ? 'ملفي الشخصي' : language === 'fr' ? 'Mon Profil' : 'My Profile',
+                description:
+                  language === 'ar'
+                    ? 'الاسم والهاتف والصورة الرمزية'
+                    : language === 'fr'
+                    ? 'Identité, avatar & droits'
+                    : 'Identity, avatar & access',
+                icon: <User size={16} strokeWidth={2} aria-hidden="true" />,
+                onSelect: () => openSettingsTab('profile'),
+              },
               ...(canOpenSettings
                 ? [
                     {
@@ -1492,13 +1516,36 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 }`}
                 aria-label={`Operator: ${currentUser.fullName} (${currentUser.role})`}
               >
-                <div
-                  className={`w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full ${getProfileAvatarBgClass(
-                    actingStaffSession?.staffName || currentUser.fullName
-                  )} text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0`}
-                >
-                  {(actingStaffSession?.staffName || currentUser.fullName).charAt(0).toUpperCase()}
-                </div>
+                {(() => {
+                  const displayName = actingStaffSession?.staffName || currentUser.fullName;
+                  const activeStaffObj = staffList.find(
+                    (st) => st.id === (actingStaffSession?.staffId || currentUser.id)
+                  );
+                  const resolvedAvatarId =
+                    activeStaffObj?.avatarId ||
+                    currentUser.avatarId ||
+                    (!actingStaffSession ? accountAvatarId : undefined);
+                  const resolvedImageUrl = activeStaffObj?.avatarUrl || currentUser.avatar;
+                  if (resolvedAvatarId || resolvedImageUrl) {
+                    return (
+                      <Avatar
+                        name={displayName}
+                        size={32}
+                        avatarId={resolvedAvatarId}
+                        imageUrl={resolvedImageUrl}
+                      />
+                    );
+                  }
+                  return (
+                    <div
+                      className={`w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full ${getProfileAvatarBgClass(
+                        displayName
+                      )} text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0`}
+                    >
+                      {displayName.charAt(0).toUpperCase()}
+                    </div>
+                  );
+                })()}
                 <div className="hidden sm:flex flex-col text-left rtl:text-right min-w-0">
                   <span className="t-small font-semibold text-[var(--ink)] truncate max-w-[120px]">
                     {(actingStaffSession?.staffName || currentUser.fullName).split(' ')[0]}

@@ -17,6 +17,7 @@ import { getAutoIdHardwareProfile } from '../../../services/scanBus';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 export interface BarcodeLabelTarget {
   code: string;
@@ -408,7 +409,13 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                 variant="primary"
                 size="sm"
                 icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => window.print()}
+                onClick={() =>
+                  printActivePrintModal({
+                    title: primary.productName || primaryCode,
+                    format: formatMode === 'a4_grid' ? 'a4' : formatMode,
+                    language: (language === 'ar' || language === 'en' ? language : 'fr'),
+                  })
+                }
               >
                 {L('Print / PDF', 'Imprimer / PDF', 'طباعة / PDF')}
               </AtriumButton>

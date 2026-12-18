@@ -408,7 +408,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         metricLabel={foundation.metricLabel}
         language={language}
         categoryTitle={categoryTitle}
-        headerTitle={isAr ? 'الفريق' : isEn ? 'Staff' : 'Équipe'}
+        headerTitle={isAr ? 'الفريق' : isEn ? 'Team' : 'Équipe'}
         onOpenCreate={foundation.handleOpenCreate}
         canCreate={foundation.canCreate}
         newStaffButtonLabel={newBtnLabel}

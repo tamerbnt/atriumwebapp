@@ -7,8 +7,11 @@ import type { ContractorDgp, ContractorProject, SubcontractorAgreement } from '.
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 export const ContractorClientsView: React.FC = () => {
+  const { language } = useTranslation();
   const { projects, dgps, subcontractors } = useContractorData();
   const businessCurrency = useBusinessCurrency();
 
@@ -22,7 +25,7 @@ export const ContractorClientsView: React.FC = () => {
       sourceVertical="construction_contractor"
       entityType="member"
       headerIcon={<HardHat size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="Maîtres d'Ouvrage, Promoteurs & Sous-traitants BTP"
+      title={resolveScreenTitle('construction_contractor', 'clients', language)}
       subtitle="Marchés publics/privés, agréments CNAS/CACOBATPH, retenues de garantie & situations"
       singularLabel="Partenaire BTP"
       pluralLabel="Clients & Partenaires BTP"

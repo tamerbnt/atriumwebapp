@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   Pill,
   Printer,
@@ -2113,7 +2114,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 <Button
                   tone="accent"
                   size={40}
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Ordonnance Médicale', format: 'a4' })}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   {isAr ? 'طباعة' : "Lancer l'Impression"}

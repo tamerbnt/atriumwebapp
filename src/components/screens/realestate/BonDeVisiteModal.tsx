@@ -6,6 +6,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { RealEstateProperty, BonDeVisiteRecord, VisitGpsStatus } from '../../../types';
 import { KineticModalShell } from '../../ui/kinetic';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -272,7 +273,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
       ariaLabel="Bon de Visite Numérique Certifié"
     >
       <div dir={isAr ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92dvh] overflow-hidden flex flex-col print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)]">
-        <div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-b border-[var(--atr-divider)]">
+        <div className="shrink-0 flex items-center justify-between px-6 md:px-8 py-4 border-b border-[var(--atr-divider)] print:hidden">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Shield size={20} strokeWidth={1.8} aria-hidden="true" /></div>
             <div>
@@ -318,10 +319,14 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 print:hidden">
             <LabelInput label={isAr ? 'اسم ولقب المشتري' : isEn ? 'Buyer Full Name' : "Nom & Prénom de l'Acquéreur"} value={clientFullName} onChange={setClientFullName} placeholder="Ex: Sofiane Medjahed" required />
             <LabelInput label={isAr ? 'رقم الهاتف' : isEn ? 'Mobile Phone' : 'Téléphone Portable'} value={clientPhone} onChange={setClientPhone} placeholder="Ex: 0550 49 11 22" required />
             <LabelInput label={isAr ? 'رقم بطاقة التعريف الوطنية (اختياري)' : isEn ? 'National ID (optional)' : 'N° CNI (Optionnel)'} value={clientNationalId} onChange={setClientNationalId} placeholder="Ex: 109823487192837461" />
+          </div>
+          <div className="hidden print:block border-y border-neutral-300 py-2.5 text-xs space-y-1 text-neutral-900">
+            <p><strong>{isAr ? 'المشتري:' : isEn ? 'Buyer:' : 'Acquéreur :'}</strong> {clientFullName || '—'}</p>
+            <p><strong>{isAr ? 'الهاتف:' : isEn ? 'Phone:' : 'Téléphone :'}</strong> {clientPhone || '—'}{clientNationalId ? ` · CNI: ${clientNationalId}` : ''}</p>
           </div>
 
           <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--atr-hl)] flex items-center justify-between gap-3">
@@ -470,7 +475,14 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               variant="secondary"
               size="xs"
               icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
+              onClick={() =>
+                printActivePrintModal({
+                  title: `Bon de Visite — ${activeProp?.title || 'Bien Immobilier'}`,
+                  format: 'a4',
+                  language: language as 'fr' | 'en' | 'ar',
+                  direction: isAr ? 'rtl' : 'ltr',
+                })
+              }
             >
               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
             </AtriumButton>

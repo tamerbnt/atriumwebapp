@@ -1082,27 +1082,7 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
             <Users size={20} strokeWidth={1.8} aria-hidden="true" />
           )
         }
-        title={
-          activeMode === 'tickets'
-            ? isAr
-              ? 'الحصاد'
-              : isEn
-              ? 'Harvest'
-              : 'Récoltes'
-            : activeMode === 'weighbridge'
-            ? isAr
-              ? 'الجملة والوكلاء'
-              : isEn
-              ? 'Wholesale & Brokers'
-              : 'Gros & Mandataires'
-            : activeMode === 'stock'
-            ? t('agri_depth_tab_stock', language)
-            : isAr
-            ? 'العمال'
-            : isEn
-            ? 'Attendance'
-            : 'Pointage'
-        }
+        title={isAr ? 'الحصاد' : isEn ? 'Harvest' : 'Récoltes'}
         secondaryActions={
           activeMode !== 'weighbridge' && capabilities.channels.barcodeLabels && (sortedTickets.length > 0 || stockItems.length > 0) ? (
             <AtriumButton

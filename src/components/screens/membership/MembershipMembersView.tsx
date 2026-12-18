@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback, useDeferredValue } from 'react';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 import {
   Users,
   Plus,
@@ -1735,7 +1736,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       />
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={terminology.members}
+        title={resolveScreenTitle('membership_session', 'members', language)}
         primaryAction={
           isReadOnlyAuditor
             ? undefined

@@ -1773,7 +1773,7 @@ export const TasksWorkspace: React.FC = () => {
       {/* Header matching MembershipMembersView */}
       <ScreenHeaderBar
         icon={<CheckSquare size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={L('Tasks & Daily Routines', 'Tâches & Routines', 'المهام والروتين اليومي')}
+        title={L('Tasks', 'Tâches', 'المهام')}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
             <Button

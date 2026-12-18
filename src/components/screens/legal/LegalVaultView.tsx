@@ -960,7 +960,7 @@ export const LegalVaultView: React.FC<any> = () => {
     }
     if (targetScope === 'secretaire') {
       return {
-        title: isAr ? 'الإيداع' : isEn ? 'Filing' : 'Dépôts',
+        title: isAr ? 'المستندات' : isEn ? 'Vault' : 'Documents',
         badge: 'Accueil & Dépôt',
         subtitle: isAr
           ? 'أرشفة وثائق الهوية والسجلات التجارية'

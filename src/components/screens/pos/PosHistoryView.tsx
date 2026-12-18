@@ -9,6 +9,11 @@ import {
 } from '../../../services/store';
 import { Sale } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
+import {
+  buildStructuredPrintTableHtml,
+  emitPrintFallbackEvent,
+  executePrintHtml,
+} from '../../../utils/printEngine';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -450,6 +455,64 @@ export const PosHistoryView: React.FC = () => {
     hasCachedData: allSales.length > 0,
   });
 
+  const handlePrintLedger = useCallback(() => {
+    const title = isAr ? 'سجل المبيعات' : isEn ? 'Sales Ledger' : 'Journal des ventes';
+    const headers = isAr
+      ? ['التذكرة', 'التاريخ', 'الدفع', 'الحالة', 'الفرع', 'المبلغ']
+      : isEn
+      ? ['Receipt', 'Date', 'Payment', 'Status', 'Branch', 'Total']
+      : ['Ticket', 'Date', 'Paiement', 'Statut', 'Agence', 'Montant'];
+    const rows = filteredSales.map((sale) => [
+      sale.receiptNumber || sale.id,
+      sale.createdAt ? new Date(sale.createdAt).toLocaleString(isAr ? 'ar-DZ' : isEn ? 'en-US' : 'fr-FR') : '—',
+      sale.paymentMethod || '—',
+      sale.status || 'Completed',
+      resolveRecordBranch(sale, branchesById, currentBranch, language).name,
+      formatMoney(sale.totalAmount || 0, businessCurrency),
+    ]);
+    const html = buildStructuredPrintTableHtml({
+      title,
+      subtitle: `${rows.length} ${isAr ? 'تذكرة' : isEn ? 'receipts' : 'tickets'}`,
+      headers,
+      rows,
+      language,
+    });
+    const res = executePrintHtml(html);
+    if (res.isEmbedded || res.error) {
+      emitPrintFallbackEvent({ title, htmlDocument: res.htmlDocument, format: 'a4', language });
+    }
+  }, [filteredSales, branchesById, currentBranch, language, isAr, isEn, businessCurrency]);
+
+  const handlePrintSale = useCallback(
+    (sale: Sale) => {
+      const title = `${isAr ? 'وصل بيع' : isEn ? 'Receipt Copy' : 'Duplicata Ticket'} ${sale.receiptNumber || sale.id}`;
+      const headers = isAr
+        ? ['المنتج', 'الكمية', 'سعر الوحدة', 'المجموع']
+        : isEn
+        ? ['Item', 'Qty', 'Unit Price', 'Line Total']
+        : ['Article', 'Qté', 'P.U.', 'Total'];
+      const rows = (sale.items || []).map((item) => [
+        item.productName,
+        String(item.quantity),
+        formatMoney(item.unitPrice || 0, businessCurrency),
+        formatMoney((item.unitPrice || 0) * (item.quantity || 1), businessCurrency),
+      ]);
+      const html = buildStructuredPrintTableHtml({
+        title,
+        subtitle: `${sale.paymentMethod || '—'} · ${sale.status || 'Completed'} · ${resolveRecordBranch(sale, branchesById, currentBranch, language).name}`,
+        headers,
+        rows: rows.length > 0 ? rows : [[isAr ? 'بيع' : isEn ? 'Sale' : 'Vente', '1', formatMoney(sale.totalAmount || 0, businessCurrency), formatMoney(sale.totalAmount || 0, businessCurrency)]],
+        footerNote: `${isAr ? 'الإجمالي' : 'Total'}: ${formatMoney(sale.totalAmount || 0, businessCurrency)}`,
+        language,
+      });
+      const res = executePrintHtml(html);
+      if (res.isEmbedded || res.error) {
+        emitPrintFallbackEvent({ title, htmlDocument: res.htmlDocument, format: 'a4', language });
+      }
+    },
+    [branchesById, currentBranch, language, isAr, isEn, businessCurrency]
+  );
+
   if (showSkeleton && (allSales.length === 0 || networkMode === 'force_skeleton')) {
     return (
       <SkeletonCollectionScreen
@@ -474,11 +537,11 @@ export const PosHistoryView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'سجل المبيعات' : isEn ? 'Sales Ledger' : 'Journal des ventes'}
+        title={isAr ? 'السجل' : isEn ? 'History' : 'Historique'}
         primaryAction={{
           label: isAr ? 'طباعة السجل' : isEn ? 'Print Ledger' : 'Imprimer Journal',
           icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => window.print(),
+          onClick: handlePrintLedger,
         }}
       />
 
@@ -659,7 +722,7 @@ export const PosHistoryView: React.FC = () => {
                   id: 'print',
                   label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
                   icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => window.print(),
+                  onClick: () => handlePrintSale(s),
                 },
               ]}
               getDetailActions={(s): KineticDetailAction[] => [
@@ -676,7 +739,7 @@ export const PosHistoryView: React.FC = () => {
                   id: 'print',
                   label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
                   icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                  onClick: () => window.print(),
+                  onClick: () => handlePrintSale(s),
                 },
               ]}
               selectedIds={isReadOnlyAuditor ? undefined : selectedSaleIds}
@@ -812,7 +875,7 @@ export const PosHistoryView: React.FC = () => {
                         label: isAr ? 'طباعة السجل' : isEn ? 'Print' : 'Imprimer',
                         icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
-                        onClick: () => window.print(),
+                        onClick: handlePrintLedger,
                       },
                       {
                         id: 'csv',
@@ -827,7 +890,7 @@ export const PosHistoryView: React.FC = () => {
                   <InspectorWideButton
                     label={isAr ? 'طباعة نسخة الوصل' : isEn ? 'Print Receipt Copy' : 'Imprimer Duplicata'}
                     icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={() => window.print()}
+                    onClick={() => handlePrintSale(s)}
                   />
                 </InspectorSection>
               </div>

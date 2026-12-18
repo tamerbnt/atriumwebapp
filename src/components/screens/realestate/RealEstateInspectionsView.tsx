@@ -639,7 +639,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'المعاينة' : 'Inspections & Visites'}
+        title={isAr ? 'الزيارات' : isEn ? 'Visits' : 'Visites'}
         secondaryActions={
           <AtriumButton
             type="button"

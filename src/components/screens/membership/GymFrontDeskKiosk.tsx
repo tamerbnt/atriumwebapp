@@ -723,7 +723,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
 
       <ScreenHeaderBar
         icon={<Scan size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isRtl ? 'الاستقبال' : language === 'en' ? 'Front Desk' : 'Accueil'}
+        title={isRtl ? 'الدخول' : language === 'en' ? 'Check-In' : 'Borne'}
         primaryAction={
           !isReadOnlyAuditor && kioskTab !== 'boutique'
             ? {

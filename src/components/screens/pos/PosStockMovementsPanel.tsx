@@ -9,6 +9,11 @@ import {
 } from '../../../services/store';
 import { StockMovement } from '../../../types/index';
 import { useTranslation } from '../../../utils/useTranslation';
+import {
+  buildStructuredPrintTableHtml,
+  emitPrintFallbackEvent,
+  executePrintHtml,
+} from '../../../utils/printEngine';
 import { useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -198,6 +203,59 @@ export const PosStockMovementsPanel: React.FC = () => {
     setSearchQuery('');
     setIsFilterModalOpen(false);
   }, []);
+
+  const handlePrintMovementsLedger = useCallback(() => {
+    const title = isAr ? 'سجل حركات المخزون' : isEn ? 'Stock Movements Ledger' : 'Journal des mouvements de stock';
+    const headers = isAr
+      ? ['التاريخ', 'المنتج', 'النوع', 'الكمية', 'الفرع', 'السبب / المرجع']
+      : isEn
+      ? ['Date', 'Product', 'Type', 'Qty', 'Branch', 'Reason / Ref']
+      : ['Date', 'Produit', 'Type', 'Qté', 'Agence', 'Motif / Réf'];
+    const rows = sortedMovements.map((m) => [
+      m.createdAt ? new Date(m.createdAt).toLocaleString(isAr ? 'ar-DZ' : isEn ? 'en-US' : 'fr-FR') : '—',
+      m.productName || '—',
+      m.type || '—',
+      m.quantity > 0 ? `+${m.quantity}` : String(m.quantity),
+      resolveRecordBranch(m, branchesById, currentBranch, language).name,
+      m.reason || '—',
+    ]);
+    const html = buildStructuredPrintTableHtml({
+      title,
+      subtitle: `${rows.length} ${isAr ? 'حركة' : isEn ? 'movements' : 'mouvements'}`,
+      headers,
+      rows,
+      language,
+    });
+    const res = executePrintHtml(html);
+    if (res.isEmbedded || res.error) {
+      emitPrintFallbackEvent({ title, htmlDocument: res.htmlDocument, format: 'a4', language });
+    }
+  }, [sortedMovements, branchesById, currentBranch, language, isAr, isEn]);
+
+  const handlePrintMovement = useCallback(
+    (m: StockMovement) => {
+      const title = `${isAr ? 'بطاقة حركة مخزون' : isEn ? 'Stock Movement Sheet' : 'Fiche Mouvement Stock'} — ${m.productName}`;
+      const html = buildStructuredPrintTableHtml({
+        title,
+        subtitle: `${m.type} · ${resolveRecordBranch(m, branchesById, currentBranch, language).name}`,
+        headers: isAr ? ['الحقل', 'القيمة'] : isEn ? ['Field', 'Value'] : ['Champ', 'Valeur'],
+        rows: [
+          [isAr ? 'المعرف' : 'ID', m.id],
+          [isAr ? 'المنتج' : isEn ? 'Product' : 'Produit', m.productName],
+          [isAr ? 'النوع' : 'Type', m.type],
+          [isAr ? 'الكمية' : isEn ? 'Quantity' : 'Quantité', m.quantity > 0 ? `+${m.quantity}` : String(m.quantity)],
+          [isAr ? 'التاريخ' : 'Date', m.createdAt ? new Date(m.createdAt).toLocaleString(isAr ? 'ar-DZ' : isEn ? 'en-US' : 'fr-FR') : '—'],
+          [isAr ? 'السبب / المرجع' : isEn ? 'Reason / Ref' : 'Motif / Réf', m.reason || '—'],
+        ],
+        language,
+      });
+      const res = executePrintHtml(html);
+      if (res.isEmbedded || res.error) {
+        emitPrintFallbackEvent({ title, htmlDocument: res.htmlDocument, format: 'a4', language });
+      }
+    },
+    [branchesById, currentBranch, language, isAr, isEn]
+  );
 
   const hasActiveAdvancedFilters =
     branchFilter !== 'All' ||
@@ -642,7 +700,7 @@ export const PosStockMovementsPanel: React.FC = () => {
                 id: 'print',
                 label: isAr ? 'طباعة' : 'Imprimer',
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => window.print(),
+                onClick: () => handlePrintMovement(m),
               },
             ]}
             getDetailActions={(m): KineticDetailAction[] => [
@@ -659,7 +717,7 @@ export const PosStockMovementsPanel: React.FC = () => {
                 id: 'print',
                 label: isAr ? 'طباعة' : 'Imprimer',
                 icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => window.print(),
+                onClick: () => handlePrintMovement(m),
               },
             ]}
             selectedIds={isReadOnlyAuditor ? undefined : selectedMovementIds}
@@ -795,7 +853,7 @@ export const PosStockMovementsPanel: React.FC = () => {
                         label: isAr ? 'طباعة السجل' : 'Imprimer Journal',
                         icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
                         primary: true,
-                        onClick: () => window.print(),
+                        onClick: handlePrintMovementsLedger,
                       },
                       {
                         id: 'csv',
@@ -810,7 +868,7 @@ export const PosStockMovementsPanel: React.FC = () => {
                   <InspectorWideButton
                     label={isAr ? 'طباعة بطاقة الحركة' : 'Imprimer Fiche Mouvement'}
                     icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                    onClick={() => window.print()}
+                    onClick={() => handlePrintMovement(m)}
                   />
                 </InspectorSection>
               </div>

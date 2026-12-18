@@ -734,7 +734,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الطرود' : isEn ? 'Shipments' : 'Colis'}
+        title={isAr ? 'الطرود' : isEn ? 'Parcels' : 'Colis'}
         primaryAction={
           canManageShipments
             ? {

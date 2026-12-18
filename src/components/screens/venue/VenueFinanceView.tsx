@@ -3,6 +3,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   X,
+  Download,
   Printer,
   Unlock,
 } from 'lucide-react';
@@ -608,7 +609,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
               size="md"
               data-guide-action="finance-entry"
               onClick={handleExportCautionCSV}
-              icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+              icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
             </AtriumButton>
@@ -622,7 +623,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
             size="sm"
             data-guide-action="finance-entry"
             onClick={handleExportCautionCSV}
-            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
           </AtriumButton>

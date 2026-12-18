@@ -1140,19 +1140,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
             <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />
           )
         }
-        title={
-          workspaceTab === 'timetracker'
-            ? isAr
-              ? 'الميقاتي وساعات العمل'
-              : isFr
-              ? 'Suivi du Temps'
-              : 'Time Tracker'
-            : workspaceTab === 'translator'
-            ? t('free_depth_tab_translator', language)
-            : workspaceTab === 'photo'
-            ? t('free_depth_tab_photo', language)
-            : t('free_deliv_title', language)
-        }
+        title={isAr ? 'المهام' : 'Missions'}
         secondaryActions={
           workspaceTab === 'deliverables' ? (
             <div className="flex items-center gap-2 flex-wrap">

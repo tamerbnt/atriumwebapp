@@ -215,7 +215,7 @@ export const MedicalHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<MedicalLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('السجل الطبي والعيادة', 'Historique Clinique Médicale', 'Medical Clinic History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenScheduler
           ? {

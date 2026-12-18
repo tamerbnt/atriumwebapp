@@ -8,6 +8,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { ContractorProject } from '../../../types';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 interface PriceRevisionModalProps {
   isOpen: boolean;
@@ -75,14 +76,18 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 		contractBaseAmount
 	]);
 	const handlePrintNote = () => {
-		window.print();
-		showToast(isAr ? "تم تجهيز مذكرة مراجعة الأسعار التعاقدية" : "Note de calcul de révision des prix prête pour visa", "success");
+		printActivePrintModal({
+			title: project ? `Note CCAG — ${project.projectCode || project.projectName}` : 'Note de Révision des Prix CCAG',
+			format: 'a4',
+			language: language as 'fr' | 'en' | 'ar',
+			direction: isAr ? 'rtl' : 'ltr',
+		});
 	};
 	return (
 <KineticModalShell isOpen={isOpen && Boolean(rawProject)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto">
 {project && (
 <div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="printable-document print-format-a4 bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90dvh] overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
-<div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+<div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] print:hidden">
 <div className="flex items-center gap-2.5 min-w-0">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} strokeWidth={1.8} aria-hidden="true" /></div>
 <h2 className="t-dialog font-semibold text-[var(--ink)] truncate">
@@ -132,6 +137,7 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 <p>Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du Ministère des Travaux Publics.</p>
 </div>
 </div>
+<div className="print:hidden space-y-5">
 <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-5">
 <div className="space-y-2.5">
 <div className="flex justify-between items-center">
@@ -172,6 +178,13 @@ M/M0: {calculation.materialRatio} (+{Math.round((calculation.materialRatio - 1) 
 <LabelInput field="coeffC" width="100%" height={40} corner={12} label="Part Matériaux (c)" type="number" value={coeffC} onChange={setCoeffC} />
 </div>
 <LabelInput field="contractBaseAmount" width="100%" height={40} corner={12} label={`Montant Initial des Travaux HT (${businessCurrency})`} type="number" value={contractBaseAmount} onChange={setContractBaseAmount} />
+</div>
+</div>
+<div className="hidden print:block border-t border-neutral-300 pt-3 text-xs space-y-1 text-neutral-900">
+	<p><strong>Indices M.O. :</strong> S0 = {baseLaborS0} · S = {currentLaborS} (S/S0 = {calculation.laborRatio})</p>
+	<p><strong>Indices Matériaux :</strong> M0 = {baseMaterialM0} · M = {currentMaterialM} (M/M0 = {calculation.materialRatio})</p>
+	<p><strong>Pondération :</strong> a = {coeffA} · b = {coeffB} · c = {coeffC}</p>
+	<p><strong>Montant Initial HT :</strong> {formatMoney(parseFloat(contractBaseAmount) || 0, businessCurrency)}</p>
 </div>
 </div>
 <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] print:hidden">

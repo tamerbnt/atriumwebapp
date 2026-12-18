@@ -209,7 +209,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<VenueLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل الحجوزات والضمانات', 'Historique Locations & Cautions', 'Venue & Bookings History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenScheduler
           ? {

@@ -507,7 +507,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'الوكالات' : isEn ? 'Mandates' : 'Mandats Décret 09-18'}
+        title={isAr ? 'الوكالات' : isEn ? 'Mandates' : 'Mandats'}
         primaryAction={
           !isReadOnlyAuditor
             ? {

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { PMCcpSlip } from '../../../types/index';
 import { Printer, X, CheckCircle, ShieldCheck, Share2 } from 'lucide-react';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -75,7 +76,10 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
 
   const handlePrint = () => {
     setHasTriggeredPrint(true);
-    window.print();
+    printActivePrintModal({
+      title: 'Bordereau CCP',
+      format: 'a4',
+    });
   };
 
   return (

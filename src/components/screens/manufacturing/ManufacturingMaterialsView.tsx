@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   Boxes,
   Plus,
@@ -2478,7 +2479,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   tone="accent"
                   size={36}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Bon Matière BSM/BRM', format: 'a4' })}
                 >
                   {isAr ? 'طباعة' : 'Imprimer'}
                 </Button>

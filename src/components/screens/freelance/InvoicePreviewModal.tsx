@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   X,
   Printer,
@@ -112,7 +113,10 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    printActivePrintModal({
+      title: 'Facture Freelance',
+      format: 'a4',
+    });
   };
 
   const verifyUrl = invoice

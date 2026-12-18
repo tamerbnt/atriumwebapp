@@ -1,3 +1,4 @@
+import { requestPendingPrintDoc } from '../printEngine';
 import {
   ActiveScreen,
   atriumActions,
@@ -197,7 +198,23 @@ export async function executeSearchNavigationAction(
     }
 
     case 'print_doc': {
+      requestPendingPrintDoc({
+        screen: action.screen,
+        entityId: action.entityId,
+        title: action.entityId,
+      });
       dispatchNavigationWithFocus(action.screen, action.entityId, 'entity', 'inv');
+      const lang = state.language || 'fr';
+      showToastAction({
+        type: 'info',
+        title: lang === 'ar' ? 'معاينة الطباعة' : lang === 'en' ? 'Opening Document for Print' : 'Ouverture pour impression',
+        message:
+          lang === 'ar'
+            ? 'تم فتح المستند في شاشته؛ اضغط طباعة عند الجاهزية.'
+            : lang === 'en'
+            ? 'Document opened on its screen — ready to print.'
+            : 'Document ouvert sur sa fiche — prêt à imprimer.',
+      });
       callbacks?.onClose?.();
       break;
     }

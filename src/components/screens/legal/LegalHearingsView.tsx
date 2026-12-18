@@ -813,14 +813,8 @@ export const LegalHearingsView: React.FC<any> = () => {
     ? isAr
       ? 'المواعيد'
       : isEn
-      ? 'Tax Dates'
+      ? 'Deadlines'
       : 'Échéances'
-    : activeLegalRole === 'secretaire_caisse'
-    ? isAr
-      ? 'التبليغ'
-      : isEn
-      ? 'Service Log'
-      : 'Courrier'
     : isAr
     ? 'الجلسات'
     : isEn

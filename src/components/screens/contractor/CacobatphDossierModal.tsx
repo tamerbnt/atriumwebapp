@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { Cloud, Printer, X, CheckCircle2, AlertTriangle, Users, Share2 } from 'lucide-react';
 import { showToast, useAtriumSelector } from '../../../services/store';
 import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
@@ -80,7 +81,10 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	const cacoVerifyUrl = buildVerificationUrl(`ATRIUM:CACO:${cacoRef}:${onmBulletin || '48H'}`);
 
 	const handlePrint = () => {
-		window.print();
+		printActivePrintModal({
+			title: 'Dossier CACOBATPH',
+			format: 'a4',
+		});
 	};
 
 	const handleValidateDossier = () => {

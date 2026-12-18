@@ -14,6 +14,7 @@ import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { Button } from '@/atrium/core';
 import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 
 export interface LogisticsClientsViewProps {
   initialTab?: 'clients' | 'cod';
@@ -92,7 +93,7 @@ export const LogisticsClientsView: React.FC<LogisticsClientsViewProps> = ({ init
       sourceVertical="logistics_delivery"
       entityType="member"
       headerIcon={<Store size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title="E-Commerçants, Expéditeurs & Destinataires"
+      title={resolveScreenTitle('logistics_delivery', 'clients', language)}
       subtitle="Boutiques COD, tarifs retour/commissions, RIB/CCP de reversement & pass guichet QR"
       singularLabel="Expéditeur / Client"
       pluralLabel="Clients Logistique"

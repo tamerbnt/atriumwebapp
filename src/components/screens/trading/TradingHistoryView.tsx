@@ -226,7 +226,7 @@ export const TradingHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<TradingLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل التجارة والجملة', 'Historique Négoce & Dépôts', 'B2B Trading History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenTradingSales
           ? {

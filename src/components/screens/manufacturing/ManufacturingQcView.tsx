@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   ShieldCheck,
   AlertCircle,
@@ -1069,7 +1070,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                   tone="success"
                   size={36}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Certificat Qualité QC', format: 'a4' })}
                 >
                   {isAr ? 'طباعة' : 'Imprimer'}
                 </Button>

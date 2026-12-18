@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { Printer, X, Download, ShieldCheck, Milk, FileCode2, Share2 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -104,7 +105,10 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	}, [isOpen, bordereauRef, totalConformingLiters, currentBusiness?.id, currentBusiness?.name]);
 
 	const handlePrint = () => {
-		window.print();
+		printActivePrintModal({
+			title: `Bordereau ONIL ${bordereauRef}`,
+			format: 'a4',
+		});
 	};
 	const verifyUrl = buildVerificationUrl(signedToken || `ATRIUM:CERT:ONIL:${bordereauRef}:${totalConformingLiters}`);
 	const buildCardParams = () => ({

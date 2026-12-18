@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   X,
   Printer,
@@ -278,9 +279,10 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   };
 
   const handlePrint = () => {
-    if (typeof window !== 'undefined' && typeof window.print === 'function') {
-      window.print();
-    }
+    printActivePrintModal({
+      title: 'Certificat Officiel',
+      format: 'a4',
+    });
   };
 
   const isRevoked = activeCert?.status === 'revoked';

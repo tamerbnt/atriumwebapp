@@ -193,6 +193,7 @@ export const mapAccountFromDb = (row: any): Account => ({
   fullName: row.full_name || 'Account Owner',
   email: row.email,
   phone: row.phone_number || row.phone || undefined,
+  avatarId: row.avatar_id || undefined,
   isActive: row.is_active,
   createdAt: row.created_at,
 });
@@ -291,6 +292,8 @@ export const mapStaffFromDb = (row: any, facilityId?: string): StaffMember => {
     fullName: row.full_name,
     email: row.email || '',
     phoneNumber: row.phone || '',
+    avatarId: row.avatar_id || undefined,
+    authUserId: row.auth_user_id || undefined,
     role,
     roleRank: roleRankMap[role] ?? 7,
     isActive: row.is_active ?? true,

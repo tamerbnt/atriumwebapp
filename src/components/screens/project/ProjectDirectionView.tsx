@@ -2228,15 +2228,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 : 'Validations'
               : displayScreen === 'reports'
               ? isAr
-                ? 'التقارير والهوامش'
+                ? 'التقارير'
                 : isEn
-                ? 'Reports & Margins'
-                : 'Rapports & Marges'
+                ? 'Reports'
+                : 'Rapports'
               : isAr
-              ? 'محفظة المشاريع'
+              ? 'المشاريع'
               : isEn
-              ? 'Projects Portfolio'
-              : 'Portefeuille Projets'
+              ? 'Projects'
+              : 'Projets'
           }
           secondaryActions={
             <AtriumButton

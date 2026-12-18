@@ -28,6 +28,12 @@ import {
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import {
+  buildStructuredPrintTableHtml,
+  emitPrintFallbackEvent,
+  executePrintHtml,
+  printActivePrintModal,
+} from '../../../utils/printEngine';
 import { EduDiscountType, EduEnrollment } from '../../../types';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
@@ -919,7 +925,40 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   <span>{t('edu_btn_dunning_dispatch')}</span>
                 </AtriumButton>
               )}
-              <AtriumButton variant="outline" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => {
+                  const title = isAr ? 'كشف حساب الرسوم الدراسية' : isEn ? 'Tuition Ledger' : 'Grand Livre Scolarité';
+                  const headers = isAr
+                    ? ['الطالب', 'الفوج', 'الرسوم المتفق عليها', 'المدفوع', 'المتبقي', 'الحالة']
+                    : isEn
+                    ? ['Student', 'Cohort', 'Agreed Tuition', 'Paid', 'Balance Due', 'Status']
+                    : ['Élève', 'Cohorte', 'Frais Convenus', 'Payé', 'Solde Dû', 'Statut'];
+                  const rows = sortedEnrollments.map((e) => [
+                    e.studentName,
+                    e.cohortName,
+                    formatMoney(e.agreedTuition || 0, businessCurrency),
+                    formatMoney(e.paidAmount || 0, businessCurrency),
+                    formatMoney(e.balanceDue || 0, businessCurrency),
+                    e.paymentStatus,
+                  ]);
+                  const html = buildStructuredPrintTableHtml({
+                    title,
+                    businessName: currentBusiness?.displayName || currentBusiness?.name,
+                    subtitle: `${rows.length} ${isAr ? 'تسجيل' : isEn ? 'enrollments' : 'inscriptions'}`,
+                    headers,
+                    rows,
+                    footerNote: `${isAr ? 'إجمالي المحصل' : isEn ? 'Total Collected' : 'Total Encaissé'}: ${formatMoney(totalCollected, businessCurrency)} · ${isAr ? 'المتبقي' : isEn ? 'Outstanding' : 'Restant Dû'}: ${formatMoney(totalOutstanding, businessCurrency)}`,
+                    language,
+                  });
+                  const res = executePrintHtml(html);
+                  if (res.isEmbedded || res.error) {
+                    emitPrintFallbackEvent({ title, htmlDocument: res.htmlDocument, format: 'a4', language });
+                  }
+                }}
+              >
                 <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
               </AtriumButton>
             </div>
@@ -947,7 +986,40 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
               <span>{t('edu_btn_dunning_dispatch')}</span>
             </AtriumButton>
           )}
-          <AtriumButton variant="outline" size="sm" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
+          <AtriumButton
+            variant="outline"
+            size="sm"
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={() => {
+              const title = isAr ? 'كشف حساب الرسوم الدراسية' : isEn ? 'Tuition Ledger' : 'Grand Livre Scolarité';
+              const headers = isAr
+                ? ['الطالب', 'الفوج', 'الرسوم المتفق عليها', 'المدفوع', 'المتبقي', 'الحالة']
+                : isEn
+                ? ['Student', 'Cohort', 'Agreed Tuition', 'Paid', 'Balance Due', 'Status']
+                : ['Élève', 'Cohorte', 'Frais Convenus', 'Payé', 'Solde Dû', 'Statut'];
+              const rows = sortedEnrollments.map((e) => [
+                e.studentName,
+                e.cohortName,
+                formatMoney(e.agreedTuition || 0, businessCurrency),
+                formatMoney(e.paidAmount || 0, businessCurrency),
+                formatMoney(e.balanceDue || 0, businessCurrency),
+                e.paymentStatus,
+              ]);
+              const html = buildStructuredPrintTableHtml({
+                title,
+                businessName: currentBusiness?.displayName || currentBusiness?.name,
+                subtitle: `${rows.length} ${isAr ? 'تسجيل' : isEn ? 'enrollments' : 'inscriptions'}`,
+                headers,
+                rows,
+                footerNote: `${isAr ? 'إجمالي المحصل' : isEn ? 'Total Collected' : 'Total Encaissé'}: ${formatMoney(totalCollected, businessCurrency)} · ${isAr ? 'المتبقي' : isEn ? 'Outstanding' : 'Restant Dû'}: ${formatMoney(totalOutstanding, businessCurrency)}`,
+                language,
+              });
+              const res = executePrintHtml(html);
+              if (res.isEmbedded || res.error) {
+                emitPrintFallbackEvent({ title, htmlDocument: res.htmlDocument, format: 'a4', language });
+              }
+            }}
+          >
             <span>{isAr ? 'طباعة كشف الحساب' : isEn ? 'Print Ledger' : 'Grand Livre'}</span>
           </AtriumButton>
           {!isReadOnlyAuditor && eduEnrollments.length > 0 && (
@@ -1660,7 +1732,14 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   tone="accent"
                   size={36}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printActivePrintModal({
+                      title: `Reçu #${retainedReceipt.receiptNumber}`,
+                      format: '80mm',
+                      language,
+                      direction: isAr ? 'rtl' : 'ltr',
+                    })
+                  }
                 >
                   {isAr ? 'طباعة 80mm' : isEn ? 'Print 80mm' : 'Imprimer 80mm'}
                 </Button>
@@ -1678,7 +1757,14 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   filenameBase={`recu-edu-${retainedReceipt.receiptNumber}`}
                   onOpenPrintPdf={() => {
                     setShareReceiptOpen(false);
-                    window.print();
+                    setTimeout(() => {
+                      printActivePrintModal({
+                        title: `Reçu #${retainedReceipt.receiptNumber}`,
+                        format: '80mm',
+                        language,
+                        direction: isAr ? 'rtl' : 'ltr',
+                      });
+                    }, 40);
                   }}
                 />
               )}

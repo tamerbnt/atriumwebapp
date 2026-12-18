@@ -1411,10 +1411,23 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
             onOpenPrintModal={() => {
               if (ticketLines.length > 0) {
                 setLastReceipt(buildSnapshotFromDraft());
-              }
-              if (ticketLines.length > 0 || lastReceipt) {
                 setIsPrintModalOpen(true);
+                return;
               }
+              if (lastReceipt) {
+                setIsPrintModalOpen(true);
+                return;
+              }
+              showToast({
+                type: 'info',
+                title: language === 'ar' ? 'لا يوجد وصل للطباعة' : language === 'en' ? 'Nothing to Print' : 'Aucun ticket à imprimer',
+                message:
+                  language === 'ar'
+                    ? 'أضف منتجاً إلى السلة أولاً أو أكمل عملية بيع.'
+                    : language === 'en'
+                    ? 'Add an item to the cart or complete a sale first.'
+                    : 'Ajoutez un article au panier ou encaissez une vente pour imprimer un ticket.',
+              });
             }}
             canSettleCash={perms.canSettleCash}
             paymentMode={paymentMode}

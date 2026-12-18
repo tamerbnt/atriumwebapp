@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { Printer, X, ShieldCheck, FileText, Download, FileCode2, Share2 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -76,7 +77,10 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 	}, [isOpen, dgp?.id, dgp?.dgpNumber, dgp?.projectId, project?.projectCode, currentBusiness?.id, currentBusiness?.name]);
 
 	const handlePrint = () => {
-		window.print();
+		printActivePrintModal({
+			title: dgp?.dgpNumber || 'Décompte DGP',
+			format: 'a4',
+		});
 	};
 	const netPayableWords = dgp ? numberToAlgerianWords(dgp.netPayableDzd) : "";
 	const verifyUrl = dgp

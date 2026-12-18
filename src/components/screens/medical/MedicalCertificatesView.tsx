@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   Plus,
   Printer,
@@ -1364,7 +1365,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 <Button
                   tone="accent"
                   size={40}
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Certificat Médical', format: 'a4' })}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                 >
                   Lancer l&apos;Impression

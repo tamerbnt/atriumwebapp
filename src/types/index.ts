@@ -68,6 +68,7 @@ export interface Account {
   fullName: string;
   email: string;
   phone?: string;
+  avatarId?: string;
   isActive: boolean;
   createdAt: string;
 }
@@ -365,6 +366,8 @@ export interface StaffMember {
   address?: string;
   gender?: 'male' | 'female';
   avatarUrl?: string;
+  avatarId?: string;
+  authUserId?: string;
   role: StaffRole;
   customJobTitle?: string;
   roleRank: number; // 8=Owner, 6=BranchDirector, 4=Manager/Doctor/Director, 2=Supervisor/Cashier, 1=Staff/Operator
@@ -674,9 +677,11 @@ export interface CurrentUser {
   id: string;
   fullName: string;
   email: string;
+  phoneNumber?: string;
   role: StaffRole;
   roleRank: number;
   avatar?: string;
+  avatarId?: string;
   branchId?: string;
   pinCode?: string;
 }
@@ -6587,6 +6592,7 @@ export type StaffPayrollRun = StaffPayrollRunRecord;
 export type ScreenAccessMode = 'full' | 'view_only' | 'none';
 
 export type SettingsTabId =
+  | 'profile'
   | 'preferences'
   | 'business_fiscal'
   | 'integrations'

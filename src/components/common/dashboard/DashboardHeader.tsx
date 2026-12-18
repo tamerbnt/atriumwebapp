@@ -2,6 +2,7 @@ import React from 'react';
 import { LayoutGrid } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
+import { resolveScreenTitle } from '../../../utils/screenTitles';
 import { LiquidButton } from '@/atrium/core';
 
 export interface DashboardHeaderProps {
@@ -25,12 +26,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const { language } = useTranslation();
 
   const displayTitle =
-    title ||
-    (language === 'ar'
-      ? 'لوحة القيادة'
-      : language === 'fr'
-      ? 'Tableau de bord'
-      : 'Dashboard');
+    title || resolveScreenTitle('membership_session', 'dashboard', language);
 
   const [exportProgress, setExportProgress] = React.useState<number | undefined>(undefined);
 

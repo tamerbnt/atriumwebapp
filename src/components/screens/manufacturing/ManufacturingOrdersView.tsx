@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   Factory,
   Plus,
@@ -821,7 +822,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Factory size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={isAr ? 'التصنيع' : isEn ? 'Orders' : 'Production'}
+        title={isAr ? 'الإنتاج' : isEn ? 'Production' : 'Production'}
         secondaryActions={
           workspaceTab === 'orders' ? (
             <AtriumButton
@@ -1738,7 +1739,7 @@ export const ManufacturingOrdersView: React.FC<ManufacturingOrdersViewProps> = (
                   tone="accent"
                   size={36}
                   leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => window.print()}
+                  onClick={() => printActivePrintModal({ title: 'Fiche Suiveuse OF', format: 'a4' })}
                 >
                   {isAr ? 'طباعة' : 'Imprimer'}
                 </Button>

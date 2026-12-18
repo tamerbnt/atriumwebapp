@@ -618,8 +618,8 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
     const nonPrintPmScreen = getCategoryScreenDefs('project_milestone', {
       isNonPrintProjectTrade: true,
     }).find((s) => s.id === 'pm_cp_projects');
-    expect(printPmScreen?.label.en).toBe('Projects & Print Orders');
-    expect(nonPrintPmScreen?.label.en).toBe('Projects & Deliverables');
+    expect(printPmScreen?.label.en).toBe('Projects');
+    expect(nonPrintPmScreen?.label.en).toBe('Projects');
 
     // 2. legal_accounting: law_firm vs notary vs accounting labels match exact legal context
     const lawCases = getCategoryScreenDefs('legal_accounting', { legalPracticeMode: 'law_firm' }).find(
@@ -631,9 +631,9 @@ describe('Unified Screen-Only Role & Access Engine (16 Categories x 4 Sizes)', (
     const acctMandates = getCategoryScreenDefs('legal_accounting', { legalPracticeMode: 'accounting' }).find(
       (s) => s.id === 'members'
     );
-    expect(lawCases?.label.en).toBe('Cases, Fees & Escrow');
-    expect(notaryActs?.label.en).toBe('Deeds & Escrow');
-    expect(acctMandates?.label.en).toBe('Mandates & Fees');
+    expect(lawCases?.label.en).toBe('Cases');
+    expect(notaryActs?.label.en).toBe('Deeds');
+    expect(acctMandates?.label.en).toBe('Mandates');
 
     // 3. Medical Clinic Billing role defaults to settings=none, finance=full, and respects explicit settings overrides
     const billingDefaultState = {

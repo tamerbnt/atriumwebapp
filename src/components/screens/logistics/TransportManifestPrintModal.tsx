@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import { Download, FileCode2, Printer, Share2, ShieldCheck, X } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -88,7 +89,10 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 	}, [isOpen, manifest?.id, manifest?.manifestNumber, manifest?.vehiclePlate, currentBusiness?.id, currentBusiness?.name]);
 
 	const handlePrint = () => {
-		window.print();
+		printActivePrintModal({
+			title: manifest?.manifestNumber || 'Manifeste Transport',
+			format: 'a4',
+		});
 	};
 	const offlineHash = manifest ? `ALG-LVR-SEC-${manifest.manifestNumber}-${manifest.vehiclePlate}-${manifest.totalShipmentsCount}` : '';
 	const verifyUrl = manifest

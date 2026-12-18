@@ -80,9 +80,9 @@ export const staffService = {
 
     try {
       const extCols =
-        'id, account_id, business_id, branch_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, chair_or_studio, service_commission_rate, retail_commission_rate, status';
+        'id, account_id, business_id, branch_id, auth_user_id, full_name, email, phone, avatar_id, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, chair_or_studio, service_commission_rate, retail_commission_rate, status, version';
       const baseCols =
-        'id, account_id, business_id, branch_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, status';
+        'id, account_id, business_id, branch_id, auth_user_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, status';
 
       const runQuery = (cols: string) =>
         fetchAllPages(
@@ -140,6 +140,7 @@ export const staffService = {
       full_name: staff.fullName,
       email: staff.email || null,
       phone: staff.phoneNumber || null,
+      ...(staff.avatarId !== undefined ? { avatar_id: staff.avatarId || null } : {}),
       role: mapStaffRoleToDb(staff.role),
       salary: staff.salary || 0,
       payment_day: staff.paymentDay || 1,
@@ -193,6 +194,7 @@ export const staffService = {
       full_name: staff.fullName,
       email: staff.email || null,
       phone: staff.phoneNumber || null,
+      ...(staff.avatarId !== undefined ? { avatar_id: staff.avatarId || null } : {}),
       role: mapStaffRoleToDb(staff.role),
       salary: staff.salary || 0,
       payment_day: staff.paymentDay || 1,
@@ -231,6 +233,58 @@ export const staffService = {
   async deleteStaff(staffId: string, deletedByStaffId?: string): Promise<boolean> {
     const res = await syncCoordinator.softDeleteRow('staff', staffId, deletedByStaffId);
     return res.success;
+  },
+
+  async updateMyProfile(params: {
+    staffId?: string | null;
+    fullName: string;
+    email?: string | null;
+    phone?: string | null;
+    avatarId?: string | null;
+    updateAccount?: boolean;
+    branchId?: string;
+    expectedVersion?: number;
+  }) {
+    const validStaffId = params.staffId && isUuid(params.staffId) ? params.staffId : null;
+    return syncCoordinator.rpcOrQueue<{
+      success: boolean;
+      error?: string;
+      staff?: {
+        id: string;
+        full_name: string;
+        email: string | null;
+        phone: string | null;
+        avatar_id: string | null;
+        version?: number;
+        updated_at?: string;
+      } | null;
+      account?: {
+        id: string;
+        full_name: string;
+        email: string;
+        phone_number: string | null;
+        avatar_id: string | null;
+        updated_at?: string;
+      } | null;
+    }>(
+      'update_my_profile',
+      {
+        p_staff_id: validStaffId,
+        p_full_name: params.fullName.trim(),
+        p_email: params.email ? params.email.trim().toLowerCase() : null,
+        p_phone: params.phone ? params.phone.trim() : null,
+        p_avatar_id: params.avatarId ? params.avatarId.trim() : null,
+        p_update_account: Boolean(params.updateAccount),
+      },
+      {
+        table: params.updateAccount && !validStaffId ? 'accounts' : 'staff',
+        recordId: validStaffId || 'self',
+        expectedVersion: params.expectedVersion,
+        branchId: params.branchId,
+        entityType: 'Profile',
+        entityLabel: params.fullName.trim(),
+      }
+    );
   },
 
   // ========================================================================

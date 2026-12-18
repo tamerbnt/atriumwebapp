@@ -23,6 +23,53 @@ export interface SettingsSearchEntry {
 }
 
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
+  // ── Profile ──
+  {
+    id: 'profile_identity',
+    tab: 'profile',
+    focusSection: 'profile_identity',
+    titleEn: 'My Profile, Name, Email & Phone',
+    titleFr: 'Mon Profil, Nom, E-mail & Téléphone',
+    titleAr: 'ملفي الشخصي والاسم والبريد والهاتف',
+    tabLabelEn: 'My Profile',
+    tabLabelFr: 'Mon Profil',
+    tabLabelAr: 'ملفي الشخصي',
+    summaryEn: 'Update your display name, phone number, and contact email',
+    summaryFr: 'Mettre à jour votre nom, téléphone et adresse e-mail',
+    summaryAr: 'تحديث الاسم ورقم الهاتف والبريد الإلكتروني',
+    keywords: ['profile', 'profil', 'name', 'nom', 'phone', 'telephone', 'email', 'identity', 'identite', 'ملف', 'حساب', 'هاتف', 'اسم'],
+  },
+  {
+    id: 'profile_avatar',
+    tab: 'profile',
+    focusSection: 'profile_avatar',
+    titleEn: 'Custom Avatar Emblem & Palette',
+    titleFr: 'Emblème d’avatar & Couleur',
+    titleAr: 'الرمز الشخصي ولوحة الألوان',
+    tabLabelEn: 'My Profile',
+    tabLabelFr: 'Mon Profil',
+    tabLabelAr: 'ملفي الشخصي',
+    summaryEn: 'Choose a geometric emblem avatar and colorway',
+    summaryFr: 'Choisir un emblème géométrique et une couleur',
+    summaryAr: 'اختيار رمز هندسي ولون مخصص للأفاتار',
+    keywords: ['avatar', 'emblem', 'icon', 'badge', 'color', 'couleur', 'photo', 'صورة', 'أفاتار', 'رمز'],
+  },
+  {
+    id: 'profile_role_permissions',
+    tab: 'profile',
+    focusSection: 'profile_role_permissions',
+    titleEn: 'My Role, Branch & Permissions (Read-Only)',
+    titleFr: 'Mon Rôle, Site & Permissions (Lecture seule)',
+    titleAr: 'دوري والفرع والصلاحيات (للعرض فقط)',
+    tabLabelEn: 'My Profile',
+    tabLabelFr: 'Mon Profil',
+    tabLabelAr: 'ملفي الشخصي',
+    summaryEn: 'Inspect your assigned role, branch scope, and screen permissions',
+    summaryFr: 'Consulter votre rôle, site assigné et accès aux écrans',
+    summaryAr: 'عرض الدور الوظيفي والفرع وصلاحيات الشاشات',
+    keywords: ['role', 'permissions', 'access', 'droits', 'branch', 'scope', 'صلاحيات', 'دور', 'فرع'],
+  },
+
   // ── Preferences ──
   {
     id: 'pref_language',

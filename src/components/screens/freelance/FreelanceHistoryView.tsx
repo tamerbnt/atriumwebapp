@@ -261,7 +261,7 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<FreelanceLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل النشاط المستقل', 'Historique Solo & Facturation', 'Freelance Activity History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenShop
           ? {

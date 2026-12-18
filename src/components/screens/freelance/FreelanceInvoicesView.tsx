@@ -1176,13 +1176,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={
-          isAr
-            ? 'الفوترة، العقود والضرائب'
-            : isFr
-            ? 'Commercial, Facturation & Impôts'
-            : 'Commercial, Billing & Taxes'
-        }
+        title={isAr ? 'الفوترة' : isFr ? 'Facturation' : 'Billing'}
         secondaryActions={
           !isReadOnlyAuditor && canAccessInvoices && activeMainTab === 'invoices' ? (
             <AtriumButton

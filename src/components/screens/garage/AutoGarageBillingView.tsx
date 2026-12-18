@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   CreditCard,
   Printer,
@@ -2518,7 +2519,11 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                 <AtriumButton variant="secondary" onClick={() => setIsPrintModalOpen(false)}>
                   Fermer
                 </AtriumButton>
-                <AtriumButton variant="primary" icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => window.print()}>
+                <AtriumButton
+                  variant="primary"
+                  icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => printActivePrintModal({ title: 'Facture Garage', format: 'a4' })}
+                >
                   Imprimer Document
                 </AtriumButton>
               </div>

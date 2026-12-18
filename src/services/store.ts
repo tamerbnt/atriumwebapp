@@ -9,6 +9,7 @@ import {
 import {
   assertCanMutate,
   canAccessRoute,
+  getEffectivePermissionContext,
   recordRouteAccessDenied,
   resolveRoleDefaultLandingScreen,
 } from '../utils/routePermissions';
@@ -19,6 +20,7 @@ import {
   isBlockedResultShape,
   STORE_PASSTHROUGH_ACTION_KEYS,
 } from '../utils/auditorGuard';
+import { isValidAvatarPresetId } from '../components/ui/avatarPresets';
 import {
   Account,
   AccountSubscription,
@@ -5217,7 +5219,7 @@ export function openSettingsTabAction(
     'settings'
   );
   const canOpenOrgSettings = settingsMode !== 'none';
-  const isPersonalTab = tab === 'preferences' || tab === 'guide';
+  const isPersonalTab = tab === 'profile' || tab === 'preferences' || tab === 'guide';
   const requestedTab: SettingsTabId =
     tab === 'integrations' && !isStoreSessionOwner(globalState) ? 'business_fiscal' : tab;
 
@@ -5432,8 +5434,11 @@ export function loginWithPinAction(pin: string) {
       id: staffMatch.id,
       fullName: staffMatch.fullName,
       email: staffMatch.email,
+      phoneNumber: staffMatch.phoneNumber || undefined,
       role: staffMatch.role,
       roleRank: staffMatch.roleRank,
+      avatar: staffMatch.avatarUrl,
+      avatarId: staffMatch.avatarId,
       branchId: staffMatch.facilityId,
       pinCode: staffMatch.pinCode,
     };
@@ -5472,8 +5477,10 @@ export function loginWithPinAction(pin: string) {
       id: ownerStaffId,
       fullName: globalState.account.fullName,
       email: globalState.account.email,
+      phoneNumber: globalState.account.phone || undefined,
       role: 'Owner',
       roleRank: 8,
+      avatarId: globalState.account.avatarId,
       pinCode: '1234',
     };
     const nextStateDraft: AppState = {
@@ -8007,11 +8014,44 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         if (branches.length > 0) updates.branches = branches;
       });
     }
+    if (shouldSyncTable('accounts') && isUuid(accountId)) {
+      registerTier1(async () => {
+        const fetchedAccount = await authService.fetchAccountProfile(accountId);
+        if (fetchedAccount) {
+          updates.account = fetchedAccount;
+          const isActingAsOwner =
+            !globalState.actingStaffSession &&
+            (globalState.currentUser.id === fetchedAccount.id ||
+              (globalState.currentUser.role || '').toLowerCase() === 'owner');
+          if (isActingAsOwner) {
+            updates.currentUser = {
+              ...globalState.currentUser,
+              fullName: fetchedAccount.fullName,
+              email: fetchedAccount.email,
+              phoneNumber: fetchedAccount.phone || globalState.currentUser.phoneNumber,
+              avatarId: fetchedAccount.avatarId || globalState.currentUser.avatarId,
+            };
+          }
+        }
+      });
+    }
     if (shouldSyncTable('staff')) {
       registerTier1(async () => {
         const staff = await staffService.fetchStaffForSync(accountId, branchId, updatedAfter);
         if (staff.length > 0) {
           updates.staff = updatedAfter ? mergeById(globalState.staff, staff) : staff;
+          const activeStaffId =
+            globalState.actingStaffSession?.staffId || globalState.currentUser.id;
+          const matchedSelf = staff.find((s) => s.id === activeStaffId);
+          if (matchedSelf && !updates.currentUser) {
+            updates.currentUser = {
+              ...globalState.currentUser,
+              fullName: matchedSelf.fullName,
+              email: matchedSelf.email,
+              phoneNumber: matchedSelf.phoneNumber || globalState.currentUser.phoneNumber,
+              avatarId: matchedSelf.avatarId || globalState.currentUser.avatarId,
+            };
+          }
         }
       });
     }
@@ -9719,19 +9759,52 @@ export function useAtriumStoreLifecycle() {
 
       if (session?.user) {
         const userId = session.user.id;
-        await authService.ensureUserAccount(session.user);
+        const linkedNonOwnerStaff = (globalState.staff || []).find(
+          (s) =>
+            s.authUserId === userId &&
+            s.accountId &&
+            s.accountId !== userId &&
+            (s.role || '').toLowerCase() !== 'owner'
+        );
+        const resolvedAccountId = linkedNonOwnerStaff?.accountId || userId;
+        if (!linkedNonOwnerStaff) {
+          await authService.ensureUserAccount(session.user);
+        }
+        const fetchedAccount = await authService.fetchAccountProfile(resolvedAccountId);
+        const metaAvatarId =
+          typeof session.user.user_metadata?.avatar_id === 'string' &&
+          isValidAvatarPresetId(session.user.user_metadata.avatar_id)
+            ? session.user.user_metadata.avatar_id
+            : undefined;
+        const metaPhone =
+          typeof session.user.user_metadata?.phone_number === 'string'
+            ? session.user.user_metadata.phone_number
+            : undefined;
         const fullName =
+          linkedNonOwnerStaff?.fullName ||
+          fetchedAccount?.fullName ||
           session.user.user_metadata?.full_name ||
           session.user.user_metadata?.name ||
           session.user.email?.split('@')[0] ||
           'Atrium Owner';
         globalState = {
           ...globalState,
+          ...(fetchedAccount ? { account: fetchedAccount } : {}),
           currentUser: {
             ...globalState.currentUser,
-            id: userId,
-            email: session.user.email || globalState.currentUser.email,
+            id: linkedNonOwnerStaff?.id || userId,
+            email: linkedNonOwnerStaff?.email || session.user.email || globalState.currentUser.email,
             fullName,
+            phoneNumber:
+              linkedNonOwnerStaff?.phoneNumber ||
+              fetchedAccount?.phone ||
+              metaPhone ||
+              globalState.currentUser.phoneNumber,
+            avatarId:
+              linkedNonOwnerStaff?.avatarId ||
+              fetchedAccount?.avatarId ||
+              metaAvatarId ||
+              globalState.currentUser.avatarId,
           },
           isAuthenticated: true,
         };
@@ -17770,6 +17843,321 @@ function createAtriumActions() {
     });
   };
 
+  const updateMyProfile = (input: {
+    targetKind: 'owner_account' | 'staff';
+    staffId?: string;
+    fullName: string;
+    email?: string;
+    phoneNumber?: string;
+    avatarId?: string;
+  }): { ok: boolean; error?: string; code?: string } => {
+    if (globalState.sessionLockState?.isLocked) {
+      return { ok: false, code: 'SESSION_LOCKED', error: 'Session is locked' };
+    }
+
+    const biz = selectCurrentBusinessFromState(globalState);
+    const permState = buildPermissionStateFromAppState(globalState);
+    const ctx = getEffectivePermissionContext(biz?.category || 'membership_session', permState);
+    const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
+    if (!ctx.isExecutive && roleDef?.isReadOnlyAuditor) {
+      const msg = getAuditorBlockedMessage(globalState.language, 'READ_ONLY_AUDITOR_LOCK');
+      showToast({
+        type: 'error',
+        title: msg.title,
+        message: msg.message,
+        category: biz?.category,
+      });
+      return { ok: false, code: 'READ_ONLY_AUDITOR_LOCK', error: msg.message };
+    }
+
+    const cleanName = (input.fullName || '').trim();
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      return {
+        ok: false,
+        code: 'INVALID_FULL_NAME',
+        error:
+          globalState.language === 'ar'
+            ? 'الاسم الكامل يجب أن يكون بين حرفين و80 حرفاً.'
+            : globalState.language === 'fr'
+            ? 'Le nom complet doit contenir entre 2 et 80 caractères.'
+            : 'Full name must be between 2 and 80 characters.',
+      };
+    }
+
+    const cleanPhone = (input.phoneNumber || '').trim();
+    if (cleanPhone && !/^[0-9+\-\s().]{6,40}$/.test(cleanPhone)) {
+      return {
+        ok: false,
+        code: 'INVALID_PHONE',
+        error:
+          globalState.language === 'ar'
+            ? 'صيغة رقم الهاتف غير صالحة.'
+            : globalState.language === 'fr'
+            ? 'Format de numéro de téléphone invalide.'
+            : 'Invalid phone number format.',
+      };
+    }
+
+    const cleanAvatarId =
+      input.avatarId && input.avatarId.trim().length > 0 ? input.avatarId.trim() : undefined;
+    if (cleanAvatarId && !isValidAvatarPresetId(cleanAvatarId)) {
+      return {
+        ok: false,
+        code: 'INVALID_AVATAR_ID',
+        error:
+          globalState.language === 'ar'
+            ? 'الأفاتار المختار غير صالح.'
+            : globalState.language === 'fr'
+            ? 'Avatar sélectionné invalide.'
+            : 'Invalid avatar preset selected.',
+      };
+    }
+
+    const targetStaffId =
+      input.staffId ||
+      globalState.actingStaffSession?.staffId ||
+      globalState.staff.find((s) => s.id === globalState.currentUser.id)?.id;
+    const targetStaff = targetStaffId
+      ? globalState.staff.find((s) => s.id === targetStaffId)
+      : undefined;
+    const isAuthLinkedStaff = Boolean(targetStaff?.authUserId);
+    const shouldUpdateAccount =
+      input.targetKind === 'owner_account' && !globalState.actingStaffSession;
+    const canEditEmail =
+      Boolean(targetStaff) && !shouldUpdateAccount && !isAuthLinkedStaff;
+
+    const cleanEmail = (input.email ?? '').trim().toLowerCase();
+    if (canEditEmail && cleanEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      return {
+        ok: false,
+        code: 'INVALID_EMAIL',
+        error:
+          globalState.language === 'ar'
+            ? 'صيغة البريد الإلكتروني غير صالحة.'
+            : globalState.language === 'fr'
+            ? 'Format d’adresse e-mail invalide.'
+            : 'Invalid email address format.',
+      };
+    }
+
+    const before = captureStoreSlices([
+      'account',
+      'currentUser',
+      'staff',
+      'actingStaffSession',
+    ]);
+
+    const prevEmail = targetStaff?.email ?? globalState.currentUser.email;
+    const nextEmail = canEditEmail ? cleanEmail : prevEmail;
+    const prevPhone =
+      (shouldUpdateAccount ? globalState.account.phone : targetStaff?.phoneNumber) ||
+      globalState.currentUser.phoneNumber ||
+      '';
+    const prevAvatarId =
+      (shouldUpdateAccount ? globalState.account.avatarId : targetStaff?.avatarId) ||
+      globalState.currentUser.avatarId;
+    const prevName =
+      (shouldUpdateAccount ? globalState.account.fullName : targetStaff?.fullName) ||
+      globalState.currentUser.fullName;
+
+    const nextStaffList = targetStaff
+      ? globalState.staff.map((s) =>
+          s.id === targetStaff.id
+            ? {
+                ...s,
+                fullName: cleanName,
+                phoneNumber: cleanPhone,
+                email: canEditEmail ? cleanEmail : s.email,
+                avatarId: cleanAvatarId,
+              }
+            : s
+        )
+      : globalState.staff;
+
+    const nextAccount = shouldUpdateAccount
+      ? {
+          ...globalState.account,
+          fullName: cleanName,
+          phone: cleanPhone || undefined,
+          avatarId: cleanAvatarId,
+        }
+      : globalState.account;
+
+    const nextCurrentUser: CurrentUser = {
+      ...globalState.currentUser,
+      fullName: cleanName,
+      phoneNumber: cleanPhone || undefined,
+      email: canEditEmail ? cleanEmail : globalState.currentUser.email,
+      avatarId: cleanAvatarId,
+    };
+
+    const nextActingSession = globalState.actingStaffSession
+      ? {
+          ...globalState.actingStaffSession,
+          staffName: cleanName,
+        }
+      : globalState.actingStaffSession;
+
+    globalState = {
+      ...globalState,
+      staff: nextStaffList,
+      account: nextAccount,
+      currentUser: nextCurrentUser,
+      actingStaffSession: nextActingSession,
+    };
+    notify();
+
+    const after = captureStoreSlices([
+      'account',
+      'currentUser',
+      'staff',
+      'actingStaffSession',
+    ]);
+
+    const persistProfile = (
+      payload: {
+        fullName: string;
+        email?: string | null;
+        phone?: string | null;
+        avatarId?: string | null;
+      },
+      undoEntryId?: string
+    ) => {
+      if (!isSupabaseConfigured()) return;
+      const opId = generateIdempotencyKey('profile_upd');
+      const profileTable = shouldUpdateAccount && !targetStaff ? 'accounts' : 'staff';
+      const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+      beginSyncOperation({
+        opId,
+        branchId: globalState.currentBranchId || 'global',
+        category: activeCat,
+        table: profileTable,
+        recordId: targetStaff?.id || globalState.account.id,
+        entityLabel: payload.fullName,
+      });
+      staffService
+        .updateMyProfile({
+          staffId: targetStaff?.id || null,
+          fullName: payload.fullName,
+          email: canEditEmail ? payload.email : null,
+          phone: payload.phone,
+          avatarId: payload.avatarId,
+          updateAccount: shouldUpdateAccount,
+          branchId: globalState.currentBranchId,
+          expectedVersion: targetStaff?.version,
+        })
+        .then((res) => {
+          if (res.success && (!res.data || res.data.success !== false)) {
+            if (res.data?.staff?.version != null && targetStaff?.id) {
+              globalState = {
+                ...globalState,
+                staff: globalState.staff.map((s) =>
+                  s.id === targetStaff.id ? { ...s, version: res.data?.staff?.version } : s
+                ),
+              };
+              notify();
+            }
+            settleSyncOperation(opId, 'synced', {
+              category: activeCat,
+              table: profileTable,
+              entityLabel: payload.fullName,
+            });
+            if (shouldUpdateAccount || isAuthLinkedStaff) {
+              void authService.updateOwnerAuthMetadata({
+                fullName: payload.fullName,
+                phoneNumber: payload.phone ?? null,
+                avatarId: payload.avatarId ?? null,
+              });
+            }
+          } else if (res.queued) {
+            settleSyncOperation(opId, 'queued_offline', {
+              category: activeCat,
+              table: profileTable,
+              entityLabel: payload.fullName,
+            });
+          } else {
+            const errMsg =
+              res.data?.error || res.error || 'Failed to update profile on server';
+            if (undoEntryId) {
+              invalidateUndoEntry(undoEntryId, errMsg);
+              restoreStoreSlices(before);
+            }
+            settleSyncOperation(opId, 'error', {
+              category: activeCat,
+              table: profileTable,
+              entityLabel: payload.fullName,
+              errorMessage: errMsg,
+            });
+            showToast({
+              type: 'error',
+              title:
+                globalState.language === 'ar'
+                  ? 'تعذر حفظ الملف الشخصي'
+                  : globalState.language === 'fr'
+                  ? 'Échec de sauvegarde du profil'
+                  : 'Profile save failed',
+              message: errMsg,
+            });
+          }
+        })
+        .catch((err: any) => {
+          const errMsg = err?.message || 'Failed to update profile';
+          if (undoEntryId) {
+            invalidateUndoEntry(undoEntryId, errMsg);
+            restoreStoreSlices(before);
+          }
+          settleSyncOperation(opId, 'error', {
+            category: activeCat,
+            table: profileTable,
+            entityLabel: payload.fullName,
+            errorMessage: errMsg,
+          });
+        });
+    };
+
+    const undoEntry = registerUndoEntry({
+      vertical: 'settings',
+      operationType: 'edit',
+      summary: ul(
+        'Updated profile details',
+        'Profil mis à jour',
+        'تم تحديث الملف الشخصي'
+      ),
+      entityLabel: cleanName,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        persistProfile({
+          fullName: prevName,
+          email: prevEmail || null,
+          phone: prevPhone || null,
+          avatarId: prevAvatarId || null,
+        });
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        persistProfile({
+          fullName: cleanName,
+          email: nextEmail || null,
+          phone: cleanPhone || null,
+          avatarId: cleanAvatarId || null,
+        });
+      },
+    });
+
+    persistProfile(
+      {
+        fullName: cleanName,
+        email: nextEmail || null,
+        phone: cleanPhone || null,
+        avatarId: cleanAvatarId || null,
+      },
+      undoEntry?.id
+    );
+
+    return { ok: true };
+  };
+
   const freezeStaffMember = (id: string) => {
     if (isSoleActiveOwner(id, globalState.staff)) {
       throw new Error('Action refusée : le seul propriétaire actif ne peut pas être gelé.');
@@ -25590,8 +25978,11 @@ function createAtriumActions() {
         id: staffMatch.id,
         fullName: staffMatch.fullName,
         email: staffMatch.email,
+        phoneNumber: staffMatch.phoneNumber || undefined,
         role: staffMatch.role,
         roleRank: staffMatch.roleRank,
+        avatar: staffMatch.avatarUrl,
+        avatarId: staffMatch.avatarId,
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
       };
@@ -25651,8 +26042,10 @@ function createAtriumActions() {
         id: ownerStaffId,
         fullName: globalState.account.fullName,
         email: globalState.account.email,
+        phoneNumber: globalState.account.phone || undefined,
         role: 'Owner',
         roleRank: 8,
+        avatarId: globalState.account.avatarId,
         pinCode: '1234',
       };
       const twoFaCheck = verifyOwner2faForCandidate(ownerUser, totpOrRecoveryCode);
@@ -25940,8 +26333,11 @@ function createAtriumActions() {
       id: target.id,
       fullName: target.fullName,
       email: target.email,
+      phoneNumber: target.phoneNumber || undefined,
       role: target.role,
       roleRank: target.roleRank,
+      avatar: target.avatarUrl,
+      avatarId: target.avatarId,
       branchId: target.facilityId,
       pinCode: target.pinCode,
     };
@@ -48796,6 +49192,7 @@ function createAtriumActions() {
     deleteTrainerCommission,
     createStaffMember: withGuideEmit(createStaffMember, 'add_staff'),
     updateStaffMember,
+    updateMyProfile,
     freezeStaffMember,
     vacationStaffMember,
     terminateStaffMember,

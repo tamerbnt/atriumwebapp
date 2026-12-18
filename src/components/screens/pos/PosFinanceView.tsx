@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   Wallet,
   Banknote,
@@ -1567,7 +1568,7 @@ export const PosFinanceView: React.FC<PosFinanceViewProps> = ({ embedded = false
                     leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
                     onClick={() => {
                       if (rep) reprintPosZReport(rep.id);
-                      window.print();
+                      printActivePrintModal({ title: 'Rapport Z Caisse', format: '80mm' });
                     }}
                   >
                     {isAr ? 'طباعة تقرير Z (80mm)' : isEn ? 'Print Z-Report 80mm' : 'Imprimer Rapport Z 80mm'}

@@ -24,6 +24,7 @@ import {
 } from '../../utils/securityPolicy';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { AtriumButton } from '../ui/AtriumButton';
+import { Avatar } from '../ui/Avatar';
 import { notifyModalValidationError } from '@/atrium/core';
 
 interface FastSwitchModalProps {
@@ -289,9 +290,12 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
           className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-css-card)] flex items-center justify-between gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-[var(--av-to-text,12px)]">
-            <div className="w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-label font-semibold shadow-xs shrink-0">
-              {currentUser.fullName.charAt(0)}
-            </div>
+            <Avatar
+              name={currentUser.fullName}
+              size={40}
+              avatarId={currentUser.avatarId}
+              imageUrl={currentUser.avatar}
+            />
             <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
               <div className="flex items-center gap-[var(--s2,8px)]">
                 <span className="t-label text-[var(--ink)]">{currentUser.fullName}</span>
@@ -384,9 +388,12 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                         }`}
                       >
                         <div className="flex items-center gap-[var(--av-to-text,12px)] min-w-0">
-                          <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center t-small font-semibold shrink-0">
-                            {stf.fullName.charAt(0)}
-                          </div>
+                          <Avatar
+                            name={stf.fullName}
+                            size={32}
+                            avatarId={stf.avatarId}
+                            imageUrl={stf.avatarUrl}
+                          />
                           <div className="flex flex-col gap-[var(--name-sub-gap,2px)] truncate">
                             <div className="t-label truncate">{stf.fullName}</div>
                             <div className="t-cap text-[var(--muted)]">{stf.role}</div>

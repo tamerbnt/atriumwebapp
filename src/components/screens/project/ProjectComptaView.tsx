@@ -993,26 +993,30 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 ? 'الرواتب'
                 : isEn
                 ? 'Payroll'
-                : 'Paies Terrain'
+                : 'Paies'
               : activeTab === 'ccp'
               ? isAr
-                ? 'صكوك CCP'
+                ? 'التحويلات'
                 : isEn
-                ? 'CCP Slips'
-                : 'Bordereaux CCP'
+                ? 'Payouts'
+                : 'Virements'
               : activeTab === 'expenses'
               ? isAr
-                ? 'الفواتير والمصاريف'
+                ? 'المصاريف'
                 : isEn
-                ? 'Receipts & Tax Audit'
-                : 'Factures & Frais'
+                ? 'Expenses'
+                : 'Notes Frais'
               : activeTab === 'receivables'
-              ? t('pm_screen_compta_receivables')
+              ? isAr
+                ? 'المستحقات'
+                : isEn
+                ? 'Receivables'
+                : 'Créances'
               : isAr
-              ? 'المعدات والباركود'
+              ? 'المعدات'
               : isEn
-              ? 'Equipment & QR'
-              : 'Matériel & QR'
+              ? 'Equipment'
+              : 'Matériel'
           }
           secondaryActions={
             activeTab === 'ccp' ? (
@@ -1321,7 +1325,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     ? undefined
                     : {
                         label: isAr ? 'تحديد كمطبوع' : 'Marquer Imprimés',
-                        icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+                        icon: <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />,
                         onClick: () => {
                           batchMarkPmCcpSlipsPrinted(Array.from(selectedSlipIds));
                           setSelectedSlipIds(new Set<string>());

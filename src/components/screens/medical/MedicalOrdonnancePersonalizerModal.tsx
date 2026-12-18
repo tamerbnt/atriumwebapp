@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   X,
   Sliders,
@@ -422,7 +423,7 @@ Aperçu Réel Ordonnance (
 </div>
 <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2 shrink-0 bg-[var(--pod)] print:hidden">
 <Button tone="soft" size={40} type="button" onClick={onClose}>Annuler</Button>
-<Button tone="soft" size={40} type="button" onClick={() => window.print()} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>Imprimer</Button>
+<Button tone="soft" size={40} type="button" onClick={() => printActivePrintModal({ title: 'Modèle Ordonnance', format: 'a4' })} leading={<Printer size={16} strokeWidth={2} aria-hidden="true" />}>Imprimer</Button>
 <Button tone="accent" size={40} onClick={handleSave} leading={<Check size={16} strokeWidth={2} aria-hidden="true" />}>Enregistrer le Modèle d'Ordonnance</Button>
 </div>
 			</div>

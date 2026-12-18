@@ -239,7 +239,7 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
   return (
     <VerticalHistoryScaffold<ContractorLedgerItem>
       icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-      title={l3('سجل الورشات والمشاريع BTP', 'Historique Chantiers & BTP', 'Construction History')}
+      title={l3('السجل', 'Historique', 'History')}
       primaryAction={
         canOpenMembers
           ? {

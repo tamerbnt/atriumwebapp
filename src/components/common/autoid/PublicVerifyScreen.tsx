@@ -22,6 +22,7 @@ import {
 } from '../../../utils/autoIdEngine';
 import { IsoQrSvg, StandardBarcodeSvg } from './AutoIdSvg';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 export interface PublicVerifyScreenProps {
   rawToken: string;
@@ -191,9 +192,12 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
   };
 
   const handlePrint = () => {
-    if (typeof window !== 'undefined' && typeof window.print === 'function') {
-      window.print();
-    }
+    printActivePrintModal({
+      title: `Vérification ${tokenType.toUpperCase()}`,
+      format: 'a4',
+      language,
+      direction: language === 'ar' ? 'rtl' : 'ltr',
+    });
   };
 
   const isRtl = language === 'ar';
@@ -207,7 +211,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
       <div className="w-full max-w-[680px] rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-[0_20px_60px_rgba(23,19,15,0.12)] overflow-hidden print:shadow-none print:border-[var(--line)]">
         {/* Top verification status strip */}
         <div
-          className={`px-6 py-4 border-b flex items-center justify-between gap-4 ${
+          className={`px-6 py-4 border-b flex items-center justify-between gap-4 print:bg-white print:text-neutral-900 print:border-neutral-900 print:border-b-2 ${
             loading
               ? 'bg-[var(--panel)] border-[var(--line)]'
               : isSignedValid

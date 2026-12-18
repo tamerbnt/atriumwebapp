@@ -27,6 +27,7 @@ import {
 } from '../../../services/store';
 import { SendEmailSidePanel } from '../messaging/SendEmailSidePanel';
 import { ClickToWhatsAppButton } from '../messaging/ClickToWhatsAppButton';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 interface UnifiedInvoicePrintModalProps {
   isOpen: boolean;
@@ -143,7 +144,13 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
 
   const handlePrint = () => {
     if (doc) incrementUnifiedPrintCount(doc.id);
-    window.print();
+    printActivePrintModal({
+      title: `${titleMeta.fr} ${displayNumber}`,
+      format: effectiveFormatMode,
+      language: (language === 'ar' || language === 'en' ? language : 'fr'),
+      direction: isRtl ? 'rtl' : 'ltr',
+      accentColor,
+    });
   };
 
   const formatDocAmount = (amountCentimes: number) => {

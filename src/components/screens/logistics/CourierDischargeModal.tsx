@@ -17,6 +17,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { printActivePrintModal } from '../../../utils/printEngine';
 
 interface CourierDischargeModalProps {
   isOpen: boolean;
@@ -186,7 +187,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
         className="printable-document print-format-a4 bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] print:max-h-none overflow-hidden print:overflow-visible flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0 print:hidden">
           <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
@@ -216,7 +217,13 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
 
         {/* Content */}
         <form id="courier-discharge-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto print:overflow-visible px-6 py-5 space-y-4">
-          <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
+          <div className="print:hidden">
+            <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
+          </div>
+          <div className="hidden print:block border-b-2 border-neutral-900 pb-2 text-neutral-900">
+            <h1 className="text-lg font-bold">{isAr ? 'محضر تبرئة ذمة السائق' : 'Billet de Décharge Chauffeur'}</h1>
+            <p className="text-xs">{manifest.manifestNumber} · {manifest.driverName} ({manifest.vehiclePlate})</p>
+          </div>
           {/* Summary Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)]">
@@ -269,7 +276,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
           )}
 
           {/* Banknote & Parcel Variance Inputs */}
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3 print:hidden">
             <div className="flex items-center justify-between">
               <h4 className="font-semibold t-small text-[var(--ink)]">
                 {isAr ? 'تعداد الأوراق النقدية، الأوراق التالفة، والطرود' : 'Comptage Billets, Anomalies & Colis'}
@@ -296,11 +303,18 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             </div>
           </div>
 
+          <div className="hidden print:block border border-neutral-300 rounded p-3 text-xs space-y-1 text-neutral-900">
+            <p><strong>Billets :</strong> 2000×{n2000} · 1000×{n1000} · 500×{n500} · 200×{n200} · Pièces {formatMoney(coins, businessCurrency)}</p>
+            <p><strong>Anomalies :</strong> Faux {formatMoney(counterfeitDzd, businessCurrency)} · Déchirés {formatMoney(damagedDzd, businessCurrency)}</p>
+            <p><strong>Colis :</strong> {deliveredCount} livrés · {returnedCount} retournés</p>
+            <p><strong>Signature conjointe :</strong> {courierSigned ? (isAr ? 'موقّع' : 'Confirmée') : (isAr ? 'قيد الانتظار' : 'En attente')}</p>
+          </div>
+
           {/* Signature & Confirmation Interlock */}
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-4 bg-[var(--panel)] space-y-2"
+            className="p-4 bg-[var(--panel)] space-y-2 print:hidden"
           >
             <div className="flex items-center justify-between gap-3">
               <span className="t-small font-semibold text-[var(--ink)]">
@@ -329,10 +343,13 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             variant="outline"
             size="sm"
             type="button"
-            onClick={() => {
-              showToast(isAr ? 'طباعة محضر التبرئة' : 'Impression du bon de décharge', 'info');
-              window.print();
-            }}
+            onClick={() =>
+              printActivePrintModal({
+                title: `Décharge ${manifest.manifestNumber}`,
+                format: 'a4',
+                direction: isAr ? 'rtl' : 'ltr',
+              })
+            }
             icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
           >
             {isAr ? 'طباعة المحضر' : 'Imprimer Décharge'}
