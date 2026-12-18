@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   FileText,
   Clock,
@@ -20,14 +20,17 @@ import { useUndoHistory } from '../../../services/undoEngine';
 import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
 import { PayslipPrintModal } from './PayslipPrintModal';
 import { BeadTabs } from '../../ui/live/BeadTabs';
-import { LiveSelect } from '../../ui/live/LiveSelect';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
-import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
+  ScreenPod,
+  ScreenCollectionToolbar,
+  ActiveFilterChip,
+  KineticFilterModal,
+  KineticFilterSection,
   KineticEmptyStateMotion,
   KineticSlideOverInspector,
   InspectorSection,
@@ -76,6 +79,11 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
   const tabTransition = useTabTransition(historyMode, { kind: 'bead' });
   const displayHistoryMode = tabTransition.settledTab;
   const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>('all');
+  const [movementFilter, setMovementFilter] = useState<'all' | 'in' | 'out'>('all');
+  const [methodFilter, setMethodFilter] = useState<string>('all');
+  const [punctualityFilter, setPunctualityFilter] = useState<'all' | 'on_time' | 'late'>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState<boolean>(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [searchPunchQuery, setSearchPunchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [pinnedLogIds, setPinnedLogIds] = useState<Set<string>>(() => new Set<string>());
@@ -83,9 +91,40 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeSlipForPrint, setActiveSlipForPrint] = useState<StaffPayrollSlipRecord | null>(null);
 
+  const punchCounts = useMemo(() => {
+    let inCount = 0;
+    let outCount = 0;
+    let onTimeCount = 0;
+    let lateCount = 0;
+    const methodCounts = new Map<string, number>();
+    const staffCounts = new Map<string, number>();
+    attendanceLogs.forEach((log) => {
+      if (log.type === 'in') inCount += 1;
+      else outCount += 1;
+      if ((log.lateMinutes || 0) > 0) lateCount += 1;
+      else onTimeCount += 1;
+      const m = (log.method || 'manual').toUpperCase();
+      methodCounts.set(m, (methodCounts.get(m) || 0) + 1);
+      staffCounts.set(log.staffId, (staffCounts.get(log.staffId) || 0) + 1);
+    });
+    return {
+      total: attendanceLogs.length,
+      inCount,
+      outCount,
+      onTimeCount,
+      lateCount,
+      methodOptions: Array.from(methodCounts.entries()).map(([m, count]) => ({ value: m, label: m, count })),
+      staffCounts,
+    };
+  }, [attendanceLogs]);
+
   const filteredPunchLogs = useMemo(() => {
     const list = attendanceLogs.filter((log) => {
+      if (movementFilter !== 'all' && log.type !== movementFilter) return false;
       if (selectedStaffFilter !== 'all' && log.staffId !== selectedStaffFilter) return false;
+      if (methodFilter !== 'all' && (log.method || 'manual').toUpperCase() !== methodFilter) return false;
+      if (punctualityFilter === 'late' && !(log.lateMinutes && log.lateMinutes > 0)) return false;
+      if (punctualityFilter === 'on_time' && Boolean(log.lateMinutes && log.lateMinutes > 0)) return false;
       if (searchPunchQuery.trim()) {
         const q = searchPunchQuery.toLowerCase();
         return (
@@ -102,7 +141,92 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
       if (pa !== pb) return pa - pb;
       return (b.timestamp || b.date || '').localeCompare(a.timestamp || a.date || '');
     });
-  }, [attendanceLogs, selectedStaffFilter, searchPunchQuery, pinnedLogIds]);
+  }, [attendanceLogs, movementFilter, selectedStaffFilter, methodFilter, punctualityFilter, searchPunchQuery, pinnedLogIds]);
+
+  const punchFilterSections = useMemo<KineticFilterSection[]>(() => [
+    {
+      id: 'staff',
+      label: isAr ? 'الموظف' : isEn ? 'Staff Member' : 'Collaborateur',
+      value: selectedStaffFilter,
+      onChange: setSelectedStaffFilter,
+      resetValue: 'all',
+      resetLabel: isAr ? 'الكل' : isEn ? 'All' : 'Tous',
+      kind: 'tiles',
+      columns: 2,
+      options: [
+        { value: 'all', label: isAr ? 'جميع الموظفين' : isEn ? 'All Staff' : 'Tous les collaborateurs', count: attendanceLogs.length },
+        ...staffList.map((s) => ({
+          value: s.id,
+          label: s.fullName,
+          sublabel: s.role,
+          count: punchCounts.staffCounts.get(s.id) || 0,
+        })),
+      ],
+    },
+    {
+      id: 'method',
+      label: isAr ? 'وسيلة التسجيل' : isEn ? 'Punch Method' : 'Méthode de pointage',
+      value: methodFilter,
+      onChange: setMethodFilter,
+      resetValue: 'all',
+      resetLabel: isAr ? 'الكل' : isEn ? 'All' : 'Toutes',
+      kind: 'segmented',
+      options: [
+        { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: attendanceLogs.length },
+        ...punchCounts.methodOptions,
+      ],
+    },
+    {
+      id: 'punctuality',
+      label: isAr ? 'الانضباط' : isEn ? 'Punctuality' : 'Ponctualité',
+      value: punctualityFilter,
+      onChange: (v) => setPunctualityFilter(v as 'all' | 'on_time' | 'late'),
+      resetValue: 'all',
+      resetLabel: isAr ? 'الكل' : isEn ? 'All' : 'Tous',
+      kind: 'segmented',
+      options: [
+        { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: attendanceLogs.length },
+        { value: 'on_time', label: isAr ? 'في الوقت' : isEn ? 'On Time' : 'À l’heure', count: punchCounts.onTimeCount },
+        { value: 'late', label: isAr ? 'تأخر' : isEn ? 'Late' : 'Retard', count: punchCounts.lateCount },
+      ],
+    },
+  ], [isAr, isEn, selectedStaffFilter, methodFilter, punctualityFilter, attendanceLogs.length, staffList, punchCounts]);
+
+  const punchActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (selectedStaffFilter !== 'all') {
+      const match = staffList.find((s) => s.id === selectedStaffFilter);
+      chips.push({
+        key: 'staff',
+        label: match?.fullName || selectedStaffFilter,
+        onRemove: () => setSelectedStaffFilter('all'),
+      });
+    }
+    if (methodFilter !== 'all') {
+      chips.push({
+        key: 'method',
+        label: methodFilter,
+        onRemove: () => setMethodFilter('all'),
+      });
+    }
+    if (punctualityFilter !== 'all') {
+      chips.push({
+        key: 'punctuality',
+        label: punctualityFilter === 'late' ? (isAr ? 'تأخر' : isEn ? 'Late' : 'Retard') : (isAr ? 'في الوقت' : isEn ? 'On Time' : 'À l’heure'),
+        onRemove: () => setPunctualityFilter('all'),
+      });
+    }
+    return chips;
+  }, [selectedStaffFilter, methodFilter, punctualityFilter, staffList, isAr, isEn]);
+
+  const activePunchFiltersCount = punchActiveChips.length;
+  const resetPunchFilters = useCallback(() => {
+    setMovementFilter('all');
+    setSelectedStaffFilter('all');
+    setMethodFilter('all');
+    setPunctualityFilter('all');
+    setSearchPunchQuery('');
+  }, []);
 
   const punchColumns: ColumnDefinition<StaffAttendanceLogRecord>[] = useMemo(
     () => [
@@ -422,59 +546,77 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
       )}
 
       {displayHistoryMode === 'pointages' && (
-        <UniversalDataCollection<StaffAttendanceLogRecord>
-          title={isAr ? 'سجل الحضور' : isEn ? 'Attendance Log' : 'Journal Pointages'}
-          items={filteredPunchLogs}
-          columns={punchColumns}
-          keyExtractor={(l) => l.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          onViewModeChange={(m: string) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          showViewToggle
-          searchQuery={searchPunchQuery}
-          onSearchChange={setSearchPunchQuery}
-          searchPlaceholder={isAr ? 'بحث...' : isEn ? 'Search...' : 'Rechercher...'}
-          headerActions={
-            <LiveSelect
-              size="md"
-              tone="soft"
-              value={selectedStaffFilter}
-              onValueChange={setSelectedStaffFilter}
-              aria-label={isAr ? 'تصفية حسب الموظف' : isEn ? 'Filter by staff member' : 'Filtrer par collaborateur'}
-              options={[
-                { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-                ...staffList.map((s) => ({
-                  value: s.id,
-                  label: compactFilterLabel(s.fullName).label,
-                  tooltip: s.fullName,
-                })),
-              ]}
-            />
-          }
-          pinnedIds={pinnedLogIds}
-          onPinToggle={(idOrItem) => {
-            const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
-            setPinnedLogIds((prev) => {
-              const next = new Set(prev);
-              if (next.has(id)) next.delete(id);
-              else next.add(id);
-              return next;
-            });
-          }}
-          openItemId={activeLog?.id ?? null}
-          onItemClick={(log, el) => {
-            setDrawerOpenerEl(el || null);
-            setSelectedLog(log);
-          }}
-          onViewDetails={(log, el) => {
-            setDrawerOpenerEl(el || null);
-            setSelectedLog(log);
-          }}
-          getRowMeta={getLogRowMeta}
-          getFanActions={getLogFanActions}
-          getDetailActions={getLogDetailActions}
-          emptyTitle={isAr ? 'لا توجد سجلات حضور مطابقة' : isEn ? 'No matching punch logs' : 'Aucun pointage correspondant'}
-          emptyDescription={isAr ? 'أعد ضبط الفلاتر' : isEn ? 'Adjust staff filter or search' : 'Modifiez le filtre collaborateur ou la recherche'}
-        />
+        <ScreenPod>
+          <ScreenCollectionToolbar
+            title={isAr ? 'سجل الحضور' : isEn ? 'Attendance Log' : 'Journal Pointages'}
+            liveRegionText={`${filteredPunchLogs.length} ${isAr ? 'سجلات' : isEn ? 'logs' : 'pointages'}`}
+            language={language}
+            searchQuery={searchPunchQuery}
+            onSearchChange={setSearchPunchQuery}
+            searchPlaceholder={isAr ? 'بحث...' : isEn ? 'Search...' : 'Rechercher...'}
+            statusOptions={[
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: punchCounts.total },
+              { value: 'in', label: isAr ? 'دخول' : isEn ? 'Clock In' : 'Arrivée', count: punchCounts.inCount },
+              { value: 'out', label: isAr ? 'خروج' : isEn ? 'Clock Out' : 'Sortie', count: punchCounts.outCount },
+            ]}
+            statusValue={movementFilter}
+            onStatusChange={(v) => setMovementFilter(v as 'all' | 'in' | 'out')}
+            hasActiveAdvancedFilters={activePunchFiltersCount > 0}
+            activeFiltersCount={activePunchFiltersCount}
+            isFilterModalOpen={isFilterModalOpen}
+            filterButtonRef={filterButtonRef}
+            onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
+            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            showViewToggle
+            activeChips={punchActiveChips}
+            onResetAllFilters={resetPunchFilters}
+          />
+          <UniversalDataCollection<StaffAttendanceLogRecord>
+            items={filteredPunchLogs}
+            columns={punchColumns}
+            keyExtractor={(l) => l.id}
+            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            hideToolbar
+            pinnedIds={pinnedLogIds}
+            onPinToggle={(idOrItem) => {
+              const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
+              setPinnedLogIds((prev) => {
+                const next = new Set(prev);
+                if (next.has(id)) next.delete(id);
+                else next.add(id);
+                return next;
+              });
+            }}
+            openItemId={activeLog?.id ?? null}
+            onItemClick={(log, el) => {
+              setDrawerOpenerEl(el || null);
+              setSelectedLog(log);
+            }}
+            onViewDetails={(log, el) => {
+              setDrawerOpenerEl(el || null);
+              setSelectedLog(log);
+            }}
+            getRowMeta={getLogRowMeta}
+            getFanActions={getLogFanActions}
+            getDetailActions={getLogDetailActions}
+            emptyTitle={isAr ? 'لا توجد سجلات حضور مطابقة' : isEn ? 'No matching punch logs' : 'Aucun pointage correspondant'}
+            emptyDescription={isAr ? 'أعد ضبط الفلاتر' : isEn ? 'Adjust filters or search' : 'Modifiez les filtres ou la recherche'}
+            hasActiveFilters={movementFilter !== 'all' || activePunchFiltersCount > 0 || searchPunchQuery.trim().length > 0}
+            onResetFilters={resetPunchFilters}
+          />
+          <KineticFilterModal
+            isOpen={isFilterModalOpen}
+            onClose={() => setIsFilterModalOpen(false)}
+            triggerRef={filterButtonRef}
+            language={language}
+            displayCount={filteredPunchLogs.length}
+            entityPluralLabel={isAr ? 'سجلات' : isEn ? 'logs' : 'pointages'}
+            hasActiveFilters={activePunchFiltersCount > 0}
+            onResetFilters={resetPunchFilters}
+            sections={punchFilterSections}
+          />
+        </ScreenPod>
       )}
       </TabTransitionPanel>
 

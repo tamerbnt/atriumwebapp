@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   FileText,
   Plus,
@@ -26,6 +26,11 @@ import { SalaryAdvanceModal } from './SalaryAdvanceModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
+  ScreenPod,
+  ScreenCollectionToolbar,
+  ActiveFilterChip,
+  KineticFilterModal,
+  KineticFilterSection,
   KineticEmptyStateMotion,
   KineticSlideOverInspector,
   InspectorSection,
@@ -89,6 +94,11 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [paidFilter, setPaidFilter] = useState<'all' | 'paid' | 'pending'>('all');
+  const [methodFilter, setMethodFilter] = useState<string>('All');
+  const [holdFilter, setHoldFilter] = useState<string>('All');
+  const [roleFilter, setRoleFilter] = useState<string>('All');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [selectedSlip, setSelectedSlip] = useState<StaffPayrollSlipRecord | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -138,6 +148,11 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
     const list = activeSlips.filter((s) => {
       if (paidFilter === 'paid' && !s.isPaid) return false;
       if (paidFilter === 'pending' && s.isPaid) return false;
+      if (methodFilter !== 'All' && (s.paymentMethod || 'cash') !== methodFilter) return false;
+      const isBlocked = Boolean(s.isBlocked || s.manualCalculationRequired);
+      if (holdFilter === 'blocked' && !isBlocked) return false;
+      if (holdFilter === 'ready' && isBlocked) return false;
+      if (roleFilter !== 'All' && (s.role || 'Staff') !== roleFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -154,7 +169,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
       if (pa !== pb) return pa - pb;
       return a.staffFullName.localeCompare(b.staffFullName);
     });
-  }, [activeSlips, paidFilter, searchQuery, pinnedIds]);
+  }, [activeSlips, paidFilter, methodFilter, holdFilter, roleFilter, searchQuery, pinnedIds]);
 
   const totalNet = useMemo(() => activeSlips.reduce((sum, s) => sum + s.netAPayer, 0), [activeSlips]);
   const totalCnas = useMemo(() => activeSlips.reduce((sum, s) => sum + s.cnasSalarial + s.cnasPatronal, 0), [activeSlips]);
@@ -232,6 +247,107 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
     },
     [isAr, isEn]
   );
+
+  const uniqueSlipRoles = useMemo(() => {
+    const counts = new Map<string, number>();
+    activeSlips.forEach((s) => {
+      const r = s.role || 'Staff';
+      counts.set(r, (counts.get(r) || 0) + 1);
+    });
+    return Array.from(counts.entries()).map(([value, count]) => ({ value, label: value, count }));
+  }, [activeSlips]);
+
+  const activeChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (methodFilter !== 'All') {
+      chips.push({
+        key: 'method',
+        label: formatPaymentMethod(methodFilter),
+        onRemove: () => setMethodFilter('All'),
+      });
+    }
+    if (holdFilter !== 'All') {
+      chips.push({
+        key: 'hold',
+        label:
+          holdFilter === 'blocked'
+            ? isAr ? 'موقوف / يدوي' : isEn ? 'Held / Manual' : 'Calcul manuel requis'
+            : isAr ? 'جاهز للاعتماد' : isEn ? 'Ready' : 'Calculés OK',
+        onRemove: () => setHoldFilter('All'),
+      });
+    }
+    if (roleFilter !== 'All') {
+      chips.push({ key: 'role', label: roleFilter, onRemove: () => setRoleFilter('All') });
+    }
+    return chips;
+  }, [methodFilter, holdFilter, roleFilter, formatPaymentMethod, isAr, isEn]);
+
+  const resetAllFilters = useCallback(() => {
+    setPaidFilter('all');
+    setMethodFilter('All');
+    setHoldFilter('All');
+    setRoleFilter('All');
+    setSearchQuery('');
+  }, []);
+
+  const filterSections = useMemo<KineticFilterSection[]>(() => {
+    const sections: KineticFilterSection[] = [
+      {
+        id: 'method',
+        label: isAr ? 'طريقة الصرف' : isEn ? 'Disbursement Method' : 'Mode de règlement',
+        value: methodFilter,
+        onChange: setMethodFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: activeSlips.length },
+          { value: 'cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces', count: activeSlips.filter((s) => (s.paymentMethod || 'cash') === 'cash').length },
+          { value: 'ccp', label: 'CCP', count: activeSlips.filter((s) => s.paymentMethod === 'ccp').length },
+          { value: 'bank_transfer', label: isAr ? 'بنكي' : isEn ? 'Bank' : 'Virement', count: activeSlips.filter((s) => s.paymentMethod === 'bank_transfer').length },
+        ],
+      },
+      {
+        id: 'hold',
+        label: isAr ? 'تدقيق الاحتساب' : isEn ? 'Calculation Check' : 'Contrôle paie',
+        value: holdFilter,
+        onChange: setHoldFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: activeSlips.length },
+          { value: 'ready', label: isAr ? 'جاهز' : isEn ? 'Ready' : 'Calculés', count: unblockedSlipsCount },
+          { value: 'blocked', label: isAr ? 'موقوف' : isEn ? 'Held' : 'Bloqués', count: blockedSlips.length },
+        ],
+      },
+    ];
+
+    if (uniqueSlipRoles.length > 1) {
+      sections.push({
+        id: 'role',
+        label: isAr ? 'المنصب' : isEn ? 'Role' : 'Poste',
+        value: roleFilter,
+        onChange: setRoleFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [{ value: 'All', label: isAr ? 'كل المناصب' : isEn ? 'All Roles' : 'Tous les postes', count: activeSlips.length }, ...uniqueSlipRoles],
+      });
+    }
+
+    sections.push({
+      id: 'paid',
+      label: isAr ? 'حالة الدفع' : isEn ? 'Payout Status' : 'Statut de paiement',
+      value: paidFilter,
+      resetValue: 'all',
+      resetLabel: isAr ? 'الكل' : isEn ? 'All' : 'Tous',
+      onChange: (v) => setPaidFilter(v as any),
+      kind: 'segmented',
+      options: [
+        { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: activeSlips.length },
+        { value: 'paid', label: isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payés', count: activeSlips.filter((s) => s.isPaid).length },
+        { value: 'pending', label: isAr ? 'معلق' : isEn ? 'Pending' : 'À Payer', count: activeSlips.filter((s) => !s.isPaid).length },
+      ],
+    });
+
+    return sections;
+  }, [isAr, isEn, methodFilter, holdFilter, roleFilter, paidFilter, activeSlips, unblockedSlipsCount, blockedSlips.length, uniqueSlipRoles]);
 
   const columns: ColumnDefinition<StaffPayrollSlipRecord>[] = useMemo(
     () => [
@@ -722,50 +838,82 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         </div>
       </div>
 
-      <UniversalDataCollection<StaffPayrollSlipRecord>
-        title={isAr ? 'جدول الرواتب' : isEn ? 'Payroll Sheet' : 'Livre de Paie'}
-        items={filteredSlips}
-        columns={columns}
-        keyExtractor={(s) => s.id}
-        viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-        onViewModeChange={(m: string) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-        showViewToggle
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={isAr ? 'بحث بالاسم أو الرقم الوظيفي...' : isEn ? 'Search slip, matricule...' : 'Rechercher bulletin, matricule...'}
-        filterOptions={[
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: activeSlips.length },
-          { value: 'paid', label: isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payés', count: activeSlips.filter((s) => s.isPaid).length },
-          { value: 'pending', label: isAr ? 'معلق' : isEn ? 'Pending' : 'À Payer', count: activeSlips.filter((s) => !s.isPaid).length },
-        ]}
-        filterValue={paidFilter}
-        onFilterChange={(v) => setPaidFilter(v as any)}
-        pinnedIds={pinnedIds}
-        onPinToggle={(idOrItem) => {
-          const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
-          setPinnedIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-          });
-        }}
-        openItemId={activeInspectedSlip?.id ?? null}
-        onItemClick={(slip, el) => {
-          setDrawerOpenerEl(el || null);
-          setSelectedSlip(slip);
-        }}
-        onViewDetails={(slip, el) => {
-          setDrawerOpenerEl(el || null);
-          setSelectedSlip(slip);
-        }}
-        getRowMeta={getRowMeta}
-        getFanActions={getFanActions}
-        getDetailActions={getDetailActions}
-        primaryActionLabel={isAr ? 'حساب الشهر' : isEn ? 'Run Payroll' : 'Calculer la Paie'}
-        onAddFirstItem={handleGenerate}
-        emptyTitle={isAr ? 'لا توجد رواتب' : isEn ? 'No payroll' : 'Aucune paie'}
-        emptyDescription={isAr ? 'قم باحتساب رواتب الشهر' : isEn ? 'Run payroll calculation for this period' : 'Lancez le calcul de paie pour cette période'}
+      <ScreenPod>
+        <ScreenCollectionToolbar
+          title={isAr ? 'جدول الرواتب' : isEn ? 'Payroll Sheet' : 'Livre de Paie'}
+          liveRegionText={`${filteredSlips.length} ${isAr ? 'قسيمة' : isEn ? 'slips' : 'bulletins'}`}
+          language={language}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={isAr ? 'بحث بالاسم أو الرقم الوظيفي...' : isEn ? 'Search slip, matricule...' : 'Rechercher bulletin, matricule...'}
+          statusOptions={[
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: activeSlips.length },
+            { value: 'paid', label: isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payés', count: activeSlips.filter((s) => s.isPaid).length },
+            { value: 'pending', label: isAr ? 'معلق' : isEn ? 'Pending' : 'À Payer', count: activeSlips.filter((s) => !s.isPaid).length },
+          ]}
+          statusValue={paidFilter}
+          onStatusChange={(v) => setPaidFilter(v as any)}
+          hasActiveAdvancedFilters={activeChips.length > 0}
+          activeFiltersCount={activeChips.length}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          showViewToggle
+          activeChips={activeChips}
+          onResetAllFilters={resetAllFilters}
+        />
+
+        <UniversalDataCollection<StaffPayrollSlipRecord>
+          hideToolbar
+          title={isAr ? 'جدول الرواتب' : isEn ? 'Payroll Sheet' : 'Livre de Paie'}
+          items={filteredSlips}
+          columns={columns}
+          keyExtractor={(s) => s.id}
+          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          onViewModeChange={(m: string) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          pinnedIds={pinnedIds}
+          onPinToggle={(idOrItem) => {
+            const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
+            setPinnedIds((prev) => {
+              const next = new Set(prev);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              return next;
+            });
+          }}
+          openItemId={activeInspectedSlip?.id ?? null}
+          onItemClick={(slip, el) => {
+            setDrawerOpenerEl(el || null);
+            setSelectedSlip(slip);
+          }}
+          onViewDetails={(slip, el) => {
+            setDrawerOpenerEl(el || null);
+            setSelectedSlip(slip);
+          }}
+          getRowMeta={getRowMeta}
+          getFanActions={getFanActions}
+          getDetailActions={getDetailActions}
+          primaryActionLabel={isAr ? 'حساب الشهر' : isEn ? 'Run Payroll' : 'Calculer la Paie'}
+          onAddFirstItem={handleGenerate}
+          emptyTitle={isAr ? 'لا توجد رواتب' : isEn ? 'No payroll' : 'Aucune paie'}
+          emptyDescription={isAr ? 'قم باحتساب رواتب الشهر' : isEn ? 'Run payroll calculation for this period' : 'Lancez le calcul de paie pour cette période'}
+          onResetFilters={resetAllFilters}
+          hasActiveFilters={activeChips.length > 0 || paidFilter !== 'all' || searchQuery.trim().length > 0}
+        />
+      </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredSlips.length}
+        entityPluralLabel={isAr ? 'قسائم' : isEn ? 'slips' : 'bulletins'}
+        hasActiveFilters={activeChips.length > 0 || paidFilter !== 'all'}
+        onResetFilters={resetAllFilters}
+        sections={filterSections}
       />
 
       <div className="sq-elev-card">

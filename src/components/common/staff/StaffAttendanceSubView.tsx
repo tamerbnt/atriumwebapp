@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   Clock,
   Plus,
@@ -9,6 +9,7 @@ import {
   RotateCw,
   Pin,
   Eye,
+  X,
 } from 'lucide-react';
 import { StaffMember, StaffAttendanceDayStatus, StaffAttendanceLogRecord } from '../../../types/index';
 import {
@@ -22,6 +23,11 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
+  ScreenPod,
+  ScreenCollectionToolbar,
+  ActiveFilterChip,
+  KineticFilterModal,
+  KineticFilterSection,
   KineticSlideOverInspector,
   InspectorSection,
   InspectorQuickActions,
@@ -34,7 +40,6 @@ import {
   computeInitialsColor,
 } from '../../ui/kinetic';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
-import { X } from 'lucide-react';
 
 interface StaffAttendanceSubViewProps {
   staffList: StaffMember[];
@@ -62,6 +67,11 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'present' | 'leave'>('all');
+  const [roleFilter, setRoleFilter] = useState<string>('All');
+  const [contractFilter, setContractFilter] = useState<string>('All');
+  const [dayStatusFilter, setDayStatusFilter] = useState<string>('All');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -222,10 +232,22 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
     [weekDays, getDayStatus]
   );
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   const filteredStaff = useMemo(() => {
     const list = staffList.filter((m) => {
       if (statusFilter === 'present' && !m.isClockedInToday) return false;
       if (statusFilter === 'leave' && m.status !== 'on_leave' && m.status !== 'vacation') return false;
+      if (roleFilter !== 'All' && (m.role || 'Staff') !== roleFilter) return false;
+      if (contractFilter !== 'All') {
+        const contract = (m.contractType || m.recruitmentType || 'CDI').toUpperCase();
+        if (contractFilter === 'FREELANCE') {
+          if (contract !== 'FREELANCE' && contract !== 'PRESTATAIRE') return false;
+        } else if (contract !== contractFilter) {
+          return false;
+        }
+      }
+      if (dayStatusFilter !== 'All' && getDayStatus(m.id, todayStr) !== dayStatusFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -242,7 +264,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
       if (pa !== pb) return pa - pb;
       return a.fullName.localeCompare(b.fullName);
     });
-  }, [staffList, statusFilter, searchQuery, pinnedIds]);
+  }, [staffList, statusFilter, roleFilter, contractFilter, dayStatusFilter, getDayStatus, todayStr, searchQuery, pinnedIds]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,8 +275,120 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
 
   const presentCount = staffList.filter((s) => s.isClockedInToday).length;
   const onLeaveCount = staffList.filter((s) => s.status === 'on_leave' || s.status === 'vacation').length;
-  const lateCount = attendanceLogs.filter((l) => l.date === new Date().toISOString().slice(0, 10) && (l.lateMinutes || 0) > 0).length;
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const lateCount = attendanceLogs.filter((l) => l.date === todayStr && (l.lateMinutes || 0) > 0).length;
+
+  const uniqueRoles = useMemo(() => {
+    const counts = new Map<string, number>();
+    staffList.forEach((m) => {
+      const r = m.role || 'Staff';
+      counts.set(r, (counts.get(r) || 0) + 1);
+    });
+    return Array.from(counts.entries()).map(([value, count]) => ({ value, label: value, count }));
+  }, [staffList]);
+
+  const activeChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (roleFilter !== 'All') {
+      chips.push({ key: 'role', label: roleFilter, onRemove: () => setRoleFilter('All') });
+    }
+    if (contractFilter !== 'All') {
+      chips.push({ key: 'contract', label: contractFilter, onRemove: () => setContractFilter('All') });
+    }
+    if (dayStatusFilter !== 'All') {
+      chips.push({
+        key: 'dayStatus',
+        label: getStatusText(dayStatusFilter as StaffAttendanceDayStatus),
+        onRemove: () => setDayStatusFilter('All'),
+      });
+    }
+    return chips;
+  }, [roleFilter, contractFilter, dayStatusFilter, getStatusText]);
+
+  const resetAllFilters = useCallback(() => {
+    setStatusFilter('all');
+    setRoleFilter('All');
+    setContractFilter('All');
+    setDayStatusFilter('All');
+    setSearchQuery('');
+  }, []);
+
+  const filterSections = useMemo<KineticFilterSection[]>(() => {
+    const dayCounts: Record<string, number> = {
+      present: 0,
+      late: 0,
+      half_day: 0,
+      absent_justified: 0,
+      absent_unjustified: 0,
+      vacation: 0,
+      rest: 0,
+    };
+    staffList.forEach((m) => {
+      const st = getDayStatus(m.id, todayStr);
+      dayCounts[st] = (dayCounts[st] || 0) + 1;
+    });
+
+    const sections: KineticFilterSection[] = [
+      {
+        id: 'dayStatus',
+        label: isAr ? 'حالة حضور اليوم' : isEn ? "Today's Attendance" : 'Statut du jour',
+        value: dayStatusFilter,
+        onChange: setDayStatusFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: staffList.length },
+          { value: 'present', label: getStatusText('present'), count: dayCounts.present },
+          { value: 'late', label: getStatusText('late'), count: dayCounts.late },
+          { value: 'half_day', label: getStatusText('half_day'), count: dayCounts.half_day },
+          { value: 'absent_justified', label: getStatusText('absent_justified'), count: dayCounts.absent_justified },
+          { value: 'absent_unjustified', label: getStatusText('absent_unjustified'), count: dayCounts.absent_unjustified },
+          { value: 'vacation', label: getStatusText('vacation'), count: dayCounts.vacation },
+        ],
+      },
+      {
+        id: 'contract',
+        label: isAr ? 'نوع العقد' : isEn ? 'Contract Type' : 'Type de contrat',
+        value: contractFilter,
+        onChange: setContractFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: staffList.length },
+          { value: 'CDI', label: 'CDI', count: staffList.filter((m) => (m.contractType || m.recruitmentType || 'CDI').toUpperCase() === 'CDI').length },
+          { value: 'CDD', label: 'CDD', count: staffList.filter((m) => (m.contractType || m.recruitmentType || '').toUpperCase() === 'CDD').length },
+          { value: 'FREELANCE', label: isAr ? 'متعاون' : isEn ? 'Freelance' : 'Prestataire', count: staffList.filter((m) => ['FREELANCE', 'PRESTATAIRE'].includes((m.contractType || m.recruitmentType || '').toUpperCase())).length },
+        ],
+      },
+    ];
+
+    if (uniqueRoles.length > 1) {
+      sections.push({
+        id: 'role',
+        label: isAr ? 'المنصب' : isEn ? 'Role / Post' : 'Poste / Fonction',
+        value: roleFilter,
+        onChange: setRoleFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [{ value: 'All', label: isAr ? 'كل المناصب' : isEn ? 'All Roles' : 'Tous les postes', count: staffList.length }, ...uniqueRoles],
+      });
+    }
+
+    sections.push({
+      id: 'status',
+      label: isAr ? 'تصفية سريعة' : isEn ? 'Quick Status' : 'Présence rapide',
+      value: statusFilter,
+      resetValue: 'all',
+      resetLabel: isAr ? 'الكل' : isEn ? 'All' : 'Tous',
+      onChange: (v) => setStatusFilter(v as any),
+      kind: 'segmented',
+      options: [
+        { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: staffList.length },
+        { value: 'present', label: isAr ? 'حاضر' : isEn ? 'Present' : 'Présents', count: presentCount },
+        { value: 'leave', label: isAr ? 'عطلة' : isEn ? 'On Leave' : 'En Congé', count: onLeaveCount },
+      ],
+    });
+
+    return sections;
+  }, [staffList, getDayStatus, todayStr, isAr, isEn, dayStatusFilter, getStatusText, contractFilter, uniqueRoles, roleFilter, statusFilter, presentCount, onLeaveCount]);
 
   const columns: ColumnDefinition<StaffMember>[] = useMemo(
     () => [
@@ -513,91 +647,123 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
         </div>
       </div>
 
-      <UniversalDataCollection<StaffMember>
-        title={isAr ? 'جدول الحضور الأسبوعي' : isEn ? 'Weekly Timesheet' : 'Grille Présence Hebdomadaire'}
-        items={filteredStaff}
-        columns={columns}
-        keyExtractor={(m) => m.id}
-        viewMode={viewMode}
-        onViewModeChange={(m: string) => setViewMode(m === 'grid' ? 'grid' : m === 'calendar' ? 'calendar' : 'list')}
-        showViewToggle
-        showCalendarToggle
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={isAr ? 'بحث في جدول الحضور...' : isEn ? 'Search timesheet...' : 'Rechercher collaborateur...'}
-        filterOptions={[
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: staffList.length },
-          { value: 'present', label: isAr ? 'حاضر' : isEn ? 'Present' : 'Présents', count: presentCount },
-          { value: 'leave', label: isAr ? 'عطلة' : isEn ? 'On Leave' : 'En Congé', count: onLeaveCount },
-        ]}
-        filterValue={statusFilter}
-        onFilterChange={(v) => setStatusFilter(v as any)}
-        pinnedIds={pinnedIds}
-        onPinToggle={(idOrItem) => {
-          const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
-          setPinnedIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-          });
-        }}
-        openItemId={activeStaff?.id ?? null}
-        onItemClick={(m, el) => {
-          setDrawerOpenerEl(el || null);
-          setSelectedStaff(m);
-        }}
-        onViewDetails={(m, el) => {
-          setDrawerOpenerEl(el || null);
-          setSelectedStaff(m);
-        }}
-        getRowMeta={getRowMeta}
-        getFanActions={getFanActions}
-        getDetailActions={getDetailActions}
-        renderCalendarView={() => (
-          <div className="flex flex-col gap-[var(--card-gap,12px)]">
-            {filteredStaff.map((member) => {
-              const { hours } = computeWeeklyHours(member.id);
-              return (
-                <div key={member.id} className="sq-elev-card">
-                  <div
-                    data-sq="panel"
-                    className="p-[var(--pod-pad,12px)] bg-[var(--panel)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
-                  >
-                    <div className="min-w-[180px] px-[var(--s1,4px)] flex flex-col gap-[var(--title-cap-gap,2px)]">
-                      <div className="t-label font-semibold text-[var(--ink)]">{member.fullName}</div>
-                      <div className="t-cap text-[var(--muted)]">{member.role}</div>
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-[var(--s2,8px)] flex-1">
-                      {weekDays.map((d) => {
-                        const st = getDayStatus(member.id, d.dateStr);
-                        return (
-                          <button
-                            key={d.dateStr}
-                            type="button"
-                            onClick={() => cycleDayStatus(member.id, d.dateStr)}
-                            data-sq="card"
-                            className="p-[var(--s2,8px)] bg-[var(--card)] hover:bg-[var(--hover)] flex flex-col items-center gap-[var(--s1,4px)] cursor-pointer transition-colors"
-                          >
-                            <span className="t-small text-[var(--muted)]">
-                              {isAr ? d.labelAR : isEn ? d.labelEN : d.labelFR}
-                            </span>
-                            {renderStatusBadge(st)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="t-card text-[var(--brand-text)] tabular-nums lg:text-right min-w-[60px] px-[var(--s1,4px)]">
-                      {hours} h
+      <ScreenPod>
+        <ScreenCollectionToolbar
+          title={isAr ? 'جدول الحضور الأسبوعي' : isEn ? 'Weekly Timesheet' : 'Grille Présence Hebdomadaire'}
+          liveRegionText={`${filteredStaff.length} ${isAr ? 'موظفين' : isEn ? 'staff' : 'collaborateurs'}`}
+          language={language}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={isAr ? 'بحث في جدول الحضور...' : isEn ? 'Search timesheet...' : 'Rechercher collaborateur...'}
+          statusOptions={[
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: staffList.length },
+            { value: 'present', label: isAr ? 'حاضر' : isEn ? 'Present' : 'Présents', count: presentCount },
+            { value: 'leave', label: isAr ? 'عطلة' : isEn ? 'On Leave' : 'En Congé', count: onLeaveCount },
+          ]}
+          statusValue={statusFilter}
+          onStatusChange={(v) => setStatusFilter(v as any)}
+          hasActiveAdvancedFilters={activeChips.length > 0}
+          activeFiltersCount={activeChips.length}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+          viewMode={viewMode}
+          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : m === 'calendar' ? 'calendar' : 'list')}
+          showViewToggle
+          showCalendarToggle
+          activeChips={activeChips}
+          onResetAllFilters={resetAllFilters}
+        />
+
+        <UniversalDataCollection<StaffMember>
+          hideToolbar
+          title={isAr ? 'جدول الحضور الأسبوعي' : isEn ? 'Weekly Timesheet' : 'Grille Présence Hebdomadaire'}
+          items={filteredStaff}
+          columns={columns}
+          keyExtractor={(m) => m.id}
+          viewMode={viewMode}
+          onViewModeChange={(m: string) => setViewMode(m === 'grid' ? 'grid' : m === 'calendar' ? 'calendar' : 'list')}
+          pinnedIds={pinnedIds}
+          onPinToggle={(idOrItem) => {
+            const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
+            setPinnedIds((prev) => {
+              const next = new Set(prev);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              return next;
+            });
+          }}
+          openItemId={activeStaff?.id ?? null}
+          onItemClick={(m, el) => {
+            setDrawerOpenerEl(el || null);
+            setSelectedStaff(m);
+          }}
+          onViewDetails={(m, el) => {
+            setDrawerOpenerEl(el || null);
+            setSelectedStaff(m);
+          }}
+          getRowMeta={getRowMeta}
+          getFanActions={getFanActions}
+          getDetailActions={getDetailActions}
+          renderCalendarView={() => (
+            <div className="flex flex-col gap-[var(--card-gap,12px)]">
+              {filteredStaff.map((member) => {
+                const { hours } = computeWeeklyHours(member.id);
+                return (
+                  <div key={member.id} className="sq-elev-card">
+                    <div
+                      data-sq="panel"
+                      className="p-[var(--pod-pad,12px)] bg-[var(--panel)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
+                    >
+                      <div className="min-w-[180px] px-[var(--s1,4px)] flex flex-col gap-[var(--title-cap-gap,2px)]">
+                        <div className="t-label font-semibold text-[var(--ink)]">{member.fullName}</div>
+                        <div className="t-cap text-[var(--muted)]">{member.role}</div>
+                      </div>
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-[var(--s2,8px)] flex-1">
+                        {weekDays.map((d) => {
+                          const st = getDayStatus(member.id, d.dateStr);
+                          return (
+                            <button
+                              key={d.dateStr}
+                              type="button"
+                              onClick={() => cycleDayStatus(member.id, d.dateStr)}
+                              data-sq="card"
+                              className="p-[var(--s2,8px)] bg-[var(--card)] hover:bg-[var(--hover)] flex flex-col items-center gap-[var(--s1,4px)] cursor-pointer transition-colors"
+                            >
+                              <span className="t-small text-[var(--muted)]">
+                                {isAr ? d.labelAR : isEn ? d.labelEN : d.labelFR}
+                              </span>
+                              {renderStatusBadge(st)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="t-card text-[var(--brand-text)] tabular-nums lg:text-right min-w-[60px] px-[var(--s1,4px)]">
+                        {hours} h
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        emptyTitle={isAr ? 'لا يوجد موظفون' : isEn ? 'No staff records' : 'Aucun collaborateur'}
-        emptyDescription={isAr ? 'أعد ضبط معايير البحث' : isEn ? 'Adjust search criteria' : 'Modifiez vos critères de recherche'}
+                );
+              })}
+            </div>
+          )}
+          emptyTitle={isAr ? 'لا يوجد موظفون' : isEn ? 'No staff records' : 'Aucun collaborateur'}
+          emptyDescription={isAr ? 'أعد ضبط معايير البحث' : isEn ? 'Adjust search criteria' : 'Modifiez vos critères de recherche'}
+          onResetFilters={resetAllFilters}
+          hasActiveFilters={activeChips.length > 0 || statusFilter !== 'all' || searchQuery.trim().length > 0}
+        />
+      </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredStaff.length}
+        entityPluralLabel={isAr ? 'موظفين' : isEn ? 'staff' : 'collaborateurs'}
+        hasActiveFilters={activeChips.length > 0 || statusFilter !== 'all'}
+        onResetFilters={resetAllFilters}
+        sections={filterSections}
       />
 
       <KineticSlideOverInspector<StaffMember>

@@ -3,7 +3,6 @@ import {
   Boxes,
   Plus,
   Building2,
-  Warehouse,
   Barcode,
   X,
 } from 'lucide-react';
@@ -117,7 +116,10 @@ export const TradingInventoryView: React.FC = () => {
       setSubTab('stock_state');
     }
   }, [wmsEnabled, subTab]);
-  const [stockAlertOnly, setStockAlertOnly] = useState(false);
+  const [stockLevelFilter, setStockLevelFilter] = useState<'all' | 'ok' | 'low'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [voucherTypeFilter, setVoucherTypeFilter] = useState<'all' | 'entree' | 'sortie' | 'transfert'>('all');
+  const [voucherReasonFilter, setVoucherReasonFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
@@ -217,40 +219,47 @@ export const TradingInventoryView: React.FC = () => {
 
   const metrics = useMemo(() => {
     const branchCounts = new Map<string, number>();
+    const categoryCounts = new Map<string, number>();
+    const voucherReasonCounts = new Map<string, number>();
     products.forEach((p) => {
       const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
       branchCounts.set(bName, (branchCounts.get(bName) || 0) + 1);
+      const cat = p.category || (isAr ? 'عام' : isEn ? 'General' : 'Général');
+      categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
     });
-    const depotValuations = new Map<string, number>();
-    warehouses.forEach((w) => {
-      const val = products.reduce(
-        (sum, p) => sum + getProductStockInDepot(p, w.id, defaultDepotId) * (p.cost?.amount || p.costPrice || 0),
-        0
-      );
-      depotValuations.set(w.id, val);
+    stockVouchers.forEach((v) => {
+      const rsn = v.reason || 'other';
+      voucherReasonCounts.set(rsn, (voucherReasonCounts.get(rsn) || 0) + 1);
     });
     return {
       totalValuation: products.reduce(
         (sum, p) => sum + getScopedQty(p) * (p.cost?.amount || p.costPrice || 0),
         0
       ),
-      globalValuation: products.reduce(
-        (sum, p) => sum + (p.stockQuantity || 0) * (p.cost?.amount || p.costPrice || 0),
-        0
-      ),
       lowStockCount: products.filter((p) => getScopedQty(p) <= (p.reorderLevel || 10)).length,
       totalUnits: products.reduce((sum, p) => sum + getScopedQty(p), 0),
       depotsCount: warehouses.length,
       vouchersCount: stockVouchers.length,
+      voucherEntryCount: stockVouchers.filter((v) => v.type === 'entree').length,
+      voucherExitCount: stockVouchers.filter((v) => v.type === 'sortie').length,
+      voucherTransferCount: stockVouchers.filter((v) => v.type === 'transfert').length,
       branchCounts,
-      depotValuations,
+      categoryCounts,
+      voucherReasonCounts,
     };
-  }, [products, warehouses, stockVouchers, branchesById, currentBranch, language, defaultDepotId, getScopedQty]);
+  }, [products, warehouses, stockVouchers, branchesById, currentBranch, language, getScopedQty, isAr, isEn]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
-      if (stockAlertOnly && getScopedQty(p) > (p.reorderLevel || 10)) return false;
+      const qty = getScopedQty(p);
+      const isLow = qty <= (p.reorderLevel || 10);
+      if (stockLevelFilter === 'low' && !isLow) return false;
+      if (stockLevelFilter === 'ok' && isLow) return false;
+      if (categoryFilter !== 'All') {
+        const cat = p.category || (isAr ? 'عام' : isEn ? 'General' : 'Général');
+        if (cat !== categoryFilter) return false;
+      }
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -268,7 +277,7 @@ export const TradingInventoryView: React.FC = () => {
       }
       return true;
     });
-  }, [products, stockAlertOnly, branchFilter, searchQuery, branchesById, currentBranch, language, getScopedQty]);
+  }, [products, stockLevelFilter, categoryFilter, branchFilter, searchQuery, branchesById, currentBranch, language, getScopedQty, isAr, isEn]);
 
   const sortedProducts = useMemo(() => {
     return [...filteredProducts].sort((a, b) => {
@@ -294,6 +303,8 @@ export const TradingInventoryView: React.FC = () => {
   const filteredVouchers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return stockVouchers.filter((v) => {
+      if (voucherTypeFilter !== 'all' && v.type !== voucherTypeFilter) return false;
+      if (voucherReasonFilter !== 'All' && (v.reason || 'other') !== voucherReasonFilter) return false;
       if (selectedDepotId !== 'all') {
         if (v.depotSourceId !== selectedDepotId && v.depotTargetId !== selectedDepotId) return false;
       }
@@ -314,7 +325,7 @@ export const TradingInventoryView: React.FC = () => {
       }
       return true;
     });
-  }, [stockVouchers, selectedDepotId, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [stockVouchers, voucherTypeFilter, voucherReasonFilter, selectedDepotId, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const handleCreateDepot = (e: React.FormEvent) => {
     e.preventDefault();
@@ -394,7 +405,20 @@ export const TradingInventoryView: React.FC = () => {
         count,
       })),
     ];
-    return [
+    const sections: KineticFilterSection[] = [
+      {
+        id: 'depot',
+        label: isAr ? 'المستودع' : isEn ? 'Warehouse Depot' : 'Dépôt logistique',
+        value: selectedDepotId,
+        onChange: setSelectedDepotId,
+        resetValue: 'all',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'all', label: t('trading_inventory_all_depots', 'Tous les dépôts'), count: warehouses.length },
+          ...warehouses.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })),
+        ],
+      },
       {
         id: 'branch',
         label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
@@ -405,43 +429,64 @@ export const TradingInventoryView: React.FC = () => {
         columns: 2,
         options: branchOptions,
       },
-      {
-        id: 'depot',
-        label: isAr ? 'المستودع' : isEn ? 'Warehouse Depot' : 'Dépôt logistique',
-        value: selectedDepotId,
-        onChange: setSelectedDepotId,
-        resetValue: 'all',
+    ];
+    if (subTab === 'vouchers') {
+      sections.push({
+        id: 'reason',
+        label: isAr ? 'سبب الحركة' : isEn ? 'Movement Reason' : 'Motif du mouvement',
+        value: voucherReasonFilter,
+        onChange: setVoucherReasonFilter,
+        resetValue: 'All',
         kind: 'tiles',
         columns: 2,
         options: [
-          { value: 'all', label: t('trading_inventory_all_depots', 'Tous les dépôts') },
-          ...warehouses.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })),
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: stockVouchers.length },
+          ...Array.from(metrics.voucherReasonCounts.entries()).map(([rsn, count]) => ({
+            value: rsn,
+            label: rsn.replace('_', ' '),
+            count,
+          })),
         ],
-      },
-      {
-        id: 'stock_alert',
-        label: isAr ? 'تنبيه المخزون' : isEn ? 'Stock Level' : 'Niveau stock',
-        value: stockAlertOnly ? 'low' : 'all',
-        onChange: (val) => setStockAlertOnly(val === 'low'),
-        resetValue: 'all',
-        kind: 'segmented',
+      });
+    } else {
+      sections.push({
+        id: 'category',
+        label: isAr ? 'الصنف / الفئة' : isEn ? 'Category' : 'Catégorie article',
+        value: categoryFilter,
+        onChange: setCategoryFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
         options: [
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'low', label: isAr ? 'نقص المخزون' : isEn ? 'Low Stock' : 'Alerte réappro' },
+          { value: 'All', label: isAr ? 'كل الأصناف' : isEn ? 'All Categories' : 'Toutes catégories', count: products.length },
+          ...Array.from(metrics.categoryCounts.entries()).map(([cat, count]) => ({
+            value: cat,
+            label: cat,
+            count,
+          })),
         ],
-      },
-    ];
-  }, [branchFilter, selectedDepotId, stockAlertOnly, metrics.branchCounts, products.length, warehouses, t, isAr, isEn]);
+      });
+    }
+    return sections;
+  }, [
+    subTab,
+    branchFilter,
+    selectedDepotId,
+    categoryFilter,
+    voucherReasonFilter,
+    metrics.branchCounts,
+    metrics.categoryCounts,
+    metrics.voucherReasonCounts,
+    products.length,
+    stockVouchers.length,
+    warehouses,
+    t,
+    isAr,
+    isEn,
+  ]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (branchFilter !== 'All') {
-      chips.push({
-        key: 'branch',
-        label: `${isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche'}: ${branchFilter}`,
-        onRemove: () => setBranchFilter('All'),
-      });
-    }
     if (selectedDepotId !== 'all') {
       const w = warehouses.find((d) => d.id === selectedDepotId);
       chips.push({
@@ -450,18 +495,45 @@ export const TradingInventoryView: React.FC = () => {
         onRemove: () => setSelectedDepotId('all'),
       });
     }
-    if (stockAlertOnly) {
+    if (branchFilter !== 'All') {
       chips.push({
-        key: 'low',
-        label: isAr ? 'نقص المخزون' : 'Alerte Réappro',
-        onRemove: () => setStockAlertOnly(false),
+        key: 'branch',
+        label: `${isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche'}: ${branchFilter}`,
+        onRemove: () => setBranchFilter('All'),
+      });
+    }
+    if (subTab === 'stock_state' && categoryFilter !== 'All') {
+      chips.push({
+        key: 'category',
+        label: `${isAr ? 'الصنف' : isEn ? 'Category' : 'Catégorie'}: ${categoryFilter}`,
+        onRemove: () => setCategoryFilter('All'),
+      });
+    }
+    if (subTab === 'vouchers' && voucherReasonFilter !== 'All') {
+      chips.push({
+        key: 'reason',
+        label: `${isAr ? 'السبب' : isEn ? 'Reason' : 'Motif'}: ${voucherReasonFilter.replace('_', ' ')}`,
+        onRemove: () => setVoucherReasonFilter('All'),
       });
     }
     return chips;
-  }, [branchFilter, selectedDepotId, stockAlertOnly, warehouses, isAr, isEn]);
+  }, [subTab, branchFilter, selectedDepotId, categoryFilter, voucherReasonFilter, warehouses, isAr, isEn]);
 
   const activeFiltersCount =
-    (branchFilter !== 'All' ? 1 : 0) + (selectedDepotId !== 'all' ? 1 : 0) + (stockAlertOnly ? 1 : 0);
+    (branchFilter !== 'All' ? 1 : 0) +
+    (selectedDepotId !== 'all' ? 1 : 0) +
+    (subTab === 'stock_state' && categoryFilter !== 'All' ? 1 : 0) +
+    (subTab === 'vouchers' && voucherReasonFilter !== 'All' ? 1 : 0);
+
+  const resetAllFilters = useCallback(() => {
+    setBranchFilter('All');
+    setSelectedDepotId('all');
+    setStockLevelFilter('all');
+    setCategoryFilter('All');
+    setVoucherTypeFilter('all');
+    setVoucherReasonFilter('All');
+    setSearchQuery('');
+  }, []);
 
   const stockColumns: ColumnDefinition<Product>[] = useMemo(
     () => [
@@ -747,10 +819,10 @@ export const TradingInventoryView: React.FC = () => {
                   metrics.lowStockCount > 0
                     ? `${metrics.lowStockCount} en rupture imminente`
                     : 'Niveaux de stocks nominaux',
-                isActive: stockAlertOnly,
+                isActive: stockLevelFilter === 'low',
                 onToggle: () => {
                   setSubTab('stock_state');
-                  setStockAlertOnly((v) => !v);
+                  setStockLevelFilter((v) => (v === 'low' ? 'all' : 'low'));
                 },
               }}
               secondaryCard={{
@@ -773,84 +845,6 @@ export const TradingInventoryView: React.FC = () => {
                 caption: 'Coût PMP (HT) — Actif circulant multi-dépôts',
               }}
             />
-
-            <ScreenPod>
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <div className="flex items-center gap-2">
-                  <div
-                    data-sq="ctl-sm"
-                    data-sq-border="none"
-                    className="w-8 h-8 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
-                  >
-                    <Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
-                  <div>
-                    <span className="t-small font-semibold text-[var(--ink)]">
-                      {t('trading_inventory_depots_hub', 'Réseau des Dépôts & Hubs Logistiques')}
-                    </span>
-                    <span className="t-cap text-[var(--muted)] block">
-                      Filtrage actif du stock par entrepôt physique ou valorisation consolidée
-                    </span>
-                  </div>
-                </div>
-                <span className="t-small tabular-nums font-semibold text-[var(--muted)]">
-                  {warehouses.length} {t('trading_depots_active', 'dépôts configurés')}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3">
-                <div className="sq-elev-card">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDepotId('all')}
-                  data-sq="card"
-                  data-sq-border={selectedDepotId === 'all' ? 'solid' : 'solid'}
-                  data-sq-stroke-w={selectedDepotId === 'all' ? '2' : '1'}
-                  className={`w-full h-full p-4 text-left rtl:text-right transition-all cursor-pointer ${
-                    selectedDepotId === 'all'
-                      ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
-                      : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold t-small text-[var(--ink)]">
-                      {t('trading_inventory_all_depots', 'Tous')}
-                    </span>
-                    <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
-                      GLOBAL
-                    </span>
-                  </div>
-                  <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(metrics.globalValuation, businessCurrency)}</div>
-                </button>
-                </div>
-                {warehouses.map((w) => (
-                  <div key={w.id} className="sq-elev-card sq-elev-card-hover">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDepotId(w.id)}
-                    data-sq="card"
-                    data-sq-border="solid"
-                    data-sq-stroke-w={selectedDepotId === w.id ? '2' : '1'}
-                    className={`w-full h-full p-4 text-left rtl:text-right transition-colors cursor-pointer ${
-                      selectedDepotId === w.id
-                        ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
-                        : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-semibold t-small text-[var(--ink)] truncate">{w.name}</span>
-                      <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
-                        {w.code}
-                      </span>
-                    </div>
-                    <div className="t-cap text-[var(--muted)] mb-0.5">{w.city}</div>
-                    <div className="t-small tabular-nums font-semibold text-[var(--ink)]">
-                      {formatMoney(metrics.depotValuations.get(w.id) ?? w.totalValuationDzd ?? 0, businessCurrency)}
-                    </div>
-                  </button>
-                  </div>
-                ))}
-              </div>
-            </ScreenPod>
           </>
         )}
 
@@ -874,6 +868,30 @@ export const TradingInventoryView: React.FC = () => {
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder={isAr ? 'بحث برمز المادة، التسمية، السند...' : 'Filtrer article, bon, SKU...'}
+            statusOptions={
+              displayTab === 'stock_state'
+                ? [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: products.length },
+                    { value: 'ok', label: isAr ? 'متوفر' : isEn ? 'In Stock' : 'Nominal', count: products.length - metrics.lowStockCount },
+                    { value: 'low', label: isAr ? 'نقص' : isEn ? 'Low' : 'Alerte', count: metrics.lowStockCount },
+                  ]
+                : displayTab === 'vouchers'
+                ? [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: stockVouchers.length },
+                    { value: 'entree', label: isAr ? 'دخول' : isEn ? 'In' : 'Entrées', count: metrics.voucherEntryCount },
+                    { value: 'sortie', label: isAr ? 'خروج' : isEn ? 'Out' : 'Sorties', count: metrics.voucherExitCount },
+                    { value: 'transfert', label: isAr ? 'تحويل' : isEn ? 'Transfer' : 'Transferts', count: metrics.voucherTransferCount },
+                  ]
+                : undefined
+            }
+            statusValue={displayTab === 'vouchers' ? voucherTypeFilter : stockLevelFilter}
+            onStatusChange={(val) => {
+              if (displayTab === 'vouchers') {
+                setVoucherTypeFilter(val as 'all' | 'entree' | 'sortie' | 'transfert');
+              } else {
+                setStockLevelFilter(val as 'all' | 'ok' | 'low');
+              }
+            }}
             hasActiveAdvancedFilters={activeFiltersCount > 0}
             activeFiltersCount={activeFiltersCount}
             isFilterModalOpen={isFilterModalOpen}
@@ -884,12 +902,7 @@ export const TradingInventoryView: React.FC = () => {
             onViewTransitionSettle={viewTransition.notifySettled}
             onExport={handleExportCsv}
             activeChips={activeChips}
-            onResetAllFilters={() => {
-              setBranchFilter('All');
-              setSelectedDepotId('all');
-              setStockAlertOnly(false);
-              setSearchQuery('');
-            }}
+            onResetAllFilters={resetAllFilters}
           />
 
           <TabTransitionPanel
@@ -1044,12 +1057,7 @@ export const TradingInventoryView: React.FC = () => {
             onSearchChange={setSearchQuery}
             activeChips={activeChips}
             hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
-            onResetFilters={() => {
-              setBranchFilter('All');
-              setSelectedDepotId('all');
-              setStockAlertOnly(false);
-              setSearchQuery('');
-            }}
+            onResetFilters={resetAllFilters}
             emptyIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={
               isAr
@@ -1142,12 +1150,7 @@ export const TradingInventoryView: React.FC = () => {
             onSearchChange={setSearchQuery}
             activeChips={activeChips}
             hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
-            onResetFilters={() => {
-              setBranchFilter('All');
-              setSelectedDepotId('all');
-              setStockAlertOnly(false);
-              setSearchQuery('');
-            }}
+            onResetFilters={resetAllFilters}
             emptyIcon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
             emptyTitle={
               isAr
@@ -1180,11 +1183,7 @@ export const TradingInventoryView: React.FC = () => {
         displayCount={subTab === 'stock_state' ? sortedProducts.length : filteredVouchers.length}
         entityPluralLabel={subTab === 'stock_state' ? 'articles' : 'bons'}
         hasActiveFilters={activeFiltersCount > 0}
-        onResetFilters={() => {
-          setBranchFilter('All');
-          setSelectedDepotId('all');
-          setStockAlertOnly(false);
-        }}
+        onResetFilters={resetAllFilters}
         sections={filterSections}
       />
 

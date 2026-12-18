@@ -1,7 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
@@ -41,12 +40,20 @@ import {
   useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
-import { ScreenPod } from '../../ui/kinetic/ScreenPod';
-import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import {
+  ActiveFilterChip,
+  KineticFilterModal,
+  KineticFilterSection,
+  KineticModalShell,
+  ScreenCollectionToolbar,
+  ScreenPod,
+  buildBranchesByIdMap,
+  downloadCsvSafe,
+  resolveRecordBranch,
+} from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 
 export interface RealEstateSalesPipelinePanelProps {
@@ -77,11 +84,12 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   onUpdateSaleDeal,
   onAdvanceStage,
 }) => {
-  const { account, currentBusiness, currentBranch, currentUser, language, businessConfig, staffList } = useAtriumSelector(
+  const { account, currentBusiness, currentBranch, branches, currentUser, language, businessConfig, staffList } = useAtriumSelector(
     (s) => ({
       account: s.account,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      branches: s.branches,
       currentUser: s.currentUser,
       language: s.language,
       businessConfig: selectCurrentBusinessConfigFromState(s),
@@ -99,7 +107,14 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const tvaRate = businessConfig.defaultTvaRate ?? 19;
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pipelineGroup, setPipelineGroup] = useState<'all' | 'active' | 'finalized'>('all');
   const [stageFilter, setStageFilter] = useState<'All' | RealEstateSaleStage>('All');
+  const [checklistFilter, setChecklistFilter] = useState<'all' | 'ready' | 'incomplete'>('all');
+  const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [showDealNegotiation, setShowDealNegotiation] = useState(false);
 
@@ -115,6 +130,8 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   const [primaryAgentStaffId, setPrimaryAgentStaffId] = useState(() => staffList[0]?.id || currentUser?.id || '');
   const [secondaryAgentStaffId, setSecondaryAgentStaffId] = useState('');
   const [primarySplitPct, setPrimarySplitPct] = useState('70');
+
+  const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
   const stageLabel = (stage: RealEstateSaleStage): string => {
     switch (stage) {
@@ -133,10 +150,160 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
     }
   };
 
-  const filteredDeals = useMemo(
-    () => (stageFilter === 'All' ? saleDeals : saleDeals.filter((d) => d.stage === stageFilter)),
-    [saleDeals, stageFilter]
-  );
+  const pipelineCounts = useMemo(() => {
+    const finalized = saleDeals.filter((d) => d.stage === 'Finalisé').length;
+    return {
+      all: saleDeals.length,
+      active: saleDeals.length - finalized,
+      finalized,
+    };
+  }, [saleDeals]);
+
+  const branchCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    saleDeals.forEach((d) => {
+      const bName = resolveRecordBranch(d, branchesById, currentBranch, language).name;
+      map.set(bName, (map.get(bName) || 0) + 1);
+    });
+    return map;
+  }, [saleDeals, branchesById, currentBranch, language]);
+
+  const filteredDeals = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return saleDeals.filter((d) => {
+      if (pipelineGroup === 'active' && d.stage === 'Finalisé') return false;
+      if (pipelineGroup === 'finalized' && d.stage !== 'Finalisé') return false;
+      if (stageFilter !== 'All' && d.stage !== stageFilter) return false;
+      if (checklistFilter !== 'all') {
+        const chk = evaluateSaleClosingChecklist(d.closingChecklist);
+        if (checklistFilter === 'ready' && !chk.allCleared) return false;
+        if (checklistFilter === 'incomplete' && chk.allCleared) return false;
+      }
+      if (branchFilter !== 'All') {
+        const bName = resolveRecordBranch(d, branchesById, currentBranch, language).name;
+        if (bName !== branchFilter) return false;
+      }
+      if (q) {
+        return (
+          d.dealNumber.toLowerCase().includes(q) ||
+          d.propertyTitle.toLowerCase().includes(q) ||
+          d.buyerName.toLowerCase().includes(q) ||
+          d.sellerName.toLowerCase().includes(q) ||
+          (d.notaryName || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [saleDeals, searchQuery, pipelineGroup, stageFilter, checklistFilter, branchFilter, branchesById, currentBranch, language]);
+
+  const activeFiltersCount =
+    (stageFilter !== 'All' ? 1 : 0) +
+    (checklistFilter !== 'all' ? 1 : 0) +
+    (branchFilter !== 'All' ? 1 : 0);
+
+  const activeChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (stageFilter !== 'All') {
+      chips.push({
+        key: 'stage',
+        label: stageLabel(stageFilter),
+        onRemove: () => setStageFilter('All'),
+      });
+    }
+    if (checklistFilter !== 'all') {
+      chips.push({
+        key: 'checklist',
+        label:
+          checklistFilter === 'ready'
+            ? L('5/5 Docs Ready', 'Dossier Complet (5/5)', 'ملف مكتمل (5/5)')
+            : L('Pending Checks', 'Pièces Manquantes', 'وثائق ناقصة'),
+        onRemove: () => setChecklistFilter('all'),
+      });
+    }
+    if (branchFilter !== 'All') {
+      chips.push({
+        key: 'branch',
+        label: branchFilter,
+        onRemove: () => setBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [stageFilter, checklistFilter, branchFilter, isAr, isEn]);
+
+  const filterSections = useMemo<KineticFilterSection[]>(() => {
+    const readyCount = saleDeals.filter((d) => evaluateSaleClosingChecklist(d.closingChecklist).allCleared).length;
+    return [
+      {
+        id: 'stage',
+        label: L('Notary Pipeline Stage', 'Étape Notariale', 'مرحلة التوثيق'),
+        value: stageFilter,
+        onChange: (v) => setStageFilter(v as 'All' | RealEstateSaleStage),
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: L('All Stages', 'Toutes les étapes', 'كل المراحل'), count: saleDeals.length },
+          ...SALE_STAGE_ORDER.map((stg) => ({
+            value: stg,
+            label: stageLabel(stg),
+            count: saleDeals.filter((d) => d.stage === stg).length,
+          })),
+        ],
+      },
+      {
+        id: 'checklist',
+        label: L('Legal Closing Checklist', 'Contrôle Pièces Notariales', 'مراقبة الوثائق القانونية'),
+        value: checklistFilter,
+        onChange: (v) => setChecklistFilter(v as 'all' | 'ready' | 'incomplete'),
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل'), count: saleDeals.length },
+          { value: 'ready', label: L('5/5 Ready', 'Complets (5/5)', 'مكتمل (5/5)'), count: readyCount },
+          { value: 'incomplete', label: L('Incomplete', 'À compléter', 'ناقص'), count: saleDeals.length - readyCount },
+        ],
+      },
+      {
+        id: 'branch',
+        label: L('Branch', 'Agence / Branche', 'الوكالة / الفرع'),
+        value: branchFilter,
+        onChange: setBranchFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: L('All Branches', 'Toutes les agences', 'كل الفروع'), count: saleDeals.length },
+          ...Array.from(branchCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+        ],
+      },
+    ];
+  }, [saleDeals, stageFilter, checklistFilter, branchFilter, branchCounts, isAr, isEn]);
+
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setPipelineGroup('all');
+    setStageFilter('All');
+    setChecklistFilter('all');
+    setBranchFilter('All');
+  };
+
+  const handleExportDealsCsv = () => {
+    const headers = ['Deal', 'Property', 'Buyer', 'Seller', 'Stage', 'Price', 'Fee TTC', 'Checklist'];
+    const rows = filteredDeals.map((d) => {
+      const chk = evaluateSaleClosingChecklist(d.closingChecklist);
+      return [
+        d.dealNumber,
+        d.propertyTitle,
+        d.buyerName,
+        d.sellerName,
+        stageLabel(d.stage),
+        d.salePriceDzd,
+        d.commissionTtcDzd,
+        `${chk.completedCount}/${chk.totalCount}`,
+      ];
+    });
+    downloadCsvSafe(`real_estate_sales_pipeline_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+  };
 
   const totalVolumeDzd = useMemo(
     () => saleDeals.reduce((sum, d) => sum + Number(d.salePriceDzd || 0), 0),
@@ -427,79 +594,66 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
   ];
 
   return (
-    <ScreenPod>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <span>{L('Sales Closing Pipeline (Notary 6 Stages)', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}</span>
-          </h2>
-          {!isReadOnlyAuditor && (
-            <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
-              {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
-            </AtriumButton>
-          )}
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+        <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+          <span className="t-cap text-[var(--muted)] block">{L('Active Sale Deals', 'Dossiers en Cours', 'ملفات البيع')}</span>
+          <span className="t-card font-semibold text-[var(--ink)]">{saleDeals.length}</span>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-[var(--muted)] block">{L('Active Sale Deals', 'Dossiers en Cours', 'ملفات البيع')}</span>
-            <span className="t-card font-semibold text-[var(--ink)]">{saleDeals.length}</span>
-          </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-[var(--muted)] block">{L('Pipeline Volume', 'Volume Transactions', 'حجم المبيعات')}</span>
-            <span className="t-card font-semibold text-[var(--ink)]">{formatMoney(totalVolumeDzd, businessCurrency)}</span>
-          </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-[var(--muted)] block">{L('Projected Fees TTC', 'Honoraires TTC Projetés', 'الأتعاب المتوقعة')}</span>
-            <span className="t-card font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(totalFeeTtcDzd, businessCurrency)}</span>
-          </div>
+        <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+          <span className="t-cap text-[var(--muted)] block">{L('Pipeline Volume', 'Volume Transactions', 'حجم المبيعات')}</span>
+          <span className="t-card font-semibold text-[var(--ink)]">{formatMoney(totalVolumeDzd, businessCurrency)}</span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setStageFilter('All')}
-            data-sq="ctl-sm"
-            data-sq-border="solid"
-            className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
-              stageFilter === 'All'
-                ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri)]'
-                : 'bg-[var(--panel)] text-[var(--atr-ink-2)] [--sq-stroke:var(--sq-stroke-card)]'
-            }`}
-          >
-            {L('All', 'Tous', 'الكل')} ({saleDeals.length})
-          </button>
-          {SALE_STAGE_ORDER.map((stg) => {
-            const count = saleDeals.filter((d) => d.stage === stg).length;
-            return (
-              <button
-                key={stg}
-                type="button"
-                onClick={() => setStageFilter(stg)}
-                data-sq="ctl-sm"
-                data-sq-border="solid"
-                className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
-                  stageFilter === stg
-                    ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri)]'
-                    : 'bg-[var(--panel)] text-[var(--atr-ink-2)] [--sq-stroke:var(--sq-stroke-card)]'
-                }`}
-              >
-                {stageLabel(stg)} ({count})
-              </button>
-            );
-          })}
+        <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+          <span className="t-cap text-[var(--muted)] block">{L('Projected Fees TTC', 'Honoraires TTC Projetés', 'الأتعاب المتوقعة')}</span>
+          <span className="t-card font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(totalFeeTtcDzd, businessCurrency)}</span>
         </div>
+      </div>
 
-        {filteredDeals.length === 0 ? (
-          <EmptyState
-            variant="compact"
-            icon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
-            title={L('No sale deals in this stage', 'Aucun dossier de vente', 'لا توجد صفقات بيع')}
-            description={L('Create a transaction dossier to track notary progression and fees.', 'Créez un dossier transaction pour suivre les étapes notariales.', 'أنشئ ملف بيع لمتابعة التوثيق والأتعاب.')}
-          />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <ScreenPod>
+        <ScreenCollectionToolbar
+          title={L('Sales Closing Pipeline', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}
+          liveRegionText={`${filteredDeals.length} ${L('deals', 'dossiers', 'ملفات')}`}
+          language={language}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={L('Search deal, property, buyer, notary...', 'Rechercher dossier, bien, acquéreur, notaire...', 'بحث بالملف، العقار، المشتري، الموثق...')}
+          statusOptions={[
+            { value: 'all', label: L('All', 'Tous', 'الكل'), count: pipelineCounts.all },
+            { value: 'active', label: L('In Progress', 'En cours', 'جارية'), count: pipelineCounts.active },
+            { value: 'finalized', label: L('Finalized', 'Finalisés', 'مكتملة'), count: pipelineCounts.finalized },
+          ]}
+          statusValue={pipelineGroup}
+          onStatusChange={(v) => setPipelineGroup(v as 'all' | 'active' | 'finalized')}
+          hasActiveAdvancedFilters={activeFiltersCount > 0}
+          activeFiltersCount={activeFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
+          viewMode={viewMode}
+          onViewModeChange={(m) => setViewMode(m === 'list' ? 'list' : 'grid')}
+          onExport={handleExportDealsCsv}
+          extraTrailingControls={
+            !isReadOnlyAuditor ? (
+              <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
+                {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
+              </AtriumButton>
+            ) : undefined
+          }
+          activeChips={activeChips}
+          onResetAllFilters={resetAllFilters}
+        />
+
+        <div className="pt-4">
+          {filteredDeals.length === 0 ? (
+            <EmptyState
+              variant="compact"
+              icon={<Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />}
+              title={L('No sale deals found', 'Aucun dossier de vente', 'لا توجد صفقات بيع')}
+              description={L('Create a transaction dossier to track notary progression and fees.', 'Créez un dossier transaction pour suivre les étapes notariales.', 'أنشئ ملف بيع لمتابعة التوثيق والأتعاب.')}
+            />
+          ) : (
+            <div className={viewMode === 'list' ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 lg:grid-cols-2 gap-4'}>
             {filteredDeals.map((deal) => {
               const chk = evaluateSaleClosingChecklist(deal.closingChecklist);
               const split = computeAgentCommissionSplit({
@@ -619,9 +773,22 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                 </div>
               );
             })}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredDeals.length}
+        entityPluralLabel={L('deals', 'dossiers', 'صفقات')}
+        hasActiveFilters={activeFiltersCount > 0}
+        onResetFilters={resetAllFilters}
+        sections={filterSections}
+      />
 
       <KineticModalShell
         isOpen={isNewModalOpen}
@@ -775,6 +942,6 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
           </div>
         </div>
       </KineticModalShell>
-    </ScreenPod>
+    </div>
   );
 };

@@ -62,6 +62,9 @@ export const VenueHistoryView: React.FC = React.memo(() => {
   const l3 = (ar: string, fr: string, en: string) => (isAr ? ar : isEn ? en : fr);
 
   const [statusFilter, setStatusFilter] = useState('all');
+  const [kindFilter, setKindFilter] = useState('All');
+  const [unitFilter, setUnitFilter] = useState('All');
+  const [statusDetailFilter, setStatusDetailFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('All');
   const [sortBy, setSortBy] = useState('date');
@@ -111,9 +114,15 @@ export const VenueHistoryView: React.FC = React.memo(() => {
     const depositsCount = allItems.filter((i) => i.group === 'deposits').length;
     const totalAmount = (rentalBookings || []).reduce((s, b) => s + (b.totalAmount || 0), 0);
     const branchCounts = new Map<string, number>();
+    const kindCounts = new Map<string, number>();
+    const unitCounts = new Map<string, number>();
+    const statusCounts = new Map<string, number>();
     allItems.forEach((it) => {
       const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
       branchCounts.set(bName, (branchCounts.get(bName) || 0) + 1);
+      kindCounts.set(it.kindLabel, (kindCounts.get(it.kindLabel) || 0) + 1);
+      if (it.unitName) unitCounts.set(it.unitName, (unitCounts.get(it.unitName) || 0) + 1);
+      if (it.status) statusCounts.set(it.status, (statusCounts.get(it.status) || 0) + 1);
     });
     return {
       totalCount: allItems.length,
@@ -121,6 +130,9 @@ export const VenueHistoryView: React.FC = React.memo(() => {
       depositsCount,
       totalAmount,
       branchOptions: Array.from(branchCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+      kindOptions: Array.from(kindCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+      unitOptions: Array.from(unitCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+      statusDetailOptions: Array.from(statusCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
     };
   }, [allItems, rentalBookings, branchesById, currentBranch, language]);
 
@@ -129,6 +141,9 @@ export const VenueHistoryView: React.FC = React.memo(() => {
     return allItems.filter((it) => {
       if (statusFilter === 'bookings' && it.group !== 'bookings') return false;
       if (statusFilter === 'deposits' && it.group !== 'deposits') return false;
+      if (kindFilter !== 'All' && it.kindLabel !== kindFilter) return false;
+      if (unitFilter !== 'All' && it.unitName !== unitFilter) return false;
+      if (statusDetailFilter !== 'All' && it.status !== statusDetailFilter) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -139,7 +154,7 @@ export const VenueHistoryView: React.FC = React.memo(() => {
       }
       return true;
     });
-  }, [allItems, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [allItems, statusFilter, kindFilter, unitFilter, statusDetailFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedItems = useMemo(() => {
     const sign = sortDir === 'asc' ? 1 : -1;
@@ -284,24 +299,61 @@ export const VenueHistoryView: React.FC = React.memo(() => {
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
-      filterSections={
-        stats.branchOptions.length > 0
+      filterSections={[
+        {
+          id: 'kind',
+          label: l3('نوع العملية', 'Type d’opération', 'Record Type'),
+          value: kindFilter,
+          onChange: setKindFilter,
+          kind: 'tiles',
+          columns: 2,
+          options: [{ value: 'All', label: l3('الكل', 'Tous', 'All'), count: allItems.length }, ...stats.kindOptions],
+        },
+        ...(stats.unitOptions.length > 0
+          ? [{
+              id: 'unit',
+              label: l3('القاعة / الوحدة', 'Salle / Unité', 'Space / Unit'),
+              value: unitFilter,
+              onChange: setUnitFilter,
+              kind: 'tiles' as const,
+              columns: 2 as const,
+              options: [{ value: 'All', label: l3('كل القاعات', 'Toutes les salles', 'All Units'), count: allItems.length }, ...stats.unitOptions],
+            }]
+          : []),
+        {
+          id: 'statusDetail',
+          label: l3('الحالة', 'Statut', 'Status'),
+          value: statusDetailFilter,
+          onChange: setStatusDetailFilter,
+          kind: 'tiles',
+          columns: 2,
+          options: [{ value: 'All', label: l3('الكل', 'Tous', 'All'), count: allItems.length }, ...stats.statusDetailOptions],
+        },
+        ...(stats.branchOptions.length > 0
           ? [{
               id: 'branch',
               label: l3('الفرع', 'Branche', 'Branch'),
               value: branchFilter,
               onChange: setBranchFilter,
-              kind: 'tiles',
-              columns: 2,
+              kind: 'tiles' as const,
+              columns: 2 as const,
               options: [{ value: 'All', label: l3('كل الفروع', 'Toutes', 'All Branches'), count: allItems.length }, ...stats.branchOptions],
             }]
-          : []
-      }
-      activeChips={branchFilter !== 'All' ? [{ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') }] : []}
-      hasActiveAdvancedFilters={branchFilter !== 'All'}
-      activeFiltersCount={branchFilter !== 'All' ? 1 : 0}
+          : []),
+      ]}
+      activeChips={[
+        ...(kindFilter !== 'All' ? [{ key: 'kind', label: kindFilter, onRemove: () => setKindFilter('All') }] : []),
+        ...(unitFilter !== 'All' ? [{ key: 'unit', label: unitFilter, onRemove: () => setUnitFilter('All') }] : []),
+        ...(statusDetailFilter !== 'All' ? [{ key: 'statusDetail', label: statusDetailFilter, onRemove: () => setStatusDetailFilter('All') }] : []),
+        ...(branchFilter !== 'All' ? [{ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') }] : []),
+      ]}
+      hasActiveAdvancedFilters={kindFilter !== 'All' || unitFilter !== 'All' || statusDetailFilter !== 'All' || branchFilter !== 'All'}
+      activeFiltersCount={(kindFilter !== 'All' ? 1 : 0) + (unitFilter !== 'All' ? 1 : 0) + (statusDetailFilter !== 'All' ? 1 : 0) + (branchFilter !== 'All' ? 1 : 0)}
       onResetFilters={() => {
         setStatusFilter('all');
+        setKindFilter('All');
+        setUnitFilter('All');
+        setStatusDetailFilter('All');
         setBranchFilter('All');
         setSearchQuery('');
       }}

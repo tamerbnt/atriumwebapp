@@ -59,6 +59,9 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
   const l3 = (ar: string, fr: string, en: string) => (isAr ? ar : isEn ? en : fr);
 
   const [statusFilter, setStatusFilter] = useState('all');
+  const [kindFilter, setKindFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
+  const [statusDetailFilter, setStatusDetailFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('All');
   const [sortBy, setSortBy] = useState('date');
@@ -139,9 +142,15 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
     const dgpOsCount = allItems.filter((i) => i.group === 'dgp_os').length;
     const totalDgpDzd = (dgps || []).reduce((s, d) => s + (d.netPayableDzd || 0), 0);
     const branchCounts = new Map<string, number>();
+    const kindCounts = new Map<string, number>();
+    const projectCounts = new Map<string, number>();
+    const statusCounts = new Map<string, number>();
     allItems.forEach((it) => {
       const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
       branchCounts.set(bName, (branchCounts.get(bName) || 0) + 1);
+      kindCounts.set(it.kindLabel, (kindCounts.get(it.kindLabel) || 0) + 1);
+      if (it.projectTitle) projectCounts.set(it.projectTitle, (projectCounts.get(it.projectTitle) || 0) + 1);
+      if (it.status) statusCounts.set(it.status, (statusCounts.get(it.status) || 0) + 1);
     });
     return {
       totalCount: allItems.length,
@@ -149,6 +158,9 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
       dgpOsCount,
       totalDgpDzd,
       branchOptions: Array.from(branchCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+      kindOptions: Array.from(kindCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+      projectOptions: Array.from(projectCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+      statusDetailOptions: Array.from(statusCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
     };
   }, [allItems, dgps, branchesById, currentBranch, language]);
 
@@ -157,6 +169,9 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
     return allItems.filter((it) => {
       if (statusFilter === 'site_concrete' && it.group !== 'site_concrete') return false;
       if (statusFilter === 'dgp_os' && it.group !== 'dgp_os') return false;
+      if (kindFilter !== 'All' && it.kindLabel !== kindFilter) return false;
+      if (projectFilter !== 'All' && it.projectTitle !== projectFilter) return false;
+      if (statusDetailFilter !== 'All' && it.status !== statusDetailFilter) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -167,7 +182,7 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
       }
       return true;
     });
-  }, [allItems, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [allItems, statusFilter, kindFilter, projectFilter, statusDetailFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedItems = useMemo(() => {
     const sign = sortDir === 'asc' ? 1 : -1;
@@ -314,24 +329,61 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
       getFanActions={(it) => [
         { id: 'view', label: l3('التفاصيل', 'Détails', 'Inspect'), icon: <Eye size={16} strokeWidth={2} aria-hidden="true" />, onClick: () => setSelectedItem(it) },
       ]}
-      filterSections={
-        stats.branchOptions.length > 0
+      filterSections={[
+        {
+          id: 'kind',
+          label: l3('نوع السجل', 'Type de pièce', 'Record Type'),
+          value: kindFilter,
+          onChange: setKindFilter,
+          kind: 'tiles',
+          columns: 2,
+          options: [{ value: 'All', label: l3('الكل', 'Tous', 'All'), count: allItems.length }, ...stats.kindOptions],
+        },
+        ...(stats.projectOptions.length > 0
+          ? [{
+              id: 'project',
+              label: l3('المشروع / الورشة', 'Chantier / Marché', 'Project / Site'),
+              value: projectFilter,
+              onChange: setProjectFilter,
+              kind: 'tiles' as const,
+              columns: 2 as const,
+              options: [{ value: 'All', label: l3('كل المشاريع', 'Tous les chantiers', 'All Projects'), count: allItems.length }, ...stats.projectOptions],
+            }]
+          : []),
+        {
+          id: 'statusDetail',
+          label: l3('الحالة', 'Statut / Visite', 'Status'),
+          value: statusDetailFilter,
+          onChange: setStatusDetailFilter,
+          kind: 'tiles',
+          columns: 2,
+          options: [{ value: 'All', label: l3('الكل', 'Tous', 'All'), count: allItems.length }, ...stats.statusDetailOptions],
+        },
+        ...(stats.branchOptions.length > 0
           ? [{
               id: 'branch',
               label: l3('الفرع', 'Direction / Site', 'Site'),
               value: branchFilter,
               onChange: setBranchFilter,
-              kind: 'tiles',
-              columns: 2,
+              kind: 'tiles' as const,
+              columns: 2 as const,
               options: [{ value: 'All', label: l3('الكل', 'Tous', 'All'), count: allItems.length }, ...stats.branchOptions],
             }]
-          : []
-      }
-      activeChips={branchFilter !== 'All' ? [{ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') }] : []}
-      hasActiveAdvancedFilters={branchFilter !== 'All'}
-      activeFiltersCount={branchFilter !== 'All' ? 1 : 0}
+          : []),
+      ]}
+      activeChips={[
+        ...(kindFilter !== 'All' ? [{ key: 'kind', label: kindFilter, onRemove: () => setKindFilter('All') }] : []),
+        ...(projectFilter !== 'All' ? [{ key: 'project', label: projectFilter, onRemove: () => setProjectFilter('All') }] : []),
+        ...(statusDetailFilter !== 'All' ? [{ key: 'statusDetail', label: statusDetailFilter, onRemove: () => setStatusDetailFilter('All') }] : []),
+        ...(branchFilter !== 'All' ? [{ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') }] : []),
+      ]}
+      hasActiveAdvancedFilters={kindFilter !== 'All' || projectFilter !== 'All' || statusDetailFilter !== 'All' || branchFilter !== 'All'}
+      activeFiltersCount={(kindFilter !== 'All' ? 1 : 0) + (projectFilter !== 'All' ? 1 : 0) + (statusDetailFilter !== 'All' ? 1 : 0) + (branchFilter !== 'All' ? 1 : 0)}
       onResetFilters={() => {
         setStatusFilter('all');
+        setKindFilter('All');
+        setProjectFilter('All');
+        setStatusDetailFilter('All');
         setBranchFilter('All');
         setSearchQuery('');
       }}

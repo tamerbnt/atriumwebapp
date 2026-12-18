@@ -41,7 +41,6 @@ import { SalonHammamPanel } from './SalonHammamPanel';
 import { SalonQuickChairKiosk } from './SalonQuickChairKiosk';
 import { AppointmentFinanceView } from './AppointmentFinanceView';
 import { BeadTabs } from '../../ui/live/BeadTabs';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { t, getLocalizedServiceName } from '../../../utils/i18n';
@@ -223,6 +222,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const [selectedStylistId, setSelectedStylistId] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [branchFilter, setBranchFilter] = useState('All');
+  const [channelFilter, setChannelFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'calendar' | 'list' | 'grid'>('calendar');
   const [calendarGroupBy, setCalendarGroupBy] = useState<'stylist' | 'workstation'>('stylist');
@@ -285,6 +285,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     const filtered = forDay.filter((apt) => {
       if (selectedStylistId !== 'All' && apt.staffId !== selectedStylistId) return false;
       if (statusFilter !== 'All' && apt.status !== statusFilter) return false;
+      if (channelFilter !== 'All' && (apt.bookingChannel || 'desk') !== channelFilter) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(apt, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -315,7 +316,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         count,
       })),
     };
-  }, [appointments, selectedDate, selectedStylistId, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [appointments, selectedDate, selectedStylistId, statusFilter, channelFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedDayAppointments = useMemo(() => {
     const sign = aptSortDir === 'asc' ? 1 : -1;
@@ -394,12 +395,22 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
     setSelectedStylistId('All');
     setStatusFilter('All');
     setBranchFilter('All');
+    setChannelFilter('All');
+    setCalendarGroupBy('stylist');
     setSearchQuery('');
     setIsFilterModalOpen(false);
   }, []);
 
-  const hasActiveAdvancedFilters = selectedStylistId !== 'All' || branchFilter !== 'All';
-  const activeFiltersCount = (selectedStylistId !== 'All' ? 1 : 0) + (branchFilter !== 'All' ? 1 : 0);
+  const hasActiveAdvancedFilters =
+    selectedStylistId !== 'All' ||
+    branchFilter !== 'All' ||
+    channelFilter !== 'All' ||
+    calendarGroupBy !== 'stylist';
+  const activeFiltersCount =
+    (selectedStylistId !== 'All' ? 1 : 0) +
+    (branchFilter !== 'All' ? 1 : 0) +
+    (channelFilter !== 'All' ? 1 : 0) +
+    (calendarGroupBy !== 'stylist' ? 1 : 0);
 
   const handleExportCSV = useCallback(() => {
     const headers = ['Date', 'Start', 'End', 'Stylist', 'Client', 'Service', 'Price', 'Status', 'Branch'];
@@ -422,12 +433,13 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
       { value: 'All', label: t('common_all', language), count: stats.all },
       { value: 'Confirmed', label: localizeStatus('Confirmed', language), count: stats.confirmed },
       { value: 'InChair', label: t('salon_kpi_in_chair', language), count: stats.inChair },
+      { value: 'Completed', label: localizeStatus('Completed', language), count: stats.completed },
     ],
     [language, stats]
   );
 
-  const filterSections = useMemo<KineticFilterSection[]>(
-    () => [
+  const filterSections = useMemo<KineticFilterSection[]>(() => {
+    const sections: KineticFilterSection[] = [
       {
         id: 'branch',
         label: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
@@ -457,19 +469,48 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         ],
       },
       {
-        id: 'status',
-        label: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
-        value: statusFilter,
-        onChange: setStatusFilter,
+        id: 'channel',
+        label: isAr ? 'قناة الحجز' : isEn ? 'Booking Channel' : 'Canal de réservation',
+        value: channelFilter,
+        onChange: setChannelFilter,
         kind: 'segmented',
         options: [
-          ...statusOptions,
-          { value: 'Completed', label: localizeStatus('Completed', language), count: stats.completed },
+          { value: 'All', label: t('common_all', language) },
+          { value: 'desk', label: isAr ? 'الاستقبال' : isEn ? 'Desk' : 'Accueil' },
+          { value: 'online', label: isAr ? 'أونلاين' : isEn ? 'Online' : 'En ligne' },
+          { value: 'whatsapp', label: 'WhatsApp' },
         ],
       },
-    ],
-    [isAr, isEn, branchFilter, stats.all, stats.completed, branchOptionsWithCounts, language, selectedStylistId, salonStylists, statusFilter, statusOptions]
-  );
+    ];
+    if (isChairBoardEnabled && activeWorkstations.length > 0) {
+      sections.push({
+        id: 'calendarGroupBy',
+        label: isAr ? 'تجميع أعمدة الجدول' : isEn ? 'Calendar Columns' : 'Colonnes du planning',
+        value: calendarGroupBy,
+        onChange: (v) => setCalendarGroupBy(v as 'stylist' | 'workstation'),
+        resetValue: 'stylist',
+        kind: 'segmented',
+        options: [
+          { value: 'stylist', label: isAr ? 'المصففون' : isEn ? 'By Stylist' : 'Par Styliste' },
+          { value: 'workstation', label: isAr ? 'المحطات' : isEn ? 'By Chair' : 'Par Fauteuil' },
+        ],
+      });
+    }
+    return sections;
+  }, [
+    isAr,
+    isEn,
+    branchFilter,
+    stats.all,
+    branchOptionsWithCounts,
+    language,
+    selectedStylistId,
+    salonStylists,
+    channelFilter,
+    isChairBoardEnabled,
+    activeWorkstations.length,
+    calendarGroupBy,
+  ]);
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
@@ -482,11 +523,22 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
         onRemove: () => setSelectedStylistId('All'),
       });
     }
-    if (statusFilter === 'Completed') {
-      chips.push({ key: 'status', label: localizeStatus('Completed', language), onRemove: () => setStatusFilter('All') });
+    if (channelFilter !== 'All') {
+      chips.push({
+        key: 'channel',
+        label: `${isAr ? 'القناة' : isEn ? 'Channel' : 'Canal'}: ${channelFilter}`,
+        onRemove: () => setChannelFilter('All'),
+      });
+    }
+    if (calendarGroupBy !== 'stylist') {
+      chips.push({
+        key: 'calendarGroupBy',
+        label: isAr ? 'أعمدة المحطات' : isEn ? 'By Chair' : 'Par Fauteuil',
+        onRemove: () => setCalendarGroupBy('stylist'),
+      });
     }
     return chips;
-  }, [branchFilter, selectedStylistId, salonStylists, statusFilter, language]);
+  }, [branchFilter, selectedStylistId, salonStylists, channelFilter, calendarGroupBy, isAr, isEn]);
 
   const appointmentColumns: ColumnDefinition<Appointment>[] = useMemo(
     () => [
@@ -1024,21 +1076,6 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
             };
 
             return (
-            <div className="space-y-3">
-              {isChairBoardEnabled && activeWorkstations.length > 0 && (
-                <div className="flex items-center justify-end">
-                  <LiveSegmentedControl
-                    size="sm"
-                    value={calendarGroupBy}
-                    onValueChange={(v) => setCalendarGroupBy(v as 'stylist' | 'workstation')}
-                    aria-label={isEn ? 'Calendar Columns' : 'Colonnes planning'}
-                    options={[
-                      { value: 'stylist', label: isAr ? 'المصففون' : isEn ? 'By Stylist' : 'Par Styliste' },
-                      { value: 'workstation', label: isAr ? 'المحطات' : isEn ? 'By Chair' : 'Par Fauteuil' },
-                    ]}
-                  />
-                </div>
-              )}
             <div className="sq-elev-card">
               <div
                 data-sq="table"
@@ -1235,7 +1272,6 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
                 </div>
               </div>
               </div>
-            </div>
             </div>
             );
           }}

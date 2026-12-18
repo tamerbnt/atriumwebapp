@@ -109,7 +109,6 @@ import {
   downloadCsvSafe,
   resolveRecordBranch,
 } from '../../ui/kinetic';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -282,16 +281,6 @@ const RFM_BADGE_MAP: Record<string, { labelFr: string; labelEn: string; labelAr:
 
 type SmartFilterPresetKey = 'none' | 'dormant_45' | 'over_credit' | 'missing_tax';
 
-interface SavedSmartView {
-  id: string;
-  tableName: string;
-  label: string;
-  roleFilter: string;
-  statusFilter: string;
-  rfmFilter: string;
-  smartPreset: SmartFilterPresetKey;
-}
-
 export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> = ({
   tableName,
   sourceVertical,
@@ -420,18 +409,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   const [wilayaFilter, setWilayaFilter] = useState<string>('All');
   const [rfmFilter, setRfmFilter] = useState<string>('All');
   const [smartPreset, setSmartPreset] = useState<SmartFilterPresetKey>('none');
-  const [savedViews, setSavedViews] = useState<SavedSmartView[]>(() => {
-    try {
-      const raw = localStorage.getItem('atrium_vertical_crm_smart_views_v1');
-      const parsed = raw ? (JSON.parse(raw) as SavedSmartView[]) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (err) {
-      void err;
-      return [];
-    }
-  });
-  const [saveViewName, setSaveViewName] = useState('');
-  const [isSaveViewOpen, setIsSaveViewOpen] = useState(false);
 
   const [bulkCampaignOpen, setBulkCampaignOpen] = useState(false);
   const [campaignChannel, setCampaignChannel] = useState<CrmChannel>('whatsapp');
@@ -449,10 +426,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
 
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const roleTransition = useTabTransition(roleFilter, {
-    kind: 'segmented',
-    enabled: roleTabs.length > 0,
-  });
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('name');
@@ -1016,7 +989,10 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       }
       if (statusFilter === 'Archived' && c.lifecycleStage !== 'churned') return false;
       if (branchFilter !== 'All' && c.branchId !== branchFilter) return false;
-      if (wilayaFilter !== 'All' && c.wilayaCode !== wilayaFilter) return false;
+      if (wilayaFilter !== 'All') {
+        const normalizedClientWilaya = c.wilayaCode ? String(c.wilayaCode).padStart(2, '0') : '';
+        if (normalizedClientWilaya !== wilayaFilter) return false;
+      }
       if (rfmFilter !== 'All') {
         const tier = rfmByClientId.get(c.id)?.tier || c.rfmTier;
         if (tier !== rfmFilter) return false;
@@ -1529,51 +1505,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     ]
   );
 
-  const handleSaveSmartView = useCallback(
-    (e: React.FormEvent) => {
-      e.preventDefault();
-      const label = saveViewName.trim();
-      if (!label) return;
-      const nextView: SavedSmartView = {
-        id: `sv_${Date.now()}`,
-        tableName,
-        label,
-        roleFilter,
-        statusFilter,
-        rfmFilter,
-        smartPreset,
-      };
-      const updated = [nextView, ...savedViews].slice(0, 24);
-      setSavedViews(updated);
-      try {
-        localStorage.setItem('atrium_vertical_crm_smart_views_v1', JSON.stringify(updated));
-      } catch (err) {
-        void err;
-      }
-      setSaveViewName('');
-      setIsSaveViewOpen(false);
-      showToast({
-        type: 'success',
-        title: L('Smart View saved', 'Vue enregistrée', 'تم حفظ العرض الذكي'),
-        message: label,
-      });
-    },
-    [saveViewName, tableName, roleFilter, statusFilter, rfmFilter, smartPreset, savedViews, L]
-  );
-
-  const handleDeleteSmartView = useCallback(
-    (viewId: string) => {
-      const updated = savedViews.filter((v) => v.id !== viewId);
-      setSavedViews(updated);
-      try {
-        localStorage.setItem('atrium_vertical_crm_smart_views_v1', JSON.stringify(updated));
-      } catch (err) {
-        void err;
-      }
-    },
-    [savedViews]
-  );
-
   const bulkActions = useMemo<KineticBulkAction[]>(
     () => [
       ...(!isReadOnlyAuditor
@@ -1669,57 +1600,178 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     setSearchQuery('');
   }, []);
 
-  const filterSections = useMemo<KineticFilterSection[]>(
-    () => [
-      {
-        id: 'rfm',
-        label: L('RFM Segment', 'Segmentation RFM', 'تصنيف RFM'),
-        value: rfmFilter,
-        onChange: setRfmFilter,
-        kind: 'tiles',
-        columns: 3,
-        options: [
-          { value: 'All', label: L('All', 'Tous', 'الكل') },
-          { value: 'champion', label: L('Champion', 'Champion', 'ممتاز') },
-          { value: 'loyal', label: L('Loyal', 'Fidèle', 'وفي') },
-          { value: 'promising', label: L('Promising', 'Prometteur', 'واعد') },
-          { value: 'at_risk', label: L('At Risk', 'À risque', 'معرض للخطر') },
-          { value: 'dormant', label: L('Dormant', 'Dormant', 'خامل') },
-        ],
-      },
-      {
-        id: 'branch',
-        label: L('Branch', 'Branche', 'الفرع'),
-        value: branchFilter,
-        onChange: setBranchFilter,
+  const filterSections = useMemo<KineticFilterSection[]>(() => {
+    const rfmCounts: Record<string, number> = {
+      All: clients.length,
+      champion: 0,
+      loyal: 0,
+      promising: 0,
+      at_risk: 0,
+      dormant: 0,
+    };
+    const wilayaCounts = new Map<string, number>();
+    let dormant45Count = 0;
+    let overCreditCount = 0;
+    let missingTaxCount = 0;
+
+    for (const c of clients) {
+      const rfm = rfmByClientId.get(c.id);
+      const tier = rfm?.tier || c.rfmTier;
+      if (tier && tier in rfmCounts) {
+        rfmCounts[tier] += 1;
+      }
+      if (c.wilayaCode) {
+        const wCode = String(c.wilayaCode).padStart(2, '0');
+        wilayaCounts.set(wCode, (wilayaCounts.get(wCode) || 0) + 1);
+      }
+      if (
+        rfm?.tier === 'dormant' ||
+        rfm?.tier === 'at_risk' ||
+        (rfm?.recencyDays !== null && rfm?.recencyDays !== undefined && rfm.recencyDays >= 45)
+      ) {
+        dormant45Count += 1;
+      }
+      const limit = c.creditLimitCentimes || 0;
+      const bal = c.balanceCentimes || 0;
+      if (limit > 0 && bal > limit) {
+        overCreditCount += 1;
+      }
+      if (!(c.nif?.trim() && c.rc?.trim())) {
+        missingTaxCount += 1;
+      }
+    }
+
+    const sections: KineticFilterSection[] = [];
+
+    if (roleTabs.length > 0) {
+      sections.push({
+        id: 'role',
+        label: L('Category / Segment', 'Catégorie / Segment', 'الفئة / التصنيف'),
+        value: roleFilter,
+        onChange: setRoleFilter,
         kind: 'tiles',
         columns: 2,
         options: [
-          { value: 'All', label: L('All Branches', 'Toutes', 'الكل'), count: clients.length },
-          ...branches.map((b) => ({
-            value: b.id,
-            label: b.name,
-            count: clients.filter((c) => c.branchId === b.id).length,
+          { value: 'All', label: L('All', 'Tous', 'الكل'), count: clients.length },
+          ...roleTabs.map((rt) => ({
+            value: rt.value,
+            label: rt.label,
+            count: clients.filter((c) => c.clientRole === rt.value).length,
           })),
         ],
-      },
-      {
-        id: 'status',
-        label: L('Lifecycle Stage', 'Cycle de vie', 'المرحلة'),
-        value: statusFilter,
-        onChange: setStatusFilter,
-        kind: 'segmented',
-        options: [
-          { value: 'All', label: L('All', 'Tous', 'الكل') },
-          { value: 'Active', label: L('Active', 'Actifs', 'نشط') },
-          { value: 'VIP', label: 'VIP' },
-          { value: 'Attention', label: L('Attention', 'À suivre', 'متابعة') },
-          { value: 'Archived', label: L('Archived', 'Archivés', 'مؤرشف') },
-        ],
-      },
-    ],
-    [L, rfmFilter, branchFilter, clients, branches, statusFilter]
-  );
+      });
+    }
+
+    sections.push({
+      id: 'smartPreset',
+      label: L('Risk & Compliance Criteria', 'Critères Risque & Conformité', 'معايير المخاطر والامتثال'),
+      value: smartPreset,
+      onChange: (val) => setSmartPreset(val as SmartFilterPresetKey),
+      resetValue: 'none',
+      resetLabel: L('All', 'Tous', 'الكل'),
+      kind: 'segmented',
+      options: [
+        { value: 'none', label: L('All', 'Tous', 'الكل'), count: clients.length },
+        { value: 'dormant_45', label: L('Dormant 45d+', 'Dormants 45j+', 'خامل +45 يوم'), count: dormant45Count },
+        { value: 'over_credit', label: L('Over Credit', 'Plafond dépassé', 'تجاوز السقف'), count: overCreditCount },
+        ...(showFiscalFields
+          ? [{ value: 'missing_tax', label: L('No NIF/RC', 'Sans NIF/RC', 'بدون NIF/RC'), count: missingTaxCount }]
+          : []),
+      ],
+    });
+
+    sections.push({
+      id: 'rfm',
+      label: L('RFM Segment', 'Segmentation RFM', 'تصنيف RFM'),
+      value: rfmFilter,
+      onChange: setRfmFilter,
+      kind: 'tiles',
+      columns: 3,
+      options: [
+        { value: 'All', label: L('All', 'Tous', 'الكل'), count: rfmCounts.All },
+        { value: 'champion', label: L('Champion', 'Champion', 'ممتاز'), count: rfmCounts.champion },
+        { value: 'loyal', label: L('Loyal', 'Fidèle', 'وفي'), count: rfmCounts.loyal },
+        { value: 'promising', label: L('Promising', 'Prometteur', 'واعد'), count: rfmCounts.promising },
+        { value: 'at_risk', label: L('At Risk', 'À risque', 'معرض للخطر'), count: rfmCounts.at_risk },
+        { value: 'dormant', label: L('Dormant', 'Dormant', 'خامل'), count: rfmCounts.dormant },
+      ],
+    });
+
+    sections.push({
+      id: 'wilaya',
+      label: L('Wilaya', 'Wilaya', 'الولاية'),
+      value: wilayaFilter,
+      onChange: setWilayaFilter,
+      kind: 'tiles',
+      columns: 2,
+      options: [
+        { value: 'All', label: L('All Wilayas', 'Toutes les wilayas', 'كل الولايات'), count: clients.length },
+        ...ALGERIA_58_WILAYAS.map((w) => {
+          const code = String(w.code).padStart(2, '0');
+          return {
+            value: code,
+            label: `${code} · ${locale === 'ar' ? w.nameAr : w.nameFr}`,
+            count: wilayaCounts.get(code) || 0,
+          };
+        }),
+      ],
+    });
+
+    sections.push({
+      id: 'branch',
+      label: L('Branch', 'Branche', 'الفرع'),
+      value: branchFilter,
+      onChange: setBranchFilter,
+      kind: 'tiles',
+      columns: 2,
+      options: [
+        { value: 'All', label: L('All Branches', 'Toutes', 'الكل'), count: clients.length },
+        ...branches.map((b) => ({
+          value: b.id,
+          label: b.name,
+          count: clients.filter((c) => c.branchId === b.id).length,
+        })),
+      ],
+    });
+
+    sections.push({
+      id: 'status',
+      label: L('Lifecycle Stage', 'Cycle de vie', 'المرحلة'),
+      value: statusFilter,
+      onChange: setStatusFilter,
+      kind: 'segmented',
+      options: [
+        { value: 'All', label: L('All', 'Tous', 'الكل'), count: clients.length },
+        { value: 'Active', label: L('Active', 'Actifs', 'نشط'), count: activeCount },
+        { value: 'VIP', label: 'VIP', count: vipCount },
+        { value: 'Attention', label: L('Attention', 'À suivre', 'متابعة'), count: attentionCount },
+        {
+          value: 'Archived',
+          label: L('Archived', 'Archivés', 'مؤرشف'),
+          count: clients.filter((c) => c.lifecycleStage === 'churned').length,
+        },
+      ],
+    });
+
+    return sections;
+  }, [
+    L,
+    locale,
+    clients,
+    rfmByClientId,
+    roleTabs,
+    roleFilter,
+    smartPreset,
+    showFiscalFields,
+    rfmFilter,
+    wilayaFilter,
+    branchFilter,
+    branches,
+    statusFilter,
+    activeCount,
+    vipCount,
+    attentionCount,
+  ]);
 
   // Unified billing helpers for inspected client
   const inspectedClientDocs = useMemo(() => {
@@ -1737,11 +1789,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     const targetId = (passTarget || activeInspectedClient)!.id;
     return crmCredentials.filter((c) => c.entityId === targetId && !c.deletedAt);
   }, [passTarget, activeInspectedClient, crmCredentials]);
-
-  const directorySavedViews = useMemo(
-    () => savedViews.filter((v) => v.tableName === tableName),
-    [savedViews, tableName]
-  );
 
   const filterKey = `${roleFilter}|${statusFilter}|${branchFilter}|${wilayaFilter}|${rfmFilter}|${smartPreset}|${searchQuery}`;
 
@@ -1791,28 +1838,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       />
 
       <ScreenPod>
-        {roleTabs.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <LiveSegmentedControl
-              size="sm"
-              value={roleFilter}
-              onValueChange={setRoleFilter}
-              onTransitionSettle={roleTransition.notifySettled}
-              aria-label={L('Client category tabs', 'Onglets catégories clients', 'أدوار العملاء')}
-              options={[
-                {
-                  value: 'All',
-                  label: `${L('All', 'Tous', 'الكل')} (${clients.length})`,
-                },
-                ...roleTabs.map((rt) => ({
-                  value: rt.value,
-                  label: `${rt.label} (${clients.filter((c) => c.clientRole === rt.value).length})`,
-                })),
-              ]}
-            />
-          </div>
-        )}
-
         <ScreenCollectionToolbar
           title={pluralLabel}
           liveRegionText={`${filteredClients.length} ${pluralLabel.toLowerCase()}`}
@@ -1821,10 +1846,10 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           onSearchChange={setSearchQuery}
           searchPlaceholder={L('Search name, phone, NIF, NFC, barcode...', 'Rechercher nom, tél, NIF, NFC, code-barres...', 'بحث بالاسم، الهاتف، NIF، NFC، البطاقة...')}
           statusOptions={[
-            { value: 'All', label: L('All', 'Tous', 'الكل') },
-            { value: 'Active', label: L('Active', 'Actifs', 'نشط') },
-            { value: 'VIP', label: 'VIP' },
-            { value: 'Attention', label: L('Follow-up', 'À suivre', 'متابعة') },
+            { value: 'All', label: L('All', 'Tous', 'الكل'), count: clients.length },
+            { value: 'Active', label: L('Active', 'Actifs', 'نشط'), count: activeCount },
+            { value: 'VIP', label: 'VIP', count: vipCount },
+            { value: 'Attention', label: L('Follow-up', 'À suivre', 'متابعة'), count: attentionCount },
           ]}
           statusValue={statusFilter === 'Archived' ? 'All' : statusFilter}
           onStatusChange={setStatusFilter}
@@ -1837,121 +1862,28 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
+          extraTrailingControls={
+            capabilities.supportsClientCardStudio && filteredClients.length > 0 ? (
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl"
+                data-sq-border="none"
+                onClick={() => handleOpenBadgeSheet(filteredClients.slice(0, 8))}
+                className="h-10 px-3.5 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              >
+                <Printer size={16} strokeWidth={1.8} aria-hidden="true" />
+                <span>{L('CR80 Sheet', 'Badges CR80', 'بطاقات CR80')}</span>
+              </button>
+            ) : undefined
+          }
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {/* Smart Presets & Saved Smart Views bar */}
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { key: 'dormant_45', label: L('Dormant 45d+', 'Dormants 45j+', 'خامل +45 يوم') },
-              { key: 'over_credit', label: L('Over Credit Limit', 'Dépassement plafond', 'تجاوز سقف الائتمان') },
-              ...(showFiscalFields
-                ? [{ key: 'missing_tax', label: L('Missing NIF / RC', 'NIF / RC manquant', 'NIF / RC ناقص') }]
-                : []),
-            ] as Array<{ key: SmartFilterPresetKey; label: string }>
-          ).map((preset) => {
-            const active = smartPreset === preset.key;
-            return (
-              <button
-                key={preset.key}
-                type="button"
-                onClick={() => setSmartPreset((prev) => (prev === preset.key ? 'none' : preset.key))}
-                data-sq="ctl-sm"
-                data-sq-border="solid"
-                className={`px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--hero)] text-[var(--hero-t)] [--sq-stroke:transparent]'
-                    : 'bg-[var(--panel)] text-[var(--muted)] hover:bg-[var(--hover)]'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-
-          {directorySavedViews.map((sv) => (
-            <span
-              key={sv.id}
-              data-sq="ctl-sm"
-              data-sq-border="solid"
-              className="inline-flex items-center gap-1 bg-[var(--chip)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)]"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleFilter(sv.roleFilter);
-                  setStatusFilter(sv.statusFilter);
-                  setRfmFilter(sv.rfmFilter);
-                  setSmartPreset(sv.smartPreset);
-                }}
-                className="cursor-pointer hover:underline"
-              >
-                {sv.label}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDeleteSmartView(sv.id)}
-                aria-label={L('Remove view', 'Supprimer vue', 'حذف العرض')}
-                className="text-[var(--muted)] hover:text-[var(--atr-danger)] cursor-pointer"
-              >
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-
-          {(activeChips.length > 0 || isSaveViewOpen) &&
-            (isSaveViewOpen ? (
-              <form onSubmit={handleSaveSmartView} className="inline-flex items-center gap-1">
-                <input
-                  type="text"
-                  value={saveViewName}
-                  onChange={(e) => setSaveViewName(e.target.value)}
-                  placeholder={L('View name...', 'Nom de vue...', 'اسم العرض...')}
-                  className="h-7 px-2 text-xs rounded-[var(--r-ctl-sm,10px)] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="h-7 px-2.5 text-[11px] font-semibold rounded-[var(--r-ctl-sm,10px)] bg-[var(--pri)] text-[var(--on-pri)] cursor-pointer"
-                >
-                  {L('Save', 'OK', 'حفظ')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsSaveViewOpen(false)}
-                  className="h-7 px-1.5 text-xs text-[var(--muted)] cursor-pointer"
-                >
-                  <X size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsSaveViewOpen(true)}
-                className="px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline cursor-pointer"
-              >
-                + {L('Save View', 'Sauver Vue', 'حفظ العرض')}
-              </button>
-            ))}
-
-          {capabilities.supportsClientCardStudio && filteredClients.length > 0 && (
-            <button
-              type="button"
-              onClick={() => handleOpenBadgeSheet(filteredClients.slice(0, 8))}
-              data-sq="ctl-sm"
-              data-sq-border="solid"
-              className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
-            >
-              <Printer size={16} strokeWidth={2} aria-hidden="true" />
-              {L('Print CR80 Sheet', 'Planche Badges CR80', 'طباعة بطاقات CR80')}
-            </button>
-          )}
-        </div>
-
         <TabTransitionPanel
-          isSwitching={viewTransition.isSwitching || (roleTabs.length > 0 && roleTransition.isSwitching)}
-          revealKey={`${roleTransition.revealKey}|${viewTransition.revealKey}`}
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
           skeleton={
             <VerticalTabSkeleton
               preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
