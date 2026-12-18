@@ -3734,10 +3734,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         isOpen={isNewBriefModalOpen}
         onClose={closeNewBriefModal}
         originElement={newBriefOpenerEl}
-        onCreated={(proj) => {
+        onCreated={() => {
           setActivePmSubScreen('projects');
-          setInspectedProject(proj);
-          setInspectorTab('overview');
         }}
       />
       </div>

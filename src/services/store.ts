@@ -13259,7 +13259,7 @@ function createAtriumActions() {
       amountDzd?: number;
     }
   ) => {
-    const before = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
+    const before = captureStoreSlices(['members']);
     const trace = getTraceContext();
     const currentBiz = globalState.businesses.find((b) => b.id === globalState.currentBusinessId);
     const cat = currentBiz?.category || 'membership_session';
@@ -13296,8 +13296,6 @@ function createAtriumActions() {
     globalState = {
       ...globalState,
       members: [member, ...globalState.members],
-      selectedMemberId: member.id,
-      isDetailOpen: true,
     };
     notify();
 
@@ -13357,7 +13355,7 @@ function createAtriumActions() {
     const terms = getCategoryTerminology(cat, lang);
     const opId = generateIdempotencyKey('mem_add');
     const branchScope = trace.branchId || globalState.currentBranchId || 'global';
-    const after = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
+    const after = captureStoreSlices(['members']);
 
     const isSalonClientCtx = cat === 'appointment_service';
     const memberTable = isSalonClientCtx ? 'salon_clients' : 'gym_members';
@@ -32275,6 +32273,201 @@ function createAtriumActions() {
     return newCourse;
   };
 
+  const updateEduClassroom = (
+    roomId: string,
+    updates: Partial<Omit<EduClassroom, 'id' | 'tenantId' | 'facilityId' | 'createdAt'>>
+  ) => {
+    const prev = (globalState.eduClassrooms || []).find((r) => r.id === roomId);
+    if (!prev) return;
+    const before = captureStoreSlices(['eduClassrooms', 'eduCohorts', 'eduSessions']);
+    const updatedName = updates.name !== undefined ? updates.name : prev.name;
+    const updatedRooms = (globalState.eduClassrooms || []).map((r) =>
+      r.id === roomId ? { ...r, ...updates } : r
+    );
+    const updatedCohorts =
+      updates.name && updates.name !== prev.name
+        ? (globalState.eduCohorts || []).map((c) =>
+            c.classroomId === roomId ? { ...c, classroomName: updates.name } : c
+          )
+        : globalState.eduCohorts;
+    const updatedSessions =
+      updates.name && updates.name !== prev.name
+        ? (globalState.eduSessions || []).map((s) =>
+            s.classroomId === roomId ? { ...s, classroomName: updates.name } : s
+          )
+        : globalState.eduSessions;
+    globalState = {
+      ...globalState,
+      eduClassrooms: updatedRooms,
+      eduCohorts: updatedCohorts,
+      eduSessions: updatedSessions,
+    };
+    notify();
+    const target = updatedRooms.find((r) => r.id === roomId);
+    if (target && isSupabaseConfigured()) {
+      educationService.upsertClassroom(target).catch(() => {});
+    }
+    const after = captureStoreSlices(['eduClassrooms', 'eduCohorts', 'eduSessions']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'edit',
+      summary: ul(
+        `Updated classroom: ${updatedName}`,
+        `Salle mise à jour : ${updatedName}`,
+        `تحديث القاعة: ${updatedName}`
+      ),
+      entityLabel: updatedName,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertClassroom(prev).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (target && isSupabaseConfigured()) {
+          educationService.upsertClassroom(target).catch(() => {});
+        }
+      },
+    });
+  };
+
+  const deleteEduClassroom = (roomId: string) => {
+    const prev = (globalState.eduClassrooms || []).find((r) => r.id === roomId);
+    if (!prev) return;
+    const before = captureStoreSlices(['eduClassrooms']);
+    globalState = {
+      ...globalState,
+      eduClassrooms: (globalState.eduClassrooms || []).filter((r) => r.id !== roomId),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      syncCoordinator.softDeleteRow('edu_classrooms', roomId, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['eduClassrooms']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'delete',
+      summary: ul(
+        `Deleted classroom: ${prev.name}`,
+        `Salle supprimée : ${prev.name}`,
+        `حذف القاعة: ${prev.name}`
+      ),
+      entityLabel: prev.name,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('edu_classrooms', roomId, globalState.currentUser?.id)
+            .then(() => educationService.upsertClassroom(prev))
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.softDeleteRow('edu_classrooms', roomId, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+  };
+
+  const updateEduCourse = (
+    courseId: string,
+    updates: Partial<Omit<EduCourse, 'id' | 'tenantId' | 'facilityId' | 'createdAt'>>
+  ) => {
+    const prev = (globalState.eduCourses || []).find((c) => c.id === courseId);
+    if (!prev) return;
+    const before = captureStoreSlices(['eduCourses', 'eduCohorts']);
+    const updatedTitle = updates.title !== undefined ? updates.title : prev.title;
+    const updatedCourses = (globalState.eduCourses || []).map((c) =>
+      c.id === courseId ? { ...c, ...updates } : c
+    );
+    const updatedCohorts =
+      updates.title && updates.title !== prev.title
+        ? (globalState.eduCohorts || []).map((ch) =>
+            ch.courseId === courseId ? { ...ch, courseTitle: updates.title || ch.courseTitle } : ch
+          )
+        : globalState.eduCohorts;
+    globalState = {
+      ...globalState,
+      eduCourses: updatedCourses,
+      eduCohorts: updatedCohorts,
+    };
+    notify();
+    const target = updatedCourses.find((c) => c.id === courseId);
+    if (target && isSupabaseConfigured()) {
+      educationService.upsertCourse(target).catch(() => {});
+    }
+    const after = captureStoreSlices(['eduCourses', 'eduCohorts']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'edit',
+      summary: ul(
+        `Updated course: ${updatedTitle}`,
+        `Programme mis à jour : ${updatedTitle}`,
+        `تحديث البرنامج: ${updatedTitle}`
+      ),
+      entityLabel: updatedTitle,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          educationService.upsertCourse(prev).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (target && isSupabaseConfigured()) {
+          educationService.upsertCourse(target).catch(() => {});
+        }
+      },
+    });
+  };
+
+  const deleteEduCourse = (courseId: string) => {
+    const prev = (globalState.eduCourses || []).find((c) => c.id === courseId);
+    if (!prev) return;
+    const before = captureStoreSlices(['eduCourses']);
+    globalState = {
+      ...globalState,
+      eduCourses: (globalState.eduCourses || []).filter((c) => c.id !== courseId),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      syncCoordinator.softDeleteRow('edu_courses', courseId, globalState.currentUser?.id).catch(() => {});
+    }
+    const after = captureStoreSlices(['eduCourses']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      operationType: 'delete',
+      summary: ul(
+        `Deleted course: ${prev.title}`,
+        `Programme supprimé : ${prev.title}`,
+        `حذف البرنامج: ${prev.title}`
+      ),
+      entityLabel: prev.title,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          syncCoordinator
+            .restoreRow('edu_courses', courseId, globalState.currentUser?.id)
+            .then(() => educationService.upsertCourse(prev))
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          syncCoordinator.softDeleteRow('edu_courses', courseId, globalState.currentUser?.id).catch(() => {});
+        }
+      },
+    });
+  };
+
   // --- Phase 3 Step 6 (7.6 education_cohort) Depth Actions ---
 
   const transferStudentCohort = (
@@ -48556,7 +48749,11 @@ function createAtriumActions() {
     convertAdmissionToStudent,
     issueEduCertificate,
     addEduClassroom,
+    updateEduClassroom,
+    deleteEduClassroom,
     addEduCourse: withGuideEmit(addEduCourse, 'add_edu_course'),
+    updateEduCourse,
+    deleteEduCourse,
     transferStudentCohort,
     applyEnrollmentDiscountOrRefund,
     createEnrollmentUnifiedInvoice,

@@ -1775,7 +1775,6 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         existingOrders={orders}
         onSave={(newOrder) => {
           addOrder(newOrder);
-          setInspectedOrder(newOrder);
         }}
       />
 

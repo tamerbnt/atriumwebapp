@@ -1242,7 +1242,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Coaches & Desk Staff', 'Coachs & Accueil', 'المدربون والاستقبال'),
           description: L('Access roles & kiosk PINs', 'Rôles accès & codes PIN', 'أدوار الفريق ورموز PIN'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
+          targetTab: 'roles_access',
           actionLabel: L('Review Team', 'Équipe', 'الفريق'),
         },
         {
@@ -1348,8 +1348,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Active POS Catalog', 'Catalogue Produits POS', 'المنتجات النشطة'),
           description: L('At least 1 sellable item in stock', 'Au moins 1 article actif en rayon', 'منتج واحد نشط على الأقل'),
           completed: ctx.products.filter((p) => p.isActive).length >= 1,
-          targetTab: 'branches_devices',
-          actionLabel: L('Terminals', 'Caisses', 'الأجهزة'),
+          targetTab: 'formules',
+          actionLabel: L('Catalog', 'Formules', 'الكتالوج'),
         },
       ];
       break;
@@ -1387,8 +1387,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Agency Roles & Talents', 'Équipe & Rôles Agence', 'فريق العمل والمواهب'),
           description: L('Direction, CP, Créa, Superviseur, Compta', 'Direction, CP, Créa, Terrain, Compta', 'الإدارة، المشاريع، الإبداع، الميدان والمحاسبة'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
-          actionLabel: L('Branches', 'Sites', 'الفروع'),
+          targetTab: 'roles_access',
+          actionLabel: L('Team', 'Équipe', 'الفريق'),
         },
         {
           id: 'pm_ccp',
@@ -1474,7 +1474,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Classrooms & Labs', 'Salles de Classe', 'القاعات الدراسية'),
           description: L('Configured physical rooms', 'Salles équipées & capacité places', 'القاعات وسعة الاستيعاب'),
           completed: ctx.eduClassrooms.length >= 1,
-          targetTab: 'branches_devices',
+          targetTab: 'business_fiscal',
+          targetSection: 'edu_classrooms',
           actionLabel: L('Rooms', 'Salles', 'القاعات'),
         },
         {
@@ -1628,8 +1629,9 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Practitioners & Nurses', 'Praticiens & Infirmiers', 'الأطباء والطاقم المساعد'),
           description: L('Medical staff & reception access', 'Équipe médicale & secrétariat', 'الطاقم الطبي والاستقبال'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
-          actionLabel: L('Staff', 'Équipe', 'الطاقم'),
+          targetTab: 'business_fiscal',
+          targetSection: 'medical_practitioners',
+          actionLabel: L('Practitioners', 'Praticiens', 'الأطباء'),
         },
         {
           id: 'med_flow',
@@ -1682,11 +1684,12 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         },
         {
           id: 'gar_ops',
-          title: L('Mechanics & First OR', 'Mécaniciens & Ordres', 'الميكانيكيون وأوامر العمل'),
-          description: L('Atelier team & work order flow', 'Équipe atelier & ponts actifs', 'فريق الورشة والرافعات'),
+          title: L('Mechanics & Workshop Bays', 'Mécaniciens & Ponts Atelier', 'الميكانيكيون ومنصات العمل'),
+          description: L('Atelier team & bay catalog', 'Équipe atelier & ponts actifs', 'فريق الورشة والرافعات'),
           completed: hasTeam || ctx.garageOrders.length >= 1,
-          targetTab: 'branches_devices',
-          actionLabel: L('Atelier', 'Équipe', 'الورشة'),
+          targetTab: 'business_fiscal',
+          targetSection: 'garage_bays',
+          actionLabel: L('Bays', 'Ponts', 'الورشة'),
         },
       ];
       break;
@@ -1772,7 +1775,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Workstations & Machines', 'Postes & Machines Atelier', 'محطات العمل والآلات'),
           description: L('Configured shop-floor lines', 'Lignes & postes d’usinage actifs', 'خطوط الإنتاج والآلات النشطة'),
           completed: ctx.mfgWorkstations.length >= 1,
-          targetTab: 'branches_devices',
+          targetTab: 'business_fiscal',
+          targetSection: 'mfg_machines',
           actionLabel: L('Workshop', 'Atelier', 'الورشة'),
         },
         {
@@ -1820,7 +1824,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Active Client Matters', 'Dossiers & Mandats Actifs', 'الملفات القضائية والمحاسبية'),
           description: L('Dossiers tracked in workspace', 'Dossiers enregistrés au cabinet', 'الملفات المسجلة بالمكتب'),
           completed: ctx.legalMatters.length >= 1,
-          targetTab: 'branches_devices',
+          targetTab: 'formules',
           actionLabel: L('Review', 'Voir', 'عرض'),
         },
         {
@@ -1828,7 +1832,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Associates & Clerks', 'Associés & Clercs', 'الشركاء والمساعدون'),
           description: L('Access roles & Carpa/Escrow rights', 'Rôles associés, collaborateurs & compta', 'صلاحيات الشركاء وحساب الأمانات'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
+          targetTab: 'roles_access',
           actionLabel: L('Team', 'Équipe', 'الفريق'),
         },
       ];
@@ -1915,15 +1919,16 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Active Chantiers', 'Chantiers Actifs', 'الورشات النشطة'),
           description: L('Construction sites tracked in workspace', 'Chantiers & marchés en cours', 'المشاريع المفتوحة بالمنصة'),
           completed: ctx.btpProjects.length >= 1,
-          targetTab: 'branches_devices',
-          actionLabel: L('Sites', 'Chantiers', 'الورشات'),
+          targetTab: 'business_fiscal',
+          targetSection: 'category_rules',
+          actionLabel: L('Rules', 'Règles', 'القواعد'),
         },
         {
           id: 'btp_team',
           title: L('Conducteurs & Safety Officers', 'Conducteurs Travaux & HSE', 'المهندسون ومسؤولو السلامة'),
           description: L('Site managers & accounting access', 'Conducteurs, pointage & compta BTP', 'مهندسو الموقع والمحاسبة'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
+          targetTab: 'roles_access',
           actionLabel: L('Team', 'Équipe', 'الفريق'),
         },
       ];
@@ -1970,7 +1975,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Field Crew & Weighbridge', 'Équipes Terrain & Bascule', 'العمال الميدانيون والميزان'),
           description: L('Supervisors, pickers & terminal access', 'Chefs de parcelle & saisie récolte', 'المشرفون وتسجيل المحاصيل'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
+          targetTab: 'roles_access',
           actionLabel: L('Team', 'Équipe', 'الفريق'),
         },
       ];

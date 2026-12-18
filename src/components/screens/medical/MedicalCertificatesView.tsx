@@ -96,7 +96,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber, setScreen, openSettingsTab } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -345,7 +345,6 @@ export const MedicalCertificatesView: React.FC<any> = () => {
     addCertificate(newCert);
     setCertFormError('');
     setIsCreateModalOpen(false);
-    setInspectedCert(newCert);
   };
 
   const handleExportCSV = useCallback(() => {
@@ -1009,6 +1008,11 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                   value={selectedPatientId}
                   onChange={setSelectedPatientId}
                   options={patients.map((p) => ({ value: p.id, label: p.fullName }))}
+                  emptyActionLabel="+ Créer un dossier patient"
+                  onEmptyAction={() => {
+                    setIsCreateModalOpen(false);
+                    setScreen('members');
+                  }}
                 />
                 <LabelSelect
                   field="selectedDoctorId"
@@ -1022,6 +1026,11 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                     value: p.id,
                     label: `${p.fullName} (${p.specialty})`,
                   }))}
+                  emptyActionLabel="+ Ajouter un médecin (Paramètres)"
+                  onEmptyAction={() => {
+                    setIsCreateModalOpen(false);
+                    openSettingsTab('business_fiscal', 'medical_practitioners', 'category_rules');
+                  }}
                 />
               </div>
 

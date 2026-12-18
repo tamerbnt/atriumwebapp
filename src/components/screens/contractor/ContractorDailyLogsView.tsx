@@ -597,7 +597,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     addDailyLog(newLog);
     setIsLogModalOpen(false);
     setTasks('');
-    setSelectedLog(newLog);
   };
 
   const handleCreateConcretePour = (e: React.FormEvent) => {
@@ -1041,7 +1040,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   createdAt: new Date().toISOString(),
                 };
                 addDailyLog(dup);
-                setSelectedLog(dup);
               },
             },
           ]
@@ -1450,7 +1448,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                           createdAt: new Date().toISOString(),
                         };
                         addDailyLog(dup);
-                        setSelectedLog(dup);
                       },
                     },
                   ]
@@ -2149,7 +2146,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                                 createdAt: new Date().toISOString(),
                               };
                               addDailyLog(dup);
-                              setSelectedLog(dup);
                             },
                           },
                         ]

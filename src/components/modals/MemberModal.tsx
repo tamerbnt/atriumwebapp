@@ -58,7 +58,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
   const crmParties = useAtriumSelector(selectCurrentCrmPartiesFromState);
   const staff = useAtriumSelector(selectCurrentStaffFromState);
   const terminology = useAtriumSelector(selectTerminologyFromState);
-  const { ensurePartyForEntity, upsertCrmParty } = useAtriumActions();
+  const { ensurePartyForEntity, upsertCrmParty, openSettingsTab } = useAtriumActions();
   const addMember = addMemberAction;
   const updateMember = updateMemberAction;
   const language = useAtriumSelector((s) => s.language);
@@ -914,6 +914,17 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
                     }
                   }}
                   options={planOptions}
+                  emptyActionLabel={
+                    language === 'ar'
+                      ? '+ إضافة باقة في الإعدادات'
+                      : language === 'en'
+                      ? '+ Add Plan in Settings'
+                      : '+ Créer une formule (Paramètres)'
+                  }
+                  onEmptyAction={() => {
+                    requestClose();
+                    openSettingsTab('formules', 'formules_plans');
+                  }}
                   width="100%"
                   height={40}
                   corner={12}

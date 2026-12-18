@@ -283,11 +283,11 @@ export const PosInventoryView: React.FC<PosInventoryViewProps> = ({
         id: 'wms',
         label: 'WMS / FEFO',
         icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-        renderContent: () => <WmsWorkspace />,
+        renderContent: () => <WmsWorkspace onOpenCatalog={handleOpenAddProduct} />,
       });
     }
     return tabs;
-  }, [perms.canViewSuppliers, isAr, isEn]);
+  }, [perms.canViewSuppliers, isAr, isEn, handleOpenAddProduct]);
 
   const extraCatalogueToolbarActions = products.length > 0 ? (
     <AtriumButton
@@ -679,32 +679,35 @@ export const PosInventoryView: React.FC<PosInventoryViewProps> = ({
                   </div>
                   {formRecipeBom.map((r, idx) => (
                     <div key={`${r.ingredientProductId}-${idx}`} className="grid grid-cols-12 gap-2 items-center">
-                      <select
-                        value={r.ingredientProductId}
-                        onChange={(e) => {
-                          const ing = products.find((p) => p.id === e.target.value);
-                          if (!ing) return;
-                          setFormRecipeBom((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? {
-                                    ...item,
-                                    ingredientProductId: ing.id,
-                                    ingredientName: ing.name,
-                                    unit: ing.unit || 'pcs',
-                                  }
-                                : item
-                            )
-                          );
-                        }}
-                        className="col-span-7 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap"
-                      >
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} ({p.unit || 'pcs'})
-                          </option>
-                        ))}
-                      </select>
+                      <div className="col-span-7">
+                        <LabelSelect
+                          field={`RecipeIng-${idx}`}
+                          label={L('Ingredient', 'Ingrédient', 'المكون')}
+                          value={r.ingredientProductId}
+                          onChange={(val) => {
+                            const ing = products.find((p) => p.id === val);
+                            if (!ing) return;
+                            setFormRecipeBom((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      ingredientProductId: ing.id,
+                                      ingredientName: ing.name,
+                                      unit: ing.unit || 'pcs',
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          options={products.map((p) => ({
+                            value: p.id,
+                            label: `${p.name} (${p.unit || 'pcs'})`,
+                          }))}
+                          height={36}
+                          corner={10}
+                        />
+                      </div>
                       <input
                         type="number"
                         step="0.05"

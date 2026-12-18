@@ -329,7 +329,6 @@ export const AgricultureCyclesView: React.FC = () => {
         if (selectedCycle?.id === cycle.id) setSelectedCycle(cycle);
       } else {
         addCropCycle(cycle);
-        setSelectedCycle(cycle);
       }
       setIsCycleModalOpen(false);
     },
@@ -361,7 +360,6 @@ export const AgricultureCyclesView: React.FC = () => {
         if (selectedTreatment?.id === treatment.id) setSelectedTreatment(treatment);
       } else {
         addTreatmentLog(treatment);
-        setSelectedTreatment(treatment);
       }
       setIsTreatmentModalOpen(false);
     },

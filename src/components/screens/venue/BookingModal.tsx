@@ -122,6 +122,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     createRentalRenter,
     allocateDocumentNumber,
     recordPromotionRedemptions,
+    openSettingsTab,
   } = useAtriumActions();
 
   const todayStr = initialDate || formatIsoToLocalDate();
@@ -716,6 +717,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     sublabel: `${u.type}${u.plateNumber ? ` · ${u.plateNumber}` : ''} · ${formatCurrencyAmount(u.hourlyRate, u.currency)}/h`,
                   }))}
                   searchable
+                  emptyActionLabel={
+                    language === 'ar'
+                      ? '+ إضافة قاعة / وحدة في الإعدادات'
+                      : language === 'fr'
+                      ? '+ Créer un espace / unité (Paramètres)'
+                      : '+ Add Space / Unit in Settings'
+                  }
+                  onEmptyAction={() => {
+                    onClose();
+                    openSettingsTab('formules', 'rental_units_catalog');
+                  }}
                   width="100%"
                   height={40}
                   corner={12}

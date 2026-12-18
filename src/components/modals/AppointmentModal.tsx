@@ -78,6 +78,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     rescheduleAppointment,
     deleteAppointment,
     addMember,
+    openSettingsTab,
+    setScreen,
   } = useAtriumActions();
   const {
     account,
@@ -894,6 +896,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 };
               })}
               searchable
+              emptyActionLabel={
+                isAr
+                  ? '+ إضافة خدمة في الإعدادات'
+                  : isEn
+                  ? '+ Add Service in Settings'
+                  : '+ Ajouter une prestation (Paramètres)'
+              }
+              onEmptyAction={() => {
+                onClose();
+                openSettingsTab('formules', 'formules_plans');
+              }}
               width="100%"
               height={40}
               corner={12}
@@ -908,6 +921,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 label: s.fullName,
                 sublabel: s.role,
               }))}
+              emptyActionLabel={
+                isAr
+                  ? '+ إضافة عضو فريق'
+                  : isEn
+                  ? '+ Add Team Member'
+                  : '+ Ajouter un membre (Équipe)'
+              }
+              onEmptyAction={() => {
+                onClose();
+                setScreen('staff');
+              }}
               width="100%"
               height={40}
               corner={12}

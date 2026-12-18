@@ -128,24 +128,45 @@ export const EducationCohortsView: React.FC = () => {
   const [cohortSortBy, setCohortSortBy] = useState<string>('name');
   const [cohortSortDir, setCohortSortDir] = useState<'asc' | 'desc'>('asc');
 
-  const [formData, setFormData] = useState({
-    courseId: eduCourses[0]?.id || '',
-    newCourseTitle: '',
-    newCourseCategory: 'Academic' as string,
-    name: '',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: new Date(Date.now() + 7776e6).toISOString().split('T')[0],
-    maxStudents: 20,
-    instructorId: staff[0]?.id || '',
-    classroomId: eduClassrooms[0]?.id || '',
-    newClassroomName: '',
-    scheduleSummary: 'Mon & Wed 18:00 - 20:00',
-    tuitionFee: 35000,
-    status: 'Enrolling',
-    gradeScale: 20 as EduGradeScale,
-    tradeMode: 'academy' as EduTradeMode,
-    waitlistEnabled: true,
-  });
+  const buildInitialCohortForm = useCallback(
+    () => ({
+      courseId: eduCourses[0]?.id || '',
+      newCourseTitle: '',
+      newCourseCategory: 'Academic' as string,
+      name: '',
+      startDate: new Date().toISOString().split('T')[0],
+      endDate: new Date(Date.now() + 7776e6).toISOString().split('T')[0],
+      maxStudents: 20,
+      instructorId: staff[0]?.id || '',
+      classroomId: eduClassrooms[0]?.id || '',
+      newClassroomName: '',
+      scheduleSummary: 'Mon & Wed 18:00 - 20:00',
+      tuitionFee: eduCourses[0]?.defaultPrice || 35000,
+      status: 'Enrolling',
+      gradeScale: 20 as EduGradeScale,
+      tradeMode: 'academy' as EduTradeMode,
+      waitlistEnabled: true,
+    }),
+    [eduCourses, eduClassrooms, staff]
+  );
+
+  const [formData, setFormData] = useState(() => buildInitialCohortForm());
+  const [isCreatingNewCourse, setIsCreatingNewCourse] = useState(() => eduCourses.length === 0);
+  const [isCreatingNewClassroom, setIsCreatingNewClassroom] = useState(() => eduClassrooms.length === 0);
+
+  const openCreateCohortModal = useCallback(() => {
+    setFormData(buildInitialCohortForm());
+    setIsCreatingNewCourse(eduCourses.length === 0);
+    setIsCreatingNewClassroom(eduClassrooms.length === 0);
+    setIsAddCohortModalOpen(true);
+  }, [buildInitialCohortForm, eduCourses.length, eduClassrooms.length]);
+
+  const closeAndResetCohortModal = useCallback(() => {
+    setIsAddCohortModalOpen(false);
+    setFormData(buildInitialCohortForm());
+    setIsCreatingNewCourse(eduCourses.length === 0);
+    setIsCreatingNewClassroom(eduClassrooms.length === 0);
+  }, [buildInitialCohortForm, eduCourses.length, eduClassrooms.length]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -216,7 +237,7 @@ export const EducationCohortsView: React.FC = () => {
   const handleCreateCohort = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageCohorts) return;
-    let course = eduCourses.find((co) => co.id === formData.courseId);
+    let course = !isCreatingNewCourse ? eduCourses.find((co) => co.id === formData.courseId) : undefined;
     if (!course) {
       const courseTitle = formData.newCourseTitle.trim() || formData.name.trim();
       if (!courseTitle) {
@@ -241,7 +262,7 @@ export const EducationCohortsView: React.FC = () => {
         tradeMode: formData.tradeMode,
       });
     }
-    let room = eduClassrooms.find((r) => r.id === formData.classroomId);
+    let room = !isCreatingNewClassroom ? eduClassrooms.find((r) => r.id === formData.classroomId) : undefined;
     if (!room && formData.newClassroomName.trim()) {
       room = addEduClassroom({
         name: formData.newClassroomName.trim(),
@@ -264,7 +285,7 @@ export const EducationCohortsView: React.FC = () => {
     }
     const resolvedStartDate = formData.startDate || new Date().toISOString().split('T')[0];
     const resolvedMaxStudents = formData.maxStudents > 0 ? formData.maxStudents : 20;
-    const newCohort = addEduCohort({
+    addEduCohort({
       courseId: course.id,
       courseTitle: course.title,
       instructorId: resolvedInstructorId,
@@ -289,8 +310,7 @@ export const EducationCohortsView: React.FC = () => {
         { title: 'Final Capstone Project & Certification', completed: false },
       ],
     });
-    setSelectedCohort(newCohort);
-    setIsAddCohortModalOpen(false);
+    closeAndResetCohortModal();
   };
 
   const handleToggleMilestone = (cohortId: string, milestoneIndex: number) => {
@@ -663,7 +683,7 @@ export const EducationCohortsView: React.FC = () => {
             ? {
                 label: t('edu_modal_add_cohort'),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => setIsAddCohortModalOpen(true),
+                onClick: openCreateCohortModal,
                 dataAction: 'add-course',
               }
             : undefined
@@ -855,7 +875,7 @@ export const EducationCohortsView: React.FC = () => {
           emptyTitle={t('edu_no_cohorts_found')}
           emptyDescription={t('edu_no_cohorts_found')}
           primaryActionLabel={canManageCohorts ? t('edu_modal_add_cohort') : undefined}
-          onAddFirstItem={canManageCohorts ? () => setIsAddCohortModalOpen(true) : undefined}
+          onAddFirstItem={canManageCohorts ? openCreateCohortModal : undefined}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1115,7 +1135,7 @@ export const EducationCohortsView: React.FC = () => {
 
       <KineticModalShell
         isOpen={isAddCohortModalOpen && canManageCohorts}
-        onClose={() => setIsAddCohortModalOpen(false)}
+        onClose={closeAndResetCohortModal}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
         scrimClassName="bg-black/50"
@@ -1132,7 +1152,7 @@ export const EducationCohortsView: React.FC = () => {
               </h2>
               <button
                 type="button"
-                onClick={() => setIsAddCohortModalOpen(false)}
+                onClick={closeAndResetCohortModal}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 aria-label="Close"
               >
@@ -1144,30 +1164,64 @@ export const EducationCohortsView: React.FC = () => {
               onSubmit={handleCreateCohort}
               className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 t-cap"
             >
-              {eduCourses.length > 0 ? (
+              {eduCourses.length > 0 && !isCreatingNewCourse ? (
                 <LabelSelect
                   field="CourseCurriculum"
                   label={t('edu_field_course_title')}
                   value={formData.courseId}
-                  onChange={(val) => setFormData({ ...formData, courseId: val })}
+                  onChange={(val) => {
+                    const picked = eduCourses.find((co) => co.id === val);
+                    setFormData({
+                      ...formData,
+                      courseId: val,
+                      tuitionFee: picked?.defaultPrice || formData.tuitionFee,
+                    });
+                  }}
                   options={eduCourses.map((co) => ({ value: co.id, label: co.title, sublabel: co.category }))}
                   searchable
+                  createLabel={isAr ? 'إنشاء برنامج جديد' : isEn ? 'Create new course' : 'Créer un nouveau cours'}
+                  onCreateNew={(typed) => {
+                    setIsCreatingNewCourse(true);
+                    setFormData((prev) => ({
+                      ...prev,
+                      courseId: '',
+                      newCourseTitle: typed || prev.newCourseTitle,
+                    }));
+                  }}
                   width="100%"
                   height={40}
                   corner={12}
                 />
               ) : (
-                <LabelInput
-                  field="CourseCurriculumTitle"
-                  label={t('edu_field_course_title')}
-                  required
-                  value={formData.newCourseTitle}
-                  onChange={(val) => setFormData({ ...formData, newCourseTitle: val })}
-                  placeholder={isAr ? 'مثال: تطوير الويب Full-Stack' : isEn ? 'e.g. Full-Stack Engineering' : 'Ex : Développement Full-Stack'}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
+                <div className="space-y-1.5">
+                  <LabelInput
+                    field="CourseCurriculumTitle"
+                    label={t('edu_field_course_title')}
+                    required
+                    value={formData.newCourseTitle}
+                    onChange={(val) => setFormData({ ...formData, newCourseTitle: val })}
+                    placeholder={isAr ? 'مثال: تطوير الويب Full-Stack' : isEn ? 'e.g. Full-Stack Engineering' : 'Ex : Développement Full-Stack'}
+                    width="100%"
+                    height={40}
+                    corner={12}
+                  />
+                  {eduCourses.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCreatingNewCourse(false);
+                        setFormData((prev) => ({
+                          ...prev,
+                          courseId: eduCourses[0]?.id || '',
+                          newCourseTitle: '',
+                        }));
+                      }}
+                      className="t-small font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                    >
+                      {isAr ? '← اختيار برنامج موجود' : isEn ? '← Choose existing course' : '← Choisir un cours existant'}
+                    </button>
+                  )}
+                </div>
               )}
               <LabelInput
                 field="CohortName"
@@ -1192,7 +1246,7 @@ export const EducationCohortsView: React.FC = () => {
                   height={40}
                   corner={12}
                 />
-                {eduClassrooms.length > 0 ? (
+                {eduClassrooms.length > 0 && !isCreatingNewClassroom ? (
                   <LabelSelect
                     field="AssignedClassroom"
                     label={t('edu_field_classroom')}
@@ -1200,21 +1254,48 @@ export const EducationCohortsView: React.FC = () => {
                     onChange={(val) => setFormData({ ...formData, classroomId: val })}
                     options={eduClassrooms.map((r) => ({ value: r.id, label: r.name, sublabel: `Cap: ${r.capacity}` }))}
                     searchable
+                    createLabel={isAr ? 'إنشاء قاعة جديدة' : isEn ? 'Create new classroom' : 'Créer une nouvelle salle'}
+                    onCreateNew={(typed) => {
+                      setIsCreatingNewClassroom(true);
+                      setFormData((prev) => ({
+                        ...prev,
+                        classroomId: '',
+                        newClassroomName: typed || prev.newClassroomName,
+                      }));
+                    }}
                     width="100%"
                     height={40}
                     corner={12}
                   />
                 ) : (
-                  <LabelInput
-                    field="NewClassroomName"
-                    label={t('edu_field_classroom')}
-                    value={formData.newClassroomName}
-                    onChange={(val) => setFormData({ ...formData, newClassroomName: val })}
-                    placeholder={isAr ? 'مثال: القاعة A1' : isEn ? 'e.g. Room A1' : 'Ex : Salle A1'}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
+                  <div className="space-y-1.5">
+                    <LabelInput
+                      field="NewClassroomName"
+                      label={t('edu_field_classroom')}
+                      value={formData.newClassroomName}
+                      onChange={(val) => setFormData({ ...formData, newClassroomName: val })}
+                      placeholder={isAr ? 'مثال: القاعة A1' : isEn ? 'e.g. Room A1' : 'Ex : Salle A1'}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    {eduClassrooms.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCreatingNewClassroom(false);
+                          setFormData((prev) => ({
+                            ...prev,
+                            classroomId: eduClassrooms[0]?.id || '',
+                            newClassroomName: '',
+                          }));
+                        }}
+                        className="t-small font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                      >
+                        {isAr ? '← اختيار قاعة موجودة' : isEn ? '← Choose existing classroom' : '← Choisir une salle existante'}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1359,7 +1440,7 @@ export const EducationCohortsView: React.FC = () => {
                 type="button"
                 tone="soft"
                 size={40}
-                onClick={() => setIsAddCohortModalOpen(false)}
+                onClick={closeAndResetCohortModal}
               >
                 {t('common_cancel')}
               </Button>

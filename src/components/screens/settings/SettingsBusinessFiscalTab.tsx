@@ -72,6 +72,7 @@ import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities
 import { resolveOrganizationContextForCategory } from '../../../utils/settingsPolicyResolver';
 import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
+import { SettingsCategoryReferenceCatalogs } from './SettingsCategoryReferenceCatalogs';
 
 const BUSINESS_SECTION_ALIASES: Record<string, string> = {
   business_identity: 'biz_identity',
@@ -294,7 +295,14 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       setSettingsBusinessSubTab('templates');
     } else if (focusSection === 'org_attachments' || focusSection === 'attachments') {
       setSettingsBusinessSubTab('attachments');
-    } else if (focusSection === 'category_rules') {
+    } else if (
+      focusSection === 'category_rules' ||
+      focusSection === 'edu_classrooms' ||
+      focusSection === 'hammam_config' ||
+      focusSection === 'garage_bays' ||
+      focusSection === 'medical_practitioners' ||
+      focusSection === 'mfg_machines'
+    ) {
       setSettingsBusinessSubTab('category_rules');
     } else if (
       focusSection === 'biz_identity' ||
@@ -2048,6 +2056,15 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </div>
         )}
       </form>
+      )}
+      {displaySubTab === 'category_rules' && (
+        <SettingsCategoryReferenceCatalogs
+          category={category}
+          canEdit={canEdit}
+          currency={currency}
+          language={language}
+          expandGroup={expandGroup}
+        />
       )}
       </div>
       </TabTransitionPanel>

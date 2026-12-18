@@ -1610,7 +1610,6 @@ export const AgricultureParcelsView: React.FC = () => {
             if (selectedParcel?.id === parcel.id) setSelectedParcel(parcel);
           } else {
             addParcel(parcel);
-            setSelectedParcel(parcel);
           }
           setIsParcelModalOpen(false);
           setParcelToEdit(null);

@@ -130,6 +130,9 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
   const [editGcStatus, setEditGcStatus] = useState<SalonGiftCard['status']>('active');
 
   // Consent state
+  const [consClientMode, setConsClientMode] = useState<'registered' | 'walkin'>(() =>
+    members.length > 0 ? 'registered' : 'walkin'
+  );
   const [consClientId, setConsClientId] = useState('');
   const [consClientName, setConsClientName] = useState('');
   const [consServiceId, setConsServiceId] = useState('');
@@ -149,14 +152,14 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
 
   useEffect(() => {
     if (!pkgClientId && members.length > 0) setPkgClientId(members[0].id);
-    if (!consClientId && members.length > 0) {
+    if (consClientMode === 'registered' && !consClientId && members.length > 0) {
       setConsClientId(members[0].id);
       setConsClientName(members[0].fullName);
     }
     if (!consServiceId && servicesCatalog.length > 0) {
       setConsServiceId(servicesCatalog[0].id);
     }
-  }, [members, servicesCatalog, pkgClientId, consClientId, consServiceId]);
+  }, [members, servicesCatalog, pkgClientId, consClientId, consClientMode, consServiceId]);
 
   const paymentMethodOptions = [
     { value: 'Cash', label: L('Cash', 'Espèces', 'نقداً') },
@@ -353,7 +356,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
   const handleSaveConsent = (e: React.FormEvent) => {
     e.preventDefault();
     if (isReadOnlyAuditor) return;
-    const client = members.find((m) => m.id === consClientId);
+    const client = consClientMode === 'registered' ? members.find((m) => m.id === consClientId) : undefined;
     const resolvedClientName = client?.fullName || consClientName.trim();
     const service = servicesCatalog.find((s) => s.id === consServiceId);
     if (!resolvedClientName) {
@@ -973,7 +976,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {members.length > 0 ? (
+            {members.length > 0 && consClientMode === 'registered' ? (
               <LabelSelect
                 field="ConsentClient"
                 label={L('Client', 'Cliente', 'الزبونة')}
@@ -985,23 +988,44 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                 }}
                 disabled={isReadOnlyAuditor}
                 searchable
+                createLabel={L('Walk-in / Manual name', 'Cliente de passage (saisie libre)', 'زبونة عابرة (إدخال يدوي)')}
+                onCreateNew={(typed) => {
+                  setConsClientMode('walkin');
+                  setConsClientId('');
+                  setConsClientName(typed);
+                }}
                 options={members.map((m) => ({ value: m.id, label: m.fullName, sublabel: m.phoneNumber }))}
                 width="100%"
                 height={40}
                 corner={12}
               />
             ) : (
-              <LabelInput
-                field="ConsentClientManual"
-                label={L('Client Name *', 'Nom cliente *', 'اسم الزبونة *')}
-                value={consClientName}
-                onChange={setConsClientName}
-                disabled={isReadOnlyAuditor}
-                required
-                width="100%"
-                height={40}
-                corner={12}
-              />
+              <div className="space-y-1">
+                <LabelInput
+                  field="ConsentClientManual"
+                  label={L('Client Name *', 'Nom cliente *', 'اسم الزبونة *')}
+                  value={consClientName}
+                  onChange={setConsClientName}
+                  disabled={isReadOnlyAuditor}
+                  required
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+                {members.length > 0 && !isReadOnlyAuditor && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConsClientMode('registered');
+                      setConsClientId(members[0]?.id || '');
+                      setConsClientName(members[0]?.fullName || '');
+                    }}
+                    className="t-small font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                  >
+                    {L('← Pick registered client', '← Choisir une cliente enregistrée', '← اختيار زبونة مسجلة')}
+                  </button>
+                )}
+              </div>
             )}
             <LabelSelect
               field="ConsentProtocol"

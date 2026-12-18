@@ -468,7 +468,8 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
             { allowWaitlist: allowInitialWaitlist }
           );
           if (!enrResult) {
-            setSelectedStudent(newStudent);
+            setAllowInitialWaitlist(false);
+            setIsAddModalOpen(false);
             return;
           }
           if (appliedPromoDiscount > 0 && enrollPromoEval.appliedPromotions.length > 0) {
@@ -486,7 +487,6 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           }
         }
       }
-      setSelectedStudent(newStudent);
     }
     setAllowInitialWaitlist(false);
     setIsAddModalOpen(false);

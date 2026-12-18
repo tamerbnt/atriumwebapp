@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
@@ -522,17 +523,21 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         <div className="space-y-4">
           {!isReadOnlyAuditor && (
           <form onSubmit={handleSaveBailiffAct} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <select
+            <LabelSelect
+              field="BailiffKind"
+              label="Acte"
               value={bailiffKind}
-              onChange={(e) => setBailiffKind(e.target.value as LegalBailiffAct['actKind'])}
-              className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800"
-            >
-              <option value="signification">Signification Jugement / Arrêt</option>
-              <option value="constat">PV de Constat</option>
-              <option value="commandement">Commandement de Payer</option>
-              <option value="saisie_execution">PV Saisie-Exécution</option>
-              <option value="expulsion">PV Expulsion</option>
-            </select>
+              onChange={(val) => setBailiffKind(val as LegalBailiffAct['actKind'])}
+              options={[
+                { value: 'signification', label: 'Signification Jugement / Arrêt' },
+                { value: 'constat', label: 'PV de Constat' },
+                { value: 'commandement', label: 'Commandement de Payer' },
+                { value: 'saisie_execution', label: 'PV Saisie-Exécution' },
+                { value: 'expulsion', label: 'PV Expulsion' },
+              ]}
+              height={38}
+              corner={10}
+            />
             <input
               type="text"
               value={recipientName}
@@ -546,17 +551,21 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               onChange={(e) => setServiceDate(e.target.value)}
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 font-mono"
             />
-            <select
+            <LabelSelect
+              field="BailiffCpcaRecourse"
+              label="Délai CPCA"
               value={triggerCpcaRecourse}
-              onChange={(e) => setTriggerCpcaRecourse(e.target.value as CPCARecourseType | '')}
-              className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800"
-            >
-              <option value="appel_commercial">Lier délai CPCA : Appel Commercial (30j)</option>
-              <option value="appel_civil">Lier délai CPCA : Appel Civil (30j)</option>
-              <option value="opposition">Lier délai CPCA : Opposition (10j)</option>
-              <option value="pourvoi_cassation">Lier délai CPCA : Cassation (60j)</option>
-              <option value="">Sans délai CPCA lié</option>
-            </select>
+              onChange={(val) => setTriggerCpcaRecourse(val as CPCARecourseType | '')}
+              options={[
+                { value: 'appel_commercial', label: 'Lier délai CPCA : Appel Commercial (30j)' },
+                { value: 'appel_civil', label: 'Lier délai CPCA : Appel Civil (30j)' },
+                { value: 'opposition', label: 'Lier délai CPCA : Opposition (10j)' },
+                { value: 'pourvoi_cassation', label: 'Lier délai CPCA : Cassation (60j)' },
+                { value: '', label: 'Sans délai CPCA lié' },
+              ]}
+              height={38}
+              corner={10}
+            />
             <input
               type="text"
               value={bailiffName}
@@ -564,17 +573,21 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
               placeholder="Nom de l'Huissier"
               className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800"
             />
-            <select
+            <LabelSelect
+              field="BailiffServiceMode"
+              label="Mode"
               value={serviceMode}
-              onChange={(e) => setServiceMode(e.target.value as LegalBailiffAct['serviceMode'])}
-              className="px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800"
-            >
-              <option value="a_personne">Signifié à personne</option>
-              <option value="a_domicile">Signifié à domicile</option>
-              <option value="mairie">Dépôt Mairie / APC</option>
-              <option value="parquet">Remis au Parquet</option>
-              <option value="refus">Refus constaté</option>
-            </select>
+              onChange={(val) => setServiceMode(val as LegalBailiffAct['serviceMode'])}
+              options={[
+                { value: 'a_personne', label: 'Signifié à personne' },
+                { value: 'a_domicile', label: 'Signifié à domicile' },
+                { value: 'mairie', label: 'Dépôt Mairie / APC' },
+                { value: 'parquet', label: 'Remis au Parquet' },
+                { value: 'refus', label: 'Refus constaté' },
+              ]}
+              height={38}
+              corner={10}
+            />
             <input
               type="number"
               min={0}

@@ -15,6 +15,7 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { KineticModalShell } from '../../ui/kinetic';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import { evaluateAppointmentConflict } from '../../../utils/medicalDepth';
+import { useAtriumActions } from '../../../services/store';
 
 interface MedicalAppointmentModalProps {
   isOpen: boolean;
@@ -41,7 +42,8 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
   initialDate,
   initialTime,
 }) => {
-  const [doctorId, setDoctorId] = React.useState(initialDoctorId || practitioners[0]?.id || 'doc_01');
+  const { openSettingsTab } = useAtriumActions();
+  const [doctorId, setDoctorId] = React.useState(initialDoctorId || practitioners[0]?.id || '');
   const [selectedPatientId, setSelectedPatientId] = React.useState('');
   const [patientName, setPatientName] = React.useState('');
   const [patientPhone, setPatientPhone] = React.useState('');
@@ -57,7 +59,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 
   useEffect(() => {
     if (!isOpen) return;
-    setDoctorId(initialDoctorId || practitioners[0]?.id || 'doc_01');
+    setDoctorId(initialDoctorId || practitioners[0]?.id || '');
     setSelectedPatientId('');
     setPatientName('');
     setPatientPhone('');
@@ -194,6 +196,11 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
                 value: p.id,
                 label: `${p.fullName} (${p.specialty} · ${p.roomNumber})`,
               }))}
+              emptyActionLabel="+ Ajouter un praticien (Paramètres)"
+              onEmptyAction={() => {
+                onClose();
+                openSettingsTab('business_fiscal', 'medical_practitioners', 'category_rules');
+              }}
             />
             <LabelSelect
               field="selectedPatientId"

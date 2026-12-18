@@ -57,7 +57,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     }),
     shallowEqualObjects
   );
-  const { allocateDocumentNumber } = useAtriumActions();
+  const { allocateDocumentNumber, setScreen, openSettingsTab } = useAtriumActions();
   const { practitioners, getNextAvailableGeneralist, depleteForAct, ngapActs, addChifaClaim } = useMedicalData();
   const businessCurrency = useBusinessCurrency();
   const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
@@ -342,6 +342,11 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
                 applyNgapAndPatientSplit(val, ngapCode);
               }}
               options={patientOptions}
+              emptyActionLabel={language === 'ar' ? '+ إضافة مريض' : '+ Nouveau dossier patient'}
+              onEmptyAction={() => {
+                onClose();
+                setScreen('members');
+              }}
             />
 
             {cnasEnabled && selectedPatObj?.hasChifa100PercentAld && (
@@ -368,6 +373,11 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
                     label: `${p.fullName} (${p.specialty} · ${p.roomNumber})`,
                   })),
                 ]}
+                createLabel={language === 'ar' ? '+ إضافة طبيب (الإعدادات)' : '+ Gérer les praticiens (Paramètres)'}
+                onCreateNew={() => {
+                  onClose();
+                  openSettingsTab('business_fiscal', 'medical_practitioners', 'category_rules');
+                }}
               />
               <LabelSelect
                 field="ngapCode"

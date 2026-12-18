@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Clock, FileText, Plus, Printer, Trash2, CheckSquare, Square, Receipt, CheckCircle2 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { showToast } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
 import { calculateTimeEntryAmountCentimes } from '../../../utils/legalDepth';
@@ -205,39 +206,37 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
       {!isReadOnlyAuditor && (
       <form onSubmit={handleLogTime} className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
         <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-            {t('legal_depth_matter_label', language)}
-          </label>
-          <select
+          <LabelSelect
+            field="LegalTimeMatter"
+            label={t('legal_depth_matter_label', language)}
             value={selectedMatter?.id || ''}
-            onChange={(e) => setMatterId(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
-          >
-            {matters.length === 0 && <option value="">—</option>}
-            {matters.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.matterNumber} — {m.clientName}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setMatterId(val)}
+            options={matters.map((m) => ({
+              value: m.id,
+              label: `${m.matterNumber} — ${m.clientName}`,
+            }))}
+            height={38}
+            corner={10}
+          />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-stone-600 dark:text-stone-300 mb-1">
-            {t('legal_depth_activity_type', language)}
-          </label>
-          <select
+          <LabelSelect
+            field="LegalTimeActivity"
+            label={t('legal_depth_activity_type', language)}
             value={activityType}
-            onChange={(e) => setActivityType(e.target.value as LegalTimeEntry['activityType'])}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100"
-          >
-            <option value="consultation">Consultation</option>
-            <option value="redaction">Rédaction d'actes / conclusions</option>
-            <option value="audience">Plaidoirie / Audience</option>
-            <option value="recherche">Recherche juridique</option>
-            <option value="negociation">Négociation</option>
-            <option value="audit">Audit comptable / fiscal</option>
-          </select>
+            onChange={(val) => setActivityType(val as LegalTimeEntry['activityType'])}
+            options={[
+              { value: 'consultation', label: 'Consultation' },
+              { value: 'redaction', label: "Rédaction d'actes / conclusions" },
+              { value: 'audience', label: 'Plaidoirie / Audience' },
+              { value: 'recherche', label: 'Recherche juridique' },
+              { value: 'negociation', label: 'Négociation' },
+              { value: 'audit', label: 'Audit comptable / fiscal' },
+            ]}
+            height={38}
+            corner={10}
+          />
         </div>
 
         <div>

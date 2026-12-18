@@ -1118,7 +1118,6 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
         existingLeases={leases}
         onSave={(newLease) => {
           addLease(newLease);
-          setSelectedLease(newLease);
           setIsLeaseModalOpen(false);
         }}
       />

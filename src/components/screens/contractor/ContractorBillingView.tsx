@@ -415,7 +415,6 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     addDgp(newDgp);
     setIsModalOpen(false);
     setAdvanceAmortTouched(false);
-    setSelectedDgp(newDgp);
   };
 
   const handleReleaseRetention = (e: React.FormEvent) => {

@@ -438,7 +438,6 @@ export const AgricultureLivestockView: React.FC = () => {
       if (selectedAnimal?.id === payload.id) setSelectedAnimal(payload);
     } else {
       addLivestock(payload);
-      setSelectedAnimal(payload);
     }
     setIsAnimalModalOpen(false);
   };
@@ -2984,7 +2983,6 @@ export const AgricultureLivestockView: React.FC = () => {
         onSave={(rec) => {
           const res = addMilkingRecord(rec);
           if (res.ok) {
-            setSelectedMilking(rec);
             setIsMilkingModalOpen(false);
           }
           return res;

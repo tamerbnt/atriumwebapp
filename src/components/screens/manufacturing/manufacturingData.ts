@@ -2536,6 +2536,61 @@ export const useManufacturingData = () => {
     return scoped;
   };
 
+  const deleteMachine = (machineId: string) => {
+    const idx = latestRef.current.machines.findIndex((m) => m.id === machineId);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.machines[idx]) : null;
+    setMachines((prev) => prev.filter((m) => m.id !== machineId));
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'manufacturing_production',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.name,
+        summary: pickLocalizedText(language, {
+          fr: `Machine ${existing.code} supprimée`,
+          en: `Workstation ${existing.code} deleted`,
+          ar: `تم حذف الآلة ${existing.code}`,
+        }),
+        undo: () => {
+          restoreAt(setMachines, existing, idx);
+          trackMfgWrite(
+            'mfg_workstations',
+            existing.id,
+            existing.name,
+            () =>
+              syncCoordinator
+                .restoreRow('mfg_workstations', existing.id, currentStaffId)
+                .then(() => manufacturingService.upsertMachine(cloneSnapshot(existing))),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setMachines((prev) => prev.filter((m) => m.id !== existing.id));
+          trackMfgWrite(
+            'mfg_workstations',
+            existing.id,
+            existing.name,
+            () => syncCoordinator.softDeleteRow('mfg_workstations', existing.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackMfgWrite(
+      'mfg_workstations',
+      machineId,
+      existing?.name || machineId,
+      () => syncCoordinator.softDeleteRow('mfg_workstations', machineId, currentStaffId).then((r) => r.success),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
+  };
+
   const scheduleMaintenanceTicket = (input: {
     machine: MfgMachineAsset;
     maintenanceType: MfgMachineMaintenanceLog['maintenanceType'];
@@ -2762,6 +2817,7 @@ export const useManufacturingData = () => {
       produceFinishedGoodsFromOrder,
       releaseFinishedGoodsLot,
       upsertMachine,
+      deleteMachine,
       scheduleMaintenanceTicket,
       completeMaintenanceTicket,
       saveCuttingPlan,

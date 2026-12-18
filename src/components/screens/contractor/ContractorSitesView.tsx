@@ -1950,7 +1950,6 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
             if (selectedProject?.id === proj.id) setSelectedProject(proj);
           } else {
             addProject(proj);
-            setSelectedProject(proj);
           }
           setIsProjectModalOpen(false);
           setProjectToEdit(null);

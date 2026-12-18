@@ -36,6 +36,7 @@ import {
   syncCoordinator,
   subscribeConcurrencyResolutions,
   runWithConcurrency,
+  toValidUuid,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled, requireTenantAccountId } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
@@ -1716,6 +1717,114 @@ export const useMedicalData = () => {
     );
   };
 
+  const upsertPractitioner = (
+    input: Omit<MedicalPractitioner, 'id'> & { id?: string }
+  ): MedicalPractitioner => {
+    const existing = input.id ? latestRef.current.practitioners.find((p) => p.id === input.id) : undefined;
+    const nextDoc: MedicalPractitioner = {
+      ...(existing || {}),
+      ...input,
+      id:
+        input.id ||
+        (typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+      branchId: (input as { branchId?: string }).branchId || activeBranchId,
+    } as MedicalPractitioner;
+    setPractitioners((prev) => {
+      const exists = prev.some((p) => p.id === nextDoc.id);
+      return exists ? prev.map((p) => (p.id === nextDoc.id ? nextDoc : p)) : [nextDoc, ...prev];
+    });
+    trackMedWrite('medical_staff', nextDoc.id, nextDoc.fullName, () =>
+      medicalService.upsertPractitioner(nextDoc, medCtx),
+      { emitPillToast: true }
+    );
+    return nextDoc;
+  };
+
+  const upsertNgapAct = (act: NgapActDefinition): NgapActDefinition => {
+    const normalized: NgapActDefinition = {
+      ...act,
+      conventionFeeDzd: Number(act.conventionFeeDzd || 0),
+      cnasReimbursementDzd: Number(act.cnasReimbursementDzd || 0),
+      ticketModerateurDzd: Number(
+        act.ticketModerateurDzd ?? Math.max(0, Number(act.conventionFeeDzd || 0) - Number(act.cnasReimbursementDzd || 0))
+      ),
+      linkedConsumables: Array.isArray(act.linkedConsumables) ? act.linkedConsumables : [],
+    };
+    setNgapActs((prev) => {
+      const idx = prev.findIndex((a) => a.code === normalized.code);
+      return idx >= 0 ? prev.map((a) => (a.code === normalized.code ? normalized : a)) : [...prev, normalized];
+    });
+    const recordId = toValidUuid(`ngap_${activeBranchId}_${normalized.code}`);
+    trackMedWrite('medical_ngap_acts', recordId, `${normalized.code} — ${normalized.label}`, () =>
+      medicalService.upsertNgapAct(normalized, medCtx),
+      { emitPillToast: true }
+    );
+    return normalized;
+  };
+
+  const deleteNgapAct = (code: NgapActDefinition['code']) => {
+    const idx = latestRef.current.ngapActs.findIndex((a) => a.code === code);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.ngapActs[idx]) : null;
+    setNgapActs((prev) => prev.filter((a) => a.code !== code));
+    const recordId = toValidUuid(`ngap_${activeBranchId}_${code}`);
+    const opId = generateIdempotencyKey('med');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'medical_clinic',
+        operationType: 'delete',
+        businessId: medCtx.businessId,
+        branchId: activeBranchId,
+        entityLabel: `${existing.code} — ${existing.label}`,
+        summary: pickLocalizedText(language, {
+          fr: `Acte NGAP ${existing.code} supprimé`,
+          en: `NGAP act ${existing.code} deleted`,
+          ar: `تم حذف الإجراء الطبي ${existing.code}`,
+        }),
+        undo: () => {
+          setNgapActs((prev) => {
+            if (prev.some((a) => a.code === existing.code)) return prev;
+            const next = [...prev];
+            next.splice(Math.max(0, Math.min(idx, next.length)), 0, existing);
+            return next;
+          });
+          trackMedWrite(
+            'medical_ngap_acts',
+            recordId,
+            existing.label,
+            () =>
+              syncCoordinator
+                .restoreRow('medical_ngap_acts', recordId, currentStaffId)
+                .then(() => medicalService.upsertNgapAct(existing, medCtx)),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setNgapActs((prev) => prev.filter((a) => a.code !== existing.code));
+          trackMedWrite(
+            'medical_ngap_acts',
+            recordId,
+            existing.label,
+            () => syncCoordinator.softDeleteRow('medical_ngap_acts', recordId, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackMedWrite(
+      'medical_ngap_acts',
+      recordId,
+      existing?.label || String(code),
+      () => syncCoordinator.softDeleteRow('medical_ngap_acts', recordId, currentStaffId).then((r) => r.success),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
+  };
+
   const addConsultation = (cons: MedicalConsultation) => {
     const scoped = withBranch(cons);
     const snap = cloneSnapshot(scoped);
@@ -3371,6 +3480,7 @@ export const useMedicalData = () => {
       addPatient,
       updatePatient,
       deletePatient,
+      upsertPractitioner,
       deletePractitioner,
       consultations: scopedConsultations,
       addConsultation,
@@ -3395,6 +3505,8 @@ export const useMedicalData = () => {
       doctorPayouts: scopedDoctorPayouts,
       issueDoctorPayout,
       ngapActs,
+      upsertNgapAct,
+      deleteNgapAct,
       consumables: scopedConsumables,
       depleteConsumable,
       restockConsumable,

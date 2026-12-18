@@ -127,7 +127,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, openSettingsTab } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const categoryCaps = useMemo(
@@ -1119,6 +1119,39 @@ export const ManufacturingWorkstationView: React.FC = () => {
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 t-cap">
+          {machines.length === 0 && (
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="md:col-span-3 p-6 bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div>
+                <div className="t-small font-semibold text-[var(--ink)]">
+                  {isAr
+                    ? 'لم يتم تسجيل أي آلات أو محطات عمل بعد'
+                    : isEn
+                    ? 'No workshop machines configured yet'
+                    : 'Aucune machine ou poste d’atelier configuré'}
+                </div>
+                <p className="t-cap text-[var(--muted)] mt-1">
+                  {isAr
+                    ? 'أضف آلات الإنتاج وحدود الصيانة الوقائية من إعدادات الفئة.'
+                    : isEn
+                    ? 'Add production machines and preventive PM thresholds in Settings.'
+                    : 'Ajoutez vos machines et seuils GMAO depuis les paramètres métier.'}
+                </p>
+              </div>
+              {!isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  size="sm"
+                  onClick={() => openSettingsTab('business_fiscal', 'mfg_machines', 'category_rules')}
+                >
+                  {isAr ? 'إضافة آلات في الإعدادات' : isEn ? 'Configure Machines' : 'Configurer Machines'}
+                </AtriumButton>
+              )}
+            </div>
+          )}
           {machines.map((machine) => {
             const evalRow = maintenanceEvals.find((e) => e.machineId === machine.id);
             const openTicket = maintenanceLogs.find(

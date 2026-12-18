@@ -509,7 +509,6 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       if (inspectedPart?.id === payload.id) setInspectedPart(payload);
     } else {
       addPart(payload);
-      setInspectedPart(payload);
     }
     setIsModalOpen(false);
   };

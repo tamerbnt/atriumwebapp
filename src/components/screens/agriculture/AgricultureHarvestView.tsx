@@ -407,7 +407,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
     } else {
       const res = addHarvestTicket(payload);
       if (res && res.ok === false) return;
-      setSelectedTicket(payload);
     }
     setIsModalOpen(false);
   };

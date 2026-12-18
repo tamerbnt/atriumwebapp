@@ -3320,6 +3320,266 @@ export const useGarageData = () => {
     return updated;
   };
 
+  // Reference Catalog Configuration CRUD (Bays, Flat-Rate Labor, Detailing Packages)
+  const upsertGarageBay = (
+    input: Omit<WorkshopBay, 'id' | 'branchId'> & { id?: string; branchId?: string }
+  ): WorkshopBay => {
+    const existing = input.id ? latestRef.current.bays.find((b) => b.id === input.id) : undefined;
+    const nextBay: WorkshopBay = {
+      ...(existing || {}),
+      ...input,
+      id:
+        input.id ||
+        (typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `bay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+      branchId: input.branchId || activeBranchId,
+      bayNumber: Number(input.bayNumber || latestRef.current.bays.length + 1),
+      maxTonnage: Number(input.maxTonnage || 4),
+      isOccupied: existing ? existing.isOccupied : Boolean(input.isOccupied),
+    };
+    setBays((prev) => {
+      const idx = prev.findIndex((b) => b.id === nextBay.id);
+      return idx >= 0 ? prev.map((b) => (b.id === nextBay.id ? nextBay : b)) : [...prev, nextBay];
+    });
+    trackGarageWrite('garage_bays', nextBay.id, nextBay.name, () => garageService.upsertBay(nextBay, garageCtx), {
+      emitPillToast: true,
+    });
+    return nextBay;
+  };
+
+  const deleteGarageBay = (bayId: string) => {
+    const idx = latestRef.current.bays.findIndex((b) => b.id === bayId);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.bays[idx]) : null;
+    setBays((prev) => prev.filter((b) => b.id !== bayId));
+    const opId = generateIdempotencyKey('gar');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'auto_garage',
+        operationType: 'delete',
+        businessId: garageCtx.businessId,
+        branchId: activeBranchId,
+        entityLabel: existing.name,
+        summary: pickLocalizedText(language, {
+          fr: `Baie ${existing.name} supprimée`,
+          en: `Workshop bay ${existing.name} deleted`,
+          ar: `تم حذف منصة العمل ${existing.name}`,
+        }),
+        undo: () => {
+          restoreAt(setBays, existing, idx);
+          trackGarageWrite(
+            'garage_bays',
+            existing.id,
+            existing.name,
+            () =>
+              syncCoordinator
+                .restoreRow('garage_bays', existing.id, currentStaffId)
+                .then(() => garageService.upsertBay(cloneSnapshot(existing), garageCtx)),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setBays((prev) => prev.filter((b) => b.id !== existing.id));
+          trackGarageWrite(
+            'garage_bays',
+            existing.id,
+            existing.name,
+            () => syncCoordinator.softDeleteRow('garage_bays', existing.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackGarageWrite(
+      'garage_bays',
+      bayId,
+      existing?.name || bayId,
+      () => syncCoordinator.softDeleteRow('garage_bays', bayId, currentStaffId).then((r) => r.success),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
+  };
+
+  const upsertFlatRateCatalogItem = (
+    input: Omit<FlatRateLaborItem, 'id' | 'branchId'> & { id?: string; branchId?: string }
+  ): FlatRateLaborItem => {
+    const existing = input.id ? latestRef.current.flatRateCatalog.find((f) => f.id === input.id) : undefined;
+    const nextItem: FlatRateLaborItem = {
+      ...(existing || {}),
+      ...input,
+      id:
+        input.id ||
+        (typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `fr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+      branchId: input.branchId || activeBranchId,
+      standardHours: Number(input.standardHours || 1),
+      hourlyRateDzd: Number(input.hourlyRateDzd || 2500),
+      isActive: input.isActive !== undefined ? Boolean(input.isActive) : true,
+    };
+    setFlatRateCatalog((prev) => {
+      const idx = prev.findIndex((f) => f.id === nextItem.id);
+      return idx >= 0 ? prev.map((f) => (f.id === nextItem.id ? nextItem : f)) : [nextItem, ...prev];
+    });
+    trackGarageWrite(
+      'garage_flat_rate_labor',
+      nextItem.id,
+      nextItem.label,
+      () => garageService.upsertFlatRateLabor(nextItem, garageCtx),
+      { emitPillToast: true }
+    );
+    return nextItem;
+  };
+
+  const deleteFlatRateCatalogItem = (itemId: string) => {
+    const idx = latestRef.current.flatRateCatalog.findIndex((f) => f.id === itemId);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.flatRateCatalog[idx]) : null;
+    setFlatRateCatalog((prev) => prev.filter((f) => f.id !== itemId));
+    const opId = generateIdempotencyKey('gar');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'auto_garage',
+        operationType: 'delete',
+        businessId: garageCtx.businessId,
+        branchId: activeBranchId,
+        entityLabel: existing.label,
+        summary: pickLocalizedText(language, {
+          fr: `Barème ${existing.code} supprimé`,
+          en: `Flat-rate ${existing.code} deleted`,
+          ar: `تم حذف تعريفة ${existing.code}`,
+        }),
+        undo: () => {
+          restoreAt(setFlatRateCatalog, existing, idx);
+          trackGarageWrite(
+            'garage_flat_rate_labor',
+            existing.id,
+            existing.label,
+            () =>
+              syncCoordinator
+                .restoreRow('garage_flat_rate_labor', existing.id, currentStaffId)
+                .then(() => garageService.upsertFlatRateLabor(cloneSnapshot(existing), garageCtx)),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setFlatRateCatalog((prev) => prev.filter((f) => f.id !== existing.id));
+          trackGarageWrite(
+            'garage_flat_rate_labor',
+            existing.id,
+            existing.label,
+            () =>
+              syncCoordinator.softDeleteRow('garage_flat_rate_labor', existing.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackGarageWrite(
+      'garage_flat_rate_labor',
+      itemId,
+      existing?.label || itemId,
+      () => syncCoordinator.softDeleteRow('garage_flat_rate_labor', itemId, currentStaffId).then((r) => r.success),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
+  };
+
+  const upsertDetailingPackage = (
+    input: Omit<DetailingPackage, 'id' | 'branchId'> & { id?: string; branchId?: string }
+  ): DetailingPackage => {
+    const existing = input.id ? latestRef.current.detailingPackages.find((p) => p.id === input.id) : undefined;
+    const nextPkg: DetailingPackage = {
+      ...(existing || {}),
+      ...input,
+      id:
+        input.id ||
+        (typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `det_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+      branchId: input.branchId || activeBranchId,
+      durationMinutes: Number(input.durationMinutes || 120),
+      priceDzd: Number(input.priceDzd || 0),
+      includedSteps: Array.isArray(input.includedSteps) ? input.includedSteps : [],
+      isActive: input.isActive !== undefined ? Boolean(input.isActive) : true,
+    };
+    setDetailingPackages((prev) => {
+      const idx = prev.findIndex((p) => p.id === nextPkg.id);
+      return idx >= 0 ? prev.map((p) => (p.id === nextPkg.id ? nextPkg : p)) : [nextPkg, ...prev];
+    });
+    trackGarageWrite(
+      'garage_detailing_packages',
+      nextPkg.id,
+      nextPkg.name,
+      () => garageService.upsertDetailingPackage(nextPkg, garageCtx),
+      { emitPillToast: true }
+    );
+    return nextPkg;
+  };
+
+  const deleteDetailingPackage = (pkgId: string) => {
+    const idx = latestRef.current.detailingPackages.findIndex((p) => p.id === pkgId);
+    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.detailingPackages[idx]) : null;
+    setDetailingPackages((prev) => prev.filter((p) => p.id !== pkgId));
+    const opId = generateIdempotencyKey('gar');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'auto_garage',
+        operationType: 'delete',
+        businessId: garageCtx.businessId,
+        branchId: activeBranchId,
+        entityLabel: existing.name,
+        summary: pickLocalizedText(language, {
+          fr: `Forfait ${existing.name} supprimé`,
+          en: `Detailing package ${existing.name} deleted`,
+          ar: `تم حذف باقة التلميع ${existing.name}`,
+        }),
+        undo: () => {
+          restoreAt(setDetailingPackages, existing, idx);
+          trackGarageWrite(
+            'garage_detailing_packages',
+            existing.id,
+            existing.name,
+            () =>
+              syncCoordinator
+                .restoreRow('garage_detailing_packages', existing.id, currentStaffId)
+                .then(() => garageService.upsertDetailingPackage(cloneSnapshot(existing), garageCtx)),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setDetailingPackages((prev) => prev.filter((p) => p.id !== existing.id));
+          trackGarageWrite(
+            'garage_detailing_packages',
+            existing.id,
+            existing.name,
+            () =>
+              syncCoordinator
+                .softDeleteRow('garage_detailing_packages', existing.id, currentStaffId)
+                .then((r) => r.success),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
+    trackGarageWrite(
+      'garage_detailing_packages',
+      pkgId,
+      existing?.name || pkgId,
+      () => syncCoordinator.softDeleteRow('garage_detailing_packages', pkgId, currentStaffId).then((r) => r.success),
+      { opId, undoEntryId, emitPillToast: !existing }
+    );
+  };
+
   const scopedOrders = useMemo(() => orders.filter(belongsToActiveBranch), [orders, belongsToActiveBranch]);
   const scopedVehicles = useMemo(() => vehicles.filter(belongsToActiveBranch), [vehicles, belongsToActiveBranch]);
   const scopedParts = useMemo(() => parts.filter(belongsToActiveBranch), [parts, belongsToActiveBranch]);
@@ -3399,6 +3659,12 @@ export const useGarageData = () => {
       createInvoice,
       markInvoicePaid,
       closeCashRegisterZ,
+      upsertGarageBay,
+      deleteGarageBay,
+      upsertFlatRateCatalogItem,
+      deleteFlatRateCatalogItem,
+      upsertDetailingPackage,
+      deleteDetailingPackage,
       resetGarageDemoData,
     },
   });

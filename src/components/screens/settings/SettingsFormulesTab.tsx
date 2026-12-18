@@ -54,6 +54,10 @@ import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { RewardsStudioView } from './rewards/RewardsStudioView';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 import { PromotionsSettingsPanel } from './PromotionsSettingsPanel';
+import {
+  SettingsEduCoursesSection,
+  SettingsRentalUnitsSection,
+} from './SettingsCategoryReferenceCatalogs';
 
 interface SettingsFormulesTabProps {
   isViewOnly?: boolean;
@@ -103,7 +107,6 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     toggleCategoryFormuleActive,
     duplicateCategoryFormule,
     deleteCategoryFormule,
-    setScreen,
   } = useAtriumActions();
 
   const isAr = language === 'ar';
@@ -537,7 +540,12 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               <button
                 type="button"
                 data-sq="ctl-sm"
-                onClick={() => setScreen('shop')}
+                onClick={() => {
+                  expandGroup.expand('rental_units_catalog');
+                  document
+                    .getElementById('settings-row-rental_units_catalog')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }}
                 className="hidden sm:inline-flex items-center h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
               >
                 {L(`Spaces (${rentableUnits.length})`, `Salles (${rentableUnits.length})`, `القاعات (${rentableUnits.length})`)}
@@ -547,7 +555,12 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
               <button
                 type="button"
                 data-sq="ctl-sm"
-                onClick={() => setScreen('shop')}
+                onClick={() => {
+                  expandGroup.expand('edu_courses_catalog');
+                  document
+                    .getElementById('settings-row-edu_courses_catalog')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }}
                 className="hidden sm:inline-flex items-center h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
               >
                 {L(`Courses (${eduCourses.length})`, `Cours (${eduCourses.length})`, `البرامج (${eduCourses.length})`)}
@@ -899,6 +912,24 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
           </TabTransitionPanel>
         </div>
       </SettingsAccordionRow>
+
+      {descriptor.mode === 'edu_courses' && (
+        <SettingsEduCoursesSection
+          canEdit={canEdit}
+          currency={currency}
+          language={language}
+          expandGroup={expandGroup}
+        />
+      )}
+
+      {descriptor.mode === 'rental_units' && (
+        <SettingsRentalUnitsSection
+          canEdit={canEdit}
+          currency={currency}
+          language={language}
+          expandGroup={expandGroup}
+        />
+      )}
 
       <PromotionsSettingsPanel canEdit={canEdit} expandGroup={expandGroup} />
         </>

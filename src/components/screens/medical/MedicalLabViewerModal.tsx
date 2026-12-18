@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { MedicalLabRecord, MedicalPatient, MedicalPractitioner } from '../../../types';
 import { Button, notifyModalValidationError } from '@/atrium/core';
-import { showToast } from '../../../services/store';
+import { showToast, useAtriumActions } from '../../../services/store';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -37,6 +37,7 @@ interface MedicalLabViewerModalProps {
 
 
 export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ isOpen, onClose, patient: rawPatient, labRecords, practitioners, onAddLabRecord }) => {
+	const { openSettingsTab } = useAtriumActions();
 	const patient = useRetainedModalValue(isOpen ? rawPatient : null);
 	const patientLabs = patient ? labRecords.filter((l: any) => l.patientId === patient.id) : [];
 	const [activeTab, setActiveTab] = React.useState("list");
@@ -264,10 +265,24 @@ Rapport d'Imagerie (
 									{ value: "Inflammatoire & Cardiaque", label: "Inflammatoire" }
 								]} />
 </div>
-<LabelSelect field="doctorId" width="100%" height={40} corner={12} label="Médecin Prescripteur" value={doctorId} onChange={setDoctorId} options={practitioners.map((p: any) => ({
-									value: p.id,
-									label: p.fullName
-								}))} />
+<LabelSelect
+	field="doctorId"
+	width="100%"
+	height={40}
+	corner={12}
+	label="Médecin Prescripteur"
+	value={doctorId}
+	onChange={setDoctorId}
+	options={practitioners.map((p: any) => ({
+		value: p.id,
+		label: p.fullName
+	}))}
+	emptyActionLabel="+ Ajouter un médecin (Paramètres)"
+	onEmptyAction={() => {
+		onClose();
+		openSettingsTab("business_fiscal", "medical_practitioners", "category_rules");
+	}}
+/>
 <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
 <span className="t-small font-semibold text-[var(--atr-ink-2)] block">Valeurs Biologiques Mesurées</span>
 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

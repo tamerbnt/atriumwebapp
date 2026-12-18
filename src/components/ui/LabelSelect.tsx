@@ -44,6 +44,10 @@ export interface LabelSelectProps {
   name?: string;
   testId?: string;
   prefix?: React.ReactNode;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
+  createLabel?: string;
+  onCreateNew?: (typedQuery: string) => void;
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -87,6 +91,10 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   name,
   testId,
   prefix,
+  emptyActionLabel,
+  onEmptyAction,
+  createLabel,
+  onCreateNew,
 }) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const bgRef = useRef<HTMLDivElement | null>(null);
@@ -155,6 +163,8 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   const defaultPlaceholder = language === 'ar' ? 'اختر...' : language === 'fr' ? 'Sélectionner...' : 'Select...';
   const defaultSearchPlaceholder = language === 'ar' ? 'بحث في الخيارات...' : language === 'fr' ? 'Rechercher...' : 'Search options...';
   const noOptionsText = language === 'ar' ? 'لا توجد خيارات مطابقة' : language === 'fr' ? 'Aucune option trouvée' : 'No options found';
+  const defaultCreateText = language === 'ar' ? 'إنشاء جديد' : language === 'fr' ? 'Créer nouveau' : 'Create new';
+  const typedQueryLabel = (base: string, q: string) => (q ? `${base}: "${q}"` : base);
   const defaultAdvancedToggleText =
     language === 'ar'
       ? 'الأدوار المتقدمة والتخصصات'
@@ -524,8 +534,30 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
           )}
 
           {visibleCombinedCount === 0 ? (
-            <div className="px-3 py-3 text-center t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
-              {noOptionsText}
+            <div className="px-3 py-3 text-center t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)] space-y-2">
+              <div>{noOptionsText}</div>
+              {(onCreateNew || onEmptyAction) && (
+                <button
+                  type="button"
+                  data-atr-item=""
+                  data-no-liquid="true"
+                  tabIndex={-1}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-small font-semibold cursor-pointer transition-colors"
+                  onClick={() => {
+                    const typed = searchQuery.trim();
+                    handleClose();
+                    if (onCreateNew) onCreateNew(typed);
+                    else if (onEmptyAction) onEmptyAction();
+                  }}
+                >
+                  <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+                  <span>
+                    {onCreateNew
+                      ? typedQueryLabel(createLabel || emptyActionLabel || defaultCreateText, searchQuery.trim())
+                      : emptyActionLabel || createLabel || defaultCreateText}
+                  </span>
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -538,6 +570,33 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                     {advancedSectionLabel || defaultAdvancedSectionText}
                   </div>
                   {filteredAdvancedOptions.map(renderOptionButton)}
+                </>
+              )}
+
+              {onCreateNew && (
+                <>
+                  <div className={popoverClasses.hr} role="separator" />
+                  <button
+                    type="button"
+                    data-atr-item=""
+                    data-no-liquid="true"
+                    tabIndex={-1}
+                    className={popoverClasses.item}
+                    onClick={() => {
+                      const typed = searchQuery.trim();
+                      handleClose();
+                      onCreateNew(typed);
+                    }}
+                  >
+                    <span className="shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                      <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                    </span>
+                    <span className={popoverClasses.text}>
+                      <b className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                        {typedQueryLabel(createLabel || defaultCreateText, searchQuery.trim())}
+                      </b>
+                    </span>
+                  </button>
                 </>
               )}
             </>

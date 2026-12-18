@@ -271,7 +271,6 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
       if (selectedManifest?.id === payload.id) setSelectedManifest(payload);
     } else {
       addManifest(payload);
-      setSelectedManifest(payload);
     }
     setIsModalOpen(false);
   };

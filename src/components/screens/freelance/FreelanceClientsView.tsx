@@ -373,7 +373,7 @@ export const FreelanceClientsView: React.FC = () => {
         });
       }
     } else {
-      const created = addFreelanceClient({
+      addFreelanceClient({
         name: formData.name,
         company: formData.company,
         email: formData.email,
@@ -386,7 +386,6 @@ export const FreelanceClientsView: React.FC = () => {
         monthlyRetainerAmount: Number(formData.monthlyRetainerAmount),
         notes: formData.notes,
       });
-      setSelectedClient(created);
     }
 
     setIsAddModalOpen(false);

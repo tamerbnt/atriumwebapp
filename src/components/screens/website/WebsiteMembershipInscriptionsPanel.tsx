@@ -102,6 +102,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
     deleteLead,
     convertLeadToMember,
     retryCloudSync,
+    openSettingsTab,
   } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
 
@@ -1105,6 +1106,17 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                   };
                 })}
                 searchable
+                emptyActionLabel={
+                  language === 'ar'
+                    ? '+ إضافة باقة في الإعدادات'
+                    : language === 'en'
+                    ? '+ Add Plan in Settings'
+                    : '+ Créer une formule (Paramètres)'
+                }
+                onEmptyAction={() => {
+                  setConversionLead(null);
+                  openSettingsTab('formules', 'formules_plans');
+                }}
                 width="100%"
                 height={40}
                 corner={12}

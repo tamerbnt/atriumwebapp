@@ -484,6 +484,10 @@ const Customer360CommsTab: React.FC<{
                 value: t.id,
                 label: `${t.name} (${t.channel.toUpperCase()})`,
               }))}
+              emptyActionLabel={L('+ New Template', '+ Créer un modèle', '+ قالب جديد')}
+              onEmptyAction={() => setShowTplForm(true)}
+              createLabel={L('+ New Template', '+ Nouveau modèle', '+ قالب جديد')}
+              onCreateNew={() => setShowTplForm(true)}
             />
           </div>
           <LabelSelect

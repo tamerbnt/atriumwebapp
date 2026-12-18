@@ -467,7 +467,6 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     };
     addSCFEntry(newEntry);
     postLegalScfEntryToLedger(newEntry);
-    setSelectedSCFEntry(newEntry);
     setIsSCFModalOpen(false);
     setScfLibelle('');
     setScfDebitAmount('');
@@ -522,7 +521,6 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
       createdAt: new Date().toISOString(),
     };
     addCashReceipt(newRc);
-    setSelectedReceipt(newRc);
     setIsNewReceiptModalOpen(false);
     setReceiptClientName('');
     setReceiptMatterTitle('');

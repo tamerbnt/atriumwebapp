@@ -282,7 +282,6 @@ export const ContractorBoqView: React.FC<any> = () => {
       if (selectedItem?.id === payload.id) setSelectedItem(payload);
     } else {
       addBoqItem(payload);
-      setSelectedItem(payload);
     }
     setIsModalOpen(false);
   };

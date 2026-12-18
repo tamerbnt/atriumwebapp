@@ -706,7 +706,6 @@ export const LegalVaultView: React.FC<any> = () => {
       const prevItems = cloneSnapshot(vaultItems);
       const updated = [payload, ...vaultItems];
       saveVault(updated);
-      setSelectedItem(payload);
       registerUndoEntry({
         vertical: 'legal_accounting',
         operationType: 'create',
@@ -725,7 +724,6 @@ export const LegalVaultView: React.FC<any> = () => {
         redo: () => {
           saveVault(cloneSnapshot(updated));
           void legalService.upsertSignedVaultDocument(toSignedVaultDocument(payload));
-          setSelectedItem(payload);
         },
       });
     }
@@ -925,7 +923,6 @@ export const LegalVaultView: React.FC<any> = () => {
       };
       const updated = [mapped, ...vaultItems];
       saveVault(updated);
-      setSelectedItem(mapped);
     },
     [vaultItems, saveVault]
   );

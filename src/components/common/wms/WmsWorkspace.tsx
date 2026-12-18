@@ -12,6 +12,7 @@ import {
   Ship,
 } from 'lucide-react';
 import {
+  selectCurrentBusinessFromState,
   selectCurrentProductsFromState,
   selectCurrentWarehousesFromState,
   selectCurrentWmsBinsFromState,
@@ -53,13 +54,14 @@ const WmsSecondaryTabs = React.lazy(() =>
 
 type WmsTabId = 'lots' | 'bins_serials' | 'transfers_counts' | 'rules_landed' | 'consignment';
 
-export const WmsWorkspace: React.FC = () => {
+export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenCatalog }) => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const {
+    currentBusiness,
     products,
     warehouses,
     negativeStockPolicy,
@@ -70,6 +72,7 @@ export const WmsWorkspace: React.FC = () => {
     consignmentCount,
   } = useAtriumSelector(
     (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
       products: selectCurrentProductsFromState(s),
       warehouses: selectCurrentWarehousesFromState(s),
       negativeStockPolicy: selectCurrentWmsNegativeStockPolicyFromState(s),
@@ -91,7 +94,19 @@ export const WmsWorkspace: React.FC = () => {
     upsertWmsStockLot,
     setWmsLotRecallStatus,
     consumeWmsStockAtomic,
+    setScreen,
   } = useAtriumActions();
+  const handleEmptyProductAction = useCallback(() => {
+    if (onOpenCatalog) {
+      onOpenCatalog();
+      return;
+    }
+    if (currentBusiness?.category === 'trading_commercial') {
+      setScreen('trading_catalog');
+    } else {
+      setScreen('shop');
+    }
+  }, [onOpenCatalog, currentBusiness?.category, setScreen]);
 
   const [activeTab, setActiveTab] = useState<WmsTabId>('lots');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
@@ -299,6 +314,8 @@ export const WmsWorkspace: React.FC = () => {
                   value={effLotProductId}
                   options={productOptions}
                   onChange={setLotProductId}
+                  emptyActionLabel={L('+ Add Product in Catalog', '+ Ajouter un article (Catalogue)', '+ إضافة منتج في الكتالوج')}
+                  onEmptyAction={handleEmptyProductAction}
                 />
                 {warehouseOptions.length > 0 && (
                   <LabelSelect
@@ -369,6 +386,8 @@ export const WmsWorkspace: React.FC = () => {
                   value={effConsumeProductId}
                   options={productOptions}
                   onChange={setConsumeProductId}
+                  emptyActionLabel={L('+ Add Product in Catalog', '+ Ajouter un article (Catalogue)', '+ إضافة منتج في الكتالوج')}
+                  onEmptyAction={handleEmptyProductAction}
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <LabelInput

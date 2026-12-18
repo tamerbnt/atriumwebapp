@@ -112,7 +112,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const cnasEnabled = currentBusinessConfig?.categorySettings?.cnasChifaEnabled ?? true;
   const defaultPaperSize: 'A4' | 'A5' =
     currentBusinessConfig?.categorySettings?.ordonnancePaperSize === 'A4' ? 'A4' : 'A5';
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, setScreen, openSettingsTab } = useAtriumActions();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
@@ -160,10 +160,10 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [isPersonalizerOpen, setIsPersonalizerOpen] = useState(false);
-  const [activeDoctorId] = useState(practitioners[0]?.id || 'dr_01');
+  const [activeDoctorId] = useState(practitioners[0]?.id || '');
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [compPatientId, setCompPatientId] = useState(patients[0]?.id || '');
-  const [compDoctorId, setCompDoctorId] = useState(practitioners[0]?.id || 'dr_01');
+  const [compDoctorId, setCompDoctorId] = useState(practitioners[0]?.id || '');
   const [compItems, setCompItems] = useState([
     {
       drugName: 'Paracétamol 1g',
@@ -183,7 +183,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     if (!compPatientId && patients[0]?.id) {
       setCompPatientId(patients[0].id);
     }
-    if ((!compDoctorId || compDoctorId === 'dr_01') && practitioners[0]?.id) {
+    if (!compDoctorId && practitioners[0]?.id) {
       setCompDoctorId(practitioners[0].id);
     }
   }, [isComposerOpen, compPatientId, compDoctorId, patients, practitioners]);
@@ -436,7 +436,6 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       prescribingDoctorName: doc ? doc.fullName || doc.name || 'Dr. Praticien' : 'Dr. Amine Benali',
     };
     addPrescription(newRx);
-    setInspectedRx(newRx);
     setOverrideConfirmed(false);
     setOverrideReason('');
     setIsComposerOpen(false);
@@ -1544,6 +1543,11 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                       value: doc.id,
                       label: `${doc.fullName || doc.name} (${doc.specialty})`,
                     }))}
+                    emptyActionLabel="+ Ajouter un médecin (Paramètres)"
+                    onEmptyAction={() => {
+                      setIsComposerOpen(false);
+                      openSettingsTab('business_fiscal', 'medical_practitioners', 'category_rules');
+                    }}
                   />
                   <LabelSelect
                     field="compPatientId"
@@ -1561,6 +1565,11 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                       value: p.id,
                       label: `${p.fullName} (NSS: ${p.nationalId || 'Chifa OK'})`,
                     }))}
+                    emptyActionLabel="+ Créer un dossier patient"
+                    onEmptyAction={() => {
+                      setIsComposerOpen(false);
+                      setScreen('members');
+                    }}
                   />
                 </div>
 

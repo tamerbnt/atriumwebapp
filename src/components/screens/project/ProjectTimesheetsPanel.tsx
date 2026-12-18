@@ -52,6 +52,9 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
 
   const [projectId, setProjectId] = useState(projects[0]?.id || '');
   const [milestoneId, setMilestoneId] = useState('');
+  const [staffInputMode, setStaffInputMode] = useState<'staff' | 'external'>(() =>
+    staff.length > 0 ? 'staff' : 'external'
+  );
   const [staffMemberId, setStaffMemberId] = useState(staff[0]?.id || defaultStaffId || '');
   const [customStaffName, setCustomStaffName] = useState(
     staff[0]?.fullName || defaultStaffName || ''
@@ -91,7 +94,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
     const hrs = Number(hoursWorked);
     if (!Number.isFinite(hrs) || hrs <= 0 || !taskSummary.trim()) return;
 
-    const chosenStaff = staff.find((s) => s.id === staffMemberId);
+    const chosenStaff = staffInputMode === 'staff' ? staff.find((s) => s.id === staffMemberId) : undefined;
     const resolvedName = (chosenStaff?.fullName || customStaffName || defaultStaffName || 'Collaborateur').trim();
 
     onRecordTimesheet({
@@ -100,7 +103,7 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
       projectId: effectiveProject.id,
       projectTitle: effectiveProject.title,
       milestoneId: milestoneId || undefined,
-      staffMemberId: chosenStaff?.id || staffMemberId || undefined,
+      staffMemberId: chosenStaff?.id || undefined,
       staffName: resolvedName,
       workDate: workDate || new Date().toISOString().slice(0, 10),
       hoursWorked: hrs,
@@ -201,26 +204,47 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                 />
               )}
 
-              {staff.length > 0 ? (
+              {staff.length > 0 && staffInputMode === 'staff' ? (
                 <LabelSelect
                   field="TsStaff"
                   label={t('pm_depth_ts_staff_member')}
                   value={staffMemberId}
                   onChange={handleStaffSelect}
                   options={staff.map((s) => ({ value: s.id, label: s.fullName }))}
+                  createLabel={isAr ? 'متعاون خارجي / اسم يدوي' : isEn ? 'External / Custom name' : 'Collaborateur externe / Saisie libre'}
+                  onCreateNew={(typed) => {
+                    setStaffInputMode('external');
+                    setStaffMemberId('');
+                    setCustomStaffName(typed);
+                  }}
                   height={40}
                   corner={10}
                 />
               ) : (
-                <LabelInput
-                  field="TsStaffName"
-                  label={t('pm_depth_ts_staff_member')}
-                  value={customStaffName}
-                  onChange={setCustomStaffName}
-                  required
-                  height={40}
-                  corner={10}
-                />
+                <div className="space-y-1">
+                  <LabelInput
+                    field="TsStaffName"
+                    label={t('pm_depth_ts_staff_member')}
+                    value={customStaffName}
+                    onChange={setCustomStaffName}
+                    required
+                    height={40}
+                    corner={10}
+                  />
+                  {staff.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStaffInputMode('staff');
+                        setStaffMemberId(staff[0]?.id || '');
+                        setCustomStaffName(staff[0]?.fullName || '');
+                      }}
+                      className="t-small font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                    >
+                      {isAr ? '← اختيار من الفريق' : isEn ? '← Select team member' : '← Choisir dans l’équipe'}
+                    </button>
+                  )}
+                </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">

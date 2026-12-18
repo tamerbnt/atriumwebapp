@@ -97,6 +97,8 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
     deleteEduAdmissionLead,
     convertAdmissionToStudent,
     retryCloudSync,
+    setScreen,
+    openSettingsTab,
   } = useAtriumActions();
 
   const [viewLayout, setViewLayout] = useState<'kanban' | 'collection'>('kanban');
@@ -1220,6 +1222,17 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                   label: `${c.name} (${c.enrolledCount}/${c.maxStudents}) — ${c.tuitionFee.toLocaleString()} DZD`,
                 }))}
                 placeholder="Select Starting Cohort..."
+                emptyActionLabel={
+                  isAr
+                    ? '+ إنشاء فوج جديد'
+                    : isEn
+                    ? '+ Create Cohort'
+                    : '+ Créer une cohorte'
+                }
+                onEmptyAction={() => {
+                  setConversionLead(null);
+                  setScreen('shop');
+                }}
                 width="100%"
                 height={40}
                 corner={12}
@@ -1393,6 +1406,17 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                 value: co.id,
                 label: `${co.title} (${co.category})`,
               }))}
+              emptyActionLabel={
+                isAr
+                  ? '+ إضافة برنامج في الإعدادات'
+                  : isEn
+                  ? '+ Add Course in Settings'
+                  : '+ Créer un cours (Paramètres)'
+              }
+              onEmptyAction={() => {
+                setIsAddLeadModalOpen(false);
+                openSettingsTab('formules', 'edu_courses_catalog');
+              }}
               width="100%"
               height={40}
               corner={12}

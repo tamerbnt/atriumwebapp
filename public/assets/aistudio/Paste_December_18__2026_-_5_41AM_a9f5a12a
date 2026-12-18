@@ -1,0 +1,265 @@
+# Technical Investigation & Remediation Brief: Morphing Inputs, Empty Config Selects & Settings/Formules Architecture (All 16 Categories)
+
+## 0. Constraints & Goal
+- Fix the `education_cohort` ("Promotions" / Courses / Classrooms) UX and data-model bugs.
+- Fix the underlying `LabelSelect` / inline-creation pattern so creating a 1st item never locks out creating a 2nd new value, and empty config dropdowns never dead-end users.
+- Align **Settings → Business & Fiscal / Formules** with real domain entities across **all 16 categories** (matching the `membership_session` → `plans` and `appointment_service` → `servicesCatalog` gold standard).
+- Ensure **non-demo workspaces** (`isDemoModeEnabled() === false`) have full create/edit/delete CRUD for all required master/config catalogs.
+
+---
+
+## 1. Executive Summary of Root Causes
+
+### Root Cause A — Morphing `length > 0 ? <LabelSelect> : <LabelInput>` Pattern (3 Exact Occurrences)
+Three forms switch between a text input (`<LabelInput>`) and a dropdown/searchbar (`<LabelSelect>`) solely based on `array.length > 0`. Once the 1st record is created, the text box disappears permanently and turns into a dropdown/searchbar with **no "+ Create new" option**:
+1. **`src/components/screens/education/EducationCohortsView.tsx:1147–1171`** (`eduCourses.length > 0` → `LabelSelect searchable` with no create option) & **`1195–1218`** (`eduClassrooms.length > 0` → `LabelSelect searchable` with no create option).
+2. **`src/components/screens/appointment/SalonPackagesConsentPanel.tsx:976–1005`** (`members.length > 0` → `LabelSelect searchable`, removing manual walk-in client text entry as soon as 1 member exists).
+3. **`src/components/screens/project/ProjectTimesheetsPanel.tsx:204–224`** (`staff.length > 0` → `LabelSelect`, removing manual staff name input once 1 staff exists; automatically morphs into a searchbar when `staff.length >= 6`).
+
+### Root Cause B — `LabelSelect` Has No Creatable / Quick-Add / Empty-State Action (`src/components/ui/LabelSelect.tsx`)
+- `LabelSelect.tsx:186`: `const showSearch = searchable || normalizedOptions.length + normalizedAdvancedOptions.length >= 6;`
+- `LabelSelect.tsx:488–530`: When `options` is empty (`[]`), `LabelSelect` renders a passive `"No options"` state with no create button, no custom-value entry, and no empty-state CTA.
+- Only one modal (`src/components/screens/agriculture/AgriMilkingModal.tsx:195, 415`) worked around this via a manual `__custom__` option + conditional `LabelInput`, while `AppointmentModal.tsx:780–835` uses a `registered | walkin` toggle and `SalonHammamPanel.tsx:405–432` keeps a walk-in fallback + manual input.
+
+### Root Cause C — Settings / Formules Architecture Disconnect (14 of 16 Categories)
+- In `src/components/screens/settings/SettingsFormulesTab.tsx`:
+  - **`membership_session`** (`gym_plans` → `plans`) and **`appointment_service`** (`salon_services` → `servicesCatalog`) edit **real operational store entities** inside Settings, which are consumed throughout the app.
+  - **`education_cohort`** (`edu_courses` at lines `536–544`) and **`rental_booking`** (`rental_units` at lines `545–555`) **only render a redirect button** (`setScreen('shop')`) instead of Settings CRUD.
+  - All other categories write to generic `categoryFormules` (`CategoryFormule[]` in `store.ts`), which **zero operational screens consume**—no operational screen reads `categoryFormules`.
+- In `src/utils/businessConfig.ts:1215–2009` (`computeHomeSetupProgress`) vs `src/components/screens/SettingsScreen.tsx:3020–3204`:
+  - Setup checklist items `edu_rooms`, `trd_depots`, `mfg_stations`, `leg_matters`, `btp_sites`, and `agr_parcels` deep-link to `targetTab: 'branches_devices'`, which **only renders** `AutoIdPeripheralsPod`, `branches_list`, and `devices_list` (no rooms, depots, machines, matters, sites, or parcels).
+- In `src/components/screens/settings/SettingsBusinessFiscalTab.tsx:1434–1491`:
+  - `SalonHammamPanel.tsx:68, 83` reads `categorySettings.hammamCabins` and `categorySettings.hammamAddons`, which have **no configuration UI** in `SettingsBusinessFiscalTab`.
+
+### Root Cause D — Missing Non-Demo CRUD (Dead-End Empty Dropdowns When `isDemoModeEnabled() === false`)
+Several verticals rely on catalogs initialized to `[]` outside demo mode without any UI or store action to create them:
+- **`auto_garage`**: `bays`, `flatRateCatalog`, `detailingPackages` (`src/components/screens/garage/garageData.ts:1371–1446`) start `[]` with **no add/create UI or store actions**.
+- **`medical_clinic`**: `medical_practitioners` starts `[]` (`src/components/screens/medical/medicalData.ts:1125–1130`), while `MedicalStaffView.tsx:1–151` writes to `store.staff` instead of `medical_practitioners`—leaving practitioner selects empty in `MedicalAppointmentModal`, `MedicalConsultationModal`, `MedicalPrescriptionsView`, and `MedicalLabViewerModal`. `ngapActs` also has no Settings CRUD.
+- **`manufacturing_production`**: `machines` starts `[]` (`src/components/screens/manufacturing/manufacturingData.ts:1072–1077`) with **no `addMachine` UI or action** (`upsertMachine` only maps existing machines).
+- **`education_cohort`**: `eduCourses` & `eduClassrooms` start `[]`, have no Settings CRUD, and have **no `updateEduCourse`, `deleteEduCourse`, `updateEduClassroom`, or `deleteEduClassroom`** actions in `src/services/store.ts:32184–32260`.
+
+---
+
+## 2. Deep Dive & Exact Fixes for `education_cohort` (Promotions / Courses / Classrooms)
+
+### Observed Problems
+1. **Morphing Course & Classroom fields (`EducationCohortsView.tsx:1147–1171, 1195–1218`)**:
+   - On 1st cohort creation (`eduCourses.length === 0`, `eduClassrooms.length === 0`), it renders `<LabelInput>` (`formData.courseTitle`, `formData.roomName`).
+   - Saving calls `addEduCourse` / `addEduClassroom` (`EducationCohortsView.tsx:251–278`), making `.length === 1`.
+   - On 2nd cohort creation, `eduCourses.length > 0` and `eduClassrooms.length > 0` evaluate `true` → both fields become `<LabelSelect searchable ... />` with **no "+ Create new course / room" option**, blocking creation of a 2nd new course or classroom.
+2. **Stale form state after submit (`EducationCohortsView.tsx:131–148, 292–294`)**:
+   - Closing/submitting `handleCreateCohort` closes the modal without resetting `formData` (`cohortCode`, `cohortTitle`, `courseId`, `courseTitle`, `classroomId`, `roomName`, etc.), pre-filling old values when reopening.
+3. **Zero Settings CRUD & zero edit/delete (`SettingsFormulesTab.tsx:536–544`, `store.ts:32184–32260`, `businessConfig.ts`)**:
+   - `SettingsFormulesTab.tsx:536–544` only shows a button to jump to the cohorts/shop screen instead of managing Courses/Formules & Classrooms in Settings.
+   - `store.ts` only has `addEduClassroom` and `addEduCourse` (no update/delete).
+   - `businessConfig.ts`: `edu_rooms` deep-links to `targetTab: 'branches_devices'`, which has no classrooms panel.
+4. **Hardcoded / incomplete financial config (`EducationFinanceView.tsx`)**:
+   - Fee formulas / tuition templates and exam/attestation pricing are not managed cleanly in Settings (`Formules`) and reused across cohort creation, billing, and `WebsiteEducationAdmissionsPanel.tsx:1213, 1387` (`StartingCohort`, `DesiredCourse`).
+
+### Required Fixes for `education_cohort`
+1. **In `src/services/store.ts`**:
+   - Add `updateEduCourse`, `deleteEduCourse` (with guard or cascade/detach check on active cohorts), `updateEduClassroom`, `deleteEduClassroom`, and optional default tuition/duration/level metadata on `EduCourse`.
+2. **In `SettingsFormulesTab.tsx` (`edu_courses`) & `SettingsBusinessFiscalTab.tsx` (for `education_cohort`)**:
+   - Replace the redirect stub in `SettingsFormulesTab.tsx:536–544` with **full Settings CRUD** for **Courses / Formules** (`eduCourses`: title, code, level, default sessions/hours, default fee, syllabus/description) AND **Classrooms / Salles** (`eduClassrooms`: name, capacity, branch, type/equipment) — plus optional **Fee & Payment Formules** (`categorySettings.eduFeeFormulas` or structured `EduCourse` pricing).
+   - Update `edu_rooms` checklist target in `src/utils/businessConfig.ts` to point directly to the Settings tab/sub-tab where Classrooms live (e.g., `business_fiscal` or `formules` with section anchor), instead of `branches_devices`.
+3. **In `EducationCohortsView.tsx`**:
+   - Replace the `.length > 0` ternary on Course (`1147–1171`) and Classroom (`1195–1218`) with `<LabelSelect allowCreate ... />` (or `__create_new__` option + inline quick-create fields) so users can **always** pick an existing course/classroom **or** create a new one whether count is `0`, `1`, or `50`.
+   - Reset `formData` cleanly in a helper when closing or after successful submit (`EducationCohortsView.tsx:292–294`), and pre-select sensible defaults when opening Create.
+4. **Across `EducationFinanceView.tsx`, `EducationAttendanceView.tsx`, `EducationTimetableView.tsx`, `WebsiteEducationAdmissionsPanel.tsx`**:
+   - Consume the same `eduCourses` and `eduClassrooms` managed in Settings as the single source of truth for tuition/session defaults, timetable room allocation, attendance roll-call, and public admission course/cohort selectors (show clear empty-state guidance linking to Settings if empty).
+
+---
+
+## 3. Global UI, Shared Components, Modals & Website Audit
+
+### 3.1 `src/components/ui/LabelSelect.tsx`
+- **Problem**: When `options.length === 0`, renders passive `"No options"` text. No built-in `onCreateNew` / `allowCustom` support, and `showSearch` triggers automatically at `>= 6` options (`line 186`) without distinguishing search from creation.
+- **Fix**: Add optional props to `LabelSelectProps`:
+  - `emptyActionLabel?: string` & `onEmptyAction?: () => void` (or `onCreateNew?: (typedQuery?: string) => void`, `createLabel?: string`) to render an inline **"+ Create / Add ..."** button both in the empty state and at the bottom of the dropdown menu (passing the current `searchQuery` when `showSearch` is active!).
+  - Optional `allowCustomValue` or standard dual-mode helper so fields that legitimately allow either picking an existing record OR typing a walk-in/custom string never morph destructively on `length === 1`.
+
+### 3.2 `src/components/screens/settings/` & `src/utils/businessConfig.ts`
+- **`SettingsFormulesTab.tsx` (`lines 515–930`)**:
+  - Currently only `gym_plans` and `salon_services` edit real domain tables; `edu_courses` & `rental_units` are redirect buttons; the other 12 categories write to orphaned `categoryFormules`.
+  - **Fix**:
+    1. Implement real domain CRUD in `SettingsFormulesTab.tsx` for `edu_courses` (`eduCourses` + `eduClassrooms`) and `rental_units` (`rentableUnits` / `rentalPricingRules` instead of redirecting away from Settings).
+    2. Define clear operational contracts for `categoryFormules` (or category-specific formula types) so every category's Settings "Formules" are actually selectable as presets/templates in that category's billing, booking, quote, or catalog screens (detailed per category in Section 4).
+- **`SettingsScreen.tsx` (`branches_devices`, `lines 3020–3204`) & `businessConfig.ts` (`lines 1215–2009`)**:
+  - Fix broken `targetTab: 'branches_devices'` deep-links (`edu_rooms`, `trd_depots`, `mfg_stations`, `leg_matters`, `btp_sites`, `agr_parcels`) by either:
+    - Routing them to their actual Settings section (`business_fiscal` / `formules`) or their operational setup tab (`screen` + `targetSection`), OR adding lightweight branch-scoped asset summaries/links inside `branches_devices`.
+- **`SettingsBusinessFiscalTab.tsx` (`lines 1390–2057`)**:
+  - Missing UI for `hammamCabins` & `hammamAddons` (`appointment_service`), `eduClassrooms` / default fees (`education_cohort`), `garageBays` / `flatRateCatalog` (`auto_garage`), `medical_practitioners` / `ngapActs` (`medical_clinic`), `machines` (`manufacturing_production`), `fleetVehicles` / `deliveryTariffs` (`logistics_delivery`).
+
+### 3.3 Other Shared / Modals / Common / Website / Tasks Files Audited
+| File & Lines | Current Behavior / Issue | Fix |
+|---|---|---|
+| `src/components/modals/MemberModal.tsx:202, 577–588, 894–920` | `PlanPackage` is marked required (`*`). If `plans.length === 0` (fresh non-demo setup), `planId` is `''` and dropdown is empty with no "+ Create Plan" shortcut. | Add `emptyActionLabel` / `onCreateNew` inline quick-create or Settings link when `plans.length === 0`. |
+| `src/components/modals/SalonCheckoutModal.tsx:516–551` | Retail picker hides cleanly if `availableProducts.length === 0`; works well, no morph bug. | Keep as-is (optional stock quick-add nice-to-have). |
+| `src/components/modals/AppointmentModal.tsx:780–930` | Uses clean `registered | walkin` `LiveSegmentedControl`. If services/staff are empty, `LabelSelect` shows empty state. | Add `onCreateNew` quick-link to Services / Staff if empty. |
+| `src/components/modals/TenantLifecycleModal.tsx:563–572, 719–753` | Uses static/active business & category lists. Safe. | No change needed. |
+| `src/components/modals/NotaryDeedModal.tsx:199–211`, `LeadModal.tsx`, `StaffModal.tsx`, `AuditLogViewerModal.tsx`, `QuickTaskModal.tsx:376–457` | All use static enums/presets or optional CRM links. Safe. | No change needed. |
+| `src/components/common/crm/Customer360SecondaryTabs.tsx:474–487, 1159–1165` | `crmTemplate` (`templates.map`) and `grantProg` (`rewardPrograms.length > 0` guarded) have safe guards or static options. | Add empty-state link to CRM Templates in `crmTemplate` when `templates.length === 0`. |
+| `src/components/common/wms/WmsWorkspace.tsx:297–310, 367–372` & `WmsSecondaryTabs.tsx:807–814` | `Register Lot` / `FEFO Dispatch` `productOptions` can be empty with no "+ New Product" button (`warehouseOptions` & `lots` are guarded). | Add `emptyActionLabel` on `productOptions` linking to Product creation. |
+| `src/components/shared/boutique/CatalogueStockTab.tsx:954–965, 1023–1032` | Uses fixed unit/mode options. Safe. | No change needed. |
+| `src/components/screens/website/WebsiteEducationAdmissionsPanel.tsx:1213, 1387` | `StartingCohort` (`cohorts`) & `DesiredCourse` (`eduCourses`) are empty until created; only fallback text exists. | Show actionable prompt + button to create first Course/Cohort in app if empty. |
+| `src/components/screens/website/WebsiteMembershipInscriptionsPanel.tsx:1091` | `MembershipPlan` `searchable` select depends on `plans`. | Add empty-state prompt linking to Settings → Formules (`gym_plans`). |
+
+---
+
+## 4. Complete 16-Category Audit & Remediation Plan
+
+### 1. `education_cohort` (Education / Training Center) — **CRITICAL**
+- **Findings**:
+  - `EducationCohortsView.tsx:1147–1171, 1195–1218`: Morphing `LabelInput` → `LabelSelect searchable` locks out creating a 2nd new Course or Classroom; form state not reset on submit (`lines 131–148, 292–294`).
+  - `store.ts:32184–32260`: Missing `updateEduCourse`, `deleteEduCourse`, `updateEduClassroom`, `deleteEduClassroom`.
+  - `SettingsFormulesTab.tsx:536–544`: `edu_courses` only renders a `setScreen('shop')` redirect button.
+  - `businessConfig.ts`: `edu_rooms` checklist links to `branches_devices` (missing classrooms UI).
+  - `EducationFinanceView.tsx`, `EducationAttendanceView.tsx`, `WebsiteEducationAdmissionsPanel.tsx`: Dependent selects fail gracefully or sit empty without linking to Settings setup.
+- **Fixes**:
+  - Add update/delete actions in `store.ts`; build real Courses & Classrooms + Fee Formules CRUD inside `SettingsFormulesTab.tsx` / `SettingsBusinessFiscalTab.tsx`; switch `EducationCohortsView` selectors to creatable `LabelSelect`; reset `formData` on close/submit; fix `edu_rooms` checklist target.
+
+### 2. `appointment_service` (Salon / Beauty / Spa / Hammam) — **HIGH**
+- **Findings**:
+  - `SalonPackagesConsentPanel.tsx:976–1005`: **Morphing bug #2** (`members.length > 0 ? <LabelSelect searchable> : <LabelInput>`), breaking manual walk-in consent entry once 1 member exists.
+  - `SalonHammamPanel.tsx:68, 83`: Reads `categorySettings.hammamCabins` & `hammamAddons`, which have **no Settings UI** in `SettingsBusinessFiscalTab.tsx:1434–1491`.
+  - `AppointmentServicesView.tsx:560–680` & `SalonQuickChairKiosk.tsx:1626–1726`: Have local CRUD, while `StylistScheduleModal.tsx:152–176` handles empty staff cleanly (`activeStaff.length === 0` banner).
+- **Fixes**:
+  - Replace `members.length > 0` ternary in `SalonPackagesConsentPanel.tsx:976–1005` with a `registered | walkin` mode toggle (matching `AppointmentModal.tsx:780–835`) or always-available manual input + member search.
+  - Add Hammam Cabins & Add-ons configuration UI to `SettingsBusinessFiscalTab.tsx` under `appointment_service`.
+
+### 3. `project_milestone` (Agency / Consulting / Events / Production) — **HIGH**
+- **Findings**:
+  - `ProjectTimesheetsPanel.tsx:204–224`: **Morphing bug #3** (`staff.length > 0 ? <LabelSelect> : <LabelInput>`), losing manual collaborator entry once 1 staff member exists and auto-switching to searchbar at `>= 6`.
+  - `ProjectNewBriefModal.tsx:440–625`: Clean (`searchable={clientOptions.length > 5}`), has client/lead selects.
+  - `ProjectCreaView.tsx:1542–1553`, `ProjectSuperviseurView.tsx:1302–1312`, `ProjectBillingPortalPanel.tsx:316–328`: Dependent selects on `pmProjects` / `pmMissions` without inline "+ New Project/Mission" fallback when empty.
+  - `ProjectChefProjetView.tsx`: `pmCollateralCatalog` is filtered/displayed but has no create/edit UI in that view; `categoryFormules` unused.
+- **Fixes**:
+  - Replace `staff.length > 0` ternary in `ProjectTimesheetsPanel.tsx:204–224` with a `Staff | External/Manual` toggle or creatable `LabelSelect`.
+  - Add inline `+ New Project` / empty-state action in `ProjectCreaView`, `ProjectSuperviseurView`, and `ProjectBillingPortalPanel`; expose Rate Card / Package Formules from `categoryFormules` inside brief/quote creation and `ProjectBillingPortalPanel`.
+
+### 4. `membership_session` (Gym / Club / Sports Academy) — **MEDIUM (Reference Standard with 2 Gaps)**
+- **Findings**:
+  - Best-implemented category (`SettingsFormulesTab.tsx` manages `plans` cleanly).
+  - Gap 1: `MemberModal.tsx:894–920` has required `PlanPackage` select with no quick-create if `plans.length === 0`.
+  - Gap 2: `MemberLifecycleModals.tsx:605–755` & `MembershipCourtsPanel.tsx` depend on plans/courts existing; court configurations aren't surfaced inside `SettingsBusinessFiscalTab`.
+- **Fixes**:
+  - Add `emptyActionLabel` / `+ Create Plan` action inside `MemberModal.tsx` when `plans.length === 0`; surface sports courts/spaces config in Settings.
+
+### 5. `pos_inventory` (Retail / Café / Restaurant / Optical) — **MEDIUM**
+- **Findings**:
+  - `PosTablesKdsPanel.tsx:580–640`: Good table CRUD (`Add Table`) and explicit empty option `'No free tables available'`.
+  - `PosInventoryView.tsx:680–707`: Uses raw native `<select>` for recipe BOM ingredients (`products.map`) instead of `LabelSelect`.
+  - `src/components/shared/boutique/FournisseursTab.tsx:635–670`: Purchase order supplier/product selects can be empty without inline quick-create.
+  - `categoryFormules` (combo/menu/loyalty bundles) not wired into POS checkout or Settings consumption.
+- **Fixes**:
+  - Replace raw `<select>` in `PosInventoryView.tsx:682` with `LabelSelect` (with search/create); add `+ New Supplier` / `+ New Product` empty actions in `FournisseursTab.tsx`; allow applying `categoryFormules` (Menu/Pack Formules) in POS / Catalog.
+
+### 6. `rental_booking` (Venue / Equipment / Vehicle / Accommodation Rental) — **HIGH**
+- **Findings**:
+  - `SettingsFormulesTab.tsx:545–555`: `rental_units` is **only a redirect button** (`setScreen('shop')`), not real Settings CRUD.
+  - `BookingModal.tsx` & `VenueInventoryView.tsx`: Dependent unit/pricing-rule selects have no Settings management and no quick-create fallback when `rentableUnits` is empty.
+- **Fixes**:
+  - Build real **Rentable Units & Pricing Formules (Hourly/Daily/Weekend/Deposit)** CRUD directly inside `SettingsFormulesTab.tsx` (`rental_units`), and add `+ Create Unit` empty-state action in `BookingModal.tsx`.
+
+### 7. `freelance_solo` (Freelancer / Solo Studio) — **MEDIUM**
+- **Findings**:
+  - `FreelanceTimeTrackerView.tsx:1565–1630`, `FreelanceProposalsView.tsx:1795–1855`, `FreelanceDeliverablesView.tsx:2375–2470`, `FreelanceInvoicesView.tsx`: Multiple `LabelSelect`s for Projects/Clients/Missions sit empty in fresh non-demo accounts with no inline `+ New Client / Project` fallback.
+  - `categoryFormules` (TJM / Retainer / Deliverable Packs) configured in Settings are never loaded as templates in `FreelanceProposalsView` or `FreelanceInvoicesView`.
+- **Fixes**:
+  - Add `onCreateNew` / `allowCustom` options for Client/Project selects across Freelance views; wire Settings Retainer/Package Formules as selectable line-item presets in Proposals & Invoices.
+
+### 8. `trading_commercial` (Wholesale / B2B Distribution / Import-Export) — **HIGH**
+- **Findings**:
+  - `TradingInventoryView.tsx:310–410` has `createWarehouseDepot`, and `TradingPurchasesView.tsx:1070–1200`, `TradingSalesView.tsx:1783–1837`, `StockMovementModal.tsx:280–415`, `CommercialDocComposerModal.tsx` depend on warehouses, suppliers, B2B clients, and staff without inline creation inside the modals.
+  - `businessConfig.ts`: `trd_depots` checklist item points to `targetTab: 'branches_devices'`, which lacks a depots UI.
+  - `categoryFormules` (B2B Price Tiers / Volume Discount Packs) not consumed in `CommercialDocComposerModal` or `TradingSalesView`.
+- **Fixes**:
+  - Fix `trd_depots` Settings deep-link (or add Depots panel in Settings); add `onCreateNew` hooks to client/supplier/depot selects in Trading modals; expose B2B Pricing Formules in quote/invoice composer.
+
+### 9. `medical_clinic` (Medical / Dental Clinic / Lab) — **CRITICAL (Non-Demo Blocker)**
+- **Findings**:
+  - `medicalData.ts:1125–1130`: `practitioners` starts `[]` in non-demo mode.
+  - `MedicalStaffView.tsx:1–151`: Uses `useStaffFoundation` (`store.staff`), **not** `medical_practitioners`—so creating a doctor in Staff still leaves `practitioners` empty in `MedicalAppointmentModal.tsx:1–235`, `MedicalConsultationModal.tsx`, `MedicalPrescriptionsView.tsx:1525–1570`, and `MedicalLabViewerModal`.
+  - `ngapActs` / Consultation & Lab Tariff Formules have no Settings CRUD UI; `categoryFormules` is unused.
+- **Fixes**:
+  - Unify/bridge `MedicalStaffView` (and `SettingsFormulesTab` / `SettingsBusinessFiscalTab`) so creating a medical practitioner writes/syncs to `medical_practitioners` (or make Medical modals read unified practitioner records + add `+ Add Practitioner` CTA).
+  - Add Settings CRUD for Medical Consultation/Act Formules (`ngapActs` / tariffs) and consume them in consultation billing.
+
+### 10. `auto_garage` (Auto Repair / Mechanic / Detailing) — **CRITICAL (Non-Demo Blocker)**
+- **Findings**:
+  - `garageData.ts:1371–1446, 3340–3406`: `bays`, `flatRateCatalog`, and `detailingPackages` all initialize to `[]` outside demo mode and have **zero create/update/delete UI or store actions**.
+  - `AutoOrderModal.tsx:250–400` & `AutoGarageOrderDepthPanels.tsx`: Bay and Flat-Rate / Package dropdowns are permanently empty in non-demo workspaces.
+- **Fixes**:
+  - Add store CRUD actions (`addGarageBay`, `updateGarageBay`, `deleteGarageBay`, `addFlatRateOp`, `addDetailingPackage`, etc.) in `garageData.ts` / `store.ts`.
+  - Expose Garage Bays, Flat-Rate Labor Formules, and Detailing Packages inside `SettingsFormulesTab.tsx` / `SettingsBusinessFiscalTab.tsx`, plus `+ Quick Add` in `AutoOrderModal.tsx`.
+
+### 11. `real_estate` (Real Estate Agency / Property Management) — **MEDIUM**
+- **Findings**:
+  - `MandateModal.tsx:1–450`, `QuittanceModal.tsx:295–380`, `RealEstateLeaseModal.tsx`, `RealEstateTradeModesPanel.tsx`: Lease/Property/Owner/Tenant selects can be empty on fresh accounts without inline quick-create.
+  - `categoryFormules` (Agency Commission / Management Fee Schedules) not wired into Mandate or Lease fee calculation.
+- **Fixes**:
+  - Add inline `+ New Property / Tenant` shortcuts in `MandateModal`, `RealEstateLeaseModal`, and `QuittanceModal`; consume Agency Fee Formules from Settings when creating mandates/leases.
+
+### 12. `manufacturing_production` (Factory / Workshop / Fabrication) — **CRITICAL (Non-Demo Blocker)**
+- **Findings**:
+  - `manufacturingData.ts:1072–1077, 2725–2772`: `machines` starts `[]` in non-demo mode and **only has `upsertMachine`** (which iterates over existing machines—so you cannot create a new machine).
+  - `ManufacturingWorkstationView.tsx:750–1000`, `ManufacturingBomView.tsx:680–820`, `ManufacturingMaterialsView.tsx:2300–2400`, `ManufacturingOrderModal.tsx`: Machine/BOM/Material selects break or sit empty without machine creation UI.
+  - `businessConfig.ts`: `mfg_stations` checklist links to `branches_devices`, which has no machines UI.
+- **Fixes**:
+  - Add `addMachine` & `deleteMachine` in `manufacturingData.ts` / `store.ts` (and fix `upsertMachine` to insert when ID doesn't exist).
+  - Add Machine / Production Line CRUD in Settings (`SettingsBusinessFiscalTab` / `SettingsFormulesTab`) and `ManufacturingWorkstationView`, fix `mfg_stations` checklist deep-link, and wire BOM/production templates.
+
+### 13. `legal_accounting` (Law Firm / Notary / Bailiff / CPA) — **MEDIUM**
+- **Findings**:
+  - `LegalTimeBillingPanel.tsx:195–250`: Uses native `<select>` for `matterId` (empty when no dossiers exist).
+  - `LegalTradeSpecialtyPanel.tsx:524–578`: Uses raw native `<select>` elements instead of `LabelSelect`.
+  - `LegalMatterModal.tsx:350–560`, `LegalTemplatesAndSignModal.tsx:310–420`, `CpcaDeadlineModal.tsx:155–215`: Dependent client/matter selects lack empty-state quick-create.
+  - `businessConfig.ts`: `leg_matters` checklist links to `branches_devices`.
+  - `categoryFormules` (Honoraires / Retainer / Statutory Fee Formulas) not applied in `LegalTimeBillingPanel` or `NotaryDeedModal`.
+- **Fixes**:
+  - Replace native `<select>` in `LegalTimeBillingPanel.tsx` and `LegalTradeSpecialtyPanel.tsx` with `LabelSelect` (with empty-state `+ Create Matter` CTA); fix `leg_matters` checklist deep-link; wire Legal Fee Formules from Settings into Billing/Matters.
+
+### 14. `logistics_delivery` (Courier / Freight / Last-Mile Delivery) — **MEDIUM**
+- **Findings**:
+  - `LogisticsShipmentModal.tsx:380–520`, `LogisticsManifestsView.tsx:1300–1390`, `WilayaTariffModal.tsx`: Driver/Vehicle/Tariff/Client selects lack inline quick-create and Settings management of Vehicle/Zone Tariff Formules.
+  - `categoryFormules` (Zone / Weight Pricing Formules) not used during shipment rate calculation.
+- **Fixes**:
+  - Expose Zone/Weight Tariff Formules & Fleet Vehicles in Settings (`SettingsFormulesTab` / `SettingsBusinessFiscalTab`), wire tariff calculation in `LogisticsShipmentModal`, and add empty-state quick-create CTAs.
+
+### 15. `construction_contractor` (BTP / Construction / Contracting) — **MEDIUM**
+- **Findings**:
+  - `ContractorBoqView.tsx:1170–1260`, `ContractorBillingView.tsx:930–1010`, `ContractorDailyLogsView.tsx:2630–2675`: Site/BOQ/Client selects sit empty on new accounts without quick-create.
+  - `businessConfig.ts`: `btp_sites` checklist links to `branches_devices`.
+  - `categoryFormules` (Standard BOQ / Lot / Billing Milestone Formules) not consumed in `ContractorBoqView` or `ContractorBillingView`.
+- **Fixes**:
+  - Fix `btp_sites` checklist deep-link; add empty-state `+ New Site / BOQ` shortcuts; allow importing Settings `categoryFormules` as standard BTP lot/cost templates in BOQ & Situations.
+
+### 16. `agriculture_farming` (Farm / Livestock / Orchard / Greenhouse) — **MEDIUM**
+- **Findings**:
+  - `AgriMilkingModal.tsx:195, 415`: Already implements a manual `__custom__` option + `LabelInput` workaround (good reference pattern!).
+  - `AgricultureParcelsView.tsx:1140–1210`, `AgricultureHarvestView.tsx:2390–2465`, `AgriTreatmentModal.tsx`: Parcel/Crop/Input selects have no empty-state quick-create when no parcels/treatments exist.
+  - `businessConfig.ts`: `agr_parcels` checklist links to `branches_devices`.
+  - `categoryFormules` (Treatment / Feed / Fertilizer Dosage Protocols) not consumed in `AgriTreatmentModal` or `AgriMilkingModal`.
+- **Fixes**:
+  - Standardize `AgriMilkingModal`'s `__custom__` pattern onto `LabelSelect`'s shared `onCreateNew` prop across `AgricultureParcelsView`, `AgricultureHarvestView`, and `AgriTreatmentModal`; fix `agr_parcels` checklist deep-link; wire Settings Treatment/Dosage Formules as presets in `AgriTreatmentModal`.
+
+---
+
+## 5. Recommended Implementation Sequence for Coding Agent
+1. **Shared UI & Primitive Layer**:
+   - Upgrade `src/components/ui/LabelSelect.tsx` with `onCreateNew` / `createLabel` / `emptyActionLabel` (rendered both on empty options and inside open dropdown footer) and optional `allowCustom` mode.
+   - Standardize native `<select>` elements in `LegalTimeBillingPanel.tsx`, `LegalTradeSpecialtyPanel.tsx`, and `PosInventoryView.tsx` to `LabelSelect`.
+2. **Fix All 3 Morphing Input Bugs + Stale Modal State**:
+   - `src/components/screens/education/EducationCohortsView.tsx` (Courses + Classrooms + reset `formData`).
+   - `src/components/screens/appointment/SalonPackagesConsentPanel.tsx` (Client walk-in vs registered).
+   - `src/components/screens/project/ProjectTimesheetsPanel.tsx` (Staff vs manual collaborator).
+3. **Fix Critical Non-Demo Store CRUD Blockers**:
+   - `education_cohort` (`updateEduCourse`, `deleteEduCourse`, `updateEduClassroom`, `deleteEduClassroom`).
+   - `auto_garage` (`bays`, `flatRateCatalog`, `detailingPackages` CRUD).
+   - `manufacturing_production` (`addMachine`, `deleteMachine`, fix `upsertMachine`).
+   - `medical_clinic` (unify/bridge `MedicalStaffView` with `medical_practitioners` + add `ngapActs` CRUD).
+4. **Upgrade Settings (`SettingsFormulesTab.tsx`, `SettingsBusinessFiscalTab.tsx`) & Fix `businessConfig.ts` Deep-Links**:
+   - Implement real in-Settings CRUD for `edu_courses` (Courses + Classrooms + Fee Formules), `rental_units` (Units + Pricing Rules), Hammam Cabins/Add-ons, Garage Bays/Flat-Rates, Medical Practitioners/NGAP Acts, Manufacturing Machines, and Category Formules.
+   - Fix all 6 broken `targetTab: 'branches_devices'` deep-links (`edu_rooms`, `trd_depots`, `mfg_stations`, `leg_matters`, `btp_sites`, `agr_parcels`).
+5. **Wire `CategoryFormules` & Empty-State Quick-Creates Across Remaining Categories & Website Studio**:
+   - Connect Settings Formules into each vertical's quotes/billing/booking screens and add `+ Create` empty-state actions on `MemberModal`, `AppointmentModal`, `BookingModal`, `WmsWorkspace`, `WebsiteEducationAdmissionsPanel`, `WebsiteMembershipInscriptionsPanel`, and the remaining vertical modals/panels listed in Section 4.

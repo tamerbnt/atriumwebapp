@@ -16,6 +16,7 @@ import {
   selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentStaffFromState,
+  useAtriumActions,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import {
@@ -66,6 +67,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const { setScreen, openSettingsTab } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
   const warrantyDays = currentBusinessConfig?.categorySettings?.warrantyDays ?? 90;
   const warrantyKm = currentBusinessConfig?.categorySettings?.warrantyKm ?? 5000;
@@ -339,7 +341,21 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 >
 {displayTab === "intake" && <div className="space-y-5 animate-in fade-in">
 <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-4">
-<LabelSelect field="orderVehicleId" label={language === "ar" ? "المركبة والماتريكيل" : "Véhicule & Matricule"} value={selectedVehicleId} onChange={setSelectedVehicleId} options={vehicleOptions} width="100%" height={40} corner={12} />
+<LabelSelect
+  field="orderVehicleId"
+  label={language === "ar" ? "المركبة والماتريكيل" : "Véhicule & Matricule"}
+  value={selectedVehicleId}
+  onChange={setSelectedVehicleId}
+  options={vehicleOptions}
+  emptyActionLabel={language === "ar" ? "+ تسجيل مركبة" : "+ Enregistrer un véhicule (Parc)"}
+  onEmptyAction={() => {
+    onClose();
+    setScreen("members");
+  }}
+  width="100%"
+  height={40}
+  corner={12}
+/>
 {activeVehicle && <div data-sq="ctl" data-sq-border="none" className="grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap bg-[var(--card)] p-3">
 <div>
 <span className="text-[var(--muted)] block">{language === "ar" ? "المالك" : "Propriétaire"}</span>
@@ -586,7 +602,21 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <LabelInput field="orderDiagnostic" label={language === "ar" ? "وصف العطل والشكوى الأولية" : "Symptômes & motif de dépose (Panne constatée)"} value={diagnostic} onChange={setDiagnostic} placeholder="Ex: Bruit suspect au freinage, voyant moteur orange, révision vidange..." width="100%" height={40} corner={12} required />
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
 <LabelInput field="orderEstimatedCost" label={language === "ar" ? `التقدير المالي الأولي (${businessCurrency})` : `Devis prévisionnel (${businessCurrency} HT)`} type="number" placeholder="18500" value={estimatedCost} onChange={setEstimatedCost} width="100%" height={40} corner={12} />
-<LabelSelect field="orderAssignedBayId" label={language === "ar" ? "جسر الرفع / المنصة" : "Pont élévateur assigné"} value={assignedBayId} onChange={setAssignedBayId} options={bayOptions} width="100%" height={40} corner={12} />
+<LabelSelect
+  field="orderAssignedBayId"
+  label={language === "ar" ? "جسر الرفع / المنصة" : "Pont élévateur assigné"}
+  value={assignedBayId}
+  onChange={setAssignedBayId}
+  options={bayOptions}
+  createLabel={language === "ar" ? "+ إعداد الجسور في الإعدادات" : "+ Configurer les ponts (Paramètres)"}
+  onCreateNew={() => {
+    onClose();
+    openSettingsTab("business_fiscal", "garage_bays", "category_rules");
+  }}
+  width="100%"
+  height={40}
+  corner={12}
+/>
 <LabelSelect field="orderTechnician" label={language === "ar" ? "الميكانيكي المكلف" : "Technicien responsable"} value={technician} onChange={setTechnician} options={technicianOptions} width="100%" height={40} corner={12} />
 </div>
 <div className="pt-4 border-t border-[var(--atr-divider)] space-y-2">
