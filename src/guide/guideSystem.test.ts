@@ -29,9 +29,12 @@ import {
   buildGuideStorageKey,
   computeGuideProgress,
   filterMissionsForRole,
+  getVisibleTourSteps,
   GuideController,
+  isTourStepRelevant,
   resolveMissionTargetForRole,
 } from './guideStore';
+import { splitGuideSelectors } from './targetResolver';
 import { CATEGORY_EMBLEM_SPECS } from './emblems/v7NativeEmblems';
 
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -68,6 +71,24 @@ test('guidePhysics: reference constants and Euler spring convergence', () => {
   }
   assert.ok(maxVal <= 1.0001, `expected no overshoot, got ${maxVal}`);
   assert.ok(isGuideSpringCalm(reducedSpring), 'expected spring to settle calmly');
+
+  // Default card/spotlight/visibility springs are critically damped to avoid modal shaking
+  assert.equal(bank.L.z, 1);
+  assert.equal(bank.T.z, 1);
+  assert.equal(bank.R.z, 1);
+  assert.equal(bank.B.z, 1);
+  assert.equal(bank.cx.z, 1);
+  assert.equal(bank.cy.z, 1);
+  assert.equal(bank.cv.z, 1);
+  // Card initializes at supplied viewport center instead of (0,0)
+  assert.equal(bank.cx.x, 500);
+  assert.equal(bank.cy.x, 400);
+
+  // Selector priority splitter preserves quotes & attribute brackets
+  assert.deepEqual(
+    splitGuideSelectors('[data-guide-target="a,b"], [data-guide-target="c"], .fallback'),
+    ['[data-guide-target="a,b"]', '[data-guide-target="c"]', '.fallback']
+  );
 });
 
 test('guidePlacement: desktop gaps, viewport clamping, RTL flip, and mobile bottom/top flip', () => {
@@ -177,19 +198,41 @@ test('guidePlacement: desktop gaps, viewport clamping, RTL flip, and mobile bott
 });
 
 test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC filtering', async () => {
-  assert.equal(SHARED_TOUR_STEPS.length, 14);
+  assert.equal(SHARED_TOUR_STEPS.length, 33);
   const stepIds = new Set(SHARED_TOUR_STEPS.map((s) => s.id));
   for (const requiredId of [
-    'website',
+    'toolbar_search_status',
+    'toolbar_filters',
+    'toolbar_views_export',
+    'toolbar_menu',
+    'website_overview',
+    'website_design',
+    'website_catalog',
+    'website_inbox',
+    'website_analytics',
+    'workspace_overview',
+    'workspace_filters_export',
     'sidebar_pin',
     'settings_language_theme',
     'settings_focus_mode',
     'settings_motion_sound',
     'settings_notifications',
-    'settings_config',
+    'settings_business_fiscal',
+    'settings_category_rules',
+    'settings_formules',
+    'settings_brevo',
+    'settings_modules',
+    'settings_roles_access',
+    'settings_messaging',
+    'settings_branches_devices',
+    'settings_cloud_backup',
+    'settings_guide_docs',
   ]) {
     assert.ok(stepIds.has(requiredId), `Missing expanded tour step ${requiredId}`);
   }
+  const remStep = SHARED_TOUR_STEPS.find((s) => s.id === 'settings_notifications')!;
+  assert.equal(remStep.ensureSettingsTab, 'reminders');
+  assert.equal(remStep.targetSelector, '[data-guide-target="settings-reminders"]');
   for (const step of SHARED_TOUR_STEPS) {
     for (const lang of ['fr', 'en', 'ar'] as const) {
       assert.ok(step.label[lang].length > 0);
@@ -206,7 +249,39 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
     const ui = getGuideUiStrings(lang);
     assert.ok(!ui.endTitle.includes('!'));
     assert.ok(!ui.endBody.includes('!'));
+    assert.ok(ui.waitingTargetLabel.length > 0 && !ui.waitingTargetLabel.includes('!'));
+    assert.ok(ui.targetFallbackNotice.length > 0 && !ui.targetFallbackNotice.includes('!'));
   }
+
+  // Context gating: Brevo owner-only, roles_access hidden for solo, preferencesOnly hides admin tabs
+  const brevoStep = SHARED_TOUR_STEPS.find((s) => s.id === 'settings_brevo')!;
+  const rolesStep = SHARED_TOUR_STEPS.find((s) => s.id === 'settings_roles_access')!;
+  const formulesStep = SHARED_TOUR_STEPS.find((s) => s.id === 'settings_formules')!;
+  const ownerPerm = { currentUser: { id: 'u_own', role: 'owner', roleRank: 100 } };
+  assert.equal(
+    isTourStepRelevant(brevoStep, 'pos_inventory', ownerPerm, { isOwner: true }),
+    true
+  );
+  assert.equal(
+    isTourStepRelevant(brevoStep, 'pos_inventory', ownerPerm, { isOwner: false }),
+    false
+  );
+  assert.equal(
+    isTourStepRelevant(rolesStep, 'freelance_solo', ownerPerm, { businessSize: 'solo' }),
+    false
+  );
+  assert.equal(
+    isTourStepRelevant(formulesStep, 'membership_session', ownerPerm, { preferencesOnly: true }),
+    false
+  );
+  const staffVisible = getVisibleTourSteps(
+    'membership_session',
+    { currentUser: { id: 'u_staff', role: 'staff', roleRank: 10 }, activeMembershipRole: 'staff' },
+    { isOwner: false, preferencesOnly: true }
+  );
+  assert.ok(!staffVisible.some((s) => s.id === 'settings_brevo'));
+  assert.ok(!staffVisible.some((s) => s.id === 'settings_business_fiscal'));
+  assert.ok(staffVisible.some((s) => s.id === 'settings_language_theme'));
 
   const packs = await loadAllCategoryGuidePacks();
   assert.equal(packs.length, 16);

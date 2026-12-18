@@ -592,6 +592,7 @@ import {
   syncGroupABranchSlicesToVault,
 } from '../lib/groupAContractBridge';
 
+import type { LoginSpaceOption } from '../lib/supabase/services/authService';
 import {
   isSupabaseConfigured,
   getSupabaseClient,
@@ -1333,6 +1334,11 @@ export interface AppState {
     entityType?: 'business' | 'branch';
   };
   pendingFacilitySwitch: PendingFacilitySwitchRequest | null;
+  pendingLoginSpaceSelection: {
+    email: string;
+    spaces: LoginSpaceOption[];
+    source: 'cloud_oauth';
+  } | null;
   // Business Configuration & Formules Engine
   businessConfigs: Record<string, BusinessCategoryConfig>;
   categoryFormules: CategoryFormule[];
@@ -1745,6 +1751,7 @@ const DEFAULT_STATE: AppState = {
   regionalBranchAssignments: [],
   tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
   pendingFacilitySwitch: null,
+  pendingLoginSpaceSelection: null,
   businessConfigs: INITIAL_BUSINESS_CONFIGS,
   categoryFormules: INITIAL_CATEGORY_FORMULES,
   categoryPromotions: [],
@@ -2534,6 +2541,7 @@ let globalState: AppState = backfillTraceability((() => {
             : [],
           tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
           pendingFacilitySwitch: null,
+          pendingLoginSpaceSelection: null,
           currentUser:
             parsed.currentUser === undefined
               ? DEFAULT_USER
@@ -2794,6 +2802,7 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'quickTaskModal',
   'tenantLifecycleModal',
   'pendingFacilitySwitch',
+  'pendingLoginSpaceSelection',
 ]);
 
 function buildPersistableState(state: AppState): Partial<AppState> {
@@ -2812,6 +2821,7 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     quickTaskModal: _quickTaskModal,
     tenantLifecycleModal: _tenantLifecycleModal,
     pendingFacilitySwitch: _pendingFacilitySwitch,
+    pendingLoginSpaceSelection: _pendingLoginSpaceSelection,
     ...persistable
   } = state;
   return persistable;
@@ -5388,6 +5398,381 @@ export function resolveStaffAssignmentForFacility(params: {
   };
 }
 
+let pendingLoginTargetSpace: {
+  businessId: string;
+  branchId: string;
+  staffId?: string | null;
+  role?: string | null;
+  roleKey?: string | null;
+  customJobTitle?: string | null;
+  expiresAt: number;
+} | null = null;
+
+export function setPendingLoginTargetSpace(
+  target: {
+    businessId: string;
+    branchId: string;
+    staffId?: string | null;
+    role?: string | null;
+    roleKey?: string | null;
+    customJobTitle?: string | null;
+  } | null
+): void {
+  pendingLoginTargetSpace = target
+    ? {
+        ...target,
+        expiresAt: Date.now() + 30_000,
+      }
+    : null;
+}
+
+export function resolveLocalLoginSpaces(
+  identifier: string,
+  state?: AppState
+): {
+  status: 'ok' | 'disabled' | 'email_login_disabled' | 'not_found';
+  spaces: LoginSpaceOption[];
+} {
+  const s = state || globalState;
+  const cleanInput = (identifier || '').trim().toLowerCase();
+  const norm = normalizePhone(identifier || '');
+  const isEmailInput = cleanInput.includes('@');
+
+  const activeBizs = getActiveBusinesses(s.businesses || []);
+  const bizMap = new Map(activeBizs.map((b) => [b.id, b]));
+  const activeBranches = getActiveBranches(s.branches || []).filter((br) =>
+    bizMap.has(br.businessId)
+  );
+  const brMap = new Map(activeBranches.map((br) => [br.id, br]));
+
+  const isDisabledStaff = (st: StaffMember) =>
+    st.isActive === false || st.status === 'frozen' || st.status === 'terminated';
+
+  const matchingStaff = (s.staff || []).filter((st) => {
+    if (st.deletedAt) return false;
+    const matchEmail = (st.email || '').trim().toLowerCase() === cleanInput;
+    const matchPhone = norm.length >= 8 && normalizePhone(st.phoneNumber) === norm;
+    return matchEmail || matchPhone;
+  });
+
+  const activeMatches = matchingStaff.filter(
+    (st) => !isDisabledStaff(st) || isSoleActiveOwner(st.id, s.staff)
+  );
+
+  const isAccountOwnerEmail =
+    (s.account?.email || '').trim().toLowerCase() === cleanInput ||
+    (isDemoModeEnabled() &&
+      (cleanInput === 'owner@atrium.dz' || cleanInput === 'bentouatitamer@gmail.com'));
+
+  if (matchingStaff.length > 0 && activeMatches.length === 0 && !isAccountOwnerEmail) {
+    return { status: 'disabled', spaces: [] };
+  }
+
+  const emailAllowedMatches = isEmailInput
+    ? activeMatches.filter((st) => st.canLoginEmail !== false)
+    : activeMatches;
+
+  if (
+    isEmailInput &&
+    activeMatches.length > 0 &&
+    emailAllowedMatches.length === 0 &&
+    !isAccountOwnerEmail
+  ) {
+    return { status: 'email_login_disabled', spaces: [] };
+  }
+
+  if (emailAllowedMatches.length === 0 && !isAccountOwnerEmail) {
+    return { status: 'not_found', spaces: [] };
+  }
+
+  const spaceByBranch = new Map<string, { option: LoginSpaceOption; prio: number }>();
+  const registerSpace = (
+    br: Branch,
+    biz: Business,
+    role: string,
+    staffId: string | null,
+    prio: number,
+    roleKey?: string | null,
+    customJobTitle?: string | null
+  ) => {
+    const existing = spaceByBranch.get(br.id);
+    if (existing && existing.prio <= prio) return;
+    spaceByBranch.set(br.id, {
+      prio,
+      option: {
+        accountId: s.account?.id || '',
+        businessId: biz.id,
+        businessName: biz.displayName || biz.name || 'Workspace',
+        businessCategory: String(biz.category || 'pos_inventory'),
+        businessLogoUrl: biz.logoUrl || null,
+        branchId: br.id,
+        branchName: br.name || 'Main Branch',
+        branchCode: br.code || null,
+        branchAddress: br.address || null,
+        isMainBranch: Boolean(br.isMainBranch),
+        staffId,
+        role,
+        roleKey: roleKey || role,
+        customJobTitle: customJobTitle || null,
+      },
+    });
+  };
+
+  // Priority 0: dedicated active staff rows bound directly to a branch
+  for (const st of emailAllowedMatches) {
+    const directBranchId = st.branchId || st.facilityId;
+    if (directBranchId && brMap.has(directBranchId)) {
+      const br = brMap.get(directBranchId)!;
+      const biz = bizMap.get(br.businessId)!;
+      registerSpace(
+        br,
+        biz,
+        st.role,
+        st.id,
+        0,
+        (st as { roleKey?: string }).roleKey || st.role,
+        (st as { customJobTitle?: string }).customJobTitle || null
+      );
+    }
+  }
+
+  // Priority 1: explicit regional / branch assignments
+  const allowedStaffMap = new Map(emailAllowedMatches.map((st) => [st.id, st]));
+  for (const assignment of s.regionalBranchAssignments || []) {
+    if (assignment.deletedAt) continue;
+    const baseStaff = allowedStaffMap.get(assignment.staffId);
+    if (!baseStaff) continue;
+    const br = brMap.get(assignment.branchId);
+    if (!br) continue;
+    if (assignment.businessId && assignment.businessId !== br.businessId) continue;
+    const biz = bizMap.get(br.businessId)!;
+    const effectiveRole = assignment.role?.trim() || baseStaff.role;
+    registerSpace(
+      br,
+      biz,
+      effectiveRole,
+      baseStaff.id,
+      1,
+      assignment.role?.trim() || (baseStaff as { roleKey?: string }).roleKey || effectiveRole,
+      (baseStaff as { customJobTitle?: string }).customJobTitle || null
+    );
+  }
+
+  // Priority 2: global-scoped staff inside their business
+  for (const st of emailAllowedMatches) {
+    if (st.accessScope === 'global' && st.businessId && bizMap.has(st.businessId)) {
+      const biz = bizMap.get(st.businessId)!;
+      for (const br of activeBranches) {
+        if (br.businessId !== biz.id) continue;
+        registerSpace(
+          br,
+          biz,
+          st.role,
+          st.id,
+          2,
+          (st as { roleKey?: string }).roleKey || st.role,
+          (st as { customJobTitle?: string }).customJobTitle || null
+        );
+      }
+    }
+  }
+
+  // Priority 3: executive / owner staff row or account owner email
+  const executiveStaff = emailAllowedMatches.find(
+    (st) => isExecutiveRole(st.role, st.roleRank) || Number(st.roleRank || 0) >= 8
+  );
+  if (executiveStaff || isAccountOwnerEmail) {
+    const ownerStaffId =
+      executiveStaff?.id ||
+      (s.staff || []).find((st) => (st.role || '').toLowerCase() === 'owner')?.id ||
+      DEMO_SEED_OWNER_STAFF_ID;
+    const ownerRole = executiveStaff?.role || 'Owner';
+    for (const br of activeBranches) {
+      const biz = bizMap.get(br.businessId);
+      if (!biz) continue;
+      registerSpace(br, biz, ownerRole, ownerStaffId, 3, ownerRole, null);
+    }
+  }
+
+  const spaces = Array.from(spaceByBranch.values())
+    .map((entry) => entry.option)
+    .sort((a, b) => {
+      if (a.isMainBranch !== b.isMainBranch) return a.isMainBranch ? -1 : 1;
+      const bizCmp = a.businessName.localeCompare(b.businessName);
+      if (bizCmp !== 0) return bizCmp;
+      return a.branchName.localeCompare(b.branchName);
+    });
+
+  if (spaces.length === 0) {
+    // Preserve legacy single-row login when active staff exists without matching branch catalog
+    const fallbackStaff = emailAllowedMatches[0];
+    if (fallbackStaff) {
+      const fallbackBiz =
+        bizMap.get(fallbackStaff.businessId || globalState.currentBusinessId) || activeBizs[0];
+      const fallbackBranch =
+        brMap.get(fallbackStaff.branchId || fallbackStaff.facilityId || globalState.currentBranchId) ||
+        activeBranches[0];
+      if (fallbackBiz && fallbackBranch) {
+        return {
+          status: 'ok',
+          spaces: [
+            {
+              accountId: s.account?.id || '',
+              businessId: fallbackBiz.id,
+              businessName: fallbackBiz.displayName || fallbackBiz.name || 'Workspace',
+              businessCategory: String(fallbackBiz.category || 'pos_inventory'),
+              businessLogoUrl: fallbackBiz.logoUrl || null,
+              branchId: fallbackBranch.id,
+              branchName: fallbackBranch.name || 'Main Branch',
+              branchCode: fallbackBranch.code || null,
+              branchAddress: fallbackBranch.address || null,
+              isMainBranch: Boolean(fallbackBranch.isMainBranch),
+              staffId: fallbackStaff.id,
+              role: fallbackStaff.role,
+              roleKey: (fallbackStaff as { roleKey?: string }).roleKey || fallbackStaff.role,
+              customJobTitle: (fallbackStaff as { customJobTitle?: string }).customJobTitle || null,
+            },
+          ],
+        };
+      }
+    }
+    return { status: 'not_found', spaces: [] };
+  }
+
+  return { status: 'ok', spaces };
+}
+
+export async function completeCloudSpaceLoginAction(params: {
+  businessId: string;
+  branchId: string;
+  staffId?: string | null;
+  role?: string | null;
+  roleKey?: string | null;
+  customJobTitle?: string | null;
+  accountId?: string | null;
+  fullName?: string | null;
+  email?: string | null;
+  businessCategory?: string | null;
+  businessName?: string | null;
+  branchName?: string | null;
+  accessToken?: string;
+  refreshToken?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  setPendingLoginTargetSpace({
+    businessId: params.businessId,
+    branchId: params.branchId,
+    staffId: params.staffId,
+    role: params.role,
+    roleKey: params.roleKey,
+    customJobTitle: params.customJobTitle,
+  });
+
+  if (params.accessToken && params.refreshToken) {
+    const sessionRes = await authService.applyVerifiedSession(
+      params.accessToken,
+      params.refreshToken
+    );
+    if (sessionRes.error) {
+      setPendingLoginTargetSpace(null);
+      return { success: false, error: sessionRes.error.message };
+    }
+    return { success: true };
+  }
+
+  // OAuth / already-signed-in session path: verify server context for the selected branch
+  const authCtx = await authService.resolveAuthContext(params.branchId);
+  if (authCtx.state === 'disabled') {
+    setPendingLoginTargetSpace(null);
+    await authService.signOut();
+    return {
+      success: false,
+      error: 'This account is currently suspended or disabled.',
+    };
+  }
+  if (
+    authCtx.allowedBranchIds &&
+    authCtx.allowedBranchIds.length > 0 &&
+    !authCtx.allowedBranchIds.includes(params.branchId)
+  ) {
+    setPendingLoginTargetSpace(null);
+    return {
+      success: false,
+      error: 'This email is not authorized to access the selected branch.',
+    };
+  }
+
+  const targetBiz = (globalState.businesses || []).find((b) => b.id === params.businessId);
+  const resolvedCategory = normalizeBusinessCategory(
+    params.businessCategory || targetBiz?.category
+  ) as BusinessCategory;
+  const resolvedRole = (authCtx.role || params.role || globalState.currentUser.role) as CurrentUser['role'];
+  const resolvedRank = resolveRoleRank(resolvedCategory, resolvedRole);
+  const resolvedAccountId = authCtx.accountId || params.accountId || globalState.account.id;
+  const resolvedStaffId =
+    authCtx.staffId || params.staffId || globalState.currentUser.id;
+  const matchingLocalStaff = (globalState.staff || []).find((st) => st.id === resolvedStaffId);
+  const nextUser: CurrentUser = {
+    ...globalState.currentUser,
+    id: resolvedStaffId,
+    email: params.email || authCtx.invitedEmail || globalState.currentUser.email,
+    fullName:
+      matchingLocalStaff?.fullName ||
+      params.fullName ||
+      globalState.currentUser.fullName,
+    role: resolvedRole,
+    roleRank: resolvedRank,
+    branchId: params.branchId,
+    phoneNumber: matchingLocalStaff?.phoneNumber || globalState.currentUser.phoneNumber,
+    avatarId: matchingLocalStaff?.avatarId || globalState.currentUser.avatarId,
+  };
+  const syncedSubRoles = {
+    ...resolveSubRolesForUserGlobal(nextUser),
+    ...(mapStaffRoleToSwitcherState(resolvedCategory, resolvedRole) as Partial<AppState>),
+  };
+
+  const nextDraft: AppState = {
+    ...globalState,
+    ...syncedSubRoles,
+    account: { ...globalState.account, id: resolvedAccountId },
+    currentBusinessId: params.businessId,
+    currentBranchId: params.branchId,
+    currentUser: nextUser,
+    actingStaffSession: null,
+    pendingLoginSpaceSelection: null,
+    isAuthenticated: true,
+  };
+  globalState = {
+    ...nextDraft,
+    activeScreen: resolveLandingScreenForState(nextDraft),
+  };
+  setPendingLoginTargetSpace(null);
+  applyFacilityAccentCssVars(
+    resolvedCategory,
+    globalState.theme,
+    normalizeAppPalette(globalState.palette)
+  );
+  ensureBranchSubscription(params.branchId);
+  notify();
+  if (isSupabaseConfigured()) {
+    void syncWithSupabaseAction().catch(() => {});
+  }
+  return { success: true };
+}
+
+export async function cancelPendingLoginSpaceSelectionAction(): Promise<void> {
+  const pending = globalState.pendingLoginSpaceSelection;
+  setPendingLoginTargetSpace(null);
+  globalState = {
+    ...globalState,
+    pendingLoginSpaceSelection: null,
+    isAuthenticated: false,
+  };
+  notify();
+  if (pending?.source === 'cloud_oauth') {
+    await authService.signOut().catch(() => {});
+  }
+}
+
 function applyVerifiedFacilityUserSwitch(params: {
   businessId: string;
   branchId: string;
@@ -5649,12 +6034,14 @@ export function confirmFacilitySwitchAction() {
 export function logoutAction() {
   flushAllPendingLocalStorageAndVault();
   invokeSearchCacheReset();
+  setPendingLoginTargetSpace(null);
   globalState = {
     ...globalState,
     isAuthenticated: false,
     isFastSwitchOpen: false,
     isFocusMode: false,
     actingStaffSession: null,
+    pendingLoginSpaceSelection: null,
     sessionLockState: {
       isLocked: false,
       lastActivityAtMs: Date.now(),
@@ -10420,23 +10807,34 @@ export function useAtriumStoreLifecycle() {
 
       if (session?.user) {
         const userId = session.user.id;
+        const activeTargetLock =
+          pendingLoginTargetSpace && pendingLoginTargetSpace.expiresAt > Date.now()
+            ? pendingLoginTargetSpace
+            : null;
         // Resolve authoritative single-account role on the server BEFORE touching accounts table
         const targetBranchForAuth =
-          globalState.pendingFacilitySwitch?.branchId || globalState.currentBranchId;
+          activeTargetLock?.branchId ||
+          globalState.pendingFacilitySwitch?.branchId ||
+          globalState.currentBranchId;
         const authCtx = await authService.resolveAuthContext(targetBranchForAuth);
 
         if (authCtx.state === 'disabled') {
+          setPendingLoginTargetSpace(null);
           await authService.signOut();
           logoutAction();
           showToast({
             type: 'error',
             title: 'Account Suspended',
-            message: 'Your staff membership is currently suspended or terminated.',
+            message:
+              authCtx.reason === 'email_login_disabled'
+                ? 'Email sign-in is disabled for this account.'
+                : 'Your staff membership is currently suspended or terminated.',
           });
           return;
         }
 
         if (authCtx.state === 'invite_pending') {
+          setPendingLoginTargetSpace(null);
           globalState = {
             ...globalState,
             currentUser: {
@@ -10446,6 +10844,7 @@ export function useAtriumStoreLifecycle() {
               fullName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Invited User',
             },
             isAuthenticated: false,
+            pendingLoginSpaceSelection: null,
           };
           showToast({
             type: 'info',
@@ -10463,18 +10862,72 @@ export function useAtriumStoreLifecycle() {
         const previousAccountId = globalState.account?.id;
 
         if (authCtx.state === 'onboarding_required') {
+          setPendingLoginTargetSpace(null);
           // Do NOT blindly auto-create a ghost account row; send user to onboarding
           globalState = {
             ...globalState,
             isAuthenticated: false,
             isOnboardingOpen: true,
+            pendingLoginSpaceSelection: null,
           };
           notify();
           return;
         }
 
+        // If user signed in freshly (e.g. Google OAuth or fallback signIn) and their email
+        // has access to multiple branches without a chosen target space yet, prompt them first.
+        const availableSpaces = authCtx.availableSpaces || [];
+        const needsSpacePick =
+          !activeTargetLock &&
+          !globalState.isAuthenticated &&
+          availableSpaces.length > 1 &&
+          (event === 'SIGNED_IN' ||
+            (event === 'INITIAL_SESSION' &&
+              (!globalState.currentBranchId ||
+                !(authCtx.allowedBranchIds || []).includes(globalState.currentBranchId))));
+        if (needsSpacePick) {
+          globalState = {
+            ...globalState,
+            account: { ...globalState.account, id: resolvedAccountId },
+            isAuthenticated: false,
+            pendingLoginSpaceSelection: {
+              email: authCtx.invitedEmail || session.user.email || '',
+              spaces: availableSpaces,
+              source: 'cloud_oauth',
+            },
+          };
+          notify();
+          return;
+        }
+
+        const targetLockBizAllowed =
+          activeTargetLock?.businessId &&
+          (!authCtx.allowedBusinessIds?.length ||
+            authCtx.allowedBusinessIds.includes(activeTargetLock.businessId));
+        const targetLockBranchAllowed =
+          activeTargetLock?.branchId &&
+          (!authCtx.allowedBranchIds?.length ||
+            authCtx.allowedBranchIds.includes(activeTargetLock.branchId));
+        const resolvedBusinessId =
+          (targetLockBizAllowed ? activeTargetLock!.businessId : null) ||
+          (authCtx.allowedBusinessIds && authCtx.allowedBusinessIds.length > 0 && !authCtx.allowedBusinessIds.includes(globalState.currentBusinessId)
+            ? authCtx.allowedBusinessIds[0]
+            : globalState.currentBusinessId);
+        const resolvedBranchId =
+          (targetLockBranchAllowed ? activeTargetLock!.branchId : null) ||
+          authCtx.branchId ||
+          globalState.currentBranchId;
+        const matchedTargetSpace =
+          availableSpaces.find((sp) => sp.branchId === resolvedBranchId) || null;
         const fetchedAccount = await authService.fetchAccountProfile(resolvedAccountId);
-        const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+        const targetBizObj = (globalState.businesses || []).find((b) => b.id === resolvedBusinessId);
+        const activeCat = (
+          matchedTargetSpace?.businessCategory
+            ? normalizeBusinessCategory(matchedTargetSpace.businessCategory)
+            : targetBizObj?.category
+            ? normalizeBusinessCategory(targetBizObj.category)
+            : getActiveCategoryForBranch(resolvedBranchId)
+        ) as BusinessCategory;
         const effPayload = await licenseService.fetchEffectiveSubscription(resolvedAccountId, activeCat);
         const { mapEffectiveSubscriptionToAccountSubscription } = await import(
           '../lib/supabase/services/licenseService'
@@ -10485,7 +10938,9 @@ export function useAtriumStoreLifecycle() {
 
         const linkedNonOwnerStaff = isStaffSession
           ? (globalState.staff || []).find(
-              (s) => s.id === authCtx.staffId || s.authUserId === userId
+              (s) =>
+                s.id === (activeTargetLock?.staffId || authCtx.staffId) ||
+                s.authUserId === userId
             )
           : undefined;
 
@@ -10506,16 +10961,20 @@ export function useAtriumStoreLifecycle() {
           session.user.email?.split('@')[0] ||
           'Atrium User';
 
-        const resolvedAuthRole = (authCtx.role || globalState.currentUser.role) as CurrentUser['role'];
+        const resolvedAuthRole = (
+          authCtx.role ||
+          activeTargetLock?.role ||
+          globalState.currentUser.role
+        ) as CurrentUser['role'];
         const resolvedAuthRank = resolveRoleRank(activeCat, resolvedAuthRole);
         const nextCurrentUser: CurrentUser = {
           ...globalState.currentUser,
-          id: authCtx.staffId || linkedNonOwnerStaff?.id || userId,
+          id: authCtx.staffId || activeTargetLock?.staffId || linkedNonOwnerStaff?.id || userId,
           email: linkedNonOwnerStaff?.email || session.user.email || globalState.currentUser.email,
           fullName,
           role: resolvedAuthRole,
           roleRank: resolvedAuthRank,
-          ...(authCtx.branchId ? { branchId: authCtx.branchId } : {}),
+          ...(resolvedBranchId ? { branchId: resolvedBranchId } : {}),
           phoneNumber:
             linkedNonOwnerStaff?.phoneNumber ||
             fetchedAccount?.phone ||
@@ -10532,17 +10991,46 @@ export function useAtriumStoreLifecycle() {
           ...(mapStaffRoleToSwitcherState(activeCat, resolvedAuthRole) as Partial<AppState>),
         };
 
-        globalState = {
+        const nextDraft: AppState = {
           ...globalState,
           ...(fetchedAccount
             ? { account: fetchedAccount }
             : { account: { ...globalState.account, id: resolvedAccountId } }),
           ...(liveSubscription ? { subscription: liveSubscription } : {}),
+          ...(activeTargetLock
+            ? {
+                currentBusinessId: resolvedBusinessId,
+                currentBranchId: resolvedBranchId,
+              }
+            : resolvedBranchId && !globalState.isAuthenticated
+            ? {
+                currentBusinessId: resolvedBusinessId,
+                currentBranchId: resolvedBranchId,
+              }
+            : {}),
           ...syncedSubRoles,
           currentUser: nextCurrentUser,
           actingStaffSession: null,
+          pendingLoginSpaceSelection: null,
           isAuthenticated: true,
         };
+        globalState = activeTargetLock
+          ? {
+              ...nextDraft,
+              activeScreen: resolveLandingScreenForState(nextDraft),
+            }
+          : nextDraft;
+        if (activeTargetLock) {
+          setPendingLoginTargetSpace(null);
+          applyFacilityAccentCssVars(
+            activeCat,
+            globalState.theme,
+            normalizeAppPalette(globalState.palette)
+          );
+          if (resolvedBranchId) {
+            ensureBranchSubscription(resolvedBranchId);
+          }
+        }
 
         // Clear account-scoped delta cursors if switching accounts
         if (previousAccountId && previousAccountId !== resolvedAccountId) {
@@ -27077,7 +27565,12 @@ function createAtriumActions() {
     };
   };
 
-  const login = (identifier: string, password?: string, totpOrRecoveryCode?: string): {
+  const login = (
+    identifier: string,
+    password?: string,
+    totpOrRecoveryCode?: string,
+    targetSpace?: { businessId: string; branchId: string; staffId?: string | null; role?: string | null }
+  ): {
     success: boolean;
     user?: CurrentUser;
     requires2fa?: boolean;
@@ -27110,11 +27603,25 @@ function createAtriumActions() {
             : 'Le mot de passe est requis pour vous connecter.',
       };
     }
-    const staffMatch = globalState.staff.find((s) => {
-      const matchEmail = (s.email || '').toLowerCase() === cleanInput;
-      const matchPhone = norm.length >= 8 && normalizePhone(s.phoneNumber) === norm;
-      return matchEmail || matchPhone;
-    });
+    const staffMatch =
+      (targetSpace?.staffId
+        ? globalState.staff.find((s) => !s.deletedAt && s.id === targetSpace.staffId)
+        : undefined) ||
+      globalState.staff.find((s) => {
+        if (s.deletedAt) return false;
+        const matchEmail = (s.email || '').toLowerCase() === cleanInput;
+        const matchPhone = norm.length >= 8 && normalizePhone(s.phoneNumber) === norm;
+        if (targetSpace?.branchId && (s.branchId === targetSpace.branchId || s.facilityId === targetSpace.branchId)) {
+          return matchEmail || matchPhone;
+        }
+        return false;
+      }) ||
+      globalState.staff.find((s) => {
+        if (s.deletedAt) return false;
+        const matchEmail = (s.email || '').toLowerCase() === cleanInput;
+        const matchPhone = norm.length >= 8 && normalizePhone(s.phoneNumber) === norm;
+        return matchEmail || matchPhone;
+      });
 
     if (staffMatch) {
       if (staffMatch.canLoginEmail === false && cleanInput.includes('@')) {
@@ -27144,16 +27651,25 @@ function createAtriumActions() {
               : 'Ce compte est actuellement suspendu ou désactivé.',
         };
       }
+      const nextBusinessId = targetSpace?.businessId || staffMatch.businessId || globalState.currentBusinessId;
+      const nextBranchId = targetSpace?.branchId || staffMatch.branchId || staffMatch.facilityId || globalState.currentBranchId;
+      const targetBizObj = (globalState.businesses || []).find((b) => b.id === nextBusinessId);
+      const targetCategory = normalizeBusinessCategory(targetBizObj?.category) as BusinessCategory;
+      const resolvedRole = (targetSpace?.role || staffMatch.role) as CurrentUser['role'];
+      const resolvedRank = Math.max(
+        resolveRoleRank(targetCategory, resolvedRole),
+        resolvedRole.toLowerCase() === staffMatch.role.toLowerCase() ? Number(staffMatch.roleRank || 0) : 0
+      );
       const user: CurrentUser = {
         id: staffMatch.id,
         fullName: staffMatch.fullName,
         email: staffMatch.email,
         phoneNumber: staffMatch.phoneNumber || undefined,
-        role: staffMatch.role,
-        roleRank: staffMatch.roleRank,
+        role: resolvedRole,
+        roleRank: resolvedRank,
         avatar: staffMatch.avatarUrl,
         avatarId: staffMatch.avatarId,
-        branchId: staffMatch.facilityId,
+        branchId: nextBranchId,
         pinCode: staffMatch.pinCode,
       };
       const twoFaCheck = verifyOwner2faForCandidate(user, totpOrRecoveryCode);
@@ -27165,7 +27681,7 @@ function createAtriumActions() {
           message: twoFaCheck.message,
         };
       }
-      const bizId = globalState.currentBusinessId || 'default';
+      const bizId = nextBusinessId || 'default';
       const currentPolicy = selectCurrentSecurityPolicyFromState(globalState);
       const nextPolicies =
         twoFaCheck.updatedPolicyRecoveryHashes !== null
@@ -27180,15 +27696,27 @@ function createAtriumActions() {
           : globalState.securityPolicyByBusiness;
       const nextDraft: AppState = {
         ...globalState,
+        currentBusinessId: nextBusinessId,
+        currentBranchId: nextBranchId,
         currentUser: user,
         isAuthenticated: true,
+        pendingLoginSpaceSelection: null,
         securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(user),
+        ...(mapStaffRoleToSwitcherState(targetCategory, resolvedRole) as Partial<AppState>),
       };
       globalState = {
         ...nextDraft,
         activeScreen: resolveLandingScreenForState(nextDraft),
       };
+      applyFacilityAccentCssVars(
+        targetCategory,
+        globalState.theme,
+        normalizeAppPalette(globalState.palette)
+      );
+      if (nextBranchId) {
+        ensureBranchSubscription(nextBranchId);
+      }
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
       notify();
@@ -27205,7 +27733,14 @@ function createAtriumActions() {
         cleanInput === 'owner@atrium.dz' ||
         cleanInput === 'bentouatitamer@gmail.com')
     ) {
+      const nextOwnerBizId = targetSpace?.businessId || globalState.currentBusinessId;
+      const nextOwnerBranchId = targetSpace?.branchId || globalState.currentBranchId;
+      const targetOwnerBizObj = (globalState.businesses || []).find((b) => b.id === nextOwnerBizId);
+      const targetOwnerCategory = normalizeBusinessCategory(
+        targetOwnerBizObj?.category
+      ) as BusinessCategory;
       const ownerStaffId =
+        targetSpace?.staffId ||
         globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
         DEMO_SEED_OWNER_STAFF_ID;
       const ownerUser: CurrentUser = {
@@ -27216,6 +27751,7 @@ function createAtriumActions() {
         role: 'Owner',
         roleRank: 8,
         avatarId: globalState.account.avatarId,
+        branchId: nextOwnerBranchId,
         pinCode: '1234',
       };
       const twoFaCheck = verifyOwner2faForCandidate(ownerUser, totpOrRecoveryCode);
@@ -27227,7 +27763,7 @@ function createAtriumActions() {
           message: twoFaCheck.message,
         };
       }
-      const bizId = globalState.currentBusinessId || 'default';
+      const bizId = nextOwnerBizId || 'default';
       const currentPolicy = selectCurrentSecurityPolicyFromState(globalState);
       const nextPolicies =
         twoFaCheck.updatedPolicyRecoveryHashes !== null
@@ -27242,15 +27778,31 @@ function createAtriumActions() {
           : globalState.securityPolicyByBusiness;
       const nextDraft: AppState = {
         ...globalState,
+        currentBusinessId: nextOwnerBizId,
+        currentBranchId: nextOwnerBranchId,
         currentUser: ownerUser,
         isAuthenticated: true,
+        pendingLoginSpaceSelection: null,
         securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(ownerUser),
+        ...(targetSpace
+          ? (mapStaffRoleToSwitcherState(targetOwnerCategory, 'Owner') as Partial<AppState>)
+          : {}),
       };
       globalState = {
         ...nextDraft,
         activeScreen: resolveLandingScreenForState(nextDraft),
       };
+      if (targetSpace) {
+        applyFacilityAccentCssVars(
+          targetOwnerCategory,
+          globalState.theme,
+          normalizeAppPalette(globalState.palette)
+        );
+        if (nextOwnerBranchId) {
+          ensureBranchSubscription(nextOwnerBranchId);
+        }
+      }
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
       notify();
@@ -51896,6 +52448,7 @@ export function useAtriumStore() {
     isFocusMode: state.isFocusMode ?? false,
     isListPodExpanded: state.isListPodExpanded || false,
     pendingFacilitySwitch: state.pendingFacilitySwitch || null,
+    pendingLoginSpaceSelection: state.pendingLoginSpaceSelection || null,
     // Lists
     members: currentMembers,
     leads: currentLeads,

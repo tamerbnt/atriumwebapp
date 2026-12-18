@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Lock,
   Mail,
@@ -13,12 +13,18 @@ import {
   X,
 } from 'lucide-react';
 import {
+  cancelPendingLoginSpaceSelectionAction,
+  completeCloudSpaceLoginAction,
+  resolveLocalLoginSpaces,
   selectCurrentStaffFromState,
   shallowEqualObjects,
   useAtriumActions,
   useAtriumSelector,
 } from '../../services/store';
-import { authService } from '../../lib/supabase/services/authService';
+import {
+  authService,
+  type LoginSpaceOption,
+} from '../../lib/supabase/services/authService';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { normalizePhone } from '../../utils/staffRules';
@@ -31,6 +37,7 @@ import { AtriumButton } from '../ui/AtriumButton';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
+import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
 
 interface LoginScreenProps {
   onStartOnboarding: () => void;
@@ -38,11 +45,12 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) => {
   const { login, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
-  const { staff, language, isLanguageAuto } = useAtriumSelector(
+  const { staff, language, isLanguageAuto, pendingLoginSpaceSelection } = useAtriumSelector(
     (s) => ({
       staff: selectCurrentStaffFromState(s),
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
+      pendingLoginSpaceSelection: s.pendingLoginSpaceSelection,
     }),
     shallowEqualObjects
   );
@@ -59,8 +67,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     identifier: string;
     password: string;
     matchedUserName?: string;
+    targetSpace?: {
+      businessId: string;
+      branchId: string;
+      staffId?: string | null;
+      role?: string | null;
+    };
   } | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
+
+  // Multi-branch space selector state (cloud tokens stay strictly in ref memory only)
+  const pendingCloudTokensRef = useRef<{ accessToken: string; refreshToken: string } | null>(null);
+  const [pendingSpacePick, setPendingSpacePick] = useState<{
+    email: string;
+    password: string;
+    spaces: LoginSpaceOption[];
+    mode: 'cloud' | 'local';
+    fullName?: string;
+    accountId?: string | null;
+  } | null>(null);
+  const [isEnteringSpace, setIsEnteringSpace] = useState(false);
+  const [spacePickError, setSpacePickError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      pendingCloudTokensRef.current = null;
+    };
+  }, []);
 
   // Forgot Password state (real Supabase reset flow + explicit non-cloud fallback notice)
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
@@ -160,22 +193,143 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
 
     if (cloudAuthConfigured && !isDemoModeEnabled()) {
+      const cleanEmail = email.trim();
       setIsGoogleLoading(true);
+      setSpacePickError(null);
       try {
-        const cloudRes = await authService.signIn(email.trim(), password);
-        if (cloudRes.error || !cloudRes.user) {
-          setError(
-            cloudRes.error?.message ||
-              (isAr
-                ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+        const resolveRes = await authService.resolveLoginWithPassword({
+          email: cleanEmail,
+          password,
+        });
+
+        if (resolveRes.unreachable) {
+          // Static-host fallback: sign in directly and let store onAuthStateChange
+          // open the space selector modal when multiple branches are available.
+          const cloudRes = await authService.signIn(cleanEmail, password);
+          if (cloudRes.error || !cloudRes.user) {
+            setError(
+              cloudRes.error?.message ||
+                (isAr
+                  ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+                  : isFr
+                  ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
+                  : 'Sign-in failed. Please check your email and password.')
+            );
+            return;
+          }
+          markOnboardedSession();
+          return;
+        }
+
+        if (!resolveRes.ok || !resolveRes.context || !resolveRes.sessionTokens) {
+          if (resolveRes.errorCode === 'EMAIL_LOGIN_DISABLED') {
+            setError(
+              isAr
+                ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
                 : isFr
-                ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
-                : 'Sign-in failed. Please check your email and password.')
+                ? 'La connexion par e-mail est désactivée pour ce compte.'
+                : 'Email sign-in is disabled for this account.'
+            );
+          } else if (resolveRes.errorCode === 'ACCOUNT_DISABLED') {
+            setError(
+              isAr
+                ? 'هذا الحساب معلق أو منتهي الخدمة حالياً.'
+                : isFr
+                ? 'Ce compte est actuellement suspendu ou désactivé.'
+                : 'This account is currently suspended or disabled.'
+            );
+          } else if (resolveRes.locked) {
+            setError(
+              resolveRes.error ||
+                (isAr
+                  ? 'تم قفل المحاولات مؤقتاً. يرجى المحاولة لاحقاً.'
+                  : isFr
+                  ? 'Trop de tentatives. Veuillez réessayer plus tard.'
+                  : 'Too many attempts. Please try again later.')
+            );
+          } else {
+            setError(
+              resolveRes.error ||
+                (isAr
+                  ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+                  : isFr
+                  ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
+                  : 'Sign-in failed. Please check your email and password.')
+            );
+          }
+          return;
+        }
+
+        const ctx = resolveRes.context;
+        const tokens = resolveRes.sessionTokens;
+
+        if (ctx.state === 'onboarding_required' || ctx.state === 'invite_pending') {
+          pendingCloudTokensRef.current = null;
+          const applyRes = await authService.applyVerifiedSession(
+            tokens.accessToken,
+            tokens.refreshToken
           );
+          if (applyRes.error) {
+            setError(applyRes.error.message);
+            return;
+          }
+          markOnboardedSession();
+          return;
+        }
+
+        if (ctx.availableSpaces.length > 1) {
+          pendingCloudTokensRef.current = {
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+          };
+          setPendingSpacePick({
+            email: ctx.email || cleanEmail,
+            password: '',
+            spaces: ctx.availableSpaces,
+            mode: 'cloud',
+            fullName: ctx.fullName,
+            accountId: ctx.accountId,
+          });
+          return;
+        }
+
+        if (ctx.availableSpaces.length === 1) {
+          const onlySpace = ctx.availableSpaces[0];
+          const finishRes = await completeCloudSpaceLoginAction({
+            businessId: onlySpace.businessId,
+            branchId: onlySpace.branchId,
+            staffId: onlySpace.staffId || ctx.staffId,
+            role: onlySpace.role || ctx.role,
+            roleKey: onlySpace.roleKey || ctx.roleKey,
+            customJobTitle: onlySpace.customJobTitle || ctx.customJobTitle,
+            accountId: ctx.accountId || onlySpace.accountId,
+            fullName: ctx.fullName,
+            email: ctx.email || cleanEmail,
+            businessCategory: onlySpace.businessCategory,
+            businessName: onlySpace.businessName,
+            branchName: onlySpace.branchName,
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+          });
+          if (!finishRes.success) {
+            setError(finishRes.error || 'Unable to complete sign-in.');
+            return;
+          }
+          markOnboardedSession();
+          return;
+        }
+
+        const fallbackSession = await authService.applyVerifiedSession(
+          tokens.accessToken,
+          tokens.refreshToken
+        );
+        if (fallbackSession.error) {
+          setError(fallbackSession.error.message);
           return;
         }
         markOnboardedSession();
       } catch (err: any) {
+        pendingCloudTokensRef.current = null;
         setError(err?.message || 'Unable to reach authentication service.');
       } finally {
         setIsGoogleLoading(false);
@@ -183,40 +337,87 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       return;
     }
 
+    // Local / demo mode flow
     const cleanInput = email.trim().toLowerCase();
     const normInput = normalizePhone(email);
-    const localStaffMatch = staff.find((s) => {
+    const localMatches = staff.filter((s) => {
+      if (s.deletedAt) return false;
       const matchEmail = (s.email || '').toLowerCase() === cleanInput;
       const matchPhone = normInput.length >= 8 && normalizePhone(s.phoneNumber) === normInput;
       return matchEmail || matchPhone;
     });
-    if (localStaffMatch) {
-      if (localStaffMatch.canLoginEmail === false && cleanInput.includes('@')) {
+
+    const localSpacesResult = resolveLocalLoginSpaces(email);
+    if (localSpacesResult.status === 'email_login_disabled') {
+      setError(
+        isAr
+          ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
+          : isFr
+          ? 'La connexion par e-mail est désactivée pour ce compte.'
+          : 'Email sign-in is disabled for this account.'
+      );
+      return;
+    }
+    if (localSpacesResult.status === 'disabled') {
+      setError(
+        isAr
+          ? 'هذا الحساب معلق أو منتهي الخدمة حالياً.'
+          : isFr
+          ? 'Ce compte est actuellement suspendu ou désactivé.'
+          : 'This account is currently suspended or disabled.'
+      );
+      return;
+    }
+
+    const emailAllowedLocalMatches = cleanInput.includes('@')
+      ? localMatches.filter((s) => s.canLoginEmail !== false)
+      : localMatches;
+    const hashedCandidates = emailAllowedLocalMatches.filter((s) => Boolean(s.localPasswordHash));
+    if (hashedCandidates.length > 0) {
+      let anyPasswordValid = false;
+      for (const candidate of hashedCandidates) {
+        if (await verifyLocalStaffPassword(password, candidate.localPasswordHash!)) {
+          anyPasswordValid = true;
+          break;
+        }
+      }
+      if (!anyPasswordValid) {
         setError(
           isAr
-            ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
+            ? 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
             : isFr
-            ? 'La connexion par e-mail est désactivée pour ce compte.'
-            : 'Email sign-in is disabled for this account.'
+            ? 'Mot de passe incorrect. Veuillez réessayer.'
+            : 'Incorrect password. Please try again.'
         );
         return;
       }
-      if (localStaffMatch.localPasswordHash) {
-        const pwValid = await verifyLocalStaffPassword(password, localStaffMatch.localPasswordHash);
-        if (!pwValid) {
-          setError(
-            isAr
-              ? 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
-              : isFr
-              ? 'Mot de passe incorrect. Veuillez réessayer.'
-              : 'Incorrect password. Please try again.'
-          );
-          return;
-        }
-      }
     }
 
-    const res = login(email, password);
+    if (localSpacesResult.status === 'ok' && localSpacesResult.spaces.length > 1) {
+      setSpacePickError(null);
+      setPendingSpacePick({
+        email: email.trim(),
+        password,
+        spaces: localSpacesResult.spaces,
+        mode: 'local',
+      });
+      return;
+    }
+
+    const singleSpace =
+      localSpacesResult.status === 'ok' && localSpacesResult.spaces.length === 1
+        ? localSpacesResult.spaces[0]
+        : undefined;
+    const targetSpaceArg = singleSpace
+      ? {
+          businessId: singleSpace.businessId,
+          branchId: singleSpace.branchId,
+          staffId: singleSpace.staffId,
+          role: singleSpace.role,
+        }
+      : undefined;
+
+    const res = login(email, password, undefined, targetSpaceArg);
     if (res.success) {
       markOnboardedSession();
     } else {
@@ -225,6 +426,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           identifier: email,
           password,
           matchedUserName: res.matchedUserName,
+          targetSpace: targetSpaceArg,
         });
         setTwoFaCode('');
         return;
@@ -240,6 +442,158 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
   };
 
+  const handleSpaceSelect = async (space: LoginSpaceOption) => {
+    setSpacePickError(null);
+    setIsEnteringSpace(true);
+    try {
+      // Cloud email/password flow (tokens held in ref only)
+      if (pendingSpacePick?.mode === 'cloud') {
+        const tokens = pendingCloudTokensRef.current;
+        if (!tokens) {
+          setSpacePickError(
+            isAr
+              ? 'انتهت صلاحية الجلسة المؤقتة. يرجى تسجيل الدخول مجدداً.'
+              : isFr
+              ? 'Session temporaire expirée. Veuillez vous reconnecter.'
+              : 'Temporary session expired. Please sign in again.'
+          );
+          return;
+        }
+        const selectRes = await authService.selectLoginSpace({
+          accessToken: tokens.accessToken,
+          businessId: space.businessId,
+          branchId: space.branchId,
+        });
+        if (!selectRes.ok || !selectRes.context) {
+          setSpacePickError(
+            selectRes.error ||
+              (isAr
+                ? 'تعذر الدخول إلى المساحة المحددة.'
+                : isFr
+                ? 'Impossible d’ouvrir l’espace sélectionné.'
+                : 'Unable to enter the selected space.')
+          );
+          return;
+        }
+        const verifiedCtx = selectRes.context;
+        const finishRes = await completeCloudSpaceLoginAction({
+          businessId: verifiedCtx.businessId,
+          branchId: verifiedCtx.branchId,
+          staffId: verifiedCtx.staffId,
+          role: verifiedCtx.role,
+          roleKey: verifiedCtx.roleKey,
+          customJobTitle: verifiedCtx.customJobTitle,
+          accountId: verifiedCtx.accountId || pendingSpacePick.accountId,
+          fullName: verifiedCtx.fullName || pendingSpacePick.fullName,
+          email: verifiedCtx.email || pendingSpacePick.email,
+          businessCategory: space.businessCategory,
+          businessName: space.businessName,
+          branchName: space.branchName,
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+        });
+        if (!finishRes.success) {
+          setSpacePickError(
+            finishRes.error ||
+              (isAr
+                ? 'تعذر الدخول إلى المساحة المحددة.'
+                : isFr
+                ? 'Impossible d’ouvrir l’espace sélectionné.'
+                : 'Unable to enter the selected space.')
+          );
+          return;
+        }
+        pendingCloudTokensRef.current = null;
+        setPendingSpacePick(null);
+        markOnboardedSession();
+        return;
+      }
+
+      // Local / demo multi-branch flow
+      if (pendingSpacePick?.mode === 'local') {
+        const targetSpaceArg = {
+          businessId: space.businessId,
+          branchId: space.branchId,
+          staffId: space.staffId,
+          role: space.role,
+        };
+        const res = login(
+          pendingSpacePick.email,
+          pendingSpacePick.password,
+          undefined,
+          targetSpaceArg
+        );
+        if (res.success) {
+          setPendingSpacePick(null);
+          markOnboardedSession();
+          return;
+        }
+        if (res.requires2fa) {
+          const id = pendingSpacePick.email;
+          const pw = pendingSpacePick.password;
+          setPendingSpacePick(null);
+          setPending2fa({
+            identifier: id,
+            password: pw,
+            matchedUserName: res.matchedUserName,
+            targetSpace: targetSpaceArg,
+          });
+          setTwoFaCode('');
+          return;
+        }
+        setSpacePickError(
+          res.message ||
+            (isAr
+              ? 'تعذر الدخول إلى المساحة المحددة.'
+              : isFr
+              ? 'Impossible d’ouvrir l’espace sélectionné.'
+              : 'Unable to enter the selected space.')
+        );
+        return;
+      }
+
+      // Google OAuth / fallback signIn multi-branch flow
+      if (pendingLoginSpaceSelection) {
+        const finishRes = await completeCloudSpaceLoginAction({
+          businessId: space.businessId,
+          branchId: space.branchId,
+          staffId: space.staffId,
+          role: space.role,
+          roleKey: space.roleKey,
+          customJobTitle: space.customJobTitle,
+          businessCategory: space.businessCategory,
+          businessName: space.businessName,
+          branchName: space.branchName,
+          email: pendingLoginSpaceSelection.email,
+        });
+        if (!finishRes.success) {
+          setSpacePickError(
+            finishRes.error ||
+              (isAr
+                ? 'تعذر الدخول إلى المساحة المحددة.'
+                : isFr
+                ? 'Impossible d’ouvrir l’espace sélectionné.'
+                : 'Unable to enter the selected space.')
+          );
+          return;
+        }
+        markOnboardedSession();
+      }
+    } finally {
+      setIsEnteringSpace(false);
+    }
+  };
+
+  const handleSpaceCancel = async () => {
+    pendingCloudTokensRef.current = null;
+    setSpacePickError(null);
+    const hadOauthPrompt = !pendingSpacePick && Boolean(pendingLoginSpaceSelection);
+    setPendingSpacePick(null);
+    if (hadOauthPrompt) {
+      await cancelPendingLoginSpaceSelectionAction();
+    }
+  };
+
   const handle2faSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!pending2fa) return;
@@ -248,7 +602,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       setError(t('phase2_sec_2fa_enter_code', language));
       return;
     }
-    const res = login(pending2fa.identifier || email, pending2fa.password || password, cleanCode);
+    const res = login(
+      pending2fa.identifier || email,
+      pending2fa.password || password,
+      cleanCode,
+      pending2fa.targetSpace
+    );
     if (res.success) {
       markOnboardedSession();
       setPending2fa(null);
@@ -864,6 +1223,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           )}
         </div>
       </KineticModalShell>
+
+      {/* Multi-Branch Space Selector Modal */}
+      <LoginSpaceSelectorModal
+        isOpen={Boolean(
+          (pendingSpacePick && pendingSpacePick.spaces.length > 1) ||
+            (pendingLoginSpaceSelection && pendingLoginSpaceSelection.spaces.length > 1)
+        )}
+        email={pendingSpacePick?.email || pendingLoginSpaceSelection?.email || email.trim()}
+        spaces={pendingSpacePick?.spaces || pendingLoginSpaceSelection?.spaces || []}
+        language={language}
+        isSubmitting={isEnteringSpace}
+        error={spacePickError}
+        onSelect={handleSpaceSelect}
+        onCancel={handleSpaceCancel}
+      />
     </OnboardingBackdrop>
   );
 };

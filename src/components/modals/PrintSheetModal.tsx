@@ -303,7 +303,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
         isPrintModal={true}
         dir={isRtl ? 'rtl' : 'ltr'}
         maxWidthClass={`${widthClass} print:max-w-none`}
-        scrimClassName="bg-black/55 backdrop-blur-xs print:bg-white print:p-0 print:static print:z-auto"
+        scrimClassName="bg-black/62 print:bg-white print:p-0 print:static print:z-auto"
         zIndexClass="z-[120]"
         ariaLabel={title}
       >

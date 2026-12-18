@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Check, Pointer } from 'lucide-react';
 import {
+  useAtriumActions,
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
@@ -9,17 +10,25 @@ import {
   setScreenAction,
   openSettingsTabAction,
   setSettingsTabAction,
+  setSettingsBusinessSubTabAction,
   ActiveScreen,
 } from '../../services/store';
 import { useTranslation } from '../../utils/useTranslation';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../utils/staffRules';
-import { canAccessRoute, type RolePermissionState } from '../../utils/routePermissions';
+import {
+  canAccessRoute,
+  getScreenAccessMode,
+  type RolePermissionState,
+} from '../../utils/routePermissions';
+import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
 import { getCachedCategoryGuidePack, loadCategoryGuidePack } from '../categories';
 import { SHARED_TOUR_STEPS, getGuideUiStrings } from '../tour/sharedTour';
 import {
   assignSpotlightEdgesWithAsymmetry,
   clampNum,
   GuidePhysicsLoop,
+  snapCardPosition,
+  snapSpotlightEdges,
   type GuideSpringBank,
 } from '../guidePhysics';
 import {
@@ -29,8 +38,8 @@ import {
   DESKTOP_MODAL_WIDTH,
 } from '../guidePlacement';
 import {
+  doesElementMatchSelector,
   measureElementRectBox,
-  querySingleGuideSelector,
   resolveGuideTargetBounded,
   scrollTargetIntoViewIfNeeded,
 } from '../targetResolver';
@@ -40,6 +49,7 @@ import {
   getVisibleTourSteps,
   guideController,
   resolveMissionTargetForRole,
+  resolvePreferredToolbarScreen,
   useGuideSnapshot,
 } from '../guideStore';
 import type { CategoryGuidePack, GuideCardSide, RectBox } from '../guideTypes';
@@ -60,6 +70,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 }) => {
   const { isRtl } = useTranslation();
   const snap = useGuideSnapshot();
+  const { isCurrentSessionOwner } = useAtriumActions();
+  const isOwnerSession = isCurrentSessionOwner();
 
   const {
     accountId,
@@ -167,6 +179,25 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
   );
 
   const effectiveRole = getEffectiveUserRole(canonicalCategory, permState);
+  const categoryCapabilities = useMemo(
+    () => resolveCategoryCapabilities(canonicalCategory, effectiveRole, businessConfig),
+    [canonicalCategory, effectiveRole, businessConfig]
+  );
+  const businessSize = businessConfig?.businessSize ?? null;
+  const preferencesOnly =
+    getScreenAccessMode(canonicalCategory, permState, 'settings') === 'none';
+
+  const tourContextOptions = useMemo(
+    () => ({
+      accountId,
+      businessSize,
+      isOwner: isOwnerSession,
+      preferencesOnly,
+      capabilities: categoryCapabilities,
+    }),
+    [accountId, businessSize, isOwnerSession, preferencesOnly, categoryCapabilities]
+  );
+
   const [categoryPack, setCategoryPack] = useState<CategoryGuidePack | null>(() =>
     getCachedCategoryGuidePack(canonicalCategory)
   );
@@ -189,13 +220,31 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         }
         setScreenAction(screen as ActiveScreen);
       },
-      openSettingsTab: (tab) => {
+      openSettingsTab: (tab, subTab) => {
         if (!canAccessRoute(canonicalCategoryRef.current, permStateRef.current, 'settings')) {
           setSettingsTabAction('preferences');
           setScreenAction('preferences');
           return;
         }
-        openSettingsTabAction(tab as any);
+        openSettingsTabAction(tab as any, null, subTab ?? null);
+      },
+      openBusinessSubTab: (subTab) => {
+        setSettingsBusinessSubTabAction(subTab);
+      },
+      openWebsiteTab: () => {
+        setScreenAction('website' as ActiveScreen);
+      },
+      openWorkspaceTab: () => {
+        setScreenAction('bi_reports' as ActiveScreen);
+      },
+      openToolbarScreen: () => {
+        const target = resolvePreferredToolbarScreen(
+          canonicalCategoryRef.current,
+          permStateRef.current
+        );
+        if (target) {
+          setScreenAction(target as ActiveScreen);
+        }
       },
       ensureHome: () => {
         setScreenAction('home');
@@ -241,6 +290,10 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         role: effectiveRole,
         language,
         permState,
+        businessSize,
+        isOwner: isOwnerSession,
+        preferencesOnly,
+        capabilities: categoryCapabilities,
       },
       !autoBootBlocked
     );
@@ -252,6 +305,10 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     effectiveRole,
     language,
     permState,
+    businessSize,
+    isOwnerSession,
+    preferencesOnly,
+    categoryCapabilities,
     autoBootBlocked,
   ]);
 
@@ -267,6 +324,13 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
   const activeSideRef = useRef<GuideCardSide>(null);
   const prevFocusableRef = useRef<HTMLElement | null>(null);
   const sheetPosRef = useRef<'center' | 'bottom' | 'top'>('center');
+  const lastEntryKeyRef = useRef<string | null>(null);
+  const wasVisibleRef = useRef(false);
+  const needsSnapOnResolveRef = useRef(true);
+  const hasCtaRef = useRef(false);
+  const activePrimarySelectorRef = useRef<string | null>(null);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const observedTargetElRef = useRef<HTMLElement | null>(null);
 
   const reducedMotion = useMemo(() => {
     const prefersSys =
@@ -312,10 +376,11 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
     if (cardRef.current) {
       const o = clampNum(bank.cv.x, 0, 1);
-      const liftY = (1 - bank.cv.x) * 16;
-      // Snap card coordinates cleanly to device pixels on settle to keep SVG lines and text sharp
-      const cxOut = cardMoving ? bank.cx.x : snapDpr(bank.cx.x, dpr);
-      const cyOut = cardMoving ? bank.cy.x + liftY : snapDpr(bank.cy.x + liftY, dpr);
+      // Clamp lift strictly >= 0 to prevent negative bobbing on entry
+      const liftY = Math.max(0, (1 - o) * 14);
+      // Consistent DPR snapping across moving and settled frames avoids micro-jump on settle
+      const cxOut = snapDpr(bank.cx.x, dpr);
+      const cyOut = snapDpr(bank.cy.x + liftY, dpr);
 
       cardRef.current.classList.toggle('is-animating', cardMoving);
       cardRef.current.style.opacity = String(o);
@@ -325,7 +390,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     if (toastRef.current) {
       const to = clampNum(bank.ty.x, 0, 1);
       toastRef.current.style.opacity = String(to);
-      toastRef.current.style.transform = `translate3d(-50%, ${snapDpr((1 - bank.ty.x) * 22, dpr)}px, 0)`;
+      toastRef.current.style.transform = `translate3d(-50%, ${snapDpr((1 - to) * 22, dpr)}px, 0)`;
     }
 
     if (markRef.current) {
@@ -361,8 +426,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
   const uiStrings = getGuideUiStrings(language);
   const visibleTourSteps = useMemo(
-    () => getVisibleTourSteps(canonicalCategory, permState, accountId),
-    [canonicalCategory, permState, accountId]
+    () => getVisibleTourSteps(canonicalCategory, permState, tourContextOptions),
+    [canonicalCategory, permState, tourContextOptions]
   );
   const currentTourStep =
     snap.mode === 'tour'
@@ -413,7 +478,6 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
   }, [currentMission, canonicalCategory, permState, snap.activeNavId]);
 
   const [liveButtonLabel, setLiveButtonLabel] = useState<string | null>(null);
-  const [resolvedElVersion, setResolvedElVersion] = useState(0);
 
   const sanitizeGuideText = (text: string): string =>
     text
@@ -468,9 +532,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       const totalVisible = Math.max(1, visibleTourSteps.length);
       const shownNum = Math.min(totalVisible, visibleTourIndex + 1);
       const stepLabel =
-        totalVisible === SHARED_TOUR_STEPS.length
-          ? currentTourStep.label[language] || currentTourStep.label.fr
-          : language === 'ar'
+        language === 'ar'
           ? `الخطوة ${shownNum} / ${totalVisible}`
           : language === 'en'
           ? `Step ${shownNum} / ${totalVisible}`
@@ -497,9 +559,11 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     return null;
   }, [snap.mode, visibleTourSteps.length, visibleTourIndex, currentMission, resolvedMission, liveButtonLabel, currentTourStep, language, uiStrings]);
 
+  hasCtaRef.current = Boolean(modalContent?.cta);
+
   // Apply target geometry to springs cleanly (measuring DOM outside draw())
   const placeAndTarget = useCallback(
-    (el: HTMLElement | null, side: GuideCardSide) => {
+    (el: HTMLElement | null, side: GuideCardSide, snapImmediately = false) => {
       const loop = physicsRef.current;
       if (!loop) return;
       const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
@@ -508,8 +572,6 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       const box: RectBox = el
         ? measureElementRectBox(el)
         : { l: vw / 2, t: vh / 2, r: vw / 2, b: vh / 2 };
-
-      assignSpotlightEdgesWithAsymmetry(loop.bank, box);
 
       const cardEl = cardRef.current;
       const cw =
@@ -533,14 +595,46 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         cardEl.setAttribute('data-mobile-sheet', placement.mobileSheetPosition);
       }
 
-      loop.bank.cx.t = placement.x;
-      loop.bank.cy.t = placement.y;
+      if (snapImmediately) {
+        snapSpotlightEdges(loop.bank, box);
+        snapCardPosition(loop.bank, placement.x, placement.y);
+        drawFrame(loop.bank);
+      } else {
+        assignSpotlightEdgesWithAsymmetry(loop.bank, box);
+        loop.bank.cx.t = placement.x;
+        loop.bank.cy.t = placement.y;
+      }
       loop.wake();
     },
-    [isRtl]
+    [isRtl, drawFrame]
   );
 
-  // Sync progress mark spring & scrim visibility whenever mode/step/done changes
+  const attachTargetToResizeObserver = useCallback((el: HTMLElement | null) => {
+    const ro = resizeObserverRef.current;
+    if (!ro) return;
+    if (observedTargetElRef.current && observedTargetElRef.current !== el) {
+      try {
+        ro.unobserve(observedTargetElRef.current);
+      } catch {
+        // ignore detached node errors
+      }
+      observedTargetElRef.current = null;
+    }
+    if (el && el.isConnected && observedTargetElRef.current !== el) {
+      try {
+        ro.observe(el);
+        observedTargetElRef.current = el;
+      } catch {
+        // ignore observe errors
+      }
+    }
+  }, []);
+
+  // Sync progress mark spring & scrim visibility; reset cv ONLY on real open or step/mission change
+  const entryKey = isModalVisible
+    ? `${snap.mode}:${snap.stepIndex}:${snap.activeModuleId || ''}:${snap.activeNavId || ''}`
+    : null;
+
   useEffect(() => {
     const loop = physicsRef.current;
     if (!loop) return;
@@ -560,11 +654,26 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     loop.bank.pg.t = p;
 
     if (isModalVisible) {
+      const openingFromClosed = !wasVisibleRef.current;
+      const entryChanged = lastEntryKeyRef.current !== entryKey;
+      wasVisibleRef.current = true;
+      lastEntryKeyRef.current = entryKey;
+
       loop.bank.scr.t = 1;
-      loop.bank.cv.x = 0;
-      loop.bank.cv.v = 0;
-      loop.bank.cv.t = 1;
+      if (openingFromClosed) {
+        needsSnapOnResolveRef.current = true;
+        loop.bank.cv.x = 0;
+        loop.bank.cv.v = 0;
+        loop.bank.cv.t = 1;
+      } else if (entryChanged) {
+        loop.bank.cv.x = 0.25;
+        loop.bank.cv.v = 0;
+        loop.bank.cv.t = 1;
+      }
     } else {
+      wasVisibleRef.current = false;
+      lastEntryKeyRef.current = null;
+      needsSnapOnResolveRef.current = true;
       loop.bank.scr.t = 0;
       loop.bank.cv.t = 0;
     }
@@ -572,6 +681,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     loop.wake();
   }, [
     snap.mode,
+    entryKey,
     visibleTourIndex,
     visibleTourSteps.length,
     snap.completedModules,
@@ -593,12 +703,15 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     loop.wake();
   }, [snap.toastMessage, snap.toastNonce]);
 
-  // Resolve DOM target on step / mission / screen changes (bounded 1500ms observer)
+  // Resolve DOM target on step / mission / screen changes (6.5s bounded wait + 20s late-mount promotion)
   useEffect(() => {
     setLiveButtonLabel(null);
     if (!isModalVisible) {
       targetElRef.current = null;
       activeSideRef.current = null;
+      activePrimarySelectorRef.current = null;
+      attachTargetToResizeObserver(null);
+      guideController.setTargetWaiting(false);
       return;
     }
 
@@ -624,6 +737,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         : currentTourStep?.side ?? null;
 
     activeSideRef.current = side;
+    activePrimarySelectorRef.current = selector;
 
     let cancelled = false;
     let sbObserver: MutationObserver | null = null;
@@ -643,87 +757,103 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       sbObserver = null;
     };
 
-    const waitHandle = resolveGuideTargetBounded(selector, fallbackSel, (el) => {
-      if (cancelled) return;
-      targetElRef.current = el;
-      setResolvedElVersion((v) => v + 1);
-      guideController.setTargetNotFoundFallback(Boolean(selector) && !el);
+    const waitHandle = resolveGuideTargetBounded(
+      selector,
+      fallbackSel,
+      (el) => {
+        if (cancelled) return;
+        targetElRef.current = el;
+        attachTargetToResizeObserver(el);
+        guideController.setTargetNotFoundFallback(Boolean(selector) && !el);
 
-      const primaryMatched = Boolean(
-        snap.mode === 'micro' &&
-          el &&
-          selector &&
-          querySingleGuideSelector(selector) === el
-      );
-      if (primaryMatched && el && el.tagName === 'BUTTON') {
-        const rawText = (el.textContent || '')
-          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-          .replace(/!/g, '')
-          .replace(/[→←↑↓]/g, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        if (rawText.length >= 2 && rawText.length <= 44) {
-          setLiveButtonLabel(rawText);
+        const primaryMatched = Boolean(
+          snap.mode === 'micro' &&
+            el &&
+            selector &&
+            doesElementMatchSelector(el, selector)
+        );
+        if (primaryMatched && el && el.tagName === 'BUTTON') {
+          const rawText = (el.textContent || '')
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+            .replace(/!/g, '')
+            .replace(/[→←↑↓]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (rawText.length >= 2 && rawText.length <= 44) {
+            setLiveButtonLabel(rawText);
+          } else {
+            setLiveButtonLabel(null);
+          }
         } else {
           setLiveButtonLabel(null);
         }
-      } else {
-        setLiveButtonLabel(null);
-      }
 
-      const measureTarget = () => {
-        if (cancelled) return;
-        const activeEl = targetElRef.current;
-        if (activeEl && activeEl.isConnected) {
-          scrollTargetIntoViewIfNeeded(activeEl);
-          placeAndTarget(activeEl, side);
-        } else {
-          placeAndTarget(null, null);
-        }
-      };
-
-      const navRoot = el?.closest('[data-sb-root]') as HTMLElement | null;
-      const trackSidebarUntilSettled = () => {
-        if (cancelled || !navRoot) return;
-        const startMs = Date.now();
-        const pump = () => {
-          sbRaf = 0;
+        const measureTargetOnce = (scrollFirst: boolean) => {
           if (cancelled) return;
-          measureTarget();
-          const stillMoving = navRoot.hasAttribute('data-sb-moving');
-          if (stillMoving && Date.now() - startMs < 550) {
-            sbRaf = requestAnimationFrame(pump);
+          const activeEl = targetElRef.current;
+          const shouldSnap = needsSnapOnResolveRef.current;
+          needsSnapOnResolveRef.current = false;
+          if (activeEl && activeEl.isConnected) {
+            if (scrollFirst) {
+              scrollTargetIntoViewIfNeeded(activeEl);
+            }
+            placeAndTarget(activeEl, side, shouldSnap);
+          } else {
+            placeAndTarget(null, null, shouldSnap);
           }
         };
-        if (sbRaf) cancelAnimationFrame(sbRaf);
-        sbRaf = requestAnimationFrame(pump);
-      };
 
-      // Measure on next frame after scroll + DOM layout settle
-      requestAnimationFrame(() => {
-        if (cancelled) return;
-        measureTarget();
-        if (navRoot && typeof MutationObserver !== 'undefined') {
-          sbObserver?.disconnect();
-          sbObserver = new MutationObserver(() => {
+        const navRoot = el?.closest('[data-sb-root]') as HTMLElement | null;
+        const trackSidebarUntilSettled = () => {
+          if (cancelled || !navRoot) return;
+          const startMs = Date.now();
+          const pump = () => {
+            sbRaf = 0;
+            if (cancelled) return;
+            // Never call scrollIntoView inside rAF — avoids scroll event feedback jitter
+            measureTargetOnce(false);
+            const stillMoving = navRoot.hasAttribute('data-sb-moving');
+            if (stillMoving && Date.now() - startMs < 550) {
+              sbRaf = requestAnimationFrame(pump);
+            }
+          };
+          if (sbRaf) cancelAnimationFrame(sbRaf);
+          sbRaf = requestAnimationFrame(pump);
+        };
+
+        // Measure on next frame after scroll + DOM layout settle
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          measureTargetOnce(true);
+          if (navRoot && typeof MutationObserver !== 'undefined') {
+            sbObserver?.disconnect();
+            sbObserver = new MutationObserver(() => {
+              trackSidebarUntilSettled();
+            });
+            sbObserver.observe(navRoot, {
+              attributes: true,
+              attributeFilter: ['data-sb-moving', 'data-open', 'data-overlay'],
+            });
+            // Track any initial glide or drawer slide-in immediately
             trackSidebarUntilSettled();
-          });
-          sbObserver.observe(navRoot, {
-            attributes: true,
-            attributeFilter: ['data-sb-moving', 'data-open', 'data-overlay'],
-          });
-          // Track any initial glide or drawer slide-in immediately
-          trackSidebarUntilSettled();
-          sbSafetyTimer = setTimeout(() => {
-            if (!cancelled) measureTarget();
-          }, 320);
-        }
-      });
-    });
+            sbSafetyTimer = setTimeout(() => {
+              if (!cancelled) measureTargetOnce(false);
+            }, 320);
+          }
+        });
+      },
+      {
+        onWaitingChange: (waiting) => {
+          if (!cancelled) {
+            guideController.setTargetWaiting(waiting);
+          }
+        },
+      }
+    );
 
     const focusTimer = setTimeout(() => {
       if (cancelled) return;
-      if (ctaRef.current && modalContent?.cta) {
+      if (ctaRef.current && hasCtaRef.current) {
         try {
           ctaRef.current.focus({ preventScroll: true });
         } catch {
@@ -749,12 +879,17 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     currentMission,
     resolvedMission,
     placeAndTarget,
-    modalContent?.cta,
+    attachTargetToResizeObserver,
   ]);
 
-  // Keep spotlight aligned on resize, scroll, TopBar size changes, or card/target size changes while visible
+  // Keep a single stable ResizeObserver across steps while visible to avoid spurious observe() kicks
   useEffect(() => {
-    if (!isModalVisible) return;
+    if (!isModalVisible) {
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      observedTargetElRef.current = null;
+      return;
+    }
     let raf = 0;
     const scheduleReposition = () => {
       if (raf) return;
@@ -762,39 +897,36 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         raf = 0;
         const el = targetElRef.current;
         if (el && el.isConnected) {
-          placeAndTarget(el, activeSideRef.current);
+          placeAndTarget(el, activeSideRef.current, false);
         } else {
-          placeAndTarget(null, null);
+          placeAndTarget(null, null, false);
         }
       });
     };
 
-    let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(scheduleReposition);
+      const ro = new ResizeObserver(scheduleReposition);
+      resizeObserverRef.current = ro;
       if (cardRef.current) ro.observe(cardRef.current);
-      if (targetElRef.current) ro.observe(targetElRef.current);
       const topBarEl = document.querySelector('[data-guide-target="topbar-root"]');
       if (topBarEl) ro.observe(topBarEl);
+      if (targetElRef.current && targetElRef.current.isConnected) {
+        ro.observe(targetElRef.current);
+        observedTargetElRef.current = targetElRef.current;
+      }
     }
 
     window.addEventListener('resize', scheduleReposition);
     window.addEventListener('scroll', scheduleReposition, true);
     return () => {
       if (raf) cancelAnimationFrame(raf);
-      ro?.disconnect();
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      observedTargetElRef.current = null;
       window.removeEventListener('resize', scheduleReposition);
       window.removeEventListener('scroll', scheduleReposition, true);
     };
-  }, [
-    isModalVisible,
-    placeAndTarget,
-    snap.stepIndex,
-    snap.activeModuleId,
-    snap.activeNavId,
-    activeScreen,
-    resolvedElVersion,
-  ]);
+  }, [isModalVisible, placeAndTarget]);
 
   // Focus save/restore + Escape handling
   useEffect(() => {
@@ -827,7 +959,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     }
   }, [isModalVisible, snap.mode]);
 
-  // Allow clicking spotlighted primary action button during micro-mission if no custom store event fires
+  // Allow clicking spotlighted PRIMARY action button during micro-mission (never auto-complete on fallbacks)
   useEffect(() => {
     if (snap.mode !== 'micro' || !currentMission) return;
     const onDocClick = (e: MouseEvent) => {
@@ -837,6 +969,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       if (target.closest('input, textarea, select')) return;
       const el = targetElRef.current;
       if (!el || !(el === target || el.contains(target))) return;
+      const primarySel = activePrimarySelectorRef.current;
+      if (!primarySel || !doesElementMatchSelector(el, primarySel)) return;
       const clickable = target.closest('button, a, [role="button"]') as
         | (HTMLElement & { disabled?: boolean })
         | null;
@@ -951,6 +1085,17 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
               {/* Row 3: Concise concrete body copy */}
               <p className="atrium-guide-body">{modalContent.body}</p>
+
+              {/* Calm inline loading / fallback feedback on low connection */}
+              {snap.targetWaiting ? (
+                <div className="atrium-guide-notice" role="status">
+                  <span>{uiStrings.waitingTargetLabel}</span>
+                </div>
+              ) : snap.targetNotFoundFallback ? (
+                <div className="atrium-guide-notice" role="status">
+                  <span>{uiStrings.targetFallbackNotice}</span>
+                </div>
+              ) : null}
 
               {/* Row 4: Action Hint (only on clickable steps) */}
               {modalContent.hint ? (

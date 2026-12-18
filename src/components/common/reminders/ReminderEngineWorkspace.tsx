@@ -476,6 +476,7 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
   return (
     <div
       data-testid="reminder-engine-workspace"
+      data-guide-target="settings-reminders"
       className="flex flex-col gap-[var(--card-gap,12px)] select-text"
     >
       {/* Compact Header Action Strip + Gateway Readiness */}

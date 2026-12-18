@@ -479,8 +479,19 @@ html[data-atr-motion='off']::view-transition-new(*) {
   display: none !important;
 }
 
+.kinetic-modal-scrim {
+  contain: layout style;
+}
+
+.kinetic-modal-scrim[data-animating='true'],
+.kinetic-modal-scrim[data-closing='true'] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .member-modal-dialog,
 .kinetic-modal-dialog {
+  contain: layout style;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   border-radius: var(--r-panel, 28px);
@@ -4867,6 +4878,20 @@ div[tabindex],
   background: var(--atr-hl);
   border-color: var(--line);
   color: var(--brand-text);
+}
+
+.atrium-guide-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--r-bar-ctl, 8px);
+  background: var(--chip);
+  color: var(--muted);
+  font-family: var(--font-ui, 'Allo', sans-serif);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
 }
 
 .atrium-guide-actions {

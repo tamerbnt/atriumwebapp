@@ -2219,6 +2219,504 @@ async function createApp() {
     });
   });
 
+  type ServerLoginSpace = {
+    accountId: string;
+    businessId: string;
+    businessName: string;
+    businessCategory: string;
+    businessLogoUrl?: string | null;
+    branchId: string;
+    branchName: string;
+    branchCode?: string | null;
+    branchAddress?: string | null;
+    isMainBranch: boolean;
+    staffId?: string | null;
+    role: string;
+    roleKey?: string | null;
+    customJobTitle?: string | null;
+  };
+
+  async function normalizeAndEnrichLoginSpaces(params: {
+    d: Record<string, unknown>;
+    resolvedState: string;
+    resolvedAccountId: string | null;
+    userEmail: string;
+    allowedBusinessIds: string[];
+    allowedBranchIds: string[];
+    branchRoles: Record<string, string>;
+    userClient: ReturnType<typeof createClient<any>>;
+  }): Promise<ServerLoginSpace[]> {
+    const rawSpaces = Array.isArray(params.d.available_spaces) ? params.d.available_spaces : [];
+    if (rawSpaces.length > 0) {
+      const normalized: ServerLoginSpace[] = [];
+      const seen = new Set<string>();
+      for (const item of rawSpaces) {
+        if (!item || typeof item !== 'object') continue;
+        const r = item as Record<string, unknown>;
+        const brId = typeof r.branch_id === 'string' ? r.branch_id.trim() : '';
+        const bizId = typeof r.business_id === 'string' ? r.business_id.trim() : '';
+        if (!brId || !bizId || seen.has(brId)) continue;
+        seen.add(brId);
+        normalized.push({
+          accountId:
+            (typeof r.account_id === 'string' && r.account_id.trim()) ||
+            params.resolvedAccountId ||
+            '',
+          businessId: bizId,
+          businessName:
+            (typeof r.business_name === 'string' && r.business_name.trim()) || 'Workspace',
+          businessCategory:
+            (typeof r.business_category === 'string' && r.business_category.trim()) ||
+            'pos_inventory',
+          businessLogoUrl:
+            typeof r.business_logo_url === 'string' && r.business_logo_url.trim()
+              ? r.business_logo_url.trim()
+              : null,
+          branchId: brId,
+          branchName:
+            (typeof r.branch_name === 'string' && r.branch_name.trim()) || 'Main Branch',
+          branchCode:
+            typeof r.branch_code === 'string' && r.branch_code.trim() ? r.branch_code.trim() : null,
+          branchAddress:
+            typeof r.branch_address === 'string' && r.branch_address.trim()
+              ? r.branch_address.trim()
+              : null,
+          isMainBranch: Boolean(r.is_main_branch),
+          staffId: typeof r.staff_id === 'string' && r.staff_id.trim() ? r.staff_id.trim() : null,
+          role: (typeof r.role === 'string' && r.role.trim()) || params.branchRoles[brId] || 'Staff',
+          roleKey:
+            typeof r.role_key === 'string' && r.role_key.trim() ? r.role_key.trim() : null,
+          customJobTitle:
+            typeof r.custom_job_title === 'string' && r.custom_job_title.trim()
+              ? r.custom_job_title.trim()
+              : null,
+        });
+      }
+      return normalized.sort((a, b) => {
+        if (a.isMainBranch !== b.isMainBranch) return a.isMainBranch ? -1 : 1;
+        const bizCmp = a.businessName.localeCompare(b.businessName);
+        if (bizCmp !== 0) return bizCmp;
+        return a.branchName.localeCompare(b.branchName);
+      });
+    }
+
+    // Fallback enrichment when SQL migration 202612180006 has not been applied yet.
+    // Strictly scoped to verified resolvedAccountId and allowedBranchIds/allowedBusinessIds.
+    if (!params.resolvedAccountId || !UUID_RE.test(params.resolvedAccountId)) {
+      return [];
+    }
+    if (params.resolvedState !== 'owner' && params.resolvedState !== 'staff') {
+      return [];
+    }
+    const reader = getAdminSupabase() || params.userClient;
+    const targetBranchIds = params.allowedBranchIds.filter((id) => UUID_RE.test(id));
+    if (targetBranchIds.length === 0) {
+      return [];
+    }
+
+    const [{ data: branchRows }, { data: bizRows }, { data: staffRows }] = await Promise.all([
+      reader
+        .from('branches')
+        .select('id, account_id, business_id, name, code, address, is_main_branch, is_active, deleted_at')
+        .eq('account_id', params.resolvedAccountId)
+        .in('id', targetBranchIds)
+        .is('deleted_at', null),
+      reader
+        .from('businesses')
+        .select('id, name, display_name, category, logo_url, is_active, deleted_at')
+        .eq('account_id', params.resolvedAccountId)
+        .is('deleted_at', null),
+      params.userEmail
+        ? reader
+            .from('staff')
+            .select('id, branch_id, role, is_active, status, deleted_at')
+            .eq('account_id', params.resolvedAccountId)
+            .ilike('email', params.userEmail)
+            .is('deleted_at', null)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const bizMap = new Map<string, any>();
+    for (const biz of bizRows || []) {
+      if (biz.is_active === false) continue;
+      if (
+        params.allowedBusinessIds.length > 0 &&
+        !params.allowedBusinessIds.includes(String(biz.id))
+      ) {
+        continue;
+      }
+      bizMap.set(String(biz.id), biz);
+    }
+
+    const staffByBranch = new Map<string, any>();
+    for (const st of staffRows || []) {
+      if (st.is_active === false || st.status === 'frozen' || st.status === 'terminated') continue;
+      if (st.branch_id && !staffByBranch.has(String(st.branch_id))) {
+        staffByBranch.set(String(st.branch_id), st);
+      }
+    }
+
+    const spaces: ServerLoginSpace[] = [];
+    for (const br of branchRows || []) {
+      if (br.is_active === false) continue;
+      const biz = bizMap.get(String(br.business_id));
+      if (!biz) continue;
+      const brId = String(br.id);
+      const matchedStaff = staffByBranch.get(brId);
+      const role =
+        (matchedStaff?.role ? String(matchedStaff.role) : '') ||
+        params.branchRoles[brId] ||
+        (params.d.role ? String(params.d.role) : 'Staff');
+      spaces.push({
+        accountId: params.resolvedAccountId,
+        businessId: String(biz.id),
+        businessName:
+          (typeof biz.display_name === 'string' && biz.display_name.trim()) ||
+          String(biz.name || 'Workspace'),
+        businessCategory: String(biz.category || 'pos_inventory'),
+        businessLogoUrl:
+          typeof biz.logo_url === 'string' && biz.logo_url.trim() ? biz.logo_url.trim() : null,
+        branchId: brId,
+        branchName: String(br.name || 'Main Branch'),
+        branchCode: typeof br.code === 'string' && br.code.trim() ? br.code.trim() : null,
+        branchAddress:
+          typeof br.address === 'string' && br.address.trim() ? br.address.trim() : null,
+        isMainBranch: Boolean(br.is_main_branch),
+        staffId:
+          matchedStaff?.id
+            ? String(matchedStaff.id)
+            : params.d.staff_id
+            ? String(params.d.staff_id)
+            : null,
+        role,
+        roleKey: role,
+        customJobTitle: null,
+      });
+    }
+
+    return spaces.sort((a, b) => {
+      if (a.isMainBranch !== b.isMainBranch) return a.isMainBranch ? -1 : 1;
+      const bizCmp = a.businessName.localeCompare(b.businessName);
+      if (bizCmp !== 0) return bizCmp;
+      return a.branchName.localeCompare(b.branchName);
+    });
+  }
+
+  app.post('/api/auth/login-resolve', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const maxAttempts =
+      typeof body.maxAttempts === 'number' && Number.isFinite(body.maxAttempts)
+        ? Math.max(3, Math.min(20, Math.round(body.maxAttempts)))
+        : 6;
+    const lockoutSeconds =
+      typeof body.lockoutSeconds === 'number' && Number.isFinite(body.lockoutSeconds)
+        ? Math.max(30, Math.min(3600, Math.round(body.lockoutSeconds)))
+        : 10 * 60;
+
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_EMAIL', error: 'A valid email address is required.' });
+      return;
+    }
+    if (!password) {
+      res.status(400).json({ ok: false, errorCode: 'MISSING_PASSWORD', error: 'Password is required.' });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!supabaseUrl || !anonKey) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'CLOUD_AUTH_NOT_CONFIGURED',
+        error: 'Cloud authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    const lockId = `login::${rawEmail}`;
+    const lock = getPinLockStatus('global', lockId, Date.now(), maxAttempts);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: lock.retryAfterSeconds,
+        errorCode: 'LOCKED_OUT',
+        error: 'Too many failed sign-in attempts. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: authData, error: authErr } = await authClient.auth.signInWithPassword({
+      email: rawEmail,
+      password,
+    });
+
+    if (authErr || !authData?.session?.access_token || !authData?.user) {
+      const nextLock = recordFailedPinAttempt('global', lockId, Date.now(), maxAttempts, lockoutSeconds);
+      res.status(nextLock.locked ? 429 : 401).json({
+        ok: false,
+        locked: nextLock.locked,
+        retryAfterSeconds: nextLock.retryAfterSeconds,
+        errorCode: 'INVALID_CREDENTIALS',
+        error: nextLock.locked
+          ? 'Too many failed sign-in attempts. Please wait before trying again.'
+          : authErr?.message || 'Invalid email or password.',
+      });
+      return;
+    }
+
+    clearPinLockout('global', lockId);
+
+    const accessToken = authData.session.access_token;
+    const refreshToken = authData.session.refresh_token;
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    let rpcRes = await userClient.rpc('resolve_auth_context', {
+      p_target_branch_id: null,
+    });
+    if (rpcRes.error && /function .* does not exist|p_target_branch_id/i.test(rpcRes.error.message || '')) {
+      rpcRes = await userClient.rpc('resolve_auth_context', {});
+    }
+
+    if (rpcRes.error || !rpcRes.data || typeof rpcRes.data !== 'object') {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: 'CONTEXT_RESOLUTION_FAILED',
+        error: 'Unable to resolve workspace access for this account.',
+      });
+      return;
+    }
+
+    const d = rpcRes.data as Record<string, unknown>;
+    const resolvedState = String(d.state || d.role_kind || 'onboarding_required');
+    const resolvedAccountId = d.account_id ? String(d.account_id) : null;
+    const reason = d.reason ? String(d.reason) : null;
+
+    if (resolvedState === 'disabled') {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: reason === 'email_login_disabled' ? 'EMAIL_LOGIN_DISABLED' : 'ACCOUNT_DISABLED',
+        error:
+          reason === 'email_login_disabled'
+            ? 'Email sign-in is disabled for this account.'
+            : 'This account is currently suspended or disabled.',
+      });
+      return;
+    }
+
+    const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
+      ? d.allowed_business_ids.map((id) => String(id))
+      : [];
+    const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
+      ? d.allowed_branch_ids.map((id) => String(id))
+      : [];
+    const branchRolesRaw =
+      d.branch_roles && typeof d.branch_roles === 'object' && !Array.isArray(d.branch_roles)
+        ? (d.branch_roles as Record<string, unknown>)
+        : {};
+    const branchRoles: Record<string, string> = {};
+    for (const [k, v] of Object.entries(branchRolesRaw)) {
+      if (typeof v === 'string' && v.trim()) {
+        branchRoles[k] = v.trim();
+      }
+    }
+
+    const availableSpaces = await normalizeAndEnrichLoginSpaces({
+      d,
+      resolvedState,
+      resolvedAccountId,
+      userEmail: (typeof d.email === 'string' && d.email.trim().toLowerCase()) || authData.user.email?.toLowerCase() || rawEmail,
+      allowedBusinessIds,
+      allowedBranchIds,
+      branchRoles,
+      userClient,
+    });
+
+    const singleSpace = availableSpaces.length === 1 ? availableSpaces[0] : null;
+    const resolvedRole =
+      singleSpace?.role ||
+      (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : 'Staff');
+    const resolvedRoleKey =
+      singleSpace?.roleKey || (typeof d.role_key === 'string' ? d.role_key : resolvedRole);
+
+    res.json({
+      ok: true,
+      requiresSpaceSelection: availableSpaces.length > 1,
+      context: {
+        state: resolvedState,
+        accountId: resolvedAccountId,
+        staffId: singleSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
+        fullName:
+          (typeof d.full_name === 'string' && d.full_name.trim()) ||
+          (typeof authData.user.user_metadata?.full_name === 'string' &&
+            authData.user.user_metadata.full_name.trim()) ||
+          rawEmail.split('@')[0],
+        email: (typeof d.email === 'string' && d.email.trim()) || authData.user.email || rawEmail,
+        role: resolvedRole,
+        roleKey: resolvedRoleKey,
+        customJobTitle:
+          singleSpace?.customJobTitle ??
+          (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
+        businessId: singleSpace?.businessId || allowedBusinessIds[0] || null,
+        branchId: singleSpace?.branchId || (d.branch_id ? String(d.branch_id) : allowedBranchIds[0] || null),
+        allowedBusinessIds,
+        allowedBranchIds,
+        branchRoles,
+        availableSpaces,
+      },
+      sessionTokens: {
+        accessToken,
+        refreshToken,
+      },
+    });
+  });
+
+  app.post('/api/auth/select-login-space', async (req, res) => {
+    const authHeader = req.headers.authorization || '';
+    const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : '';
+
+    if (!accessToken) {
+      res.status(401).json({ ok: false, errorCode: 'AUTH_REQUIRED', error: 'Authentication required.' });
+      return;
+    }
+    if (!branchId || !businessId) {
+      res.status(400).json({ ok: false, errorCode: 'MISSING_TARGET', error: 'Business and branch are required.' });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!supabaseUrl || !anonKey) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'CLOUD_AUTH_NOT_CONFIGURED',
+        error: 'Cloud authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const targetBranchUuid = UUID_RE.test(branchId) ? branchId : null;
+    const targetBusinessUuid = UUID_RE.test(businessId) ? businessId : null;
+
+    let rpcRes = await userClient.rpc('resolve_auth_context', {
+      p_target_branch_id: targetBranchUuid,
+    });
+    if (rpcRes.error && /function .* does not exist|p_target_branch_id/i.test(rpcRes.error.message || '')) {
+      rpcRes = await userClient.rpc('resolve_auth_context', {});
+    }
+
+    if (rpcRes.error || !rpcRes.data || typeof rpcRes.data !== 'object') {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'CONTEXT_RESOLUTION_FAILED',
+        error: 'Unable to verify access for the selected space.',
+      });
+      return;
+    }
+
+    const d = rpcRes.data as Record<string, unknown>;
+    const resolvedState = String(d.state || d.role_kind || 'onboarding_required');
+    const resolvedAccountId = d.account_id ? String(d.account_id) : null;
+    const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
+      ? d.allowed_business_ids.map((id) => String(id))
+      : [];
+    const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
+      ? d.allowed_branch_ids.map((id) => String(id))
+      : [];
+    const branchRolesRaw =
+      d.branch_roles && typeof d.branch_roles === 'object' && !Array.isArray(d.branch_roles)
+        ? (d.branch_roles as Record<string, unknown>)
+        : {};
+    const branchRoles: Record<string, string> = {};
+    for (const [k, v] of Object.entries(branchRolesRaw)) {
+      if (typeof v === 'string' && v.trim()) {
+        branchRoles[k] = v.trim();
+      }
+    }
+
+    if (resolvedState === 'disabled') {
+      res.status(403).json({ ok: false, errorCode: 'ACCOUNT_DISABLED', error: 'This account is suspended or disabled.' });
+      return;
+    }
+    if (resolvedState !== 'owner' && resolvedState !== 'staff') {
+      res.status(403).json({ ok: false, errorCode: 'ACCESS_DENIED', error: 'This account does not have access to the selected space.' });
+      return;
+    }
+    if (
+      (targetBranchUuid && !allowedBranchIds.includes(targetBranchUuid)) ||
+      (targetBusinessUuid && !allowedBusinessIds.includes(targetBusinessUuid))
+    ) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'BRANCH_UNAUTHORIZED',
+        error: 'This email is not authorized to access the selected business or branch.',
+      });
+      return;
+    }
+
+    const availableSpaces = await normalizeAndEnrichLoginSpaces({
+      d,
+      resolvedState,
+      resolvedAccountId,
+      userEmail: (typeof d.email === 'string' && d.email.trim().toLowerCase()) || '',
+      allowedBusinessIds,
+      allowedBranchIds,
+      branchRoles,
+      userClient,
+    });
+    const matchedSpace =
+      availableSpaces.find((s) => s.branchId === (targetBranchUuid || branchId)) || null;
+
+    const resolvedRole =
+      matchedSpace?.role ||
+      (targetBranchUuid && branchRoles[targetBranchUuid]) ||
+      branchRoles[branchId] ||
+      (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : 'Staff');
+    const resolvedRoleKey =
+      matchedSpace?.roleKey || (typeof d.role_key === 'string' ? d.role_key : resolvedRole);
+
+    res.json({
+      ok: true,
+      context: {
+        state: resolvedState,
+        accountId: resolvedAccountId,
+        staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
+        fullName: (typeof d.full_name === 'string' && d.full_name.trim()) || '',
+        email: (typeof d.email === 'string' && d.email.trim()) || '',
+        role: resolvedRole,
+        roleKey: resolvedRoleKey,
+        customJobTitle:
+          matchedSpace?.customJobTitle ??
+          (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
+        businessId: matchedSpace?.businessId || businessId,
+        branchId: matchedSpace?.branchId || branchId,
+        allowedBusinessIds,
+        allowedBranchIds,
+        branchRoles,
+        availableSpaces,
+      },
+    });
+  });
+
   app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, async (req, res) => {
     const siteId = String(req.params.siteId || '').trim();
     const body = (req.body || {}) as { businessId?: string; vouchers?: any[] };

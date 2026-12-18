@@ -744,6 +744,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   return (
     <div
       data-testid="settings-email-integrations-tab"
+      data-guide-target="settings-brevo"
       dir={isAr ? 'rtl' : 'ltr'}
       className="flex flex-col gap-[var(--card-gap,12px)]"
     >

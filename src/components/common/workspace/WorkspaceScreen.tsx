@@ -73,6 +73,23 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSelect } from '../../ui/live/LiveSelect';
 import { ScreenHeaderBar } from '../../ui/kinetic/ScreenHeaderBar';
 import { DashboardPod } from '../dashboard/DashboardPod';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+
+const GUIDE_WORKSPACE_TABS: readonly WorkspaceTabId[] = [
+  'overview',
+  'branches',
+  'customers',
+  'sales',
+  'finance',
+  'stock',
+  'staff',
+  'tasks',
+  'marketing',
+  'goals',
+  'alerts',
+  'reports',
+  'control',
+];
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { BiAnalyticsTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
@@ -312,6 +329,10 @@ export const WorkspaceScreen: React.FC = () => {
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = (tabTransition.settledTab || activeTab) as WorkspaceTabId;
+
+  useGuideEnsureTab('bi_reports', GUIDE_WORKSPACE_TABS, (tab: WorkspaceTabId) => {
+    setActiveTab(tab);
+  });
 
   const activeCategory = state.currentBusiness?.category || 'membership_session';
 
@@ -1501,13 +1522,15 @@ export const WorkspaceScreen: React.FC = () => {
                 )}
               />
             )}
-            <ExportIconButton
-              size={40}
-              language={language}
-              onPress={handleLiquidExport}
-              title={t('phase2_bi_export_csv', language)}
-              aria-label={t('phase2_bi_export_csv', language)}
-            />
+            <div data-guide-target="workspace-export" className="shrink-0">
+              <ExportIconButton
+                size={40}
+                language={language}
+                onPress={handleLiquidExport}
+                title={t('phase2_bi_export_csv', language)}
+                aria-label={t('phase2_bi_export_csv', language)}
+              />
+            </div>
           </>
         }
         primaryAction={{
@@ -1518,7 +1541,7 @@ export const WorkspaceScreen: React.FC = () => {
         }}
       />
 
-      <div data-workspace-tabs-rail="true" className="relative">
+      <div data-workspace-tabs-rail="true" data-guide-target="workspace-tabs" className="relative">
         <BeadTabs
           aria-label="Workspace Tabs"
           value={activeTab}
@@ -1532,6 +1555,7 @@ export const WorkspaceScreen: React.FC = () => {
       <section
         data-sq="panel"
         data-sq-border="solid"
+        data-guide-target="workspace-filters"
         aria-label={wtxt(language, 'Workspace scope filters', 'Filtres de portée', 'فلاتر نطاق العمل')}
         className="bg-[var(--pod)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
       >

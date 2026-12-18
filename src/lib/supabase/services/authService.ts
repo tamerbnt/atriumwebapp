@@ -1,6 +1,77 @@
 import { getSupabaseClient } from '../client';
 import type { User, Session } from '@supabase/supabase-js';
 
+export interface LoginSpaceOption {
+  accountId: string;
+  businessId: string;
+  businessName: string;
+  businessCategory: string;
+  businessLogoUrl?: string | null;
+  branchId: string;
+  branchName: string;
+  branchCode?: string | null;
+  branchAddress?: string | null;
+  isMainBranch: boolean;
+  staffId?: string | null;
+  role: string;
+  roleKey?: string | null;
+  customJobTitle?: string | null;
+}
+
+function normalizeAvailableSpaces(raw: unknown, fallbackAccountId: string | null): LoginSpaceOption[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: LoginSpaceOption[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const branchId = String(r.branchId ?? r.branch_id ?? '').trim();
+    const businessId = String(r.businessId ?? r.business_id ?? '').trim();
+    if (!branchId || !businessId || seen.has(branchId)) continue;
+    seen.add(branchId);
+    out.push({
+      accountId: String(r.accountId ?? r.account_id ?? fallbackAccountId ?? '').trim(),
+      businessId,
+      businessName: String(r.businessName ?? r.business_name ?? 'Workspace').trim() || 'Workspace',
+      businessCategory:
+        String(r.businessCategory ?? r.business_category ?? 'pos_inventory').trim() || 'pos_inventory',
+      businessLogoUrl:
+        typeof (r.businessLogoUrl ?? r.business_logo_url) === 'string' &&
+        String(r.businessLogoUrl ?? r.business_logo_url).trim()
+          ? String(r.businessLogoUrl ?? r.business_logo_url).trim()
+          : null,
+      branchId,
+      branchName: String(r.branchName ?? r.branch_name ?? 'Main Branch').trim() || 'Main Branch',
+      branchCode:
+        typeof (r.branchCode ?? r.branch_code) === 'string' &&
+        String(r.branchCode ?? r.branch_code).trim()
+          ? String(r.branchCode ?? r.branch_code).trim()
+          : null,
+      branchAddress:
+        typeof (r.branchAddress ?? r.branch_address) === 'string' &&
+        String(r.branchAddress ?? r.branch_address).trim()
+          ? String(r.branchAddress ?? r.branch_address).trim()
+          : null,
+      isMainBranch: Boolean(r.isMainBranch ?? r.is_main_branch),
+      staffId:
+        typeof (r.staffId ?? r.staff_id) === 'string' && String(r.staffId ?? r.staff_id).trim()
+          ? String(r.staffId ?? r.staff_id).trim()
+          : null,
+      role: String(r.role ?? 'Staff').trim() || 'Staff',
+      roleKey:
+        typeof (r.roleKey ?? r.role_key) === 'string' && String(r.roleKey ?? r.role_key).trim()
+          ? String(r.roleKey ?? r.role_key).trim()
+          : null,
+      customJobTitle:
+        typeof (r.customJobTitle ?? r.custom_job_title) === 'string' &&
+        String(r.customJobTitle ?? r.custom_job_title).trim()
+          ? String(r.customJobTitle ?? r.custom_job_title).trim()
+          : null,
+    });
+  }
+  return out;
+}
+
 export const authService = {
   async signIn(email: string, password: string): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
     const client = getSupabaseClient();
@@ -149,10 +220,13 @@ export const authService = {
     accountId: string | null;
     staffId: string | null;
     role: string | null;
+    roleKey?: string | null;
+    customJobTitle?: string | null;
     branchId: string | null;
     allowedBusinessIds?: string[];
     allowedBranchIds?: string[];
     branchRoles?: Record<string, string>;
+    availableSpaces?: LoginSpaceOption[];
     inviteId?: string | null;
     invitedEmail?: string | null;
     accountName?: string | null;
@@ -189,6 +263,7 @@ export const authService = {
         d.pending_invite && typeof d.pending_invite === 'object'
           ? (d.pending_invite as Record<string, unknown>)
           : null;
+      const accountId = d.account_id ? String(d.account_id) : null;
       const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
         ? d.allowed_business_ids.map((id) => String(id))
         : [];
@@ -205,6 +280,12 @@ export const authService = {
           branchRoles[k] = v.trim();
         }
       }
+      const availableSpaces = normalizeAvailableSpaces(d.available_spaces, accountId);
+      const matchedSpace = cleanTarget
+        ? availableSpaces.find((sp) => sp.branchId === cleanTarget) || null
+        : availableSpaces.length === 1
+        ? availableSpaces[0]
+        : null;
       const resolvedState = String(d.state || d.role_kind || 'onboarding_required') as
         | 'owner'
         | 'staff'
@@ -214,12 +295,23 @@ export const authService = {
         | 'disabled';
       return {
         state: resolvedState,
-        accountId: d.account_id ? String(d.account_id) : null,
-        staffId: d.staff_id ? String(d.staff_id) : null,
+        accountId,
+        staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
         role:
+          matchedSpace?.role ||
           (cleanTarget && branchRoles[cleanTarget]) ||
           (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : pendingInvite?.role ? String(pendingInvite.role) : null),
-        branchId: d.branch_id
+        roleKey:
+          matchedSpace?.roleKey ??
+          (typeof d.role_key === 'string' && d.role_key.trim() ? d.role_key.trim() : null),
+        customJobTitle:
+          matchedSpace?.customJobTitle ??
+          (typeof d.custom_job_title === 'string' && d.custom_job_title.trim()
+            ? d.custom_job_title.trim()
+            : null),
+        branchId: matchedSpace?.branchId
+          ? matchedSpace.branchId
+          : d.branch_id
           ? String(d.branch_id)
           : pendingInvite?.branch_id
           ? String(pendingInvite.branch_id)
@@ -227,6 +319,7 @@ export const authService = {
         allowedBusinessIds,
         allowedBranchIds,
         branchRoles,
+        availableSpaces,
         inviteId: d.invite_id ? String(d.invite_id) : pendingInvite?.id ? String(pendingInvite.id) : null,
         invitedEmail: d.email ? String(d.email) : pendingInvite?.email ? String(pendingInvite.email) : null,
         accountName: d.account_name
@@ -239,6 +332,186 @@ export const authService = {
     } catch (err) {
       console.warn('[authService] resolveAuthContext error:', err);
       return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
+    }
+  },
+
+  async resolveLoginWithPassword(params: {
+    email: string;
+    password: string;
+    maxAttempts?: number;
+    lockoutSeconds?: number;
+  }): Promise<{
+    ok: boolean;
+    unreachable?: boolean;
+    requiresSpaceSelection?: boolean;
+    error?: string;
+    errorCode?: string;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    context?: {
+      state: 'owner' | 'staff' | 'invite_pending' | 'onboarding_required' | 'disabled' | 'unauthenticated';
+      accountId: string | null;
+      staffId: string | null;
+      fullName: string;
+      email: string;
+      role: string;
+      roleKey?: string | null;
+      customJobTitle?: string | null;
+      businessId: string | null;
+      branchId: string | null;
+      allowedBusinessIds: string[];
+      allowedBranchIds: string[];
+      branchRoles: Record<string, string>;
+      availableSpaces: LoginSpaceOption[];
+    };
+    sessionTokens?: {
+      accessToken: string;
+      refreshToken: string;
+    };
+  }> {
+    try {
+      const resp = await fetch('/api/auth/login-resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      if (resp.status === 404 || resp.status === 405) {
+        return { ok: false, unreachable: true };
+      }
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok || data.ok !== true) {
+        return {
+          ok: false,
+          error: typeof data.error === 'string' ? data.error : 'Unable to sign in.',
+          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+          locked: Boolean(data.locked),
+          retryAfterSeconds:
+            typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : undefined,
+        };
+      }
+      const ctx = (data.context || {}) as Record<string, unknown>;
+      const accountId = ctx.accountId ? String(ctx.accountId) : null;
+      return {
+        ok: true,
+        requiresSpaceSelection: Boolean(data.requiresSpaceSelection),
+        context: {
+          state: String(ctx.state || 'onboarding_required') as
+            | 'owner'
+            | 'staff'
+            | 'invite_pending'
+            | 'onboarding_required'
+            | 'disabled'
+            | 'unauthenticated',
+          accountId,
+          staffId: ctx.staffId ? String(ctx.staffId) : null,
+          fullName: typeof ctx.fullName === 'string' ? ctx.fullName : '',
+          email: typeof ctx.email === 'string' ? ctx.email : params.email,
+          role: typeof ctx.role === 'string' ? ctx.role : 'Staff',
+          roleKey: typeof ctx.roleKey === 'string' ? ctx.roleKey : null,
+          customJobTitle: typeof ctx.customJobTitle === 'string' ? ctx.customJobTitle : null,
+          businessId: ctx.businessId ? String(ctx.businessId) : null,
+          branchId: ctx.branchId ? String(ctx.branchId) : null,
+          allowedBusinessIds: Array.isArray(ctx.allowedBusinessIds)
+            ? ctx.allowedBusinessIds.map((id) => String(id))
+            : [],
+          allowedBranchIds: Array.isArray(ctx.allowedBranchIds)
+            ? ctx.allowedBranchIds.map((id) => String(id))
+            : [],
+          branchRoles:
+            ctx.branchRoles && typeof ctx.branchRoles === 'object' && !Array.isArray(ctx.branchRoles)
+              ? (ctx.branchRoles as Record<string, string>)
+              : {},
+          availableSpaces: normalizeAvailableSpaces(ctx.availableSpaces, accountId),
+        },
+        sessionTokens: data.sessionTokens as {
+          accessToken: string;
+          refreshToken: string;
+        },
+      };
+    } catch {
+      return { ok: false, unreachable: true };
+    }
+  },
+
+  async selectLoginSpace(params: {
+    accessToken: string;
+    businessId: string;
+    branchId: string;
+  }): Promise<{
+    ok: boolean;
+    error?: string;
+    errorCode?: string;
+    context?: {
+      state: 'owner' | 'staff';
+      accountId: string | null;
+      staffId: string | null;
+      fullName: string;
+      email: string;
+      role: string;
+      roleKey?: string | null;
+      customJobTitle?: string | null;
+      businessId: string;
+      branchId: string;
+      allowedBusinessIds: string[];
+      allowedBranchIds: string[];
+      branchRoles: Record<string, string>;
+      availableSpaces: LoginSpaceOption[];
+    };
+  }> {
+    try {
+      const resp = await fetch('/api/auth/select-login-space', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${params.accessToken}`,
+        },
+        body: JSON.stringify({
+          businessId: params.businessId,
+          branchId: params.branchId,
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok || data.ok !== true) {
+        return {
+          ok: false,
+          error: typeof data.error === 'string' ? data.error : 'Unable to enter selected space.',
+          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+        };
+      }
+      const ctx = (data.context || {}) as Record<string, unknown>;
+      const accountId = ctx.accountId ? String(ctx.accountId) : null;
+      return {
+        ok: true,
+        context: {
+          state: String(ctx.state || 'staff') as 'owner' | 'staff',
+          accountId,
+          staffId: ctx.staffId ? String(ctx.staffId) : null,
+          fullName: typeof ctx.fullName === 'string' ? ctx.fullName : '',
+          email: typeof ctx.email === 'string' ? ctx.email : '',
+          role: typeof ctx.role === 'string' ? ctx.role : 'Staff',
+          roleKey: typeof ctx.roleKey === 'string' ? ctx.roleKey : null,
+          customJobTitle: typeof ctx.customJobTitle === 'string' ? ctx.customJobTitle : null,
+          businessId: String(ctx.businessId || params.businessId),
+          branchId: String(ctx.branchId || params.branchId),
+          allowedBusinessIds: Array.isArray(ctx.allowedBusinessIds)
+            ? ctx.allowedBusinessIds.map((id) => String(id))
+            : [],
+          allowedBranchIds: Array.isArray(ctx.allowedBranchIds)
+            ? ctx.allowedBranchIds.map((id) => String(id))
+            : [],
+          branchRoles:
+            ctx.branchRoles && typeof ctx.branchRoles === 'object' && !Array.isArray(ctx.branchRoles)
+              ? (ctx.branchRoles as Record<string, string>)
+              : {},
+          availableSpaces: normalizeAvailableSpaces(ctx.availableSpaces, accountId),
+        },
+      };
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'NETWORK_ERROR',
+        error: 'Unable to reach authentication server.',
+      };
     }
   },
 

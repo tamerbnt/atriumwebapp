@@ -13,6 +13,8 @@ export interface AtriumButtonProps extends React.ButtonHTMLAttributes<HTMLButton
   shape?: 'squircle' | 'capsule';
   /** Controls fluid shrink-to-spinner-to-checkmark morph inside modals (auto-enabled for primary/success/danger/submit actions). */
   morph?: MorphMode;
+  /** Optional override for the expanded post-checkmark confirmation label. */
+  successLabel?: React.ReactNode;
 }
 
 export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(function AtriumButton(
@@ -28,6 +30,7 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
     className = '',
     type = 'button',
     morph,
+    successLabel,
     ...props
   },
   ref,
@@ -116,6 +119,7 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
       disabled={isMorphActive ? disabled : disabled || loading}
       morph={resolvedMorph}
       morphLoading={isMorphActive ? loading : undefined}
+      successLabel={successLabel}
       leading={leading}
       trailing={trailing}
       className={[dangerClass, className].filter(Boolean).join(' ')}

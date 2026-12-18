@@ -430,7 +430,7 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
     : descriptor.primaryRateLabelEn;
 
   return (
-    <div className="flex flex-col gap-[var(--card-gap,12px)]">
+    <div data-guide-target="settings-formules" className="flex flex-col gap-[var(--card-gap,12px)]">
       {showRewardsStudio && (
         <BeadTabs
           value={studioSection}

@@ -222,7 +222,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
     (language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...');
 
   return (
-    <div className="flex flex-col gap-[var(--s3,12px)]">
+    <div data-guide-target="toolbar-root" className="flex flex-col gap-[var(--s3,12px)]">
       <div className="flex flex-wrap items-center justify-between gap-x-[var(--s4,16px)] gap-y-[var(--s2,8px)] w-full py-[var(--s1,4px)] px-[var(--s3,12px)]">
         {/* Left: Inter SemiBold 17px/22px Pod Title + Polite aria-live count */}
         <div className="flex items-center gap-[var(--s2,8px)] min-w-[160px] flex-1">
@@ -239,20 +239,22 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
         {/* Right: Exact Control Order & 40px Height */}
         <div className="flex flex-wrap md:flex-nowrap items-center justify-end gap-[var(--s2,8px)] min-w-0 max-w-full ms-auto">
           {/* 1. Seek Expanding Search */}
-          <Seek
-            value={searchQuery}
-            onChange={onSearchChange}
-            placeholder={defaultSearchPlaceholder}
-            shutSize={40}
-            openWidth={220}
-            shape="squircle"
-            variant="ghost"
-            className="shrink-0 max-w-full"
-          />
+          <div data-guide-target="toolbar-search" className="shrink-0 max-w-full">
+            <Seek
+              value={searchQuery}
+              onChange={onSearchChange}
+              placeholder={defaultSearchPlaceholder}
+              shutSize={40}
+              openWidth={220}
+              shape="squircle"
+              variant="ghost"
+              className="shrink-0 max-w-full"
+            />
+          </div>
 
           {/* 2. Quick Status Segmented Control */}
           {statusOptions && statusOptions.length > 0 && onStatusChange && (
-            <div className="shrink-0">
+            <div data-guide-target="toolbar-status" className="shrink-0">
               <LiveSegmentedControl
                 size="md"
                 className="seg-surface-white"
@@ -266,7 +268,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
 
           {/* 3. Advanced Filters Trigger Button (icon-only, matching TopBar hover) */}
           {onToggleFilterModal && (
-            <div className="relative shrink-0">
+            <div data-guide-target="toolbar-filters" className="relative shrink-0">
               <LiveIconButton
                 ref={filterButtonRef}
                 type="button"
@@ -313,31 +315,35 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
           {/* 4 & 5. View Switcher + Export Icon Button + Three-Dots Advanced Menu */}
           <div data-toolbar-tools="true" className="flex items-center gap-2 shrink-0">
             {showViewToggle && (
-              <LiveSegmentedControl
-                size="md"
-                className="seg-surface-white"
-                options={customViewOptions || viewSwitcherOptions}
-                value={customViewOptions ? customViewValue ?? '' : viewMode}
-                onValueChange={(val) => {
-                  if (customViewOptions && onCustomViewChange) {
-                    onCustomViewChange(val);
-                  } else {
-                    onViewModeChange(val as 'list' | 'grid' | 'calendar');
-                  }
-                }}
-                onTransitionSettle={onViewTransitionSettle}
-                aria-label="View Switcher"
-              />
+              <div data-guide-target="toolbar-views" className="shrink-0">
+                <LiveSegmentedControl
+                  size="md"
+                  className="seg-surface-white"
+                  options={customViewOptions || viewSwitcherOptions}
+                  value={customViewOptions ? customViewValue ?? '' : viewMode}
+                  onValueChange={(val) => {
+                    if (customViewOptions && onCustomViewChange) {
+                      onCustomViewChange(val);
+                    } else {
+                      onViewModeChange(val as 'list' | 'grid' | 'calendar');
+                    }
+                  }}
+                  onTransitionSettle={onViewTransitionSettle}
+                  aria-label="View Switcher"
+                />
+              </div>
             )}
             {extraTrailingControls}
             {handleExportPress && (
-              <ExportIconButton
-                size={40}
-                language={language}
-                onPress={handleExportPress}
-                title={exportTooltip || exportLabels.idle}
-                aria-label={exportTooltip || exportLabels.idle}
-              />
+              <div data-guide-target="toolbar-export" className="shrink-0">
+                <ExportIconButton
+                  size={40}
+                  language={language}
+                  onPress={handleExportPress}
+                  title={exportTooltip || exportLabels.idle}
+                  aria-label={exportTooltip || exportLabels.idle}
+                />
+              </div>
             )}
             <ListAdvancedMenuButton
               language={language}

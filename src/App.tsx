@@ -81,6 +81,7 @@ import {
   STAIRS_EXIT_DURATION_MS,
   type StairsTransitionPhase,
 } from './components/auth/StairsTransitionCurtain';
+import { preloadOnboardingShowcaseImages } from './components/auth/onboardingShowcaseAssets';
 const FastSwitchModal = React.lazy(() =>
   import('./components/auth/FastSwitchModal').then((m) => ({ default: m.FastSwitchModal }))
 );
@@ -448,6 +449,7 @@ export default function App() {
 
   useEffect(() => {
     void loadPowerOnboarding().catch(() => undefined);
+    preloadOnboardingShowcaseImages();
   }, []);
 
   // When intro animation finishes or replay is requested

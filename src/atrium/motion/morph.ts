@@ -2,12 +2,15 @@ import { Spring } from './spring';
 import { Body, wake, unschedule } from './loop';
 import { motion } from './env';
 import { f } from './liquid';
+import { resolveMorphSuccessLabel } from './morphLabels';
 
-export type MorphPhase = 'idle' | 'busy' | 'done' | 'error';
+export type MorphPhase = 'idle' | 'busy' | 'done' | 'confirmed' | 'error';
 
-export const MIN_SYNC_SPIN_MS = 350;
-export const CHECKMARK_CLOSE_DELAY_MS = 520;
-export const CHECKMARK_RESTORE_DELAY_MS = 680;
+export const MIN_SYNC_SPIN_MS = 280;
+export const CHECKMARK_CLOSE_DELAY_MS = 360;
+export const CHECKMARK_RESTORE_DELAY_MS = 380;
+export const CONFIRMED_CLOSE_DELAY_MS = 480;
+export const CONFIRMED_RESTORE_DELAY_MS = 720;
 export const ERROR_FLASH_MS = 340;
 export const CHECK_PATH_LEN = 22;
 
@@ -23,10 +26,11 @@ export interface MorphCallbacks {
  * 60–120 FPS compositor-only spring morph controller for modal action buttons.
  *
  * Phases:
- *  - idle:  normal button geometry (zero active frame cost, sleeps in Loop)
- *  - busy:  fluid spring clip-path shrink to centered circle + spinning arc (min 350ms)
- *  - done:  crossfade into crisp stroked checkmark + pop, then close modal or expand back to label
- *  - error: immediate label restore + exaggerated underdamped horizontal spring shake
+ *  - idle:      normal button geometry (zero active frame cost, sleeps in Loop)
+ *  - busy:      fluid spring clip-path shrink to centered circle + spinning arc (min 280ms)
+ *  - done:      crossfade into crisp stroked green checkmark + pop
+ *  - confirmed: smoothly expands back out on green bg revealing contextual label ("Created", "Confirmed", "Checked", etc.)
+ *  - error:     immediate label restore + exaggerated underdamped horizontal spring shake
  *
  * Strictly compositor-only in `render()`: `clip-path`, `transform: translate3d(...) rotate(...) scale3d(...)`,
  * `opacity`, and `stroke-dashoffset`. Zero DOM reads per frame, zero React re-renders per frame.
@@ -37,10 +41,13 @@ export class MorphBody implements Body {
   private phaseMs = 0;
   private minSpinMs = MIN_SYNC_SPIN_MS;
   private doneHoldMs = CHECKMARK_RESTORE_DELAY_MS;
+  private confirmedHoldMs = CONFIRMED_RESTORE_DELAY_MS;
   private doneHoldFired = false;
   private holdCheckmarkForClose = false;
   private spinAngle = 0;
   private measured = false;
+  private hasExplicitSuccessLabel = false;
+  private resolvedConfirmLabel = '';
 
   // Cached initial geometry (read once outside render loop)
   w0 = 120;
@@ -48,13 +55,14 @@ export class MorphBody implements Body {
   baseRadius = 12;
 
   // Springs driving all motion
-  shrink = new Spring(0, 440, 0.72);
+  shrink = new Spring(0, 460, 0.72);
   scale = new Spring(1, 520, 0.56);
   shake = new Spring(0, 1450, 0.2);
-  spinVis = new Spring(0, 400, 0.88);
-  checkVis = new Spring(0, 440, 0.7);
-  checkDraw = new Spring(0, 300, 0.76);
-  doneBg = new Spring(0, 340, 0.85);
+  spinVis = new Spring(0, 420, 0.88);
+  checkVis = new Spring(0, 460, 0.7);
+  checkDraw = new Spring(0, 340, 0.76);
+  confirmVis = new Spring(0, 380, 0.82);
+  doneBg = new Spring(0, 360, 0.85);
   errBg = new Spring(0, 360, 0.84);
 
   private springs = [
@@ -64,6 +72,7 @@ export class MorphBody implements Body {
     this.spinVis,
     this.checkVis,
     this.checkDraw,
+    this.confirmVis,
     this.doneBg,
     this.errBg,
   ];
@@ -74,6 +83,8 @@ export class MorphBody implements Body {
   private spinEl: HTMLElement | null = null;
   private checkEl: HTMLElement | null = null;
   private checkPathEl: SVGPathElement | null = null;
+  private doneTxEl: HTMLElement | null = null;
+  private doneLabelEl: HTMLElement | null = null;
   private bgEl: HTMLElement | null = null;
   private ringEl: HTMLElement | null = null;
 
@@ -87,6 +98,8 @@ export class MorphBody implements Body {
   private lastCheckOp = '';
   private lastCheckTf = '';
   private lastCheckDash = '';
+  private lastDoneTxOp = '';
+  private lastDoneTxTf = '';
   private lastBgOp = '';
   private lastBgColor = '';
   private lastRingOp = '';
@@ -101,19 +114,26 @@ export class MorphBody implements Body {
     this.callbacks = callbacks;
   }
 
+  setExplicitSuccessLabel(hasExplicit: boolean): void {
+    this.hasExplicitSuccessLabel = hasExplicit;
+  }
+
   bindParts(): void {
     this.txEl = this.el.querySelector<HTMLElement>('[data-atr-morph-tx]');
     this.overlayEl = this.el.querySelector<HTMLElement>('[data-atr-morph-overlay]');
     this.spinEl = this.el.querySelector<HTMLElement>('[data-atr-morph-spin]');
     this.checkEl = this.el.querySelector<HTMLElement>('[data-atr-morph-check]');
     this.checkPathEl = this.el.querySelector<SVGPathElement>('[data-atr-morph-check-path]');
+    this.doneTxEl = this.el.querySelector<HTMLElement>('[data-atr-morph-done-tx]');
+    this.doneLabelEl = this.el.querySelector<HTMLElement>('[data-atr-morph-done-label]');
     this.bgEl = this.el.querySelector<HTMLElement>('[data-atr-morph-bg]');
     this.ringEl = this.el.querySelector<HTMLElement>('[data-atr-morph-ring]');
   }
 
   measure(): void {
     this.bindParts();
-    const rect = typeof this.el.getBoundingClientRect === 'function' ? this.el.getBoundingClientRect() : null;
+    const rect =
+      typeof this.el.getBoundingClientRect === 'function' ? this.el.getBoundingClientRect() : null;
     const rawW = this.el.offsetWidth || (rect ? rect.width : 0) || 120;
     const rawH = this.el.offsetHeight || (rect ? rect.height : 0) || 36;
     this.w0 = Math.max(28, Math.round(rawW));
@@ -129,6 +149,22 @@ export class MorphBody implements Body {
     }
     this.baseRadius = rad;
     this.measured = true;
+  }
+
+  /** Capture contextual confirmation verb once at click time (outside rAF). */
+  private captureConfirmLabel(): void {
+    if (!this.doneLabelEl) return;
+    if (this.hasExplicitSuccessLabel) {
+      this.resolvedConfirmLabel = (this.doneLabelEl.textContent || '').trim();
+      return;
+    }
+    const sourceText =
+      (this.txEl?.textContent || this.el.textContent || '').trim();
+    const label = resolveMorphSuccessLabel(sourceText);
+    this.resolvedConfirmLabel = label;
+    if (this.doneLabelEl.textContent !== label) {
+      this.doneLabelEl.textContent = label;
+    }
   }
 
   /** Lock button box width during shrink so sibling modal buttons never reflow. */
@@ -161,6 +197,16 @@ export class MorphBody implements Body {
         this.lastTxTf = '';
       }
     }
+    if (this.doneTxEl) {
+      if (this.lastDoneTxOp !== '') {
+        this.doneTxEl.style.opacity = '0';
+        this.lastDoneTxOp = '0';
+      }
+      if (this.lastDoneTxTf !== '') {
+        this.doneTxEl.style.transform = '';
+        this.lastDoneTxTf = '';
+      }
+    }
     if (this.overlayEl && this.lastOverlayOp !== '') {
       this.overlayEl.style.opacity = '';
       this.lastOverlayOp = '';
@@ -175,10 +221,15 @@ export class MorphBody implements Body {
     }
   }
 
+  getConfirmedLabel(): string {
+    return this.resolvedConfirmLabel;
+  }
+
   startBusy(opts?: { minSpinMs?: number; externalHold?: boolean }): void {
     if (!this.measured || this.phase === 'idle') {
       this.measure();
     }
+    this.captureConfirmLabel();
     this.minSpinMs = opts?.minSpinMs ?? MIN_SYNC_SPIN_MS;
     this.externalHold = Boolean(opts?.externalHold);
     this.pendingOutcome = 'none';
@@ -204,16 +255,19 @@ export class MorphBody implements Body {
     if (opts?.closingModal) {
       this.holdCheckmarkForClose = true;
       this.doneHoldMs = CHECKMARK_CLOSE_DELAY_MS;
+      this.confirmedHoldMs = CONFIRMED_CLOSE_DELAY_MS;
     } else if (!this.holdCheckmarkForClose) {
       this.doneHoldMs = CHECKMARK_RESTORE_DELAY_MS;
+      this.confirmedHoldMs = CONFIRMED_RESTORE_DELAY_MS;
     }
 
     if (this.phase === 'error') return;
 
     if (motion.instant) {
-      this.phase = 'done';
+      this.phase = 'confirmed';
       this.doneHoldFired = true;
       this.callbacks.onPhaseChange?.('done');
+      this.callbacks.onPhaseChange?.('confirmed');
       this.callbacks.onDoneHoldComplete?.();
       this.resetImmediate();
       return;
@@ -234,6 +288,7 @@ export class MorphBody implements Body {
   notifyClosing(): void {
     this.holdCheckmarkForClose = true;
     this.doneHoldMs = CHECKMARK_CLOSE_DELAY_MS;
+    this.confirmedHoldMs = CONFIRMED_CLOSE_DELAY_MS;
     if (this.phase === 'busy' && this.pendingOutcome === 'none') {
       this.pendingOutcome = 'success';
       if (motion.instant) {
@@ -269,6 +324,27 @@ export class MorphBody implements Body {
     wake(this);
   }
 
+  private enterConfirmed(): void {
+    this.phase = 'confirmed';
+    this.phaseMs = 0;
+    this.doneHoldFired = false;
+    this.el.setAttribute('data-atr-morph-phase', 'confirmed');
+    this.callbacks.onPhaseChange?.('confirmed');
+
+    // Ensure button fits the confirmation text comfortably with zero per-frame layout reads
+    if (this.doneTxEl && typeof this.doneTxEl.scrollWidth === 'number') {
+      const needed = Math.ceil(this.doneTxEl.scrollWidth + 28);
+      if (needed > this.w0) {
+        this.w0 = needed;
+        this.el.style.minWidth = `${needed}px`;
+      }
+    }
+
+    this.aim();
+    this.scale.kick(1.8);
+    wake(this);
+  }
+
   triggerError(): void {
     if (!this.measured || this.phase === 'idle') {
       this.measure();
@@ -288,9 +364,7 @@ export class MorphBody implements Body {
 
     this.lockDimensions();
     this.aim();
-    // Alternating kick direction so repeated invalid clicks feel snappy and alive
     this.shakeDir = this.shakeDir * -1;
-    // Exaggerated horizontal spring shake (~12px peak, 6Hz underdamped ring)
     if (!motion.reduced) {
       this.shake.v = this.shakeDir * 470;
       this.scale.kick(3.4);
@@ -322,6 +396,7 @@ export class MorphBody implements Body {
       this.spinVis.t = 1;
       this.checkVis.t = 0;
       this.checkDraw.t = 0;
+      this.confirmVis.t = 0;
       this.doneBg.t = 0;
       this.errBg.t = 0;
     } else if (this.phase === 'done') {
@@ -331,6 +406,18 @@ export class MorphBody implements Body {
       this.spinVis.t = 0;
       this.checkVis.t = 1;
       this.checkDraw.t = 1;
+      this.confirmVis.t = 0;
+      this.doneBg.t = 1;
+      this.errBg.t = 0;
+    } else if (this.phase === 'confirmed') {
+      // Expand smoothly back out to full label shape while keeping vibrant green success bg
+      this.shrink.t = 0;
+      this.scale.t = 1;
+      this.shake.t = 0;
+      this.spinVis.t = 0;
+      this.checkVis.t = 0;
+      this.checkDraw.t = 1;
+      this.confirmVis.t = 1;
       this.doneBg.t = 1;
       this.errBg.t = 0;
     } else if (this.phase === 'error') {
@@ -340,6 +427,7 @@ export class MorphBody implements Body {
       this.spinVis.t = 0;
       this.checkVis.t = 0;
       this.checkDraw.t = 0;
+      this.confirmVis.t = 0;
       this.doneBg.t = 0;
       this.errBg.t = this.phaseMs < ERROR_FLASH_MS ? 1 : 0;
     } else {
@@ -349,6 +437,7 @@ export class MorphBody implements Body {
       this.spinVis.t = 0;
       this.checkVis.t = 0;
       this.checkDraw.t = 0;
+      this.confirmVis.t = 0;
       this.doneBg.t = 0;
       this.errBg.t = 0;
     }
@@ -367,11 +456,15 @@ export class MorphBody implements Body {
         this.triggerError();
       }
     } else if (this.phase === 'done') {
-      if (!this.doneHoldFired && this.phaseMs >= this.doneHoldMs) {
+      if (this.phaseMs >= this.doneHoldMs) {
+        this.enterConfirmed();
+      }
+    } else if (this.phase === 'confirmed') {
+      if (!this.doneHoldFired && this.phaseMs >= this.confirmedHoldMs) {
         this.doneHoldFired = true;
         this.callbacks.onDoneHoldComplete?.();
         if (!this.holdCheckmarkForClose) {
-          // Modal stayed open: smoothly expand back into the original label!
+          // Modal stayed open: smoothly fade back into original label & tone!
           this.phase = 'idle';
           this.phaseMs = 0;
           this.el.setAttribute('data-atr-morph-phase', 'idle');
@@ -405,6 +498,7 @@ export class MorphBody implements Body {
 
     const sh = clamp(this.shrink.x, 0, 1.06);
     const shUnit = clamp(sh, 0, 1);
+    const cfVis = clamp(this.confirmVis.x, 0, 1);
 
     // 1. Compositor-only shrink clip-path (never animates width/padding, zero reflow)
     if (sh > 0.004 && !motion.reduced) {
@@ -436,19 +530,24 @@ export class MorphBody implements Body {
       this.lastTf = '';
     }
 
-    // 3. Crossfade label text smoothly out as the button collapses (or keep subtle in reduced motion)
+    // 3. Crossfade original label text out during busy, done, and confirmed phases
+    const spVis = clamp(this.spinVis.x, 0, 1);
+    const ckVis = clamp(this.checkVis.x, 0, 1);
+    const dnOp = clamp(this.doneBg.x, 0, 1);
+    const erOp = clamp(this.errBg.x, 0, 1);
+
     if (this.txEl) {
-      const overlayStrength = Math.max(clamp(this.spinVis.x, 0, 1), clamp(this.checkVis.x, 0, 1));
+      const overlayStrength = Math.max(spVis, ckVis, cfVis, dnOp * 0.9);
       const labelFade = motion.reduced
         ? clamp(1 - overlayStrength * 1.35, 0, 1)
-        : clamp(1 - shUnit * 2.2, 0, 1);
+        : clamp(1 - Math.max(shUnit * 2.2, cfVis * 1.8, dnOp > 0.25 && this.phase === 'confirmed' ? 1 : 0), 0, 1);
       const opStr = labelFade >= 0.995 ? '' : f(labelFade);
       if (opStr !== this.lastTxOp) {
         this.txEl.style.opacity = opStr;
         this.lastTxOp = opStr;
       }
       if (!motion.reduced) {
-        const textScale = lerp(1, 0.86, clamp(shUnit * 1.4, 0, 1));
+        const textScale = lerp(1, 0.86, clamp(Math.max(shUnit * 1.4, cfVis), 0, 1));
         const txTf = textScale >= 0.995 ? '' : `scale3d(${f(textScale)},${f(textScale)},1)`;
         if (txTf !== this.lastTxTf) {
           this.txEl.style.transform = txTf;
@@ -457,14 +556,9 @@ export class MorphBody implements Body {
       }
     }
 
-    // 4. Overlay visibility & icon springs
-    const spVis = clamp(this.spinVis.x, 0, 1);
-    const ckVis = clamp(this.checkVis.x, 0, 1);
-    const dnOp = clamp(this.doneBg.x, 0, 1);
-    const erOp = clamp(this.errBg.x, 0, 1);
-
+    // 4. Overlay visibility & icon/confirmation springs
     if (this.overlayEl) {
-      const ovOp = Math.max(spVis, ckVis) > 0.01 ? '1' : '0';
+      const ovOp = Math.max(spVis, ckVis, cfVis, dnOp, erOp) > 0.01 ? '1' : '0';
       if (ovOp !== this.lastOverlayOp) {
         this.overlayEl.style.opacity = ovOp;
         this.lastOverlayOp = ovOp;
@@ -530,10 +624,30 @@ export class MorphBody implements Body {
         this.lastCheckDash = dashOffset;
       }
     }
+
+    // 5. Confirmation label ("Created", "Confirmed", "Checked", etc.) revealed as button expands back
+    if (this.doneTxEl) {
+      const cfStr = cfVis > 0.01 ? f(cfVis) : '0';
+      if (cfStr !== this.lastDoneTxOp) {
+        this.doneTxEl.style.opacity = cfStr;
+        this.lastDoneTxOp = cfStr;
+      }
+      const cfScale = motion.reduced ? 1 : lerp(0.88, 1, clamp(this.confirmVis.x, 0, 1.1));
+      const cfTf = `scale3d(${f(cfScale)},${f(cfScale)},1)`;
+      if (cfTf !== this.lastDoneTxTf) {
+        this.doneTxEl.style.transform = cfTf;
+        this.lastDoneTxTf = cfTf;
+      }
+    }
   }
 
   settled(): boolean {
-    if (this.phase === 'busy' || this.phase === 'done' || this.phase === 'error') {
+    if (
+      this.phase === 'busy' ||
+      this.phase === 'done' ||
+      this.phase === 'confirmed' ||
+      this.phase === 'error'
+    ) {
       return false;
     }
     return (
@@ -543,6 +657,7 @@ export class MorphBody implements Body {
       this.spinVis.calm() &&
       this.checkVis.calm() &&
       this.checkDraw.calm() &&
+      this.confirmVis.calm() &&
       this.doneBg.calm() &&
       this.errBg.calm()
     );

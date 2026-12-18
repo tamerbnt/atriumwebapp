@@ -73,6 +73,16 @@ import { resolveOrganizationContextForCategory } from '../../../utils/settingsPo
 import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 import { SettingsCategoryReferenceCatalogs } from './SettingsCategoryReferenceCatalogs';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+
+const GUIDE_BUSINESS_SUBTABS = [
+  'profile_ids',
+  'fiscal_closure',
+  'numbering',
+  'templates',
+  'attachments',
+  'category_rules',
+] as const;
 
 const BUSINESS_SECTION_ALIASES: Record<string, string> = {
   business_identity: 'biz_identity',
@@ -555,13 +565,24 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
   const displaySubTab = subTabTransition.settledTab;
 
+  useGuideEnsureTab(
+    'settings_business_fiscal',
+    GUIDE_BUSINESS_SUBTABS,
+    (tab) => {
+      if (tab === 'templates') {
+        setTemplateInitialView('templates');
+      }
+      setSettingsBusinessSubTab(tab);
+    }
+  );
+
   const isCurrencyLocked = Boolean(currentBusinessConfig.currencyLocked);
   const activeTaxRegime = fiscal.taxRegime || 'reel';
 
   return (
     <div className="flex flex-col gap-[var(--card-gap,12px)]">
       {/* Mon Entreprise Organization Governance Sub-navigation (6 consolidated tabs, reactive to category) */}
-      <div className="flex flex-col gap-1.5">
+      <div data-guide-target="settings-business-subtabs" className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <h2 className="t-pod text-[var(--text-1)]">
             {L('My Organization', 'Mon entreprise', 'مؤسستي')} · {previewBrandName}
@@ -1380,7 +1401,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         )}
 
         {displaySubTab === 'category_rules' && (
-        <div ref={rulesRef}>
+        <div ref={rulesRef} data-guide-target="settings-category-rules">
           <SettingsAccordionRow
             id="category_rules"
             icon={<Sliders size={20} strokeWidth={1.8} aria-hidden="true" />}

@@ -74,18 +74,39 @@ export interface GuideSpringBank {
 
 export function createGuideSpringBank(centerX = 720, centerY = 440): GuideSpringBank {
   return {
-    L: createGuideSpring(centerX, 300),
-    T: createGuideSpring(centerY, 300),
-    R: createGuideSpring(centerX, 300),
-    B: createGuideSpring(centerY, 300),
-    cx: createGuideSpring(0, 160),
-    cy: createGuideSpring(0, 160),
-    cv: createGuideSpring(0, 260),
+    L: createGuideSpring(centerX, 300, 1),
+    T: createGuideSpring(centerY, 300, 1),
+    R: createGuideSpring(centerX, 300, 1),
+    B: createGuideSpring(centerY, 300, 1),
+    cx: createGuideSpring(centerX, 160, 1),
+    cy: createGuideSpring(centerY, 160, 1),
+    cv: createGuideSpring(0, 260, 1),
     scr: createGuideSpring(0, 120, 1),
-    lg: createGuideSpring(0, 200),
+    lg: createGuideSpring(0, 200, 1),
     pg: createGuideSpring(0, 90, 1),
-    ty: createGuideSpring(0, 260),
+    ty: createGuideSpring(0, 260, 0.85),
   };
+}
+
+export function snapSpotlightEdges(
+  bank: GuideSpringBank,
+  target: { l: number; t: number; r: number; b: number }
+): void {
+  bank.L.x = bank.L.t = target.l;
+  bank.T.x = bank.T.t = target.t;
+  bank.R.x = bank.R.t = target.r;
+  bank.B.x = bank.B.t = target.b;
+  bank.L.v = 0;
+  bank.T.v = 0;
+  bank.R.v = 0;
+  bank.B.v = 0;
+}
+
+export function snapCardPosition(bank: GuideSpringBank, x: number, y: number): void {
+  bank.cx.x = bank.cx.t = x;
+  bank.cy.x = bank.cy.t = y;
+  bank.cx.v = 0;
+  bank.cy.v = 0;
 }
 
 export function assignSpotlightEdgesWithAsymmetry(

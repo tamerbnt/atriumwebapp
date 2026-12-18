@@ -79,6 +79,20 @@ export default defineConfig({
               },
             },
           },
+          {
+            urlPattern: /\/assets\/aistudio\/.*\.webp$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'onboarding-showcase-images',
+              expiration: {
+                maxEntries: 12,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
         ],
       },
       devOptions: {

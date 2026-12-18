@@ -16,14 +16,20 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   shallowEqualObjects,
+  useAtriumActions,
   useAtriumSelector,
 } from '../../../services/store';
 import type { BusinessCategory } from '../../../types/index';
-import type { RolePermissionState } from '../../../utils/routePermissions';
+import {
+  getScreenAccessMode,
+  type RolePermissionState,
+} from '../../../utils/routePermissions';
+import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../../utils/staffRules';
 import { AtriumButton } from '../../ui/AtriumButton';
 import {
   filterMissionsForRole,
+  getVisibleTourSteps,
   guideController,
   useGuideSnapshot,
 } from '../../../guide/guideStore';
@@ -155,6 +161,8 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
   onClearFocus,
 }) => {
   const snap = useGuideSnapshot();
+  const { isCurrentSessionOwner } = useAtriumActions();
+  const isOwnerSession = isCurrentSessionOwner();
   const markRef = useRef<GuideAtriumMarkHandle | null>(null);
 
   const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
@@ -299,6 +307,24 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
     return filterMissionsForRole(pack.missions, canonicalCategory, permState);
   }, [pack, canonicalCategory, permState]);
 
+  const categoryCapabilities = useMemo(
+    () => resolveCategoryCapabilities(canonicalCategory, effectiveRole, businessConfig),
+    [canonicalCategory, effectiveRole, businessConfig]
+  );
+
+  const visibleTourSteps = useMemo(
+    () =>
+      getVisibleTourSteps(canonicalCategory, permState, {
+        accountId,
+        businessSize: businessConfig?.businessSize ?? null,
+        isOwner: isOwnerSession,
+        preferencesOnly:
+          getScreenAccessMode(canonicalCategory, permState, 'settings') === 'none',
+        capabilities: categoryCapabilities,
+      }),
+    [canonicalCategory, permState, accountId, businessConfig?.businessSize, isOwnerSession, categoryCapabilities]
+  );
+
   const doneCount = useMemo(
     () => roleMissions.filter((m) => Boolean(snap.completedModules[m.moduleId])).length,
     [roleMissions, snap.completedModules]
@@ -334,7 +360,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
           pendingBadge: 'جاهز',
           docsTitle: 'الوثائق والأدلة المرجعية',
           docsSub: 'بطاقات مرجعية سريعة لمساحة عملك',
-          tourStepsTitle: `مسار الجولة المشتركة (${SHARED_TOUR_STEPS.length} خطوات)`,
+          tourStepsTitle: `مسار الجولة المتاح (${visibleTourSteps.length} خطوات)`,
         }
       : language === 'en'
       ? {
@@ -351,7 +377,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
           pendingBadge: 'Ready',
           docsTitle: 'Workspace documentation',
           docsSub: 'Operational reference guides for daily teams',
-          tourStepsTitle: `Shared shell tour (${SHARED_TOUR_STEPS.length} steps)`,
+          tourStepsTitle: `Guided tour (${visibleTourSteps.length} steps)`,
         }
       : {
           title: 'Guide & Documentation',
@@ -367,11 +393,11 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
           pendingBadge: 'À faire',
           docsTitle: 'Documentation & repères',
           docsSub: 'Guides synthétiques pour vos équipes au quotidien',
-          tourStepsTitle: `Parcours partagé (${SHARED_TOUR_STEPS.length} étapes)`,
+          tourStepsTitle: `Parcours guidé (${visibleTourSteps.length} étapes)`,
         };
 
   return (
-    <div className="flex flex-col gap-[var(--card-gap,12px)]">
+    <div data-guide-target="settings-guide-docs" className="flex flex-col gap-[var(--card-gap,12px)]">
       {/* Compact Guide Header + Progress + Replay CTA + Mission Dots Switch */}
       <div
         data-sq="panel"
@@ -498,7 +524,7 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
         icon={<BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={headingCopy.docsTitle}
         summary={headingCopy.docsSub}
-        meta={`${docs.length} · ${SHARED_TOUR_STEPS.length}`}
+        meta={`${docs.length} · ${visibleTourSteps.length}`}
         isExpanded={isExpanded('guide_docs')}
         onToggle={toggle}
         isHighlighted={highlightedId === 'guide_docs'}
@@ -542,17 +568,20 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
               {headingCopy.tourStepsTitle}
             </div>
             <div className="flex flex-wrap gap-2">
-              {SHARED_TOUR_STEPS.map((st, idx) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  data-sq="ctl-sm"
-                  onClick={() => guideController.startTour(idx)}
-                  className="px-3 py-1.5 rounded-[8px] bg-[var(--chip)] hover:bg-[var(--hover)] t-small text-[var(--ink)] cursor-pointer transition-colors"
-                >
-                  {idx + 1}. {st.title[language] || st.title.fr}
-                </button>
-              ))}
+              {visibleTourSteps.map((st, idx) => {
+                const rawIdx = SHARED_TOUR_STEPS.findIndex((s) => s.id === st.id);
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    data-sq="ctl-sm"
+                    onClick={() => guideController.startTour(rawIdx >= 0 ? rawIdx : 0)}
+                    className="px-3 py-1.5 rounded-[8px] bg-[var(--chip)] hover:bg-[var(--hover)] t-small text-[var(--ink)] cursor-pointer transition-colors"
+                  >
+                    {idx + 1}. {st.title[language] || st.title.fr}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

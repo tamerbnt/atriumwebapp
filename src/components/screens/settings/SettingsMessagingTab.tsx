@@ -185,6 +185,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
   return (
     <div
       data-testid="settings-messaging-tab"
+      data-guide-target="settings-messaging"
       dir={isAr ? 'rtl' : 'ltr'}
       className="flex flex-col gap-[var(--card-gap,12px)]"
     >

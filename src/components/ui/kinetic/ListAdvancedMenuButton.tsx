@@ -180,7 +180,7 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
       }
 
       return (
-        <div className={`shrink-0 no-print ${className}`}>
+        <div data-guide-target="toolbar-menu" className={`shrink-0 no-print ${className}`}>
           <LiveDropdownMenu
             placement={isAr ? 'bottom-start' : 'bottom-end'}
             aria-label={labels.menuAria}

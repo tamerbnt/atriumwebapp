@@ -1,6 +1,8 @@
 import type { RectBox } from './guideTypes';
 
-export const TARGET_WAIT_TIMEOUT_MS = 1500;
+export const TARGET_WAIT_TIMEOUT_MS = 6500;
+export const TARGET_LATE_OBSERVE_MS = 20000;
+export const TARGET_WAIT_INDICATOR_MS = 550;
 
 const SCROLL_OVERFLOW_RE = /(auto|scroll|overlay)/;
 const CLIP_OVERFLOW_RE = /(auto|scroll|overlay|hidden|clip)/;
@@ -76,13 +78,57 @@ export function isElementVisibleInViewportLayout(el: Element | null): el is HTML
   return true;
 }
 
+/**
+ * Splits a comma-separated CSS selector list while respecting quotes and attribute brackets.
+ */
+export function splitGuideSelectors(selector: string | null | undefined): string[] {
+  if (!selector) return [];
+  const out: string[] = [];
+  let buf = '';
+  let bracketDepth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (quote) {
+      buf += ch;
+      if (ch === quote && selector[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
+    if (ch === '[') bracketDepth++;
+    else if (ch === ']' && bracketDepth > 0) bracketDepth--;
+    if (ch === ',' && bracketDepth === 0) {
+      const trimmed = buf.trim();
+      if (trimmed) out.push(trimmed);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+  const tail = buf.trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
 export function querySingleGuideSelector(selector: string | null | undefined): HTMLElement | null {
   if (typeof document === 'undefined' || !selector) return null;
-  const candidates = document.querySelectorAll(selector);
-  for (let i = 0; i < candidates.length; i++) {
-    const node = candidates[i];
-    if (isElementVisibleInViewportLayout(node)) {
-      return node;
+  const parts = splitGuideSelectors(selector);
+  for (let p = 0; p < parts.length; p++) {
+    let candidates: NodeListOf<Element>;
+    try {
+      candidates = document.querySelectorAll(parts[p]);
+    } catch {
+      continue;
+    }
+    for (let i = 0; i < candidates.length; i++) {
+      const node = candidates[i];
+      if (isElementVisibleInViewportLayout(node)) {
+        return node;
+      }
     }
   }
   return null;
@@ -95,6 +141,25 @@ export function queryGuideTargetElement(
   const primary = querySingleGuideSelector(primarySelector);
   if (primary) return primary;
   return querySingleGuideSelector(fallbackSelector);
+}
+
+/**
+ * Checks whether a resolved element matches the declared primarySelector (not merely fallbackSelector).
+ */
+export function doesElementMatchSelector(
+  el: HTMLElement | null,
+  selector: string | null | undefined
+): boolean {
+  if (!el || !selector) return false;
+  const parts = splitGuideSelectors(selector);
+  for (let i = 0; i < parts.length; i++) {
+    try {
+      if (el.matches(parts[i])) return true;
+    } catch {
+      // ignore invalid selector fragment
+    }
+  }
+  return false;
 }
 
 /**
@@ -289,61 +354,111 @@ export interface TargetWaitHandle {
   cancel: () => void;
 }
 
+export interface ResolveGuideTargetOptions {
+  timeoutMs?: number;
+  lateObserveMs?: number;
+  onWaitingChange?: (waiting: boolean) => void;
+}
+
+function isNodeInsideSkeletonOrSwitching(el: HTMLElement): boolean {
+  return Boolean(
+    el.closest('[data-tab-switching="true"], [data-skeleton="true"]')
+  );
+}
+
 /**
- * Resolves a DOM target strictly preferring `primarySelector` before falling back to
- * `fallbackSelector`. If `primarySelector` is temporarily absent (e.g. lazy screen Suspense
- * or settings tab mounting), it waits up to `timeoutMs` via MutationObserver before
- * resorting to `fallbackSelector`.
+ * Resolves a DOM target strictly preferring `primarySelector` (in declared priority order)
+ * before falling back to `fallbackSelector`.
+ * - Ignores unrelated global `[aria-busy="true"]` spinners so static chrome always resolves immediately.
+ * - If `primarySelector` is temporarily absent (e.g. slow network lazy chunk or tab transition),
+ *   observes up to `timeoutMs` (6.5s default), reports `onWaitingChange(true)` after ~550ms,
+ *   falls back cleanly if still missing, AND keeps observing up to `lateObserveMs` so a late-mounted
+ *   primary target promotes automatically once the slow connection finishes.
  */
 export function resolveGuideTargetBounded(
   primarySelector: string | null | undefined,
   fallbackSelector: string | null | undefined,
   onResolve: (el: HTMLElement | null) => void,
-  timeoutMs = TARGET_WAIT_TIMEOUT_MS
+  timeoutMsOrOptions: number | ResolveGuideTargetOptions = TARGET_WAIT_TIMEOUT_MS
 ): TargetWaitHandle {
+  const opts: ResolveGuideTargetOptions =
+    typeof timeoutMsOrOptions === 'number'
+      ? { timeoutMs: timeoutMsOrOptions }
+      : timeoutMsOrOptions;
+  const timeoutMs = opts.timeoutMs ?? TARGET_WAIT_TIMEOUT_MS;
+  const lateObserveMs = opts.lateObserveMs ?? TARGET_LATE_OBSERVE_MS;
+  const onWaitingChange = opts.onWaitingChange;
+
   if (!primarySelector && !fallbackSelector) {
+    onWaitingChange?.(false);
     onResolve(null);
     return { cancel: () => {} };
   }
 
-  const isTabSwitching = () =>
-    typeof document !== 'undefined' &&
-    Boolean(
-      document.querySelector('[data-tab-switching="true"], [data-skeleton="true"], [aria-busy="true"]')
-    );
+  const findReadyPrimary = (): HTMLElement | null => {
+    const el = querySingleGuideSelector(primarySelector);
+    if (el && !isNodeInsideSkeletonOrSwitching(el)) return el;
+    return null;
+  };
 
-  // Always prefer immediate primary match once any active tab-switch skeleton finishes!
-  if (!isTabSwitching()) {
-    const immediatePrimary = querySingleGuideSelector(primarySelector);
-    if (immediatePrimary) {
-      scrollTargetIntoViewIfNeeded(immediatePrimary);
-      onResolve(immediatePrimary);
+  const findReadyFallback = (): HTMLElement | null => {
+    const el = querySingleGuideSelector(fallbackSelector);
+    if (el && !isNodeInsideSkeletonOrSwitching(el)) return el;
+    return null;
+  };
+
+  // Immediate priority-ordered match if already rendered and not inside a switching skeleton
+  const immediatePrimary = primarySelector ? findReadyPrimary() : null;
+  if (immediatePrimary) {
+    onWaitingChange?.(false);
+    scrollTargetIntoViewIfNeeded(immediatePrimary);
+    onResolve(immediatePrimary);
+    return { cancel: () => {} };
+  }
+
+  if (!primarySelector && fallbackSelector) {
+    const immediateFallback = findReadyFallback();
+    if (immediateFallback) {
+      onWaitingChange?.(false);
+      scrollTargetIntoViewIfNeeded(immediateFallback);
+      onResolve(immediateFallback);
       return { cancel: () => {} };
-    }
-
-    if (!primarySelector && fallbackSelector) {
-      const immediateFallback = querySingleGuideSelector(fallbackSelector);
-      if (immediateFallback) {
-        scrollTargetIntoViewIfNeeded(immediateFallback);
-        onResolve(immediateFallback);
-        return { cancel: () => {} };
-      }
     }
   }
 
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+    onWaitingChange?.(false);
     onResolve(queryGuideTargetElement(primarySelector, fallbackSelector));
     return { cancel: () => {} };
   }
 
-  let finished = false;
+  let cancelled = false;
+  let resolvedPrimary = false;
+  let fellBack = false;
+  let waitingEmitted = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
+  let lateTimer: ReturnType<typeof setTimeout> | null = null;
   let rafCheck = 0;
+
+  const setWaiting = (w: boolean) => {
+    if (waitingEmitted === w) return;
+    waitingEmitted = w;
+    onWaitingChange?.(w);
+  };
 
   const cleanup = () => {
     if (timer !== null) {
       clearTimeout(timer);
       timer = null;
+    }
+    if (waitTimer !== null) {
+      clearTimeout(waitTimer);
+      waitTimer = null;
+    }
+    if (lateTimer !== null) {
+      clearTimeout(lateTimer);
+      lateTimer = null;
     }
     if (rafCheck) {
       cancelAnimationFrame(rafCheck);
@@ -353,12 +468,11 @@ export function resolveGuideTargetBounded(
   };
 
   const tryPrimaryMatch = () => {
-    if (finished || isTabSwitching()) return;
-    const found = primarySelector
-      ? querySingleGuideSelector(primarySelector)
-      : querySingleGuideSelector(fallbackSelector);
+    if (cancelled || resolvedPrimary) return;
+    const found = primarySelector ? findReadyPrimary() : findReadyFallback();
     if (found) {
-      finished = true;
+      resolvedPrimary = true;
+      setWaiting(false);
       cleanup();
       scrollTargetIntoViewIfNeeded(found);
       onResolve(found);
@@ -366,7 +480,7 @@ export function resolveGuideTargetBounded(
   };
 
   const observer = new MutationObserver(() => {
-    if (finished || rafCheck) return;
+    if (cancelled || resolvedPrimary || rafCheck) return;
     rafCheck = requestAnimationFrame(() => {
       rafCheck = 0;
       tryPrimaryMatch();
@@ -384,7 +498,6 @@ export function resolveGuideTargetBounded(
       'data-action',
       'data-tab-switching',
       'data-skeleton',
-      'aria-busy',
       'data-open',
       'class',
       'hidden',
@@ -392,20 +505,38 @@ export function resolveGuideTargetBounded(
     ],
   });
 
+  // Gentle waiting indicator if slow network / chunk takes longer than ~550ms
+  waitTimer = setTimeout(() => {
+    if (!cancelled && !resolvedPrimary && !fellBack) {
+      setWaiting(true);
+    }
+  }, TARGET_WAIT_INDICATOR_MS);
+
   timer = setTimeout(() => {
-    if (finished) return;
-    finished = true;
-    cleanup();
-    const resolved = queryGuideTargetElement(primarySelector, fallbackSelector);
+    if (cancelled || resolvedPrimary) return;
+    fellBack = true;
+    setWaiting(false);
+    const resolved = findReadyPrimary() ?? findReadyFallback() ?? queryGuideTargetElement(primarySelector, fallbackSelector);
     if (resolved) {
       scrollTargetIntoViewIfNeeded(resolved);
     }
     onResolve(resolved);
+
+    // If we only matched fallback (or nothing), keep observing silently so a late-arriving
+    // primary target on a very slow connection automatically promotes once mounted.
+    if (primarySelector && !findReadyPrimary() && lateObserveMs > 0) {
+      lateTimer = setTimeout(() => {
+        if (!cancelled) cleanup();
+      }, lateObserveMs);
+    } else {
+      cleanup();
+    }
   }, timeoutMs);
 
   return {
     cancel: () => {
-      finished = true;
+      cancelled = true;
+      setWaiting(false);
       cleanup();
     },
   };

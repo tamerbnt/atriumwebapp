@@ -149,6 +149,7 @@
 .morphBg {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   opacity: 0;
   pointer-events: none;
 }
@@ -181,7 +182,29 @@
   pointer-events: none;
 }
 
-.root[data-atr-morph-phase='done'] .morphCheckSlot {
+.morphDoneTx {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--on-pri, #ffffff);
+  font: inherit;
+  letter-spacing: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.morphDoneCheck {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex: none;
+}
+
+.root[data-atr-morph-phase='done'] .morphCheckSlot,
+.root[data-atr-morph-phase='confirmed'] .morphDoneTx {
   color: var(--on-pri, #ffffff);
 }
 

@@ -367,7 +367,7 @@ export const ModalMorphProvider: React.FC<ModalMorphProviderProps> = ({
 
   const hasActiveMorph = useCallback(() => {
     const b = activeBodyRef.current;
-    return Boolean(b && (b.phase === 'busy' || b.phase === 'done'));
+    return Boolean(b && (b.phase === 'busy' || b.phase === 'done' || b.phase === 'confirmed'));
   }, []);
 
   const requestImmediateClose = useCallback(() => {
@@ -384,7 +384,7 @@ export const ModalMorphProvider: React.FC<ModalMorphProviderProps> = ({
       shouldHoldClose: () => {
         const b = activeBodyRef.current;
         if (!b) return false;
-        if (b.phase !== 'busy' && b.phase !== 'done') return false;
+        if (b.phase !== 'busy' && b.phase !== 'done' && b.phase !== 'confirmed') return false;
         if (stayOpenRef.current) return false;
         if (validationErrorEpoch !== startEpochRef.current) {
           abortWithError(b);

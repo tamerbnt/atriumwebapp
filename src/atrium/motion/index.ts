@@ -10,7 +10,11 @@ export {
   MIN_SYNC_SPIN_MS,
   CHECKMARK_CLOSE_DELAY_MS,
   CHECKMARK_RESTORE_DELAY_MS,
+  CONFIRMED_CLOSE_DELAY_MS,
+  CONFIRMED_RESTORE_DELAY_MS,
   ERROR_FLASH_MS,
   CHECK_PATH_LEN,
 } from './morph';
 export type { MorphPhase, MorphCallbacks } from './morph';
+export { resolveMorphSuccessLabel } from './morphLabels';
+export type { MorphLocale } from './morphLabels';

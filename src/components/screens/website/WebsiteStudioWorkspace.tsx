@@ -80,6 +80,15 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, preloadTabModule, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+
+const GUIDE_WEBSITE_TABS: readonly WebsiteTabId[] = [
+  'overview',
+  'design',
+  'catalog',
+  'inbox',
+  'analytics',
+];
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -358,6 +367,12 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   }, [isScopedInboxOnly, activeTab, websitePreferredTab, websitePreferredInboxType]);
 
   const effectiveTab: WebsiteTabId = isScopedInboxOnly ? 'inbox' : activeTab;
+
+  useGuideEnsureTab('website', GUIDE_WEBSITE_TABS, (tab: WebsiteTabId) => {
+    if (!isScopedInboxOnly) {
+      setActiveTab(tab);
+    }
+  });
   const tabTransition = useTabTransition(effectiveTab, {
     kind: 'bead',
     resetKey: isScopedInboxOnly,
@@ -2547,6 +2562,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
         {/* Branded Header Bead Navigation (hidden for scoped Staff / RH roles) */}
         {!isScopedInboxOnly && (
+          <div data-guide-target="website-tabs">
           <BeadTabs
             aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
             value={effectiveTab}
@@ -2593,6 +2609,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               },
             ]}
           />
+          </div>
         )}
       </div>
 
@@ -2742,7 +2759,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
       {/* 3. TAB 1: OVERVIEW & LINK (CREATIVE PREVIEW STUDIO + QR POD) */}
       {displayTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div data-guide-target="website-overview" className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           <div className="lg:col-span-2">
             <WebsitePreviewStudio
               site={previewSite || site}
@@ -2918,7 +2935,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
       {/* 4. TAB 2: DESIGN & FR/AR + LIVE SIDE-BY-SIDE STUDIO */}
       {displayTab === 'design' && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <div data-guide-target="website-design" className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <h2 className="t-pod text-[var(--ink)]">
@@ -3259,7 +3276,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
       {/* 5. TAB 3: CATALOG & PHOTO SHOWCASE (100% KINETIC STAGE PARITY) */}
       {displayTab === 'catalog' && (
-        <div className="flex flex-col gap-5">
+        <div data-guide-target="website-catalog" className="flex flex-col gap-5">
           <ScreenPod podRole="list">
             <ScreenCollectionToolbar
               title={L('Live ERP Storefront Catalog', 'Catalogue Vitrine Synchronisé ERP', 'الكتالوج المتزامن مع النظام')}
@@ -3601,7 +3618,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
       {/* 6. TAB 4: BOITE DEMANDES & INSCRIPTIONS / INBOX */}
       {displayTab === 'inbox' && (
-        <div className="space-y-5">
+        <div data-guide-target="website-inbox" className="space-y-5">
           <TabTransitionPanel
             isSwitching={inboxOfferingTransition.isSwitching}
             revealKey={inboxOfferingTransition.revealKey}
@@ -3988,7 +4005,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
       {/* 7. TAB 5: ANALYTICS STUDIO */}
       {displayTab === 'analytics' && (
-        <div className="flex flex-col gap-4">
+        <div data-guide-target="website-analytics" className="flex flex-col gap-4">
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
               <h2 className="t-pod text-[var(--ink)]">

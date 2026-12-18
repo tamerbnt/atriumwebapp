@@ -39,6 +39,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   morph?: MorphMode;
   /** External async loading flag synchronized with the morph spinner inside modals. */
   morphLoading?: boolean;
+  /** Optional override for the expanded post-checkmark confirmation label ("Created", "Confirmed", "Checked", etc.). */
+  successLabel?: ReactNode;
   children?: ReactNode;
 }
 
@@ -74,6 +76,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     shape,
     morph,
     morphLoading,
+    successLabel,
     className,
     style,
     type = 'button',
@@ -106,6 +109,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       if (node && morphEnabled) {
         const body = getMorphBody(node);
         morphBodyRef.current = body;
+        body.setExplicitSuccessLabel(successLabel !== undefined && successLabel !== null && successLabel !== '');
         modalMorph?.registerBodyCloseCallback(body);
       } else {
         morphBodyRef.current = null;
@@ -116,7 +120,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         (ref as React.MutableRefObject<HTMLButtonElement | null>).current = node;
       }
     },
-    [ref, morphEnabled, modalMorph],
+    [ref, morphEnabled, modalMorph, successLabel],
   );
 
   // Sync external `loading` prop with active MorphBody inside modals
@@ -161,7 +165,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       const body = morphBodyRef.current ?? getMorphBody(el);
       morphBodyRef.current = body;
 
-      if (body.phase === 'busy' || body.phase === 'done') {
+      if (body.phase === 'busy' || body.phase === 'done' || body.phase === 'confirmed') {
         e.preventDefault();
         return;
       }
@@ -317,6 +321,26 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
                 strokeDashoffset="22"
               />
             </svg>
+          </span>
+          <span className={s.morphDoneTx} data-atr-morph-done-tx="">
+            <svg
+              className={s.morphDoneCheck}
+              data-sq-stroke="true"
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M 3.5 8.5 L 6.5 11.4 L 12.6 4.8"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span data-atr-morph-done-label="">{successLabel ?? ''}</span>
           </span>
         </span>
       )}

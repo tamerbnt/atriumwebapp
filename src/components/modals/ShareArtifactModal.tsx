@@ -193,7 +193,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/62 p-4"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

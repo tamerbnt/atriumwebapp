@@ -69,7 +69,7 @@ export const BiReportPrintPreviewModal: React.FC<BiReportPrintPreviewModalProps>
       isPrintModal={true}
       dir={language === 'ar' ? 'rtl' : 'ltr'}
       maxWidthClass="max-w-5xl print:max-w-none"
-      scrimClassName="bg-black/60 backdrop-blur-xs"
+      scrimClassName="bg-black/66"
       zIndexClass="z-[125]"
       ariaLabel={title}
     >

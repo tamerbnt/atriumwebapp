@@ -2498,7 +2498,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {displayTab === 'license' && (
-        <div className="flex flex-col gap-[var(--card-gap,12px)]">
+        <div data-guide-target="settings-license" className="flex flex-col gap-[var(--card-gap,12px)]">
           {/* Compact License Summary Bar */}
           <div data-sq="panel" className="bg-[var(--panel)] p-[var(--s4,16px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
             <div className="flex items-center gap-[var(--s3,12px)]">
@@ -2810,7 +2810,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {displayTab === 'cloud_backup' && (
-        <div className="flex flex-col gap-[var(--card-gap,12px)]">
+        <div data-guide-target="settings-cloud-backup" className="flex flex-col gap-[var(--card-gap,12px)]">
           {/* 1. Cloud Sync */}
           <SettingsAccordionRow
             id="cloud_sync"
@@ -3096,7 +3096,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {displayTab === 'branches_devices' && (
-        <div className="flex flex-col gap-[var(--card-gap,12px)]">
+        <div data-guide-target="settings-branches-devices" className="flex flex-col gap-[var(--card-gap,12px)]">
           {/* Interactive Auto-ID Hardware Peripherals & Messaging Gateway Status */}
           <AutoIdPeripheralsPod
             language={language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr'}

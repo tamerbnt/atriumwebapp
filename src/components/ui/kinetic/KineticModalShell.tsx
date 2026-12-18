@@ -14,13 +14,14 @@ import {
   KINETIC_MODAL_SETTLE_EPSILON,
   computeKineticModalMetrics,
   computeKineticModalTransformOrigin,
-  shouldFinishModalClosing,
 } from './kineticMath';
 import { resolveModalOrigin } from './kineticModalTrigger';
 import { ModalMorphProvider, type ModalMorphShellBridge } from './ModalMorphContext';
 
 const SCRIM_CLICK_GUARD_MS = 140;
 const REDUCED_FADE_MS = 85;
+const MODAL_CLOSE_DURATION_MS = 165;
+const MODAL_CLOSE_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 // Module-level LIFO modal stack + ref-counted body scroll lock
 const activeModalStack: symbol[] = [];
@@ -122,6 +123,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   const scrimMouseDownRef = useRef<boolean>(false);
   const openerElRef = useRef<HTMLElement | null>(null);
   const reducedTimerRef = useRef<number | null>(null);
+  const closeAnimsRef = useRef<Animation[]>([]);
   const hasLockedScrollRef = useRef<boolean>(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -162,6 +164,16 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     springRef.current = new Sp(0, MODAL_SPRING_COEFFS);
   }
 
+  const cancelCloseAnims = useCallback(() => {
+    const anims = closeAnimsRef.current;
+    if (anims.length > 0) {
+      for (let i = 0; i < anims.length; i++) {
+        anims[i].cancel();
+      }
+      anims.length = 0;
+    }
+  }, []);
+
   const clearReducedTimer = useCallback(() => {
     if (reducedTimerRef.current !== null) {
       window.clearTimeout(reducedTimerRef.current);
@@ -172,6 +184,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   const finishClose = useCallback(() => {
     const wasClosing = lifecycleRef.current === 'closing';
     clearReducedTimer();
+    cancelCloseAnims();
     const scrim = scrimRef.current;
     const dialog = dialogRef.current;
     const s = springRef.current;
@@ -181,6 +194,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       s.v = 0;
     }
     if (scrim) {
+      scrim.removeAttribute('data-closing');
+      scrim.removeAttribute('data-animating');
       scrim.style.opacity = '0';
       scrim.style.pointerEvents = 'none';
       scrim.style.willChange = '';
@@ -191,16 +206,37 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     }
     if (dialog) {
       dialog.style.willChange = '';
+      dialog.style.transformOrigin = 'center center';
       dialog.style.transform = `scale3d(${KINETIC_MODAL_START_SCALE}, ${KINETIC_MODAL_START_SCALE}, 1)`;
     }
     lifecycleRef.current = 'closed';
+
+    // Release scroll lock AFTER exit completes so the page never reflows mid-animation
+    if (hasLockedScrollRef.current) {
+      hasLockedScrollRef.current = false;
+      releaseScrollLock();
+    }
+
     if (!keepMounted) {
       setShouldRender(false);
     }
+
+    // Restore opener focus gently after exit completes (zero mid-close getComputedStyle/focus hitch)
+    if (wasClosing && restoreFocusOnClose && openerElRef.current && openerElRef.current.isConnected) {
+      const opener = openerElRef.current;
+      requestAnimationFrame(() => {
+        if (!opener.isConnected) return;
+        const cs = getComputedStyle(opener);
+        if (cs.visibility !== 'hidden' && cs.display !== 'none') {
+          opener.focus({ preventScroll: true });
+        }
+      });
+    }
+
     if (wasClosing) {
       onExitedRef.current?.();
     }
-  }, [clearReducedTimer, keepMounted]);
+  }, [clearReducedTimer, cancelCloseAnims, keepMounted, restoreFocusOnClose]);
 
   const forceImmediateClose = useCallback(() => {
     forceClosedRef.current = true;
@@ -252,14 +288,18 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   useEffect(() => {
     return () => {
       clearReducedTimer();
+      cancelCloseAnims();
       if (hasLockedScrollRef.current) {
-        hasLockedScrollRef.current = false;
-        releaseScrollLock();
+        hasLockedScrollLockRefSafe();
       }
       springRef.current?.destroy();
       springRef.current = null;
     };
-  }, [clearReducedTimer]);
+    function hasLockedScrollLockRefSafe() {
+      hasLockedScrollRef.current = false;
+      releaseScrollLock();
+    }
+  }, [clearReducedTimer, cancelCloseAnims]);
 
   // Frame loop subscription (zero React renders per frame, full float precision)
   useEffect(() => {
@@ -267,7 +307,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
 
     const draw = () => {
       const st = lifecycleRef.current;
-      if (st === 'closed' || checkReducedMotion()) return;
+      // Closing runs on its own zero-bounce compositor WAAPI exit animation
+      if (st === 'closed' || st === 'closing' || checkReducedMotion()) return;
       const scrim = scrimRef.current;
       const dialog = dialogRef.current;
       const s = springRef.current;
@@ -285,7 +326,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
 
     const cleanup = () => {
       const st = lifecycleRef.current;
-      if (st === 'closed' || checkReducedMotion()) return;
+      if (st === 'closed' || st === 'closing' || checkReducedMotion()) return;
       const scrim = scrimRef.current;
       const dialog = dialogRef.current;
       const s = springRef.current;
@@ -299,14 +340,13 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
 
       if (isSettledOpen) {
         s.snap();
+        scrim.removeAttribute('data-animating');
         scrim.style.opacity = '1';
         scrim.style.willChange = '';
         dialog.style.transform = 'none';
         dialog.style.willChange = '';
         dialog.setAttribute('data-settled', 'true');
         lifecycleRef.current = 'open';
-      } else if (st === 'closing' && shouldFinishModalClosing(s.x, s.t)) {
-        finishClose();
       }
     };
 
@@ -333,6 +373,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
 
       morphBridgeRef.current?.resetOnOpen();
       clearReducedTimer();
+      cancelCloseAnims();
+      scrim.removeAttribute('data-closing');
       if (!hasLockedScrollRef.current) {
         hasLockedScrollRef.current = true;
         acquireScrollLock();
@@ -370,6 +412,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
 
       if (instant) {
         lifecycleRef.current = 'open';
+        scrim.removeAttribute('data-animating');
         scrim.style.transition = '';
         scrim.style.willChange = '';
         scrim.style.opacity = '1';
@@ -381,6 +424,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         s.t = 100;
       } else if (reduced) {
         lifecycleRef.current = 'opening';
+        scrim.setAttribute('data-animating', 'true');
         scrim.style.willChange = 'opacity';
         scrim.style.transition = `opacity ${REDUCED_FADE_MS}ms linear`;
         scrim.style.opacity = st === 'closing' ? scrim.style.opacity : '0';
@@ -396,6 +440,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
           reducedTimerRef.current = null;
           if (lifecycleRef.current === 'opening') {
             if (scrimRef.current) {
+              scrimRef.current.removeAttribute('data-animating');
               scrimRef.current.style.willChange = '';
               scrimRef.current.style.transition = '';
             }
@@ -405,6 +450,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         }, REDUCED_FADE_MS);
       } else {
         lifecycleRef.current = 'opening';
+        scrim.setAttribute('data-animating', 'true');
         scrim.style.transition = '';
         scrim.style.willChange = 'opacity';
         dialog.style.willChange = fullscreen ? '' : 'transform';
@@ -422,21 +468,12 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       }
     } else if (lifecycleRef.current === 'opening' || lifecycleRef.current === 'open') {
       clearReducedTimer();
+      cancelCloseAnims();
       lifecycleRef.current = 'closing';
+      scrim.setAttribute('data-closing', 'true');
+      scrim.setAttribute('data-animating', 'true');
       scrim.style.pointerEvents = 'none';
       dialog.removeAttribute('data-settled');
-
-      if (hasLockedScrollRef.current) {
-        hasLockedScrollRef.current = false;
-        releaseScrollLock();
-      }
-
-      if (restoreFocusOnClose && openerElRef.current && openerElRef.current.isConnected) {
-        const cs = getComputedStyle(openerElRef.current);
-        if (cs.visibility !== 'hidden' && cs.display !== 'none') {
-          openerElRef.current.focus({ preventScroll: true });
-        }
-      }
 
       const instant = checkInstantMotion();
       const reduced = checkReducedMotion();
@@ -456,15 +493,66 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
           }
         }, REDUCED_FADE_MS);
       } else {
+        // Freeze spring immediately so exit runs purely on GPU-composited WAAPI (zero bounce, zero lag)
+        const currentOpacity = clampOpacity(parseFloat(scrim.style.opacity || '1'));
+        const currentScale = Math.min(1, Math.max(0.92, computeKineticModalMetrics(s.x || 100, false).scale));
+        s.t = 0;
+        s.x = 0;
+        s.v = 0;
+
         scrim.style.transition = '';
         scrim.style.willChange = 'opacity';
         dialog.style.willChange = fullscreen ? '' : 'transform';
-        if (dialog.style.transform === 'none' && !fullscreen) {
-          dialog.style.transform = 'scale3d(1, 1, 1)';
+        dialog.style.transformOrigin = 'center center';
+
+        if (typeof scrim.animate === 'function' && typeof dialog.animate === 'function') {
+          const scrimAnim = scrim.animate(
+            [{ opacity: currentOpacity }, { opacity: 0 }],
+            { duration: MODAL_CLOSE_DURATION_MS, easing: MODAL_CLOSE_EASING, fill: 'forwards' }
+          );
+          const dialogAnim = fullscreen
+            ? null
+            : dialog.animate(
+                [
+                  { transform: `scale3d(${currentScale}, ${currentScale}, 1) translate3d(0, 0, 0)` },
+                  { transform: 'scale3d(0.955, 0.955, 1) translate3d(0, 8px, 0)' },
+                ],
+                { duration: MODAL_CLOSE_DURATION_MS, easing: MODAL_CLOSE_EASING, fill: 'forwards' }
+              );
+
+          closeAnimsRef.current.push(scrimAnim);
+          if (dialogAnim) closeAnimsRef.current.push(dialogAnim);
+
+          let completed = false;
+          const finalize = () => {
+            if (completed || lifecycleRef.current !== 'closing') return;
+            completed = true;
+            finishClose();
+          };
+          scrimAnim.onfinish = finalize;
+          // Deterministic safety fallback if a background tab throttles animation completion
+          reducedTimerRef.current = window.setTimeout(finalize, MODAL_CLOSE_DURATION_MS + 45);
+        } else {
+          // Graceful fallback if Web Animations API is unavailable
+          scrim.style.transition = `opacity ${MODAL_CLOSE_DURATION_MS}ms ${MODAL_CLOSE_EASING}`;
+          dialog.style.transition = `transform ${MODAL_CLOSE_DURATION_MS}ms ${MODAL_CLOSE_EASING}`;
+          scrim.style.opacity = '0';
+          if (!fullscreen) {
+            dialog.style.transform = 'scale3d(0.955, 0.955, 1) translate3d(0, 8px, 0)';
+          }
+          reducedTimerRef.current = window.setTimeout(() => {
+            reducedTimerRef.current = null;
+            if (lifecycleRef.current === 'closing') {
+              dialog.style.transition = '';
+              finishClose();
+            }
+          }, MODAL_CLOSE_DURATION_MS + 20);
         }
-        s.setTarget(0);
-        wake();
       }
+    }
+
+    function clampOpacity(v: number): number {
+      return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
     }
   }, [
     effectiveIsOpen,
@@ -472,8 +560,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     triggerRef,
     originElement,
     fullscreen,
-    restoreFocusOnClose,
     clearReducedTimer,
+    cancelCloseAnims,
     finishClose,
   ]);
 

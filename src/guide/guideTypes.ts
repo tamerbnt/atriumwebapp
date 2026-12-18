@@ -23,6 +23,14 @@ export interface GuideTourStepDef {
   ensureScreen?: string;
   /** Optional Settings tab to ensure is open on this step */
   ensureSettingsTab?: string;
+  /** Optional Business & Fiscal sub-tab to activate when ensureSettingsTab === 'business_fiscal' */
+  ensureBusinessSubTab?: string;
+  /** Optional Website Studio tab to activate when ensureScreen === 'website' */
+  ensureWebsiteTab?: string;
+  /** Optional Workspace (bi_reports) tab to activate when ensureScreen === 'bi_reports' */
+  ensureWorkspaceTab?: string;
+  /** When true, navigate to the first accessible screen with a ScreenCollectionToolbar */
+  ensureToolbarScreen?: boolean;
   /** Optional click-to-advance target identifier */
   goAction?: string;
   /** Whether clicking the spotlighted element advances automatically */
@@ -101,6 +109,7 @@ export interface GuideRuntimeState {
   toastMessage: string | null;
   toastNonce: number;
   targetNotFoundFallback: boolean;
+  targetWaiting: boolean;
 }
 
 export interface RectBox {

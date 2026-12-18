@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { BusinessCategory, SupportedLanguage } from '../types/index';
+import type { BusinessCategory, BusinessSize, SupportedLanguage } from '../types/index';
 import type {
   GuideLocalizedCopy,
   GuideMissionDef,
@@ -13,6 +13,7 @@ import { SHARED_TOUR_STEPS } from './tour/sharedTour';
 import {
   canAccessRoute,
   getEffectivePermissionContext,
+  getScreenAccessMode,
   type RolePermissionState,
 } from '../utils/routePermissions';
 import {
@@ -20,7 +21,24 @@ import {
   isTasksModuleEnabled,
   isWebsitesModuleEnabled,
 } from '../config/featureFlags';
-import { normalizeBusinessCategory } from '../utils/staffRules';
+import {
+  getEffectiveUserRole,
+  normalizeBusinessCategory,
+} from '../utils/staffRules';
+import {
+  resolveCategoryCapabilities,
+  type ResolvedCategoryCapabilities,
+} from '../utils/categoryCapabilities';
+import { isSettingsTabVisibleForContext } from '../utils/settingsPolicyResolver';
+
+export interface GuideTourContextOptions {
+  accountId?: string | null;
+  businessSize?: BusinessSize | null;
+  isOwner?: boolean;
+  preferencesOnly?: boolean;
+  capabilities?: ResolvedCategoryCapabilities | null;
+  phase2_5On?: boolean;
+}
 
 export interface GuideScopeContext {
   accountId: string | null | undefined;
@@ -29,6 +47,57 @@ export interface GuideScopeContext {
   role: string;
   language: SupportedLanguage;
   permState: RolePermissionState;
+  businessSize?: BusinessSize | null;
+  isOwner?: boolean;
+  preferencesOnly?: boolean;
+  capabilities?: ResolvedCategoryCapabilities | null;
+}
+
+const TOOLBAR_SCREEN_CANDIDATES_BY_CATEGORY: Record<string, readonly string[]> = {
+  membership_session: ['members', 'scheduler', 'history'],
+  appointment_service: ['members', 'scheduler', 'history'],
+  pos_inventory: ['members', 'registrations', 'history'],
+  project_milestone: [
+    'pm_dir_projects',
+    'pm_cp_projects',
+    'pm_crea_kanban',
+    'pm_sup_missions',
+    'pm_rh_talents',
+    'pm_compta_payroll',
+    'members',
+    'scheduler',
+    'registrations',
+  ],
+  rental_booking: ['members', 'registrations', 'scheduler', 'shop'],
+  education_cohort: ['members', 'scheduler', 'shop'],
+  freelance_solo: ['members', 'registrations', 'scheduler'],
+  trading_commercial: ['members', 'trading_sales', 'scheduler', 'shop'],
+  medical_clinic: ['members', 'scheduler', 'shop', 'registrations'],
+  auto_garage: ['members', 'scheduler', 'shop'],
+  real_estate: ['members', 'scheduler', 'registrations', 'shop'],
+  manufacturing_production: ['members', 'scheduler', 'shop'],
+  legal_accounting: ['members', 'scheduler', 'registrations'],
+  logistics_delivery: ['members', 'scheduler', 'registrations'],
+  construction_contractor: ['members', 'scheduler', 'shop'],
+  agriculture_farming: ['members', 'scheduler', 'shop', 'registrations'],
+};
+
+const DEFAULT_TOOLBAR_SCREEN_CANDIDATES: readonly string[] = ['members', 'scheduler'];
+
+export function resolvePreferredToolbarScreen(
+  category: BusinessCategory | string,
+  permState: RolePermissionState | null
+): string | null {
+  if (!permState) return 'members';
+  const canonical = normalizeBusinessCategory(category);
+  const candidates =
+    TOOLBAR_SCREEN_CANDIDATES_BY_CATEGORY[canonical] ?? DEFAULT_TOOLBAR_SCREEN_CANDIDATES;
+  for (const screen of candidates) {
+    if (canAccessRoute(canonical, permState, screen)) {
+      return screen;
+    }
+  }
+  return null;
 }
 
 const STORAGE_PREFIX = 'atrium_guide_v1';
@@ -251,32 +320,148 @@ export function filterMissionsForRole(
   );
 }
 
+function resolveTourContextFlags(
+  category: BusinessCategory | string,
+  permState: RolePermissionState | null,
+  options?: GuideTourContextOptions | string | null
+): {
+  canonicalCat: BusinessCategory;
+  accountId: string | null | undefined;
+  businessSize: BusinessSize | null | undefined;
+  isOwner: boolean;
+  preferencesOnly: boolean;
+  capabilities: ResolvedCategoryCapabilities | null;
+  phase2_5On: boolean;
+} {
+  const canonicalCat = normalizeBusinessCategory(category) as BusinessCategory;
+  const opts: GuideTourContextOptions =
+    typeof options === 'string' || options === null || options === undefined
+      ? { accountId: options }
+      : options;
+
+  const settingsMode = permState
+    ? getScreenAccessMode(canonicalCat, permState, 'settings')
+    : 'full';
+  const preferencesOnly =
+    opts.preferencesOnly !== undefined
+      ? opts.preferencesOnly
+      : settingsMode === 'none';
+
+  const businessSize =
+    opts.businessSize ?? permState?.businessConfig?.businessSize ?? null;
+
+  let isOwner = Boolean(opts.isOwner);
+  if (opts.isOwner === undefined && permState) {
+    const roleCtx = getEffectivePermissionContext(canonicalCat, permState);
+    const userRole = String(permState.currentUser?.role || 'owner').toLowerCase();
+    isOwner =
+      (userRole === 'owner' || userRole === 'proprietaire') &&
+      roleCtx.isExecutive;
+  }
+
+  let capabilities = opts.capabilities ?? null;
+  if (!capabilities && permState) {
+    try {
+      const effRole = getEffectiveUserRole(canonicalCat, permState);
+      capabilities = resolveCategoryCapabilities(
+        canonicalCat,
+        effRole,
+        permState.businessConfig
+      );
+    } catch {
+      capabilities = null;
+    }
+  }
+
+  return {
+    canonicalCat,
+    accountId: opts.accountId,
+    businessSize,
+    isOwner,
+    preferencesOnly,
+    capabilities,
+    phase2_5On: opts.phase2_5On ?? isPhase2_5Enabled(),
+  };
+}
+
 export function isTourStepRelevant(
   step: GuideTourStepDef,
   category: BusinessCategory | string,
   permState: RolePermissionState | null,
-  accountId?: string | null
+  accountIdOrOptions?: string | null | GuideTourContextOptions
 ): boolean {
   if (!permState) return true;
-  if (step.id === 'website') {
-    return isWebsitesModuleEnabled(accountId) && canAccessRoute(category, permState, 'website');
+  const ctx = resolveTourContextFlags(category, permState, accountIdOrOptions);
+
+  if (step.ensureToolbarScreen) {
+    return resolvePreferredToolbarScreen(ctx.canonicalCat, permState) !== null;
   }
+
+  if (step.id === 'website' || step.ensureScreen === 'website') {
+    return (
+      isWebsitesModuleEnabled(ctx.accountId) &&
+      canAccessRoute(ctx.canonicalCat, permState, 'website')
+    );
+  }
+
+  if (step.ensureScreen === 'bi_reports') {
+    return canAccessRoute(ctx.canonicalCat, permState, 'bi_reports');
+  }
+
+  if (step.ensureScreen === 'tasks') {
+    return (
+      isTasksModuleEnabled(ctx.accountId) &&
+      canAccessRoute(ctx.canonicalCat, permState, 'tasks')
+    );
+  }
+
+  if (step.ensureScreen === 'settings' && step.ensureSettingsTab) {
+    return isSettingsTabVisibleForContext({
+      tab: step.ensureSettingsTab,
+      category: ctx.canonicalCat,
+      capabilities: ctx.capabilities,
+      businessSize: ctx.businessSize,
+      preferencesOnly: ctx.preferencesOnly,
+      phase2_5On: ctx.phase2_5On,
+      isOwner: ctx.isOwner,
+    });
+  }
+
+  // Legacy aliases if referenced directly by older tests/callers
   if (step.id === 'settings_notifications') {
-    const exec = getEffectivePermissionContext(category, permState).isExecutive;
-    return isPhase2_5Enabled() && isTasksModuleEnabled(accountId) && exec;
+    return isSettingsTabVisibleForContext({
+      tab: 'reminders',
+      category: ctx.canonicalCat,
+      capabilities: ctx.capabilities,
+      businessSize: ctx.businessSize,
+      preferencesOnly: ctx.preferencesOnly,
+      phase2_5On: ctx.phase2_5On,
+      isOwner: ctx.isOwner,
+    });
   }
   if (step.id === 'settings_config') {
-    return getEffectivePermissionContext(category, permState).isExecutive;
+    return isSettingsTabVisibleForContext({
+      tab: 'business_fiscal',
+      category: ctx.canonicalCat,
+      capabilities: ctx.capabilities,
+      businessSize: ctx.businessSize,
+      preferencesOnly: ctx.preferencesOnly,
+      phase2_5On: ctx.phase2_5On,
+      isOwner: ctx.isOwner,
+    });
   }
+
   return true;
 }
 
 export function getVisibleTourSteps(
   category: BusinessCategory | string,
   permState: RolePermissionState | null,
-  accountId?: string | null
+  accountIdOrOptions?: string | null | GuideTourContextOptions
 ): GuideTourStepDef[] {
-  return SHARED_TOUR_STEPS.filter((s) => isTourStepRelevant(s, category, permState, accountId));
+  return SHARED_TOUR_STEPS.filter((s) =>
+    isTourStepRelevant(s, category, permState, accountIdOrOptions)
+  );
 }
 
 type Listener = () => void;
@@ -287,11 +472,15 @@ export class GuideController {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private activeMissions: GuideMissionDef[] = [];
   private lastPermState: RolePermissionState | null = null;
-  private lastAccountId: string | null | undefined = null;
+  private lastTourOptions: GuideTourContextOptions = {};
   private tabReqNonce = 0;
   private navCallback: ((screen: string) => void) | null = null;
-  private settingsTabCallback: ((tab: string) => void) | null = null;
+  private settingsTabCallback: ((tab: string, subTab?: string | null) => void) | null = null;
   private ensureHomeCallback: (() => void) | null = null;
+  private openWebsiteTabCallback: ((tab: string) => void) | null = null;
+  private openWorkspaceTabCallback: ((tab: string) => void) | null = null;
+  private openBusinessSubTabCallback: ((subTab: string) => void) | null = null;
+  private openToolbarScreenCallback: (() => void) | null = null;
 
   private state: GuideRuntimeState = {
     mode: 'closed',
@@ -307,6 +496,7 @@ export class GuideController {
     toastMessage: null,
     toastNonce: 0,
     targetNotFoundFallback: false,
+    targetWaiting: false,
   };
 
   subscribe = (listener: Listener): (() => void) => {
@@ -324,12 +514,20 @@ export class GuideController {
 
   registerNavigationAdapters(adapters: {
     navigateScreen: (screen: string) => void;
-    openSettingsTab: (tab: string) => void;
+    openSettingsTab: (tab: string, subTab?: string | null) => void;
     ensureHome: () => void;
+    openWebsiteTab?: (tab: string) => void;
+    openWorkspaceTab?: (tab: string) => void;
+    openBusinessSubTab?: (subTab: string) => void;
+    openToolbarScreen?: () => void;
   }): void {
     this.navCallback = adapters.navigateScreen;
     this.settingsTabCallback = adapters.openSettingsTab;
     this.ensureHomeCallback = adapters.ensureHome;
+    this.openWebsiteTabCallback = adapters.openWebsiteTab ?? null;
+    this.openWorkspaceTabCallback = adapters.openWorkspaceTab ?? null;
+    this.openBusinessSubTabCallback = adapters.openBusinessSubTab ?? null;
+    this.openToolbarScreenCallback = adapters.openToolbarScreen ?? null;
   }
 
   setActiveMissions(missions: GuideMissionDef[]): void {
@@ -347,7 +545,13 @@ export class GuideController {
 
   syncContext(scope: GuideScopeContext, autoStartIfFirstRun: boolean): void {
     this.lastPermState = scope.permState;
-    this.lastAccountId = scope.accountId;
+    this.lastTourOptions = {
+      accountId: scope.accountId,
+      businessSize: scope.businessSize,
+      isOwner: scope.isOwner,
+      preferencesOnly: scope.preferencesOnly,
+      capabilities: scope.capabilities,
+    };
     const canonicalCat = normalizeBusinessCategory(scope.category) as BusinessCategory;
     const nextKey = buildGuideStorageKey({
       accountId: scope.accountId,
@@ -381,6 +585,7 @@ export class GuideController {
         missionDotsEnabled: persisted.missionDotsEnabled,
         hasCompletedTour: persisted.hasCompletedTour,
         targetNotFoundFallback: false,
+        targetWaiting: false,
       };
       this.emit();
       return;
@@ -426,13 +631,83 @@ export class GuideController {
           SHARED_TOUR_STEPS[i],
           this.state.category,
           this.lastPermState,
-          this.lastAccountId
+          this.lastTourOptions
         )
       ) {
         return i;
       }
     }
     return -1;
+  }
+
+  private dispatchEnsureTab(screen: string, tab: string): { screen: string; tab: string; nonce: number } {
+    const payload = {
+      screen,
+      tab,
+      nonce: ++this.tabReqNonce,
+    };
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('atrium:guide-ensure-tab', { detail: payload }));
+    }
+    return payload;
+  }
+
+  private applyTourStepNavigation(
+    step: GuideTourStepDef | undefined
+  ): { screen: string; tab: string; nonce: number } | null {
+    if (!step) return null;
+
+    if (step.ensureToolbarScreen) {
+      if (this.openToolbarScreenCallback) {
+        this.openToolbarScreenCallback();
+      } else {
+        const screen = resolvePreferredToolbarScreen(this.state.category, this.lastPermState);
+        if (screen) this.navCallback?.(screen);
+      }
+      return null;
+    }
+
+    if (step.ensureScreen === 'home') {
+      this.ensureHomeCallback?.();
+      return null;
+    }
+
+    if (step.ensureScreen === 'settings') {
+      if (step.ensureSettingsTab) {
+        const subTab = step.ensureBusinessSubTab ?? null;
+        this.settingsTabCallback?.(step.ensureSettingsTab, subTab);
+        if (step.ensureSettingsTab === 'business_fiscal' && subTab) {
+          this.openBusinessSubTabCallback?.(subTab);
+          return this.dispatchEnsureTab('settings_business_fiscal', subTab);
+        }
+      } else {
+        this.navCallback?.('settings');
+      }
+      return null;
+    }
+
+    if (step.ensureScreen === 'website') {
+      this.navCallback?.('website');
+      if (step.ensureWebsiteTab) {
+        this.openWebsiteTabCallback?.(step.ensureWebsiteTab);
+        return this.dispatchEnsureTab('website', step.ensureWebsiteTab);
+      }
+      return null;
+    }
+
+    if (step.ensureScreen === 'bi_reports') {
+      this.navCallback?.('bi_reports');
+      if (step.ensureWorkspaceTab) {
+        this.openWorkspaceTabCallback?.(step.ensureWorkspaceTab);
+        return this.dispatchEnsureTab('bi_reports', step.ensureWorkspaceTab);
+      }
+      return null;
+    }
+
+    if (step.ensureScreen) {
+      this.navCallback?.(step.ensureScreen);
+    }
+    return null;
   }
 
   startTour(stepIndex = 0): void {
@@ -442,23 +717,16 @@ export class GuideController {
         ? resolvedIdx
         : Math.max(0, Math.min(stepIndex, SHARED_TOUR_STEPS.length - 1));
     const step = SHARED_TOUR_STEPS[clamped];
-    if (step?.ensureScreen === 'home') {
-      this.ensureHomeCallback?.();
-    } else if (step?.ensureScreen === 'settings') {
-      if (step.ensureSettingsTab) {
-        this.settingsTabCallback?.(step.ensureSettingsTab);
-      } else {
-        this.navCallback?.('settings');
-      }
-    }
+    const nextPendingTab = this.applyTourStepNavigation(step);
     this.state = {
       ...this.state,
       mode: 'tour',
       stepIndex: clamped,
       activeModuleId: null,
       activeNavId: null,
-      pendingTab: null,
+      pendingTab: nextPendingTab,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.emit();
   }
@@ -474,6 +742,7 @@ export class GuideController {
       completedModules: {},
       hasCompletedTour: false,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.persistCurrent({
       hasCompletedTour: false,
@@ -492,19 +761,13 @@ export class GuideController {
       return;
     }
     const nextStep = SHARED_TOUR_STEPS[nextIdx];
-    if (nextStep?.ensureScreen === 'home') {
-      this.ensureHomeCallback?.();
-    } else if (nextStep?.ensureScreen === 'settings') {
-      if (nextStep.ensureSettingsTab) {
-        this.settingsTabCallback?.(nextStep.ensureSettingsTab);
-      } else {
-        this.navCallback?.('settings');
-      }
-    }
+    const nextPendingTab = this.applyTourStepNavigation(nextStep);
     this.state = {
       ...this.state,
       stepIndex: nextIdx,
+      pendingTab: nextPendingTab,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.emit();
   }
@@ -518,6 +781,7 @@ export class GuideController {
       activeNavId: null,
       pendingTab: null,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.persistCurrent({ hasCompletedTour: true, tourSkipped: false });
     this.ensureHomeCallback?.();
@@ -533,6 +797,7 @@ export class GuideController {
         activeNavId: null,
         pendingTab: null,
         targetNotFoundFallback: false,
+        targetWaiting: false,
       };
       this.emit();
       return;
@@ -545,6 +810,7 @@ export class GuideController {
       activeNavId: null,
       pendingTab: null,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.persistCurrent({ hasCompletedTour: true, tourSkipped: true });
     this.emit();
@@ -565,6 +831,7 @@ export class GuideController {
           ? true
           : this.state.hasCompletedTour,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.emit();
   }
@@ -572,7 +839,9 @@ export class GuideController {
   getPendingTabForScreen(
     screens: string | string[]
   ): { screen: string; tab: string; nonce: number } | null {
-    if (this.state.mode !== 'micro' || !this.state.pendingTab) return null;
+    if ((this.state.mode !== 'micro' && this.state.mode !== 'tour') || !this.state.pendingTab) {
+      return null;
+    }
     const screenList = Array.isArray(screens) ? screens : [screens];
     return screenList.includes(this.state.pendingTab.screen)
       ? this.state.pendingTab
@@ -619,6 +888,7 @@ export class GuideController {
       activeNavId: resolved.navId,
       pendingTab: nextPendingTab,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.emit();
   }
@@ -684,6 +954,7 @@ export class GuideController {
       pendingTab: null,
       hasCompletedTour: true,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.persistCurrent({
       hasCompletedTour: true,
@@ -710,6 +981,7 @@ export class GuideController {
       pendingTab: null,
       hasCompletedTour: true,
       targetNotFoundFallback: false,
+      targetWaiting: false,
     };
     this.persistCurrent({
       hasCompletedTour: true,
@@ -765,6 +1037,15 @@ export class GuideController {
     this.state = {
       ...this.state,
       targetNotFoundFallback: flag,
+    };
+    this.emit();
+  }
+
+  setTargetWaiting(flag: boolean): void {
+    if (this.state.targetWaiting === flag) return;
+    this.state = {
+      ...this.state,
+      targetWaiting: flag,
     };
     this.emit();
   }

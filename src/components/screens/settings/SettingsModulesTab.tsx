@@ -303,7 +303,7 @@ export const SettingsModulesTab: React.FC<SettingsModulesTabProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-[var(--card-gap,12px)]">
+    <div data-guide-target="settings-modules" className="flex flex-col gap-[var(--card-gap,12px)]">
       {/* Category Context & Live Module Count Banner */}
       <section
         data-sq="card"

@@ -5,8 +5,11 @@ import {
   MIN_SYNC_SPIN_MS,
   CHECKMARK_CLOSE_DELAY_MS,
   CHECKMARK_RESTORE_DELAY_MS,
+  CONFIRMED_CLOSE_DELAY_MS,
+  CONFIRMED_RESTORE_DELAY_MS,
   CHECK_PATH_LEN,
 } from '../motion/morph';
+import { resolveMorphSuccessLabel } from '../motion/morphLabels';
 import {
   notifyModalActionFeedback,
   notifyModalValidationError,
@@ -42,10 +45,13 @@ function createFakeMorphButtonDom(width = 148, height = 40) {
   };
 
   const txEl = mkEl('span');
+  txEl.textContent = 'Create Member';
   const overlayEl = mkEl('span');
   const spinEl = mkEl('span');
   const checkEl = mkEl('span');
   const checkPathEl = mkEl('path') as unknown as SVGPathElement;
+  const doneTxEl = mkEl('span');
+  const doneLabelEl = mkEl('span');
   const bgEl = mkEl('span');
   const ringEl = mkEl('span');
 
@@ -57,6 +63,8 @@ function createFakeMorphButtonDom(width = 148, height = 40) {
     '[data-atr-morph-spin]': spinEl,
     '[data-atr-morph-check]': checkEl,
     '[data-atr-morph-check-path]': checkPathEl,
+    '[data-atr-morph-done-tx]': doneTxEl,
+    '[data-atr-morph-done-label]': doneLabelEl,
     '[data-atr-morph-bg]': bgEl,
     '[data-atr-morph-ring]': ringEl,
   };
@@ -75,7 +83,7 @@ function createFakeMorphButtonDom(width = 148, height = 40) {
     querySelector: (sel: string) => parts[sel] ?? null,
   } as unknown as HTMLElement;
 
-  return { btnEl, txEl, overlayEl, spinEl, checkEl, checkPathEl, bgEl, ringEl };
+  return { btnEl, txEl, overlayEl, spinEl, checkEl, checkPathEl, doneTxEl, doneLabelEl, bgEl, ringEl };
 }
 
 function advance(body: MorphBody, totalMs: number, stepMs = 1000 / 120): void {
@@ -100,7 +108,7 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
     vi.restoreAllMocks();
   });
 
-  it('shrinks into a centered circular spinner and enforces the 350ms minimum spin before checkmark', () => {
+  it('shrinks into a centered circular spinner and enforces the minimum spin before checkmark', () => {
     const { btnEl, txEl, spinEl, checkEl, checkPathEl } = createFakeMorphButtonDom(160, 40);
     const body = new MorphBody(btnEl);
 
@@ -112,8 +120,8 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
     // Mark synchronous action successful immediately
     body.markSuccess({ closingModal: false });
 
-    // At 200ms (< 350ms), must STILL be spinning in busy phase
-    advance(body, 200);
+    // Before minSpinMs, must STILL be spinning in busy phase
+    advance(body, MIN_SYNC_SPIN_MS - 80);
     expect(body.phase).toBe('busy');
     expect(btnEl.style.clipPath).toMatch(/^inset\(0px .+px 0px .+px round .+px\)$/);
     expect(parseFloat(txEl.style.opacity || '1')).toBeLessThan(0.2);
@@ -127,21 +135,21 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
       return { width: 160, height: 40 } as DOMRect;
     };
 
-    // Advance past 350ms -> transitions to checkmark ('done')
-    advance(body, 220);
+    // Advance past minSpinMs -> transitions to checkmark ('done')
+    advance(body, 110);
     expect(getRectCalledInRender).toBe(false);
     expect(body.phase).toBe('done');
 
     // Let checkmark stroke draw in
-    advance(body, 240);
+    advance(body, 220);
     expect(parseFloat(checkEl.style.opacity || '0')).toBeGreaterThan(0.75);
     expect(parseFloat(checkPathEl.style.strokeDashoffset || String(CHECK_PATH_LEN))).toBeLessThan(
       CHECK_PATH_LEN * 0.35
     );
   });
 
-  it('expands smoothly back to idle label when staying open after checkmark hold', () => {
-    const { btnEl, txEl } = createFakeMorphButtonDom(150, 40);
+  it('expands from green checkmark to contextual confirmation label, then back to idle when staying open', () => {
+    const { btnEl, txEl, doneTxEl, doneLabelEl } = createFakeMorphButtonDom(150, 40);
     const body = new MorphBody(btnEl);
     let doneHoldFired = 0;
 
@@ -154,16 +162,29 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
     body.startBusy();
     body.markSuccess({ closingModal: false });
 
-    // Wait out 350ms min spin + CHECKMARK_RESTORE_DELAY_MS
+    // Wait out min spin -> enters green checkmark circle
     advance(body, MIN_SYNC_SPIN_MS + 30);
     expect(body.phase).toBe('done');
     expect(doneHoldFired).toBe(0);
 
+    // Wait out checkmark beat -> expands into 'confirmed' with contextual label ("Created")
     advance(body, CHECKMARK_RESTORE_DELAY_MS + 40);
+    expect(body.phase).toBe('confirmed');
+    expect(doneLabelEl.textContent).toBe('Created');
+    expect(doneHoldFired).toBe(0);
+
+    // Let confirm label fade & expand cleanly
+    advance(body, 200);
+    expect(parseFloat(doneTxEl.style.opacity || '0')).toBeGreaterThan(0.7);
+    expect(body.shrink.t).toBe(0);
+    expect(body.doneBg.t).toBe(1);
+
+    // Wait out confirmed label hold -> releases & restores idle label
+    advance(body, CONFIRMED_RESTORE_DELAY_MS - 140);
     expect(doneHoldFired).toBe(1);
     expect(body.phase).toBe('idle');
 
-    // Allow expansion springs to settle
+    // Allow restoration springs to settle
     advance(body, 550);
     expect(body.settled()).toBe(true);
     body.onSleep();
@@ -173,8 +194,9 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
     expect(txEl.style.opacity).toBe('');
   });
 
-  it('holds checkmark for ~520ms when closing modal before firing close release', () => {
-    const { btnEl } = createFakeMorphButtonDom(140, 40);
+  it('plays checkmark then expanded confirmation label before firing modal close release', () => {
+    const { btnEl, txEl, doneLabelEl } = createFakeMorphButtonDom(140, 40);
+    txEl.textContent = 'Confirm Booking';
     const body = new MorphBody(btnEl);
     let releasedForClose = 0;
 
@@ -192,13 +214,30 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
     expect(body.phase).toBe('done');
     expect(releasedForClose).toBe(0);
 
-    // Mid-hold at 300ms: checkmark still visible, modal close still held
-    advance(body, 300);
+    // After checkmark beat: enters 'confirmed' showing "Confirmed", close still held
+    advance(body, CHECKMARK_CLOSE_DELAY_MS + 25);
+    expect(body.phase).toBe('confirmed');
+    expect(doneLabelEl.textContent).toBe('Confirmed');
     expect(releasedForClose).toBe(0);
 
-    // Past CHECKMARK_CLOSE_DELAY_MS (520ms): close release fires
-    advance(body, CHECKMARK_CLOSE_DELAY_MS - 300 + 40);
+    // After CONFIRMED_CLOSE_DELAY_MS: modal close release fires
+    advance(body, CONFIRMED_CLOSE_DELAY_MS + 40);
     expect(releasedForClose).toBe(1);
+  });
+
+  it('resolves contextual past-tense confirmation labels across EN, FR, and AR', () => {
+    expect(resolveMorphSuccessLabel('Create Member', 'en')).toBe('Created');
+    expect(resolveMorphSuccessLabel('Add Invoice', 'en')).toBe('Created');
+    expect(resolveMorphSuccessLabel('Confirm Appointment', 'en')).toBe('Confirmed');
+    expect(resolveMorphSuccessLabel('Check In', 'en')).toBe('Checked');
+    expect(resolveMorphSuccessLabel('Save Changes', 'en')).toBe('Saved');
+    expect(resolveMorphSuccessLabel('Delete Item', 'en')).toBe('Deleted');
+    expect(resolveMorphSuccessLabel('Créer un membre', 'fr')).toBe('Créé');
+    expect(resolveMorphSuccessLabel('Valider la clôture', 'fr')).toBe('Validé');
+    expect(resolveMorphSuccessLabel('Pointage', 'fr')).toBe('Vérifié');
+    expect(resolveMorphSuccessLabel('إنشاء عميل', 'ar')).toBe('تم الإنشاء');
+    expect(resolveMorphSuccessLabel('تأكيد الحجز', 'ar')).toBe('تم التأكيد');
+    expect(resolveMorphSuccessLabel('تحقق الآن', 'ar')).toBe('تم التحقق');
   });
 
   it('aborts spin immediately on error and fires an exaggerated alternating horizontal spring shake', () => {
@@ -306,6 +345,7 @@ describe('MorphBody 60–120 FPS spring choreography', () => {
     expect(css).toContain('.morphOverlay');
     expect(css).toContain('.morphIconSlot');
     expect(css).toContain('.morphCheckSlot');
+    expect(css).toContain('.morphDoneTx');
     expect(css).toContain('.morphSvg');
     expect(css).toContain('data-atr-morph-active');
   });

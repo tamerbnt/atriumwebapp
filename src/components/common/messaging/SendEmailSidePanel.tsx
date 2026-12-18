@@ -520,7 +520,7 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[140] flex justify-end bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-[140] flex justify-end bg-black/58"
       dir={isAr ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

@@ -122,7 +122,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
       zIndexClass="z-[9990]"
       ariaLabelledBy={titleId}
       dir={isRtl ? 'rtl' : 'ltr'}
-      scrimClassName="bg-black/75 backdrop-blur-[4px]"
+      scrimClassName="bg-black/78"
     >
       <div
         data-sq="panel"
