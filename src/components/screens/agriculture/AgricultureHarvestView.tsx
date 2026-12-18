@@ -1128,13 +1128,29 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                   activeMode === 'tickets'
                     ? isAr
                       ? 'وصل وزن جديد'
+                      : isEn
+                      ? 'New Weigh Ticket'
                       : 'Nouveau Bon de Pesée'
+                    : activeMode === 'stock'
+                    ? isAr
+                      ? 'إضافة مدخل / مخزون'
+                      : isEn
+                      ? 'New Input / Stock'
+                      : 'Nouvel Intrant / Stock'
                     : isAr
                     ? 'تسجيل حضور / جني'
+                    : isEn
+                    ? 'Log Attendance'
                     : 'Pointer un Ouvrier',
                 onClick:
                   activeMode === 'tickets'
                     ? openCreateModal
+                    : activeMode === 'stock'
+                    ? () => {
+                        const el = document.getElementById('agri-harvest-stock-form');
+                        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        setTimeout(() => el?.querySelector<HTMLInputElement>('input[type="text"], input:not([type="hidden"])')?.focus(), 80);
+                      }
                     : () => {
                         setPointageWorkerId(workers[0]?.id || '');
                         setPointageParcelId(parcels[0]?.id || '');
@@ -1143,7 +1159,12 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                         setIsPointageModalOpen(true);
                       },
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                dataAction: activeMode === 'tickets' ? 'add-weighbridge' : 'add-pointage',
+                dataAction:
+                  activeMode === 'tickets'
+                    ? 'add-weighbridge'
+                    : activeMode === 'stock'
+                    ? 'add-agri-stock'
+                    : 'add-pointage',
               }
             : undefined
         }
@@ -1654,6 +1675,7 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
           <div className="space-y-4">
             {!isReadOnlyAuditor && (
               <div
+                id="agri-harvest-stock-form"
                 data-sq="card"
                 data-sq-border="solid"
                 className="p-4 bg-[var(--card)] space-y-3"

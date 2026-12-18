@@ -408,6 +408,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-5">
       <form
+        id="salon-hammam-session-form"
         onSubmit={handleCreateOrUpdateSession}
         data-sq="card"
         className="p-4 bg-[var(--card)] space-y-3 h-fit"

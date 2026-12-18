@@ -2620,6 +2620,143 @@ export const useMedicalData = () => {
     );
   };
 
+  const updateCashClosureNotes = (id: string, notes: string) => {
+    const existing = latestRef.current.cashClosures.find((c) => c.id === id);
+    if (!existing) return { ok: false as const, reason: 'not_found' as const };
+    if (existing.journalEntryId || existing.source === 'legacy') {
+      showToast({
+        type: 'warning',
+        title: pickLocalizedText(language, {
+          fr: 'Clôture verrouillée',
+          en: 'Closure Locked',
+          ar: 'إغلاق مقفل',
+        }),
+        message: pickLocalizedText(language, {
+          fr: existing.source === 'legacy'
+            ? 'Les clôtures historiques archivées sont en lecture seule.'
+            : 'Cette clôture est comptabilisée au journal et ne peut plus être modifiée.',
+          en: existing.source === 'legacy'
+            ? 'Legacy archived closures are read-only.'
+            : 'This closure is posted to the accounting journal and cannot be modified.',
+          ar: existing.source === 'legacy'
+            ? 'الإغلاقات التاريخية المؤرشفة للقراءة فقط.'
+            : 'هذا الإغلاق مرحّل إلى اليومية المحاسبية ولا يمكن تعديله.',
+        }),
+      });
+      return { ok: false as const, reason: 'locked' as const };
+    }
+    const prevSnap = cloneSnapshot(existing);
+    const updated: DailyCashClosure = withBranch({
+      ...existing,
+      notes: notes.trim(),
+    });
+    const nextSnap = cloneSnapshot(updated);
+    setCashClosures((prev) => prev.map((c) => (c.id === id ? updated : c)));
+
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: 'edit',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: updated.date || updated.id,
+      summary: pickLocalizedText(language, {
+        fr: `Notes de clôture ${updated.date || ''} mises à jour`.trim(),
+        en: `Cash closure ${updated.date || ''} notes updated`.trim(),
+        ar: `تم تحديث ملاحظات الإغلاق ${updated.date || ''}`.trim(),
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setCashClosures((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+        trackMedWrite('medical_cash_closures', prevCopy.id, prevCopy.date || prevCopy.id, () =>
+          medicalService.upsertCashClosure(prevCopy, medCtx),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setCashClosures((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
+        trackMedWrite('medical_cash_closures', nextCopy.id, nextCopy.date || nextCopy.id, () =>
+          medicalService.upsertCashClosure(nextCopy, medCtx),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackMedWrite('medical_cash_closures', updated.id, updated.date || updated.id, () =>
+      medicalService.upsertCashClosure(updated, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    return { ok: true as const };
+  };
+
+  const deleteCashClosure = (id: string) => {
+    const idx = latestRef.current.cashClosures.findIndex((c) => c.id === id);
+    if (idx < 0) return { ok: false as const, reason: 'not_found' as const };
+    const existing = cloneSnapshot(latestRef.current.cashClosures[idx]);
+    if (existing.journalEntryId || existing.source === 'legacy') {
+      showToast({
+        type: 'warning',
+        title: pickLocalizedText(language, {
+          fr: 'Suppression impossible',
+          en: 'Cannot Delete Closure',
+          ar: 'تعذر حذف الإغلاق',
+        }),
+        message: pickLocalizedText(language, {
+          fr: existing.source === 'legacy'
+            ? 'Les clôtures historiques archivées ne peuvent pas être supprimées ici.'
+            : 'Cette clôture est comptabilisée au journal et ne peut pas être supprimée.',
+          en: existing.source === 'legacy'
+            ? 'Legacy archived closures cannot be deleted here.'
+            : 'This closure is posted to the accounting journal and cannot be deleted.',
+          ar: existing.source === 'legacy'
+            ? 'لا يمكن حذف الإغلاقات التاريخية المؤرشفة من هنا.'
+            : 'هذا الإغلاق مرحّل إلى اليومية المحاسبية ولا يمكن حذفه.',
+        }),
+      });
+      return { ok: false as const, reason: 'locked' as const };
+    }
+    setCashClosures((prev) => prev.filter((c) => c.id !== id));
+
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: 'delete',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: existing.date || existing.id,
+      summary: pickLocalizedText(language, {
+        fr: `Clôture caisse ${existing.date || ''} supprimée`.trim(),
+        en: `Cash closure ${existing.date || ''} deleted`.trim(),
+        ar: `تم حذف إغلاق الصندوق ${existing.date || ''}`.trim(),
+      }),
+      undo: () => {
+        restoreAt(setCashClosures, existing, idx);
+        trackMedWrite('medical_cash_closures', existing.id, existing.date || existing.id, () =>
+          syncCoordinator
+            .restoreRow('medical_cash_closures', existing.id, currentStaffId)
+            .then(() => medicalService.upsertCashClosure(cloneSnapshot(existing), medCtx)),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        setCashClosures((prev) => prev.filter((c) => c.id !== existing.id));
+        trackMedWrite('medical_cash_closures', existing.id, existing.date || existing.id, () =>
+          medicalService.deleteCashClosure(existing.id, currentStaffId),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackMedWrite('medical_cash_closures', id, existing.date || id, () =>
+      medicalService.deleteCashClosure(id, currentStaffId),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    return { ok: true as const };
+  };
+
   const toggleEmergencyAlarm = (overrideState?: boolean) => {
     const prevVal = latestRef.current.isEmergencyAlarmActive;
     const nextVal = typeof overrideState === 'boolean' ? overrideState : !prevVal;
@@ -3326,6 +3463,247 @@ export const useMedicalData = () => {
     );
   };
 
+  const addConsumable = (item: ClinicConsumableItem) => {
+    const skuKey = (item.itemCode || '').trim().toLowerCase();
+    if (
+      skuKey &&
+      latestRef.current.consumables.some(
+        (c) => belongsToActiveBranch(c) && (c.itemCode || c.id).trim().toLowerCase() === skuKey
+      )
+    ) {
+      showToast({
+        type: 'warning',
+        title: pickLocalizedText(language, {
+          fr: 'Code SKU déjà utilisé',
+          en: 'Duplicate SKU',
+          ar: 'الرمز SKU مستخدم بالفعل',
+        }),
+        message: pickLocalizedText(language, {
+          fr: `Un consommable avec le code "${item.itemCode}" existe déjà dans ce cabinet.`,
+          en: `A consumable with SKU "${item.itemCode}" already exists in this branch.`,
+          ar: `يوجد مستلزم بنفس الرمز "${item.itemCode}" في هذا الفرع.`,
+        }),
+      });
+      return { ok: false as const, reason: 'duplicate_sku' as const };
+    }
+    const qty = Math.max(0, Number(item.currentStock ?? item.currentStockUnits ?? 0));
+    const threshold = Math.max(0, Number(item.minStockAlert ?? item.reorderThresholdUnits ?? 0));
+    const cost = Math.max(0, Number(item.unitCostDzd || 0));
+    const initialLots =
+      item.lots && item.lots.length > 0
+        ? item.lots
+        : item.lotNumber || item.expiryDate
+        ? [
+            {
+              lotNumber: (item.lotNumber || `LOT-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`).trim(),
+              quantity: qty,
+              expiryDate: item.expiryDate || undefined,
+              receivedAt: new Date().toISOString().slice(0, 10),
+              unitCostDzd: cost,
+            },
+          ]
+        : [];
+    const scoped: ClinicConsumableItem = withBranch({
+      ...item,
+      itemCode: (item.itemCode || item.id).trim(),
+      name: item.name.trim(),
+      unit: (item.unit || 'Boîte').trim(),
+      currentStock: qty,
+      currentStockUnits: qty,
+      minStockAlert: threshold,
+      reorderThresholdUnits: threshold,
+      unitCostDzd: cost,
+      lots: initialLots,
+      lotNumber: item.lotNumber?.trim() || initialLots[0]?.lotNumber || undefined,
+      expiryDate: item.expiryDate || initialLots[0]?.expiryDate || undefined,
+    });
+    const snap = cloneSnapshot(scoped);
+    setConsumables((prev) => [scoped, ...prev]);
+
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: 'create',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.name,
+      summary: pickLocalizedText(language, {
+        fr: `Consommable ${scoped.name} créé`,
+        en: `Consumable ${scoped.name} created`,
+        ar: `تم إنشاء المستلزم ${scoped.name}`,
+      }),
+      undo: () => {
+        setConsumables((prev) => prev.filter((c) => c.id !== snap.id));
+        trackMedWrite('medical_consumables', snap.id, snap.name, () =>
+          medicalService.deleteConsumable(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setConsumables((prev) => (prev.some((c) => c.id === re.id) ? prev : [re, ...prev]));
+        trackMedWrite('medical_consumables', re.id, re.name, () =>
+          syncCoordinator
+            .restoreRow('medical_consumables', re.id, currentStaffId)
+            .then(() => medicalService.upsertConsumable(re, medCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackMedWrite('medical_consumables', scoped.id, scoped.name, () =>
+      medicalService.upsertConsumable(scoped, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    return { ok: true as const };
+  };
+
+  const updateConsumable = (item: ClinicConsumableItem) => {
+    const existing = latestRef.current.consumables.find((c) => c.id === item.id);
+    if (!existing) return { ok: false as const, reason: 'not_found' as const };
+    const skuKey = (item.itemCode || '').trim().toLowerCase();
+    if (
+      skuKey &&
+      latestRef.current.consumables.some(
+        (c) => c.id !== item.id && belongsToActiveBranch(c) && (c.itemCode || c.id).trim().toLowerCase() === skuKey
+      )
+    ) {
+      showToast({
+        type: 'warning',
+        title: pickLocalizedText(language, {
+          fr: 'Code SKU déjà utilisé',
+          en: 'Duplicate SKU',
+          ar: 'الرمز SKU مستخدم بالفعل',
+        }),
+        message: pickLocalizedText(language, {
+          fr: `Un autre consommable utilise déjà le code "${item.itemCode}".`,
+          en: `Another consumable already uses SKU "${item.itemCode}".`,
+          ar: `يوجد مستلزم آخر يستخدم الرمز "${item.itemCode}".`,
+        }),
+      });
+      return { ok: false as const, reason: 'duplicate_sku' as const };
+    }
+    const prevSnap = cloneSnapshot(existing);
+    const nextQty = Math.max(0, Number(item.currentStock ?? item.currentStockUnits ?? 0));
+    const threshold = Math.max(0, Number(item.minStockAlert ?? item.reorderThresholdUnits ?? 0));
+    const cost = Math.max(0, Number(item.unitCostDzd || 0));
+
+    // Reconcile FEFO lots cleanly when total stock or primary lot metadata changes
+    let nextLots = Array.isArray(item.lots)
+      ? cloneSnapshot(item.lots)
+      : Array.isArray(existing.lots)
+      ? cloneSnapshot(existing.lots)
+      : [];
+    const lotSum = nextLots.reduce((sum, l) => sum + Math.max(0, Number(l.quantity || 0)), 0);
+    if (nextLots.length === 0 && (item.lotNumber || item.expiryDate || nextQty > 0)) {
+      nextLots = [
+        {
+          lotNumber: (item.lotNumber || `LOT-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`).trim(),
+          quantity: nextQty,
+          expiryDate: item.expiryDate || undefined,
+          receivedAt: new Date().toISOString().slice(0, 10),
+          unitCostDzd: cost,
+        },
+      ];
+    } else if (nextLots.length > 0 && Math.abs(lotSum - nextQty) > 0.001) {
+      const delta = nextQty - lotSum;
+      if (nextLots.length === 1) {
+        nextLots[0] = {
+          ...nextLots[0],
+          lotNumber: item.lotNumber?.trim() || nextLots[0].lotNumber,
+          expiryDate: item.expiryDate || nextLots[0].expiryDate,
+          quantity: Math.max(0, nextQty),
+          unitCostDzd: cost,
+        };
+      } else if (delta > 0) {
+        nextLots.push({
+          lotNumber: item.lotNumber?.trim() || `ADJ-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`,
+          quantity: delta,
+          expiryDate: item.expiryDate || nextLots[0]?.expiryDate || undefined,
+          receivedAt: new Date().toISOString().slice(0, 10),
+          unitCostDzd: cost,
+        });
+      } else {
+        // Deduct adjustment FEFO (earliest expiry first) so sum(lots) matches edited total
+        let toDeduct = Math.abs(delta);
+        nextLots = nextLots
+          .map((lot) => ({ ...lot }))
+          .sort((a, b) => (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31'))
+          .map((lot) => {
+            if (toDeduct <= 0) return lot;
+            const take = Math.min(lot.quantity, toDeduct);
+            toDeduct -= take;
+            return { ...lot, quantity: Math.max(0, lot.quantity - take) };
+          })
+          .filter((lot) => lot.quantity > 0 || nextLots.length === 1);
+      }
+    } else if (nextLots.length === 1) {
+      nextLots[0] = {
+        ...nextLots[0],
+        lotNumber: item.lotNumber?.trim() || nextLots[0].lotNumber,
+        expiryDate: item.expiryDate || nextLots[0].expiryDate,
+        unitCostDzd: cost,
+      };
+    }
+
+    const updated: ClinicConsumableItem = withBranch({
+      ...existing,
+      ...item,
+      itemCode: (item.itemCode || existing.itemCode || item.id).trim(),
+      name: item.name.trim(),
+      unit: (item.unit || existing.unit || 'Boîte').trim(),
+      currentStock: nextQty,
+      currentStockUnits: nextQty,
+      minStockAlert: threshold,
+      reorderThresholdUnits: threshold,
+      unitCostDzd: cost,
+      lots: nextLots,
+      lotNumber: item.lotNumber?.trim() || nextLots[0]?.lotNumber || undefined,
+      expiryDate: item.expiryDate || nextLots[0]?.expiryDate || undefined,
+      version: existing.version,
+    });
+    const nextSnap = cloneSnapshot(updated);
+    setConsumables((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: 'edit',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: updated.name,
+      summary: pickLocalizedText(language, {
+        fr: `Consommable ${updated.name} mis à jour`,
+        en: `Consumable ${updated.name} updated`,
+        ar: `تم تحديث المستلزم ${updated.name}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setConsumables((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+        trackMedWrite('medical_consumables', prevCopy.id, prevCopy.name, () =>
+          medicalService.upsertConsumable(prevCopy, medCtx),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setConsumables((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
+        trackMedWrite('medical_consumables', nextCopy.id, nextCopy.name, () =>
+          medicalService.upsertConsumable(nextCopy, medCtx),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackMedWrite('medical_consumables', updated.id, updated.name, () =>
+      medicalService.upsertConsumable(updated, medCtx),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    return { ok: true as const };
+  };
+
   const staffPractitioners = useMemo<MedicalPractitioner[]>(() => {
     const palette = ['#0D9488', '#d4522f', '#2563EB', '#9333EA', '#D97706'];
     return (storeStaff || [])
@@ -3545,6 +3923,8 @@ export const useMedicalData = () => {
       upsertNgapAct,
       deleteNgapAct,
       consumables: scopedConsumables,
+      addConsumable,
+      updateConsumable,
       depleteConsumable,
       restockConsumable,
       depleteForAct,
@@ -3553,6 +3933,8 @@ export const useMedicalData = () => {
       dailyClosures: scopedCashClosures,
       addCashClosure,
       addDailyClosure: addCashClosure,
+      updateCashClosureNotes,
+      deleteCashClosure,
       updateDoctorConfig: saveDoctorConfig,
       isEmergencyAlarmActive,
       toggleEmergencyAlarm,

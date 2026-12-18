@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Lock,
   Mail,
@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   ArrowRight,
   Sparkles,
-  Hash,
   Globe,
   Check,
   AlertCircle,
@@ -36,7 +35,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) => {
-  const { login, loginWithPin, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
+  const { login, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
   const { staff, language, isLanguageAuto } = useAtriumSelector(
     (s) => ({
       staff: selectCurrentStaffFromState(s),
@@ -49,18 +48,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   const isFr = language === 'fr';
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'password' | 'pin'>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [pending2fa, setPending2fa] = useState<{
-    mode: 'password' | 'pin';
-    identifier?: string;
-    password?: string;
-    pin?: string;
+    identifier: string;
+    password: string;
     matchedUserName?: string;
   } | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
@@ -74,14 +69,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
 
   const cloudAuthConfigured = isSupabaseConfigured();
 
-  const handleReplayIntro = () => {
-    try {
-      sessionStorage.removeItem('atrium-intro-seen');
-    } catch (err) {
-      console.warn('[LoginScreen] Could not clear intro session marker:', err);
-    }
-    window.dispatchEvent(new CustomEvent('atrium:replayintro'));
-  };
+  const [viewportHeight, setViewportHeight] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 900
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setViewportHeight(window.innerHeight);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const isCompactHeight = viewportHeight < 740;
+  const isTightHeight = viewportHeight < 630;
 
   const markOnboardedSession = () => {
     try {
@@ -102,10 +100,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         setError(
           res.error.message ||
             (isAr
-              ? 'تعذر تسجيل الدخول عبر Google. يمكنك الدخول بالبريد وكلمة المرور أو رمز PIN.'
+              ? 'تعذر تسجيل الدخول عبر Google. يمكنك الدخول بالبريد الإلكتروني وكلمة المرور.'
               : isFr
-              ? 'Connexion Google indisponible. Utilisez votre e-mail ou votre code PIN.'
-              : 'Google Sign-In failed. Sign in with your work email or 4-digit PIN.')
+              ? 'Connexion Google indisponible. Utilisez votre e-mail et votre mot de passe.'
+              : 'Google Sign-In failed. Sign in with your work email and password.')
         );
       } else {
         markOnboardedSession();
@@ -124,7 +122,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       markOnboardedSession();
     } else if (res.requires2fa) {
       setPending2fa({
-        mode: 'password',
         identifier: ownerEmail,
         password: 'owner2026',
         matchedUserName: res.matchedUserName,
@@ -165,7 +162,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     } else {
       if (res.requires2fa) {
         setPending2fa({
-          mode: 'password',
           identifier: email,
           password,
           matchedUserName: res.matchedUserName,
@@ -192,22 +188,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       setError(t('phase2_sec_2fa_enter_code', language));
       return;
     }
-    const res =
-      pending2fa.mode === 'password'
-        ? login(pending2fa.identifier || email, pending2fa.password || password, cleanCode)
-        : loginWithPin(pending2fa.pin || pin, cleanCode);
+    const res = login(pending2fa.identifier || email, pending2fa.password || password, cleanCode);
     if (res.success) {
       markOnboardedSession();
       setPending2fa(null);
       setTwoFaCode('');
-      setPin('');
       setError(null);
     } else {
       setError(res.message || t('phase2_sec_2fa_invalid_code', language));
       if ('locked' in res && res.locked) {
         setPending2fa(null);
         setTwoFaCode('');
-        setPin('');
       }
     }
   };
@@ -236,10 +227,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     if (!cloudAuthConfigured) {
       setResetError(
         isAr
-          ? 'هذا المحطة تعمل حالياً في الوضع المحلي (بدون خادم Supabase سحابي). تواصل مع مالك المؤسسة أو استخدم رمز PIN الخاص بك.'
+          ? 'هذا المحطة تعمل حالياً في الوضع المحلي (بدون خادم Supabase سحابي). تواصل مع مالك المؤسسة لإعادة تعيين بيانات الدخول.'
           : isFr
-          ? 'Ce poste fonctionne en mode local hors-ligne (authentification cloud non configurée). Demandez au propriétaire de réinitialiser votre accès ou connectez-vous via votre code PIN.'
-          : 'This terminal is running in local mode (cloud email recovery is not configured). Ask your workspace owner to reset your credentials or sign in with your 4-digit PIN.'
+          ? 'Ce poste fonctionne en mode local hors-ligne (authentification cloud non configurée). Demandez au propriétaire de réinitialiser votre accès.'
+          : 'This terminal is running in local mode (cloud email recovery is not configured). Ask your workspace owner to reset your credentials.'
       );
       return;
     }
@@ -257,68 +248,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
   };
 
-  const handlePinDigit = (digit: string) => {
-    if (pin.length < 4) {
-      const newPin = pin + digit;
-      setPin(newPin);
-      if (newPin.length === 4) {
-        const res = loginWithPin(newPin);
-        if (res.success) {
-          markOnboardedSession();
-        } else {
-          if (res.requires2fa) {
-            setPending2fa({
-              mode: 'pin',
-              pin: newPin,
-              matchedUserName: res.matchedUserName,
-            });
-            setTwoFaCode('');
-            setError(null);
-            return;
-          }
-          setError(res.message || 'Invalid PIN code');
-          setTimeout(() => setPin(''), 600);
-        }
-      }
-    }
-  };
-
-  const handlePinDelete = () => {
-    setPin((prev) => prev.slice(0, -1));
-    setError(null);
-  };
-
-  const handlePinClear = () => {
-    setPin('');
-    setError(null);
-  };
-
-  const quickFillStaff = (staffEmail: string, staffPin: string) => {
+  const quickFillStaff = (staffEmail: string) => {
     if (!isDemoModeEnabled()) return;
     setEmail(staffEmail);
-    setPin(staffPin);
     setError(null);
-    if (authMode === 'pin') {
-      const res = loginWithPin(staffPin);
-      if (!res.success) {
-        if (res.requires2fa) {
-          setPending2fa({ mode: 'pin', pin: staffPin, matchedUserName: res.matchedUserName });
-          setTwoFaCode('');
-        } else {
-          setError(res.message || 'Invalid PIN');
-        }
-      }
-    } else {
-      const res = login(staffEmail, 'demo123');
-      if (!res.success && res.requires2fa) {
-        setPending2fa({
-          mode: 'password',
-          identifier: staffEmail,
-          password: 'demo123',
-          matchedUserName: res.matchedUserName,
-        });
-        setTwoFaCode('');
-      }
+    const res = login(staffEmail, 'demo123');
+    if (!res.success && res.requires2fa) {
+      setPending2fa({
+        identifier: staffEmail,
+        password: 'demo123',
+        matchedUserName: res.matchedUserName,
+      });
+      setTwoFaCode('');
     }
   };
 
@@ -336,29 +277,32 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
       <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
-        <main className="relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] py-[clamp(8px,1.5dvh,20px)] flex-1 min-h-0 flex flex-col items-center overflow-y-auto">
+        <main
+          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(8px,1.5dvh,20px)] ${
+            !isTightHeight
+              ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible'
+              : 'pb-[32px] overflow-y-auto'
+          } flex-1 min-h-0 flex flex-col items-center`}
+        >
           <div className="relative w-full min-h-0 flex-1 flex flex-col max-h-[860px] my-auto">
             <div
               style={{ '--cascade-base': '20ms' } as React.CSSProperties}
-              className="w-full min-h-full flex-1 flex flex-col justify-center lg:grid lg:grid-cols-[minmax(360px,1.05fr)_minmax(56px,0.28fr)_minmax(430px,1fr)] items-stretch"
+              className="w-full min-h-full flex-1 flex flex-col justify-center lg:flex-row lg:items-stretch lg:justify-between lg:gap-[clamp(48px,5vw,96px)]"
             >
               {/* Left Column: Same Showcase Carousel Imagery as Onboarding */}
               <div
                 style={{ '--cascade-idx': 0, '--cascade-step': '46ms', '--cascade-y': '24px', '--cascade-scale': '0.97' } as React.CSSProperties}
-                className="onb-cascade-item hidden lg:flex h-full min-h-0 flex-col"
+                className="onb-cascade-item hidden lg:flex shrink-0 h-full min-h-0 flex-col items-center justify-center"
               >
                 <OnboardingShowcaseCard isAr={isAr} />
               </div>
 
-              {/* Proportional Blank Center Spacer */}
-              <div className="hidden lg:block pointer-events-none" aria-hidden="true" />
-
               {/* Right Column: Floating Login Form (matching Onboarding Step 0 layout) */}
-              <div className="w-full max-w-[560px] lg:max-w-none mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-between py-[clamp(4px,1dvh,12px)] overflow-visible">
+              <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(22px,3.2dvh,32px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
                 {/* Top Row: Brand Anchor + Compact Language Switcher */}
-                <div className="flex flex-col gap-[clamp(10px,1.6dvh,18px)] shrink-0">
+                <div className="flex flex-col gap-[clamp(16px,2.4dvh,24px)] shrink-0">
                   <div className="flex items-center justify-between gap-3">
-                    <AtriumLogo variant="horizontal" tone="on-black" height={28} />
+                    <AtriumLogo variant="horizontal" tone="on-black" height={isCompactHeight ? 32 : 40} />
 
                     <div className="relative z-30">
                       <button
@@ -461,36 +405,48 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   </div>
 
                   {/* Header matching Onboarding Step 0 editorial typography */}
-                  <div className="flex flex-col gap-[clamp(4px,0.7dvh,8px)] items-start text-start">
+                  <div className="flex flex-col gap-[clamp(8px,1.1dvh,10px)] items-start text-start">
                     <h1 className="onboarding-title text-[var(--ob-text-heading,#FFF5EE)]">
-                      {isAr
-                        ? 'تسجيل الدخول إلى أتريوم'
-                        : isFr
-                        ? 'Connexion à votre espace'
-                        : 'Sign in to Atrium'}
+                      {isAr ? (
+                        <>
+                          تسجيل الدخول إلى <span className="text-[var(--ob-amber,#FF8F63)]">أتريوم</span>
+                        </>
+                      ) : isFr ? (
+                        <>
+                          Connexion à <span className="text-[var(--ob-amber,#FF8F63)]">Atrium</span>
+                        </>
+                      ) : (
+                        <>
+                          Sign in to <span className="text-[var(--ob-amber,#FF8F63)]">Atrium</span>
+                        </>
+                      )}
                     </h1>
-                    <p className="t-small sm:text-[15px] leading-snug text-[var(--ob-text-muted,#D9BEB0)] max-w-[54ch]">
+                    <p
+                      className={`text-[var(--ob-text-muted,#D9BEB0)] ${
+                        isTightHeight ? 't-small line-clamp-1' : 't-small sm:text-[15px] leading-relaxed'
+                      } max-w-[54ch]`}
+                    >
                       {isAr
-                        ? 'أدخل بريدك الإلكتروني وكلمة المرور أو رمز PIN المكون من 4 أرقام.'
+                        ? 'أدخل بريدك الإلكتروني المهني وكلمة المرور للوصول إلى مساحة عملك.'
                         : isFr
-                        ? 'Accédez à votre espace avec votre e-mail, mot de passe ou code PIN.'
-                        : 'Access your workspace with your work email, password, or 4-digit terminal PIN.'}
+                        ? 'Accédez à votre espace avec votre e-mail professionnel et votre mot de passe.'
+                        : 'Access your workspace with your work email and password.'}
                     </p>
                   </div>
                 </div>
 
                 {/* Center Body: Auth Controls */}
-                <div className="w-full flex-1 min-h-0 flex flex-col justify-center py-[clamp(8px,1.5dvh,16px)]">
-                  <div className="flex flex-col gap-[clamp(12px,1.8dvh,16px)] w-full">
+                <div className="w-full flex flex-col justify-center shrink-0">
+                  <div className="flex flex-col gap-[clamp(18px,2.4dvh,22px)] w-full">
                     {/* Google SSO + Optional Demo Fast Access */}
-                    <div className="flex flex-col gap-[var(--s2,8px)]">
+                    <div className="flex flex-col gap-[clamp(10px,1.4dvh,12px)]">
                       <button
                         type="button"
                         data-sq="ctl"
                         data-sq-border="none"
                         onClick={handleGoogleLogin}
                         disabled={isGoogleLoading}
-                        className="w-full h-[clamp(38px,4.8dvh,42px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-[background-color,transform] duration-200 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
+                        className="w-full h-[clamp(42px,5.2dvh,46px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-[background-color,transform] duration-200 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
                       >
                         <svg className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                           <path
@@ -533,53 +489,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                         <div className="w-full border-t border-white/10" />
                       </div>
                       <span className="relative h-[var(--badge-h,22px)] px-[var(--s3,12px)] inline-flex items-center t-small text-[#EDE0D6] bg-[#140F0D] rounded-full">
-                        {isAr ? 'أو الدخول بالبريد / رمز PIN' : isFr ? 'Ou par e-mail / code PIN' : 'Or with email / PIN'}
+                        {isAr ? 'أو باستخدام بريدك المهني' : isFr ? 'Ou avec un e-mail professionnel' : 'Or with work email'}
                       </span>
                     </div>
-
-                    {/* Auth Mode Switcher */}
-                    {!pending2fa && (
-                      <div
-                        data-sq="ctl"
-                        data-sq-border="none"
-                        className="grid grid-cols-2 h-[var(--seg-l-h,40px)] p-[var(--seg-l-pad,4px)] rounded-[var(--r-ctl,12px)] bg-white/[0.05] t-btn"
-                      >
-                        <button
-                          type="button"
-                          data-sq="thumb"
-                          data-sq-border="none"
-                          onClick={() => {
-                            setAuthMode('password');
-                            setError(null);
-                          }}
-                          className={`h-[var(--btn-sm-h,32px)] px-[var(--seg-px,12px)] rounded-[var(--r-thumb,9px)] transition-all cursor-pointer flex items-center justify-center gap-[var(--btn-sm-gap,6px)] ${
-                            authMode === 'password'
-                              ? 'bg-[var(--pri)] text-[var(--on-pri)] font-semibold'
-                              : 'text-white/75 hover:text-white'
-                          }`}
-                        >
-                          <Mail size={15} strokeWidth={2} aria-hidden="true" />
-                          <span>{t('login_with_email', language)}</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-sq="thumb"
-                          data-sq-border="none"
-                          onClick={() => {
-                            setAuthMode('pin');
-                            setError(null);
-                          }}
-                          className={`h-[var(--btn-sm-h,32px)] px-[var(--seg-px,12px)] rounded-[var(--r-thumb,9px)] transition-all cursor-pointer flex items-center justify-center gap-[var(--btn-sm-gap,6px)] ${
-                            authMode === 'pin'
-                              ? 'bg-[var(--pri)] text-[var(--on-pri)] font-semibold'
-                              : 'text-white/75 hover:text-white'
-                          }`}
-                        >
-                          <Hash size={15} strokeWidth={2} aria-hidden="true" />
-                          <span>{t('login_with_pin', language)}</span>
-                        </button>
-                      </div>
-                    )}
 
                     {/* Error Notice */}
                     {error && (
@@ -634,7 +546,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                             onClick={() => {
                               setPending2fa(null);
                               setTwoFaCode('');
-                              setPin('');
                               setError(null);
                             }}
                             className="h-[var(--btn-h,40px)] px-4 rounded-[var(--r-ctl,12px)] bg-white/[0.08] text-white t-btn cursor-pointer hover:bg-white/[0.14]"
@@ -653,8 +564,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                           </AtriumButton>
                         </div>
                       </form>
-                    ) : authMode === 'password' ? (
-                      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-[clamp(10px,1.4dvh,14px)]">
+                    ) : (
+                      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-[clamp(16px,2.2dvh,20px)]">
                         <LabelInput
                           field="Email"
                           label={isAr ? 'البريد الإلكتروني المهني' : isFr ? 'E-mail professionnel' : 'Work Email'}
@@ -667,44 +578,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                           autoComplete="email"
                           prefix={
                             <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]">
-                              <Mail size={19} strokeWidth={1.8} aria-hidden="true" />
+                              <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
                             </span>
                           }
-                          height={42}
+                          height={isCompactHeight ? 42 : 46}
                           corner={12}
                         />
 
-                        <div className="flex flex-col gap-[4px]">
-                          <div className="flex items-center justify-end px-[2px]">
-                            <button
-                              type="button"
-                              onClick={handleOpenForgotPassword}
-                              className="t-small text-[var(--brand-on-dark)] hover:underline cursor-pointer"
-                            >
-                              {isAr ? 'نسيت كلمة المرور؟' : isFr ? 'Mot de passe oublié ?' : 'Forgot password?'}
-                            </button>
-                          </div>
-                          <LabelInput
-                            field="Password"
-                            label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
-                            value={password}
-                            onChange={(val) => {
-                              setPassword(String(val));
-                              if (error) setError(null);
-                            }}
-                            type="password"
-                            autoComplete="current-password"
-                            prefix={
-                              <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]">
-                                <Lock size={19} strokeWidth={1.8} aria-hidden="true" />
-                              </span>
-                            }
-                            height={42}
-                            corner={12}
-                          />
-                        </div>
+                        <LabelInput
+                          field="Password"
+                          label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
+                          value={password}
+                          onChange={(val) => {
+                            setPassword(String(val));
+                            if (error) setError(null);
+                          }}
+                          type="password"
+                          autoComplete="current-password"
+                          prefix={
+                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]">
+                              <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
+                            </span>
+                          }
+                          height={isCompactHeight ? 42 : 46}
+                          corner={12}
+                        />
 
-                        <div className="flex items-center justify-between pt-[2px]">
+                        <div className="flex flex-wrap items-center justify-between gap-[var(--s2,8px)]">
                           <label className="flex items-center gap-[var(--s2,8px)] cursor-pointer t-small text-[var(--ob-text-muted,#CBB6A8)] select-none">
                             <input
                               type="checkbox"
@@ -720,13 +620,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                                 : 'Remember this terminal'}
                             </span>
                           </label>
+                          <button
+                            type="button"
+                            onClick={handleOpenForgotPassword}
+                            className="t-small font-medium text-[var(--brand-on-dark)] hover:underline cursor-pointer"
+                          >
+                            {isAr ? 'نسيت كلمة المرور؟' : isFr ? 'Mot de passe oublié ?' : 'Forgot password?'}
+                          </button>
                         </div>
 
                         <AtriumButton
                           type="submit"
                           variant="primary"
                           size="md"
-                          className="w-full"
+                          className="w-full h-[clamp(42px,5.2dvh,46px)]"
                           icon={
                             <ArrowRight
                               size={16}
@@ -740,58 +647,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                           {isAr ? 'دخول إلى مساحة العمل' : isFr ? 'Se connecter à Atrium' : 'Sign In to Atrium'}
                         </AtriumButton>
                       </form>
-                    ) : (
-                      /* TERMINAL PIN PAD FORM */
-                      <div className="flex flex-col items-center gap-[var(--s3,12px)] py-1">
-                        <p className="t-small text-[var(--ob-text-muted,#D9BEB0)] text-center">
-                          {isAr
-                            ? 'أدخل رمز PIN المكون من 4 أرقام لفتح هذا الجهاز'
-                            : isFr
-                            ? 'Entrez votre code PIN à 4 chiffres pour déverrouiller ce terminal'
-                            : 'Enter your 4-digit staff PIN to unlock this terminal'}
-                        </p>
-                        <div className="flex items-center justify-center gap-[var(--s3,12px)]">
-                          {[0, 1, 2, 3].map((idx) => {
-                            const isFilled = pin.length > idx;
-                            return (
-                              <div
-                                key={idx}
-                                className={`w-[14px] h-[14px] rounded-full transition-all ${
-                                  isFilled ? 'bg-[var(--pri)] scale-110 shadow-xs' : 'bg-white/20'
-                                }`}
-                              />
-                            );
-                          })}
-                        </div>
-                        <div className="w-full max-w-[270px] grid grid-cols-3 gap-[var(--s2,8px)]">
-                          {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map((btn) => (
-                            <button
-                              key={btn}
-                              type="button"
-                              data-sq="ctl"
-                              data-sq-border={btn === 'C' || btn === '⌫' ? 'none' : 'solid'}
-                              onClick={() => {
-                                if (btn === 'C') handlePinClear();
-                                else if (btn === '⌫') handlePinDelete();
-                                else handlePinDigit(btn);
-                              }}
-                              className={`h-[44px] rounded-[var(--r-ctl,12px)] t-card tabular-nums flex items-center justify-center transition-all cursor-pointer ${
-                                btn === 'C' || btn === '⌫'
-                                  ? 'bg-white/[0.08] text-white/75 hover:bg-white/[0.14] hover:text-white'
-                                  : 'bg-white/[0.05] [--sq-stroke:rgba(255,255,255,0.14)] text-white hover:bg-white/[0.10] active:scale-95'
-                              }`}
-                            >
-                              {btn}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
                     )}
                   </div>
                 </div>
 
                 {/* Bottom Onboarding Link (matching Step 0 bottom bar) */}
-                <div className="mt-[clamp(8px,1.3dvh,14px)] pt-[clamp(10px,1.3dvh,14px)] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full">
+                <div className="pt-[clamp(16px,2.2dvh,22px)] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full">
                   <span className="t-small text-[var(--ob-text-muted,#CBB6A8)]">
                     {isAr
                       ? 'مؤسسة أو فرع جديد؟'
@@ -814,26 +675,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             </div>
           </div>
         </main>
-
-        {/* Footer matching Onboarding */}
-        <footer className="relative z-10 w-full text-center py-[var(--s2,8px)] shrink-0 flex items-center justify-center gap-[var(--s4,16px)]">
-          <p className="t-cap text-[var(--text-dark-2,#A99E92)] pointer-events-none">
-            {isAr
-              ? 'أتريوم • منصة إدارة الأعمال • 2026'
-              : isFr
-              ? 'Atrium • Plateforme de Gestion d’Entreprise • 2026'
-              : 'Atrium • Business Management Platform • 2026'}
-          </p>
-          <button
-            type="button"
-            onClick={handleReplayIntro}
-            data-sq="check"
-            data-sq-border="solid"
-            className="h-[var(--badge-h,22px)] px-[var(--s2,8px)] t-small text-[var(--brand-on-dark)] hover:text-white transition-colors cursor-pointer flex items-center gap-[var(--s1,4px)] [--sq-stroke:rgba(255,255,255,0.16)] hover:[--sq-stroke:rgba(255,255,255,0.3)] bg-black/30 hover:bg-black/50"
-          >
-            <span>↺ Replay</span>
-          </button>
-        </footer>
       </div>
 
       {/* Real Password Recovery Modal */}

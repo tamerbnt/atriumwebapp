@@ -3408,6 +3408,8 @@ export interface DailyCashClosure {
   isReconciled?: boolean;
   signedOffByOwner?: boolean;
   cashDrawerLimitDzd?: number;
+  journalEntryId?: string;
+  source?: 'normalized' | 'legacy';
   version?: number;
 }
 
@@ -3736,8 +3738,8 @@ export interface RealEstateInspection {
   leaseId: string;
   propertyTitle: string;
   tenantName?: string;
-  type?: 'CheckIn' | 'CheckOut' | 'Entry' | 'Exit';
-  inspectionType?: 'CheckIn' | 'CheckOut' | 'Entry' | 'Exit' | string;
+  type?: 'CheckIn' | 'CheckOut' | 'Entry' | 'Exit' | 'Periodic' | 'Périodique';
+  inspectionType?: 'CheckIn' | 'CheckOut' | 'Entry' | 'Exit' | 'Periodic' | 'Périodique' | string;
   inspectionDate: string;
   inspectorName?: string;
   meterReadings?: {

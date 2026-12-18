@@ -692,7 +692,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           </AtriumButton>
         }
         primaryAction={
-          !isReadOnlyAuditor
+          !isReadOnlyAuditor && workspaceMode === 'portfolio'
             ? {
                 label: isAr ? 'إضافة عقار' : isEn ? 'New Property' : 'Nouveau Bien',
                 onClick: handleOpenAdd,

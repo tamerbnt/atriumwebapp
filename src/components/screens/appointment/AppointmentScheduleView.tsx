@@ -789,14 +789,25 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
           </div>
         }
         primaryAction={
-          !isReadOnlyAuditor
+          isReadOnlyAuditor || scheduleTab === 'walkins' || scheduleTab === 'deposits'
+            ? undefined
+            : scheduleTab === 'hammam' && isHammamEnabled
             ? {
+                label: isAr ? 'جلسة حمام جديدة' : isEn ? 'New Hammam Session' : 'Nouvelle Session Hammam',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  const el = document.getElementById('salon-hammam-session-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'add-hammam-session',
+              }
+            : {
                 label: t('salon_btn_new_appointment', language),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 onClick: () => handleOpenAddModal('10:00'),
                 dataAction: 'add-appointment',
               }
-            : undefined
         }
       />
 

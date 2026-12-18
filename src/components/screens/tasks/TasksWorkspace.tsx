@@ -1776,21 +1776,23 @@ export const TasksWorkspace: React.FC = () => {
         title={L('Tasks', 'Tâches', 'المهام')}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-            <Button
-              ref={routineBtnRef}
-              type="button"
-              tone="soft"
-              size="md"
-              disabled={isReadOnly}
-              leading={<Settings2 size={16} strokeWidth={2} aria-hidden="true" />}
-              onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
-              onClick={() => {
-                if (!isReadOnly) setIsRoutineConfigOpen(true);
-              }}
-              data-testid="tasks-configure-routines-btn"
-            >
-              {L('Configure Routines', 'Configurer les routines', 'إعداد الروتين')}
-            </Button>
+            {activeTab !== 'automations' && (
+              <Button
+                ref={routineBtnRef}
+                type="button"
+                tone="soft"
+                size="md"
+                disabled={isReadOnly}
+                leading={<Settings2 size={16} strokeWidth={2} aria-hidden="true" />}
+                onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
+                onClick={() => {
+                  if (!isReadOnly) setIsRoutineConfigOpen(true);
+                }}
+                data-testid="tasks-configure-routines-btn"
+              >
+                {L('Configure Routines', 'Configurer les routines', 'إعداد الروتين')}
+              </Button>
+            )}
             <Button
               type="button"
               tone="soft"
@@ -1803,15 +1805,27 @@ export const TasksWorkspace: React.FC = () => {
             </Button>
           </div>
         }
-        primaryAction={{
-          label: L('New Task', 'Nouvelle tâche', 'مهمة جديدة'),
-          icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => {
-            if (!isReadOnly) openQuickTaskModal();
-          },
-          disabled: isReadOnly,
-          dataAction: 'add-task',
-        }}
+        primaryAction={
+          activeTab === 'automations'
+            ? {
+                label: L('Configure Routines', 'Configurer les routines', 'إعداد الروتين'),
+                icon: <Settings2 size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  if (!isReadOnly) setIsRoutineConfigOpen(true);
+                },
+                disabled: isReadOnly,
+                dataAction: 'configure-routines',
+              }
+            : {
+                label: L('New Task', 'Nouvelle tâche', 'مهمة جديدة'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  if (!isReadOnly) openQuickTaskModal();
+                },
+                disabled: isReadOnly,
+                dataAction: 'add-task',
+              }
+        }
       />
 
       {/* Bead Tab Navigation Bar */}

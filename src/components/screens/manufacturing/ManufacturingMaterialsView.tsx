@@ -1136,19 +1136,28 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         icon={<Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواد' : isEn ? 'Materials' : 'Matières'}
         secondaryActions={
-          !isReadOnlyAuditor ? (
+          !isReadOnlyAuditor && activeSubTab === 'inventory' ? (
             <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsVoucherModalOpen(true)}>
-              <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>
+              <span>{isAr ? 'سند صرف / استلام BSM' : isEn ? 'New BSM / BR Voucher' : 'Nouveau Bon BSM / BR'}</span>
             </AtriumButton>
           ) : undefined
         }
         primaryAction={
-          !isReadOnlyAuditor
+          isReadOnlyAuditor
+            ? undefined
+            : activeSubTab === 'inventory'
             ? {
-                label: isAr ? 'مادة أولية جديدة' : 'Nouvelle Matière',
+                label: isAr ? 'مادة أولية جديدة' : isEn ? 'New Material' : 'Nouvelle Matière',
                 onClick: handleOpenAdd,
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'mfg-material',
+              }
+            : activeSubTab === 'vouchers'
+            ? {
+                label: isAr ? 'سند صرف / استلام BSM' : isEn ? 'New Voucher' : 'Nouveau Bon BSM / BR',
+                onClick: () => setIsVoucherModalOpen(true),
+                icon: <FileText size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'mfg-new-voucher',
               }
             : undefined
         }

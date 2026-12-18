@@ -2256,7 +2256,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             </AtriumButton>
           }
           primaryAction={
-            !isReadOnlyAuditor && !isComptaRole
+            !isReadOnlyAuditor && !isComptaRole && displayScreen === 'projects'
               ? {
                   label: localizeText(language, 'Nouveau Brief', 'New Brief', 'مشروع جديد'),
                   icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,

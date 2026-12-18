@@ -93,11 +93,11 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
     const activeSlide = PREVIEW_SLIDES[activeSlideIndex] || PREVIEW_SLIDES[0];
 
     return (
-      <div className="sq-elev-pop h-full min-h-0">
+      <div className="h-full min-h-0 max-h-[min(100%,calc(42vw*1.5))] aspect-[2/3] w-auto max-w-full [filter:drop-shadow(0_12px_28px_rgba(0,0,0,0.42))]">
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[#181512]/90 rounded-[var(--r-panel,28px)] [--sq-stroke:rgba(255,255,255,0.1)] p-3 flex flex-col justify-between h-full min-h-0 overflow-hidden relative group/card"
+          className="bg-[#181512]/90 rounded-[var(--r-panel,28px)] [--sq-stroke:rgba(255,255,255,0.1)] p-3 flex flex-col justify-between w-full h-full min-h-0 overflow-hidden relative group/card"
         >
           {/* Main Image Viewport with GPU-only compositor spatial transition */}
           <div
@@ -110,8 +110,8 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
                 key={activeSlide.id}
                 initial={{
                   opacity: 0,
-                  x: isAr ? -44 : 44,
-                  scale: 1.03,
+                  x: isAr ? -36 : 36,
+                  scale: 1.015,
                 }}
                 animate={{
                   opacity: 1,
@@ -120,8 +120,8 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
                 }}
                 exit={{
                   opacity: 0,
-                  x: isAr ? 36 : -36,
-                  scale: 0.97,
+                  x: isAr ? 28 : -28,
+                  scale: 0.985,
                 }}
                 transition={{
                   duration: 0.65,
@@ -144,21 +144,22 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
             </AnimatePresence>
 
             {/* Luxury Edge Lighting Vignette */}
-            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_40px_rgba(0,0,0,0.55)] rounded-[var(--r-card,16px)]" />
+            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_32px_rgba(0,0,0,0.42)] rounded-[var(--r-card,16px)]" />
 
-            <div className="flex flex-col justify-between gap-[var(--s2,8px)] z-20 pointer-events-none">
-              <div className="absolute bottom-[var(--s3,12px)] inset-x-0 flex items-center justify-center gap-[var(--s2,8px)] z-20 pointer-events-none">
-                {PREVIEW_SLIDES.map((_, idx) => (
-                  <div
-                    key={idx}
-                    className={`h-[var(--s1,4px)] rounded-full transition-[width,background-color] duration-400 ${
-                      activeSlideIndex === idx
-                        ? 'w-[var(--s6,24px)] bg-[var(--brand-on-dark,#FF8F63)] shadow-[0_0_8px_rgba(255,138,76,0.8)]'
-                        : 'w-[var(--s2,8px)] bg-white/30'
-                    }`}
-                  />
-                ))}
-              </div>
+            {/* Subtle Bottom Scrim for Slide Indicator Legibility */}
+            <div className="absolute inset-x-0 bottom-0 h-14 pointer-events-none bg-gradient-to-t from-black/50 via-black/15 to-transparent rounded-b-[var(--r-card,16px)] z-10" />
+
+            <div className="absolute bottom-[var(--s3,12px)] inset-x-0 flex items-center justify-center gap-[var(--s2,8px)] z-20 pointer-events-none">
+              {PREVIEW_SLIDES.map((_, idx) => (
+                <div
+                  key={idx}
+                  className={`h-[var(--s1,4px)] rounded-full transition-[width,background-color] duration-400 ${
+                    activeSlideIndex === idx
+                      ? 'w-[var(--s6,24px)] bg-[var(--brand-on-dark,#FF8F63)] shadow-[0_0_8px_rgba(255,138,76,0.8)]'
+                      : 'w-[var(--s2,8px)] bg-white/45'
+                  }`}
+                />
+              ))}
             </div>
           </div>
         </div>

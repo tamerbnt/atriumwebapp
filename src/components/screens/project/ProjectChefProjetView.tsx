@@ -1540,7 +1540,52 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           </AtriumButton>
         }
         primaryAction={
-          !isReadOnlyAuditor && !isNonPrintMode && posmPrintEnabled
+          isReadOnlyAuditor || activeTab === 'billing'
+            ? undefined
+            : activeTab === 'gantt' && ganttEnabled
+            ? {
+                label: t('pm_depth_add_milestone'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  const formEl = document.getElementById('pm-gantt-milestone-form');
+                  if (formEl) {
+                    formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => formEl.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                  } else {
+                    const toggleBtn = document.getElementById('pm-gantt-add-milestone-btn');
+                    toggleBtn?.click();
+                    setTimeout(() => {
+                      const f = document.getElementById('pm-gantt-milestone-form');
+                      f?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      f?.querySelector<HTMLInputElement>('input')?.focus();
+                    }, 120);
+                  }
+                },
+                dataAction: 'pm-add-milestone',
+              }
+            : activeTab === 'timesheets'
+            ? {
+                label: isAr ? 'تسجيل وقت عمل' : isEn ? 'Log Time' : 'Saisir du Temps',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  const el = document.getElementById('pm-timesheet-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'pm-log-time',
+              }
+            : activeTab === 'expenses'
+            ? {
+                label: isAr ? 'مصروف جديد' : isEn ? 'New Expense' : 'Nouvelle Dépense',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  const el = document.getElementById('pm-expense-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'pm-new-expense',
+              }
+            : !isNonPrintMode && posmPrintEnabled
             ? {
                 label: `${isAr ? 'سلة الطباعة' : isEn ? 'Print Cart' : 'Panier Print'}${
                   cartCount > 0 ? ` (${cartCount})` : ''
@@ -2665,7 +2710,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       {purchaseSuccessMessage}
                     </div>
                   )}
-                <form onSubmit={handleDeclarePurchase} className="space-y-4">
+                <form id="pm-expense-form" onSubmit={handleDeclarePurchase} className="space-y-4 scroll-mt-24">
                   <LabelInput
                     field="PurchaseTitle"
                     label={isAr ? 'بيان المشتريات' : isEn ? 'Item Description' : 'Désignation du Matériel'}

@@ -13,6 +13,10 @@ import {
   Check,
   Building2,
   Trash2,
+  Plus,
+  Edit3,
+  Lock,
+  X,
 } from 'lucide-react';
 import {
   showToast,
@@ -25,11 +29,12 @@ import {
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
-import { MedicalConsultation } from '../../../types';
+import { MedicalConsultation, ClinicConsumableItem, DailyCashClosure } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { Button } from '@/atrium/core';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
@@ -64,6 +69,7 @@ import {
   KineticRowMeta,
   KineticRowFanAction,
   KineticDetailAction,
+  KineticModalShell,
   ListAdvancedMenuButton,
   buildBranchesByIdMap,
   resolveRecordBranch,
@@ -124,7 +130,11 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
     issueDoctorPayout,
     dailyClosures,
     addDailyClosure,
+    updateCashClosureNotes,
+    deleteCashClosure,
     consumables,
+    addConsumable,
+    updateConsumable,
     restockConsumable,
     depleteConsumable,
     deleteConsumable,
@@ -183,6 +193,151 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
   const [signedReceiptToken, setSignedReceiptToken] = useState('');
   const [restockLotById, setRestockLotById] = useState<Record<string, string>>({});
   const [restockExpiryById, setRestockExpiryById] = useState<Record<string, string>>({});
+
+  const countedCashContainerRef = useRef<HTMLDivElement | null>(null);
+  const [isConsumableModalOpen, setIsConsumableModalOpen] = useState(false);
+  const [editingConsumable, setEditingConsumable] = useState<ClinicConsumableItem | null>(null);
+  const [isSavingConsumable, setIsSavingConsumable] = useState(false);
+  const [consumableForm, setConsumableForm] = useState<{
+    itemCode: string;
+    name: string;
+    category: ClinicConsumableItem['category'];
+    unit: string;
+    currentStock: string;
+    minStockAlert: string;
+    unitCostDzd: string;
+    lotNumber: string;
+    expiryDate: string;
+  }>({
+    itemCode: '',
+    name: '',
+    category: 'Injection',
+    unit: 'unités',
+    currentStock: '0',
+    minStockAlert: '10',
+    unitCostDzd: '0',
+    lotNumber: '',
+    expiryDate: '',
+  });
+
+  const [editingClosure, setEditingClosure] = useState<DailyCashClosure | null>(null);
+  const [editingClosureNotes, setEditingClosureNotes] = useState('');
+
+  const openCreateConsumableModal = useCallback(() => {
+    setEditingConsumable(null);
+    setConsumableForm({
+      itemCode: '',
+      name: '',
+      category: 'Injection',
+      unit: 'unités',
+      currentStock: '0',
+      minStockAlert: '10',
+      unitCostDzd: '0',
+      lotNumber: '',
+      expiryDate: '',
+    });
+    setIsConsumableModalOpen(true);
+  }, []);
+
+  const openEditConsumableModal = useCallback((item: ClinicConsumableItem) => {
+    setEditingConsumable(item);
+    const lots = getNormalizedConsumableLots(item);
+    const firstLot = lots[0];
+    setConsumableForm({
+      itemCode: item.itemCode || '',
+      name: item.name || '',
+      category: item.category || 'Injection',
+      unit: item.unit || 'unités',
+      currentStock: String(item.currentStockUnits ?? item.currentStock ?? 0),
+      minStockAlert: String(item.reorderThresholdUnits ?? item.minStockAlert ?? 10),
+      unitCostDzd: String(item.unitCostDzd ?? 0),
+      lotNumber: item.lotNumber || firstLot?.lotNumber || '',
+      expiryDate: item.expiryDate || firstLot?.expiryDate || '',
+    });
+    setIsConsumableModalOpen(true);
+  }, []);
+
+  const handleSaveConsumable = useCallback(() => {
+    if (isSavingConsumable || isReadOnlyAuditor) return;
+    const name = consumableForm.name.trim();
+    const itemCode = consumableForm.itemCode.trim().toUpperCase();
+    if (!name || !itemCode) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'حقول مطلوبة' : isFr ? 'Champs requis' : 'Required fields',
+        message: isAr
+          ? 'يرجى إدخال رمز المستهلك (SKU) واسمه'
+          : isFr
+          ? 'Saisissez le code article (SKU) et la désignation.'
+          : 'Enter both SKU code and item name.',
+      });
+      return;
+    }
+    const currentStock = Number(consumableForm.currentStock);
+    const minStockAlert = Number(consumableForm.minStockAlert);
+    const unitCostDzd = Number(consumableForm.unitCostDzd);
+    if (
+      !Number.isFinite(currentStock) || currentStock < 0 ||
+      !Number.isFinite(minStockAlert) || minStockAlert < 0 ||
+      !Number.isFinite(unitCostDzd) || unitCostDzd < 0
+    ) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'قيم رقمية غير صالحة' : isFr ? 'Valeurs invalides' : 'Invalid numbers',
+        message: isAr
+          ? 'المخزون، الحد الأدنى والتكلفة يجب أن تكون ≥ 0'
+          : isFr
+          ? 'Stock, seuil d’alerte et coût unitaire doivent être ≥ 0.'
+          : 'Stock, alert threshold, and unit cost must be ≥ 0.',
+      });
+      return;
+    }
+    setIsSavingConsumable(true);
+    try {
+      const payload: ClinicConsumableItem = {
+        id: editingConsumable ? editingConsumable.id : `cons_item_${crypto.randomUUID()}`,
+        itemCode,
+        name,
+        category: consumableForm.category,
+        unit: consumableForm.unit.trim() || 'unités',
+        currentStock,
+        currentStockUnits: currentStock,
+        minStockAlert,
+        reorderThresholdUnits: minStockAlert,
+        unitCostDzd,
+        lotNumber: consumableForm.lotNumber.trim() || undefined,
+        expiryDate: consumableForm.expiryDate || undefined,
+        lots: editingConsumable?.lots,
+        version: editingConsumable?.version,
+      };
+      if (editingConsumable) {
+        updateConsumable(payload);
+      } else {
+        addConsumable(payload);
+      }
+      setIsConsumableModalOpen(false);
+      setEditingConsumable(null);
+    } finally {
+      setIsSavingConsumable(false);
+    }
+  }, [
+    isSavingConsumable,
+    isReadOnlyAuditor,
+    consumableForm,
+    editingConsumable,
+    addConsumable,
+    updateConsumable,
+    isAr,
+    isFr,
+  ]);
+
+  const focusCashClosureInput = useCallback(() => {
+    setTimeout(() => {
+      countedCashContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const input = countedCashContainerRef.current?.querySelector('input');
+      input?.focus();
+    }, 60);
+  }, []);
 
   React.useEffect(() => {
     if (!receiptToPrint) {
@@ -502,8 +657,27 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
       countedCashDzd: counted,
     });
     const todayIso = new Date().toISOString().slice(0, 10);
+    const existingToday = dailyClosures.find(
+      (cl) => (cl.date || cl.closureDate || '').slice(0, 10) === todayIso
+    );
+    if (existingToday) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'تم إغلاق الصندوق لهذا اليوم مسبقاً' : isFr ? 'Clôture déjà enregistrée' : 'Closure already exists',
+        message: isAr
+          ? 'يوجد إغلاق مسجل بتاريخ اليوم. يمكنك تعديل ملاحظاته من السجل أدناه.'
+          : isFr
+          ? 'Une clôture existe déjà pour aujourd’hui. Modifiez ses observations dans l’historique.'
+          : 'A closure already exists for today. Edit its notes in the history list.',
+      });
+      if (!existingToday.journalEntryId && existingToday.source !== 'legacy') {
+        setEditingClosure(existingToday);
+        setEditingClosureNotes(existingToday.notes || '');
+      }
+      return;
+    }
     const closure = {
-      id: `closure_${Date.now()}`,
+      id: `closure_${crypto.randomUUID()}`,
       date: todayIso,
       closureDate: todayIso,
       closedByStaffName:
@@ -522,6 +696,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
       isClosed: true,
       notes: closureNotes.trim(),
       verifiedAt: new Date().toLocaleTimeString(),
+      source: 'normalized' as const,
     };
     addDailyClosure(closure as any);
     setCountedCash('');
@@ -932,6 +1107,32 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
         <ScreenHeaderBar
           icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الفوترة' : language === 'en' ? 'Billing' : 'Facturation'}
+          primaryAction={
+            isReadOnlyAuditor
+              ? undefined
+              : billingMainTab === 'bordereau' && cnasEnabled
+              ? {
+                  label: isAr ? 'إرسال جدول CNAS' : isFr ? 'Transmettre Bordereau' : 'Transmit Batch',
+                  icon: <Send size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: handleTransmitBordereau,
+                  dataAction: 'med-transmit-bordereau',
+                }
+              : billingMainTab === 'caisse'
+              ? {
+                  label: isAr ? 'إغلاق الصندوق' : isFr ? 'Clôturer la Caisse' : 'Close Cash Drawer',
+                  icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: focusCashClosureInput,
+                  dataAction: 'med-close-cash',
+                }
+              : billingMainTab === 'consumables'
+              ? {
+                  label: isAr ? 'مستهلك جديد' : isFr ? 'Nouveau Consommable' : 'New Consumable',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: openCreateConsumableModal,
+                  dataAction: 'med-new-consumable',
+                }
+              : undefined
+          }
           secondaryActions={
             <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[var(--pod)] gap-1">
               {(
@@ -991,6 +1192,42 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
               </button>
             ))}
           </div>
+          {!isReadOnlyAuditor && billingMainTab === 'bordereau' && cnasEnabled && (
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="md"
+              icon={<Send size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={handleTransmitBordereau}
+              data-action="med-transmit-bordereau"
+            >
+              {isAr ? 'إرسال جدول CNAS' : isFr ? 'Transmettre Bordereau' : 'Transmit Batch'}
+            </AtriumButton>
+          )}
+          {!isReadOnlyAuditor && billingMainTab === 'caisse' && (
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="md"
+              icon={<Check size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={focusCashClosureInput}
+              data-action="med-close-cash"
+            >
+              {isAr ? 'إغلاق الصندوق' : isFr ? 'Clôturer la Caisse' : 'Close Cash Drawer'}
+            </AtriumButton>
+          )}
+          {!isReadOnlyAuditor && billingMainTab === 'consumables' && (
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="md"
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={openCreateConsumableModal}
+              data-action="med-new-consumable"
+            >
+              {isAr ? 'مستهلك جديد' : isFr ? 'Nouveau Consommable' : 'New Consumable'}
+            </AtriumButton>
+          )}
         </div>
       )}
 
@@ -1832,7 +2069,7 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                         {dailyCashSummary.paidConsultationsCount} consultation(s) réglée(s)
                       </span>
                     </div>
-                    <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
+                    <div ref={countedCashContainerRef} data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
                       <LabelInput
                         field="countedCash"
                         width="100%"
@@ -1898,20 +2135,64 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                     Historique des Clôtures de Caisse
                   </h3>
                   <div className="space-y-2">
-                    {dailyClosures.map((cl) => (
+                    {dailyClosures.map((cl) => {
+                      const isLockedClosure = Boolean(cl.journalEntryId) || cl.source === 'legacy';
+                      return (
                       <div
                         key={cl.id}
                         data-sq="ctl"
                         data-sq-border="none"
-                        className="p-3 bg-[var(--panel)] space-y-1 t-cap"
+                        className="p-3 bg-[var(--panel)] space-y-1.5 t-cap"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[var(--ink)] tabular-nums">
-                            {cl.date}
-                          </span>
-                          <span className="t-cap text-[var(--muted)] tabular-nums">
-                            {cl.verifiedAt || '17:30'}
-                          </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-[var(--ink)] tabular-nums">
+                              {cl.date || cl.closureDate}
+                            </span>
+                            {isLockedClosure && (
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--chip)] text-[var(--muted)] text-[10px] font-semibold"
+                                title={
+                                  cl.source === 'legacy'
+                                    ? isAr ? 'أرشيف قديم للقراءة فقط' : 'Archive historique en lecture seule'
+                                    : isAr ? 'مقيد محاسبياً' : 'Écriture comptable générée'
+                                }
+                              >
+                                <Lock size={10} strokeWidth={2.2} aria-hidden="true" />
+                                {cl.source === 'legacy' ? 'Legacy' : 'SCF'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="t-cap text-[var(--muted)] tabular-nums">
+                              {cl.verifiedAt || '17:30'}
+                            </span>
+                            {!isReadOnlyAuditor && !isLockedClosure && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingClosure(cl);
+                                    setEditingClosureNotes(cl.notes || '');
+                                  }}
+                                  className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer"
+                                  aria-label={isAr ? 'تعديل الملاحظات' : 'Modifier les observations'}
+                                  title={isAr ? 'تعديل الملاحظات' : 'Modifier les observations'}
+                                >
+                                  <Edit3 size={12} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteCashClosure(cl.id)}
+                                  className="p-1 rounded-md text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] cursor-pointer"
+                                  aria-label={isAr ? 'حذف الإغلاق' : 'Supprimer la clôture'}
+                                  title={isAr ? 'حذف الإغلاق' : 'Supprimer la clôture'}
+                                >
+                                  <Trash2 size={12} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                         <div className="flex items-center justify-between t-cap tabular-nums text-[var(--atr-ink-2)]">
                           <span>
@@ -1940,7 +2221,8 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                           {cl.closedBySecretary || cl.closedByStaffName || 'Secrétariat'}
                         </p>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -2106,6 +2388,18 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                               title="Déduire selon priorité FEFO"
                             >
                               -1 FEFO
+                            </button>
+                            <button
+                              type="button"
+                              data-no-liquid="true"
+                              data-sq="ctl-sm"
+                              data-sq-border="none"
+                              onClick={() => openEditConsumableModal(item)}
+                              className="p-1.5 t-cap bg-[var(--chip)] text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                              aria-label={isAr ? 'تعديل المستهلك' : isFr ? 'Modifier le consommable' : 'Edit consumable'}
+                              title={isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit'}
+                            >
+                              <Edit3 size={14} strokeWidth={2} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -2428,6 +2722,195 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
             : []
         }
       />
+      <KineticModalShell
+        isOpen={isConsumableModalOpen}
+        onClose={() => {
+          if (!isSavingConsumable) {
+            setIsConsumableModalOpen(false);
+            setEditingConsumable(null);
+          }
+        }}
+        maxWidthClass="max-w-xl"
+      >
+        <div className="flex flex-col max-h-[90dvh] bg-[var(--atr-pop)] text-[var(--ink)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <h3 className="t-h3 font-bold">
+              {editingConsumable
+                ? isAr ? 'تعديل المستهلك الطبي' : isFr ? 'Modifier le Consommable' : 'Edit Consumable'
+                : isAr ? 'مستهلك طبي جديد' : isFr ? 'Nouveau Consommable' : 'New Consumable'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsConsumableModalOpen(false)}
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer"
+              aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
+            >
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <LabelInput
+                field={isAr ? 'رمز SKU' : isFr ? 'Code Article (SKU)' : 'Item Code (SKU)'}
+                value={consumableForm.itemCode}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, itemCode: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelInput
+                field={isAr ? 'الاسم / الوصف' : isFr ? 'Désignation' : 'Item Name'}
+                value={consumableForm.name}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, name: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelSelect
+                field={isAr ? 'الفئة' : isFr ? 'Catégorie' : 'Category'}
+                value={consumableForm.category}
+                onChange={(v) =>
+                  setConsumableForm((p) => ({
+                    ...p,
+                    category: v as ClinicConsumableItem['category'],
+                  }))
+                }
+                options={[
+                  { value: 'Injection', label: 'Injection' },
+                  { value: 'Pansement & Suture', label: 'Pansement & Suture' },
+                  { value: 'Hygiène & Protection', label: 'Hygiène & Protection' },
+                  { value: 'Diagnostics Rapides', label: 'Diagnostics Rapides' },
+                ]}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'وحدة القياس' : isFr ? 'Unité' : 'Unit'}
+                value={consumableForm.unit}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, unit: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'المخزون الحالي' : isFr ? 'Stock Actuel' : 'Current Stock'}
+                type="number"
+                value={consumableForm.currentStock}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, currentStock: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'حد التنبيه الأدنى' : isFr ? 'Seuil d’Alerte' : 'Alert Threshold'}
+                type="number"
+                value={consumableForm.minStockAlert}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, minStockAlert: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? `تكلفة الوحدة (${businessCurrency})` : `Coût Unitaire (${businessCurrency})`}
+                type="number"
+                value={consumableForm.unitCostDzd}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, unitCostDzd: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'رقم الدفعة (Lot)' : isFr ? 'N° de Lot (FEFO)' : 'Lot Number (FEFO)'}
+                value={consumableForm.lotNumber}
+                onChange={(v) => setConsumableForm((p) => ({ ...p, lotNumber: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+            <LabelInput
+              field={isAr ? 'تاريخ انتهاء الصلاحية' : isFr ? 'Date de Péremption (DLC)' : 'Expiry Date'}
+              type="date"
+              value={consumableForm.expiryDate}
+              onChange={(v) => setConsumableForm((p) => ({ ...p, expiryDate: v }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+          </div>
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              disabled={isSavingConsumable}
+              onClick={() => {
+                setIsConsumableModalOpen(false);
+                setEditingConsumable(null);
+              }}
+            >
+              {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
+            </Button>
+            <Button
+              type="button"
+              tone="accent"
+              size={40}
+              disabled={isSavingConsumable}
+              onClick={handleSaveConsumable}
+            >
+              {editingConsumable
+                ? isAr ? 'حفظ التعديلات' : isFr ? 'Enregistrer' : 'Save Changes'
+                : isAr ? 'إضافة المستهلك' : isFr ? 'Ajouter' : 'Add Consumable'}
+            </Button>
+          </div>
+        </div>
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={Boolean(editingClosure)}
+        onClose={() => setEditingClosure(null)}
+        maxWidthClass="max-w-md"
+      >
+        {editingClosure && (
+          <div className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4">
+            <h3 className="t-h3 font-bold">
+              {isAr
+                ? `تعديل ملاحظات إغلاق ${editingClosure.date || editingClosure.closureDate}`
+                : isFr
+                ? `Observations — Clôture ${editingClosure.date || editingClosure.closureDate}`
+                : `Closure Notes — ${editingClosure.date || editingClosure.closureDate}`}
+            </h3>
+            <LabelTextarea
+              field="editingClosureNotes"
+              width="100%"
+              corner={12}
+              label={isAr ? 'الملاحظات والتبريرات' : isFr ? 'Observations et justificatifs' : 'Observations and notes'}
+              value={editingClosureNotes}
+              onChange={setEditingClosureNotes}
+              rows={3}
+            />
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" tone="soft" size={38} onClick={() => setEditingClosure(null)}>
+                {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
+              </Button>
+              <Button
+                type="button"
+                tone="accent"
+                size={38}
+                onClick={() => {
+                  updateCashClosureNotes(editingClosure.id, editingClosureNotes.trim());
+                  setEditingClosure(null);
+                }}
+              >
+                {isAr ? 'حفظ' : isFr ? 'Enregistrer' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </KineticModalShell>
     </div>
   );
 };

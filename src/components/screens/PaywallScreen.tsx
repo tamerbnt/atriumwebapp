@@ -1274,7 +1274,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         {isOnboardingMode && onLaunchOnboardingPlan && (
           <div className="sq-elev-card">
             <div
-              data-paywall-free-bar="true"
+              data-paywall-trial-bar="true"
               data-sq="card"
               data-sq-border="solid"
               className="rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] px-[var(--card-pad,20px)] py-[var(--s4,16px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
@@ -1282,7 +1282,11 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="t-label font-bold text-[var(--ink)]">
-                    {language === 'ar' ? 'خطة الويب المجانية (Free Web)' : language === 'fr' ? 'Édition Free Web' : 'Free Web Edition'}
+                    {language === 'ar'
+                      ? 'تجربة مجانية 14 يوماً'
+                      : language === 'fr'
+                      ? 'Essai gratuit 14 jours'
+                      : '14-Day Free Trial'}
                   </span>
                   <span className="t-small font-semibold text-[var(--ok-fg)] tabular-nums">
                     0 {activeCurrency}
@@ -1290,33 +1294,38 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                 </div>
                 <p className="t-cap text-[var(--muted)]">
                   {language === 'ar'
-                    ? '1 منشأة · 1 فرع · 3 مستخدمين — ابدأ مجاناً فوراً دون التزام ويمكنك الترقية في أي وقت.'
+                    ? 'اختبر جميع المزايا مباشرة بدون بطاقة أو التزام، وفعّل باقتك أو رمز الترخيص في أي وقت.'
                     : language === 'fr'
-                    ? '1 Commerce · 1 Succursale · 3 Utilisateurs — démarrez gratuitement sur le Web et évoluez à tout moment.'
-                    : '1 Business · 1 Branch · 3 Users — launch free on the web immediately and upgrade anytime.'}
+                    ? 'Testez toutes les fonctionnalités sans carte ni engagement et activez votre licence quand vous êtes prêt.'
+                    : 'Explore all features with no card or commitment and activate a plan or license key anytime.'}
                 </p>
               </div>
               <AtriumButton
                 type="button"
-                variant="secondary"
+                variant="primary"
                 size="md"
                 morph={false}
-                data-paywall-free-cta="true"
+                data-paywall-free-trial-cta="true"
                 disabled={isLaunching}
-                onClick={() =>
+                icon={<Rocket size={16} strokeWidth={2} aria-hidden="true" />}
+                onClick={() => {
+                  const effectiveCycle: BillingCycleKey =
+                    TIER_CATALOG_SPECS[selectedTier].lifetimeDzd === null && billingCycle === 'lifetime'
+                      ? 'yearly'
+                      : billingCycle;
                   onLaunchOnboardingPlan({
-                    planTier: 'free',
-                    billingCycle: 'lifetime',
-                    isTrial: false,
-                  })
-                }
+                    planTier: selectedTier,
+                    billingCycle: effectiveCycle,
+                    isTrial: true,
+                  });
+                }}
                 className="shrink-0"
               >
                 {language === 'ar'
-                  ? 'انطلق مجاناً على الويب'
+                  ? 'بدء تجربة مجانية 14 يوماً'
                   : language === 'fr'
-                  ? 'Continuer en Free Web'
-                  : 'Continue with Free Web'}
+                  ? 'Démarrer l’essai 14 jours'
+                  : 'Start 14-day free trial'}
               </AtriumButton>
             </div>
           </div>

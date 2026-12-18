@@ -828,7 +828,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         icon={<Pill size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : language === 'en' ? 'Prescriptions' : 'Ordonnances'}
         secondaryActions={
-          !isReadOnlyAuditor ? (
+          !isReadOnlyAuditor && activeMainTab === 'prescriptions' ? (
             <button
               type="button"
               data-no-liquid="true"
@@ -843,7 +843,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
           ) : undefined
         }
         primaryAction={
-          !isReadOnlyAuditor
+          !isReadOnlyAuditor && activeMainTab === 'prescriptions'
             ? {
                 label: isAr ? 'وصفة جديدة' : isFr ? 'Nouvelle Ordonnance' : 'New Prescription',
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,

@@ -49,6 +49,7 @@ function toDbLeaseStatus(s: RealEstateLease['status']): DbLeaseStatus {
 
 function toDbInspectionType(t?: string): DbInspectionType {
   if (t === 'CheckOut' || t === 'Exit' || t === 'Sortie') return 'Sortie';
+  if (t === 'Periodic' || t === 'Périodique') return 'Périodique';
   return 'Entrée';
 }
 
@@ -699,8 +700,20 @@ export const realEstateService = {
           leaseId: row.lease_id || meta.leaseId || '',
           propertyTitle: row.property_title,
           tenantName: meta.tenantName,
-          type: meta.type || (row.inspection_type === 'Sortie' ? 'CheckOut' : 'CheckIn'),
-          inspectionType: meta.inspectionType || (row.inspection_type === 'Sortie' ? 'CheckOut' : 'CheckIn'),
+          type:
+            meta.type ||
+            (row.inspection_type === 'Sortie'
+              ? 'CheckOut'
+              : row.inspection_type === 'Périodique'
+              ? 'Periodic'
+              : 'CheckIn'),
+          inspectionType:
+            meta.inspectionType ||
+            (row.inspection_type === 'Sortie'
+              ? 'CheckOut'
+              : row.inspection_type === 'Périodique'
+              ? 'Periodic'
+              : 'CheckIn'),
           inspectionDate: row.inspection_date,
           inspectorName: row.inspector_name || undefined,
           meterReadings: meta.meterReadings,

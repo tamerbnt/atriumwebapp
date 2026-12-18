@@ -1027,7 +1027,7 @@ export const AgricultureCyclesView: React.FC = () => {
         icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المحاصيل' : isEn ? 'Crops' : 'Cultures'}
         secondaryActions={
-          isReadOnlyAuditor ? undefined : (
+          isReadOnlyAuditor || activeTabMode === 'pnl' ? undefined : (
             <AtriumButton
               variant="outline"
               size="sm"
@@ -1041,13 +1041,13 @@ export const AgricultureCyclesView: React.FC = () => {
           )
         }
         primaryAction={
-          isReadOnlyAuditor
+          isReadOnlyAuditor || activeTabMode === 'pnl'
             ? undefined
             : {
                 label:
                   activeTabMode === 'cycles'
-                    ? isAr ? 'دورة محصول جديدة' : 'Nouveau Cycle de Culture'
-                    : isAr ? 'قيد معالجة جديدة' : 'Consigner Traitement Phyto',
+                    ? isAr ? 'دورة محصول جديدة' : isEn ? 'New Crop Cycle' : 'Nouveau Cycle de Culture'
+                    : isAr ? 'قيد معالجة جديدة' : isEn ? 'Log Treatment' : 'Consigner Traitement Phyto',
                 onClick:
                   activeTabMode === 'cycles' ? handleOpenCreateCycle : handleOpenCreateTreatment,
                 icon: activeTabMode === 'cycles' ? <Plus size={16} strokeWidth={2} aria-hidden="true" /> : <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />,

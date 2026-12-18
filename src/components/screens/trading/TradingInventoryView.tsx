@@ -753,7 +753,7 @@ export const TradingInventoryView: React.FC = () => {
         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_inventory_title', 'Stocks')}
         primaryAction={
-          canMutateInventory
+          canMutateInventory && subTab !== 'wms'
             ? {
                 label: t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement'),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
@@ -763,7 +763,7 @@ export const TradingInventoryView: React.FC = () => {
             : undefined
         }
         secondaryActions={
-          canMutateInventory ? (
+          canMutateInventory && subTab !== 'wms' ? (
             <AtriumButton
               variant="secondary"
               size="md"

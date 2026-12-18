@@ -1085,8 +1085,30 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           ) : undefined
         }
         primaryAction={
-          activeMode === 'attendance' || !canManageSchedule
+          !canManageSchedule || activeMode === 'attendance'
             ? undefined
+            : activeMode === 'driving' && isDrivingEnabled
+            ? {
+                label: isAr ? 'حصة سياقة جديدة' : isEn ? 'New Driving Log' : 'Nouvelle Leçon Conduite',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  const el = document.getElementById('edu-driving-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'edu-driving-log',
+              }
+            : activeMode === 'k12' && isK12Enabled
+            ? {
+                label: isAr ? 'خدمة مدرسية جديدة' : isEn ? 'New K-12 Service' : 'Nouveau Service K-12',
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: () => {
+                  const el = document.getElementById('edu-k12-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'edu-k12-service',
+              }
             : {
                 label: t('edu_btn_add_session'),
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
@@ -1143,7 +1165,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                   <span>{drivingConflictPreview.reason}</span>
                 </div>
               )}
-              <form onSubmit={handleAddDrivingLog} noValidate className="space-y-3">
+              <form id="edu-driving-form" onSubmit={handleAddDrivingLog} noValidate className="space-y-3 scroll-mt-24">
                 {drivingFormError && (
                   <div role="alert" data-testid="edu-driving-form-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
                     {drivingFormError}
@@ -1379,7 +1401,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                 {k12Form.serviceType === 'transport' ? <Bus size={20} strokeWidth={1.8} aria-hidden="true" /> : <Utensils size={20} strokeWidth={1.8} aria-hidden="true" />}
                 <span>{t('edu_tab_k12_services')}</span>
               </div>
-              <form onSubmit={handleSaveK12Service} noValidate className="space-y-3">
+              <form id="edu-k12-form" onSubmit={handleSaveK12Service} noValidate className="space-y-3 scroll-mt-24">
                 {k12FormError && (
                   <div role="alert" data-testid="edu-k12-form-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
                     {k12FormError}

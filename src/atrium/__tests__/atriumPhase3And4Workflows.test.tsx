@@ -8604,7 +8604,7 @@ describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)
 
     expect(onboardingHtml).toContain('data-paywall-mode="onboarding"');
     expect(onboardingHtml).toContain('data-paywall-back="true"');
-    expect(onboardingHtml).toContain('data-paywall-free-cta="true"');
+    expect(onboardingHtml).toContain('data-paywall-free-trial-cta="true"');
     expect(onboardingHtml).toContain('data-paywall-tier-cta="growth"');
     expect(onboardingHtml).toContain('Welcome aboard, Mehdi!');
     expect(onboardingHtml).not.toContain('data-paywall-close="true"');

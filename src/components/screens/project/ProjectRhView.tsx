@@ -854,13 +854,13 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           </AtriumButton>
         }
         primaryAction={
-          isReadOnlyAuditor
-            ? undefined
-            : {
+          !isReadOnlyAuditor && activeTab === 'talents'
+            ? {
                 label: t('pm_rh_btn_new_candidate'),
                 onClick: () => setActiveTab('walkin'),
                 dataAction: 'add-talent',
               }
+            : undefined
         }
       />
 

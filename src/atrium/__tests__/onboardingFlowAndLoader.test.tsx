@@ -169,7 +169,8 @@ describe('Onboarding Upgrades: 16-Vertical Inference, Step 8 Gate, Step 10 Parit
     expect(onboardingSrc).toContain('getLicensingSupportContact');
     expect(onboardingSrc).toContain('data-testid="onb-forfait-matrix"');
     expect(onboardingSrc).toContain('data-testid="onb-forfait-faq"');
-    expect(onboardingSrc).toContain('data-testid="onb-free-web-cta"');
+    expect(onboardingSrc).toContain('data-testid="onb-free-trial-cta"');
+    expect(onboardingSrc).not.toContain('data-testid="onb-free-web-cta"');
     expect(onboardingSrc).toContain('data-testid={`onb-forfait-quotas-${tierKey}`}');
     expect(onboardingSrc).toContain('data-testid={`onb-ask-key-${tierKey}`}');
 

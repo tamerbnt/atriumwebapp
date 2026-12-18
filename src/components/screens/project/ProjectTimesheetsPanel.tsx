@@ -167,10 +167,11 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
           {/* Log Time Form */}
           <div className="sq-elev-card">
             <form
+              id="pm-timesheet-form"
               onSubmit={handleSubmit}
               data-sq="card"
               data-sq-border="none"
-              className="p-5 bg-[var(--card)] space-y-4"
+              className="p-5 bg-[var(--card)] space-y-4 scroll-mt-24"
             >
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>

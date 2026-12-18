@@ -1050,14 +1050,50 @@ export const VenueInventoryView: React.FC = () => {
         icon={<DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_inv_title')}
         primaryAction={
-          perms.canManageCatalogue
+          !perms.canManageCatalogue ||
+          activeWorkspaceTab === 'caisse' ||
+          activeWorkspaceTab === 'fournisseurs' ||
+          activeWorkspaceTab === 'rules'
+            ? undefined
+            : activeWorkspaceTab === 'fleet'
             ? {
+                label: isAr ? 'مركبة جديدة' : isFr ? 'Nouveau Véhicule' : 'New Vehicle',
+                onClick: () => {
+                  handleOpenAdd();
+                  setType('Vehicle');
+                  setCapacity('5');
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'new-venue-vehicle',
+              }
+            : activeWorkspaceTab === 'gear'
+            ? {
+                label: isAr ? 'معدات جديدة' : isFr ? 'Nouveau Matériel' : 'New Gear',
+                onClick: () => {
+                  handleOpenAdd();
+                  setType('Gear');
+                  setCapacity('1');
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'new-venue-gear',
+              }
+            : activeWorkspaceTab === 'coworking'
+            ? {
+                label: isAr ? 'اشتراك جديد' : isFr ? 'Nouveau Pass' : 'New Pass',
+                onClick: () => {
+                  const el = document.getElementById('venue-coworking-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'new-coworking-pass',
+              }
+            : {
                 label: t('venue_inv_btn_new_space'),
                 onClick: handleOpenAdd,
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'new-venue-space',
               }
-            : undefined
         }
       />
 
@@ -1763,7 +1799,7 @@ export const VenueInventoryView: React.FC = () => {
               {t('venue_depth_tab_coworking')} ({rentalCoworkingSubscriptions.length})
             </h3>
             {perms.canManageCatalogue && (
-            <div className="p-4 bg-[var(--panel)] rounded-xl grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <div id="venue-coworking-form" className="p-4 bg-[var(--panel)] rounded-xl grid grid-cols-1 md:grid-cols-5 gap-3 items-end scroll-mt-24">
               <LabelSelect
                 label={t('venue_voucher_renter_name')}
                 value={cwRenterId || rentalRenters[0]?.id || ''}

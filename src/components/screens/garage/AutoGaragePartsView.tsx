@@ -925,7 +925,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'القطع' : isEn ? 'Parts' : 'Pièces'}
         secondaryActions={
-          perms.canViewSuppliers && !isReadOnlyAuditor ? (
+          perms.canViewSuppliers && !isReadOnlyAuditor && (activePartsTab === 'catalog' || activePartsTab === 'purchasing') ? (
             <AtriumButton
               variant="secondary"
               size="sm"
@@ -949,7 +949,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           ) : undefined
         }
         primaryAction={
-          perms.canManageCatalogue
+          perms.canManageCatalogue && activePartsTab === 'catalog'
             ? {
                 label: isAr ? 'صنف جديد' : isEn ? 'New Part' : 'Nouvelle Référence',
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,

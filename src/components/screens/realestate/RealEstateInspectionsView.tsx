@@ -11,6 +11,11 @@ import {
   Share2,
   MapPin,
   Eye,
+  Edit2,
+  Trash2,
+  Lock,
+  CopyPlus,
+  X,
 } from 'lucide-react';
 import {
   showToast,
@@ -21,6 +26,10 @@ import {
 } from '../../../services/store';
 import { useRealEstateData } from './realEstateData';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { Button } from '@/atrium/core';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
+import { LabelTextarea } from '../../ui/LabelTextarea';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { RealEstateInspection, BonDeVisiteRecord } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
@@ -46,6 +55,7 @@ import {
   ActiveFilterChip,
   KineticFilterModal,
   KineticFilterSection,
+  KineticModalShell,
   KineticSlideOverInspector,
   InspectorSection,
   InspectorQuickActions,
@@ -78,7 +88,17 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { inspections, visits, properties, addVisit, validateInspection } = useRealEstateData();
+  const {
+    inspections,
+    visits,
+    properties,
+    leases,
+    addVisit,
+    addInspection,
+    updateInspection,
+    deleteInspection,
+    validateInspection,
+  } = useRealEstateData();
 
   const [mainTab, setMainTab] = useState<'inspections' | 'visits'>('inspections');
   const [searchQuery, setSearchQuery] = useState('');
@@ -100,9 +120,208 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   const [isBonDeVisiteModalOpen, setIsBonDeVisiteModalOpen] = useState(false);
+  const [isInspectionModalOpen, setIsInspectionModalOpen] = useState(false);
+  const [editingInspection, setEditingInspection] = useState<RealEstateInspection | null>(null);
+  const [lockConfirmTarget, setLockConfirmTarget] = useState<RealEstateInspection | null>(null);
+  const [isSavingInspection, setIsSavingInspection] = useState(false);
+  const [inspForm, setInspForm] = useState({
+    leaseId: '',
+    propertyTitle: '',
+    tenantName: '',
+    inspectionType: 'CheckIn' as 'CheckIn' | 'CheckOut' | 'Periodic',
+    inspectionDate: new Date().toISOString().slice(0, 10),
+    inspectorName: '',
+    generalCondition: 'Good' as RealEstateInspection['generalCondition'],
+    electricKwh: '',
+    gasM3: '',
+    waterM3: '',
+    keysCount: '2',
+    observations: '',
+  });
   const [selectedInspection, setSelectedInspection] = useState<RealEstateInspection | null>(null);
   const [selectedVisit, setSelectedVisit] = useState<BonDeVisiteRecord | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
+
+  const openCreateInspectionModal = useCallback(
+    (prefillFrom?: RealEstateInspection) => {
+      if (isReadOnlyAuditor) return;
+      setEditingInspection(null);
+      setInspForm({
+        leaseId: prefillFrom?.leaseId || '',
+        propertyTitle: prefillFrom?.propertyTitle || '',
+        tenantName: prefillFrom?.tenantName || '',
+        inspectionType:
+          prefillFrom?.type === 'CheckOut' || prefillFrom?.type === 'Exit'
+            ? 'CheckOut'
+            : prefillFrom?.type === 'Periodic' || prefillFrom?.type === 'Périodique'
+            ? 'Periodic'
+            : 'CheckIn',
+        inspectionDate: new Date().toISOString().slice(0, 10),
+        inspectorName: prefillFrom?.inspectorName || '',
+        generalCondition: prefillFrom?.generalCondition || 'Good',
+        electricKwh: String(prefillFrom?.meterReadings?.electricKwh ?? prefillFrom?.meterElectricityKwh ?? ''),
+        gasM3: String(prefillFrom?.meterReadings?.gasM3 ?? prefillFrom?.meterGasM3 ?? ''),
+        waterM3: String(prefillFrom?.meterReadings?.waterM3 ?? prefillFrom?.meterWaterM3 ?? ''),
+        keysCount: String(prefillFrom?.keysDeliveredCount ?? prefillFrom?.keysCount ?? 2),
+        observations: prefillFrom
+          ? `${isAr ? 'تصحيح للمحضر المقفل' : isEn ? 'Corrective report for locked' : 'Constat correctif suite au PV verrouillé'} ${prefillFrom.inspectionDate}`
+          : '',
+      });
+      setIsInspectionModalOpen(true);
+    },
+    [isReadOnlyAuditor, isAr, isEn]
+  );
+
+  const openEditInspectionModal = useCallback(
+    (insp: RealEstateInspection) => {
+      if (isReadOnlyAuditor || insp.isLocked) return;
+      setEditingInspection(insp);
+      const rawType = insp.inspectionType || insp.type;
+      setInspForm({
+        leaseId: insp.leaseId || '',
+        propertyTitle: insp.propertyTitle || '',
+        tenantName: insp.tenantName || '',
+        inspectionType:
+          rawType === 'CheckOut' || rawType === 'Exit' || rawType === 'Sortie'
+            ? 'CheckOut'
+            : rawType === 'Periodic' || rawType === 'Périodique'
+            ? 'Periodic'
+            : 'CheckIn',
+        inspectionDate: (insp.inspectionDate || new Date().toISOString()).slice(0, 10),
+        inspectorName: insp.inspectorName || '',
+        generalCondition: insp.generalCondition || 'Good',
+        electricKwh: String(insp.meterReadings?.electricKwh ?? insp.meterElectricityKwh ?? ''),
+        gasM3: String(insp.meterReadings?.gasM3 ?? insp.meterGasM3 ?? ''),
+        waterM3: String(insp.meterReadings?.waterM3 ?? insp.meterWaterM3 ?? ''),
+        keysCount: String(insp.keysDeliveredCount ?? insp.keysCount ?? 0),
+        observations: insp.observations || insp.notes || '',
+      });
+      setIsInspectionModalOpen(true);
+    },
+    [isReadOnlyAuditor]
+  );
+
+  const handleSaveInspection = useCallback(() => {
+    if (isSavingInspection || isReadOnlyAuditor) return;
+    const title = inspForm.propertyTitle.trim();
+    if (!title) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'بيان مطلوب' : isEn ? 'Property Required' : 'Bien requis',
+        message: isAr
+          ? 'يرجى تحديد اسم العقار أو اختيار عقد إيجار.'
+          : isEn
+          ? 'Please enter a property title or link a lease.'
+          : 'Veuillez renseigner le bien concerné ou sélectionner un bail.',
+      });
+      return;
+    }
+    const keys = Math.max(0, Math.round(Number(inspForm.keysCount || 0)));
+    const elec = inspForm.electricKwh.trim() !== '' ? Math.max(0, Number(inspForm.electricKwh)) : undefined;
+    const gas = inspForm.gasM3.trim() !== '' ? Math.max(0, Number(inspForm.gasM3)) : undefined;
+    const water = inspForm.waterM3.trim() !== '' ? Math.max(0, Number(inspForm.waterM3)) : undefined;
+
+    setIsSavingInspection(true);
+    try {
+      const meterReadings = {
+        electricKwh: elec,
+        gasM3: gas,
+        waterM3: water,
+      };
+      if (editingInspection) {
+        const res = updateInspection({
+          ...editingInspection,
+          leaseId: inspForm.leaseId,
+          propertyTitle: title,
+          tenantName: inspForm.tenantName.trim() || undefined,
+          type: inspForm.inspectionType,
+          inspectionType: inspForm.inspectionType,
+          inspectionDate: inspForm.inspectionDate || new Date().toISOString().slice(0, 10),
+          inspectorName: inspForm.inspectorName.trim() || undefined,
+          generalCondition: inspForm.generalCondition,
+          meterReadings,
+          meterElectricityKwh: elec,
+          meterGasM3: gas,
+          meterWaterM3: water,
+          keysCount: keys,
+          keysDeliveredCount: keys,
+          observations: inspForm.observations.trim() || undefined,
+          notes: inspForm.observations.trim() || undefined,
+        });
+        if (!res.ok) return;
+        if (selectedInspection?.id === editingInspection.id) {
+          setSelectedInspection((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  leaseId: inspForm.leaseId,
+                  propertyTitle: title,
+                  tenantName: inspForm.tenantName.trim() || undefined,
+                  type: inspForm.inspectionType,
+                  inspectionType: inspForm.inspectionType,
+                  inspectionDate: inspForm.inspectionDate,
+                  inspectorName: inspForm.inspectorName.trim() || undefined,
+                  generalCondition: inspForm.generalCondition,
+                  meterReadings,
+                  meterElectricityKwh: elec,
+                  meterGasM3: gas,
+                  meterWaterM3: water,
+                  keysCount: keys,
+                  keysDeliveredCount: keys,
+                  observations: inspForm.observations.trim() || undefined,
+                  notes: inspForm.observations.trim() || undefined,
+                }
+              : prev
+          );
+        }
+      } else {
+        const newId =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `insp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        addInspection({
+          id: newId,
+          accountId: '',
+          businessId: '',
+          branchId: '',
+          staffId: '',
+          leaseId: inspForm.leaseId,
+          propertyTitle: title,
+          tenantName: inspForm.tenantName.trim() || undefined,
+          type: inspForm.inspectionType,
+          inspectionType: inspForm.inspectionType,
+          inspectionDate: inspForm.inspectionDate || new Date().toISOString().slice(0, 10),
+          inspectorName: inspForm.inspectorName.trim() || undefined,
+          generalCondition: inspForm.generalCondition,
+          meterReadings,
+          meterElectricityKwh: elec,
+          meterGasM3: gas,
+          meterWaterM3: water,
+          keysCount: keys,
+          keysDeliveredCount: keys,
+          observations: inspForm.observations.trim() || undefined,
+          notes: inspForm.observations.trim() || undefined,
+          isSigned: false,
+          isLocked: false,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      setIsInspectionModalOpen(false);
+      setEditingInspection(null);
+    } finally {
+      setIsSavingInspection(false);
+    }
+  }, [
+    isSavingInspection,
+    isReadOnlyAuditor,
+    inspForm,
+    editingInspection,
+    updateInspection,
+    addInspection,
+    selectedInspection,
+    isAr,
+    isEn,
+  ]);
   const [inspectorTab, setInspectorTab] = useState<string>('constat');
   const [visitTab, setVisitTab] = useState<string>('visite');
   const [printPage, setPrintPage] = useState<PrintSheetPage | null>(null);
@@ -664,11 +883,27 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         }
         primaryAction={
           !isReadOnlyAuditor
-            ? {
-                label: isAr ? 'وصل معاينة جديد' : 'Nouveau Bon de Visite',
-                onClick: () => setIsBonDeVisiteModalOpen(true),
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-              }
+            ? mainTab === 'inspections'
+              ? {
+                  label: isAr
+                    ? 'محضر معاينة جديد'
+                    : isEn
+                    ? 'New Inspection'
+                    : 'Nouveau Constat',
+                  onClick: () => openCreateInspectionModal(),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 're-new-inspection',
+                }
+              : {
+                  label: isAr
+                    ? 'وصل معاينة جديد'
+                    : isEn
+                    ? 'New Visit Receipt'
+                    : 'Nouveau Bon de Visite',
+                  onClick: () => setIsBonDeVisiteModalOpen(true),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 're-new-visit',
+                }
             : undefined
         }
       />
@@ -874,17 +1109,44 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               },
               ...(!isReadOnlyAuditor
                 ? [
+                    ...(!insp.isLocked
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: (e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              openEditInspectionModal(insp);
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       id: 'validate',
-                      label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق' : 'Valider',
-                      icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                      label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'اعتماد وقفل' : isEn ? 'Validate & Lock' : 'Valider',
+                      icon: insp.isLocked ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Check size={16} strokeWidth={2} aria-hidden="true" />,
                       disabled: Boolean(insp.isLocked),
                       tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
                       onClick: (e: React.MouseEvent) => {
                         e.stopPropagation();
-                        validateInspection(insp.id);
+                        setLockConfirmTarget(insp);
                       },
                     },
+                    ...(!insp.isLocked
+                      ? [
+                          {
+                            id: 'delete',
+                            label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                            icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: (e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              deleteInspection(insp.id);
+                              if (selectedInspection?.id === insp.id) setSelectedInspection(null);
+                            },
+                          },
+                        ]
+                      : []),
                   ]
                 : []),
               {
@@ -909,14 +1171,44 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               },
               ...(!isReadOnlyAuditor
                 ? [
+                    ...(!insp.isLocked
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                            icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openEditInspectionModal(insp),
+                          },
+                        ]
+                      : [
+                          {
+                            id: 'corrective',
+                            label: isAr ? 'محضر تصحيحي' : isEn ? 'Corrective' : 'Constat correctif',
+                            icon: <CopyPlus size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openCreateInspectionModal(insp),
+                          },
+                        ]),
                     {
                       id: 'validate',
-                      label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'التحقق والمطابقة' : 'Valider État',
-                      icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                      label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'اعتماد وقفل' : isEn ? 'Validate & Lock' : 'Valider État',
+                      icon: insp.isLocked ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Check size={16} strokeWidth={2} aria-hidden="true" />,
                       disabled: Boolean(insp.isLocked),
                       tooltip: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : undefined,
-                      onClick: () => validateInspection(insp.id),
+                      onClick: () => setLockConfirmTarget(insp),
                     },
+                    ...(!insp.isLocked
+                      ? [
+                          {
+                            id: 'delete',
+                            label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                            icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => {
+                              deleteInspection(insp.id);
+                              if (selectedInspection?.id === insp.id) setSelectedInspection(null);
+                            },
+                          },
+                        ]
+                      : []),
                   ]
                 : []),
               {
@@ -927,7 +1219,9 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               },
             ]}
             emptyTitle={isAr ? 'لا توجد محاضر معاينة' : 'Aucun état des lieux'}
-            emptyDescription={isAr ? 'أعد ضبط المرشحات أو أضف معاينة جديدة' : 'Modifiez vos filtres pour afficher les constats'}
+            emptyDescription={isAr ? 'أعد ضبط المرشحات أو أضف معاينة جديدة' : 'Modifiez vos filtres ou créez un nouveau constat'}
+            primaryActionLabel={isAr ? 'محضر معاينة جديد' : isEn ? 'New Inspection' : 'Nouveau Constat'}
+            onAddFirstItem={!isReadOnlyAuditor ? () => openCreateInspectionModal() : undefined}
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasAnyFilters}
           />
@@ -1067,13 +1361,43 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                   },
                   ...(!isReadOnlyAuditor
                     ? [
+                        ...(!insp.isLocked
+                          ? [
+                              {
+                                id: 'edit',
+                                label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
+                                icon: <Edit2 size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => openEditInspectionModal(insp),
+                              },
+                            ]
+                          : [
+                              {
+                                id: 'corrective',
+                                label: isAr ? 'تصحيحي' : isEn ? 'Corrective' : 'Correctif',
+                                icon: <CopyPlus size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => openCreateInspectionModal(insp),
+                              },
+                            ]),
                         {
                           id: 'validate',
-                          label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'تأكيد' : 'Valider',
-                          icon: <Check size={16} strokeWidth={2} aria-hidden="true" />,
+                          label: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : isAr ? 'اعتماد وقفل' : isEn ? 'Lock' : 'Valider',
+                          icon: insp.isLocked ? <Lock size={16} strokeWidth={2} aria-hidden="true" /> : <Check size={16} strokeWidth={2} aria-hidden="true" />,
                           disabled: Boolean(insp.isLocked),
-                          onClick: () => validateInspection(insp.id),
+                          onClick: () => setLockConfirmTarget(insp),
                         },
+                        ...(!insp.isLocked
+                          ? [
+                              {
+                                id: 'delete',
+                                label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
+                                icon: <Trash2 size={16} strokeWidth={2} aria-hidden="true" />,
+                                onClick: () => {
+                                  deleteInspection(insp.id);
+                                  setSelectedInspection(null);
+                                },
+                              },
+                            ]
+                          : []),
                       ]
                     : []),
                   {
@@ -1278,6 +1602,240 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         qrValue={shareTarget?.qrValue}
         onOpenPrintPdf={shareTarget?.onPrintPdf}
       />
+
+      <KineticModalShell
+        isOpen={isInspectionModalOpen}
+        onClose={() => {
+          setIsInspectionModalOpen(false);
+          setEditingInspection(null);
+        }}
+        maxWidthClass="max-w-xl"
+      >
+        <div
+          data-sq="modal"
+          data-sq-border="none"
+          className="bg-[var(--card)] text-[var(--ink)] p-6 space-y-4 w-full"
+          dir={isAr ? 'rtl' : 'ltr'}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="t-h3 font-semibold text-[var(--ink)]">
+              {editingInspection
+                ? isAr
+                  ? 'تعديل محضر المعاينة'
+                  : isEn
+                  ? 'Edit Inspection'
+                  : "Modifier l'état des lieux"
+                : isAr
+                ? 'محضر معاينة جديد'
+                : isEn
+                ? 'New Inspection'
+                : 'Nouveau constat / État des lieux'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setIsInspectionModalOpen(false);
+                setEditingInspection(null);
+              }}
+              className="p-1.5 rounded-full text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            >
+              <X size={18} strokeWidth={2} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <LabelSelect
+              label={isAr ? 'ربط بعقد إيجار (اختياري)' : isEn ? 'Linked Lease (optional)' : 'Bail associé (optionnel)'}
+              value={inspForm.leaseId}
+              onChange={(val) => {
+                const matched = leases.find((l) => l.id === val);
+                setInspForm((prev) => ({
+                  ...prev,
+                  leaseId: val,
+                  propertyTitle: matched?.propertyTitle || prev.propertyTitle,
+                  tenantName: matched?.tenantName || prev.tenantName,
+                }));
+              }}
+              options={[
+                { value: '', label: isAr ? '— بدون عقد —' : isEn ? '— Standalone —' : '— Sans bail —' },
+                ...leases.map((l) => ({
+                  value: l.id,
+                  label: `${l.propertyTitle} · ${l.tenantName}`,
+                })),
+              ]}
+            />
+            <LabelSelect
+              label={isAr ? 'نوع المعاينة' : isEn ? 'Inspection Type' : 'Type de constat'}
+              value={inspForm.inspectionType}
+              onChange={(val) =>
+                setInspForm((prev) => ({
+                  ...prev,
+                  inspectionType: val as 'CheckIn' | 'CheckOut' | 'Periodic',
+                }))
+              }
+              options={[
+                { value: 'CheckIn', label: isAr ? 'دخول (Entrée)' : isEn ? 'Move-In (Entry)' : 'Entrée' },
+                { value: 'CheckOut', label: isAr ? 'خروج (Sortie)' : isEn ? 'Move-Out (Exit)' : 'Sortie' },
+                { value: 'Periodic', label: isAr ? 'دورية (Périodique)' : isEn ? 'Periodic' : 'Périodique' },
+              ]}
+            />
+            <LabelInput
+              label={isAr ? 'العقار المعني *' : isEn ? 'Property Title *' : 'Bien concerné *'}
+              value={inspForm.propertyTitle}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, propertyTitle: val }))}
+              placeholder={isAr ? 'مثال: شقة F4 حيدرة' : isEn ? 'e.g. Apt F4 Hydra' : 'Ex: Appartement F4 Hydra'}
+            />
+            <LabelInput
+              label={isAr ? 'المستأجر' : isEn ? 'Tenant Name' : 'Locataire'}
+              value={inspForm.tenantName}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, tenantName: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'تاريخ المعاينة' : isEn ? 'Inspection Date' : 'Date du constat'}
+              type="date"
+              value={inspForm.inspectionDate}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, inspectionDate: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'المراقب / المكلف' : isEn ? 'Inspector' : 'Inspecteur'}
+              value={inspForm.inspectorName}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, inspectorName: val }))}
+            />
+            <LabelSelect
+              label={isAr ? 'الحالة العامة' : isEn ? 'Overall Condition' : 'État général'}
+              value={inspForm.generalCondition}
+              onChange={(val) =>
+                setInspForm((prev) => ({
+                  ...prev,
+                  generalCondition: val as RealEstateInspection['generalCondition'],
+                }))
+              }
+              options={[
+                { value: 'Excellent', label: isAr ? 'ممتاز' : 'Excellent' },
+                { value: 'Good', label: isAr ? 'جيد' : isEn ? 'Good' : 'Bon' },
+                { value: 'Fair', label: isAr ? 'متوسط' : isEn ? 'Fair' : 'Moyen' },
+                { value: 'Poor', label: isAr ? 'يحتاج ترميم' : isEn ? 'Poor' : 'Dégradé' },
+              ]}
+            />
+            <LabelInput
+              label={isAr ? 'عدد المفاتيح' : isEn ? 'Keys Count' : 'Nombre de clés'}
+              type="number"
+              value={inspForm.keysCount}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, keysCount: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'عداد الكهرباء (kWh)' : isEn ? 'Electricity (kWh)' : 'Électricité (kWh)'}
+              type="number"
+              value={inspForm.electricKwh}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, electricKwh: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'عداد الغاز (m³)' : isEn ? 'Gas (m³)' : 'Gaz (m³)'}
+              type="number"
+              value={inspForm.gasM3}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, gasM3: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'عداد الماء (m³)' : isEn ? 'Water (m³)' : 'Eau (m³)'}
+              type="number"
+              value={inspForm.waterM3}
+              onChange={(val) => setInspForm((prev) => ({ ...prev, waterM3: val }))}
+            />
+          </div>
+
+          <LabelTextarea
+            label={isAr ? 'الملاحظات والتحفظات' : isEn ? 'Observations & Notes' : 'Observations et réserves'}
+            value={inspForm.observations}
+            onChange={(val) => setInspForm((prev) => ({ ...prev, observations: val }))}
+            rows={3}
+          />
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={38}
+              onClick={() => {
+                setIsInspectionModalOpen(false);
+                setEditingInspection(null);
+              }}
+            >
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </Button>
+            <Button
+              type="button"
+              tone="accent"
+              size={38}
+              disabled={isSavingInspection}
+              onClick={handleSaveInspection}
+            >
+              {editingInspection
+                ? isAr
+                  ? 'حفظ التعديلات'
+                  : isEn
+                  ? 'Save Changes'
+                  : 'Enregistrer'
+                : isAr
+                ? 'إنشاء المحضر'
+                : isEn
+                ? 'Create Inspection'
+                : 'Créer le constat'}
+            </Button>
+          </div>
+        </div>
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={Boolean(lockConfirmTarget)}
+        onClose={() => setLockConfirmTarget(null)}
+        maxWidthClass="max-w-md"
+        role="alertdialog"
+      >
+        <div
+          data-sq="modal"
+          data-sq-border="none"
+          className="bg-[var(--card)] text-[var(--ink)] p-6 space-y-4 w-full"
+          dir={isAr ? 'rtl' : 'ltr'}
+        >
+          <div className="flex items-center gap-2 text-[var(--warn-fg)]">
+            <Lock size={20} strokeWidth={2} aria-hidden="true" />
+            <h3 className="t-h3 font-semibold text-[var(--ink)]">
+              {isAr ? 'تأكيد الاعتماد والقفل النهائي' : isEn ? 'Confirm Permanent Lock' : 'Confirmer la validation définitive'}
+            </h3>
+          </div>
+          <p className="t-small text-[var(--atr-ink-2)]">
+            {isAr
+              ? `بعد مصادقة محضر "${lockConfirmTarget?.propertyTitle || ''}" وقفله، يصبح غير قابل للتعديل أو الحذف نهائياً.`
+              : isEn
+              ? `Once "${lockConfirmTarget?.propertyTitle || ''}" is validated and locked, it becomes permanently immutable and cannot be edited or deleted.`
+              : `Une fois le constat « ${lockConfirmTarget?.propertyTitle || ''} » validé et verrouillé, il devient définitif et ne pourra plus être modifié ni supprimé.`}
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button type="button" tone="soft" size={36} onClick={() => setLockConfirmTarget(null)}>
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </Button>
+            <Button
+              type="button"
+              tone="accent"
+              size={36}
+              leading={<Lock size={15} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => {
+                if (!lockConfirmTarget) return;
+                const res = validateInspection(lockConfirmTarget.id);
+                if (res.ok && selectedInspection?.id === lockConfirmTarget.id) {
+                  setSelectedInspection((prev) =>
+                    prev ? { ...prev, isLocked: true, isSigned: true, validatedAt: new Date().toISOString() } : prev
+                  );
+                }
+                setLockConfirmTarget(null);
+              }}
+            >
+              {isAr ? 'اعتماد وقفل نهائي' : isEn ? 'Validate & Lock' : 'Valider et verrouiller'}
+            </Button>
+          </div>
+        </div>
+      </KineticModalShell>
     </div>
   );
 };

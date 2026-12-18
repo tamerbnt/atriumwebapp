@@ -153,6 +153,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
               </div>
               {!readOnly && (
                 <AtriumButton
+                  id="pm-gantt-add-milestone-btn"
                   type="button"
                   variant="primary"
                   size="sm"
@@ -170,10 +171,11 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
         {!readOnly && showAddMilestone && projects.length > 0 && (
           <div className="sq-elev-card">
             <form
+              id="pm-gantt-milestone-form"
               onSubmit={handleAddMilestoneSubmit}
               data-sq="card"
               data-sq-border="none"
-              className="p-5 bg-[var(--card)] space-y-4"
+              className="p-5 bg-[var(--card)] space-y-4 scroll-mt-24"
             >
               <h3 className="t-label font-semibold text-[var(--ink)]">
                 {t('pm_depth_new_milestone_title')}

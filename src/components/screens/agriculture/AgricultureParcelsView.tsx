@@ -787,8 +787,18 @@ export const AgricultureParcelsView: React.FC = () => {
         icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles'}
         primaryAction={
-          isReadOnlyAuditor
+          isReadOnlyAuditor || activeSection === 'profitability' || (activeSection === 'irrigation' && !isIrrigationEnabled)
             ? undefined
+            : activeSection === 'irrigation'
+            ? {
+                label: isAr ? 'تسجيل سقي ANRH' : isEn ? 'Log Irrigation' : 'Consigner Irrigation',
+                onClick: () => {
+                  const el = document.getElementById('agri-irrigation-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'log-irrigation',
+              }
             : {
                 label: isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle',
                 onClick: handleOpenAdd,
@@ -1125,6 +1135,7 @@ export const AgricultureParcelsView: React.FC = () => {
                 : null;
               return (
                 <form
+                  id="agri-irrigation-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (isReadOnlyAuditor || !selectedIrrParcel) return;

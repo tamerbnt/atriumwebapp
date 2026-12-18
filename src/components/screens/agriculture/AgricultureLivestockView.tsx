@@ -1439,21 +1439,55 @@ export const AgricultureLivestockView: React.FC = () => {
           </div>
         }
         primaryAction={
-          isReadOnlyAuditor || (activeTabMode !== 'cheptel' && !(activeTabMode === 'milking' && isOnilDairyEnabled))
+          isReadOnlyAuditor ||
+          (activeTabMode === 'milking' && !isOnilDairyEnabled) ||
+          (activeTabMode === 'cold_storage' && !isColdStorageEnabled)
             ? undefined
-            : {
-                label:
-                  activeTabMode === 'cheptel'
-                    ? isAr
-                      ? 'تسجيل رأس بقر'
-                      : 'Ajouter Animal'
-                    : isAr
-                    ? 'تسجيل جلسة حلب'
-                    : 'Session de Traite',
-                onClick:
-                  activeTabMode === 'cheptel' ? openCreateModal : () => setIsMilkingModalOpen(true),
+            : activeTabMode === 'cheptel'
+            ? {
+                label: isAr ? 'تسجيل رأس بقر' : isEn ? 'Add Animal' : 'Ajouter Animal',
+                onClick: openCreateModal,
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                dataAction: activeTabMode === 'cheptel' ? 'add-animal' : 'add-milking',
+                dataAction: 'add-animal',
+              }
+            : activeTabMode === 'milking'
+            ? {
+                label: isAr ? 'تسجيل جلسة حلب' : isEn ? 'Log Milking' : 'Session de Traite',
+                onClick: () => setIsMilkingModalOpen(true),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'add-milking',
+              }
+            : activeTabMode === 'health'
+            ? {
+                label: isAr ? 'تسجيل إجراء صحي' : isEn ? 'Log Health Event' : 'Acte Vétérinaire',
+                onClick: () => {
+                  const el = document.getElementById('agri-health-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'add-health-event',
+              }
+            : activeTabMode === 'cold_storage'
+            ? {
+                label: isAr ? 'غرفة تبريد جديدة' : isEn ? 'Add Cold Storage' : 'Nouvelle Chambre Froide',
+                onClick: () => {
+                  const el = document.getElementById('agri-cold-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'add-cold-storage',
+              }
+            : {
+                label: isAr ? 'دفعة جديدة' : isEn ? 'New Batch' : 'Nouveau Lot',
+                onClick: () => {
+                  const el = document.getElementById('agri-trade-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'add-trade-batch',
               }
         }
       />
@@ -1882,6 +1916,7 @@ export const AgricultureLivestockView: React.FC = () => {
           <div className="space-y-4">
             {!isReadOnlyAuditor && (
             <div
+              id="agri-health-form"
               data-sq="card"
               data-sq-border="solid"
               className="p-4 bg-[var(--card)] space-y-3"
@@ -2060,6 +2095,7 @@ export const AgricultureLivestockView: React.FC = () => {
           <div className="space-y-4">
             {!isReadOnlyAuditor && (
             <div
+              id="agri-cold-form"
               data-sq="card"
               data-sq-border="solid"
               className="p-4 bg-[var(--card)] space-y-3"
@@ -2265,6 +2301,7 @@ export const AgricultureLivestockView: React.FC = () => {
 
             {!isReadOnlyAuditor && (
             <div
+              id="agri-trade-form"
               data-sq="card"
               data-sq-border="solid"
               className="p-4 bg-[var(--card)] space-y-3"

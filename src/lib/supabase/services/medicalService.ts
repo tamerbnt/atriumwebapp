@@ -923,7 +923,7 @@ export const medicalService = {
       lot_number: item.lotNumber || item.lots?.[0]?.lotNumber || null,
       expiry_date: item.expiryDate || item.lots?.[0]?.expiryDate || null,
       lots: item.lots || [],
-      fefo_policy: true,
+      fefo_policy: 'FEFO',
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('medical_consumables', payload, {
       expectedVersion: item.version,
@@ -1326,7 +1326,7 @@ export const medicalService = {
         let query = (client as any)
           .from('medical_cash_closures')
           .select(
-            'id, account_id, business_id, branch_id, staff_id, closure_date, closed_by_name, opening_float_centimes, expected_cash_centimes, counted_cash_centimes, total_cash_collected_centimes, total_baridimob_centimes, total_card_centimes, total_chifa_vouchers_centimes, discrepancy_centimes, consultations_count, status, notes, version, created_at'
+            'id, account_id, business_id, branch_id, staff_id, closure_date, closed_by_name, opening_float_centimes, expected_cash_centimes, counted_cash_centimes, total_cash_collected_centimes, total_baridimob_centimes, total_card_centimes, total_chifa_vouchers_centimes, discrepancy_centimes, consultations_count, status, notes, journal_entry_id, version, created_at'
           )
           .eq('branch_id', toValidUuid(branchId))
           .is('deleted_at', null)
@@ -1360,6 +1360,8 @@ export const medicalService = {
         status: row.status || 'balanced',
         notes: row.notes || undefined,
         isClosed: true,
+        journalEntryId: row.journal_entry_id || undefined,
+        source: 'normalized',
         version: row.version != null ? Number(row.version) : undefined,
       }));
 
@@ -1385,6 +1387,7 @@ export const medicalService = {
           if (!entry || entry.kind !== 'cash_closure' || !entry.closure) return null;
           return {
             ...(entry.closure as DailyCashClosure),
+            source: 'legacy',
             version: row.version != null ? Number(row.version) : (entry.closure as DailyCashClosure).version,
           };
         })
@@ -1409,6 +1412,7 @@ export const medicalService = {
     const id = toValidUuid(closure.id);
     const expectedDzd = Number(closure.expectedCashDzd ?? closure.theoreticalCashDzd ?? 0);
     const countedDzd = Number(closure.countedCashDzd ?? closure.actualCashInDrawerDzd ?? 0);
+    const varianceCentimes = dzdToCentimes(countedDzd - expectedDzd);
     const payload = {
       id,
       ...trace,
@@ -1421,7 +1425,9 @@ export const medicalService = {
       total_baridimob_centimes: dzdToCentimes(Number(closure.totalBaridiMobDzd ?? 0)),
       total_card_centimes: dzdToCentimes(Number(closure.totalCardDzd ?? 0)),
       total_chifa_vouchers_centimes: dzdToCentimes(Number(closure.totalChifaVouchersDzd ?? 0)),
-      consultations_count: Number(closure.totalConsultationsCount ?? 0),
+      discrepancy_centimes: dzdToCentimes(Number(closure.discrepancyDzd ?? (countedDzd - expectedDzd))),
+      variance_centimes: varianceCentimes,
+      consultations_count: String(Number(closure.totalConsultationsCount ?? 0)),
       notes: closure.notes || null,
     };
     const res = await syncCoordinator.rpcOrQueue(

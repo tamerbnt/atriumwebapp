@@ -1375,22 +1375,49 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'اليومية' : isEn ? 'Site Log' : 'Journal'}
         primaryAction={
-          (activeSection === 'logs' && canEditLogs) ||
-          (activeSection === 'concrete' && canEditConcrete) ||
-          (activeSection !== 'logs' && activeSection !== 'concrete' && canEditLogs)
+          activeSection === 'logs' && canEditLogs
             ? {
-                label:
-                  activeSection === 'logs'
-                    ? isAr ? 'محضر يومي جديد' : 'Nouveau Rapport'
-                    : activeSection === 'concrete'
-                    ? isAr ? 'تسجيل صبة خرسانة' : 'Enregistrer Coulée'
-                    : isAr ? 'تسجيل ساعات ووقود' : 'Pointer Engin & Gasoil',
-                onClick: () => {
-                  if (activeSection === 'logs') setIsLogModalOpen(true);
-                  else if (activeSection === 'concrete') setIsConcreteModalOpen(true);
-                  else setIsEquipmentModalOpen(true);
-                },
+                label: isAr ? 'محضر يومي جديد' : isEn ? 'New Daily Log' : 'Nouveau Rapport',
+                onClick: () => setIsLogModalOpen(true),
                 dataAction: 'add-daily-log-entry',
+              }
+            : activeSection === 'concrete' && canEditConcrete
+            ? {
+                label: isAr ? 'تسجيل صبة خرسانة' : isEn ? 'Log Concrete Pour' : 'Enregistrer Coulée',
+                onClick: () => setIsConcreteModalOpen(true),
+                dataAction: 'add-daily-log-entry',
+              }
+            : activeSection === 'equipment' && canEditLogs
+            ? {
+                label: isAr ? 'تسجيل ساعات ووقود' : isEn ? 'Log Equipment Hours' : 'Pointer Engin & Gasoil',
+                onClick: () => setIsEquipmentModalOpen(true),
+                dataAction: 'add-daily-log-entry',
+              }
+            : activeSection === 'hse' && canEditHse && hasHseModule
+            ? {
+                label: isAr ? 'حادثة / تدقيق HSE جديد' : isEn ? 'New HSE Incident' : 'Déclarer Incident HSE',
+                onClick: () => setIsHseModalOpen(true),
+                dataAction: 'add-hse-incident',
+              }
+            : activeSection === 'materials' && canEditMaterials
+            ? {
+                label: isAr ? 'طلب تموين BSM' : isEn ? 'New Requisition' : 'Nouvelle Réquisition',
+                onClick: () => {
+                  const el = document.getElementById('contractor-material-req-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'add-material-req',
+              }
+            : activeSection === 'payroll' && canCreatePayroll && hasCacobatphModule
+            ? {
+                label: isAr ? 'تسجيل أجر يومي' : isEn ? 'Log Daily Pay' : 'Saisir Paie Journalier',
+                onClick: () => {
+                  const el = document.getElementById('contractor-payroll-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'add-daily-payroll',
               }
             : undefined
         }
@@ -1896,7 +1923,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               {isAr ? 'مخزون الورشة وطلبات التموين BSM' : 'Stock Matériaux Chantier & Bons de Réquisition'}
             </h2>
             {canEditMaterials && (
-              <form onSubmit={handleCreateRequisition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <form id="contractor-material-req-form" onSubmit={handleCreateRequisition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end scroll-mt-24">
                 <LabelInput field="reqMatName" label={isAr ? 'المادة' : 'Matériau'} value={reqMatName} onChange={setReqMatName} />
                 <LabelInput field="reqQty" label={isAr ? 'الكمية' : 'Quantité'} type="number" value={reqQty} onChange={setReqQty} />
                 <LabelInput field="reqCost" label={isAr ? `التكلفة الأحادية (${businessCurrency})` : `Prix unitaire (${businessCurrency})`} type="number" value={reqUnitCost} onChange={setReqUnitCost} />
@@ -1960,7 +1987,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               {isAr ? 'نقاط الحضور وأجور العمال اليوميين' : 'Pointage & Paie des Ouvriers Journaliers (Chantier)'}
             </h2>
             {canCreatePayroll && (
-              <form onSubmit={handleCreateDailyPayroll} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+              <form id="contractor-payroll-form" onSubmit={handleCreateDailyPayroll} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end scroll-mt-24">
                 <LabelInput field="pwWorker" label={isAr ? 'الاسم الكامل' : 'Ouvrier'} value={payrollWorkerName} onChange={setPayrollWorkerName} placeholder="Belkacem Nabil" />
                 <LabelInput field="pwRole" label={isAr ? 'المهنة' : 'Qualification'} value={payrollRole} onChange={setPayrollRole} />
                 <LabelInput field="pwDays" label={isAr ? 'الأيام' : 'Jours'} type="number" value={payrollDays} onChange={setPayrollDays} />

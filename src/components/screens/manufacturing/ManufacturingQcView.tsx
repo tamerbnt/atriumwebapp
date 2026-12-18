@@ -10,6 +10,9 @@ import {
   Eye,
   Pin,
   Share2,
+  Plus,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 import {
   showToast,
@@ -27,7 +30,9 @@ import { useManufacturingData } from './manufacturingData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
-import { ManufacturingOrder } from '../../../types';
+import { LabelSelect } from '../../ui/LabelSelect';
+import { LabelTextarea } from '../../ui/LabelTextarea';
+import { ManufacturingOrder, QualityInspectionRecord } from '../../../types';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
@@ -90,6 +95,9 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
     qcRecords,
     ncrRecords,
     finishedGoods,
+    addQcRecord,
+    updateQcRecord,
+    deleteQcRecord,
     updateOrder,
     recordScrapWithNcr,
     produceFinishedGoodsFromOrder,
@@ -112,6 +120,169 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [qcReportPage, setQcReportPage] = useState<PrintSheetPage | null>(null);
   const [shareCertOrder, setShareCertOrder] = useState<ManufacturingOrder | null>(null);
+  const [isQcModalOpen, setIsQcModalOpen] = useState(false);
+  const [editingQc, setEditingQc] = useState<QualityInspectionRecord | null>(null);
+  const [isSavingQc, setIsSavingQc] = useState(false);
+  const [qcForm, setQcForm] = useState({
+    orderId: '',
+    orderNumber: '',
+    batchLotNumber: '',
+    productName: '',
+    inspectorName: '',
+    inspectionDate: new Date().toISOString().slice(0, 10),
+    sampleSize: '10',
+    defectsFound: '0',
+    verdict: 'Accepted' as QualityInspectionRecord['verdict'],
+    notes: '',
+  });
+
+  const openCreateQcModal = useCallback(() => {
+    if (isReadOnlyAuditor) return;
+    const defaultOrder = orders[0];
+    setEditingQc(null);
+    setQcForm({
+      orderId: defaultOrder?.id || '',
+      orderNumber: defaultOrder?.orderNumber || '',
+      batchLotNumber: defaultOrder?.batchLotNumber || '',
+      productName: defaultOrder?.productName || '',
+      inspectorName: currentUser?.fullName || '',
+      inspectionDate: new Date().toISOString().slice(0, 10),
+      sampleSize: '10',
+      defectsFound: '0',
+      verdict: 'Accepted',
+      notes: '',
+    });
+    setIsQcModalOpen(true);
+  }, [isReadOnlyAuditor, orders, currentUser?.fullName]);
+
+  const openEditQcModal = useCallback(
+    (qc: QualityInspectionRecord) => {
+      if (isReadOnlyAuditor) return;
+      setEditingQc(qc);
+      setQcForm({
+        orderId: qc.orderId || '',
+        orderNumber: qc.orderNumber || '',
+        batchLotNumber: qc.batchLotNumber || '',
+        productName: qc.productName || '',
+        inspectorName: qc.inspectorName || '',
+        inspectionDate: (qc.inspectionDate || new Date().toISOString()).slice(0, 10),
+        sampleSize: String(qc.sampleSize || 10),
+        defectsFound: String(qc.rejectedQuantity ?? 0),
+        verdict: qc.verdict,
+        notes: qc.notes || '',
+      });
+      setIsQcModalOpen(true);
+    },
+    [isReadOnlyAuditor]
+  );
+
+  const handleSaveQc = useCallback(() => {
+    if (isSavingQc || isReadOnlyAuditor) return;
+    const sample = Math.round(Number(qcForm.sampleSize));
+    const defects = Math.round(Number(qcForm.defectsFound));
+    if (!qcForm.orderNumber.trim() && !qcForm.productName.trim()) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'بيانات مطلوبة' : isEn ? 'Required Fields' : 'Champs requis',
+        message: isAr
+          ? 'يرجى اختيار أمر تصنيع أو إدخال اسم المنتج.'
+          : isEn
+          ? 'Select a work order or enter a product name.'
+          : 'Veuillez sélectionner un OF ou saisir un produit.',
+      });
+      return;
+    }
+    if (!Number.isFinite(sample) || sample <= 0) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'حجم العينة غير صالح' : isEn ? 'Invalid Sample Size' : 'Échantillon invalide',
+        message: isAr
+          ? 'يجب أن يكون حجم العينة أكبر من صفر.'
+          : isEn
+          ? 'Sample size must be greater than zero.'
+          : "La taille de l'échantillon doit être supérieure à 0.",
+      });
+      return;
+    }
+    if (!Number.isFinite(defects) || defects < 0 || defects > sample) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'عدد العيوب غير صالح' : isEn ? 'Invalid Defects Count' : 'Nombre de défauts invalide',
+        message: isAr
+          ? 'يجب أن يكون عدد العيوب بين 0 وحجم العينة.'
+          : isEn
+          ? 'Defects found must be between 0 and sample size.'
+          : "Les défauts doivent être compris entre 0 et la taille de l'échantillon.",
+      });
+      return;
+    }
+    const accepted = Math.max(0, sample - defects);
+    setIsSavingQc(true);
+    try {
+      if (editingQc) {
+        updateQcRecord({
+          ...editingQc,
+          orderId: qcForm.orderId,
+          orderNumber: qcForm.orderNumber.trim() || editingQc.orderNumber,
+          batchLotNumber: qcForm.batchLotNumber.trim() || 'LOT-STD',
+          productName: qcForm.productName.trim() || editingQc.productName,
+          sampleSize: sample,
+          inspectedQuantity: sample,
+          acceptedQuantity: accepted,
+          rejectedQuantity: defects,
+          verdict: qcForm.verdict,
+          inspectorName: qcForm.inspectorName.trim() || currentUser?.fullName || 'CQ',
+          inspectionDate: qcForm.inspectionDate || new Date().toISOString().slice(0, 10),
+          notes: qcForm.notes.trim() || undefined,
+        });
+      } else {
+        const newId =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `qc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const seqNum = String(qcRecords.length + 1).padStart(5, '0');
+        const year = new Date().getFullYear();
+        addQcRecord({
+          id: newId,
+          accountId: '',
+          businessId: '',
+          branchId: '',
+          staffId: '',
+          inspectionNumber: `QC-${year}-${seqNum}`,
+          orderId: qcForm.orderId,
+          orderNumber: qcForm.orderNumber.trim() || 'OF-LIBRE',
+          batchLotNumber: qcForm.batchLotNumber.trim() || 'LOT-STD',
+          productName: qcForm.productName.trim() || 'Produit',
+          sampleSize: sample,
+          inspectedQuantity: sample,
+          acceptedQuantity: accepted,
+          rejectedQuantity: defects,
+          verdict: qcForm.verdict,
+          checkpoints: [],
+          inspectorName: qcForm.inspectorName.trim() || currentUser?.fullName || 'CQ',
+          inspectionDate: qcForm.inspectionDate || new Date().toISOString().slice(0, 10),
+          certificateOfConformityGenerated: qcForm.verdict === 'Accepted',
+          notes: qcForm.notes.trim() || undefined,
+        });
+        emitGuideAction('mfg_record_qc');
+      }
+      setIsQcModalOpen(false);
+      setEditingQc(null);
+    } finally {
+      setIsSavingQc(false);
+    }
+  }, [
+    isSavingQc,
+    isReadOnlyAuditor,
+    qcForm,
+    editingQc,
+    updateQcRecord,
+    addQcRecord,
+    qcRecords.length,
+    currentUser?.fullName,
+    isAr,
+    isEn,
+  ]);
 
   const handleTogglePin = useCallback(
     (id: string) => {
@@ -517,6 +688,16 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
         <ScreenHeaderBar
           icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الجودة' : isEn ? 'Quality' : 'Qualité'}
+          primaryAction={
+            !isReadOnlyAuditor
+              ? {
+                  label: isAr ? 'فحص جودة جديد' : isEn ? 'New QC Check' : 'Nouveau Contrôle QC',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: openCreateQcModal,
+                  dataAction: 'mfg-new-qc-check',
+                }
+              : undefined
+          }
           secondaryActions={
             <AtriumButton
               type="button"
@@ -587,6 +768,18 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
           >
             {isAr ? 'تقرير الجودة' : 'Rapport Qualité'}
           </AtriumButton>
+          {!isReadOnlyAuditor && (
+            <Button
+              type="button"
+              tone="accent"
+              size={36}
+              leading={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={openCreateQcModal}
+              data-action="mfg-new-qc-check"
+            >
+              {isAr ? 'فحص جودة جديد' : isEn ? 'New QC Check' : 'Nouveau Contrôle QC'}
+            </Button>
+          )}
         </div>
       )}
 
@@ -1275,6 +1468,330 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
             </div>
           </div>
         )}
+      </KineticModalShell>
+
+      <ScreenPod>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="t-h4 font-semibold text-[var(--ink)]">
+                {isAr ? 'سجل فحوصات الجودة (QC)' : isEn ? 'QC Inspections Register' : 'Registre des Contrôles Qualité'}
+              </h3>
+              <p className="t-cap text-[var(--muted)]">
+                {isAr
+                  ? `${qcRecords.length} فحص مسجل (يدعم عدة فحوصات لنفس أمر التصنيع)`
+                  : isEn
+                  ? `${qcRecords.length} recorded checks (supports multiple checks per work order)`
+                  : `${qcRecords.length} contrôle(s) enregistré(s) (multi-contrôles par OF supportés)`}
+              </p>
+            </div>
+            {!isReadOnlyAuditor && (
+              <AtriumButton
+                type="button"
+                variant="outline"
+                size="sm"
+                icon={<Plus size={15} strokeWidth={2} aria-hidden="true" />}
+                onClick={openCreateQcModal}
+              >
+                {isAr ? 'إضافة فحص' : isEn ? 'Add Check' : 'Ajouter un contrôle'}
+              </AtriumButton>
+            )}
+          </div>
+
+          {qcRecords.length === 0 ? (
+            <div data-sq="ctl" data-sq-border="none" className="p-6 text-center bg-[var(--panel)] t-small text-[var(--muted)]">
+              {isAr
+                ? 'لا توجد فحوصات جودة مسجلة بعد.'
+                : isEn
+                ? 'No QC inspections recorded yet.'
+                : 'Aucun contrôle qualité enregistré pour le moment.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {qcRecords.map((qc) => {
+                const isPass = qc.verdict === 'Accepted';
+                const isCond = qc.verdict === 'AcceptedWithDerogation';
+                return (
+                  <div
+                    key={qc.id}
+                    data-sq="card"
+                    data-sq-border="none"
+                    className="p-4 bg-[var(--card)] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--ink)] t-small truncate">
+                          {qc.inspectionNumber || qc.id.slice(0, 8)} · {qc.orderNumber}
+                        </div>
+                        <div className="t-cap text-[var(--muted)] truncate">
+                          {qc.productName} · {qc.batchLotNumber || 'LOT-STD'}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full t-cap font-semibold shrink-0 ${
+                          isPass
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                            : isCond
+                            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+                            : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+                        }`}
+                      >
+                        {isPass
+                          ? isAr ? 'مطابق' : isEn ? 'Pass' : 'Conforme'
+                          : isCond
+                          ? isAr ? 'مشروط' : isEn ? 'Conditional' : 'Dérogation'
+                          : isAr ? 'مرفوض' : isEn ? 'Fail' : 'Non conforme'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 t-cap tabular-nums">
+                      <div className="p-2 bg-[var(--panel)] rounded-[var(--r-ctl-sm,10px)]">
+                        <div className="text-[var(--muted)]">{isAr ? 'العينة' : isEn ? 'Sample' : 'Échant.'}</div>
+                        <div className="font-semibold text-[var(--ink)]">{qc.sampleSize}</div>
+                      </div>
+                      <div className="p-2 bg-[var(--panel)] rounded-[var(--r-ctl-sm,10px)]">
+                        <div className="text-[var(--muted)]">{isAr ? 'مقبول' : isEn ? 'Pass' : 'Validés'}</div>
+                        <div className="font-semibold text-[var(--ok-fg)]">{qc.acceptedQuantity}</div>
+                      </div>
+                      <div className="p-2 bg-[var(--panel)] rounded-[var(--r-ctl-sm,10px)]">
+                        <div className="text-[var(--muted)]">{isAr ? 'عيوب' : isEn ? 'Defects' : 'Défauts'}</div>
+                        <div className="font-semibold text-[var(--danger-fg)]">{qc.rejectedQuantity}</div>
+                      </div>
+                    </div>
+                    <div className="t-cap text-[var(--atr-ink-2)] flex items-center justify-between gap-2">
+                      <span className="truncate">{qc.inspectorName}</span>
+                      <span className="tabular-nums text-[var(--muted)]">{qc.inspectionDate}</span>
+                    </div>
+                    {qc.notes && (
+                      <p className="t-cap text-[var(--muted)] line-clamp-2">{qc.notes}</p>
+                    )}
+                    <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQcReportPage({
+                            id: qc.inspectionNumber || qc.id,
+                            title: `Fiche Contrôle Qualité — ${qc.inspectionNumber || qc.orderNumber}`,
+                            subtitle: `${qc.productName} · OF ${qc.orderNumber} · Lot ${qc.batchLotNumber || 'STD'}`,
+                            badgeText: qc.verdict,
+                            qrValue: `ATRIUM:QC:${qc.inspectionNumber || qc.id}`,
+                            verifyUrl: buildVerificationUrl(`ATRIUM:QC:${qc.inspectionNumber || qc.id}`),
+                            barcodeValue: qc.inspectionNumber || qc.orderNumber,
+                            barcodeFormat: 'code128',
+                            tableHeaders: ['Échantillon', 'Validés', 'Défauts', 'Inspecteur', 'Date'],
+                            tableRows: [[
+                              String(qc.sampleSize),
+                              String(qc.acceptedQuantity),
+                              String(qc.rejectedQuantity),
+                              qc.inspectorName,
+                              qc.inspectionDate,
+                            ]],
+                            signatureLeft: qc.inspectorName,
+                            signatureRight: 'Direction Qualité',
+                          })
+                        }
+                        className="p-1.5 rounded-[var(--r-ctl-sm,8px)] bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
+                        aria-label={isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
+                      >
+                        <Printer size={14} strokeWidth={2} />
+                      </button>
+                      {!isReadOnlyAuditor && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openEditQcModal(qc)}
+                            className="p-1.5 rounded-[var(--r-ctl-sm,8px)] bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
+                            aria-label={isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier'}
+                          >
+                            <Edit2 size={14} strokeWidth={2} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteQcRecord(qc.id)}
+                            className="p-1.5 rounded-[var(--r-ctl-sm,8px)] bg-[var(--chip)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] cursor-pointer"
+                            aria-label={isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer'}
+                          >
+                            <Trash2 size={14} strokeWidth={2} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </ScreenPod>
+
+      <KineticModalShell
+        isOpen={isQcModalOpen}
+        onClose={() => {
+          setIsQcModalOpen(false);
+          setEditingQc(null);
+        }}
+        maxWidthClass="max-w-lg"
+      >
+        <div
+          data-sq="modal"
+          data-sq-border="none"
+          className="bg-[var(--card)] text-[var(--ink)] p-6 space-y-4 w-full"
+          dir={isAr ? 'rtl' : 'ltr'}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="t-h3 font-semibold text-[var(--ink)]">
+              {editingQc
+                ? isAr ? 'تعديل فحص الجودة' : isEn ? 'Edit QC Check' : 'Modifier le contrôle QC'
+                : isAr ? 'فحص جودة جديد' : isEn ? 'New QC Check' : 'Nouveau contrôle QC'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setIsQcModalOpen(false);
+                setEditingQc(null);
+              }}
+              className="p-1.5 rounded-full text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            >
+              <X size={18} strokeWidth={2} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <LabelSelect
+              label={isAr ? 'أمر التصنيع (OF)' : isEn ? 'Work Order (OF)' : 'Ordre de Fabrication (OF)'}
+              value={qcForm.orderId}
+              onChange={(val) => {
+                const matched = orders.find((o) => o.id === val);
+                setQcForm((prev) => ({
+                  ...prev,
+                  orderId: val,
+                  orderNumber: matched?.orderNumber || prev.orderNumber,
+                  productName: matched?.productName || prev.productName,
+                  batchLotNumber: matched?.batchLotNumber || prev.batchLotNumber,
+                }));
+              }}
+              options={[
+                { value: '', label: isAr ? '— إدخال يدوي —' : isEn ? '— Manual Entry —' : '— Saisie libre —' },
+                ...orders.map((o) => ({
+                  value: o.id,
+                  label: `${o.orderNumber} · ${o.productName}`,
+                })),
+              ]}
+            />
+            <LabelInput
+              label={isAr ? 'رقم أمر التصنيع *' : isEn ? 'OF Number *' : 'N° OF *'}
+              value={qcForm.orderNumber}
+              onChange={(val) => setQcForm((prev) => ({ ...prev, orderNumber: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'المنتج *' : isEn ? 'Product *' : 'Produit *'}
+              value={qcForm.productName}
+              onChange={(val) => setQcForm((prev) => ({ ...prev, productName: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'رقم الدفعة (Lot)' : isEn ? 'Batch / Lot' : 'Lot / Batch'}
+              value={qcForm.batchLotNumber}
+              onChange={(val) => setQcForm((prev) => ({ ...prev, batchLotNumber: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'اسم المراقب' : isEn ? 'Inspector' : 'Inspecteur'}
+              value={qcForm.inspectorName}
+              onChange={(val) => setQcForm((prev) => ({ ...prev, inspectorName: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'تاريخ الفحص' : isEn ? 'Inspection Date' : 'Date contrôle'}
+              type="date"
+              value={qcForm.inspectionDate}
+              onChange={(val) => setQcForm((prev) => ({ ...prev, inspectionDate: val }))}
+            />
+            <LabelInput
+              label={isAr ? 'حجم العينة *' : isEn ? 'Sample Size *' : 'Taille échantillon *'}
+              type="number"
+              value={qcForm.sampleSize}
+              onChange={(val) => {
+                const n = Number(val);
+                const d = Number(qcForm.defectsFound);
+                setQcForm((prev) => ({
+                  ...prev,
+                  sampleSize: val,
+                  verdict:
+                    Number.isFinite(n) && n > 0 && Number.isFinite(d)
+                      ? d === 0
+                        ? 'Accepted'
+                        : d / n <= 0.1
+                        ? 'AcceptedWithDerogation'
+                        : 'Quarantined'
+                      : prev.verdict,
+                }));
+              }}
+            />
+            <LabelInput
+              label={isAr ? 'العيوب المكتشفة' : isEn ? 'Defects Found' : 'Défauts détectés'}
+              type="number"
+              value={qcForm.defectsFound}
+              onChange={(val) => {
+                const d = Number(val);
+                const n = Number(qcForm.sampleSize);
+                setQcForm((prev) => ({
+                  ...prev,
+                  defectsFound: val,
+                  verdict:
+                    Number.isFinite(n) && n > 0 && Number.isFinite(d)
+                      ? d === 0
+                        ? 'Accepted'
+                        : d / n <= 0.1
+                        ? 'AcceptedWithDerogation'
+                        : 'Quarantined'
+                      : prev.verdict,
+                }));
+              }}
+            />
+            <div className="sm:col-span-2">
+              <LabelSelect
+                label={isAr ? 'النتيجة / القرار' : isEn ? 'Verdict / Result' : 'Verdict / Résultat'}
+                value={qcForm.verdict}
+                onChange={(val) =>
+                  setQcForm((prev) => ({
+                    ...prev,
+                    verdict: val as QualityInspectionRecord['verdict'],
+                  }))
+                }
+                options={[
+                  { value: 'Accepted', label: isAr ? 'مطابق (Pass)' : isEn ? 'Pass (Accepted)' : 'Conforme (Pass)' },
+                  { value: 'AcceptedWithDerogation', label: isAr ? 'مشروط (Conditional)' : isEn ? 'Conditional (Derogation)' : 'Dérogation (Conditional)' },
+                  { value: 'Quarantined', label: isAr ? 'حجر صحي (Fail)' : isEn ? 'Quarantined (Fail)' : 'Quarantaine (Fail)' },
+                  { value: 'Scrapped', label: isAr ? 'تالف / إتلاف (Fail)' : isEn ? 'Scrapped (Fail)' : 'Rebut (Fail)' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <LabelTextarea
+            label={isAr ? 'ملاحظات الفحص' : isEn ? 'Notes' : 'Observations'}
+            value={qcForm.notes}
+            onChange={(val) => setQcForm((prev) => ({ ...prev, notes: val }))}
+            rows={3}
+          />
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              tone="soft"
+              size={38}
+              onClick={() => {
+                setIsQcModalOpen(false);
+                setEditingQc(null);
+              }}
+            >
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </Button>
+            <Button type="button" tone="accent" size={38} disabled={isSavingQc} onClick={handleSaveQc}>
+              {editingQc
+                ? isAr ? 'حفظ التعديلات' : isEn ? 'Save Changes' : 'Enregistrer'
+                : isAr ? 'تسجيل الفحص' : isEn ? 'Record Check' : 'Enregistrer le contrôle'}
+            </Button>
+          </div>
+        </div>
       </KineticModalShell>
 
       <PrintSheetModal

@@ -1157,13 +1157,43 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
           ) : undefined
         }
         primaryAction={
-          siteWorkspaceTab !== 'dgp' && canEditSites
+          !canEditSites || siteWorkspaceTab === 'dgp' || (siteWorkspaceTab === 'tenders' && !hasFullBoqTenders)
+            ? undefined
+            : siteWorkspaceTab === 'tenders'
             ? {
+                label: isAr ? 'مناقصة جديدة' : isEn ? 'New Tender' : 'Nouvel Appel d’Offres',
+                onClick: () => {
+                  const el = document.getElementById('contractor-tender-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'add-tender',
+              }
+            : siteWorkspaceTab === 'guarantees'
+            ? {
+                label: isAr ? 'كفالة بنكية جديدة' : isEn ? 'New Guarantee' : 'Nouvelle Caution',
+                onClick: () => {
+                  const el = document.getElementById('contractor-guarantee-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'add-guarantee',
+              }
+            : siteWorkspaceTab === 'quick_trades'
+            ? {
+                label: isAr ? 'عرض سعر سريع' : isEn ? 'New Quick Quote' : 'Nouveau Devis Rapide',
+                onClick: () => {
+                  const el = document.getElementById('contractor-quick-quote-form');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => el?.querySelector<HTMLInputElement>('input')?.focus(), 80);
+                },
+                dataAction: 'add-quick-quote',
+              }
+            : {
                 label: isAr ? 'ورشة جديدة' : isEn ? 'New Site' : 'Nouveau Chantier',
                 onClick: handleOpenAdd,
                 dataAction: 'add-site',
               }
-            : undefined
         }
       />
 
@@ -1224,7 +1254,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
             </div>
 
             {canEditSites && (
-              <form onSubmit={handleCreateTender} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+              <form id="contractor-tender-form" onSubmit={handleCreateTender} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end scroll-mt-24">
                 <LabelInput field="tenderClient" label={isAr ? 'صاحب المشروع' : 'Maître d’Ouvrage'} value={newTenderClient} onChange={setNewTenderClient} placeholder="OPGI / DLEP" />
                 <LabelInput field="tenderTitle" label={isAr ? 'عنوان المناقصة' : 'Objet du Marché'} value={newTenderTitle} onChange={setNewTenderTitle} placeholder="Lot Gros Œuvre" />
                 <LabelInput field="tenderDry" label={isAr ? `التكلفة المباشرة (${businessCurrency})` : `Déboursé Sec (${businessCurrency})`} type="number" value={newTenderDryCost} onChange={setNewTenderDryCost} placeholder="42000000" />
@@ -1308,7 +1338,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
             </div>
 
             {canEditSites && (
-              <form onSubmit={handleCreateGuarantee} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <form id="contractor-guarantee-form" onSubmit={handleCreateGuarantee} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end scroll-mt-24">
                 <LabelInput field="bgBank" label={isAr ? 'البنك' : 'Banque émettrice'} value={newGuaranteeBank} onChange={setNewGuaranteeBank} placeholder="BNA / CPA / BEA" />
                 <LabelSelect
                   field="bgType"
@@ -1389,7 +1419,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               </div>
             </div>
             {canEditSites && (
-              <form onSubmit={handleCreateQuickQuote} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+              <form id="contractor-quick-quote-form" onSubmit={handleCreateQuickQuote} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end scroll-mt-24">
                 <LabelInput field="qqClient" label={isAr ? 'العميل' : 'Client'} value={newQuoteClient} onChange={setNewQuoteClient} placeholder="Clinique / Promotion" />
                 <LabelSelect
                   field="qqDomain"

@@ -29,7 +29,7 @@ import {
   renewLeaseContract,
   transitionSaleDealStage,
 } from '../../../utils/realEstateDepth';
-import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumSelector } from '../../../services/store';
+import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, showToast, useAtriumSelector } from '../../../services/store';
 import { buildPermissionStateFromAppState, getAuditorBlockedMessage, guardCategoryHookApi } from '../../../utils/auditorGuard';
 import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
@@ -2041,37 +2041,59 @@ export const useRealEstateData = () => {
     );
   };
 
-  const validateInspection = (inspectionId: string) => {
-    const existing = latestRef.current.inspections.find((i) => i.id === inspectionId);
-    if (!existing || existing.isLocked) return;
+  const updateInspection = (insp: RealEstateInspection) => {
+    const existing = latestRef.current.inspections.find((i) => i.id === insp.id);
+    if (!existing) return { ok: false as const, reason: 'not_found' as const };
+    if (existing.isLocked) {
+      showToast({
+        type: 'warning',
+        title: pickLocalizedText(language, {
+          fr: 'PV verrouillé',
+          en: 'Inspection Locked',
+          ar: 'محضر مقفل',
+        }),
+        message: pickLocalizedText(language, {
+          fr: 'Un état des lieux validé et verrouillé ne peut plus être modifié.',
+          en: 'A validated and locked inspection cannot be modified.',
+          ar: 'لا يمكن تعديل محضر معاينة تمت مصادقته وقفله.',
+        }),
+      });
+      return { ok: false as const, reason: 'locked' as const };
+    }
     const prevSnap = cloneSnapshot(existing);
     const updated: RealEstateInspection = withBranch({
       ...existing,
-      isSigned: true,
-      isLocked: true,
-      validatedAt: new Date().toISOString(),
-      validatedBy: currentStaffId || existing.staffId,
+      ...insp,
+      isLocked: false,
+      isSigned: false,
+      validatedAt: undefined,
+      validatedBy: undefined,
+      version: existing.version,
     });
     const nextSnap = cloneSnapshot(updated);
-    setInspections((prev) => prev.map((i) => (i.id === inspectionId ? updated : i)));
+    setInspections((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
 
     const opId = generateIdempotencyKey('re');
     const undoEntry = registerUndoEntry({
       opId,
       syncStatus: 'saving',
       vertical: 'real_estate',
-      operationType: 'status',
+      operationType: 'edit',
       businessId: activeBusinessId,
       branchId: activeBranchId,
       entityLabel: updated.propertyTitle,
       summary: pickLocalizedText(language, {
-        fr: `PV ${updated.propertyTitle} validé et verrouillé`,
-        en: `Inspection ${updated.propertyTitle} validated and locked`,
-        ar: `تمت مصادقة وقفل معاينة ${updated.propertyTitle}`,
+        fr: `État des lieux (${updated.propertyTitle}) mis à jour`,
+        en: `Inspection (${updated.propertyTitle}) updated`,
+        ar: `تم تحديث محضر المعاينة (${updated.propertyTitle})`,
       }),
       undo: () => {
         const prevCopy = cloneSnapshot(prevSnap);
         setInspections((prev) => prev.map((i) => (i.id === prevCopy.id ? prevCopy : i)));
+        trackRealEstateWrite('re_inspections', prevCopy.id, prevCopy.propertyTitle, () =>
+          realEstateService.upsertInspection(prevCopy),
+          { emitPillToast: true }
+        );
       },
       redo: () => {
         const nextCopy = cloneSnapshot(nextSnap);
@@ -2086,6 +2108,101 @@ export const useRealEstateData = () => {
       realEstateService.upsertInspection(updated),
       { opId, undoEntryId: undoEntry?.id }
     );
+    return { ok: true as const };
+  };
+
+  const deleteInspection = (inspectionId: string) => {
+    const idx = latestRef.current.inspections.findIndex((i) => i.id === inspectionId);
+    if (idx < 0) return { ok: false as const, reason: 'not_found' as const };
+    const existing = cloneSnapshot(latestRef.current.inspections[idx]);
+    if (existing.isLocked) {
+      showToast({
+        type: 'warning',
+        title: pickLocalizedText(language, {
+          fr: 'Suppression impossible',
+          en: 'Cannot Delete Locked Inspection',
+          ar: 'تعذر حذف محضر مقفل',
+        }),
+        message: pickLocalizedText(language, {
+          fr: 'Un état des lieux validé et verrouillé est immuable. Créez un constat correctif.',
+          en: 'A validated and locked inspection is immutable. Create a corrective inspection.',
+          ar: 'محضر المعاينة المصدق والمقفل غير قابل للحذف. أنشئ محضراً تصحيحياً.',
+        }),
+      });
+      return { ok: false as const, reason: 'locked' as const };
+    }
+    setInspections((prev) => prev.filter((i) => i.id !== inspectionId));
+
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'delete',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: existing.propertyTitle,
+      summary: pickLocalizedText(language, {
+        fr: `État des lieux (${existing.propertyTitle}) supprimé`,
+        en: `Inspection (${existing.propertyTitle}) deleted`,
+        ar: `تم حذف محضر المعاينة (${existing.propertyTitle})`,
+      }),
+      undo: () => {
+        restoreAt(setInspections, existing, idx);
+        trackRealEstateWrite('re_inspections', existing.id, existing.propertyTitle, () =>
+          syncCoordinator
+            .restoreRow('re_inspections', existing.id, currentStaffId)
+            .then(() => realEstateService.upsertInspection(cloneSnapshot(existing))),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        setInspections((prev) => prev.filter((i) => i.id !== existing.id));
+        trackRealEstateWrite('re_inspections', existing.id, existing.propertyTitle, () =>
+          realEstateService.deleteInspection(existing.id, currentStaffId),
+          { emitPillToast: true }
+        );
+      },
+    });
+    trackRealEstateWrite('re_inspections', existing.id, existing.propertyTitle, () =>
+      realEstateService.deleteInspection(existing.id, currentStaffId),
+      { opId, undoEntryId: undoEntry?.id }
+    );
+    return { ok: true as const };
+  };
+
+  // Irreversible lock matching DB immutability trigger (no unlock Undo entry).
+  const validateInspection = (inspectionId: string) => {
+    const existing = latestRef.current.inspections.find((i) => i.id === inspectionId);
+    if (!existing || existing.isLocked) return { ok: false as const };
+    const updated: RealEstateInspection = withBranch({
+      ...existing,
+      isSigned: true,
+      isLocked: true,
+      validatedAt: new Date().toISOString(),
+      validatedBy: currentStaffId || existing.staffId,
+    });
+    setInspections((prev) => prev.map((i) => (i.id === inspectionId ? updated : i)));
+
+    const opId = generateIdempotencyKey('re');
+    trackRealEstateWrite('re_inspections', updated.id, updated.propertyTitle, () =>
+      realEstateService.upsertInspection(updated),
+      { opId }
+    );
+    showToast({
+      type: 'success',
+      title: pickLocalizedText(language, {
+        fr: 'PV validé et verrouillé',
+        en: 'Inspection Validated & Locked',
+        ar: 'تمت مصادقة وقفل المحضر',
+      }),
+      message: pickLocalizedText(language, {
+        fr: `${updated.propertyTitle} est désormais définitif et immuable.`,
+        en: `${updated.propertyTitle} is now final and immutable.`,
+        ar: `${updated.propertyTitle} أصبح نهائياً وغير قابل للتعديل.`,
+      }),
+    });
+    return { ok: true as const };
   };
 
   const addBuyer = (buyer: BuyerDemandProfile) => {
@@ -2638,6 +2755,8 @@ export const useRealEstateData = () => {
       recordPartialRentPayment,
       addVisit,
       addInspection,
+      updateInspection,
+      deleteInspection,
       validateInspection,
       addBuyer,
       addSaleDeal,

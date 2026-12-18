@@ -660,10 +660,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
         icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : isEn ? 'Recipes' : 'Recettes'}
         primaryAction={
-          isReadOnlyAuditor
+          isReadOnlyAuditor || bomSubTab !== 'boms'
             ? undefined
             : {
-                label: isAr ? 'تركيبة جديدة' : 'Nouvelle BOM',
+                label: isAr ? 'تركيبة جديدة' : isEn ? 'New BOM' : 'Nouvelle BOM',
                 onClick: openCreateModal,
                 icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
                 dataAction: 'mfg-bom',

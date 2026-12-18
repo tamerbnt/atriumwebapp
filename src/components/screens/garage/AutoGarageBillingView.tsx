@@ -12,6 +12,9 @@ import {
   Pin,
   RotateCcw,
   AlertTriangle,
+  Plus,
+  Edit3,
+  Trash2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -36,6 +39,7 @@ import {
   useGarageData,
   RepairOrder,
   GarageInvoice,
+  CorporateFleetAccount,
 } from './garageData';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
@@ -167,6 +171,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     createInvoice,
     closeCashRegisterZ,
     reopenInvoicedWorkOrder,
+    addFleet,
+    updateFleet,
+    deleteFleet,
   } = useGarageData();
 
   const [activeScreenTab, setActiveScreenTab] = useState<'orders' | 'fleets' | 'invoices'>('orders');
@@ -253,6 +260,176 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [activePrintInvoice, setActivePrintInvoice] = useState<GarageInvoice | null>(null);
   const [isTillModalOpen, setIsTillModalOpen] = useState(false);
+
+  const [isFleetModalOpen, setIsFleetModalOpen] = useState(false);
+  const [editingFleet, setEditingFleet] = useState<CorporateFleetAccount | null>(null);
+  const [deleteFleetTarget, setDeleteFleetTarget] = useState<CorporateFleetAccount | null>(null);
+  const [isSavingFleet, setIsSavingFleet] = useState(false);
+  const [fleetForm, setFleetForm] = useState({
+    companyName: '',
+    tradeName: '',
+    contactPerson: '',
+    phone: '',
+    email: '',
+    nif: '',
+    nis: '',
+    rcNumber: '',
+    articleImposition: '',
+    creditLimitDzd: '200000',
+    paymentTermsDays: '30',
+    negotiatedHourlyRateDzd: String(workshopHourlyRate),
+    partsDiscountPercent: '10',
+    activeVehicleCount: '5',
+    contractActive: true,
+  });
+
+  const openCreateFleetModal = useCallback(() => {
+    setEditingFleet(null);
+    setFleetForm({
+      companyName: '',
+      tradeName: '',
+      contactPerson: '',
+      phone: '',
+      email: '',
+      nif: '',
+      nis: '',
+      rcNumber: '',
+      articleImposition: '',
+      creditLimitDzd: '200000',
+      paymentTermsDays: '30',
+      negotiatedHourlyRateDzd: String(workshopHourlyRate),
+      partsDiscountPercent: '10',
+      activeVehicleCount: '5',
+      contractActive: true,
+    });
+    setIsFleetModalOpen(true);
+  }, [workshopHourlyRate]);
+
+  const openEditFleetModal = useCallback((fleet: CorporateFleetAccount) => {
+    setEditingFleet(fleet);
+    setFleetForm({
+      companyName: fleet.companyName || '',
+      tradeName: fleet.tradeName || '',
+      contactPerson: fleet.contactPerson || '',
+      phone: fleet.phone || '',
+      email: fleet.email || '',
+      nif: fleet.nif || '',
+      nis: fleet.nis || '',
+      rcNumber: fleet.rcNumber || '',
+      articleImposition: fleet.articleImposition || '',
+      creditLimitDzd: String(fleet.creditLimitDzd ?? 0),
+      paymentTermsDays: String(fleet.paymentTermsDays ?? 30),
+      negotiatedHourlyRateDzd: String(fleet.negotiatedHourlyRateDzd ?? workshopHourlyRate),
+      partsDiscountPercent: String(fleet.partsDiscountPercent ?? 0),
+      activeVehicleCount: String(fleet.activeVehicleCount ?? 1),
+      contractActive: fleet.contractActive !== false,
+    });
+    setIsFleetModalOpen(true);
+  }, [workshopHourlyRate]);
+
+  const handleSaveFleet = useCallback(() => {
+    if (isSavingFleet || isReadOnlyAuditor) return;
+    const companyName = fleetForm.companyName.trim();
+    if (!companyName) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'حقل مطلوب' : isEn ? 'Required field' : 'Champ requis',
+        message: isAr ? 'أدخل الاسم القانوني للشركة' : isEn ? 'Enter company legal name.' : 'Saisissez la raison sociale.',
+      });
+      return;
+    }
+    const activeVehicleCount = Math.floor(Number(fleetForm.activeVehicleCount));
+    if (!Number.isFinite(activeVehicleCount) || activeVehicleCount < 1) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'عدد المركبات غير صالح' : isEn ? 'Invalid vehicle count' : 'Nombre de véhicules invalide',
+        message: isAr ? 'يجب أن يكون عدد المركبات 1 على الأقل' : isEn ? 'At least 1 contracted vehicle is required.' : 'Indiquez au moins 1 véhicule sous contrat.',
+      });
+      return;
+    }
+    const partsDiscountPercent = Number(fleetForm.partsDiscountPercent);
+    if (!Number.isFinite(partsDiscountPercent) || partsDiscountPercent < 0 || partsDiscountPercent > 100) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'نسبة خصم غير صالحة' : isEn ? 'Invalid discount' : 'Remise invalide',
+        message: isAr ? 'يجب أن تكون نسبة الخصم بين 0 و 100' : isEn ? 'Parts discount must be between 0% and 100%.' : 'La remise pièces doit être comprise entre 0 et 100%.',
+      });
+      return;
+    }
+    const creditLimitDzd = Number(fleetForm.creditLimitDzd);
+    const paymentTermsDays = Number(fleetForm.paymentTermsDays);
+    const negotiatedHourlyRateDzd = Number(fleetForm.negotiatedHourlyRateDzd);
+    if (
+      !Number.isFinite(creditLimitDzd) || creditLimitDzd < 0 ||
+      !Number.isFinite(paymentTermsDays) || paymentTermsDays < 0 ||
+      !Number.isFinite(negotiatedHourlyRateDzd) || negotiatedHourlyRateDzd < 0
+    ) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'قيم رقمية غير صالحة' : isEn ? 'Invalid numeric values' : 'Valeurs numériques invalides',
+        message: isAr ? 'تأكد من أن السقف، الأجل وسعر الساعة ≥ 0' : isEn ? 'Credit limit, payment terms, and hourly rate must be ≥ 0.' : 'Le plafond, le délai et le taux horaire doivent être ≥ 0.',
+      });
+      return;
+    }
+    setIsSavingFleet(true);
+    try {
+      const payload: CorporateFleetAccount = {
+        id: editingFleet ? editingFleet.id : `fleet_${crypto.randomUUID()}`,
+        accountId: editingFleet?.accountId || account?.id || 'acc_local',
+        businessId: editingFleet?.businessId || currentBusiness?.id || 'biz_local',
+        branchId: editingFleet?.branchId || currentBranch?.id || 'branch_main',
+        staffId: editingFleet?.staffId || 'staff_owner',
+        companyName,
+        tradeName: fleetForm.tradeName.trim() || companyName,
+        contactPerson: fleetForm.contactPerson.trim(),
+        phone: fleetForm.phone.trim(),
+        email: fleetForm.email.trim(),
+        nif: fleetForm.nif.trim(),
+        nis: fleetForm.nis.trim(),
+        rcNumber: fleetForm.rcNumber.trim(),
+        articleImposition: fleetForm.articleImposition.trim(),
+        creditLimitDzd,
+        currentOutstandingDzd: editingFleet?.currentOutstandingDzd ?? 0,
+        paymentTermsDays: Math.floor(paymentTermsDays),
+        negotiatedHourlyRateDzd,
+        partsDiscountPercent,
+        activeVehicleCount,
+        contractActive: fleetForm.contractActive,
+        version: editingFleet?.version,
+      };
+      if (editingFleet) {
+        updateFleet(payload);
+        showToast({
+          type: 'success',
+          title: isAr ? 'تم تحديث الأسطول' : isEn ? 'Fleet updated' : 'Flotte mise à jour',
+          message: payload.companyName,
+        });
+      } else {
+        addFleet(payload);
+        showToast({
+          type: 'success',
+          title: isAr ? 'تمت إضافة الأسطول' : isEn ? 'Fleet created' : 'Flotte ajoutée',
+          message: payload.companyName,
+        });
+      }
+      setIsFleetModalOpen(false);
+      setEditingFleet(null);
+    } finally {
+      setIsSavingFleet(false);
+    }
+  }, [
+    isSavingFleet,
+    isReadOnlyAuditor,
+    fleetForm,
+    editingFleet,
+    account?.id,
+    currentBusiness?.id,
+    currentBranch?.id,
+    addFleet,
+    updateFleet,
+    isAr,
+    isEn,
+  ]);
   const [billingPrintState, setBillingPrintState] = useState<{
     format: 'a4' | '80mm';
     page: PrintSheetPage;
@@ -1385,14 +1562,21 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الفوترة' : isEn ? 'Billing' : 'Caisse'}
           primaryAction={
-            !isReadOnlyAuditor
+            isReadOnlyAuditor
+              ? undefined
+              : activeScreenTab === 'fleets' && isFleetBillingEnabled
               ? {
-                  label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
+                  label: isAr ? 'أسطول جديد' : isEn ? 'New Fleet' : 'Nouvelle Flotte',
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: openCreateFleetModal,
+                  dataAction: 'garage-new-fleet',
+                }
+              : {
+                  label: isAr ? 'حالة الصندوق (Z Caisse)' : isEn ? 'Cash Register (Z)' : 'Point de Caisse (Z)',
                   icon: <Wallet size={16} strokeWidth={2} aria-hidden="true" />,
                   onClick: () => setIsTillModalOpen(true),
                   dataAction: 'garage-invoice',
                 }
-              : undefined
           }
         />
       )}
@@ -1412,16 +1596,29 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           ]}
         />
         {embedded && !isReadOnlyAuditor && (
-          <AtriumButton
-            type="button"
-            variant="primary"
-            size="md"
-            icon={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={() => setIsTillModalOpen(true)}
-            data-action="garage-invoice"
-          >
-            {isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)'}
-          </AtriumButton>
+          activeScreenTab === 'fleets' && isFleetBillingEnabled ? (
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="md"
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={openCreateFleetModal}
+              data-action="garage-new-fleet"
+            >
+              {isAr ? 'أسطول جديد' : isEn ? 'New Fleet' : 'Nouvelle Flotte'}
+            </AtriumButton>
+          ) : (
+            <AtriumButton
+              type="button"
+              variant="primary"
+              size="md"
+              icon={<Wallet size={16} strokeWidth={2} aria-hidden="true" />}
+              onClick={() => setIsTillModalOpen(true)}
+              data-action="garage-invoice"
+            >
+              {isAr ? 'حالة الصندوق (Z Caisse)' : isEn ? 'Cash Register (Z)' : 'Point de Caisse (Z)'}
+            </AtriumButton>
+          )
         )}
       </div>
 
@@ -1576,9 +1773,31 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             </h2>
             <ListAdvancedMenuButton language={language} />
           </div>
+          {fleets.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--atr-divider)] bg-[var(--chip)]/40 p-8 text-center space-y-3">
+              <p className="t-small text-[var(--muted)]">
+                {isAr
+                  ? 'لا توجد حسابات أساطيل B2B مسجلة بعد.'
+                  : isEn
+                  ? 'No B2B corporate fleet accounts yet.'
+                  : 'Aucun compte flotte B2B enregistré pour le moment.'}
+              </p>
+              {!isReadOnlyAuditor && (
+                <Button type="button" tone="accent" size={38} onClick={openCreateFleetModal}>
+                  <Plus size={15} strokeWidth={2} aria-hidden="true" />
+                  <span>{isAr ? 'أسطول جديد' : isEn ? 'New Fleet' : 'Nouvelle Flotte'}</span>
+                </Button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {fleets.map((fleet) => {
-              const percentUsed = Math.min(100, Math.round((fleet.currentOutstandingDzd / fleet.creditLimitDzd) * 100));
+              const percentUsed =
+                fleet.creditLimitDzd > 0
+                  ? Math.min(100, Math.round((fleet.currentOutstandingDzd / fleet.creditLimitDzd) * 100))
+                  : fleet.currentOutstandingDzd > 0
+                  ? 100
+                  : 0;
               const isOverLimit = fleet.currentOutstandingDzd > fleet.creditLimitDzd;
               const fleetBranch = resolveRecordBranch(fleet, branchesById, currentBranch, language);
               return (
@@ -1712,14 +1931,43 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                       className="flex-1 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] font-semibold t-small flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <FileText size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>Relevé Mensuel</span>
+                      <span>{isAr ? 'كشف شهري' : isEn ? 'Statement' : 'Relevé Mensuel'}</span>
                     </button>
+                    {!isReadOnlyAuditor && (
+                      <>
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="ctl-sm"
+                          data-sq-border="none"
+                          aria-label={isAr ? 'تعديل الأسطول' : isEn ? 'Edit fleet' : 'Modifier la flotte'}
+                          title={isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier'}
+                          onClick={() => openEditFleetModal(fleet)}
+                          className="p-2 bg-[var(--chip)] hover:bg-[var(--pri)]/15 text-[var(--atr-ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                        >
+                          <Edit3 size={15} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          data-no-liquid="true"
+                          data-sq="ctl-sm"
+                          data-sq-border="none"
+                          aria-label={isAr ? 'حذف الأسطول' : isEn ? 'Delete fleet' : 'Supprimer la flotte'}
+                          title={isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer'}
+                          onClick={() => setDeleteFleetTarget(fleet)}
+                          className="p-2 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
                 </div>
               );
             })}
           </div>
+          )}
         </ScreenPod>
       )}
 
@@ -2729,6 +2977,262 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                 }}
               >
                 {isAr ? 'إصدار الإشعار وإعادة الفتح' : 'Émettre Avoir & Réouvrir OR'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={isFleetModalOpen}
+        onClose={() => {
+          if (!isSavingFleet) {
+            setIsFleetModalOpen(false);
+            setEditingFleet(null);
+          }
+        }}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="flex flex-col max-h-[90dvh] bg-[var(--atr-pop)] text-[var(--ink)]">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+            <h3 className="t-h3 font-bold">
+              {editingFleet
+                ? isAr ? 'تعديل حساب الأسطول B2B' : isEn ? 'Edit B2B Fleet Account' : 'Modifier le Compte Flotte B2B'
+                : isAr ? 'حساب أسطول B2B جديد' : isEn ? 'New B2B Fleet Account' : 'Nouveau Compte Flotte B2B'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsFleetModalOpen(false)}
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer"
+              aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
+            >
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <LabelInput
+                field={isAr ? 'الاسم القانوني للشركة' : isEn ? 'Legal Company Name' : 'Raison Sociale'}
+                value={fleetForm.companyName}
+                onChange={(v) => setFleetForm((p) => ({ ...p, companyName: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelInput
+                field={isAr ? 'الاسم التجاري' : isEn ? 'Trade Name' : 'Nom Commercial'}
+                value={fleetForm.tradeName}
+                onChange={(v) => setFleetForm((p) => ({ ...p, tradeName: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'الشخص المسؤول' : isEn ? 'Contact Person' : 'Interlocuteur / Gestionnaire'}
+                value={fleetForm.contactPerson}
+                onChange={(v) => setFleetForm((p) => ({ ...p, contactPerson: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'رقم الهاتف' : isEn ? 'Phone' : 'Téléphone'}
+                value={fleetForm.phone}
+                onChange={(v) => setFleetForm((p) => ({ ...p, phone: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'البريد الإلكتروني' : isEn ? 'Email' : 'Email'}
+                value={fleetForm.email}
+                onChange={(v) => setFleetForm((p) => ({ ...p, email: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'عدد المركبات' : isEn ? 'Contracted Vehicles' : 'Véhicules sous Contrat'}
+                type="number"
+                value={fleetForm.activeVehicleCount}
+                onChange={(v) => setFleetForm((p) => ({ ...p, activeVehicleCount: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+                required
+              />
+              <LabelInput
+                field={isAr ? 'سقف الائتمان (دج)' : isEn ? 'Credit Limit (DZD)' : 'Plafond Crédit (DZD)'}
+                type="number"
+                value={fleetForm.creditLimitDzd}
+                onChange={(v) => setFleetForm((p) => ({ ...p, creditLimitDzd: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'أجل الدفع (أيام)' : isEn ? 'Payment Terms (days)' : 'Délai Paiement (jours)'}
+                type="number"
+                value={fleetForm.paymentTermsDays}
+                onChange={(v) => setFleetForm((p) => ({ ...p, paymentTermsDays: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'سعر الساعة التفاوضي (دج)' : isEn ? 'Hourly Rate (DZD)' : 'Taux Horaire Négocié (DZD)'}
+                type="number"
+                value={fleetForm.negotiatedHourlyRateDzd}
+                onChange={(v) => setFleetForm((p) => ({ ...p, negotiatedHourlyRateDzd: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'خصم قطع الغيار (%)' : isEn ? 'Parts Discount (%)' : 'Remise Pièces (%)'}
+                type="number"
+                value={fleetForm.partsDiscountPercent}
+                onChange={(v) => setFleetForm((p) => ({ ...p, partsDiscountPercent: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+
+            <div className="pt-2 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <LabelInput
+                field="NIF"
+                value={fleetForm.nif}
+                onChange={(v) => setFleetForm((p) => ({ ...p, nif: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field="NIS"
+                value={fleetForm.nis}
+                onChange={(v) => setFleetForm((p) => ({ ...p, nis: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'السجل التجاري (RC)' : isEn ? 'RC Number' : 'N° Registre Commerce (RC)'}
+                value={fleetForm.rcNumber}
+                onChange={(v) => setFleetForm((p) => ({ ...p, rcNumber: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+              <LabelInput
+                field={isAr ? 'مادة الضريبة (AI)' : isEn ? 'Tax Article (AI)' : 'Article d’Imposition (AI)'}
+                value={fleetForm.articleImposition}
+                onChange={(v) => setFleetForm((p) => ({ ...p, articleImposition: v }))}
+                width="100%"
+                height={40}
+                corner={12}
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 pt-2 cursor-pointer select-none t-small font-medium text-[var(--ink)]">
+              <input
+                type="checkbox"
+                checked={fleetForm.contractActive}
+                onChange={(e) => setFleetForm((p) => ({ ...p, contractActive: e.target.checked }))}
+                className="w-4 h-4 accent-[var(--pri)]"
+              />
+              <span>
+                {isAr
+                  ? 'العقد نشط (يسمح بالفوترة الآجلة B2B)'
+                  : isEn
+                  ? 'Contract active (enables B2B credit billing)'
+                  : 'Contrat actif (autorise la facturation flotte B2B)'}
+              </span>
+            </label>
+          </div>
+          <div className="shrink-0 flex items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)]">
+            <Button
+              type="button"
+              tone="soft"
+              size={40}
+              disabled={isSavingFleet}
+              onClick={() => {
+                setIsFleetModalOpen(false);
+                setEditingFleet(null);
+              }}
+            >
+              {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+            </Button>
+            <Button
+              type="button"
+              tone="accent"
+              size={40}
+              disabled={isSavingFleet}
+              onClick={handleSaveFleet}
+            >
+              {editingFleet
+                ? isAr ? 'حفظ التعديلات' : isEn ? 'Save Changes' : 'Enregistrer'
+                : isAr ? 'إضافة الأسطول' : isEn ? 'Create Fleet' : 'Créer la Flotte'}
+            </Button>
+          </div>
+        </div>
+      </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={Boolean(deleteFleetTarget)}
+        onClose={() => setDeleteFleetTarget(null)}
+        maxWidthClass="max-w-md"
+        role="alertdialog"
+      >
+        {deleteFleetTarget && (
+          <div className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="p-2 rounded-xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 shrink-0">
+                <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
+              </span>
+              <div className="space-y-1.5">
+                <h3 className="t-h3 font-bold">
+                  {isAr ? 'حذف حساب الأسطول' : isEn ? 'Delete Fleet Account' : 'Supprimer le Compte Flotte'}
+                </h3>
+                <p className="t-small text-[var(--muted)]">
+                  {isAr
+                    ? `هل تريد حذف "${deleteFleetTarget.companyName}"؟`
+                    : isEn
+                    ? `Are you sure you want to delete "${deleteFleetTarget.companyName}"?`
+                    : `Confirmez-vous la suppression de « ${deleteFleetTarget.companyName} » ?`}
+                </p>
+                {deleteFleetTarget.currentOutstandingDzd > 0 && (
+                  <p className="t-small font-semibold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 rounded-lg px-3 py-2">
+                    {isAr
+                      ? `تحذير: يوجد رصيد مستحق غير مدفوع بقيمة ${formatMoney(deleteFleetTarget.currentOutstandingDzd, businessCurrency)}.`
+                      : isEn
+                      ? `Warning: This account has an unpaid balance of ${formatMoney(deleteFleetTarget.currentOutstandingDzd, businessCurrency)}.`
+                      : `Attention : un encours impayé de ${formatMoney(deleteFleetTarget.currentOutstandingDzd, businessCurrency)} est rattaché à ce compte.`}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button type="button" tone="soft" size={38} onClick={() => setDeleteFleetTarget(null)}>
+                {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+              </Button>
+              <Button
+                type="button"
+                tone="accent"
+                size={38}
+                onClick={() => {
+                  const target = deleteFleetTarget;
+                  deleteFleet(target.id);
+                  setDeleteFleetTarget(null);
+                  showToast({
+                    type: 'info',
+                    title: isAr ? 'تم حذف الأسطول' : isEn ? 'Fleet deleted' : 'Flotte supprimée',
+                    message: target.companyName,
+                  });
+                }}
+              >
+                {isAr ? 'تأكيد الحذف' : isEn ? 'Delete' : 'Supprimer'}
               </Button>
             </div>
           </div>
