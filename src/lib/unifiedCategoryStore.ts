@@ -287,6 +287,48 @@ export function pruneDeletedIdsAcrossBranchSlices(
   return prunedTotal;
 }
 
+/**
+ * Reconciles a server-returned optimistic lock `version` across all hot branch array slices
+ * so subsequent edits and Undo/Redo operations never send stale versions.
+ */
+export function reconcileVersionAcrossBranchSlices(
+  recordId: string,
+  newVersion: number
+): number {
+  if (!recordId || typeof newVersion !== 'number' || !Number.isFinite(newVersion)) return 0;
+  let updatedCount = 0;
+  for (const [safeBranch, branchMap] of activeSlicesByBranch.entries()) {
+    for (const [sliceKey, entry] of branchMap.entries()) {
+      if (!Array.isArray(entry.value)) continue;
+      let changed = false;
+      const next = entry.value.map((item: unknown) => {
+        if (
+          item &&
+          typeof item === 'object' &&
+          'id' in item &&
+          String((item as { id: unknown }).id) === recordId &&
+          (item as { version?: unknown }).version !== newVersion
+        ) {
+          changed = true;
+          updatedCount += 1;
+          return { ...(item as Record<string, unknown>), version: newVersion };
+        }
+        return item;
+      });
+      if (changed) {
+        branchMap.set(sliceKey, {
+          value: next,
+          idbLoaded: entry.idbLoaded,
+          dirtyLocal: entry.dirtyLocal,
+        });
+        scheduleVaultSliceWrite(safeBranch, sliceKey, next);
+        emitSliceChange(safeBranch, sliceKey);
+      }
+    }
+  }
+  return updatedCount;
+}
+
 export function readUnifiedOrLegacyArray<T = unknown>(
   branchId: string,
   sliceKey: string,

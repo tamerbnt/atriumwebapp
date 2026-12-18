@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Users,
   Plus,
@@ -209,7 +210,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
   const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
-  const [selectedStudent, setSelectedStudent] = useState<EduStudent | null>(null);
+  const [selectedStudent, setSelectedStudent] = useLiveEntityState<EduStudent>(eduStudents);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeDrawerTab, setActiveDrawerTab] = useState<StudentDrawerTab>('academic');
   useEffect(() => {

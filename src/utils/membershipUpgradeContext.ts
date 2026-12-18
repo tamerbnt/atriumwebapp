@@ -94,6 +94,7 @@ export interface MembershipUpgradeContext {
   sidebarKicker: string;
   sidebarTitle: string;
   sidebarSubtitle: string;
+  motivationalTagline: string;
   quotas: QuotaMetric[];
 }
 
@@ -627,6 +628,92 @@ function buildOneSentenceCopy(params: {
   return `Run every ${facilityLabel.toLowerCase()} branch with zero blindspots—offline counters, unified finance, and a live website per branch.`;
 }
 
+export const CATEGORY_UPGRADE_MOTIVATION: Record<
+  BusinessCategory,
+  Record<SupportedLanguage, string>
+> = {
+  membership_session: {
+    en: 'Build a stronger community, every single session.',
+    fr: 'Bâtissez une communauté plus forte, à chaque séance.',
+    ar: 'ابنِ مجتمعاً أقوى مع كل حصة تدريبية.',
+  },
+  appointment_service: {
+    en: 'Turn every appointment into lasting loyalty.',
+    fr: 'Transformez chaque rendez-vous en fidélité durable.',
+    ar: 'حوّل كل موعد إلى ولاء يدوم طويلاً.',
+  },
+  pos_inventory: {
+    en: 'Serve faster. Sell smarter. Grow every counter.',
+    fr: 'Servez plus vite. Vendez mieux. Développez chaque comptoir.',
+    ar: 'خدمة أسرع ومبيعات أذكى في كل نقطة بيع.',
+  },
+  project_milestone: {
+    en: 'Ship bold ideas on time, every time.',
+    fr: 'Livrez vos projets ambitieux avec précision.',
+    ar: 'سلّم مشاريعك الطموحة بدقة وفي موعدها.',
+  },
+  rental_booking: {
+    en: 'Keep every space and asset moving forward.',
+    fr: 'Faites rayonner chaque espace et réservation.',
+    ar: 'اجعل كل مساحة وأصل يحقق أعلى قيمة.',
+  },
+  education_cohort: {
+    en: 'Inspire learners and scale your impact.',
+    fr: 'Inspirez vos apprenants et amplifiez votre impact.',
+    ar: 'ألهم طلابك ووسّع أثر مؤسستك التعليمية.',
+  },
+  freelance_solo: {
+    en: 'Focus on your craft—we handle the momentum.',
+    fr: 'Concentrez-vous sur votre talent, accélérez votre activité.',
+    ar: 'ركّز على إبداعك ودعنا نسرّع نمو أعمالك.',
+  },
+  trading_commercial: {
+    en: 'Move more volume with total clarity and trust.',
+    fr: 'Accélérez vos échanges avec clarté et confiance.',
+    ar: 'وسّع حجم تجارتك بثقة ووضوح تام.',
+  },
+  medical_clinic: {
+    en: 'More focus on care, less time on paperwork.',
+    fr: 'Plus de temps pour vos patients, moins pour la gestion.',
+    ar: 'وقت أكبر لرعاية مرضاك وراحة بال في الإدارة.',
+  },
+  auto_garage: {
+    en: 'Keep every vehicle rolling and customers returning.',
+    fr: 'Chaque véhicule fiable, chaque client fidèle.',
+    ar: 'ثقة تدوم على الطريق مع كل مركبة.',
+  },
+  real_estate: {
+    en: 'Close bigger mandates with effortless confidence.',
+    fr: 'Concluez vos mandats avec sérénité et élan.',
+    ar: 'أتمم صفقاتك العقارية بثقة وانطلاقة أكبر.',
+  },
+  manufacturing_production: {
+    en: 'Craft with precision. Scale your workshop proudly.',
+    fr: 'Produisez avec précision. Faites grandir votre atelier.',
+    ar: 'أنتج بدقة ووسّع ورشتك بخطى واثقة.',
+  },
+  legal_accounting: {
+    en: 'Precision and peace of mind for every dossier.',
+    fr: 'Rigueur et sérénité pour chaque dossier client.',
+    ar: 'دقة وطمأنينة كاملة في كل ملف.',
+  },
+  logistics_delivery: {
+    en: 'Deliver promises faster across every route.',
+    fr: 'Livrez chaque promesse plus vite, partout.',
+    ar: 'أوصل كل شحنة في وقتها عبر كل مسار.',
+  },
+  construction_contractor: {
+    en: 'Build lasting structures with clear control.',
+    fr: 'Bâtissez durablement avec une maîtrise totale.',
+    ar: 'شيّد مشاريع تدوم برؤية وتحكم واضحين.',
+  },
+  agriculture_farming: {
+    en: 'Grow richer harvests, season after season.',
+    fr: 'Cultivez de meilleures récoltes, saison après saison.',
+    ar: 'انمُ بمحاصيل أوفر موسماً بعد موسم.',
+  },
+};
+
 export interface ResolveMembershipUpgradeInput {
   subscription: AccountSubscription | undefined;
   businesses: Business[];
@@ -859,6 +946,10 @@ export function resolveMembershipUpgradeContext(
     sidebarKicker,
     sidebarTitle,
     sidebarSubtitle,
+    motivationalTagline:
+      (CATEGORY_UPGRADE_MOTIVATION[canonicalCat] || CATEGORY_UPGRADE_MOTIVATION.membership_session)[
+        lang
+      ] || CATEGORY_UPGRADE_MOTIVATION.membership_session.en,
     quotas,
   };
 }

@@ -529,6 +529,7 @@ import {
   getRoleDefinition,
   mapStaffRoleToSwitcherState,
   normalizeCategoryRoleKey,
+  resolveRoleRank,
 } from '../utils/roleCatalog';
 import {
   applyTradePresetToBusinessConfig,
@@ -583,6 +584,7 @@ import {
   getUnifiedCategoryHydrator,
   pruneDeletedIdsAcrossBranchSlices,
   readUnifiedOrLegacyArray,
+  reconcileVersionAcrossBranchSlices,
   updateUnifiedOrLegacyArray,
 } from '../lib/unifiedCategoryStore';
 import {
@@ -5213,17 +5215,435 @@ export function cancelFacilitySwitchAction() {
   notify();
 }
 
-export function confirmFacilitySwitchAction() {
-  const pending = globalState.pendingFacilitySwitch;
-  if (!pending) return;
+export function resolveStaffAssignmentForFacility(params: {
+  email: string;
+  businessId: string;
+  branchId: string;
+  state?: AppState;
+}):
+  | {
+      allowed: true;
+      user: CurrentUser;
+      matchedStaffId?: string;
+    }
+  | {
+      allowed: false;
+      errorCode: 'DISABLED' | 'NOT_FOUND' | 'UNAUTHORIZED_BRANCH';
+      message: string;
+    } {
+  const s = params.state || globalState;
+  const lang = s.language || 'fr';
+  const cleanEmail = params.email.trim().toLowerCase();
+  const targetBiz = (s.businesses || []).find((b) => b.id === params.businessId);
+  const targetCategory = normalizeBusinessCategory(targetBiz?.category);
+
+  const matchingStaff = (s.staff || []).filter(
+    (st) => !st.deletedAt && (st.email || '').trim().toLowerCase() === cleanEmail
+  );
+
+  const isDisabledStaff = (st: StaffMember) =>
+    st.isActive === false || st.status === 'frozen' || st.status === 'terminated';
+
+  const activeMatches = matchingStaff.filter(
+    (st) => !isDisabledStaff(st) || isSoleActiveOwner(st.id, s.staff)
+  );
+
+  const isAccountOwnerEmail =
+    (s.account?.email || '').trim().toLowerCase() === cleanEmail ||
+    (isDemoModeEnabled() &&
+      (cleanEmail === 'owner@atrium.dz' || cleanEmail === 'bentouatitamer@gmail.com'));
+
+  const buildUserFromStaff = (st: StaffMember, resolvedRole: string): CurrentUser => {
+    const def = getRoleDefinition(targetCategory, resolvedRole);
+    const resolvedRank = Math.max(
+      def?.rank ?? resolveRoleRank(targetCategory, resolvedRole),
+      resolvedRole.toLowerCase() === st.role.toLowerCase() ? Number(st.roleRank || 0) : 0
+    );
+    return {
+      id: st.id,
+      fullName: st.fullName,
+      email: st.email,
+      phoneNumber: st.phoneNumber || undefined,
+      role: resolvedRole as CurrentUser['role'],
+      roleRank: resolvedRank,
+      avatar: st.avatarUrl,
+      avatarId: st.avatarId,
+      branchId: params.branchId,
+      pinCode: st.pinCode,
+    };
+  };
+
+  // 1. Exact staff row bound directly to target branch (supports same email in different roles across branches)
+  const exactBranchStaff = activeMatches.find(
+    (st) => st.branchId === params.branchId || st.facilityId === params.branchId
+  );
+  if (exactBranchStaff) {
+    return {
+      allowed: true,
+      user: buildUserFromStaff(exactBranchStaff, exactBranchStaff.role),
+      matchedStaffId: exactBranchStaff.id,
+    };
+  }
+
+  // 2. Explicit regional/branch assignment for any active staff record with this email
+  const matchedIds = new Set(activeMatches.map((st) => st.id));
+  const regionalMatch = (s.regionalBranchAssignments || []).find(
+    (a) =>
+      !a.deletedAt &&
+      a.branchId === params.branchId &&
+      (!a.businessId || a.businessId === params.businessId) &&
+      matchedIds.has(a.staffId)
+  );
+  if (regionalMatch) {
+    const baseStaff = activeMatches.find((st) => st.id === regionalMatch.staffId)!;
+    const effectiveRole = regionalMatch.role?.trim() || baseStaff.role;
+    return {
+      allowed: true,
+      user: buildUserFromStaff(baseStaff, effectiveRole),
+      matchedStaffId: baseStaff.id,
+    };
+  }
+
+  // 3. Executive / Owner staff row or global-scoped staff inside the same business
+  const executiveMatch = activeMatches.find(
+    (st) =>
+      isExecutiveRole(st.role, st.roleRank) ||
+      Number(st.roleRank || 0) >= 8 ||
+      resolveRoleRank(targetCategory, st.role) >= 8
+  );
+  if (executiveMatch) {
+    return {
+      allowed: true,
+      user: buildUserFromStaff(executiveMatch, executiveMatch.role),
+      matchedStaffId: executiveMatch.id,
+    };
+  }
+
+  const sameBusinessGlobalMatch = activeMatches.find(
+    (st) => st.businessId === params.businessId && st.accessScope === 'global'
+  );
+  if (sameBusinessGlobalMatch) {
+    return {
+      allowed: true,
+      user: buildUserFromStaff(sameBusinessGlobalMatch, sameBusinessGlobalMatch.role),
+      matchedStaffId: sameBusinessGlobalMatch.id,
+    };
+  }
+
+  // 4. Account Owner email match (when owner row isn't duplicated in target branch)
+  if (isAccountOwnerEmail) {
+    const ownerStaffId =
+      s.staff.find((st) => (st.role || '').toLowerCase() === 'owner')?.id ||
+      DEMO_SEED_OWNER_STAFF_ID;
+    return {
+      allowed: true,
+      user: {
+        id: ownerStaffId,
+        fullName: s.account?.fullName || s.currentUser.fullName,
+        email: s.account?.email || cleanEmail,
+        phoneNumber: s.account?.phone || undefined,
+        role: 'Owner',
+        roleRank: 8,
+        avatarId: s.account?.avatarId,
+        branchId: params.branchId,
+      },
+      matchedStaffId: ownerStaffId,
+    };
+  }
+
+  // Distinguish suspended/disabled vs unauthorized branch vs unknown email
+  if (matchingStaff.length > 0 && activeMatches.length === 0) {
+    return {
+      allowed: false,
+      errorCode: 'DISABLED',
+      message:
+        lang === 'ar'
+          ? 'هذا الحساب معلق أو منتهي الخدمة حالياً.'
+          : lang === 'en'
+          ? 'This account is currently suspended or disabled.'
+          : 'Ce compte est actuellement suspendu ou désactivé.',
+    };
+  }
+  if (activeMatches.length > 0) {
+    return {
+      allowed: false,
+      errorCode: 'UNAUTHORIZED_BRANCH',
+      message:
+        lang === 'ar'
+          ? 'هذا البريد الإلكتروني غير مصرح له بالوصول إلى هذه المنشأة أو الفرع.'
+          : lang === 'en'
+          ? 'This email is not authorized to access the selected business or branch.'
+          : 'Cet e-mail n’est pas autorisé à accéder à cet établissement ou site.',
+    };
+  }
+  return {
+    allowed: false,
+    errorCode: 'NOT_FOUND',
+    message:
+      lang === 'ar'
+        ? 'بيانات الدخول غير مطابقة لأي حساب مسجل.'
+        : lang === 'en'
+        ? 'No active account matches this email address.'
+        : 'Aucun compte actif ne correspond à cet e-mail.',
+  };
+}
+
+function applyVerifiedFacilityUserSwitch(params: {
+  businessId: string;
+  branchId: string;
+  screen?: ActiveScreen;
+  user: CurrentUser;
+  updatedPolicyRecoveryHashes?: string[] | null;
+}) {
+  const targetBiz = (globalState.businesses || []).find((b) => b.id === params.businessId);
+  const targetCategory = normalizeBusinessCategory(targetBiz?.category);
+  const bizIdForPolicy = params.businessId || globalState.currentBusinessId || 'default';
+  const currentPolicy = selectCurrentSecurityPolicyFromState(globalState);
+  const nextPolicies =
+    params.updatedPolicyRecoveryHashes !== null && params.updatedPolicyRecoveryHashes !== undefined
+      ? {
+          ...(globalState.securityPolicyByBusiness || {}),
+          [bizIdForPolicy]: {
+            ...currentPolicy,
+            owner2faRecoveryHashes: params.updatedPolicyRecoveryHashes,
+            updatedAt: new Date().toISOString(),
+          },
+        }
+      : globalState.securityPolicyByBusiness;
+
+  const exactSwitcherPatch = {
+    ...resolveSubRolesForUserGlobal(params.user),
+    ...(mapStaffRoleToSwitcherState(targetCategory, params.user.role) as Partial<AppState>),
+  };
+
   globalState = {
     ...globalState,
     pendingFacilitySwitch: null,
+    currentUser: params.user,
+    isAuthenticated: true,
+    actingStaffSession: null,
+    securityPolicyByBusiness: nextPolicies,
+    ...exactSwitcherPatch,
   };
-  switchFacilityAction(pending.businessId, pending.branchId);
-  if (pending.screen) {
-    setScreenAction(pending.screen);
+
+  switchFacilityAction(params.businessId, params.branchId, {
+    skipUndo: true,
+    resolvedUser: params.user,
+  });
+
+  const desiredScreen = params.screen || globalState.activeScreen;
+  const canOpenDesired = canAccessRoute(
+    targetCategory,
+    buildPermissionStateFromAppState(globalState),
+    desiredScreen
+  );
+  setScreenAction(canOpenDesired ? desiredScreen : resolveLandingScreenForState(globalState));
+
+  if (
+    params.updatedPolicyRecoveryHashes !== null &&
+    params.updatedPolicyRecoveryHashes !== undefined &&
+    isSupabaseConfigured() &&
+    nextPolicies?.[bizIdForPolicy]
+  ) {
+    securityService.upsertSecurityPolicy(nextPolicies[bizIdForPolicy], params.user.id).catch(() => {});
   }
+}
+
+export async function confirmFacilitySwitchWithCredentialsAction(input: {
+  email: string;
+  password: string;
+  totpOrRecoveryCode?: string;
+}): Promise<{
+  success: boolean;
+  requires2fa?: boolean;
+  matchedUserName?: string;
+  locked?: boolean;
+  retryAfterSeconds?: number;
+  role?: string;
+  message?: string;
+}> {
+  const pending = globalState.pendingFacilitySwitch;
+  const lang = globalState.language || 'fr';
+  if (!pending) {
+    return {
+      success: false,
+      message:
+        lang === 'ar'
+          ? 'لا يوجد طلب انتقال معلق.'
+          : lang === 'en'
+          ? 'No pending switch request.'
+          : 'Aucune demande de bascule en attente.',
+    };
+  }
+
+  const cleanEmail = (input.email || '').trim().toLowerCase();
+  const password = input.password || '';
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return {
+      success: false,
+      message:
+        lang === 'ar'
+          ? 'يرجى إدخال بريد إلكتروني صحيح.'
+          : lang === 'en'
+          ? 'Please enter a valid work email address.'
+          : 'Veuillez saisir une adresse e-mail professionnelle valide.',
+    };
+  }
+  if (!password.trim()) {
+    return {
+      success: false,
+      message:
+        lang === 'ar'
+          ? 'يرجى إدخال كلمة المرور للمتابعة.'
+          : lang === 'en'
+          ? 'Please enter your password to switch.'
+          : 'Veuillez saisir votre mot de passe pour basculer.',
+    };
+  }
+
+  const activeBizBranches = getActiveBranches(globalState.branches, pending.businessId);
+  const fallbackBranches = (globalState.branches || []).filter(
+    (b) => b.businessId === pending.businessId
+  );
+  const resolvedBranchId =
+    pending.branchId ||
+    activeBizBranches.find((b) => b.isMainBranch)?.id ||
+    activeBizBranches[0]?.id ||
+    fallbackBranches[0]?.id ||
+    globalState.currentBranchId;
+  const targetBiz = (globalState.businesses || []).find((b) => b.id === pending.businessId);
+  const targetCategory = normalizeBusinessCategory(targetBiz?.category);
+
+  // Cloud verification via server route (keeps current session intact on failure or unauthorized branch)
+  if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+    const policy = selectCurrentSecurityPolicyFromState(globalState);
+    const verifyRes = await authService.verifyFacilitySwitchCredentials({
+      email: cleanEmail,
+      password,
+      businessId: pending.businessId,
+      branchId: resolvedBranchId,
+      expectedAccountId: globalState.account?.id || undefined,
+      maxAttempts: policy.pinLockMaxAttempts,
+      lockoutSeconds: policy.pinLockoutSeconds,
+    });
+
+    if (!verifyRes.ok || !verifyRes.context || !verifyRes.sessionTokens) {
+      return {
+        success: false,
+        locked: verifyRes.locked,
+        retryAfterSeconds: verifyRes.retryAfterSeconds,
+        message:
+          verifyRes.error ||
+          (lang === 'ar'
+            ? 'تعذر التحقق من بيانات الدخول لهذا الفرع.'
+            : lang === 'en'
+            ? 'Could not verify credentials for this branch.'
+            : 'Impossible de vérifier les identifiants pour ce site.'),
+      };
+    }
+
+    const sessionRes = await authService.applyVerifiedSession(
+      verifyRes.sessionTokens.accessToken,
+      verifyRes.sessionTokens.refreshToken
+    );
+    if (sessionRes.error) {
+      return {
+        success: false,
+        message: sessionRes.error.message,
+      };
+    }
+
+    const resolvedRole = verifyRes.context.role;
+    const resolvedRank = resolveRoleRank(targetCategory, resolvedRole);
+    const matchingLocalStaff = (globalState.staff || []).find(
+      (st) => st.id === verifyRes.context!.staffId
+    );
+    const nextUser: CurrentUser = {
+      id: verifyRes.context.staffId,
+      fullName: verifyRes.context.fullName,
+      email: verifyRes.context.email,
+      phoneNumber: matchingLocalStaff?.phoneNumber || undefined,
+      role: resolvedRole as CurrentUser['role'],
+      roleRank: resolvedRank,
+      avatar: matchingLocalStaff?.avatarUrl,
+      avatarId: matchingLocalStaff?.avatarId,
+      branchId: resolvedBranchId,
+    };
+
+    applyVerifiedFacilityUserSwitch({
+      businessId: pending.businessId,
+      branchId: resolvedBranchId,
+      screen: pending.screen,
+      user: nextUser,
+    });
+
+    return { success: true, role: resolvedRole };
+  }
+
+  // Local / Demo verification: resolve exact role for email + target (businessId, branchId)
+  const assignment = resolveStaffAssignmentForFacility({
+    email: cleanEmail,
+    businessId: pending.businessId,
+    branchId: resolvedBranchId,
+    state: globalState,
+  });
+
+  if (!assignment.allowed) {
+    return {
+      success: false,
+      message: assignment.message,
+    };
+  }
+
+  // Owner 2FA check when switching into an executive role with 2FA enabled
+  const policy = selectCurrentSecurityPolicyFromState(globalState);
+  const isOwnerCandidate =
+    isExecutiveRole(assignment.user.role, assignment.user.roleRank) ||
+    assignment.user.roleRank >= 8;
+  let updatedPolicyRecoveryHashes: string[] | null = null;
+  if (isOwnerCandidate && policy.owner2faEnabled) {
+    const code = (input.totpOrRecoveryCode || '').trim();
+    if (!code) {
+      return {
+        success: false,
+        requires2fa: true,
+        matchedUserName: assignment.user.fullName,
+      };
+    }
+    const validTotp =
+      Boolean(policy.owner2faVerifier) &&
+      verifyTotpToken(policy.owner2faVerifier!, code, Date.now());
+    const rec = consumeRecoveryCode(code, policy.owner2faRecoveryHashes || []);
+    if (!validTotp && !rec.matched) {
+      return {
+        success: false,
+        requires2fa: true,
+        matchedUserName: assignment.user.fullName,
+        message:
+          lang === 'ar'
+            ? 'رمز التحقق الثنائي أو رمز الاسترداد غير صحيح.'
+            : lang === 'en'
+            ? 'Invalid 2FA authenticator or recovery code.'
+            : 'Code 2FA ou code de récupération invalide.',
+      };
+    }
+    updatedPolicyRecoveryHashes = rec.matched ? rec.remainingHashes : null;
+  }
+
+  applyVerifiedFacilityUserSwitch({
+    businessId: pending.businessId,
+    branchId: resolvedBranchId,
+    screen: pending.screen,
+    user: assignment.user,
+    updatedPolicyRecoveryHashes,
+  });
+
+  return { success: true, role: assignment.user.role };
+}
+
+export function confirmFacilitySwitchAction() {
+  // Credential-gated switch is now mandatory; refuse silent unauthenticated confirmation.
+  return false;
 }
 
 export function logoutAction() {
@@ -5784,7 +6204,11 @@ export function captureWorkspaceSnapshotForBranch(branchId: string): WorkspaceBr
   return snapshot;
 }
 
-export function switchFacilityAction(businessId: string, branchId?: string) {
+export function switchFacilityAction(
+  businessId: string,
+  branchId?: string,
+  options?: { skipUndo?: boolean; resolvedUser?: CurrentUser }
+) {
   const prevBusinessId = globalState.currentBusinessId;
   const prevBranchId = globalState.currentBranchId;
   if (prevBranchId) {
@@ -5802,20 +6226,31 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
     getActiveBranches(globalState.branches)[0]?.id ||
     globalState.branches[0]?.id;
   const targetBusiness = (globalState.businesses || []).find((b) => b.id === businessId);
+  const targetCategory = normalizeBusinessCategory(targetBusiness?.category);
+  const effectiveUser = options?.resolvedUser || globalState.currentUser;
 
   const prevBusiness = (globalState.businesses || []).find((b) => b.id === prevBusinessId);
   const subRolePatch =
-    prevBusiness?.id !== targetBusiness?.id || prevBusiness?.category !== targetBusiness?.category
-      ? resolveSubRolesForUserGlobal(globalState.currentUser)
+    options?.resolvedUser ||
+    prevBusiness?.id !== targetBusiness?.id ||
+    prevBusiness?.category !== targetBusiness?.category
+      ? {
+          ...resolveSubRolesForUserGlobal(effectiveUser),
+          ...(mapStaffRoleToSwitcherState(targetCategory, effectiveUser.role) as Partial<AppState>),
+        }
       : {};
   const nextDraftState: AppState = {
     ...globalState,
     ...subRolePatch,
+    currentUser: effectiveUser,
     currentBusinessId: businessId,
     currentBranchId: targetBranchId,
+    ...(options?.skipUndo ? { actingStaffSession: null } : {}),
   };
   const nextScreen: ActiveScreen =
-    prevBusiness?.id !== targetBusiness?.id || prevBusiness?.category !== targetBusiness?.category
+    options?.resolvedUser ||
+    prevBusiness?.id !== targetBusiness?.id ||
+    prevBusiness?.category !== targetBusiness?.category
       ? resolveLandingScreenForState(nextDraftState)
       : globalState.activeScreen;
 
@@ -5867,11 +6302,15 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
       `تم تغيير المساحة النشطة إلى ${targetBusiness?.displayName || targetBusiness?.name || 'المنشأة'}.`
     ),
     category: targetBusiness?.category,
-    hasUndo: true,
-    undoLabel: getUndoButtonLabel(globalState.language),
-    onUndo: () => {
-      switchFacilityAction(prevBusinessId, prevBranchId);
-    },
+    ...(options?.skipUndo
+      ? {}
+      : {
+          hasUndo: true,
+          undoLabel: getUndoButtonLabel(globalState.language),
+          onUndo: () => {
+            switchFacilityAction(prevBusinessId, prevBranchId);
+          },
+        }),
   });
 }
 
@@ -9982,7 +10421,9 @@ export function useAtriumStoreLifecycle() {
       if (session?.user) {
         const userId = session.user.id;
         // Resolve authoritative single-account role on the server BEFORE touching accounts table
-        const authCtx = await authService.resolveAuthContext();
+        const targetBranchForAuth =
+          globalState.pendingFacilitySwitch?.branchId || globalState.currentBranchId;
+        const authCtx = await authService.resolveAuthContext(targetBranchForAuth);
 
         if (authCtx.state === 'disabled') {
           await authService.signOut();
@@ -10065,30 +10506,41 @@ export function useAtriumStoreLifecycle() {
           session.user.email?.split('@')[0] ||
           'Atrium User';
 
+        const resolvedAuthRole = (authCtx.role || globalState.currentUser.role) as CurrentUser['role'];
+        const resolvedAuthRank = resolveRoleRank(activeCat, resolvedAuthRole);
+        const nextCurrentUser: CurrentUser = {
+          ...globalState.currentUser,
+          id: authCtx.staffId || linkedNonOwnerStaff?.id || userId,
+          email: linkedNonOwnerStaff?.email || session.user.email || globalState.currentUser.email,
+          fullName,
+          role: resolvedAuthRole,
+          roleRank: resolvedAuthRank,
+          ...(authCtx.branchId ? { branchId: authCtx.branchId } : {}),
+          phoneNumber:
+            linkedNonOwnerStaff?.phoneNumber ||
+            fetchedAccount?.phone ||
+            metaPhone ||
+            globalState.currentUser.phoneNumber,
+          avatarId:
+            linkedNonOwnerStaff?.avatarId ||
+            fetchedAccount?.avatarId ||
+            metaAvatarId ||
+            globalState.currentUser.avatarId,
+        };
+        const syncedSubRoles = {
+          ...resolveSubRolesForUserGlobal(nextCurrentUser),
+          ...(mapStaffRoleToSwitcherState(activeCat, resolvedAuthRole) as Partial<AppState>),
+        };
+
         globalState = {
           ...globalState,
           ...(fetchedAccount
             ? { account: fetchedAccount }
             : { account: { ...globalState.account, id: resolvedAccountId } }),
           ...(liveSubscription ? { subscription: liveSubscription } : {}),
-          currentUser: {
-            ...globalState.currentUser,
-            id: authCtx.staffId || linkedNonOwnerStaff?.id || userId,
-            email: linkedNonOwnerStaff?.email || session.user.email || globalState.currentUser.email,
-            fullName,
-            ...(authCtx.role ? { role: authCtx.role as CurrentUser['role'] } : {}),
-            ...(authCtx.branchId ? { branchId: authCtx.branchId } : {}),
-            phoneNumber:
-              linkedNonOwnerStaff?.phoneNumber ||
-              fetchedAccount?.phone ||
-              metaPhone ||
-              globalState.currentUser.phoneNumber,
-            avatarId:
-              linkedNonOwnerStaff?.avatarId ||
-              fetchedAccount?.avatarId ||
-              metaAvatarId ||
-              globalState.currentUser.avatarId,
-          },
+          ...syncedSubRoles,
+          currentUser: nextCurrentUser,
+          actingStaffSession: null,
           isAuthenticated: true,
         };
 
@@ -11374,11 +11826,20 @@ export function showToast(
     (currentActive.type === 'error' ||
       currentActive.syncStatus === 'error' ||
       currentActive.syncStatus === 'conflict');
+  const currentIsActiveUndo =
+    currentActive &&
+    !currentActive.isExiting &&
+    Boolean(currentActive.hasUndo && currentActive.onUndo);
   const incomingIsCritical =
     type === 'error' ||
     syncStatus === 'error' ||
     syncStatus === 'conflict' ||
     hasUndo;
+  const incomingIsRoutinePlain =
+    !hasUndo &&
+    !action &&
+    (type === 'info' || type === 'success') &&
+    (!syncStatus || syncStatus === 'synced');
 
   // Log into persistent notification history so user never misses critical updates
   const notifCategory: NotificationCategory =
@@ -11405,7 +11866,7 @@ export function showToast(
     notifyModalActionFeedback(type);
   }
 
-  if (currentIsCritical && !incomingIsCritical) {
+  if ((currentIsCritical && !incomingIsCritical) || (currentIsActiveUndo && incomingIsRoutinePlain)) {
     globalState = {
       ...globalState,
       notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
@@ -11444,18 +11905,38 @@ registerExternalPendingPersistChecker(() => hasPendingPersist || hasPendingIdleP
 syncOfflineQueueMetrics();
 registerReconciledMutationListener((ev) => {
   if (ev.newVersion === undefined || !ev.recordId) return;
-  if (ev.table === 'gym_members' || ev.table === 'salon_clients') {
-    const target = globalState.members.find((m) => m.id === ev.recordId);
-    if (target && target.version !== ev.newVersion) {
-      globalState = {
-        ...globalState,
-        members: globalState.members.map((m) =>
-          m.id === ev.recordId ? { ...m, version: ev.newVersion } : m
-        ),
-      };
-      notify(false, true);
+  let stateChanged = false;
+  const nextPatch: Record<string, unknown> = {};
+  for (const key of Object.keys(globalState) as Array<keyof AppState>) {
+    const val = globalState[key];
+    if (!Array.isArray(val) || val.length === 0) continue;
+    let sliceChanged = false;
+    const mapped = val.map((item: unknown) => {
+      if (
+        item &&
+        typeof item === 'object' &&
+        'id' in item &&
+        String((item as { id: unknown }).id) === ev.recordId &&
+        (item as { version?: unknown }).version !== ev.newVersion
+      ) {
+        sliceChanged = true;
+        return { ...(item as Record<string, unknown>), version: ev.newVersion };
+      }
+      return item;
+    });
+    if (sliceChanged) {
+      stateChanged = true;
+      nextPatch[key] = mapped;
     }
   }
+  if (stateChanged) {
+    globalState = {
+      ...globalState,
+      ...(nextPatch as Partial<AppState>),
+    };
+    notify(false, true);
+  }
+  reconcileVersionAcrossBranchSlices(ev.recordId, ev.newVersion);
 });
 
 configureUndoToastBridge({
@@ -17277,6 +17758,13 @@ function createAtriumActions() {
         })
       : globalState.members;
 
+    const before = captureStoreSlices(['classEnrollments', 'schedule', 'members']);
+    const prevMembers = restoredMembers.map((rm) => (globalState.members || []).find((m) => m.id === rm.id)).filter(Boolean) as Member[];
+    const prevEnrollmentSnap = cloneSnapshot(existing);
+    const prevPromotedSnap = result.promotedEnrollment
+      ? cloneSnapshot((globalState.classEnrollments || []).find((e) => e.id === result.promotedEnrollment!.id) || null)
+      : null;
+
     globalState = {
       ...globalState,
       classEnrollments: result.updatedEnrollments,
@@ -17288,6 +17776,7 @@ function createAtriumActions() {
       members: nextMembers,
     };
     notify();
+    const after = captureStoreSlices(['classEnrollments', 'schedule', 'members']);
 
     if (isSupabaseConfigured()) {
       memberService.cancelAndPromoteClassEnrollment(enrollmentId).catch(() => {});
@@ -17295,6 +17784,39 @@ function createAtriumActions() {
         memberService.updateMember(m).catch(() => {});
       }
     }
+
+    registerUndoEntry({
+      vertical: 'membership_session',
+      operationType: 'status',
+      summary: ul(
+        `Class enrollment cancelled`,
+        `Inscription au cours annulée`,
+        `تم إلغاء التسجيل في الحصة`
+      ),
+      entityLabel: targetEvent?.title || enrollmentId,
+      toastType: 'warning',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          memberService.upsertClassEnrollment?.(prevEnrollmentSnap)?.catch?.(() => {});
+          if (prevPromotedSnap) {
+            memberService.upsertClassEnrollment?.(prevPromotedSnap)?.catch?.(() => {});
+          }
+          for (const pm of prevMembers) {
+            memberService.updateMember(pm).catch(() => {});
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          memberService.cancelAndPromoteClassEnrollment(enrollmentId).catch(() => {});
+          for (const m of restoredMembers) {
+            memberService.updateMember(m).catch(() => {});
+          }
+        }
+      },
+    });
     return {
       success: true as const,
       promotedMemberId: result.promotedEnrollment?.memberId,
@@ -17485,6 +18007,8 @@ function createAtriumActions() {
       recordedAt: nowIso,
     };
 
+    const before = captureStoreSlices(['members', 'memberFreezeLogs']);
+    const prevMemberSnap = cloneSnapshot(member);
     const updatedMember: Member = {
       ...member,
       status: 'Active',
@@ -17500,11 +18024,37 @@ function createAtriumActions() {
       memberFreezeLogs: [resumeLog, ...(globalState.memberFreezeLogs || [])],
     };
     notify();
+    const after = captureStoreSlices(['members', 'memberFreezeLogs']);
 
     if (isSupabaseConfigured()) {
       memberService.updateMember(updatedMember).catch(() => {});
       memberService.upsertFreezeLog(resumeLog).catch(() => {});
     }
+
+    registerUndoEntry({
+      vertical: 'membership_session',
+      operationType: 'status',
+      summary: ul(
+        `Membership resumed: ${member.fullName}`,
+        `Abonnement réactivé : ${member.fullName}`,
+        `تم استئناف الاشتراك: ${member.fullName}`
+      ),
+      entityLabel: member.fullName,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          memberService.updateMember(prevMemberSnap).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          memberService.updateMember(updatedMember).catch(() => {});
+          memberService.upsertFreezeLog(resumeLog).catch(() => {});
+        }
+      },
+    });
     return evalRes;
   };
 
@@ -24116,6 +24666,7 @@ function createAtriumActions() {
       return t;
     });
 
+    const before = captureStoreSlices(['posKitchenOrders', 'posFloorTables']);
     globalState = {
       ...globalState,
       posKitchenOrders: (globalState.posKitchenOrders || []).map((o) =>
@@ -24124,9 +24675,33 @@ function createAtriumActions() {
       posFloorTables: nextTables,
     };
     notify();
+    const after = captureStoreSlices(['posKitchenOrders', 'posFloorTables']);
     if (isSupabaseConfigured()) {
       posService.transferTableOrderRpc(orderId, targetTableId).catch(() => {});
     }
+    registerUndoEntry({
+      vertical: 'pos_inventory',
+      operationType: 'edit',
+      summary: ul(
+        `Order moved to table ${targetTable.label}`,
+        `Commande transférée vers la table ${targetTable.label}`,
+        `تم نقل الطلب إلى الطاولة ${targetTable.label}`
+      ),
+      entityLabel: targetTable.label,
+      toastType: 'info',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured() && prevTableId) {
+          posService.transferTableOrderRpc(orderId, prevTableId).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          posService.transferTableOrderRpc(orderId, targetTableId).catch(() => {});
+        }
+      },
+    });
     return { success: true as const, order: nextOrder };
   };
 
@@ -25079,8 +25654,36 @@ function createAtriumActions() {
       ),
       entityLabel: updated.name,
       toastType: 'info',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          tenantService
+            .updateBusinessDetails({
+              accountId: globalState.account.id,
+              businessId: existing.id,
+              name: existing.name,
+              displayName: existing.displayName,
+              address: existing.address,
+              phone: existing.phone,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          tenantService
+            .updateBusinessDetails({
+              accountId: globalState.account.id,
+              businessId: updated.id,
+              name: updated.name,
+              displayName: updated.displayName,
+              address: updated.address,
+              phone: updated.phone,
+            })
+            .catch(() => {});
+        }
+      },
     });
     return updated;
   };
@@ -25170,8 +25773,44 @@ function createAtriumActions() {
       ),
       entityLabel: updated.name,
       toastType: 'info',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          tenantService
+            .updateBranchDetails({
+              accountId: globalState.account.id,
+              branchId: existing.id,
+              name: existing.name,
+              code: existing.code || cleanCode,
+              address: existing.address,
+              phone: existing.phone,
+              operationalStatus: existing.operationalStatus,
+              capacityUnit: existing.capacityUnit,
+              capacityCount: existing.capacityCount ?? null,
+              setMain: existing.isMainBranch,
+            })
+            .catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          tenantService
+            .updateBranchDetails({
+              accountId: globalState.account.id,
+              branchId: updated.id,
+              name: updated.name,
+              code: updated.code || cleanCode,
+              address: updated.address,
+              phone: updated.phone,
+              operationalStatus: updated.operationalStatus,
+              capacityUnit: updated.capacityUnit,
+              capacityCount: updated.capacityCount ?? null,
+              setMain: params.setMain,
+            })
+            .catch(() => {});
+        }
+      },
     });
     return updated;
   };
@@ -26478,6 +27117,18 @@ function createAtriumActions() {
     });
 
     if (staffMatch) {
+      if (staffMatch.canLoginEmail === false && cleanInput.includes('@')) {
+        const lang = globalState.language || 'fr';
+        return {
+          success: false,
+          message:
+            lang === 'ar'
+              ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
+              : lang === 'en'
+              ? 'Email sign-in is disabled for this account.'
+              : 'La connexion par e-mail est désactivée pour ce compte.',
+        };
+      }
       if (
         (staffMatch.status === 'frozen' || staffMatch.status === 'terminated') &&
         !isSoleActiveOwner(staffMatch.id, globalState.staff)
@@ -29479,13 +30130,44 @@ function createAtriumActions() {
   };
 
   const deleteFreelanceContract = (contractId: string) => {
+    const existing = (globalState.freelanceClientContracts || []).find((c) => c.id === contractId);
+    const before = captureStoreSlices(['freelanceClientContracts']);
     globalState = {
       ...globalState,
       freelanceClientContracts: (globalState.freelanceClientContracts || []).filter((c) => c.id !== contractId),
     };
     notify();
+    const after = captureStoreSlices(['freelanceClientContracts']);
     if (isSupabaseConfigured()) {
       freelanceService.deleteClientContract(contractId, globalState.currentUser?.id).catch(() => {});
+    }
+    if (existing) {
+      registerUndoEntry({
+        vertical: 'freelance_solo',
+        operationType: 'delete',
+        summary: ul(
+          `Contract deleted: ${existing.title || contractId}`,
+          `Contrat supprimé : ${existing.title || contractId}`,
+          `تم حذف العقد: ${existing.title || contractId}`
+        ),
+        entityLabel: existing.title || contractId,
+        toastType: 'warning',
+        undo: () => {
+          restoreStoreSlices(before);
+          if (isSupabaseConfigured()) {
+            syncCoordinator
+              .restoreRow('freelance_client_contracts', existing.id, globalState.currentUser?.id)
+              .then(() => freelanceService.upsertClientContract(existing))
+              .catch(() => {});
+          }
+        },
+        redo: () => {
+          restoreStoreSlices(after);
+          if (isSupabaseConfigured()) {
+            freelanceService.deleteClientContract(contractId, globalState.currentUser?.id).catch(() => {});
+          }
+        },
+      });
     }
   };
 
@@ -29551,13 +30233,44 @@ function createAtriumActions() {
   };
 
   const deleteTranslationEntry = (entryId: string) => {
+    const existing = (globalState.freelanceTranslationEntries || []).find((e) => e.id === entryId);
+    const before = captureStoreSlices(['freelanceTranslationEntries']);
     globalState = {
       ...globalState,
       freelanceTranslationEntries: (globalState.freelanceTranslationEntries || []).filter((e) => e.id !== entryId),
     };
     notify();
+    const after = captureStoreSlices(['freelanceTranslationEntries']);
     if (isSupabaseConfigured()) {
       freelanceService.deleteTranslationRegister(entryId, globalState.currentUser?.id).catch(() => {});
+    }
+    if (existing) {
+      registerUndoEntry({
+        vertical: 'freelance_solo',
+        operationType: 'delete',
+        summary: ul(
+          `Translation entry deleted: ${existing.documentTitle || existing.registerNumber}`,
+          `Traduction supprimée : ${existing.documentTitle || existing.registerNumber}`,
+          `تم حذف الترجمة: ${existing.documentTitle || existing.registerNumber}`
+        ),
+        entityLabel: existing.documentTitle || existing.registerNumber,
+        toastType: 'warning',
+        undo: () => {
+          restoreStoreSlices(before);
+          if (isSupabaseConfigured()) {
+            syncCoordinator
+              .restoreRow('freelance_translation_registers', existing.id, globalState.currentUser?.id)
+              .then(() => freelanceService.upsertTranslationRegister(existing))
+              .catch(() => {});
+          }
+        },
+        redo: () => {
+          restoreStoreSlices(after);
+          if (isSupabaseConfigured()) {
+            freelanceService.deleteTranslationRegister(entryId, globalState.currentUser?.id).catch(() => {});
+          }
+        },
+      });
     }
   };
 
@@ -40589,8 +41302,28 @@ function createAtriumActions() {
       ),
       entityLabel: record.name,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          if (existing) {
+            void tradingService.upsertPriceList(existing);
+          } else {
+            void tradingService.deletePriceList(id, globalState.currentUser?.id);
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          if (existing) {
+            void tradingService.upsertPriceList(record);
+          } else {
+            void syncCoordinator
+              .restoreRow('trading_price_lists', id, globalState.currentUser?.id)
+              .then(() => tradingService.upsertPriceList(record));
+          }
+        }
+      },
     });
     return record;
   };
@@ -40618,8 +41351,20 @@ function createAtriumActions() {
       ),
       entityLabel: existing.name,
       toastType: 'warning',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          void syncCoordinator
+            .restoreRow('trading_price_lists', id, globalState.currentUser?.id)
+            .then(() => tradingService.upsertPriceList(existing));
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void tradingService.deletePriceList(id, globalState.currentUser?.id);
+        }
+      },
     });
   };
 
@@ -40668,8 +41413,20 @@ function createAtriumActions() {
       ),
       entityLabel: round.roundNumber,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          void tradingService.deleteDeliveryRound(round.id, globalState.currentUser?.id);
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void syncCoordinator
+            .restoreRow('trading_delivery_rounds', round.id, globalState.currentUser?.id)
+            .then(() => tradingService.upsertDeliveryRound(round));
+        }
+      },
     });
     return round;
   };
@@ -40709,8 +41466,18 @@ function createAtriumActions() {
       ),
       entityLabel: existing.roundNumber,
       toastType: 'info',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          void tradingService.upsertDeliveryRound(existing);
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void tradingService.upsertDeliveryRound(updated);
+        }
+      },
     });
   };
 
@@ -40779,8 +41546,26 @@ function createAtriumActions() {
       ),
       entityLabel: existing.roundNumber,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          void tradingService.upsertDeliveryRound(existing);
+          if (createdComm) {
+            void tradingService.deleteRepCommission(createdComm.id, globalState.currentUser?.id);
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void tradingService.upsertDeliveryRound(completed);
+          if (createdComm) {
+            void syncCoordinator
+              .restoreRow('trading_rep_commissions', createdComm.id, globalState.currentUser?.id)
+              .then(() => tradingService.upsertRepCommission(createdComm!));
+          }
+        }
+      },
     });
     return completed;
   };
@@ -40842,8 +41627,20 @@ function createAtriumActions() {
       ),
       entityLabel: record.repName,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          void tradingService.deleteRepCommission(record.id, globalState.currentUser?.id);
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void syncCoordinator
+            .restoreRow('trading_rep_commissions', record.id, globalState.currentUser?.id)
+            .then(() => tradingService.upsertRepCommission(record));
+        }
+      },
     });
     return record;
   };
@@ -40884,8 +41681,25 @@ function createAtriumActions() {
         `ترحيل ${updatedList.length} عمولات مبيعات للرواتب`
       ),
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevItems = (before.tradingRepCommissions || []).filter((c) => idSet.has(c.id));
+          void runWithConcurrency(
+            prevItems.map((item) => () => tradingService.upsertRepCommission(item)),
+            4
+          );
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void runWithConcurrency(
+            updatedList.map((item) => () => tradingService.upsertRepCommission(item)),
+            4
+          );
+        }
+      },
     });
     return updatedList;
   };
@@ -40917,8 +41731,29 @@ function createAtriumActions() {
       ),
       entityLabel: record.orderNumber,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevRec = existsIdx >= 0 ? existing[existsIdx] : null;
+          if (prevRec) {
+            void garageService.upsertTechCommission(prevRec);
+          } else {
+            void syncCoordinator.softDeleteRow('garage_tech_commissions', record.id, globalState.currentUser?.id);
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          if (existsIdx >= 0) {
+            void garageService.upsertTechCommission(record);
+          } else {
+            void syncCoordinator
+              .restoreRow('garage_tech_commissions', record.id, globalState.currentUser?.id)
+              .then(() => garageService.upsertTechCommission(record));
+          }
+        }
+      },
     });
     return record;
   };
@@ -40959,8 +41794,25 @@ function createAtriumActions() {
         `تم ترحيل ${updatedList.length} عمولات ورشة للرواتب`
       ),
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevItems = (before.garageTechCommissions || []).filter((c) => idSet.has(c.id));
+          void runWithConcurrency(
+            prevItems.map((item) => () => garageService.upsertTechCommission(item)),
+            4
+          );
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void runWithConcurrency(
+            updatedList.map((item) => () => garageService.upsertTechCommission(item)),
+            4
+          );
+        }
+      },
     });
     return updatedList;
   };
@@ -40994,8 +41846,29 @@ function createAtriumActions() {
       ),
       entityLabel: record.referenceNumber,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevRec = existsIdx >= 0 ? existing[existsIdx] : null;
+          if (prevRec) {
+            void realEstateService.upsertAgentCommission(prevRec);
+          } else {
+            void syncCoordinator.softDeleteRow('re_agent_commissions', record.id, globalState.currentUser?.id);
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          if (existsIdx >= 0) {
+            void realEstateService.upsertAgentCommission(record);
+          } else {
+            void syncCoordinator
+              .restoreRow('re_agent_commissions', record.id, globalState.currentUser?.id)
+              .then(() => realEstateService.upsertAgentCommission(record));
+          }
+        }
+      },
     });
     return record;
   };
@@ -41039,8 +41912,25 @@ function createAtriumActions() {
         `تم ترحيل ${updatedList.length} عمولات عقارية للرواتب`
       ),
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevItems = (before.realEstateAgentCommissions || []).filter((c) => idSet.has(c.id));
+          void runWithConcurrency(
+            prevItems.map((item) => () => realEstateService.upsertAgentCommission(item)),
+            4
+          );
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void runWithConcurrency(
+            updatedList.map((item) => () => realEstateService.upsertAgentCommission(item)),
+            4
+          );
+        }
+      },
     });
     return updatedList;
   };
@@ -41072,8 +41962,29 @@ function createAtriumActions() {
       ),
       entityLabel: record.orderNumber,
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevRec = existsIdx >= 0 ? existing[existsIdx] : null;
+          if (prevRec) {
+            void manufacturingService.upsertPieceRateEntry(prevRec);
+          } else {
+            void syncCoordinator.softDeleteRow('mfg_piece_rate_entries', record.id, globalState.currentUser?.id);
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          if (existsIdx >= 0) {
+            void manufacturingService.upsertPieceRateEntry(record);
+          } else {
+            void syncCoordinator
+              .restoreRow('mfg_piece_rate_entries', record.id, globalState.currentUser?.id)
+              .then(() => manufacturingService.upsertPieceRateEntry(record));
+          }
+        }
+      },
     });
     return record;
   };
@@ -41120,8 +42031,25 @@ function createAtriumActions() {
         `تم ترحيل ${updatedList.length} مكافآت قطعة للرواتب`
       ),
       toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevItems = (before.mfgPieceRateEntries || []).filter((e) => idSet.has(e.id));
+          void runWithConcurrency(
+            prevItems.map((item) => () => manufacturingService.upsertPieceRateEntry(item)),
+            4
+          );
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          void runWithConcurrency(
+            updatedList.map((item) => () => manufacturingService.upsertPieceRateEntry(item)),
+            4
+          );
+        }
+      },
     });
     return updatedList;
   };
@@ -50229,6 +51157,7 @@ function createAtriumActions() {
     setListPodExpanded,
     requestFacilitySwitch: requestFacilitySwitchAction,
     confirmFacilitySwitch: confirmFacilitySwitchAction,
+    confirmFacilitySwitchWithCredentials: confirmFacilitySwitchWithCredentialsAction,
     cancelFacilitySwitch: cancelFacilitySwitchAction,
     openSettingsTab: openSettingsTabAction,
     setSettingsTab: setSettingsTabAction,

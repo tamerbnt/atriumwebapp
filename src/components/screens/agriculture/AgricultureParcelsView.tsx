@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Sprout,
   Droplets,
@@ -155,9 +156,9 @@ export const AgricultureParcelsView: React.FC = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const [isParcelModalOpen, setIsParcelModalOpen] = useState(false);
-  const [parcelToEdit, setParcelToEdit] = useState<AgriParcel | null>(null);
+  const [parcelToEdit, setParcelToEdit] = useLiveEntityState<AgriParcel>(parcels);
 
-  const [selectedParcel, setSelectedParcel] = useState<AgriParcel | null>(null);
+  const [selectedParcel, setSelectedParcel] = useLiveEntityState<AgriParcel>(parcels);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('agronomy');
   const [inspectorNotes, setInspectorNotes] = useState('');

@@ -1,18 +1,50 @@
-import React, { useId, useMemo } from 'react';
-import { ArrowRight, ArrowLeft, ArrowUpRight, Building2, GitBranch, Layers, X } from 'lucide-react';
-import type { AppMotionTier, Branch, Business, BusinessCategory, SupportedLanguage } from '../../types/index';
+import React, { useEffect, useId, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  GitBranch,
+  KeyRound,
+  Lock,
+  Mail,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import type {
+  AppMotionTier,
+  Branch,
+  Business,
+  CurrentUser,
+  SupportedLanguage,
+} from '../../types/index';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
-import { V7ModalHaloArtwork } from '../common/V7MembershipArtwork';
-import { resolveEmblemSpec } from '../../guide/emblems/v7NativeEmblems';
-import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { AtriumButton } from '../ui/AtriumButton';
+import { LabelInput } from '../ui/LabelInput';
+import { Avatar } from '../ui/Avatar';
+import { notifyModalValidationError } from '@/atrium/core';
+
+export interface WorkspaceSwitchAuthResult {
+  success: boolean;
+  requires2fa?: boolean;
+  matchedUserName?: string;
+  locked?: boolean;
+  retryAfterSeconds?: number;
+  role?: string;
+  message?: string;
+}
 
 export interface WorkspaceSwitchConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onSubmitCredentials: (credentials: {
+    email: string;
+    password: string;
+    totpOrRecoveryCode?: string;
+  }) => Promise<WorkspaceSwitchAuthResult>;
   language: SupportedLanguage;
   motionTier?: AppMotionTier;
+  currentUser?: CurrentUser | null;
   fromBusiness?: Business | null;
   fromBranch?: Branch | null;
   targetBusiness?: Business | null;
@@ -55,9 +87,9 @@ function formatScreenLabel(screen: string | undefined, lang: SupportedLanguage):
 export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalProps> = ({
   isOpen,
   onClose,
-  onConfirm,
+  onSubmitCredentials,
   language,
-  motionTier = 'full',
+  currentUser,
   fromBusiness,
   fromBranch,
   targetBusiness,
@@ -70,87 +102,66 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
   const titleId = useId();
   const isRtl = language === 'ar';
 
-  const targetCategory = normalizeBusinessCategory(
-    targetBusiness?.category || fromBusiness?.category || 'membership_session'
-  ) as BusinessCategory;
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [twoFaCode, setTwoFaCode] = useState('');
+  const [pending2faName, setPending2faName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const emblemSpec = useMemo(
-    () => resolveEmblemSpec(`cat_${targetCategory}`, targetCategory),
-    [targetCategory]
-  );
+  // Always clear entered credentials whenever the modal opens/closes or changes destination.
+  useEffect(() => {
+    setEmail('');
+    setPassword('');
+    setTwoFaCode('');
+    setPending2faName(null);
+    setError(null);
+    setIsSubmitting(false);
+  }, [isOpen, targetBusiness?.id, targetBranch?.id]);
 
   const fromBusinessName =
-    fromBusiness?.displayName || fromBusiness?.name || mtxt(language, 'Current Business', 'Activité actuelle', 'المنشأة الحالية');
+    fromBusiness?.displayName ||
+    fromBusiness?.name ||
+    mtxt(language, 'Current Business', 'Activité actuelle', 'المنشأة الحالية');
   const fromBranchName =
     fromBranch?.name || mtxt(language, 'Main Branch', 'Site principal', 'الفرع الرئيسي');
-  const targetBusinessName =
-    targetBusiness?.displayName || targetBusiness?.name || fromBusinessName;
+  const targetBusinessName = targetBusiness?.displayName || targetBusiness?.name || fromBusinessName;
   const targetBranchName =
     targetBranch?.name || mtxt(language, 'Primary Branch', 'Site principal', 'الفرع الرئيسي');
 
   const isSwitchingBusiness = Boolean(
     targetBusiness && fromBusiness && targetBusiness.id !== fromBusiness.id
   );
-  const isSwitchingBranch = Boolean(
-    targetBranch && fromBranch && targetBranch.id !== fromBranch.id
-  );
   const isGlobalSwitch = source === 'global';
 
-  const headlinePrefix = isSwitchingBusiness
-    ? mtxt(language, 'Switch to', 'Basculer vers', 'الانتقال إلى')
-    : mtxt(language, 'Open branch', 'Ouvrir le site', 'فتح فرع');
-
-  const headlineAccentWord = isSwitchingBusiness
-    ? targetBusinessName
-    : targetBranchName;
-
-  const subtitleSentence = isGlobalSwitch
-    ? isSwitchingBusiness
-      ? mtxt(
-          language,
-          `Leave your current context and open ${targetBusinessName}${
-            targetBranch ? ` (${targetBranchName})` : ''
-          }.`,
-          `Quittez votre contexte actuel pour ouvrir ${targetBusinessName}${
-            targetBranch ? ` (${targetBranchName})` : ''
-          }.`,
-          `ستغادر السياق الحالي للانتقال إلى ${targetBusinessName}${
-            targetBranch ? ` (${targetBranchName})` : ''
-          }.`
-        )
-      : mtxt(
-          language,
-          `Switch your active facility to ${targetBranchName} inside ${targetBusinessName}.`,
-          `Basculez votre établissement actif vers ${targetBranchName} (${targetBusinessName}).`,
-          `تبديل الفرع النشط إلى ${targetBranchName} ضمن ${targetBusinessName}.`
-        )
+  const modalTitle = pending2faName
+    ? mtxt(language, 'Two-Factor Verification', 'Vérification 2FA', 'التحقق الثنائي')
     : isSwitchingBusiness
     ? mtxt(
         language,
-        `Switch to ${targetBusinessName}${
-          targetBranch ? ` (${targetBranchName})` : ''
-        } on ${formatScreenLabel(targetScreen, language)}.`,
-        `Basculer vers ${targetBusinessName}${
-          targetBranch ? ` (${targetBranchName})` : ''
-        } sur ${formatScreenLabel(targetScreen, language)}.`,
-        `الانتقال إلى ${targetBusinessName}${
-          targetBranch ? ` (${targetBranchName})` : ''
-        } في ${formatScreenLabel(targetScreen, language)}.`
+        `Switch to ${targetBusinessName}`,
+        `Basculer vers ${targetBusinessName}`,
+        `الانتقال إلى ${targetBusinessName}`
       )
     : mtxt(
         language,
-        `Switch active facility to ${targetBranchName} and open ${formatScreenLabel(
-          targetScreen,
-          language
-        )}.`,
-        `Basculer vers ${targetBranchName} et ouvrir ${formatScreenLabel(
-          targetScreen,
-          language
-        )}.`,
-        `تبديل الفرع إلى ${targetBranchName} وفتح ${formatScreenLabel(
-          targetScreen,
-          language
-        )}.`
+        `Switch to ${targetBranchName}`,
+        `Basculer vers ${targetBranchName}`,
+        `الانتقال إلى ${targetBranchName}`
+      );
+
+  const modalSubtitle = pending2faName
+    ? mtxt(
+        language,
+        `Enter your 6-digit authenticator or recovery code for ${pending2faName}.`,
+        `Saisissez le code à 6 chiffres ou de secours pour ${pending2faName}.`,
+        `أدخل رمز المصادقة المكون من 6 أرقام أو رمز الاسترداد للحساب ${pending2faName}.`
+      )
+    : mtxt(
+        language,
+        'Enter your email and password to verify access and load the exact role for this branch.',
+        'Saisissez votre e-mail et votre mot de passe pour vérifier votre accès et charger le rôle exact de ce site.',
+        'أدخل البريد الإلكتروني وكلمة المرور للتحقق من الصلاحية وتحميل الدور المطابق لهذا الفرع.'
       );
 
   const cancelLabel = isGlobalSwitch
@@ -159,184 +170,359 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
 
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
+  const handleClose = () => {
+    if (isSubmitting) return;
+    setPassword('');
+    setTwoFaCode('');
+    setPending2faName(null);
+    setError(null);
+    onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setError(null);
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      notifyModalValidationError();
+      setError(
+        mtxt(
+          language,
+          'Please enter a valid work email address.',
+          'Veuillez saisir une adresse e-mail professionnelle valide.',
+          'يرجى إدخال عنوان بريد إلكتروني صحيح.'
+        )
+      );
+      return;
+    }
+
+    if (!password.trim()) {
+      notifyModalValidationError();
+      setError(
+        mtxt(
+          language,
+          'Please enter your password to continue.',
+          'Veuillez saisir votre mot de passe pour continuer.',
+          'يرجى إدخال كلمة المرور للمتابعة.'
+        )
+      );
+      return;
+    }
+
+    if (pending2faName && !twoFaCode.trim()) {
+      notifyModalValidationError();
+      setError(
+        mtxt(
+          language,
+          'Please enter your 2FA or recovery code.',
+          'Veuillez saisir votre code 2FA ou de secours.',
+          'يرجى إدخال رمز التحقق الثنائي أو رمز الاسترداد.'
+        )
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await onSubmitCredentials({
+        email: cleanEmail,
+        password,
+        totpOrRecoveryCode: pending2faName ? twoFaCode.trim() : undefined,
+      });
+
+      if (res.success) {
+        setPassword('');
+        setTwoFaCode('');
+        setPending2faName(null);
+        setError(null);
+        return;
+      }
+
+      if (res.requires2fa) {
+        setPending2faName(res.matchedUserName || cleanEmail);
+        setTwoFaCode('');
+        if (res.message) {
+          notifyModalValidationError();
+          setError(res.message);
+        }
+        return;
+      }
+
+      notifyModalValidationError();
+      setError(
+        res.message ||
+          mtxt(
+            language,
+            'Verification failed. Check your email, password, and branch permissions.',
+            'Échec de la vérification. Vérifiez vos identifiants et vos droits sur ce site.',
+            'فشل التحقق. تأكد من البريد وكلمة المرور وصلاحية الوصول إلى هذا الفرع.'
+          )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <KineticModalShell
       isOpen={isOpen}
-      onClose={onClose}
-      maxWidthClass="max-w-[460px]"
+      onClose={handleClose}
+      closeOnScrimClick={!isSubmitting}
+      closeOnEscape={!isSubmitting}
+      maxWidthClass="max-w-md"
       zIndexClass="z-[9990]"
       ariaLabelledBy={titleId}
       dir={isRtl ? 'rtl' : 'ltr'}
-      scrimClassName="bg-black/72 backdrop-blur-[3px]"
     >
-      <div
+      <form
+        onSubmit={handleSubmit}
+        noValidate
         data-sq="panel"
         data-sq-border="solid"
         data-workspace-switch-modal="true"
         data-switch-source={source}
-        style={
-          {
-            backgroundColor: '#100D0B',
-            '--sq-stroke': 'rgba(251, 248, 245, 0.12)',
-          } as React.CSSProperties
-        }
-        className="relative w-full max-h-[90dvh] overflow-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="relative w-full max-h-[92dvh] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] flex flex-col overflow-hidden"
       >
-        <button
-          type="button"
-          data-no-liquid="true"
-          onClick={onClose}
-          aria-label={mtxt(language, 'Close', 'Fermer', 'إغلاق')}
-          className="absolute top-3.5 right-3.5 rtl:right-auto rtl:left-3.5 z-20 w-10 h-10 rounded-full flex items-center justify-center text-[#CFC6BC] hover:text-[#FBF8F5] bg-[#100D0B]/70 hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
-        >
-          <X size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-
-        <div className="max-h-[90dvh] overflow-y-auto overflow-x-hidden flex flex-col">
-          {/* Category-native V7 radiating halo illustration */}
-          <V7ModalHaloArtwork
-            category={targetCategory}
-            haloPalette={emblemSpec.palette}
-            accentHex={emblemSpec.accentHex}
-            motionTier={motionTier}
-            isRtl={isRtl}
-            className="h-[212px] sm:h-[236px] relative z-[3]"
-          />
-
-          <div className="px-6 sm:px-8 pb-7 -mt-3 relative z-10 flex flex-col items-center text-center">
-            <span
-              className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]"
-              style={{ color: emblemSpec.accentHex }}
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between gap-[var(--s3,12px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">
+          <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
+            <div
+              data-sq="tile"
+              data-sq-border="solid"
+              className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] [--sq-stroke:var(--sq-css-ctl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
             >
-              <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span>
-                {isSwitchingBusiness
-                  ? mtxt(language, 'Business Switch', 'Changement d’activité', 'تبديل المنشأة')
-                  : isSwitchingBranch
-                  ? mtxt(language, 'Branch Switch', 'Changement de succursale', 'تبديل الفرع')
-                  : mtxt(language, 'Context Switch', 'Changement de contexte', 'تبديل السياق')}
-              </span>
-            </span>
-
-            {/* One Accent Word Headline matching Upgrade Modal */}
-            <h2
-              id={titleId}
-              style={{
-                fontFamily: isRtl
-                  ? "'Cairo', 'Barlow Condensed', sans-serif"
-                  : "'Barlow Condensed', 'Inter', sans-serif",
-                textWrap: 'balance',
-              }}
-              className="text-[32px] sm:text-[38px] font-bold leading-[1.06] tracking-[0.02em] uppercase text-[#FBF8F5]"
-            >
-              <span>{headlinePrefix} </span>
-              <span style={{ color: emblemSpec.accentHex }}>{headlineAccentWord}</span>
-            </h2>
-
-            <p className="mt-2.5 text-[14.5px] leading-[1.55] text-[#B9AFA4] max-w-[38ch]">
-              {subtitleSentence}
-            </p>
-
-            {contextTitle && (
-              <p className="mt-2 text-[12.5px] text-[#CFC6BC] font-medium max-w-[38ch] truncate">
-                {contextTitle}
-              </p>
-            )}
-
-            {/* Source -> Target Transition Card */}
-            <div className="mt-5 w-full rounded-[16px] bg-white/[0.04] border border-white/10 p-3.5 text-start flex flex-col gap-3">
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
-                <div className="min-w-0 flex flex-col gap-0.5">
-                  <span className="text-[11px] uppercase tracking-[0.08em] text-[#9B9085] flex items-center gap-1">
-                    <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{mtxt(language, 'Current', 'Actuel', 'الحالي')}</span>
-                  </span>
-                  <span className="text-[13px] font-semibold text-[#E6DFD7] truncate">
-                    {fromBusinessName}
-                  </span>
-                  <span className="text-[12px] text-[#9B9085] truncate">{fromBranchName}</span>
-                </div>
-
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: `${emblemSpec.accentHex}22`, color: emblemSpec.accentHex }}
-                  aria-hidden="true"
-                >
-                  <ArrowIcon size={15} strokeWidth={2} />
-                </div>
-
-                <div className="min-w-0 flex flex-col gap-0.5">
-                  <span
-                    className="text-[11px] uppercase tracking-[0.08em] flex items-center gap-1 font-semibold"
-                    style={{ color: emblemSpec.accentHex }}
-                  >
-                    <GitBranch size={20} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{mtxt(language, 'Destination', 'Cible', 'الوجهة')}</span>
-                  </span>
-                  <span className="text-[13px] font-semibold text-[#FBF8F5] truncate">
-                    {targetBusinessName}
-                  </span>
-                  <span className="text-[12px] text-[#CFC6BC] truncate">{targetBranchName}</span>
-                </div>
-              </div>
-
-              {(targetScreen || targetCurrency) && (
-                <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#B9AFA4]">
-                  {targetScreen ? (
-                    <span>
-                      {mtxt(language, 'Target view', 'Écran cible', 'الشاشة المستهدفة')}:{' '}
-                      <strong className="text-[#FBF8F5] font-semibold">
-                        {formatScreenLabel(targetScreen, language)}
-                      </strong>
-                    </span>
-                  ) : (
-                    <span>{mtxt(language, 'Target workspace', 'Espace cible', 'مساحة العمل')}</span>
-                  )}
-                  <span className="tabular-nums text-[#CFC6BC]">
-                    {targetCategory.replace(/_/g, ' ')}
-                    {targetCurrency ? ` · ${targetCurrency}` : ''}
-                  </span>
-                </div>
+              {pending2faName ? (
+                <KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
               )}
             </div>
-
-            {/* Soft Glow Primary Confirm Pill + Quiet Cancel Action */}
-            <div className="mt-6 flex flex-col items-center gap-2 w-full">
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="lg"
-                shape="capsule"
-                data-sound="select"
-                onClick={onConfirm}
-                icon={<ArrowUpRight style={{ color: '#100D0B' }} size={16} strokeWidth={2} aria-hidden="true" />}
-                style={
-                  {
-                    '--b': '#FBF8F5',
-                    '--ob': '#100D0B',
-                    '--q': '#EDE6E0',
-                    backgroundColor: '#FBF8F5',
-                    color: '#100D0B',
-                    boxShadow: `0 0 34px -4px ${emblemSpec.accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
-                  } as React.CSSProperties
-                }
-                className="px-7 text-[14.5px] font-semibold tracking-[0.01em] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
-              >
-                {mtxt(language, 'Confirm & Switch', 'Confirmer et basculer', 'تأكيد والانتقال')}
-              </AtriumButton>
-
-              <button
-                type="button"
-                data-no-liquid="true"
-                onClick={onClose}
-                className="min-h-[40px] px-3 inline-flex items-center justify-center text-[13px] font-medium text-[#B9AFA4] hover:text-[#FBF8F5] transition-colors cursor-pointer"
-              >
-                {cancelLabel}
-              </button>
+            <div className="flex flex-col gap-[var(--name-sub-gap,2px)] min-w-0">
+              <h2 id={titleId} className="t-dialog text-[var(--ink)] truncate">
+                {modalTitle}
+              </h2>
+              <span className="t-cap text-[var(--muted)] truncate">
+                {isSwitchingBusiness
+                  ? mtxt(language, 'Business Switch', 'Changement d’activité', 'تبديل المنشأة')
+                  : mtxt(language, 'Branch Switch', 'Changement de site', 'تبديل الفرع')}
+                {targetScreen ? ` · ${formatScreenLabel(targetScreen, language)}` : ''}
+              </span>
             </div>
           </div>
+
+          <button
+            type="button"
+            data-no-liquid="true"
+            onClick={handleClose}
+            disabled={isSubmitting}
+            aria-label={mtxt(language, 'Close', 'Fermer', 'إغلاق')}
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-[var(--chip)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-40 shrink-0"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
-      </div>
+
+        {/* Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-[var(--modal-pad,24px)] py-[var(--s4,16px)] flex flex-col gap-[var(--modal-gap,18px)]">
+          {/* Source -> Destination Summary Card */}
+          <div
+            data-sq="card"
+            data-sq-border="solid"
+            className="p-[var(--s3,12px)] bg-[var(--card)] [--sq-stroke:var(--sq-css-card)] flex flex-col gap-[var(--s3,12px)]"
+          >
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[var(--s2,8px)]">
+              <div className="min-w-0 flex flex-col gap-[2px]">
+                <span className="t-cap text-[var(--muted)] flex items-center gap-[4px]">
+                  <Building2 size={14} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+                  <span className="truncate">{mtxt(language, 'Current', 'Actuel', 'الحالي')}</span>
+                </span>
+                <span className="t-label text-[var(--ink)] truncate">{fromBusinessName}</span>
+                <span className="t-cap text-[var(--muted)] truncate">{fromBranchName}</span>
+              </div>
+
+              <div
+                data-sq="ctl-sm"
+                data-sq-border="none"
+                className="w-8 h-8 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <ArrowIcon size={15} strokeWidth={2} />
+              </div>
+
+              <div className="min-w-0 flex flex-col gap-[2px]">
+                <span className="t-cap text-[var(--brand-text)] font-medium flex items-center gap-[4px]">
+                  <GitBranch size={14} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+                  <span className="truncate">{mtxt(language, 'Destination', 'Cible', 'الوجهة')}</span>
+                </span>
+                <span className="t-label text-[var(--ink)] truncate">{targetBusinessName}</span>
+                <span className="t-cap text-[var(--muted)] truncate">{targetBranchName}</span>
+              </div>
+            </div>
+
+            {(contextTitle || targetCurrency) && (
+              <div className="pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)] t-cap text-[var(--muted)]">
+                <span className="truncate">
+                  {contextTitle ||
+                    mtxt(language, 'Target workspace', 'Espace cible', 'مساحة العمل المستهدفة')}
+                </span>
+                {targetCurrency && <span className="tabular-nums shrink-0">{targetCurrency}</span>}
+              </div>
+            )}
+          </div>
+
+          {/* Current Session Hint */}
+          {currentUser && !pending2faName && (
+            <div className="flex items-center justify-between gap-[var(--s3,12px)] px-[var(--s1,4px)]">
+              <div className="flex items-center gap-[var(--av-to-text,10px)] min-w-0">
+                <Avatar
+                  name={currentUser.fullName}
+                  size={28}
+                  avatarId={currentUser.avatarId}
+                  imageUrl={currentUser.avatar}
+                />
+                <span className="t-cap text-[var(--muted)] truncate">
+                  {mtxt(language, 'Signed in as', 'Connecté en tant que', 'الحساب الحالي')}{' '}
+                  <strong className="text-[var(--ink)] font-medium">{currentUser.email}</strong>
+                </span>
+              </div>
+              <span className="inline-flex items-center h-[var(--pill-h,22px)] px-[var(--pill-px,8px)] rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap shrink-0">
+                {currentUser.role}
+              </span>
+            </div>
+          )}
+
+          <p className="t-small text-[var(--muted)]">{modalSubtitle}</p>
+
+          {/* Error Banner */}
+          {error && (
+            <div
+              role="alert"
+              data-sq="card"
+              data-sq-border="solid"
+              className="p-[var(--s3,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small flex items-start gap-[var(--s2,8px)]"
+            >
+              <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Credentials / 2FA Fields */}
+          {pending2faName ? (
+            <div className="flex flex-col gap-[var(--s3,12px)]">
+              <LabelInput
+                field="Switch2FACode"
+                label={mtxt(
+                  language,
+                  '2FA or Recovery Code',
+                  'Code 2FA ou de secours',
+                  'رمز التحقق الثنائي أو الاسترداد'
+                )}
+                value={twoFaCode}
+                onChange={(val) => {
+                  setTwoFaCode(String(val));
+                  if (error) setError(null);
+                }}
+                type="text"
+                autoComplete="one-time-code"
+                autoFocus
+                disabled={isSubmitting}
+                prefix={
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                    <KeyRound size={18} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                }
+                height={44}
+                corner={12}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-[var(--s3,12px)]">
+              <LabelInput
+                field="SwitchEmail"
+                label={mtxt(language, 'Work Email', 'E-mail professionnel', 'البريد الإلكتروني المهني')}
+                value={email}
+                onChange={(val) => {
+                  setEmail(String(val));
+                  if (error) setError(null);
+                }}
+                type="email"
+                autoComplete="email"
+                autoFocus
+                disabled={isSubmitting}
+                prefix={
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                    <Mail size={18} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                }
+                height={44}
+                corner={12}
+              />
+
+              <LabelInput
+                field="SwitchPassword"
+                label={mtxt(language, 'Password', 'Mot de passe', 'كلمة المرور')}
+                value={password}
+                onChange={(val) => {
+                  setPassword(String(val));
+                  if (error) setError(null);
+                }}
+                type="password"
+                autoComplete="current-password"
+                disabled={isSubmitting}
+                prefix={
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                    <Lock size={18} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                }
+                height={44}
+                corner={12}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 px-[var(--modal-pad,24px)] py-[var(--s3,12px)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-[var(--s2,8px)]">
+          {pending2faName ? (
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="md"
+              disabled={isSubmitting}
+              onClick={() => {
+                setPending2faName(null);
+                setTwoFaCode('');
+                setError(null);
+              }}
+            >
+              {mtxt(language, 'Back', 'Retour', 'رجوع')}
+            </AtriumButton>
+          ) : (
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="md"
+              disabled={isSubmitting}
+              onClick={handleClose}
+            >
+              {cancelLabel}
+            </AtriumButton>
+          )}
+
+          <AtriumButton
+            type="submit"
+            variant="primary"
+            size="md"
+            loading={isSubmitting}
+            icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+            iconPosition="left"
+          >
+            {mtxt(language, 'Verify & Switch', 'Vérifier et basculer', 'تحقق وانتقل')}
+          </AtriumButton>
+        </div>
+      </form>
     </KineticModalShell>
   );
 };

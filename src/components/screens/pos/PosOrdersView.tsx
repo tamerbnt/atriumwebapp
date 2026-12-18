@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import { printActivePrintModal } from '../../../utils/printEngine';
 import {
   ClipboardList,
@@ -240,19 +241,19 @@ export const PosOrdersView: React.FC = () => {
   const [selectedParkedIds, setSelectedParkedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedParkedIds, setPinnedParkedIds] = useState<Set<string>>(() => new Set<string>());
 
-  const [inspectingSale, setInspectingSale] = useState<Sale | null>(null);
-  const [inspectingParked, setInspectingParked] = useState<ParkedOrder | null>(null);
+  const [inspectingSale, setInspectingSale] = useLiveEntityState<Sale>(sales);
+  const [inspectingParked, setInspectingParked] = useLiveEntityState<ParkedOrder>(parkedOrders);
   const [inspectorTab, setInspectorTab] = useState<string>('overview');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const [selectedSaleForReceipt, setSelectedSaleForReceipt] = useState<Sale | null>(null);
-  const [shareSaleForReceipt, setShareSaleForReceipt] = useState<Sale | null>(null);
-  const [emailSaleTarget, setEmailSaleTarget] = useState<Sale | null>(null);
-  const [selectedSaleForRefund, setSelectedSaleForRefund] = useState<Sale | null>(null);
+  const [selectedSaleForReceipt, setSelectedSaleForReceipt] = useLiveEntityState<Sale>(sales);
+  const [shareSaleForReceipt, setShareSaleForReceipt] = useLiveEntityState<Sale>(sales);
+  const [emailSaleTarget, setEmailSaleTarget] = useLiveEntityState<Sale>(sales);
+  const [selectedSaleForRefund, setSelectedSaleForRefund] = useLiveEntityState<Sale>(sales);
   const [unifiedInvoicePrefill, setUnifiedInvoicePrefill] = useState<UnifiedInvoiceComposerPrefill | null>(null);
   const [printUnifiedDoc, setPrintUnifiedDoc] = useState<UnifiedDocument | null>(null);
-  const [unifiedPaymentSale, setUnifiedPaymentSale] = useState<Sale | null>(null);
+  const [unifiedPaymentSale, setUnifiedPaymentSale] = useLiveEntityState<Sale>(sales);
   const [refundReason, setRefundReason] = useState('Demande Client / Avoir');
   const [refundQuantities, setRefundQuantities] = useState<Record<string, number>>({});
   const retainedSaleForReceipt = useRetainedModalValue(selectedSaleForReceipt);

@@ -2155,9 +2155,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setDriverPayouts((prev) => prev.filter((item) => item.id !== snap.id));
+        void trackLogisticsWrite('logistics_driver_payouts', snap.id, snap.payoutNumber, () =>
+          syncCoordinator.softDeleteRow('logistics_driver_payouts', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setDriverPayouts((prev) => (prev.some((item) => item.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_driver_payouts', snap.id, snap.payoutNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_driver_payouts', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertDriverPayout(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_driver_payouts', payout.id, payout.payoutNumber, () =>
@@ -2217,9 +2225,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setVehicleLogs((prev) => prev.filter((item) => item.id !== snap.id));
+        void trackLogisticsWrite('logistics_vehicle_logs', snap.id, snap.vehiclePlate, () =>
+          syncCoordinator.softDeleteRow('logistics_vehicle_logs', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setVehicleLogs((prev) => (prev.some((item) => item.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_vehicle_logs', snap.id, snap.vehiclePlate, () =>
+          syncCoordinator
+            .restoreRow('logistics_vehicle_logs', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertVehicleLog(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_vehicle_logs', log.id, log.vehiclePlate, () =>
@@ -2328,9 +2344,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setMerchantFeeInvoices((prev) => prev.filter((item) => item.id !== snap.id));
+        void trackLogisticsWrite('logistics_merchant_fee_invoices', snap.id, snap.invoiceNumber, () =>
+          syncCoordinator.softDeleteRow('logistics_merchant_fee_invoices', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setMerchantFeeInvoices((prev) => (prev.some((item) => item.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_merchant_fee_invoices', snap.id, snap.invoiceNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_merchant_fee_invoices', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertMerchantFeeInvoice(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_merchant_fee_invoices', inv.id, inv.invoiceNumber, () =>
@@ -2346,10 +2370,40 @@ export const useLogisticsData = () => {
       id: `int_${Date.now()}_${carrierIntegrations.length}`,
       ordersImportedCount: 0,
     });
+    const snap = cloneSnapshot(item);
     setCarrierIntegrations((prev) => [item, ...prev]);
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: item.storeName,
+      summary: pickLocalizedText(language, {
+        fr: `Intégration ${item.storeName} ajoutée`,
+        en: `Integration ${item.storeName} added`,
+        ar: `تمت إضافة الربط ${item.storeName}`,
+      }),
+      undo: () => {
+        setCarrierIntegrations((prev) => prev.filter((c) => c.id !== snap.id));
+        void trackLogisticsWrite('logistics_carrier_integrations', snap.id, snap.storeName, () =>
+          syncCoordinator.softDeleteRow('logistics_carrier_integrations', snap.id, currentStaffId)
+        );
+      },
+      redo: () => {
+        setCarrierIntegrations((prev) => (prev.some((c) => c.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_carrier_integrations', snap.id, snap.storeName, () =>
+          syncCoordinator
+            .restoreRow('logistics_carrier_integrations', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertCarrierIntegration(cloneSnapshot(snap), depthCtx))
+        );
+      },
+    });
     trackLogisticsWrite('logistics_carrier_integrations', item.id, item.storeName, () =>
       logisticsService.upsertCarrierIntegration(item, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return item;
   };
@@ -2357,11 +2411,42 @@ export const useLogisticsData = () => {
   const toggleCarrierIntegration = (id: string) => {
     const target = carrierIntegrations.find((c) => c.id === id);
     if (!target) return;
+    const prevSnap = cloneSnapshot(target);
     const updated = { ...target, isActive: !target.isActive };
+    const nextSnap = cloneSnapshot(updated);
     setCarrierIntegrations((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    const opId = generateIdempotencyKey('log');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'logistics_delivery',
+      operationType: 'status',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: target.storeName,
+      summary: pickLocalizedText(language, {
+        fr: updated.isActive ? `Intégration ${target.storeName} activée` : `Intégration ${target.storeName} désactivée`,
+        en: updated.isActive ? `Integration ${target.storeName} enabled` : `Integration ${target.storeName} disabled`,
+        ar: updated.isActive ? `تم تفعيل الربط ${target.storeName}` : `تم إيقاف الربط ${target.storeName}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setCarrierIntegrations((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+        void trackLogisticsWrite('logistics_carrier_integrations', prevCopy.id, prevCopy.storeName, () =>
+          logisticsService.upsertCarrierIntegration(prevCopy, depthCtx)
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setCarrierIntegrations((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
+        void trackLogisticsWrite('logistics_carrier_integrations', nextCopy.id, nextCopy.storeName, () =>
+          logisticsService.upsertCarrierIntegration(nextCopy, depthCtx)
+        );
+      },
+    });
     trackLogisticsWrite('logistics_carrier_integrations', updated.id, updated.storeName, () =>
       logisticsService.upsertCarrierIntegration(updated, depthCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
@@ -2390,9 +2475,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setFreightWaybills((prev) => prev.filter((x) => x.id !== snap.id));
+        void trackLogisticsWrite('logistics_freight_waybills', snap.id, snap.waybillNumber, () =>
+          syncCoordinator.softDeleteRow('logistics_freight_waybills', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setFreightWaybills((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_freight_waybills', snap.id, snap.waybillNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_freight_waybills', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertFreightWaybill(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_freight_waybills', item.id, item.waybillNumber, () =>
@@ -2427,9 +2520,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setMovingQuotes((prev) => prev.filter((x) => x.id !== snap.id));
+        void trackLogisticsWrite('logistics_moving_quotes', snap.id, snap.quoteNumber, () =>
+          syncCoordinator.softDeleteRow('logistics_moving_quotes', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setMovingQuotes((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_moving_quotes', snap.id, snap.quoteNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_moving_quotes', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertMovingQuote(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_moving_quotes', item.id, item.quoteNumber, () =>
@@ -2463,9 +2564,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setColdChainLogs((prev) => prev.filter((x) => x.id !== snap.id));
+        void trackLogisticsWrite('logistics_cold_chain_logs', snap.id, snap.vehiclePlate, () =>
+          syncCoordinator.softDeleteRow('logistics_cold_chain_logs', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setColdChainLogs((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_cold_chain_logs', snap.id, snap.vehiclePlate, () =>
+          syncCoordinator
+            .restoreRow('logistics_cold_chain_logs', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertColdChainLog(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_cold_chain_logs', item.id, item.vehiclePlate, () =>
@@ -2500,9 +2609,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setCustomsDossiers((prev) => prev.filter((x) => x.id !== snap.id));
+        void trackLogisticsWrite('logistics_customs_dossiers', snap.id, snap.dossierNumber, () =>
+          syncCoordinator.softDeleteRow('logistics_customs_dossiers', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setCustomsDossiers((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_customs_dossiers', snap.id, snap.dossierNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_customs_dossiers', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertCustomsDossier(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_customs_dossiers', item.id, item.dossierNumber, () =>
@@ -2537,9 +2654,17 @@ export const useLogisticsData = () => {
       }),
       undo: () => {
         setTowingDispatches((prev) => prev.filter((x) => x.id !== snap.id));
+        void trackLogisticsWrite('logistics_towing_dispatches', snap.id, snap.dispatchNumber, () =>
+          syncCoordinator.softDeleteRow('logistics_towing_dispatches', snap.id, currentStaffId)
+        );
       },
       redo: () => {
         setTowingDispatches((prev) => (prev.some((x) => x.id === snap.id) ? prev : [cloneSnapshot(snap), ...prev]));
+        void trackLogisticsWrite('logistics_towing_dispatches', snap.id, snap.dispatchNumber, () =>
+          syncCoordinator
+            .restoreRow('logistics_towing_dispatches', snap.id, currentStaffId)
+            .then(() => logisticsService.upsertTowingDispatch(cloneSnapshot(snap), depthCtx))
+        );
       },
     });
     trackLogisticsWrite('logistics_towing_dispatches', item.id, item.dispatchNumber, () =>

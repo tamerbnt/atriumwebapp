@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import { History, ArrowDownUp, Printer, Eye } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
@@ -108,7 +109,7 @@ export const PosHistoryView: React.FC = () => {
   const [saleSortBy, setSaleSortBy] = useState<string>('date');
   const [saleSortDir, setSaleSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const [inspectingSale, setInspectingSale] = useState<Sale | null>(null);
+  const [inspectingSale, setInspectingSale] = useLiveEntityState<Sale>(sales || []);
   const [inspectorTab, setInspectorTab] = useState<string>('overview');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);

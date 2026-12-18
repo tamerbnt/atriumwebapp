@@ -1472,6 +1472,315 @@ async function createApp() {
   });
 
   // =========================================================================
+  // STAFF LOGIN PROVISIONING — SECURE SERVER-SIDE SUPABASE AUTH MANAGEMENT
+  // =========================================================================
+  const staffProvisionRateBuckets = new Map<string, { count: number; resetAt: number }>();
+  const WEAK_STAFF_PASSWORDS = new Set([
+    'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
+    'azerty123', 'azertyui', 'qwerty123', 'qwertyui', 'admin123', 'welcome1',
+    'atrium123', 'staff123', '00000000', '11111111',
+  ]);
+
+  app.post('/api/staff/provision-access', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as {
+      businessId?: string;
+      branchId?: string | null;
+      staffId?: string | null;
+      fullName?: string;
+      email?: string;
+      role?: string;
+      roleKey?: string;
+      password?: string;
+      mustChangePassword?: boolean;
+    };
+
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const branchId = typeof body.branchId === 'string' && body.branchId.trim() ? body.branchId.trim() : null;
+    const rawStaffId = typeof body.staffId === 'string' && body.staffId.trim() ? body.staffId.trim() : null;
+    const fullName = typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 120) : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const role = typeof body.role === 'string' && body.role.trim() ? body.role.trim().slice(0, 64) : 'Staff';
+    const roleKey = typeof body.roleKey === 'string' && body.roleKey.trim() ? body.roleKey.trim().slice(0, 64) : role;
+    const password = typeof body.password === 'string' ? body.password : '';
+    const mustChangePassword = Boolean(body.mustChangePassword);
+
+    if (!businessId || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'Valid businessId and email are required.' });
+      return;
+    }
+
+    const authz = await resolveBusinessAuthorization({ req, businessId, branchId });
+    if (!authz.allowed || !authz.ownerUserId) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied.' });
+      return;
+    }
+
+    const authedReq = req as AuthedRequest;
+    const actorKey = `${authz.ownerUserId}:${authedReq.authUserId || req.ip || 'anon'}`;
+    const nowMs = Date.now();
+    const bucket = staffProvisionRateBuckets.get(actorKey);
+    if (bucket && bucket.resetAt > nowMs) {
+      if (bucket.count >= 25) {
+        res.status(429).json({ ok: false, error: 'Too many account provisioning requests. Please wait a few minutes.' });
+        return;
+      }
+      bucket.count += 1;
+    } else {
+      staffProvisionRateBuckets.set(actorKey, { count: 1, resetAt: nowMs + 5 * 60 * 1000 });
+    }
+
+    if (password.length > 0) {
+      const emailLocal = email.split('@')[0] || '';
+      if (
+        password.length < 8 ||
+        password.length > 128 ||
+        !/[A-Za-z]/.test(password) ||
+        !/\d/.test(password) ||
+        WEAK_STAFF_PASSWORDS.has(password.toLowerCase()) ||
+        (emailLocal.length >= 4 && password.toLowerCase().includes(emailLocal))
+      ) {
+        res.status(400).json({
+          ok: false,
+          errorCode: 'WEAK_PASSWORD',
+          error: 'Password must be 8–128 characters with letters and numbers, and avoid common patterns or the email.',
+        });
+        return;
+      }
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !serviceRoleKey || !supabaseUrl.startsWith('http')) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'ADMIN_AUTH_UNCONFIGURED',
+        error: 'Server-side Supabase admin credentials (SUPABASE_SERVICE_ROLE_KEY) are not configured.',
+      });
+      return;
+    }
+
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const acting = extractActingStaffClaims(req);
+    if (acting.present && !acting.valid) {
+      res.status(401).json({ ok: false, error: 'Invalid acting staff session.' });
+      return;
+    }
+    const isDemoBypass = !IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true' && !authedReq.authUserId;
+    const isCallerOwner =
+      isDemoBypass ||
+      (Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+        (!acting.present || isOwnerRoleName(acting.claims?.role)));
+    if (!isCallerOwner) {
+      if (!authedReq.authUserId && !acting.present) {
+        res.status(401).json({ ok: false, error: 'Authentication required to manage staff login credentials.' });
+        return;
+      }
+      const lookupRoleFromToken = acting.present && acting.claims ? acting.claims.role.toLowerCase() : null;
+      const { data: callerStaff } = authedReq.authUserId
+        ? await admin
+            .from('staff')
+            .select('role, is_active, status')
+            .eq('account_id', authz.ownerUserId)
+            .eq('auth_user_id', authedReq.authUserId)
+            .is('deleted_at', null)
+            .maybeSingle()
+        : { data: null };
+      const callerRole = lookupRoleFromToken || String(callerStaff?.role || '').toLowerCase();
+      if (
+        (!lookupRoleFromToken &&
+          (!callerStaff ||
+            callerStaff.is_active === false ||
+            callerStaff.status === 'frozen' ||
+            callerStaff.status === 'terminated')) ||
+        !['owner', 'admin', 'superadmin', 'manager', 'director', 'branch manager', 'hr_casting'].includes(callerRole)
+      ) {
+        res.status(403).json({ ok: false, error: 'Only owners or managers can manage staff login credentials.' });
+        return;
+      }
+      if (isOwnerRoleName(role)) {
+        res.status(403).json({ ok: false, error: 'Only the workspace owner can provision an owner account.' });
+        return;
+      }
+    }
+
+    try {
+      let existingStaffRow: { id: string; auth_user_id: string | null; role: string | null; account_id: string } | null = null;
+      if (rawStaffId && UUID_RE.test(rawStaffId)) {
+        const { data: stRow } = await admin
+          .from('staff')
+          .select('id, auth_user_id, role, account_id')
+          .eq('id', rawStaffId)
+          .eq('account_id', authz.ownerUserId)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (stRow) {
+          existingStaffRow = stRow as { id: string; auth_user_id: string | null; role: string | null; account_id: string };
+          if (!isCallerOwner && isOwnerRoleName(stRow.role)) {
+            res.status(403).json({ ok: false, error: 'Only the workspace owner can modify owner login credentials.' });
+            return;
+          }
+        }
+      }
+
+      let authUserId = existingStaffRow?.auth_user_id || null;
+      let action: 'created' | 'updated' | 'linked' = 'updated';
+
+      if (authUserId) {
+        if (password || email) {
+          const updatePayload: Record<string, unknown> = {
+            email,
+            user_metadata: {
+              full_name: fullName || undefined,
+              role: role.toLowerCase(),
+              role_key: roleKey,
+              account_id: authz.ownerUserId,
+              business_id: businessId,
+              branch_id: branchId,
+              ...(password ? { must_change_password: mustChangePassword } : {}),
+            },
+          };
+          if (password) {
+            updatePayload.password = password;
+            updatePayload.email_confirm = true;
+          }
+          const { error: updErr } = await admin.auth.admin.updateUserById(authUserId, updatePayload);
+          if (updErr) {
+            res.status(400).json({ ok: false, error: redactSecrets(updErr.message) });
+            return;
+          }
+        }
+      } else {
+        if (!password) {
+          res.status(400).json({
+            ok: false,
+            errorCode: 'PASSWORD_REQUIRED',
+            error: 'A password is required to create a new staff login account.',
+          });
+          return;
+        }
+
+        // Enforce live staff quota before provisioning a new auth login
+        const { data: entitlement, error: entErr } = await admin.rpc('check_account_license_entitlement', {
+          p_account_id: authz.ownerUserId,
+          p_resource: 'staff',
+          p_current_count: 0,
+        });
+        if (!entErr && entitlement && typeof entitlement === 'object' && (entitlement as { allowed?: boolean }).allowed === false) {
+          res.status(403).json({
+            ok: false,
+            errorCode: 'limit_reached',
+            error: 'User limit reached for your current plan. Upgrade to add more staff logins.',
+          });
+          return;
+        }
+
+        const { data: created, error: createErr } = await admin.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: {
+            full_name: fullName,
+            role: role.toLowerCase(),
+            role_key: roleKey,
+            account_id: authz.ownerUserId,
+            business_id: businessId,
+            branch_id: branchId,
+            provisioned_by_admin: true,
+            must_change_password: mustChangePassword,
+          },
+        });
+
+        if (createErr || !created?.user?.id) {
+          const msg = String(createErr?.message || '');
+          const alreadyExists = /already been registered|already exists|duplicate/i.test(msg);
+          if (alreadyExists) {
+            // Never overwrite credentials for an auth user outside this tenant account
+            const { data: sameTenantStaff } = await admin
+              .from('staff')
+              .select('id, auth_user_id, role')
+              .eq('account_id', authz.ownerUserId)
+              .ilike('email', email)
+              .is('deleted_at', null)
+              .not('auth_user_id', 'is', null)
+              .maybeSingle();
+            if (sameTenantStaff?.auth_user_id && (!isCallerOwner ? !isOwnerRoleName(sameTenantStaff.role) : true)) {
+              const { error: updExistingErr } = await admin.auth.admin.updateUserById(
+                String(sameTenantStaff.auth_user_id),
+                {
+                  password,
+                  email_confirm: true,
+                  user_metadata: {
+                    full_name: fullName || undefined,
+                    role: role.toLowerCase(),
+                    role_key: roleKey,
+                    account_id: authz.ownerUserId,
+                    business_id: businessId,
+                    branch_id: branchId,
+                    must_change_password: mustChangePassword,
+                  },
+                }
+              );
+              if (updExistingErr) {
+                res.status(400).json({ ok: false, error: redactSecrets(updExistingErr.message) });
+                return;
+              }
+              authUserId = String(sameTenantStaff.auth_user_id);
+              action = 'linked';
+            } else {
+              res.status(409).json({
+                ok: false,
+                errorCode: 'EMAIL_ALREADY_REGISTERED',
+                error: 'This email is already registered to another account. Use an email invitation or a different work email.',
+              });
+              return;
+            }
+          } else {
+            res.status(400).json({ ok: false, error: redactSecrets(msg || 'Failed to create staff login account.') });
+            return;
+          }
+        } else {
+          authUserId = created.user.id;
+          action = 'created';
+        }
+      }
+
+      if (existingStaffRow && authUserId) {
+        const extPatch: Record<string, unknown> = {
+          auth_user_id: authUserId,
+          email,
+          can_login_email: true,
+          must_change_password: mustChangePassword,
+          role_key: roleKey,
+          updated_at: new Date().toISOString(),
+        };
+        const { error: patchErr } = await admin.from('staff').update(extPatch).eq('id', existingStaffRow.id);
+        if (patchErr && (patchErr.code === '42703' || patchErr.code === 'PGRST204' || /column .* does not exist/i.test(patchErr.message))) {
+          await admin
+            .from('staff')
+            .update({ auth_user_id: authUserId, email, updated_at: new Date().toISOString() })
+            .eq('id', existingStaffRow.id);
+        }
+      }
+
+      res.status(action === 'created' ? 201 : 200).json({
+        ok: true,
+        action,
+        authUserId,
+        email,
+        mustChangePassword,
+      });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: redactSecrets(err instanceof Error ? err.message : 'Unexpected provisioning error.'),
+      });
+    }
+  });
+
+  // =========================================================================
   // STAFF INVITATIONS — SINGLE-ACCOUNT EMAIL LINKING (HASHED SINGLE-USE TOKENS)
   // =========================================================================
   app.post('/api/staff/invites', requireValidUserIfConfigured, async (req, res) => {
@@ -1710,6 +2019,204 @@ async function createApp() {
       return;
     }
     res.json({ ok: true, ...parsed });
+  });
+
+  app.post('/api/auth/verify-facility-switch', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : '';
+    const expectedAccountId =
+      typeof body.expectedAccountId === 'string' ? body.expectedAccountId.trim() : '';
+    const maxAttempts =
+      typeof body.maxAttempts === 'number' && Number.isFinite(body.maxAttempts)
+        ? Math.max(3, Math.min(20, Math.round(body.maxAttempts)))
+        : 5;
+    const lockoutSeconds =
+      typeof body.lockoutSeconds === 'number' && Number.isFinite(body.lockoutSeconds)
+        ? Math.max(30, Math.min(3600, Math.round(body.lockoutSeconds)))
+        : 15 * 60;
+
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_EMAIL', error: 'A valid email address is required.' });
+      return;
+    }
+    if (!password) {
+      res.status(400).json({ ok: false, errorCode: 'MISSING_PASSWORD', error: 'Password is required.' });
+      return;
+    }
+    if (!businessId || !branchId) {
+      res.status(400).json({ ok: false, errorCode: 'MISSING_TARGET', error: 'Target business and branch are required.' });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!supabaseUrl || !anonKey) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'CLOUD_AUTH_NOT_CONFIGURED',
+        error: 'Cloud authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    const lockScope = businessId || 'global';
+    const lockId = `switch::${rawEmail}`;
+    const lock = getPinLockStatus(lockScope, lockId, Date.now(), maxAttempts);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: lock.retryAfterSeconds,
+        errorCode: 'LOCKED_OUT',
+        error: 'Too many failed verification attempts. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: authData, error: authErr } = await authClient.auth.signInWithPassword({
+      email: rawEmail,
+      password,
+    });
+
+    if (authErr || !authData?.session?.access_token || !authData?.user) {
+      const nextLock = recordFailedPinAttempt(lockScope, lockId, Date.now(), maxAttempts, lockoutSeconds);
+      res.status(nextLock.locked ? 429 : 401).json({
+        ok: false,
+        locked: nextLock.locked,
+        retryAfterSeconds: nextLock.retryAfterSeconds,
+        errorCode: 'INVALID_CREDENTIALS',
+        error: nextLock.locked
+          ? 'Too many failed verification attempts. Please wait before trying again.'
+          : 'Invalid email or password.',
+      });
+      return;
+    }
+
+    const accessToken = authData.session.access_token;
+    const refreshToken = authData.session.refresh_token;
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const targetBranchUuid = UUID_RE.test(branchId) ? branchId : null;
+    const targetBusinessUuid = UUID_RE.test(businessId) ? businessId : null;
+
+    let rpcRes = await userClient.rpc('resolve_auth_context', {
+      p_target_branch_id: targetBranchUuid,
+    });
+    if (rpcRes.error && /function .* does not exist|p_target_branch_id/i.test(rpcRes.error.message || '')) {
+      rpcRes = await userClient.rpc('resolve_auth_context', {});
+    }
+
+    if (rpcRes.error || !rpcRes.data || typeof rpcRes.data !== 'object') {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: 'CONTEXT_RESOLUTION_FAILED',
+        error: 'Unable to verify permissions for this workspace.',
+      });
+      return;
+    }
+
+    const d = rpcRes.data as Record<string, unknown>;
+    const resolvedState = String(d.state || d.role_kind || 'onboarding_required');
+    const resolvedAccountId = d.account_id ? String(d.account_id) : null;
+    const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
+      ? d.allowed_business_ids.map((id) => String(id))
+      : [];
+    const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
+      ? d.allowed_branch_ids.map((id) => String(id))
+      : [];
+    const branchRolesRaw =
+      d.branch_roles && typeof d.branch_roles === 'object' && !Array.isArray(d.branch_roles)
+        ? (d.branch_roles as Record<string, unknown>)
+        : {};
+    const branchRoles: Record<string, string> = {};
+    for (const [k, v] of Object.entries(branchRolesRaw)) {
+      if (typeof v === 'string' && v.trim()) {
+        branchRoles[k] = v.trim();
+      }
+    }
+
+    if (resolvedState === 'disabled') {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: 'ACCOUNT_DISABLED',
+        error: 'This account is currently suspended or disabled.',
+      });
+      return;
+    }
+    if (resolvedState !== 'owner' && resolvedState !== 'staff') {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: 'ACCESS_DENIED',
+        error: 'This account does not have active access to the requested branch.',
+      });
+      return;
+    }
+    if (expectedAccountId && UUID_RE.test(expectedAccountId) && resolvedAccountId && resolvedAccountId !== expectedAccountId) {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: 'WRONG_ACCOUNT',
+        error: 'This email does not belong to the target organization.',
+      });
+      return;
+    }
+    if (
+      (targetBranchUuid && !allowedBranchIds.includes(targetBranchUuid)) ||
+      (targetBusinessUuid && !allowedBusinessIds.includes(targetBusinessUuid))
+    ) {
+      await userClient.auth.signOut().catch(() => {});
+      res.status(403).json({
+        ok: false,
+        errorCode: 'BRANCH_UNAUTHORIZED',
+        error: 'This email is not authorized to access the selected business or branch.',
+      });
+      return;
+    }
+
+    clearPinLockout(lockScope, lockId);
+
+    const mappedRole =
+      (targetBranchUuid && branchRoles[targetBranchUuid]) ||
+      branchRoles[branchId] ||
+      (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : 'Staff');
+
+    res.json({
+      ok: true,
+      context: {
+        state: resolvedState,
+        accountId: resolvedAccountId,
+        staffId: d.staff_id ? String(d.staff_id) : authData.user.id,
+        fullName:
+          (typeof d.full_name === 'string' && d.full_name.trim()) ||
+          (typeof authData.user.user_metadata?.full_name === 'string' &&
+            authData.user.user_metadata.full_name.trim()) ||
+          rawEmail.split('@')[0],
+        email: (typeof d.email === 'string' && d.email.trim()) || authData.user.email || rawEmail,
+        role: mappedRole,
+        branchId: targetBranchUuid || (d.branch_id ? String(d.branch_id) : branchId),
+        allowedBusinessIds,
+        allowedBranchIds,
+        branchRoles,
+      },
+      sessionTokens: {
+        accessToken,
+        refreshToken,
+      },
+    });
   });
 
   app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, async (req, res) => {

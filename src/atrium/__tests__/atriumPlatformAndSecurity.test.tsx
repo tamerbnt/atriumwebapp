@@ -6,7 +6,7 @@ import { MembershipFinanceView } from '../../components/screens/membership/Membe
 import { LegalVaultView } from '../../components/screens/legal/LegalVaultView';
 import { SettingsScreen } from '../../components/screens/SettingsScreen';
 import { TopBar } from '../../components/layout/TopBar';
-import { setLanguageAction, switchBusinessAction, useAtriumStore, atriumActions, getGlobalState, loginWithPinAction, useAtriumActions, showToast, dismissToast, setScreenAction, requestFacilitySwitchAction, cancelFacilitySwitchAction, confirmFacilitySwitchAction } from '../../services/store';
+import { setLanguageAction, switchBusinessAction, useAtriumStore, atriumActions, getGlobalState, loginWithPinAction, useAtriumActions, showToast, dismissToast, setScreenAction, requestFacilitySwitchAction, cancelFacilitySwitchAction, confirmFacilitySwitchAction, confirmFacilitySwitchWithCredentialsAction, resolveStaffAssignmentForFacility } from '../../services/store';
 import { getLocalStorageItem } from '../../config/localStorageRegistry';
 import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import { clearOfflineQueue, clearQuarantinedMutations } from '../../lib/supabase/offlineQueue';
@@ -733,7 +733,7 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     expect(jumpPillSrc).toContain('className="atr-jump-fab-lab"');
   });
 
-  it('requires confirmation via GlobalFacilitySwitchModalHost for global and workspace switches and skips modal when clicking active facility', () => {
+  it('requires email and password via GlobalFacilitySwitchModalHost for global and workspace switches and maps exact per-branch roles', async () => {
     setLanguageAction('en');
     cancelFacilitySwitchAction();
 
@@ -752,7 +752,7 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     expect(openedSame).toBe(false);
     expect(getGlobalState().pendingFacilitySwitch).toBeNull();
 
-    // 2. Requesting switch from global Sidebar sets pendingFacilitySwitch and renders "Stay here" cancel copy
+    // 2. Requesting switch from global Sidebar sets pendingFacilitySwitch and renders design-system email/password modal
     const openedGlobal = requestFacilitySwitchAction({
       businessId: otherBiz!.id,
       source: 'global',
@@ -762,17 +762,23 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
 
     const globalModalHtml = renderToStaticMarkup(<GlobalFacilitySwitchModalHost />);
     expect(globalModalHtml).toContain('data-workspace-switch-modal="true"');
-    expect(globalModalHtml).not.toContain('atr-obsidian-dot-matrix');
+    expect(globalModalHtml).toContain('data-sq="panel"');
+    expect(globalModalHtml).toContain('type="email"');
+    expect(globalModalHtml).toContain('type="password"');
     expect(globalModalHtml).toContain('data-switch-source="global"');
     expect(globalModalHtml).toContain('Stay here');
-    expect(globalModalHtml).toContain('Confirm &amp; Switch');
+    expect(globalModalHtml).toContain('Verify &amp; Switch');
+
+    // Silent unauthenticated confirm is blocked
+    expect(confirmFacilitySwitchAction()).toBe(false);
+    expect(getGlobalState().currentBusinessId).toBe(activeBizId);
 
     // Cancel clears pending switch without changing business
     cancelFacilitySwitchAction();
     expect(getGlobalState().pendingFacilitySwitch).toBeNull();
     expect(getGlobalState().currentBusinessId).toBe(activeBizId);
 
-    // 3. Requesting switch from Workspace drilldown shows "Stay in Workspace" and confirming updates active business/screen
+    // 3. Requesting switch from Workspace drilldown shows "Stay in Workspace" and requires non-empty email + password
     const openedWs = requestFacilitySwitchAction({
       businessId: otherBiz!.id,
       screen: 'finance',
@@ -784,7 +790,119 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     expect(wsModalHtml).toContain('data-switch-source="workspace"');
     expect(wsModalHtml).toContain('Stay in Workspace');
 
-    confirmFacilitySwitchAction();
+    const missingPw = await confirmFacilitySwitchWithCredentialsAction({
+      email: getGlobalState().account.email,
+      password: '',
+    });
+    expect(missingPw.success).toBe(false);
+    expect(getGlobalState().currentBusinessId).toBe(activeBizId);
+
+    // Same email with different roles across branches maps to the exact branch role
+    const otherBranch = getGlobalState().branches.find((b) => b.businessId === otherBiz!.id && b.isActive !== false);
+    const dualEmail = 'dual.role@atrium.test';
+    const baseState = getGlobalState();
+    const mappedA = resolveStaffAssignmentForFacility({
+      email: dualEmail,
+      businessId: activeBizId,
+      branchId: activeBranchId,
+      state: {
+        ...baseState,
+        staff: [
+          ...baseState.staff,
+          {
+            id: 'st_dual_a',
+            tenantId: baseState.account.id,
+            facilityId: activeBranchId,
+            branchId: activeBranchId,
+            businessId: activeBizId,
+            fullName: 'Dual User',
+            email: dualEmail,
+            phoneNumber: '0550000001',
+            role: 'Manager',
+            roleRank: 4,
+            isActive: true,
+            hireDate: '2026-01-01',
+            salary: 0,
+            paymentDay: 1,
+            allowedModules: [],
+          },
+          {
+            id: 'st_dual_b',
+            tenantId: baseState.account.id,
+            facilityId: otherBranch?.id || otherBiz!.id,
+            branchId: otherBranch?.id || otherBiz!.id,
+            businessId: otherBiz!.id,
+            fullName: 'Dual User',
+            email: dualEmail,
+            phoneNumber: '0550000001',
+            role: 'Cashier',
+            roleRank: 2,
+            isActive: true,
+            hireDate: '2026-01-01',
+            salary: 0,
+            paymentDay: 1,
+            allowedModules: [],
+          },
+        ],
+      },
+    });
+    expect(mappedA.allowed).toBe(true);
+    if (mappedA.allowed) expect(mappedA.user.role).toBe('Manager');
+
+    const mappedB = resolveStaffAssignmentForFacility({
+      email: dualEmail,
+      businessId: otherBiz!.id,
+      branchId: otherBranch?.id || otherBiz!.id,
+      state: {
+        ...baseState,
+        staff: [
+          ...baseState.staff,
+          {
+            id: 'st_dual_a',
+            tenantId: baseState.account.id,
+            facilityId: activeBranchId,
+            branchId: activeBranchId,
+            businessId: activeBizId,
+            fullName: 'Dual User',
+            email: dualEmail,
+            phoneNumber: '0550000001',
+            role: 'Manager',
+            roleRank: 4,
+            isActive: true,
+            hireDate: '2026-01-01',
+            salary: 0,
+            paymentDay: 1,
+            allowedModules: [],
+          },
+          {
+            id: 'st_dual_b',
+            tenantId: baseState.account.id,
+            facilityId: otherBranch?.id || otherBiz!.id,
+            branchId: otherBranch?.id || otherBiz!.id,
+            businessId: otherBiz!.id,
+            fullName: 'Dual User',
+            email: dualEmail,
+            phoneNumber: '0550000001',
+            role: 'Cashier',
+            roleRank: 2,
+            isActive: true,
+            hireDate: '2026-01-01',
+            salary: 0,
+            paymentDay: 1,
+            allowedModules: [],
+          },
+        ],
+      },
+    });
+    expect(mappedB.allowed).toBe(true);
+    if (mappedB.allowed) expect(mappedB.user.role).toBe('Cashier');
+
+    // Valid owner credentials confirm switch and update active business/screen
+    const validSwitch = await confirmFacilitySwitchWithCredentialsAction({
+      email: getGlobalState().account.email,
+      password: 'verified-password',
+    });
+    expect(validSwitch.success).toBe(true);
     expect(getGlobalState().pendingFacilitySwitch).toBeNull();
     expect(getGlobalState().currentBusinessId).toBe(otherBiz!.id);
     expect(getGlobalState().activeScreen).toBe('finance');

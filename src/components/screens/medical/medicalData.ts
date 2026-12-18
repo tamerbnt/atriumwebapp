@@ -1721,6 +1721,7 @@ export const useMedicalData = () => {
     input: Omit<MedicalPractitioner, 'id'> & { id?: string }
   ): MedicalPractitioner => {
     const existing = input.id ? latestRef.current.practitioners.find((p) => p.id === input.id) : undefined;
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextDoc: MedicalPractitioner = {
       ...(existing || {}),
       ...input,
@@ -1731,18 +1732,70 @@ export const useMedicalData = () => {
           : `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
       branchId: (input as { branchId?: string }).branchId || activeBranchId,
     } as MedicalPractitioner;
+    const nextSnap = cloneSnapshot(nextDoc);
     setPractitioners((prev) => {
       const exists = prev.some((p) => p.id === nextDoc.id);
       return exists ? prev.map((p) => (p.id === nextDoc.id ? nextDoc : p)) : [nextDoc, ...prev];
     });
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextDoc.fullName,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Praticien ${nextDoc.fullName} modifié`,
+        en: `Practitioner ${nextDoc.fullName} updated`,
+        ar: `تم تعديل الطبيب ${nextDoc.fullName}`,
+      } : {
+        fr: `Praticien ${nextDoc.fullName} ajouté`,
+        en: `Practitioner ${nextDoc.fullName} added`,
+        ar: `تمت إضافة الطبيب ${nextDoc.fullName}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setPractitioners((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
+          trackMedWrite('medical_staff', prevCopy.id, prevCopy.fullName, () =>
+            medicalService.upsertPractitioner(prevCopy, medCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setPractitioners((prev) => prev.filter((p) => p.id !== nextSnap.id));
+          trackMedWrite('medical_staff', nextSnap.id, nextSnap.fullName, () =>
+            medicalService.deletePractitioner(nextSnap.id, currentStaffId),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setPractitioners((prev) =>
+          prev.some((p) => p.id === re.id) ? prev.map((p) => (p.id === re.id ? re : p)) : [re, ...prev]
+        );
+        trackMedWrite('medical_staff', re.id, re.fullName, () =>
+          prevSnap
+            ? medicalService.upsertPractitioner(re, medCtx)
+            : syncCoordinator
+                .restoreRow('medical_staff', re.id, currentStaffId)
+                .then(() => medicalService.upsertPractitioner(re, medCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackMedWrite('medical_staff', nextDoc.id, nextDoc.fullName, () =>
       medicalService.upsertPractitioner(nextDoc, medCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return nextDoc;
   };
 
   const upsertNgapAct = (act: NgapActDefinition): NgapActDefinition => {
+    const existing = latestRef.current.ngapActs.find((a) => a.code === act.code);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const normalized: NgapActDefinition = {
       ...act,
       conventionFeeDzd: Number(act.conventionFeeDzd || 0),
@@ -1752,14 +1805,64 @@ export const useMedicalData = () => {
       ),
       linkedConsumables: Array.isArray(act.linkedConsumables) ? act.linkedConsumables : [],
     };
+    const nextSnap = cloneSnapshot(normalized);
     setNgapActs((prev) => {
       const idx = prev.findIndex((a) => a.code === normalized.code);
       return idx >= 0 ? prev.map((a) => (a.code === normalized.code ? normalized : a)) : [...prev, normalized];
     });
     const recordId = toValidUuid(`ngap_${activeBranchId}_${normalized.code}`);
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: `${normalized.code} — ${normalized.label}`,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Acte NGAP ${normalized.code} modifié`,
+        en: `NGAP act ${normalized.code} updated`,
+        ar: `تم تعديل الإجراء ${normalized.code}`,
+      } : {
+        fr: `Acte NGAP ${normalized.code} ajouté`,
+        en: `NGAP act ${normalized.code} added`,
+        ar: `تمت إضافة الإجراء ${normalized.code}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setNgapActs((prev) => prev.map((a) => (a.code === prevCopy.code ? prevCopy : a)));
+          trackMedWrite('medical_ngap_acts', recordId, `${prevCopy.code} — ${prevCopy.label}`, () =>
+            medicalService.upsertNgapAct(prevCopy, medCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setNgapActs((prev) => prev.filter((a) => a.code !== nextSnap.code));
+          trackMedWrite('medical_ngap_acts', recordId, `${nextSnap.code} — ${nextSnap.label}`, () =>
+            syncCoordinator.softDeleteRow('medical_ngap_acts', recordId, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setNgapActs((prev) =>
+          prev.some((a) => a.code === re.code) ? prev.map((a) => (a.code === re.code ? re : a)) : [...prev, re]
+        );
+        trackMedWrite('medical_ngap_acts', recordId, `${re.code} — ${re.label}`, () =>
+          prevSnap
+            ? medicalService.upsertNgapAct(re, medCtx)
+            : syncCoordinator
+                .restoreRow('medical_ngap_acts', recordId, currentStaffId)
+                .then(() => medicalService.upsertNgapAct(re, medCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackMedWrite('medical_ngap_acts', recordId, `${normalized.code} — ${normalized.label}`, () =>
       medicalService.upsertNgapAct(normalized, medCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return normalized;
   };

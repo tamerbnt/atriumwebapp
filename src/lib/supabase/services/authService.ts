@@ -144,12 +144,15 @@ export const authService = {
     };
   },
 
-  async resolveAuthContext(): Promise<{
+  async resolveAuthContext(targetBranchId?: string | null): Promise<{
     state: 'owner' | 'staff' | 'invite_pending' | 'onboarding_required' | 'unauthenticated' | 'disabled';
     accountId: string | null;
     staffId: string | null;
     role: string | null;
     branchId: string | null;
+    allowedBusinessIds?: string[];
+    allowedBranchIds?: string[];
+    branchRoles?: Record<string, string>;
     inviteId?: string | null;
     invitedEmail?: string | null;
     accountName?: string | null;
@@ -166,7 +169,16 @@ export const authService = {
         args?: Record<string, unknown>
       ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-      const { data, error } = await rpcFn('resolve_auth_context', {});
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const cleanTarget = targetBranchId && UUID_RE.test(targetBranchId) ? targetBranchId : null;
+      let { data, error } = await rpcFn('resolve_auth_context', {
+        p_target_branch_id: cleanTarget,
+      });
+      if (error && /function .* does not exist|p_target_branch_id/i.test(error.message || '')) {
+        const fallback = await rpcFn('resolve_auth_context', {});
+        data = fallback.data;
+        error = fallback.error;
+      }
       if (error || !data || typeof data !== 'object') {
         console.warn('[authService] resolveAuthContext failed:', error?.message);
         return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
@@ -177,9 +189,22 @@ export const authService = {
         d.pending_invite && typeof d.pending_invite === 'object'
           ? (d.pending_invite as Record<string, unknown>)
           : null;
+      const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
+        ? d.allowed_business_ids.map((id) => String(id))
+        : [];
       const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
         ? d.allowed_branch_ids.map((id) => String(id))
         : [];
+      const branchRolesRaw =
+        d.branch_roles && typeof d.branch_roles === 'object' && !Array.isArray(d.branch_roles)
+          ? (d.branch_roles as Record<string, unknown>)
+          : {};
+      const branchRoles: Record<string, string> = {};
+      for (const [k, v] of Object.entries(branchRolesRaw)) {
+        if (typeof v === 'string' && v.trim()) {
+          branchRoles[k] = v.trim();
+        }
+      }
       const resolvedState = String(d.state || d.role_kind || 'onboarding_required') as
         | 'owner'
         | 'staff'
@@ -191,12 +216,17 @@ export const authService = {
         state: resolvedState,
         accountId: d.account_id ? String(d.account_id) : null,
         staffId: d.staff_id ? String(d.staff_id) : null,
-        role: d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : pendingInvite?.role ? String(pendingInvite.role) : null,
+        role:
+          (cleanTarget && branchRoles[cleanTarget]) ||
+          (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : pendingInvite?.role ? String(pendingInvite.role) : null),
         branchId: d.branch_id
           ? String(d.branch_id)
           : pendingInvite?.branch_id
           ? String(pendingInvite.branch_id)
           : allowedBranchIds[0] || null,
+        allowedBusinessIds,
+        allowedBranchIds,
+        branchRoles,
         inviteId: d.invite_id ? String(d.invite_id) : pendingInvite?.id ? String(pendingInvite.id) : null,
         invitedEmail: d.email ? String(d.email) : pendingInvite?.email ? String(pendingInvite.email) : null,
         accountName: d.account_name
@@ -210,6 +240,94 @@ export const authService = {
       console.warn('[authService] resolveAuthContext error:', err);
       return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
     }
+  },
+
+  async verifyFacilitySwitchCredentials(params: {
+    email: string;
+    password: string;
+    businessId: string;
+    branchId: string;
+    expectedAccountId?: string;
+    maxAttempts?: number;
+    lockoutSeconds?: number;
+  }): Promise<{
+    ok: boolean;
+    error?: string;
+    errorCode?: string;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    context?: {
+      state: 'owner' | 'staff';
+      accountId: string | null;
+      staffId: string;
+      fullName: string;
+      email: string;
+      role: string;
+      branchId: string;
+      allowedBusinessIds: string[];
+      allowedBranchIds: string[];
+      branchRoles: Record<string, string>;
+    };
+    sessionTokens?: {
+      accessToken: string;
+      refreshToken: string;
+    };
+  }> {
+    try {
+      const resp = await fetch('/api/auth/verify-facility-switch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok || data.ok !== true) {
+        return {
+          ok: false,
+          error: typeof data.error === 'string' ? data.error : 'Unable to verify credentials.',
+          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+          locked: Boolean(data.locked),
+          retryAfterSeconds:
+            typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : undefined,
+        };
+      }
+      return {
+        ok: true,
+        context: data.context as {
+          state: 'owner' | 'staff';
+          accountId: string | null;
+          staffId: string;
+          fullName: string;
+          email: string;
+          role: string;
+          branchId: string;
+          allowedBusinessIds: string[];
+          allowedBranchIds: string[];
+          branchRoles: Record<string, string>;
+        },
+        sessionTokens: data.sessionTokens as {
+          accessToken: string;
+          refreshToken: string;
+        },
+      };
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'NETWORK_ERROR',
+        error: 'Unable to reach authentication server.',
+      };
+    }
+  },
+
+  async applyVerifiedSession(accessToken: string, refreshToken: string): Promise<{ error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error('Supabase is not configured') };
+    }
+    const { error } = await client.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    return { error: error ? new Error(error.message) : null };
   },
 
   async claimStaffInvite(inviteToken: string): Promise<{

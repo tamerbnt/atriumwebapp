@@ -27,6 +27,13 @@ import {
   isEffectiveOnline,
   setDevNetworkMode,
 } from './syncStatusStore';
+import {
+  getKnownServerVersion,
+  invalidateKnownServerVersion,
+  isApplyingUndoContext,
+  recordKnownServerVersion,
+  trackUndoDbPromise,
+} from '../undoSyncBridge';
 
 export interface TraceEnvelopeContext {
   accountId?: string | null;
@@ -187,6 +194,7 @@ export function subscribeConcurrencyConflicts(
 }
 
 export function emitConcurrencyConflict(event: ConcurrencyConflictEvent): void {
+  recordKnownServerVersion(event.table, event.recordId, event.serverVersion);
   recordSyncOutcome(event.table, event.recordId, {
     success: false,
     queued: false,
@@ -734,13 +742,22 @@ export const syncCoordinator = {
     payload: Record<string, any>,
     options?: MutateOptions
   ): Promise<MutateResult> {
+    const promise = (async (): Promise<MutateResult> => {
     if (isPhase2_5TableQuarantined(table)) {
       return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
+    const inUndoContext = isApplyingUndoContext();
     const versionCol = options?.versionColumn || 'version';
-    const expectedVersion = options?.expectedVersion ?? payload?.[versionCol];
+    const recordIdStr = payload?.id ? String(payload.id) : undefined;
+    const knownVer =
+      inUndoContext && recordIdStr ? getKnownServerVersion(table, recordIdStr) : undefined;
+    const rawExpectedVersion = options?.expectedVersion ?? payload?.[versionCol];
+    const expectedVersion =
+      inUndoContext && knownVer !== undefined && (typeof rawExpectedVersion !== 'number' || knownVer > rawExpectedVersion)
+        ? knownVer
+        : rawExpectedVersion;
     const effectivePayload =
-      expectedVersion !== undefined && payload[versionCol] === undefined
+      expectedVersion !== undefined
         ? { ...payload, [versionCol]: expectedVersion }
         : payload;
     const branchId = options?.branchId || (effectivePayload?.branch_id ? String(effectivePayload.branch_id) : undefined);
@@ -801,11 +818,29 @@ export const syncCoordinator = {
     }
 
     try {
-      const { data, error } = await (client as any)
+      let { data, error } = await (client as any)
         .from(table)
         .upsert(effectivePayload, options?.onConflict ? { onConflict: options.onConflict } : undefined)
         .select(`id, ${versionCol}`)
         .maybeSingle();
+
+      // Explicit Undo/Redo compensation: if the server version moved ahead (e.g. v1->v2 after edit),
+      // fetch the live version once and retry cleanly instead of failing with CONFLICT_STALE_VERSION.
+      if (error && inUndoContext && isStaleVersionError(error) && effectivePayload?.id) {
+        const latestRow = await fetchServerRowForConflict(client, table, String(effectivePayload.id));
+        if (latestRow && typeof latestRow[versionCol] === 'number') {
+          const serverVer = Number(latestRow[versionCol]);
+          recordKnownServerVersion(table, String(effectivePayload.id), serverVer);
+          const retryPayload = { ...effectivePayload, [versionCol]: serverVer };
+          const retried = await (client as any)
+            .from(table)
+            .upsert(retryPayload, options?.onConflict ? { onConflict: options.onConflict } : undefined)
+            .select(`id, ${versionCol}`)
+            .maybeSingle();
+          data = retried.data;
+          error = retried.error;
+        }
+      }
 
       if (error) {
         if (isStaleVersionError(error) && effectivePayload?.id) {
@@ -871,6 +906,7 @@ export const syncCoordinator = {
       const okRes: MutateResult = { success: true, queued: false, newVersion };
       recordSyncOutcome(table, effectivePayload?.id ? String(effectivePayload.id) : undefined, okRes);
       if (newVersion !== undefined && effectivePayload?.id) {
+        recordKnownServerVersion(table, String(effectivePayload.id), newVersion);
         emitReconciledMutation({
           table,
           recordId: String(effectivePayload.id),
@@ -937,6 +973,11 @@ export const syncCoordinator = {
         error: q.blockedByCapacity ? q.error : err?.message || 'Network exception',
       };
     }
+    })();
+    if (isApplyingUndoContext()) {
+      trackUndoDbPromise(table, payload?.id ? String(payload.id) : undefined, promise);
+    }
+    return promise;
   },
 
   /**
@@ -948,6 +989,7 @@ export const syncCoordinator = {
     id: string,
     restoredByStaffId?: string | null
   ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; permanentError?: boolean; error?: string }> {
+    const promise = (async () => {
     if (isPhase2_5TableQuarantined(table)) {
       return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
@@ -1004,6 +1046,7 @@ export const syncCoordinator = {
           error: q.blockedByCapacity ? q.error : error.message,
         };
       }
+      invalidateKnownServerVersion(table, recordId);
       const okRestore: MutateResult = { success: true, queued: false };
       recordSyncOutcome(table, recordId, okRestore);
       return okRestore;
@@ -1031,6 +1074,11 @@ export const syncCoordinator = {
         error: q.blockedByCapacity ? q.error : err?.message || 'Network exception',
       };
     }
+    })();
+    if (isApplyingUndoContext()) {
+      trackUndoDbPromise(table, toValidUuid(id), promise);
+    }
+    return promise;
   },
 
   /**
@@ -1041,6 +1089,7 @@ export const syncCoordinator = {
     rows: Array<Record<string, any>>,
     options?: { onConflict?: string; branchId?: string; category?: BusinessCategory }
   ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; permanentError?: boolean; count: number; error?: string }> {
+    const promise = (async () => {
     if (isPhase2_5TableQuarantined(table)) {
       return { success: false, queued: false, permanentError: true, count: 0, error: 'PHASE2_5_QUARANTINED' };
     }
@@ -1123,6 +1172,11 @@ export const syncCoordinator = {
       }
       return queueBatchRows(err?.message || 'Network exception');
     }
+    })();
+    if (isApplyingUndoContext()) {
+      trackUndoDbPromise(table, undefined, promise);
+    }
+    return promise;
   },
 
   /**
@@ -1135,17 +1189,24 @@ export const syncCoordinator = {
     patch: Record<string, any>,
     options?: MutateOptions
   ): Promise<MutateResult> {
+    const promise = (async (): Promise<MutateResult> => {
     if (isPhase2_5TableQuarantined(table)) {
       return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
     }
+    const inUndoContext = isApplyingUndoContext();
     const recordId = toValidUuid(id);
     const versionCol = options?.versionColumn || 'version';
-    const expectedVersion = options?.expectedVersion;
+    const knownVer = inUndoContext ? getKnownServerVersion(table, recordId) : undefined;
+    const rawExpectedVersion = options?.expectedVersion;
+    const expectedVersion =
+      inUndoContext && knownVer !== undefined && (typeof rawExpectedVersion !== 'number' || knownVer > rawExpectedVersion)
+        ? knownVer
+        : rawExpectedVersion;
     const updatePayload: Record<string, any> = {
       ...patch,
       updated_at: patch.updated_at || new Date().toISOString(),
     };
-    if (expectedVersion !== undefined && updatePayload[versionCol] === undefined) {
+    if (expectedVersion !== undefined) {
       updatePayload[versionCol] = expectedVersion;
     }
 
@@ -1181,10 +1242,29 @@ export const syncCoordinator = {
         query = query.eq(versionCol, expectedVersion).select(`id, ${versionCol}`);
       }
 
-      const { data, error } = await query;
+      let { data, error } = await query;
 
-      const isZeroRowMismatch =
+      let isZeroRowMismatch =
         !error && expectedVersion !== undefined && Array.isArray(data) && data.length === 0;
+
+      if ((isZeroRowMismatch || isStaleVersionError(error)) && inUndoContext) {
+        const latestRow = await fetchServerRowForConflict(client, table, recordId);
+        if (latestRow && typeof latestRow[versionCol] === 'number') {
+          const serverVer = Number(latestRow[versionCol]);
+          recordKnownServerVersion(table, recordId, serverVer);
+          const retryPayload = { ...updatePayload, [versionCol]: serverVer };
+          const retried = await (client as any)
+            .from(table)
+            .update(retryPayload)
+            .eq('id', recordId)
+            .eq(versionCol, serverVer)
+            .select(`id, ${versionCol}`);
+          data = retried.data;
+          error = retried.error;
+          isZeroRowMismatch =
+            !error && Array.isArray(data) && data.length === 0;
+        }
+      }
 
       if (isZeroRowMismatch || isStaleVersionError(error)) {
         const serverData = await fetchServerRowForConflict(client, table, recordId);
@@ -1255,6 +1335,7 @@ export const syncCoordinator = {
       const okUpd: MutateResult = { success: true, queued: false, newVersion };
       recordSyncOutcome(table, recordId, okUpd);
       if (newVersion !== undefined) {
+        recordKnownServerVersion(table, recordId, newVersion);
         emitReconciledMutation({
           table,
           recordId,
@@ -1321,6 +1402,11 @@ export const syncCoordinator = {
         error: q.blockedByCapacity ? q.error : err?.message || 'Network exception',
       };
     }
+    })();
+    if (isApplyingUndoContext()) {
+      trackUndoDbPromise(table, toValidUuid(id), promise);
+    }
+    return promise;
   },
 
   /**
@@ -1331,6 +1417,7 @@ export const syncCoordinator = {
     id: string,
     deletedByStaffId?: string | null
   ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; permanentError?: boolean; error?: string }> {
+    const promise = (async () => {
     if (isPhase2_5TableQuarantined(table)) {
       return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
@@ -1386,6 +1473,7 @@ export const syncCoordinator = {
           error: q.blockedByCapacity ? q.error : error.message,
         };
       }
+      invalidateKnownServerVersion(table, recordId);
       const okDel: MutateResult = { success: true, queued: false };
       recordSyncOutcome(table, recordId, okDel);
       return okDel;
@@ -1403,6 +1491,11 @@ export const syncCoordinator = {
         error: q.blockedByCapacity ? q.error : err?.message || 'Network exception',
       };
     }
+    })();
+    if (isApplyingUndoContext()) {
+      trackUndoDbPromise(table, toValidUuid(id), promise);
+    }
+    return promise;
   },
 
   async rpcOrQueue<T = any>(
@@ -1431,6 +1524,7 @@ export const syncCoordinator = {
     serverData?: Record<string, any> | null;
     error?: string;
   }> {
+    const promise = (async () => {
     if (isPhase2_5RpcQuarantined(fn) || isPhase2_5TableQuarantined(conflictOptions?.table)) {
       return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
@@ -1569,6 +1663,11 @@ export const syncCoordinator = {
         error: q.blockedByCapacity ? q.error : err?.message || 'Network exception',
       };
     }
+    })();
+    if (isApplyingUndoContext()) {
+      trackUndoDbPromise(conflictOptions?.table || fn, conflictOptions?.recordId, promise);
+    }
+    return promise;
   },
 
   flushQueue: flushOfflineQueue,

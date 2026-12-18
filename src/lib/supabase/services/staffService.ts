@@ -56,6 +56,63 @@ export const staffService = {
     return !error && Boolean((data as any)?.success);
   },
 
+  async provisionStaffAccess(params: {
+    businessId: string;
+    branchId?: string | null;
+    staffId?: string | null;
+    fullName: string;
+    email: string;
+    role: string;
+    roleKey?: string;
+    password?: string;
+    mustChangePassword?: boolean;
+  }): Promise<{
+    ok: boolean;
+    action?: 'created' | 'updated' | 'linked';
+    authUserId?: string;
+    error?: string;
+    errorCode?: string;
+  }> {
+    try {
+      const client = getSupabaseClient();
+      const sessionRes = client ? await client.auth.getSession() : null;
+      const accessToken = sessionRes?.data?.session?.access_token;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+      const resp = await fetch('/api/staff/provision-access', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(params),
+      });
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok || data.ok !== true) {
+        return {
+          ok: false,
+          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+          error:
+            typeof data.error === 'string'
+              ? data.error
+              : 'Unable to provision staff login credentials.',
+        };
+      }
+      return {
+        ok: true,
+        action: data.action as 'created' | 'updated' | 'linked' | undefined,
+        authUserId: typeof data.authUserId === 'string' ? data.authUserId : undefined,
+      };
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'NETWORK_ERROR',
+        error: 'Unable to reach the authentication server.',
+      };
+    }
+  },
+
   async fetchStaffForSync(
     accountId: string,
     branchId?: string,
@@ -80,7 +137,7 @@ export const staffService = {
 
     try {
       const extCols =
-        'id, account_id, business_id, branch_id, auth_user_id, full_name, email, phone, avatar_id, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, chair_or_studio, service_commission_rate, retail_commission_rate, status, version';
+        'id, account_id, business_id, branch_id, auth_user_id, full_name, email, phone, avatar_id, role, role_key, custom_job_title, gender, age, address, can_login_email, can_login_phone, can_login_pin, must_change_password, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, chair_or_studio, service_commission_rate, retail_commission_rate, status, version';
       const baseCols =
         'id, account_id, business_id, branch_id, auth_user_id, full_name, email, phone, role, is_active, created_at, salary, payment_day, ccp_number, ccp_key, bank_rib, payment_method, card_id, badge_token, status';
 

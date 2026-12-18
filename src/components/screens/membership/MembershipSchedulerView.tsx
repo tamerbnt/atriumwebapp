@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import { resolveScreenTitle } from '../../../utils/screenTitles';
 import {
   Plus,
@@ -170,13 +171,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<ScheduleEvent | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<ScheduleEvent | null>(null);
-  const [enrollModalEvent, setEnrollModalEvent] = useState<ScheduleEvent | null>(null);
+  const [editingEvent, setEditingEvent] = useLiveEntityState<ScheduleEvent>(schedule);
+  const [selectedEvent, setSelectedEvent] = useLiveEntityState<ScheduleEvent>(schedule);
+  const [enrollModalEvent, setEnrollModalEvent] = useLiveEntityState<ScheduleEvent>(schedule);
   const [enrollMemberId, setEnrollMemberId] = useState<string>('');
   const [enrollDeductSession, setEnrollDeductSession] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
-  const [commissionPromptEvent, setCommissionPromptEvent] = useState<ScheduleEvent | null>(null);
+  const [commissionPromptEvent, setCommissionPromptEvent] = useLiveEntityState<ScheduleEvent>(schedule);
   const [commissionGrossDzd, setCommissionGrossDzd] = useState('3000');
   const [commissionRatePct, setCommissionRatePct] = useState('20');
   const [isDuplicateWeekOpen, setIsDuplicateWeekOpen] = useState(false);

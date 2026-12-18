@@ -27,6 +27,7 @@ import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsR
 import { formatMoney } from '../../../utils/rules';
 import { MedicalPatient } from '../../../types';
 import { validateSystolicDiastolic } from '../../../utils/medicalDepth';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import { useMedicalData } from './medicalData';
 import { MedicalPatientModal } from './MedicalPatientModal';
 import { MedicalConsultationModal } from './MedicalConsultationModal';
@@ -133,13 +134,13 @@ export const MedicalPatientsView: React.FC<any> = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const [isPatientModalOpen, setIsPatientModalOpen] = useState(false);
-  const [patientToEdit, setPatientToEdit] = useState<MedicalPatient | null>(null);
+  const [patientToEdit, setPatientToEdit] = useLiveEntityState<MedicalPatient>(patients);
   const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);
-  const [consultPatient, setConsultPatient] = useState<MedicalPatient | null>(null);
+  const [consultPatient, setConsultPatient] = useLiveEntityState<MedicalPatient>(patients);
   const [isLabModalOpen, setIsLabModalOpen] = useState(false);
 
-  const [inspectedPatient, setInspectedPatient] = useState<MedicalPatient | null>(null);
-  const [smartPassPatient, setSmartPassPatient] = useState<MedicalPatient | null>(null);
+  const [inspectedPatient, setInspectedPatient] = useLiveEntityState<MedicalPatient>(patients);
+  const [smartPassPatient, setSmartPassPatient] = useLiveEntityState<MedicalPatient>(patients);
   const [bulkSmartPassPatients, setBulkSmartPassPatients] = useState<MedicalPatient[] | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('dossier');

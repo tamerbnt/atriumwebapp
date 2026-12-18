@@ -2293,11 +2293,49 @@ export const useContractorData = () => {
   };
 
   const updateConcretePour = (pour: ConcretePourRecord) => {
+    const existing = latestRef.current.concretePours.find((c) => c.id === pour.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(pour);
+    const nextSnap = cloneSnapshot(scoped);
     setConcretePours((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
+    const opId = generateIdempotencyKey('btp');
+    let undoEntryId: string | undefined;
+    if (prevSnap) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'construction_contractor',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: scoped.elementPoured,
+        summary: pickLocalizedText(language, {
+          fr: `Lot béton ${scoped.elementPoured} modifié`,
+          en: `Concrete pour ${scoped.elementPoured} updated`,
+          ar: `تم تعديل صبة الخرسانة ${scoped.elementPoured}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setConcretePours((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+          trackContractorWrite('btp_concrete_pours', prevCopy.id, prevCopy.elementPoured, () =>
+            contractorService.upsertConcretePour(withBranch(prevCopy)),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setConcretePours((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
+          trackContractorWrite('btp_concrete_pours', nextCopy.id, nextCopy.elementPoured, () =>
+            contractorService.upsertConcretePour(nextCopy),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackContractorWrite('btp_concrete_pours', scoped.id, scoped.elementPoured, () =>
       contractorService.upsertConcretePour(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevSnap }
     );
   };
 

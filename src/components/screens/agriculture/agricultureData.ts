@@ -22,10 +22,12 @@ import { dzdToCentimes } from '../../../utils/money';
 import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
+  isApplyingUndo,
   pickLocalizedText,
   registerUndoEntry,
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, agricultureService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
+import { generateIdempotencyKey } from '../../../lib/supabase/syncStatusStore';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract, runTrackedSyncWrite } from '../../../lib/dataAccessContract';
@@ -1033,6 +1035,35 @@ export const useAgricultureData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
+  const pendingAgriOpRef = useRef<{ opId: string; undoEntryId?: string } | null>(null);
+  const getOrCreateAgriOp = useCallback(() => {
+    if (pendingAgriOpRef.current) return pendingAgriOpRef.current;
+    const slot = { opId: generateIdempotencyKey('agri'), undoEntryId: undefined as string | undefined };
+    pendingAgriOpRef.current = slot;
+    queueMicrotask(() => {
+      if (pendingAgriOpRef.current === slot) {
+        pendingAgriOpRef.current = null;
+      }
+    });
+    return slot;
+  }, []);
+
+  const registerAgriUndoEntry = useCallback(
+    (params: Parameters<typeof registerUndoEntry>[0]) => {
+      const slot = getOrCreateAgriOp();
+      const entry = registerUndoEntry({
+        ...params,
+        opId: params.opId || slot.opId,
+        syncStatus: params.syncStatus || 'saving',
+      });
+      if (entry?.id && !slot.undoEntryId) {
+        slot.undoEntryId = entry.id;
+      }
+      return entry;
+    },
+    [getOrCreateAgriOp]
+  );
+
   const trackAgriWrite = useCallback(
     <TResult,>(
       table: string,
@@ -1041,6 +1072,7 @@ export const useAgricultureData = () => {
       write: () => Promise<TResult>,
       opts?: { opId?: string; undoEntryId?: string; emitPillToast?: boolean; pillTitle?: string }
     ) => {
+      const slot = !opts?.opId && !isApplyingUndo() ? getOrCreateAgriOp() : null;
       void runTrackedSyncWrite<TResult>({
         branchId: activeBranchId,
         category: 'agriculture_farming',
@@ -1048,14 +1080,14 @@ export const useAgricultureData = () => {
         table,
         recordId,
         entityLabel,
-        opId: opts?.opId,
-        undoEntryId: opts?.undoEntryId,
+        opId: opts?.opId ?? slot?.opId,
+        undoEntryId: opts?.undoEntryId ?? slot?.undoEntryId,
         emitPillToast: opts?.emitPillToast,
         pillTitle: opts?.pillTitle,
         write,
       });
     },
-    [activeBranchId]
+    [activeBranchId, getOrCreateAgriOp]
   );
 
   const [parcels, setParcels] = useUnifiedBranchSlice<AgriParcel[]>(
@@ -1606,7 +1638,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertCropCycle(scoped, parcelName)
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1647,7 +1679,7 @@ export const useAgricultureData = () => {
     );
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1686,7 +1718,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1789,7 +1821,7 @@ export const useAgricultureData = () => {
       });
     }
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -1883,7 +1915,7 @@ export const useAgricultureData = () => {
     }
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -1922,7 +1954,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -1960,7 +1992,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertWorker(scoped)
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2000,7 +2032,7 @@ export const useAgricultureData = () => {
     );
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -2038,7 +2070,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -2128,7 +2160,7 @@ export const useAgricultureData = () => {
       postPointagePayrollFinancials(scoped, initialOutflow, `init_${Math.round(initialOutflow)}`);
     }
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2221,7 +2253,7 @@ export const useAgricultureData = () => {
     }
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -2260,7 +2292,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -2299,7 +2331,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertLivestock(scoped)
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2339,7 +2371,7 @@ export const useAgricultureData = () => {
     );
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -2377,7 +2409,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -2471,7 +2503,7 @@ export const useAgricultureData = () => {
       })
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2510,7 +2542,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -2624,7 +2656,7 @@ export const useAgricultureData = () => {
       }
     }
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2702,7 +2734,7 @@ export const useAgricultureData = () => {
     }
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -2747,7 +2779,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -2785,7 +2817,7 @@ export const useAgricultureData = () => {
     trackAgriWrite('agri_cold_storage', scoped.id, scoped.name || scoped.chamberCode, () =>
       agricultureService.upsertColdStorage(scoped)
     );
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2824,7 +2856,7 @@ export const useAgricultureData = () => {
     );
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -2862,7 +2894,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -2900,7 +2932,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertStockItem(scoped)
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -2940,7 +2972,7 @@ export const useAgricultureData = () => {
     );
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -2978,7 +3010,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -3086,7 +3118,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertStockMovement(movement).then(() => agricultureService.consumeInputStockGuarded(params))
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'edit',
       businessId: activeBusinessId,
@@ -3212,7 +3244,7 @@ export const useAgricultureData = () => {
       }
     }
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'edit',
       businessId: activeBusinessId,
@@ -3279,7 +3311,7 @@ export const useAgricultureData = () => {
       );
     }
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -3354,7 +3386,7 @@ export const useAgricultureData = () => {
     }
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -3405,7 +3437,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,
@@ -3540,7 +3572,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertParcel(updatedParcel)
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -3600,7 +3632,7 @@ export const useAgricultureData = () => {
       agricultureService.upsertTradeBatch(scoped)
     );
 
-    registerUndoEntry({
+    registerAgriUndoEntry({
       vertical: 'agriculture_farming',
       operationType: 'create',
       businessId: activeBusinessId,
@@ -3640,7 +3672,7 @@ export const useAgricultureData = () => {
     );
 
     if (prevSnap) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'edit',
         businessId: activeBusinessId,
@@ -3678,7 +3710,7 @@ export const useAgricultureData = () => {
     );
 
     if (existing) {
-      registerUndoEntry({
+      registerAgriUndoEntry({
         vertical: 'agriculture_farming',
         operationType: 'delete',
         businessId: activeBusinessId,

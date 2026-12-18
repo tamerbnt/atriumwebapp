@@ -153,6 +153,7 @@ export const STORE_PASSTHROUGH_ACTION_KEYS = new Set<string>([
   'setListPodExpanded',
   'requestFacilitySwitch',
   'confirmFacilitySwitch',
+  'confirmFacilitySwitchWithCredentials',
   'cancelFacilitySwitch',
   'openSettingsTab',
   'setSettingsTab',

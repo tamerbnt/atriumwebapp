@@ -470,6 +470,15 @@ export interface StaffMember {
   canLoginEmail?: boolean;
   canLoginPhone?: boolean;
   canLoginPin?: boolean;
+  /** True when the staff member should change their temporary password on first sign-in. */
+  mustChangePassword?: boolean;
+  /** Preserves the exact vertical-specific role key when DB chk_role stores a broad enum. */
+  roleKey?: string;
+  /**
+   * Salted PBKDF2-SHA256 hash used strictly in offline/local preview mode.
+   * Never sent to Supabase PostgREST; cloud passwords live strictly in auth.users.
+   */
+  localPasswordHash?: string;
   isClockedInToday?: boolean;
   lastClockInTime?: string;
   lastClockOutTime?: string;
@@ -1770,6 +1779,8 @@ export interface UndoHistoryEntry {
   createdAt: number;
   undoneAt?: number;
   canRedo: boolean;
+  replayable?: boolean;
+  opId?: string;
   lastError?: string;
   undo: () => Promise<void> | void;
   redo?: () => Promise<void> | void;
@@ -9752,6 +9763,7 @@ export interface RegionalBranchAssignment {
   staffId: string;
   businessId: string;
   branchId: string;
+  role?: string;
   scopeLabel?: string;
   grantedByStaffId?: string;
   version?: number;

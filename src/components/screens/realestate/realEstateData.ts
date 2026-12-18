@@ -2445,45 +2445,186 @@ export const useRealEstateData = () => {
 
   const addSaleDeal = (deal: RealEstateSaleDeal) => {
     const scoped = withBranch(deal);
+    const snap = cloneSnapshot(scoped);
     setSaleDeals((prev) => [scoped, ...prev]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.dealNumber || scoped.propertyTitle,
+      summary: pickLocalizedText(language, {
+        fr: `Transaction ${scoped.dealNumber || scoped.propertyTitle} ajoutée`,
+        en: `Sale deal ${scoped.dealNumber || scoped.propertyTitle} created`,
+        ar: `تمت إضافة صفقة البيع ${scoped.dealNumber || scoped.propertyTitle}`,
+      }),
+      undo: () => {
+        setSaleDeals((prev) => prev.filter((d) => d.id !== snap.id));
+        trackRealEstateWrite('re_sales', snap.id, snap.dealNumber || snap.propertyTitle, () =>
+          syncCoordinator.softDeleteRow('re_sales', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setSaleDeals((prev) => (prev.some((d) => d.id === re.id) ? prev : [re, ...prev]));
+        trackRealEstateWrite('re_sales', re.id, re.dealNumber || re.propertyTitle, () =>
+          syncCoordinator.restoreRow('re_sales', re.id, currentStaffId).then(() => realEstateService.upsertSaleDeal(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
       realEstateService.upsertSaleDeal(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const updateSaleDeal = (deal: RealEstateSaleDeal) => {
+    const existing = latestRef.current.saleDeals.find((d) => d.id === deal.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(deal);
+    const nextSnap = cloneSnapshot(scoped);
     setSaleDeals((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
+    const opId = generateIdempotencyKey('re');
+    let undoEntryId: string | undefined;
+    if (prevSnap) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'real_estate',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: scoped.dealNumber || scoped.propertyTitle,
+        summary: pickLocalizedText(language, {
+          fr: `Transaction ${scoped.dealNumber || scoped.propertyTitle} modifiée`,
+          en: `Sale deal ${scoped.dealNumber || scoped.propertyTitle} updated`,
+          ar: `تم تعديل صفقة البيع ${scoped.dealNumber || scoped.propertyTitle}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setSaleDeals((prev) => prev.map((d) => (d.id === prevCopy.id ? prevCopy : d)));
+          trackRealEstateWrite('re_sales', prevCopy.id, prevCopy.dealNumber || prevCopy.propertyTitle, () =>
+            realEstateService.upsertSaleDeal(prevCopy),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setSaleDeals((prev) => prev.map((d) => (d.id === nextCopy.id ? nextCopy : d)));
+          trackRealEstateWrite('re_sales', nextCopy.id, nextCopy.dealNumber || nextCopy.propertyTitle, () =>
+            realEstateService.upsertSaleDeal(nextCopy),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
       realEstateService.upsertSaleDeal(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevSnap }
     );
   };
 
   const advanceSaleDealStage = (dealId: string, nextStage: RealEstateSaleStage) => {
     const existing = latestRef.current.saleDeals.find((d) => d.id === dealId);
     if (!existing) return { ok: false, errorCode: 'RE_SALE_DEAL_NOT_FOUND' };
+    const prevDeal = cloneSnapshot(existing);
+    const prevProp = latestRef.current.properties.find((p) => p.id === existing.propertyId);
+    const prevPropStatus = prevProp?.status;
     const res = transitionSaleDealStage(existing, nextStage);
     if (!res.ok || !res.updatedDeal) return res;
     const scoped = withBranch(res.updatedDeal);
+    const nextDeal = cloneSnapshot(scoped);
     setSaleDeals((prev) => prev.map((d) => (d.id === scoped.id ? scoped : d)));
     if (nextStage === 'Finalisé') {
       syncPropertyStatus(scoped.propertyId, 'Sold');
     }
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'status',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.dealNumber || scoped.propertyTitle,
+      summary: pickLocalizedText(language, {
+        fr: `Transaction ${scoped.dealNumber || scoped.propertyTitle} → ${nextStage}`,
+        en: `Sale deal ${scoped.dealNumber || scoped.propertyTitle} → ${nextStage}`,
+        ar: `صفقة البيع ${scoped.dealNumber || scoped.propertyTitle} ← ${nextStage}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevDeal);
+        setSaleDeals((prev) => prev.map((d) => (d.id === prevCopy.id ? prevCopy : d)));
+        if (nextStage === 'Finalisé' && prevPropStatus) {
+          syncPropertyStatus(prevCopy.propertyId, prevPropStatus);
+        }
+        trackRealEstateWrite('re_sales', prevCopy.id, prevCopy.dealNumber || prevCopy.propertyTitle, () =>
+          realEstateService.upsertSaleDeal(prevCopy),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextDeal);
+        setSaleDeals((prev) => prev.map((d) => (d.id === nextCopy.id ? nextCopy : d)));
+        if (nextStage === 'Finalisé') {
+          syncPropertyStatus(nextCopy.propertyId, 'Sold');
+        }
+        trackRealEstateWrite('re_sales', nextCopy.id, nextCopy.dealNumber || nextCopy.propertyTitle, () =>
+          realEstateService.upsertSaleDeal(nextCopy),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_sales', scoped.id, scoped.dealNumber || scoped.propertyTitle, () =>
       realEstateService.upsertSaleDeal(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return { ok: true, updatedDeal: scoped };
   };
 
   const addOwnerLedgerEntry = (entry: RealEstateOwnerLedgerEntry) => {
     const scoped = withBranch(entry);
+    const snap = cloneSnapshot(scoped);
     setOwnerLedger((prev) => [scoped, ...prev]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.reference || scoped.ownerName,
+      summary: pickLocalizedText(language, {
+        fr: `Écriture propriétaire ${scoped.reference || scoped.ownerName} ajoutée`,
+        en: `Owner ledger entry ${scoped.reference || scoped.ownerName} added`,
+        ar: `تمت إضافة قيد المالك ${scoped.reference || scoped.ownerName}`,
+      }),
+      undo: () => {
+        setOwnerLedger((prev) => prev.filter((l) => l.id !== snap.id));
+        trackRealEstateWrite('re_owner_ledger', snap.id, snap.reference || snap.ownerName, () =>
+          syncCoordinator.softDeleteRow('re_owner_ledger', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setOwnerLedger((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
+        trackRealEstateWrite('re_owner_ledger', re.id, re.reference || re.ownerName, () =>
+          syncCoordinator.restoreRow('re_owner_ledger', re.id, currentStaffId).then(() => realEstateService.upsertOwnerLedgerEntry(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_owner_ledger', scoped.id, scoped.reference || scoped.ownerName, () =>
       realEstateService.upsertOwnerLedgerEntry(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
@@ -2525,23 +2666,71 @@ export const useRealEstateData = () => {
   const addMaintenanceTicket = (ticket: RealEstateMaintenanceTicket) => {
     const scoped = withBranch(ticket);
     let finalTicket = scoped;
+    let createdDebit: RealEstateOwnerLedgerEntry | null = null;
     const debitEntry = createMaintenanceOwnerDebitEntry(scoped);
     if (debitEntry) {
       const scopedLedger = withBranch(debitEntry);
+      createdDebit = cloneSnapshot(scopedLedger);
       finalTicket = { ...scoped, ownerLedgerEntryId: scopedLedger.id };
       setOwnerLedger((prev) => [scopedLedger, ...prev]);
       trackRealEstateWrite('re_owner_ledger', scopedLedger.id, scopedLedger.reference || scopedLedger.ownerName, () =>
         realEstateService.upsertOwnerLedgerEntry(scopedLedger)
       );
     }
+    const ticketSnap = cloneSnapshot(finalTicket);
     setMaintenanceTickets((prev) => [finalTicket, ...prev]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: finalTicket.ticketNumber || finalTicket.title,
+      summary: pickLocalizedText(language, {
+        fr: `Ticket maintenance ${finalTicket.ticketNumber || finalTicket.title} créé`,
+        en: `Maintenance ticket ${finalTicket.ticketNumber || finalTicket.title} created`,
+        ar: `تم إنشاء تذكرة الصيانة ${finalTicket.ticketNumber || finalTicket.title}`,
+      }),
+      undo: () => {
+        setMaintenanceTickets((prev) => prev.filter((t) => t.id !== ticketSnap.id));
+        trackRealEstateWrite('re_maintenance_tickets', ticketSnap.id, ticketSnap.ticketNumber || ticketSnap.title, () =>
+          syncCoordinator.softDeleteRow('re_maintenance_tickets', ticketSnap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+        if (createdDebit) {
+          setOwnerLedger((prev) => prev.filter((l) => l.id !== createdDebit!.id));
+          trackRealEstateWrite('re_owner_ledger', createdDebit.id, createdDebit.reference || createdDebit.ownerName, () =>
+            syncCoordinator.softDeleteRow('re_owner_ledger', createdDebit!.id, currentStaffId).then((r) => r.success)
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(ticketSnap);
+        setMaintenanceTickets((prev) => (prev.some((t) => t.id === re.id) ? prev : [re, ...prev]));
+        trackRealEstateWrite('re_maintenance_tickets', re.id, re.ticketNumber || re.title, () =>
+          syncCoordinator.restoreRow('re_maintenance_tickets', re.id, currentStaffId).then(() => realEstateService.upsertMaintenanceTicket(re)),
+          { emitPillToast: true }
+        );
+        if (createdDebit) {
+          const reDebit = cloneSnapshot(createdDebit);
+          setOwnerLedger((prev) => (prev.some((l) => l.id === reDebit.id) ? prev : [reDebit, ...prev]));
+          trackRealEstateWrite('re_owner_ledger', reDebit.id, reDebit.reference || reDebit.ownerName, () =>
+            syncCoordinator.restoreRow('re_owner_ledger', reDebit.id, currentStaffId).then(() => realEstateService.upsertOwnerLedgerEntry(reDebit))
+          );
+        }
+      },
+    });
     trackRealEstateWrite('re_maintenance_tickets', finalTicket.id, finalTicket.ticketNumber || finalTicket.title, () =>
       realEstateService.upsertMaintenanceTicket(finalTicket),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const updateMaintenanceTicket = (ticket: RealEstateMaintenanceTicket) => {
+    const existing = latestRef.current.maintenanceTickets.find((t) => t.id === ticket.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     let scoped = withBranch(ticket);
     if (scoped.chargeTarget === 'Owner' && !scoped.ownerLedgerEntryId && (scoped.actualCostDzd > 0 || scoped.estimatedCostDzd > 0)) {
       const debitEntry = createMaintenanceOwnerDebitEntry(scoped);
@@ -2554,70 +2743,326 @@ export const useRealEstateData = () => {
         );
       }
     }
+    const nextSnap = cloneSnapshot(scoped);
     setMaintenanceTickets((prev) => prev.map((t) => (t.id === scoped.id ? scoped : t)));
+    const opId = generateIdempotencyKey('re');
+    let undoEntryId: string | undefined;
+    if (prevSnap) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'real_estate',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: scoped.ticketNumber || scoped.title,
+        summary: pickLocalizedText(language, {
+          fr: `Ticket maintenance ${scoped.ticketNumber || scoped.title} modifié`,
+          en: `Maintenance ticket ${scoped.ticketNumber || scoped.title} updated`,
+          ar: `تم تعديل تذكرة الصيانة ${scoped.ticketNumber || scoped.title}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setMaintenanceTickets((prev) => prev.map((t) => (t.id === prevCopy.id ? prevCopy : t)));
+          trackRealEstateWrite('re_maintenance_tickets', prevCopy.id, prevCopy.ticketNumber || prevCopy.title, () =>
+            realEstateService.upsertMaintenanceTicket(prevCopy),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setMaintenanceTickets((prev) => prev.map((t) => (t.id === nextCopy.id ? nextCopy : t)));
+          trackRealEstateWrite('re_maintenance_tickets', nextCopy.id, nextCopy.ticketNumber || nextCopy.title, () =>
+            realEstateService.upsertMaintenanceTicket(nextCopy),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackRealEstateWrite('re_maintenance_tickets', scoped.id, scoped.ticketNumber || scoped.title, () =>
       realEstateService.upsertMaintenanceTicket(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevSnap }
     );
   };
 
   const addSyndicBuilding = (b: SyndicBuilding) => {
     const scoped = withBranch(b);
+    const snap = cloneSnapshot(scoped);
     setSyndicBuildings((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.name || scoped.buildingCode || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `Immeuble syndic ${scoped.name || scoped.buildingCode} ajouté`,
+        en: `Syndic building ${scoped.name || scoped.buildingCode} added`,
+        ar: `تمت إضافة المبنى ${scoped.name || scoped.buildingCode}`,
+      }),
+      undo: () => {
+        setSyndicBuildings((prev) => prev.filter((x) => x.id !== snap.id));
+        trackRealEstateWrite('re_syndic_buildings', snap.id, snap.name || snap.buildingCode || snap.id, () =>
+          syncCoordinator.softDeleteRow('re_syndic_buildings', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setSyndicBuildings((prev) => [re, ...prev.filter((x) => x.id !== re.id)]);
+        trackRealEstateWrite('re_syndic_buildings', re.id, re.name || re.buildingCode || re.id, () =>
+          syncCoordinator.restoreRow('re_syndic_buildings', re.id, currentStaffId).then(() => realEstateService.upsertSyndicBuilding(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_syndic_buildings', scoped.id, scoped.name || scoped.buildingCode || scoped.id, () =>
       realEstateService.upsertSyndicBuilding(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const issueSyndicFundCall = (call: SyndicFundCall) => {
     const scoped = withBranch(call);
+    const snap = cloneSnapshot(scoped);
     setSyndicFundCalls((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.callNumber || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `Appel de fonds ${scoped.callNumber || scoped.id} émis`,
+        en: `Fund call ${scoped.callNumber || scoped.id} issued`,
+        ar: `تم إصدار طلب التمويل ${scoped.callNumber || scoped.id}`,
+      }),
+      undo: () => {
+        setSyndicFundCalls((prev) => prev.filter((x) => x.id !== snap.id));
+        trackRealEstateWrite('re_syndic_fund_calls', snap.id, snap.callNumber || snap.id, () =>
+          syncCoordinator.softDeleteRow('re_syndic_fund_calls', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setSyndicFundCalls((prev) => [re, ...prev.filter((x) => x.id !== re.id)]);
+        trackRealEstateWrite('re_syndic_fund_calls', re.id, re.callNumber || re.id, () =>
+          syncCoordinator.restoreRow('re_syndic_fund_calls', re.id, currentStaffId).then(() => realEstateService.upsertSyndicFundCall(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_syndic_fund_calls', scoped.id, scoped.callNumber || scoped.id, () =>
       realEstateService.upsertSyndicFundCall(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const recordSyndicAssembly = (a: SyndicAssembly) => {
     const scoped = withBranch(a);
+    const snap = cloneSnapshot(scoped);
     setSyndicAssemblies((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.title || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `AG syndic ${scoped.title || scoped.id} enregistrée`,
+        en: `Syndic assembly ${scoped.title || scoped.id} recorded`,
+        ar: `تم تسجيل الجمعية العامة ${scoped.title || scoped.id}`,
+      }),
+      undo: () => {
+        setSyndicAssemblies((prev) => prev.filter((x) => x.id !== snap.id));
+        trackRealEstateWrite('re_syndic_assemblies', snap.id, snap.title || snap.id, () =>
+          syncCoordinator.softDeleteRow('re_syndic_assemblies', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setSyndicAssemblies((prev) => [re, ...prev.filter((x) => x.id !== re.id)]);
+        trackRealEstateWrite('re_syndic_assemblies', re.id, re.title || re.id, () =>
+          syncCoordinator.restoreRow('re_syndic_assemblies', re.id, currentStaffId).then(() => realEstateService.upsertSyndicAssembly(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_syndic_assemblies', scoped.id, scoped.title || scoped.id, () =>
       realEstateService.upsertSyndicAssembly(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const addDevProgram = (p: DevProgram) => {
     const scoped = withBranch(p);
+    const snap = cloneSnapshot(scoped);
     setDevPrograms((prev) => [scoped, ...prev.filter((x) => x.id !== scoped.id)]);
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.name || scoped.programCode || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `Programme immobilier ${scoped.name || scoped.programCode} ajouté`,
+        en: `Development program ${scoped.name || scoped.programCode} added`,
+        ar: `تمت إضافة المشروع العقاري ${scoped.name || scoped.programCode}`,
+      }),
+      undo: () => {
+        setDevPrograms((prev) => prev.filter((x) => x.id !== snap.id));
+        trackRealEstateWrite('re_dev_programs', snap.id, snap.name || snap.programCode || snap.id, () =>
+          syncCoordinator.softDeleteRow('re_dev_programs', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setDevPrograms((prev) => [re, ...prev.filter((x) => x.id !== re.id)]);
+        trackRealEstateWrite('re_dev_programs', re.id, re.name || re.programCode || re.id, () =>
+          syncCoordinator.restoreRow('re_dev_programs', re.id, currentStaffId).then(() => realEstateService.upsertDevProgram(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_dev_programs', scoped.id, scoped.name || scoped.programCode || scoped.id, () =>
       realEstateService.upsertDevProgram(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const saveDevLot = (lot: DevLot) => {
+    const existing = latestRef.current.devLots.find((x) => x.id === lot.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(lot);
+    const nextSnap = cloneSnapshot(scoped);
     setDevLots((prev) => {
       const exists = prev.some((x) => x.id === scoped.id);
       return exists ? prev.map((x) => (x.id === scoped.id ? scoped : x)) : [scoped, ...prev];
     });
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.lotCode || scoped.id,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Lot ${scoped.lotCode || scoped.id} modifié`,
+        en: `Lot ${scoped.lotCode || scoped.id} updated`,
+        ar: `تم تعديل الوحدة ${scoped.lotCode || scoped.id}`,
+      } : {
+        fr: `Lot ${scoped.lotCode || scoped.id} ajouté`,
+        en: `Lot ${scoped.lotCode || scoped.id} added`,
+        ar: `تمت إضافة الوحدة ${scoped.lotCode || scoped.id}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setDevLots((prev) => prev.map((x) => (x.id === prevCopy.id ? prevCopy : x)));
+          trackRealEstateWrite('re_dev_lots', prevCopy.id, prevCopy.lotCode || prevCopy.id, () =>
+            realEstateService.upsertDevLot(prevCopy),
+            { emitPillToast: true }
+          );
+        } else {
+          setDevLots((prev) => prev.filter((x) => x.id !== nextSnap.id));
+          trackRealEstateWrite('re_dev_lots', nextSnap.id, nextSnap.lotCode || nextSnap.id, () =>
+            syncCoordinator.softDeleteRow('re_dev_lots', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setDevLots((prev) => (prev.some((x) => x.id === re.id) ? prev.map((x) => (x.id === re.id ? re : x)) : [re, ...prev]));
+        trackRealEstateWrite('re_dev_lots', re.id, re.lotCode || re.id, () =>
+          prevSnap
+            ? realEstateService.upsertDevLot(re)
+            : syncCoordinator.restoreRow('re_dev_lots', re.id, currentStaffId).then(() => realEstateService.upsertDevLot(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_dev_lots', scoped.id, scoped.lotCode || scoped.id, () =>
       realEstateService.upsertDevLot(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const saveStudentBed = (bed: StudentHousingBed) => {
+    const existing = latestRef.current.studentBeds.find((x) => x.id === bed.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(bed);
+    const nextSnap = cloneSnapshot(scoped);
     setStudentBeds((prev) => {
       const exists = prev.some((x) => x.id === scoped.id);
       return exists ? prev.map((x) => (x.id === scoped.id ? scoped : x)) : [scoped, ...prev];
     });
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.bedCode || scoped.id,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Lit étudiant ${scoped.bedCode || scoped.id} modifié`,
+        en: `Student bed ${scoped.bedCode || scoped.id} updated`,
+        ar: `تم تعديل سرير الطالب ${scoped.bedCode || scoped.id}`,
+      } : {
+        fr: `Lit étudiant ${scoped.bedCode || scoped.id} ajouté`,
+        en: `Student bed ${scoped.bedCode || scoped.id} added`,
+        ar: `تمت إضافة سرير الطالب ${scoped.bedCode || scoped.id}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setStudentBeds((prev) => prev.map((x) => (x.id === prevCopy.id ? prevCopy : x)));
+          trackRealEstateWrite('re_student_beds', prevCopy.id, prevCopy.bedCode || prevCopy.id, () =>
+            realEstateService.upsertStudentBed(prevCopy),
+            { emitPillToast: true }
+          );
+        } else {
+          setStudentBeds((prev) => prev.filter((x) => x.id !== nextSnap.id));
+          trackRealEstateWrite('re_student_beds', nextSnap.id, nextSnap.bedCode || nextSnap.id, () =>
+            syncCoordinator.softDeleteRow('re_student_beds', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setStudentBeds((prev) => (prev.some((x) => x.id === re.id) ? prev.map((x) => (x.id === re.id ? re : x)) : [re, ...prev]));
+        trackRealEstateWrite('re_student_beds', re.id, re.bedCode || re.id, () =>
+          prevSnap
+            ? realEstateService.upsertStudentBed(re)
+            : syncCoordinator.restoreRow('re_student_beds', re.id, currentStaffId).then(() => realEstateService.upsertStudentBed(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_student_beds', scoped.id, scoped.bedCode || scoped.id, () =>
       realEstateService.upsertStudentBed(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
@@ -2630,14 +3075,62 @@ export const useRealEstateData = () => {
       status: stay.status,
     });
     if (!overlap.ok) return overlap;
+    const existing = latestRef.current.vacationStays.find((x) => x.id === stay.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch({ ...stay, nightsCount: overlap.nightsCount });
+    const nextSnap = cloneSnapshot(scoped);
     setVacationStays((prev) => {
       const exists = prev.some((x) => x.id === scoped.id);
       return exists ? prev.map((x) => (x.id === scoped.id ? scoped : x)) : [scoped, ...prev];
     });
+    const opId = generateIdempotencyKey('re');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'real_estate',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.guestName || scoped.id,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Séjour ${scoped.guestName || scoped.id} modifié`,
+        en: `Stay ${scoped.guestName || scoped.id} updated`,
+        ar: `تم تعديل الإقامة ${scoped.guestName || scoped.id}`,
+      } : {
+        fr: `Séjour ${scoped.guestName || scoped.id} ajouté`,
+        en: `Stay ${scoped.guestName || scoped.id} added`,
+        ar: `تمت إضافة الإقامة ${scoped.guestName || scoped.id}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setVacationStays((prev) => prev.map((x) => (x.id === prevCopy.id ? prevCopy : x)));
+          trackRealEstateWrite('re_vacation_stays', prevCopy.id, prevCopy.guestName || prevCopy.id, () =>
+            realEstateService.upsertVacationStay(prevCopy),
+            { emitPillToast: true }
+          );
+        } else {
+          setVacationStays((prev) => prev.filter((x) => x.id !== nextSnap.id));
+          trackRealEstateWrite('re_vacation_stays', nextSnap.id, nextSnap.guestName || nextSnap.id, () =>
+            syncCoordinator.softDeleteRow('re_vacation_stays', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setVacationStays((prev) => (prev.some((x) => x.id === re.id) ? prev.map((x) => (x.id === re.id ? re : x)) : [re, ...prev]));
+        trackRealEstateWrite('re_vacation_stays', re.id, re.guestName || re.id, () =>
+          prevSnap
+            ? realEstateService.upsertVacationStay(re)
+            : syncCoordinator.restoreRow('re_vacation_stays', re.id, currentStaffId).then(() => realEstateService.upsertVacationStay(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackRealEstateWrite('re_vacation_stays', scoped.id, scoped.guestName || scoped.id, () =>
       realEstateService.upsertVacationStay(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return { ok: true, stay: scoped };
   };

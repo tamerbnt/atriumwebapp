@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   cancelFacilitySwitchAction,
-  confirmFacilitySwitchAction,
+  confirmFacilitySwitchWithCredentialsAction,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
   shallowEqualObjects,
@@ -15,6 +15,7 @@ export const GlobalFacilitySwitchModalHost: React.FC = () => {
     businesses,
     branches,
     businessConfigs,
+    currentUser,
     currentBusiness,
     currentBranch,
     language,
@@ -25,6 +26,7 @@ export const GlobalFacilitySwitchModalHost: React.FC = () => {
       businesses: s.businesses || [],
       branches: s.branches || [],
       businessConfigs: s.businessConfigs || {},
+      currentUser: s.currentUser,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       language: s.language,
@@ -49,9 +51,10 @@ export const GlobalFacilitySwitchModalHost: React.FC = () => {
     <WorkspaceSwitchConfirmModal
       isOpen={Boolean(pendingFacilitySwitch)}
       onClose={cancelFacilitySwitchAction}
-      onConfirm={confirmFacilitySwitchAction}
+      onSubmitCredentials={confirmFacilitySwitchWithCredentialsAction}
       language={language}
       motionTier={motionTier}
+      currentUser={currentUser}
       fromBusiness={currentBusiness}
       fromBranch={currentBranch}
       targetBusiness={targetBusiness}

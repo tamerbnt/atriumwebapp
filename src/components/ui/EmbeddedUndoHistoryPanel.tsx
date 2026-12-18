@@ -478,8 +478,9 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
             ? KINETIC_STATUS_PILLS.blocked
             : KINETIC_STATUS_PILLS.warning;
 
-          const canUndoAction = !isReadOnlyAuditor && !isUndone;
-          const canRedoAction = !isReadOnlyAuditor && isUndone && entry.canRedo && Boolean(entry.redo);
+          const isReplayable = entry.replayable !== false;
+          const canUndoAction = !isReadOnlyAuditor && !isUndone && isReplayable;
+          const canRedoAction = !isReadOnlyAuditor && isUndone && isReplayable && entry.canRedo && Boolean(entry.redo);
 
           return (
             <div
@@ -577,6 +578,11 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                     <Redo2 size={14} strokeWidth={2} aria-hidden="true" />
                     <span>{getRedoButtonLabel(language)}</span>
                   </LiveButton>
+                )}
+                {!isReplayable && !isUndone && (
+                  <span className="t-cap text-[var(--muted)] whitespace-nowrap px-2">
+                    {t.l3('للعرض فقط', 'Audit uniquement', 'Audit only')}
+                  </span>
                 )}
               </div>
             </div>

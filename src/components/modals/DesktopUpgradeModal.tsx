@@ -88,30 +88,6 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
   const closeLabel =
     language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close';
 
-  const currentTierBadgeText = ctx.isExpiredOrGrace
-    ? language === 'ar'
-      ? 'منتهية الصلاحية'
-      : language === 'fr'
-      ? 'Expiré'
-      : 'Expired'
-    : ctx.currentTier === 'trial'
-    ? (() => {
-        const displayDays = ctx.trialDaysRemaining ?? subscription?.plan?.trialDays ?? 0;
-        return language === 'ar'
-          ? `فترة تجريبية · ${displayDays} يوم`
-          : language === 'fr'
-          ? `Essai · ${displayDays} j`
-          : `Trial · ${displayDays}d left`;
-      })()
-    : ctx.isLifetime
-    ? `${ctx.currentPlanName} · ${language === 'ar' ? 'مدى الحياة' : language === 'fr' ? 'Perpétuel' : 'Lifetime'}`
-    : ctx.currentPlanName;
-
-  const visibleQuotas = useMemo(
-    () => ctx.quotas.filter((q) => q.key === 'businesses' || q.key === 'branches' || q.key === 'staff'),
-    [ctx.quotas]
-  );
-
   const handlePrimaryLaunch = () => {
     if (onLaunchPaywall) {
       onLaunchPaywall(ctx.activeDisplayTier, reason, false);
@@ -197,31 +173,13 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
 
               {/* Gate Content */}
               <div className="px-6 sm:px-8 pb-7 -mt-3 relative z-10 flex flex-col items-center text-center">
-                {/* Unboxed Active Tier & Quota Readout */}
-                <div className="mb-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11.5px] font-medium text-[#9B9085] tabular-nums">
-                  <span className="font-semibold text-[#E6DFD7]">{currentTierBadgeText}</span>
-                  {visibleQuotas.map((q) => (
-                    <React.Fragment key={q.key}>
-                      <span aria-hidden="true" className="text-white/25">
-                        ·
-                      </span>
-                      <span
-                        style={
-                          q.isAtLimit
-                            ? { color: '#FF8A82' }
-                            : q.isNearLimit
-                            ? { color: '#F2B632' }
-                            : undefined
-                        }
-                      >
-                        {q.label}{' '}
-                        <strong className="font-semibold text-[#FBF8F5]">
-                          {q.unlimited ? `${q.used}/∞` : `${q.used}/${q.max}`}
-                        </strong>
-                      </span>
-                    </React.Fragment>
-                  ))}
-                </div>
+                {/* Small Category-Specific Motivational Tagline */}
+                <p
+                  data-upgrade-motivation="true"
+                  className="mb-2.5 text-[12px] font-medium tracking-[0.015em] text-[#B9AFA4] max-w-[36ch]"
+                >
+                  {ctx.motivationalTagline}
+                </p>
 
                 {/* One Accent Word Outcome Headline */}
                 <h2

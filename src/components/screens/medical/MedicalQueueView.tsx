@@ -23,6 +23,7 @@ import {
 import { formatMoney } from '../../../utils/rules';
 import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { MedicalConsultation } from '../../../types';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import { useMedicalData } from './medicalData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
@@ -155,8 +156,8 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>(['cons_01']));
 
-  const [inspectedConsultation, setInspectedConsultation] = useState<MedicalConsultation | null>(null);
-  const [ticketConsultToPrint, setTicketConsultToPrint] = useState<MedicalConsultation | null>(null);
+  const [inspectedConsultation, setInspectedConsultation] = useLiveEntityState<MedicalConsultation>(consultations);
+  const [ticketConsultToPrint, setTicketConsultToPrint] = useLiveEntityState<MedicalConsultation>(consultations);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeInspectorTab, setActiveInspectorTab] = useState<string>('fiche');
   const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);

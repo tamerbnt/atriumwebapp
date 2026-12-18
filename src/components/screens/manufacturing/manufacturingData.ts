@@ -2497,18 +2497,20 @@ export const useManufacturingData = () => {
   }) => {
     const nowIso = new Date().toISOString();
     const existingLot = latestRef.current.finishedGoods.find((f) => f.id === params.fgId);
+    const prevLot = existingLot ? cloneSnapshot(existingLot) : null;
+    const nextLot = existingLot
+      ? cloneSnapshot({
+          ...existingLot,
+          releaseStatus: 'Released' as const,
+          qcInspectionId: params.qcInspectionId || existingLot.qcInspectionId,
+          releasedBy: params.inspectorName,
+          releasedAt: nowIso,
+          updatedAt: nowIso,
+        })
+      : null;
     setFinishedGoods((prev) =>
       prev.map((lot) =>
-        lot.id === params.fgId
-          ? {
-              ...lot,
-              releaseStatus: 'Released',
-              qcInspectionId: params.qcInspectionId || lot.qcInspectionId,
-              releasedBy: params.inspectorName,
-              releasedAt: nowIso,
-              updatedAt: nowIso,
-            }
-          : lot
+        lot.id === params.fgId && nextLot ? nextLot : lot
       )
     );
     if (existingLot && existingLot.releaseStatus !== 'Released') {
@@ -2525,22 +2527,109 @@ export const useManufacturingData = () => {
         idempotencyKey: `mfg_fg_${existingLot.orderId || existingLot.id}`,
       });
     }
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
+    if (prevLot && nextLot) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'manufacturing_production',
+        operationType: 'status',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: prevLot.lotNumber,
+        summary: pickLocalizedText(language, {
+          fr: `Lot fini ${prevLot.lotNumber} libéré`,
+          en: `Finished lot ${prevLot.lotNumber} released`,
+          ar: `تم الإفراج عن الدفعة ${prevLot.lotNumber}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevLot);
+          setFinishedGoods((prev) => prev.map((l) => (l.id === prevCopy.id ? prevCopy : l)));
+          trackMfgWrite('mfg_finished_goods', prevCopy.id, prevCopy.lotNumber, () =>
+            manufacturingService.upsertFinishedGoodsLot(prevCopy),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextLot);
+          setFinishedGoods((prev) => prev.map((l) => (l.id === nextCopy.id ? nextCopy : l)));
+          trackMfgWrite('mfg_finished_goods', nextCopy.id, nextCopy.lotNumber, () =>
+            manufacturingService.releaseFinishedGoodsLot(params),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackMfgWrite('mfg_finished_goods', params.fgId, existingLot?.lotNumber || params.fgId, () =>
       manufacturingService.releaseFinishedGoodsLot(params),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevLot }
     );
   };
 
   // Machine & Preventive Maintenance Management
   const upsertMachine = (machine: MfgMachineAsset) => {
+    const existing = latestRef.current.machines.find((m) => m.id === machine.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(machine);
+    const nextSnap = cloneSnapshot(scoped);
     setMachines((prev) => {
       const exists = prev.some((m) => m.id === scoped.id);
       return exists ? prev.map((m) => (m.id === scoped.id ? scoped : m)) : [scoped, ...prev];
     });
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'manufacturing_production',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.name,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Machine ${scoped.code} modifiée`,
+        en: `Workstation ${scoped.code} updated`,
+        ar: `تم تعديل الآلة ${scoped.code}`,
+      } : {
+        fr: `Machine ${scoped.code} ajoutée`,
+        en: `Workstation ${scoped.code} added`,
+        ar: `تمت إضافة الآلة ${scoped.code}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setMachines((prev) => prev.map((m) => (m.id === prevCopy.id ? prevCopy : m)));
+          trackMfgWrite('mfg_workstations', prevCopy.id, prevCopy.name, () =>
+            manufacturingService.upsertMachine(prevCopy),
+            { emitPillToast: true }
+          );
+        } else {
+          setMachines((prev) => prev.filter((m) => m.id !== nextSnap.id));
+          trackMfgWrite('mfg_workstations', nextSnap.id, nextSnap.name, () =>
+            syncCoordinator.softDeleteRow('mfg_workstations', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setMachines((prev) =>
+          prev.some((m) => m.id === re.id) ? prev.map((m) => (m.id === re.id ? re : m)) : [re, ...prev]
+        );
+        trackMfgWrite('mfg_workstations', re.id, re.name, () =>
+          prevSnap
+            ? manufacturingService.upsertMachine(re)
+            : syncCoordinator
+                .restoreRow('mfg_workstations', re.id, currentStaffId)
+                .then(() => manufacturingService.upsertMachine(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackMfgWrite('mfg_workstations', scoped.id, scoped.name, () =>
       manufacturingService.upsertMachine(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return scoped;
   };
@@ -2633,10 +2722,43 @@ export const useManufacturingData = () => {
       checklistNotes: input.checklistNotes,
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(ticket);
     setMaintenanceLogs((prev) => [ticket, ...prev]);
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'manufacturing_production',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: ticket.ticketNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Maintenance ${ticket.ticketNumber} planifiée`,
+        en: `Maintenance ${ticket.ticketNumber} scheduled`,
+        ar: `تمت جدولة الصيانة ${ticket.ticketNumber}`,
+      }),
+      undo: () => {
+        setMaintenanceLogs((prev) => prev.filter((l) => l.id !== snap.id));
+        trackMfgWrite('mfg_machine_maintenance', snap.id, snap.ticketNumber, () =>
+          syncCoordinator.softDeleteRow('mfg_machine_maintenance', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setMaintenanceLogs((prev) => (prev.some((l) => l.id === re.id) ? prev : [re, ...prev]));
+        trackMfgWrite('mfg_machine_maintenance', re.id, re.ticketNumber, () =>
+          syncCoordinator
+            .restoreRow('mfg_machine_maintenance', re.id, currentStaffId)
+            .then(() => manufacturingService.upsertMaintenanceLog(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackMfgWrite('mfg_machine_maintenance', ticket.id, ticket.ticketNumber, () =>
       manufacturingService.upsertMaintenanceLog(ticket),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return ticket;
   };
@@ -2649,20 +2771,23 @@ export const useManufacturingData = () => {
   }) => {
     const today = new Date().toISOString().split('T')[0];
     const ticket = latestRef.current.maintenanceLogs.find((l) => l.id === params.maintenanceId);
+    const prevTicket = ticket ? cloneSnapshot(ticket) : null;
+    const prevMachine = ticket
+      ? cloneSnapshot(latestRef.current.machines.find((m) => m.id === ticket.machineId) || null)
+      : null;
+    const nextTicket = ticket
+      ? cloneSnapshot({
+          ...ticket,
+          status: 'Completed' as const,
+          completedDate: today,
+          technicianName: params.technicianName || ticket.technicianName,
+          costCentimes: params.costCentimes ?? ticket.costCentimes,
+          checklistNotes: params.notes || ticket.checklistNotes,
+          updatedAt: new Date().toISOString(),
+        })
+      : null;
     setMaintenanceLogs((prev) =>
-      prev.map((l) =>
-        l.id === params.maintenanceId
-          ? {
-              ...l,
-              status: 'Completed',
-              completedDate: today,
-              technicianName: params.technicianName || l.technicianName,
-              costCentimes: params.costCentimes ?? l.costCentimes,
-              checklistNotes: params.notes || l.checklistNotes,
-              updatedAt: new Date().toISOString(),
-            }
-          : l
-      )
+      prev.map((l) => (l.id === params.maintenanceId && nextTicket ? nextTicket : l))
     );
     if (ticket) {
       setMachines((prev) =>
@@ -2680,9 +2805,51 @@ export const useManufacturingData = () => {
         })
       );
     }
+    const opId = generateIdempotencyKey('mfg');
+    let undoEntryId: string | undefined;
+    if (prevTicket && nextTicket) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'manufacturing_production',
+        operationType: 'status',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: prevTicket.ticketNumber,
+        summary: pickLocalizedText(language, {
+          fr: `Maintenance ${prevTicket.ticketNumber} clôturée`,
+          en: `Maintenance ${prevTicket.ticketNumber} completed`,
+          ar: `تم إنهاء الصيانة ${prevTicket.ticketNumber}`,
+        }),
+        undo: () => {
+          const prevT = cloneSnapshot(prevTicket);
+          setMaintenanceLogs((prev) => prev.map((l) => (l.id === prevT.id ? prevT : l)));
+          trackMfgWrite('mfg_machine_maintenance', prevT.id, prevT.ticketNumber, () =>
+            manufacturingService.upsertMaintenanceLog(prevT),
+            { emitPillToast: true }
+          );
+          if (prevMachine) {
+            const prevM = cloneSnapshot(prevMachine);
+            setMachines((prev) => prev.map((m) => (m.id === prevM.id ? prevM : m)));
+            trackMfgWrite('mfg_workstations', prevM.id, prevM.name, () =>
+              manufacturingService.upsertMachine(prevM)
+            );
+          }
+        },
+        redo: () => {
+          const nextT = cloneSnapshot(nextTicket);
+          setMaintenanceLogs((prev) => prev.map((l) => (l.id === nextT.id ? nextT : l)));
+          trackMfgWrite('mfg_machine_maintenance', nextT.id, nextT.ticketNumber, () =>
+            manufacturingService.completeMachineMaintenance(params),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackMfgWrite('mfg_machine_maintenance', params.maintenanceId, ticket?.ticketNumber || params.maintenanceId, () =>
       manufacturingService.completeMachineMaintenance(params),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevTicket }
     );
   };
 
@@ -2716,13 +2883,66 @@ export const useManufacturingData = () => {
       unitPriceCentimes: planInput.unitPriceCentimes,
       createdAt: new Date().toISOString(),
     });
+    const prevPlan = planInput.id
+      ? cloneSnapshot(latestRef.current.cuttingPlans.find((p) => p.id === planInput.id) || null)
+      : null;
+    const nextPlan = cloneSnapshot(plan);
     setCuttingPlans((prev) => {
       const exists = prev.some((p) => p.id === plan.id);
       return exists ? prev.map((p) => (p.id === plan.id ? plan : p)) : [plan, ...prev];
     });
+    const opId = generateIdempotencyKey('mfg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'manufacturing_production',
+      operationType: prevPlan ? 'edit' : 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: plan.planNumber,
+      summary: pickLocalizedText(language, prevPlan ? {
+        fr: `Plan de coupe ${plan.planNumber} modifié`,
+        en: `Cutting plan ${plan.planNumber} updated`,
+        ar: `تم تعديل مخطط القص ${plan.planNumber}`,
+      } : {
+        fr: `Plan de coupe ${plan.planNumber} enregistré`,
+        en: `Cutting plan ${plan.planNumber} saved`,
+        ar: `تم حفظ مخطط القص ${plan.planNumber}`,
+      }),
+      undo: () => {
+        if (prevPlan) {
+          const prevCopy = cloneSnapshot(prevPlan);
+          setCuttingPlans((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
+          trackMfgWrite('mfg_cutting_plans', prevCopy.id, prevCopy.planNumber, () =>
+            manufacturingService.upsertCuttingPlan(prevCopy),
+            { emitPillToast: true }
+          );
+        } else {
+          setCuttingPlans((prev) => prev.filter((p) => p.id !== nextPlan.id));
+          trackMfgWrite('mfg_cutting_plans', nextPlan.id, nextPlan.planNumber, () =>
+            syncCoordinator.softDeleteRow('mfg_cutting_plans', nextPlan.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextPlan);
+        setCuttingPlans((prev) =>
+          prev.some((p) => p.id === re.id) ? prev.map((p) => (p.id === re.id ? re : p)) : [re, ...prev]
+        );
+        trackMfgWrite('mfg_cutting_plans', re.id, re.planNumber, () =>
+          prevPlan
+            ? manufacturingService.upsertCuttingPlan(re)
+            : syncCoordinator
+                .restoreRow('mfg_cutting_plans', re.id, currentStaffId)
+                .then(() => manufacturingService.upsertCuttingPlan(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackMfgWrite('mfg_cutting_plans', plan.id, plan.planNumber, () =>
       manufacturingService.upsertCuttingPlan(plan),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return plan;
   };

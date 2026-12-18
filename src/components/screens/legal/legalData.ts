@@ -1082,6 +1082,9 @@ export const useLegalData = () => {
     cashReceipts,
     feeInvoices,
     dailyClosure,
+    bailiffActs,
+    arbitrationTimelines,
+    clientLedgers,
   });
   latestRef.current = {
     entities,
@@ -1094,6 +1097,9 @@ export const useLegalData = () => {
     cashReceipts,
     feeInvoices,
     dailyClosure,
+    bailiffActs,
+    arbitrationTimelines,
+    clientLedgers,
   };
 
   const restoreAt = <T extends { id: string }>(
@@ -2487,20 +2493,85 @@ export const useLegalData = () => {
       branchId: activeBranchId,
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(newHoliday);
     setHolidays((prev) => [newHoliday, ...prev]);
+    const opId = generateIdempotencyKey('leg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: newHoliday.label || newHoliday.holidayDate,
+      summary: pickLocalizedText(language, {
+        fr: `Jour férié ${newHoliday.label || newHoliday.holidayDate} ajouté`,
+        en: `Holiday ${newHoliday.label || newHoliday.holidayDate} added`,
+        ar: `تمت إضافة العطلة ${newHoliday.label || newHoliday.holidayDate}`,
+      }),
+      undo: () => {
+        setHolidays((prev) => prev.filter((h) => h.id !== snap.id));
+        trackLegalWrite('legal_holiday_calendars', snap.id, snap.label || snap.holidayDate, () =>
+          legalService.deleteHoliday(snap.id, currentStaffId),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setHolidays((prev) => (prev.some((h) => h.id === re.id) ? prev : [re, ...prev]));
+        trackLegalWrite('legal_holiday_calendars', re.id, re.label || re.holidayDate, () =>
+          syncCoordinator.restoreRow('legal_holiday_calendars', re.id, currentStaffId).then(() => legalService.upsertHoliday(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackLegalWrite('legal_holiday_calendars', newHoliday.id, newHoliday.label || newHoliday.holidayDate, () =>
       legalService.upsertHoliday(newHoliday),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return newHoliday;
   };
 
   const deleteHoliday = (id: string) => {
-    const existing = holidays.find((h) => h.id === id);
+    const idx = holidays.findIndex((h) => h.id === id);
+    const existing = idx >= 0 ? cloneSnapshot(holidays[idx]) : undefined;
     setHolidays((prev) => prev.filter((h) => h.id !== id));
+    const opId = generateIdempotencyKey('leg');
+    let undoEntryId: string | undefined;
+    if (existing) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'legal_accounting',
+        operationType: 'delete',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: existing.label || existing.holidayDate,
+        summary: pickLocalizedText(language, {
+          fr: `Jour férié ${existing.label || existing.holidayDate} supprimé`,
+          en: `Holiday ${existing.label || existing.holidayDate} deleted`,
+          ar: `تم حذف العطلة ${existing.label || existing.holidayDate}`,
+        }),
+        undo: () => {
+          restoreAt(setHolidays, existing, idx);
+          trackLegalWrite('legal_holiday_calendars', existing.id, existing.label || existing.holidayDate, () =>
+            syncCoordinator.restoreRow('legal_holiday_calendars', existing.id, currentStaffId).then(() => legalService.upsertHoliday(cloneSnapshot(existing))),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          setHolidays((prev) => prev.filter((h) => h.id !== existing.id));
+          trackLegalWrite('legal_holiday_calendars', existing.id, existing.label || existing.holidayDate, () =>
+            legalService.deleteHoliday(existing.id, currentStaffId),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackLegalWrite('legal_holiday_calendars', id, existing?.label || existing?.holidayDate || id, () =>
       legalService.deleteHoliday(id, currentStaffId),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !existing }
     );
   };
 
@@ -2601,29 +2672,129 @@ export const useLegalData = () => {
       branchId: activeBranchId,
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(created);
     setDocTemplates((prev) => [created, ...prev]);
+    const opId = generateIdempotencyKey('leg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: created.title || created.id,
+      summary: pickLocalizedText(language, {
+        fr: `Modèle ${created.title || created.id} ajouté`,
+        en: `Template ${created.title || created.id} added`,
+        ar: `تمت إضافة النموذج ${created.title || created.id}`,
+      }),
+      undo: () => {
+        setDocTemplates((prev) => prev.filter((t) => t.id !== snap.id));
+        trackLegalWrite('legal_doc_templates', snap.id, snap.title || snap.id, () =>
+          syncCoordinator.softDeleteRow('legal_doc_templates', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setDocTemplates((prev) => (prev.some((t) => t.id === re.id) ? prev : [re, ...prev]));
+        trackLegalWrite('legal_doc_templates', re.id, re.title || re.id, () =>
+          syncCoordinator.restoreRow('legal_doc_templates', re.id, currentStaffId).then(() => legalService.upsertDocTemplate(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackLegalWrite('legal_doc_templates', created.id, created.title || created.id, () =>
       legalService.upsertDocTemplate(created),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return created;
   };
 
   const addBailiffAct = (act: LegalBailiffAct) => {
     const scoped = withBranch(act);
+    const snap = cloneSnapshot(scoped);
     setBailiffActs((prev) => [scoped, ...prev]);
+    const opId = generateIdempotencyKey('leg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.actNumber || scoped.recipientName || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `Acte huissier ${scoped.actNumber || scoped.recipientName} ajouté`,
+        en: `Bailiff act ${scoped.actNumber || scoped.recipientName} added`,
+        ar: `تمت إضافة محضر المحضر القضائي ${scoped.actNumber || scoped.recipientName}`,
+      }),
+      undo: () => {
+        setBailiffActs((prev) => prev.filter((a) => a.id !== snap.id));
+        trackLegalWrite('legal_bailiff_acts', snap.id, snap.actNumber || snap.recipientName || snap.id, () =>
+          syncCoordinator.softDeleteRow('legal_bailiff_acts', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setBailiffActs((prev) => (prev.some((a) => a.id === re.id) ? prev : [re, ...prev]));
+        trackLegalWrite('legal_bailiff_acts', re.id, re.actNumber || re.recipientName || re.id, () =>
+          syncCoordinator.restoreRow('legal_bailiff_acts', re.id, currentStaffId).then(() => legalService.upsertBailiffAct(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.recipientName || scoped.id, () =>
       legalService.upsertBailiffAct(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const updateBailiffAct = (act: LegalBailiffAct) => {
+    const existing = latestRef.current.bailiffActs.find((a) => a.id === act.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(act);
+    const nextSnap = cloneSnapshot(scoped);
     setBailiffActs((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
+    const opId = generateIdempotencyKey('leg');
+    let undoEntryId: string | undefined;
+    if (prevSnap) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'legal_accounting',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: scoped.actNumber || scoped.recipientName || scoped.id,
+        summary: pickLocalizedText(language, {
+          fr: `Acte huissier ${scoped.actNumber || scoped.recipientName} modifié`,
+          en: `Bailiff act ${scoped.actNumber || scoped.recipientName} updated`,
+          ar: `تم تعديل محضر المحضر القضائي ${scoped.actNumber || scoped.recipientName}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setBailiffActs((prev) => prev.map((a) => (a.id === prevCopy.id ? prevCopy : a)));
+          trackLegalWrite('legal_bailiff_acts', prevCopy.id, prevCopy.actNumber || prevCopy.recipientName || prevCopy.id, () =>
+            legalService.upsertBailiffAct(prevCopy),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setBailiffActs((prev) => prev.map((a) => (a.id === nextCopy.id ? nextCopy : a)));
+          trackLegalWrite('legal_bailiff_acts', nextCopy.id, nextCopy.actNumber || nextCopy.recipientName || nextCopy.id, () =>
+            legalService.upsertBailiffAct(nextCopy),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackLegalWrite('legal_bailiff_acts', scoped.id, scoped.actNumber || scoped.recipientName || scoped.id, () =>
       legalService.upsertBailiffAct(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevSnap }
     );
   };
 
@@ -2660,38 +2831,176 @@ export const useLegalData = () => {
       version: 1,
       createdAt: new Date().toISOString(),
     });
+    const snap = cloneSnapshot(created);
     setArbitrationTimelines((prev) => [created, ...prev]);
+    const opId = generateIdempotencyKey('leg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: created.caseCode,
+      summary: pickLocalizedText(language, {
+        fr: `Arbitrage ${created.caseCode} créé`,
+        en: `Arbitration ${created.caseCode} created`,
+        ar: `تم إنشاء التحكيم ${created.caseCode}`,
+      }),
+      undo: () => {
+        setArbitrationTimelines((prev) => prev.filter((a) => a.id !== snap.id));
+        trackLegalWrite('legal_arbitration_timelines', snap.id, snap.caseCode, () =>
+          syncCoordinator.softDeleteRow('legal_arbitration_timelines', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setArbitrationTimelines((prev) => (prev.some((a) => a.id === re.id) ? prev : [re, ...prev]));
+        trackLegalWrite('legal_arbitration_timelines', re.id, re.caseCode, () =>
+          syncCoordinator.restoreRow('legal_arbitration_timelines', re.id, currentStaffId).then(() => legalService.upsertArbitrationTimeline(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackLegalWrite('legal_arbitration_timelines', created.id, created.caseCode, () =>
       legalService.upsertArbitrationTimeline(created),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return created;
   };
 
   const updateArbitrationTimeline = (arb: LegalArbitrationTimeline) => {
+    const existing = latestRef.current.arbitrationTimelines.find((a) => a.id === arb.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(arb);
+    const nextSnap = cloneSnapshot(scoped);
     setArbitrationTimelines((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
+    const opId = generateIdempotencyKey('leg');
+    let undoEntryId: string | undefined;
+    if (prevSnap) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'legal_accounting',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: scoped.caseCode,
+        summary: pickLocalizedText(language, {
+          fr: `Arbitrage ${scoped.caseCode} mis à jour`,
+          en: `Arbitration ${scoped.caseCode} updated`,
+          ar: `تم تحديث التحكيم ${scoped.caseCode}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setArbitrationTimelines((prev) => prev.map((a) => (a.id === prevCopy.id ? prevCopy : a)));
+          trackLegalWrite('legal_arbitration_timelines', prevCopy.id, prevCopy.caseCode, () =>
+            legalService.upsertArbitrationTimeline(prevCopy),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setArbitrationTimelines((prev) => prev.map((a) => (a.id === nextCopy.id ? nextCopy : a)));
+          trackLegalWrite('legal_arbitration_timelines', nextCopy.id, nextCopy.caseCode, () =>
+            legalService.upsertArbitrationTimeline(nextCopy),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackLegalWrite('legal_arbitration_timelines', scoped.id, scoped.caseCode, () =>
       legalService.upsertArbitrationTimeline(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevSnap }
     );
   };
 
   const addClientLedger = (book: LegalClientLedgerBook) => {
     const scoped = withBranch(book);
+    const snap = cloneSnapshot(scoped);
     setClientLedgers((prev) => [scoped, ...prev]);
+    const opId = generateIdempotencyKey('leg');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'legal_accounting',
+      operationType: 'create',
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.clientName || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `Grand livre client ${scoped.clientName || scoped.id} ajouté`,
+        en: `Client ledger ${scoped.clientName || scoped.id} added`,
+        ar: `تمت إضافة دفتر العميل ${scoped.clientName || scoped.id}`,
+      }),
+      undo: () => {
+        setClientLedgers((prev) => prev.filter((b) => b.id !== snap.id));
+        trackLegalWrite('legal_client_ledgers', snap.id, snap.clientName || snap.id, () =>
+          syncCoordinator.softDeleteRow('legal_client_ledgers', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setClientLedgers((prev) => (prev.some((b) => b.id === re.id) ? prev : [re, ...prev]));
+        trackLegalWrite('legal_client_ledgers', re.id, re.clientName || re.id, () =>
+          syncCoordinator.restoreRow('legal_client_ledgers', re.id, currentStaffId).then(() => legalService.upsertClientLedger(re)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackLegalWrite('legal_client_ledgers', scoped.id, scoped.clientName || scoped.id, () =>
       legalService.upsertClientLedger(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
   const updateClientLedger = (book: LegalClientLedgerBook) => {
+    const existing = latestRef.current.clientLedgers.find((b) => b.id === book.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped = withBranch(book);
+    const nextSnap = cloneSnapshot(scoped);
     setClientLedgers((prev) => prev.map((b) => (b.id === scoped.id ? scoped : b)));
+    const opId = generateIdempotencyKey('leg');
+    let undoEntryId: string | undefined;
+    if (prevSnap) {
+      const undoEntry = registerUndoEntry({
+        opId,
+        syncStatus: 'saving',
+        vertical: 'legal_accounting',
+        operationType: 'edit',
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        entityLabel: scoped.clientName || scoped.id,
+        summary: pickLocalizedText(language, {
+          fr: `Grand livre client ${scoped.clientName || scoped.id} modifié`,
+          en: `Client ledger ${scoped.clientName || scoped.id} updated`,
+          ar: `تم تعديل دفتر العميل ${scoped.clientName || scoped.id}`,
+        }),
+        undo: () => {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setClientLedgers((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
+          trackLegalWrite('legal_client_ledgers', prevCopy.id, prevCopy.clientName || prevCopy.id, () =>
+            legalService.upsertClientLedger(prevCopy),
+            { emitPillToast: true }
+          );
+        },
+        redo: () => {
+          const nextCopy = cloneSnapshot(nextSnap);
+          setClientLedgers((prev) => prev.map((b) => (b.id === nextCopy.id ? nextCopy : b)));
+          trackLegalWrite('legal_client_ledgers', nextCopy.id, nextCopy.clientName || nextCopy.id, () =>
+            legalService.upsertClientLedger(nextCopy),
+            { emitPillToast: true }
+          );
+        },
+      });
+      undoEntryId = undoEntry?.id;
+    }
     trackLegalWrite('legal_client_ledgers', scoped.id, scoped.clientName || scoped.id, () =>
       legalService.upsertClientLedger(scoped),
-      { emitPillToast: true }
+      { opId, undoEntryId, emitPillToast: !prevSnap }
     );
   };
 

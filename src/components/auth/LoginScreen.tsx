@@ -21,6 +21,8 @@ import {
 import { authService } from '../../lib/supabase/services/authService';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
+import { normalizePhone } from '../../utils/staffRules';
+import { verifyLocalStaffPassword } from '../../utils/passwordSecurity';
 import { t } from '../../utils/i18n';
 
 import { AtriumLogo } from '@/atrium/core';
@@ -179,6 +181,39 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         setIsGoogleLoading(false);
       }
       return;
+    }
+
+    const cleanInput = email.trim().toLowerCase();
+    const normInput = normalizePhone(email);
+    const localStaffMatch = staff.find((s) => {
+      const matchEmail = (s.email || '').toLowerCase() === cleanInput;
+      const matchPhone = normInput.length >= 8 && normalizePhone(s.phoneNumber) === normInput;
+      return matchEmail || matchPhone;
+    });
+    if (localStaffMatch) {
+      if (localStaffMatch.canLoginEmail === false && cleanInput.includes('@')) {
+        setError(
+          isAr
+            ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
+            : isFr
+            ? 'La connexion par e-mail est désactivée pour ce compte.'
+            : 'Email sign-in is disabled for this account.'
+        );
+        return;
+      }
+      if (localStaffMatch.localPasswordHash) {
+        const pwValid = await verifyLocalStaffPassword(password, localStaffMatch.localPasswordHash);
+        if (!pwValid) {
+          setError(
+            isAr
+              ? 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
+              : isFr
+              ? 'Mot de passe incorrect. Veuillez réessayer.'
+              : 'Incorrect password. Please try again.'
+          );
+          return;
+        }
+      }
     }
 
     const res = login(email, password);

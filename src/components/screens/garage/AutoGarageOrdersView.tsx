@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Wrench,
   Plus,
@@ -195,14 +196,14 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
   const [selectedPartId, setSelectedPartId] = useState('');
   const [selectedPartQty, setSelectedPartQty] = useState('1');
 
-  const [inspectedOrder, setInspectedOrder] = useState<RepairOrder | null>(null);
+  const [inspectedOrder, setInspectedOrder] = useLiveEntityState<RepairOrder>(orders);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('ordre');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [signedRoTokens, setSignedRoTokens] = useState<Record<string, string>>({});
   const [printJobCardPage, setPrintJobCardPage] = useState<PrintSheetPage | null>(null);
-  const [shareRoOrder, setShareRoOrder] = useState<RepairOrder | null>(null);
-  const [emailRoOrder, setEmailRoOrder] = useState<RepairOrder | null>(null);
+  const [shareRoOrder, setShareRoOrder] = useLiveEntityState<RepairOrder>(orders);
+  const [emailRoOrder, setEmailRoOrder] = useLiveEntityState<RepairOrder>(orders);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 

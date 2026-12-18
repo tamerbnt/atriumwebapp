@@ -9,6 +9,11 @@ import {
   UndoOperationType,
   UndoVerticalKey,
 } from '../types/index';
+import {
+  isApplyingUndoContext,
+  runWithUndoContext,
+  type UndoDbWriteReport,
+} from '../lib/undoSyncBridge';
 
 export const UNDO_TOAST_DURATION_MS = 6000;
 export const REGULAR_TOAST_DURATION_MS = 3000;
@@ -257,6 +262,10 @@ export interface UndoToastBridge {
     hasUndo?: boolean;
     undoLabel?: string;
     onUndo?: () => Promise<void> | void;
+    action?: {
+      label: string;
+      onClick: () => Promise<void> | void;
+    };
     category?: BusinessCategory;
   }) => void;
   getContext: () => {
@@ -306,7 +315,10 @@ let undoHistoryEntries: UndoHistoryEntry[] = [];
 const historyListeners = new Set<() => void>();
 const inFlightUndoIds = new Set<string>();
 const hydratedScopeKeys = new Set<string>();
-let applyingUndoDepth = 0;
+const rollbackHandlers = new Map<
+  string,
+  { rollback?: () => Promise<void> | void; redoRollback?: () => Promise<void> | void }
+>();
 let activeBatchCollector: RegisterUndoParams[] | null = null;
 let activeBatchDepth = 0;
 
@@ -387,6 +399,7 @@ export function hydrateUndoHistoryForBranch(businessId?: string, branchId?: stri
         undoneAt: item.undoneAt,
         lastError: item.lastError,
         canRedo: false,
+        replayable: false,
         undo: () => {
           throw new Error('Reloaded audit entry cannot replay in-memory state');
         },
@@ -413,16 +426,12 @@ function notifyHistoryListeners(): void {
 }
 
 export function isApplyingUndo(): boolean {
-  return applyingUndoDepth > 0;
+  return isApplyingUndoContext();
 }
 
 export async function runInsideUndoGuard<T>(fn: () => Promise<T> | T): Promise<T> {
-  applyingUndoDepth += 1;
-  try {
-    return await fn();
-  } finally {
-    applyingUndoDepth = Math.max(0, applyingUndoDepth - 1);
-  }
+  const { value } = await runWithUndoContext(fn);
+  return value;
 }
 
 export function subscribeUndoHistory(listener: () => void): () => void {
@@ -466,6 +475,8 @@ export interface RegisterUndoParams {
   showToast?: boolean;
   undo: () => Promise<void> | void;
   redo?: () => Promise<void> | void;
+  rollback?: () => Promise<void> | void;
+  redoRollback?: () => Promise<void> | void;
 }
 
 export function invalidateUndoEntry(entryId: string, errorMessage?: string): void {
@@ -487,6 +498,14 @@ export function invalidateUndoEntry(entryId: string, errorMessage?: string): voi
       );
     }
     notifyHistoryListeners();
+  }
+}
+
+export function invalidateUndoEntryByOpId(opId: string, errorMessage?: string): void {
+  if (!opId) return;
+  const match = undoHistoryEntries.find((item) => item.opId === opId && item.status === 'available');
+  if (match) {
+    invalidateUndoEntry(match.id, errorMessage);
   }
 }
 
@@ -520,9 +539,18 @@ export function registerUndoEntry(params: RegisterUndoParams): UndoHistoryEntry 
     status: 'available',
     createdAt: Date.now(),
     canRedo: typeof params.redo === 'function',
+    replayable: true,
+    opId: params.opId,
     undo: params.undo,
     redo: params.redo,
   };
+
+  if (params.rollback || params.redoRollback) {
+    rollbackHandlers.set(entryId, {
+      rollback: params.rollback,
+      redoRollback: params.redoRollback,
+    });
+  }
 
   // Enforce per-branch cap (max 50 entries per branch while keeping other branches intact)
   const sameBranchEntries: UndoHistoryEntry[] = [entry];
@@ -607,11 +635,16 @@ export function runUndoBatch<T>(opts: UndoBatchOptions, fn: () => T): T {
           operationType: opts.operationType || single.operationType,
           affectedCount: opts.affectedCount ?? single.affectedCount,
           toastType: opts.toastType ?? single.toastType,
+          toastTitle: opts.toastTitle ?? single.toastTitle,
+          toastMessage: opts.toastMessage ?? single.toastMessage,
           showToast: opts.showToast ?? single.showToast,
         });
       } else if (collected.length > 1) {
         const canRedoAll = collected.every((item) => typeof item.redo === 'function');
+        const batchSavingOp = collected.find((item) => item.syncStatus === 'saving' && item.opId);
         registerUndoEntry({
+          opId: batchSavingOp?.opId,
+          syncStatus: batchSavingOp?.syncStatus,
           vertical: opts.vertical,
           operationType: opts.operationType || 'bulk',
           summary: opts.summary,
@@ -669,19 +702,75 @@ export function executeUndoable<T>(
   return result;
 }
 
+function summarizeDbWriteFailures(reports: UndoDbWriteReport[]): {
+  hasFailure: boolean;
+  allQueued: boolean;
+  errorMessage?: string;
+} {
+  if (reports.length === 0) {
+    return { hasFailure: false, allQueued: false };
+  }
+  const hardFailure = reports.find(
+    (r) =>
+      r.result.permanentError ||
+      r.result.conflict ||
+      (!r.result.success && !r.result.queued)
+  );
+  if (hardFailure) {
+    return {
+      hasFailure: true,
+      allQueued: false,
+      errorMessage:
+        hardFailure.result.error || `Database sync failed (${hardFailure.table})`,
+    };
+  }
+  const allQueued = reports.some((r) => r.result.queued) && reports.every((r) => r.result.success || r.result.queued);
+  return { hasFailure: false, allQueued };
+}
+
 export async function triggerUndoById(entryId: string): Promise<boolean> {
   if (inFlightUndoIds.has(entryId)) return false;
   const entry = undoHistoryEntries.find((e) => e.id === entryId);
   if (!entry || entry.status === 'undone') return false;
 
-  inFlightUndoIds.add(entryId);
   const ctx = toastBridge?.getContext();
   const language = ctx?.language || 'fr';
 
+  if (entry.replayable === false) {
+    const errMsg =
+      language === 'ar'
+        ? 'لا يمكن التراجع عن عملية من جلسة سابقة بعد تحديث الصفحة'
+        : language === 'en'
+        ? 'Reloaded audit entries cannot be undone after page refresh'
+        : "Les entrées d'une session précédente ne peuvent pas être annulées après rechargement";
+    undoHistoryEntries = undoHistoryEntries.map((item) =>
+      item.id === entryId ? { ...item, status: 'error', lastError: errMsg } : item
+    );
+    persistBranchUndoHistory(entry.businessId, entry.branchId);
+    notifyHistoryListeners();
+    if (toastBridge) {
+      toastBridge.emitToast({
+        type: 'warning',
+        title: language === 'ar' ? 'سجل للعرض فقط' : language === 'en' ? 'Audit entry only' : 'Consultation uniquement',
+        message: errMsg,
+        duration: 3500,
+        hasUndo: false,
+        category: ctx?.category,
+      });
+    }
+    return false;
+  }
+
+  inFlightUndoIds.add(entryId);
   try {
-    await runInsideUndoGuard(async () => {
+    const { reports } = await runWithUndoContext(async () => {
       await entry.undo();
     });
+
+    const dbSummary = summarizeDbWriteFailures(reports);
+    if (dbSummary.hasFailure) {
+      throw new Error(dbSummary.errorMessage || 'Undo database write failed');
+    }
 
     undoHistoryEntries = undoHistoryEntries.map((item) =>
       item.id === entryId
@@ -693,7 +782,8 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
 
     if (toastBridge) {
       toastBridge.emitToast({
-        type: 'info',
+        type: dbSummary.allQueued ? 'warning' : 'info',
+        syncStatus: dbSummary.allQueued ? 'local' : reports.length > 0 ? 'synced' : undefined,
         title:
           language === 'ar'
             ? 'تم التراجع'
@@ -701,13 +791,31 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
             ? 'Action undone'
             : 'Action annulée',
         message: entry.summary,
-        duration: 2500,
+        duration: entry.redo ? 4500 : 2500,
         hasUndo: false,
+        action: entry.redo
+          ? {
+              label: getRedoButtonLabel(language),
+              onClick: async () => {
+                await triggerRedoById(entryId);
+              },
+            }
+          : undefined,
         category: ctx?.category,
       });
     }
     return true;
   } catch (err: any) {
+    const rb = rollbackHandlers.get(entryId)?.rollback;
+    if (rb) {
+      try {
+        await runWithUndoContext(async () => {
+          await rb();
+        });
+      } catch (rbErr) {
+        console.warn('[undoEngine] Undo rollback failed:', rbErr);
+      }
+    }
     const errMsg = err?.message || 'Undo failed';
     undoHistoryEntries = undoHistoryEntries.map((item) =>
       item.id === entryId ? { ...item, status: 'error', lastError: errMsg } : item
@@ -718,6 +826,7 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
     if (toastBridge) {
       toastBridge.emitToast({
         type: 'error',
+        syncStatus: 'error',
         title:
           language === 'ar'
             ? 'تعذر التراجع'
@@ -725,7 +834,7 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
             ? 'Undo failed'
             : "Échec de l'annulation",
         message: errMsg,
-        duration: 3500,
+        duration: 4500,
         hasUndo: false,
         category: ctx?.category,
       });
@@ -739,16 +848,21 @@ export async function triggerUndoById(entryId: string): Promise<boolean> {
 export async function triggerRedoById(entryId: string): Promise<boolean> {
   if (inFlightUndoIds.has(entryId)) return false;
   const entry = undoHistoryEntries.find((e) => e.id === entryId);
-  if (!entry || entry.status !== 'undone' || !entry.redo) return false;
+  if (!entry || entry.status !== 'undone' || !entry.redo || entry.replayable === false) return false;
 
   inFlightUndoIds.add(entryId);
   const ctx = toastBridge?.getContext();
   const language = ctx?.language || 'fr';
 
   try {
-    await runInsideUndoGuard(async () => {
+    const { reports } = await runWithUndoContext(async () => {
       await entry.redo!();
     });
+
+    const dbSummary = summarizeDbWriteFailures(reports);
+    if (dbSummary.hasFailure) {
+      throw new Error(dbSummary.errorMessage || 'Redo database write failed');
+    }
 
     undoHistoryEntries = undoHistoryEntries.map((item) =>
       item.id === entryId
@@ -760,7 +874,8 @@ export async function triggerRedoById(entryId: string): Promise<boolean> {
 
     if (toastBridge) {
       toastBridge.emitToast({
-        type: 'success',
+        type: dbSummary.allQueued ? 'warning' : 'success',
+        syncStatus: dbSummary.allQueued ? 'local' : reports.length > 0 ? 'synced' : undefined,
         title:
           language === 'ar'
             ? 'تمت الإعادة'
@@ -779,12 +894,29 @@ export async function triggerRedoById(entryId: string): Promise<boolean> {
     }
     return true;
   } catch (err: any) {
+    const rb = rollbackHandlers.get(entryId)?.redoRollback;
+    if (rb) {
+      try {
+        await runWithUndoContext(async () => {
+          await rb();
+        });
+      } catch (rbErr) {
+        console.warn('[undoEngine] Redo rollback failed:', rbErr);
+      }
+    }
+    const errMsg = err?.message || 'Redo failed';
+    undoHistoryEntries = undoHistoryEntries.map((item) =>
+      item.id === entryId ? { ...item, status: 'error', lastError: errMsg } : item
+    );
+    persistBranchUndoHistory(entry.businessId, entry.branchId);
+    notifyHistoryListeners();
     if (toastBridge) {
       toastBridge.emitToast({
         type: 'error',
+        syncStatus: 'error',
         title: language === 'ar' ? 'خطأ' : language === 'en' ? 'Redo failed' : 'Erreur',
-        message: err?.message || 'Redo failed',
-        duration: 3000,
+        message: errMsg,
+        duration: 4000,
         hasUndo: false,
         category: ctx?.category,
       });
@@ -800,7 +932,7 @@ export async function undoLatestForBranch(
   branchId?: string
 ): Promise<boolean> {
   const candidate = undoHistoryEntries.find((e) => {
-    if (e.status !== 'available') return false;
+    if (e.status !== 'available' || e.replayable === false) return false;
     if (businessId && e.businessId !== businessId) return false;
     if (branchId && e.branchId !== branchId) return false;
     return true;
@@ -814,7 +946,7 @@ export async function redoLatestForBranch(
   branchId?: string
 ): Promise<boolean> {
   const candidate = undoHistoryEntries.find((e) => {
-    if (e.status !== 'undone' || !e.redo) return false;
+    if (e.status !== 'undone' || !e.redo || e.replayable === false) return false;
     if (businessId && e.businessId !== businessId) return false;
     if (branchId && e.branchId !== branchId) return false;
     return true;
@@ -838,10 +970,12 @@ export function clearUndoHistory(businessId?: string, branchId?: string): void {
 
   if (!businessId && !branchId) {
     undoHistoryEntries = [];
+    rollbackHandlers.clear();
   } else {
     undoHistoryEntries = undoHistoryEntries.filter((e) => {
       if (businessId && e.businessId !== businessId) return true;
       if (branchId && e.branchId !== branchId) return true;
+      rollbackHandlers.delete(e.id);
       return false;
     });
   }
@@ -858,7 +992,7 @@ export function resetUndoEngineForTests(): void {
   undoHistoryEntries = [];
   inFlightUndoIds.clear();
   hydratedScopeKeys.clear();
-  applyingUndoDepth = 0;
+  rollbackHandlers.clear();
   activeBatchCollector = null;
   activeBatchDepth = 0;
   const storage = getUndoStorage();

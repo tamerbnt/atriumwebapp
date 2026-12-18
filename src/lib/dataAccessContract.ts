@@ -2,6 +2,7 @@ import {
   cloneSnapshot,
   emitLiveSyncPillToast,
   invalidateUndoEntry,
+  invalidateUndoEntryByOpId,
   pickLocalizedText,
   registerUndoEntry,
 } from '../services/undoEngine';
@@ -697,6 +698,7 @@ export async function runTrackedSyncWrite<TResult = unknown>(
       error: 'Feature table quarantined',
     };
     if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, quarantinedRes.error);
+    else invalidateUndoEntryByOpId(opId, quarantinedRes.error);
     return quarantinedRes;
   }
 
@@ -750,6 +752,7 @@ export async function runTrackedSyncWrite<TResult = unknown>(
       });
     } else if (result.permanentError) {
       if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, result.error);
+      else invalidateUndoEntryByOpId(opId, result.error);
       settleSyncOperation(opId, 'error', {
         errorMessage: result.error || 'Rejected by database rules',
         category: opts.category,
@@ -767,6 +770,7 @@ export async function runTrackedSyncWrite<TResult = unknown>(
       });
     } else if (!result.success) {
       if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, result.error);
+      else invalidateUndoEntryByOpId(opId, result.error);
       settleSyncOperation(opId, 'error', {
         errorMessage: result.error || 'Cloud save failed',
         category: opts.category,
@@ -791,6 +795,7 @@ export async function runTrackedSyncWrite<TResult = unknown>(
     return result;
   } catch (err: any) {
     if (opts.undoEntryId) invalidateUndoEntry(opts.undoEntryId, err?.message);
+    else invalidateUndoEntryByOpId(opId, err?.message);
     settleSyncOperation(opId, 'error', {
       errorMessage: err?.message || 'Unexpected cloud sync error',
       category: opts.category,

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Car,
   Plus,
@@ -163,15 +164,15 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const [isVehicleModalOpen, setIsVehicleModalOpen] = useState(false);
-  const [vehicleToEdit, setVehicleToEdit] = useState<VehicleAsset | null>(null);
+  const [vehicleToEdit, setVehicleToEdit] = useLiveEntityState<VehicleAsset>(vehicles);
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
-  const [orderVehicle, setOrderVehicle] = useState<VehicleAsset | null>(null);
+  const [orderVehicle, setOrderVehicle] = useLiveEntityState<VehicleAsset>(vehicles);
 
-  const [inspectedVehicle, setInspectedVehicle] = useState<VehicleAsset | null>(null);
+  const [inspectedVehicle, setInspectedVehicle] = useLiveEntityState<VehicleAsset>(vehicles);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('fiche');
 
-  const [transferTarget, setTransferTarget] = useState<VehicleAsset | null>(null);
+  const [transferTarget, setTransferTarget] = useLiveEntityState<VehicleAsset>(vehicles);
   const [newOwnerName, setNewOwnerName] = useState('');
   const [newOwnerPhone, setNewOwnerPhone] = useState('');
   const [newOwnerEmail, setNewOwnerEmail] = useState('');

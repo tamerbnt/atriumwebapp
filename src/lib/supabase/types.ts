@@ -442,6 +442,15 @@ export interface Database {
           phone: string | null;
           avatar_id?: string | null;
           role: StaffRoleEnum;
+          role_key?: string | null;
+          custom_job_title?: string | null;
+          gender?: 'male' | 'female' | null;
+          age?: number | null;
+          address?: string | null;
+          can_login_email?: boolean | null;
+          can_login_phone?: boolean | null;
+          can_login_pin?: boolean | null;
+          must_change_password?: boolean | null;
           pin_hash: string | null;
           is_active: boolean;
           created_at: string;
@@ -458,6 +467,15 @@ export interface Database {
           phone?: string | null;
           avatar_id?: string | null;
           role?: StaffRoleEnum;
+          role_key?: string | null;
+          custom_job_title?: string | null;
+          gender?: 'male' | 'female' | null;
+          age?: number | null;
+          address?: string | null;
+          can_login_email?: boolean | null;
+          can_login_phone?: boolean | null;
+          can_login_pin?: boolean | null;
+          must_change_password?: boolean | null;
           pin_hash?: string | null;
           is_active?: boolean;
           created_at?: string;
@@ -471,6 +489,7 @@ export interface Database {
           id: string;
           staff_id: string;
           branch_id: string;
+          role: string | null;
           is_primary: boolean;
           created_at: string;
         };
@@ -478,6 +497,7 @@ export interface Database {
           id?: string;
           staff_id: string;
           branch_id: string;
+          role?: string | null;
           is_primary?: boolean;
           created_at?: string;
         };

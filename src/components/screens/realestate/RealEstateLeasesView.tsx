@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Key,
   Plus,
@@ -143,9 +144,9 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
 
   const [isLeaseModalOpen, setIsLeaseModalOpen] = useState(false);
   const [isQuittanceModalOpen, setIsQuittanceModalOpen] = useState(false);
-  const [leaseForQuittance, setLeaseForQuittance] = useState<RealEstateLease | null>(null);
+  const [leaseForQuittance, setLeaseForQuittance] = useLiveEntityState<RealEstateLease>(leases);
   const [quittancePrintPage, setQuittancePrintPage] = useState<PrintSheetPage | null>(null);
-  const [leaseForIndexation, setLeaseForIndexation] = useState<RealEstateLease | null>(null);
+  const [leaseForIndexation, setLeaseForIndexation] = useLiveEntityState<RealEstateLease>(leases);
   const [indexRatePct, setIndexRatePct] = useState('5');
   const [indexDate, setIndexDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [indexNote, setIndexNote] = useState('');
@@ -153,17 +154,14 @@ export const RealEstateLeasesView: React.FC<RealEstateLeasesViewProps> = ({ init
   const [partialAmountDzd, setPartialAmountDzd] = useState('');
   const [partialMethod, setPartialMethod] = useState<RentalQuittanceRecord['paymentMethod']>('BaridiMob');
 
-  const [selectedLease, setSelectedLease] = useState<RealEstateLease | null>(null);
+  const [selectedLease, setSelectedLease] = useLiveEntityState<RealEstateLease>(leases);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('bail');
   const [inspectorNotes, setInspectorNotes] = useState('');
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
-  const activeLease = useMemo(() => {
-    if (!selectedLease) return null;
-    return leases.find((l) => l.id === selectedLease.id) || selectedLease;
-  }, [selectedLease, leases]);
+  const activeLease = selectedLease;
 
   const leaseCounts = useMemo(
     () => ({

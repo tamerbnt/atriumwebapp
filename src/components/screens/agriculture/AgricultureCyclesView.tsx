@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Plus,
   ShieldCheck,
@@ -128,27 +129,20 @@ export const AgricultureCyclesView: React.FC = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
-  const [cycleToEdit, setCycleToEdit] = useState<AgriCropCycle | null>(null);
+  const [cycleToEdit, setCycleToEdit] = useLiveEntityState<AgriCropCycle>(cropCycles);
   const [isTreatmentModalOpen, setIsTreatmentModalOpen] = useState(false);
-  const [treatmentToEdit, setTreatmentToEdit] = useState<AgriTreatmentLog | null>(null);
+  const [treatmentToEdit, setTreatmentToEdit] = useLiveEntityState<AgriTreatmentLog>(treatmentLogs);
 
-  const [selectedCycle, setSelectedCycle] = useState<AgriCropCycle | null>(null);
-  const [selectedTreatment, setSelectedTreatment] = useState<AgriTreatmentLog | null>(null);
+  const [selectedCycle, setSelectedCycle] = useLiveEntityState<AgriCropCycle>(cropCycles);
+  const [selectedTreatment, setSelectedTreatment] = useLiveEntityState<AgriTreatmentLog>(treatmentLogs);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState<string>('details');
   const [treatmentInspectorTab, setTreatmentInspectorTab] = useState<string>('overview');
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
-  const activeCycle = useMemo(() => {
-    if (!selectedCycle) return null;
-    return cropCycles.find((c) => c.id === selectedCycle.id) || selectedCycle;
-  }, [selectedCycle, cropCycles]);
-
-  const activeTreatment = useMemo(() => {
-    if (!selectedTreatment) return null;
-    return treatmentLogs.find((t) => t.id === selectedTreatment.id) || selectedTreatment;
-  }, [selectedTreatment, treatmentLogs]);
+  const activeCycle = selectedCycle;
+  const activeTreatment = selectedTreatment;
 
   const parcelNameMap = useMemo(() => {
     const map = new Map<string, string>();

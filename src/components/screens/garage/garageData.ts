@@ -2931,14 +2931,47 @@ export const useGarageData = () => {
   const removeEstimatePhoto = (orderId: string, photoId: string) => {
     const existing = latestRef.current.orders.find((o) => o.id === orderId);
     if (!existing) return;
+    const prevSnap = cloneSnapshot(existing);
     const nextOrder = withBranch({
       ...existing,
       estimatePhotos: (existing.estimatePhotos || []).filter((p) => p.id !== photoId),
     });
+    const nextSnap = cloneSnapshot(nextOrder);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? nextOrder : o)));
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: 'edit',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextOrder.orderNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Photo retirée de l'OR ${nextOrder.orderNumber}`,
+        en: `Photo removed from RO ${nextOrder.orderNumber}`,
+        ar: `تم حذف صورة من أمر الإصلاح ${nextOrder.orderNumber}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? prevCopy : o)));
+        trackGarageWrite('garage_work_orders', prevCopy.id, prevCopy.orderNumber, () =>
+          garageService.upsertWorkOrder(withBranch(prevCopy), garageCtx),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? nextCopy : o)));
+        trackGarageWrite('garage_work_orders', nextCopy.id, nextCopy.orderNumber, () =>
+          garageService.upsertWorkOrder(nextCopy, garageCtx),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_work_orders', nextOrder.id, nextOrder.orderNumber, () =>
       garageService.upsertWorkOrder(nextOrder, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
   };
 
@@ -2950,6 +2983,7 @@ export const useGarageData = () => {
   ) => {
     const existing = latestRef.current.orders.find((o) => o.id === orderId);
     if (!existing) return null;
+    const prevSnap = cloneSnapshot(existing);
     const fleet = existing.fleetId
       ? latestRef.current.fleets.find((f) => f.id === existing.fleetId)
       : undefined;
@@ -2971,10 +3005,42 @@ export const useGarageData = () => {
       partsCostDzd,
       finalCostDzd: laborCostDzd + partsCostDzd,
     });
+    const nextSnap = cloneSnapshot(nextOrder);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? nextOrder : o)));
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: 'edit',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextOrder.orderNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Main d'œuvre ajoutée à l'OR ${nextOrder.orderNumber}`,
+        en: `Labor line added to RO ${nextOrder.orderNumber}`,
+        ar: `تمت إضافة يد عاملة لأمر الإصلاح ${nextOrder.orderNumber}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? prevCopy : o)));
+        trackGarageWrite('garage_work_orders', prevCopy.id, prevCopy.orderNumber, () =>
+          garageService.upsertWorkOrder(withBranch(prevCopy), garageCtx),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? nextCopy : o)));
+        trackGarageWrite('garage_work_orders', nextCopy.id, nextCopy.orderNumber, () =>
+          garageService.upsertWorkOrder(nextCopy, garageCtx),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_work_orders', nextOrder.id, nextOrder.orderNumber, () =>
       garageService.upsertWorkOrder(nextOrder, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return nextOrder;
   };
@@ -3028,6 +3094,7 @@ export const useGarageData = () => {
   const applyDetailingPackage = (orderId: string, pkg: DetailingPackage) => {
     const existing = latestRef.current.orders.find((o) => o.id === orderId);
     if (!existing) return null;
+    const prevSnap = cloneSnapshot(existing);
     const pkgLine: OrderLaborLine = {
       id: `lab_det_${Date.now()}`,
       flatRateCode: pkg.code,
@@ -3047,10 +3114,42 @@ export const useGarageData = () => {
       laborCostDzd,
       finalCostDzd: laborCostDzd + partsCostDzd,
     });
+    const nextSnap = cloneSnapshot(nextOrder);
     setOrders((prev) => prev.map((o) => (o.id === orderId ? nextOrder : o)));
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: 'edit',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextOrder.orderNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Forfait detailing ${pkg.name} appliqué`,
+        en: `Detailing package ${pkg.name} applied`,
+        ar: `تم تطبيق باقة التلميع ${pkg.name}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? prevCopy : o)));
+        trackGarageWrite('garage_work_orders', prevCopy.id, prevCopy.orderNumber, () =>
+          garageService.upsertWorkOrder(withBranch(prevCopy), garageCtx),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? nextCopy : o)));
+        trackGarageWrite('garage_work_orders', nextCopy.id, nextCopy.orderNumber, () =>
+          garageService.upsertWorkOrder(nextCopy, garageCtx),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_work_orders', nextOrder.id, nextOrder.orderNumber, () =>
       garageService.upsertWorkOrder(nextOrder, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return nextOrder;
   };
@@ -3061,10 +3160,43 @@ export const useGarageData = () => {
       id: `sup_gar_${Date.now()}`,
       branchId: activeBranchId,
     };
+    const snap = cloneSnapshot(record);
     setSuppliers((prev) => [record, ...prev]);
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: record.name,
+      summary: pickLocalizedText(language, {
+        fr: `Fournisseur ${record.name} ajouté`,
+        en: `Supplier ${record.name} added`,
+        ar: `تمت إضافة المورد ${record.name}`,
+      }),
+      undo: () => {
+        setSuppliers((prev) => prev.filter((s) => s.id !== snap.id));
+        trackGarageWrite('garage_suppliers', snap.id, snap.name, () =>
+          syncCoordinator.softDeleteRow('garage_suppliers', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setSuppliers((prev) => (prev.some((s) => s.id === re.id) ? prev : [re, ...prev]));
+        trackGarageWrite('garage_suppliers', re.id, re.name, () =>
+          syncCoordinator
+            .restoreRow('garage_suppliers', re.id, currentStaffId)
+            .then(() => garageService.upsertSupplier(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_suppliers', record.id, record.name, () =>
       garageService.upsertSupplier(record, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return record;
   };
@@ -3082,10 +3214,43 @@ export const useGarageData = () => {
       existingPoNumbers: latestRef.current.purchaseOrders.map((p) => p.poNumber),
       ...params,
     });
+    const snap = cloneSnapshot(po);
     setPurchaseOrders((prev) => [po, ...prev]);
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: po.poNumber,
+      summary: pickLocalizedText(language, {
+        fr: `Bon de commande ${po.poNumber} créé`,
+        en: `Purchase order ${po.poNumber} created`,
+        ar: `تم إنشاء أمر الشراء ${po.poNumber}`,
+      }),
+      undo: () => {
+        setPurchaseOrders((prev) => prev.filter((p) => p.id !== snap.id));
+        trackGarageWrite('garage_purchase_orders', snap.id, snap.poNumber, () =>
+          syncCoordinator.softDeleteRow('garage_purchase_orders', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setPurchaseOrders((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
+        trackGarageWrite('garage_purchase_orders', re.id, re.poNumber, () =>
+          syncCoordinator
+            .restoreRow('garage_purchase_orders', re.id, currentStaffId)
+            .then(() => garageService.upsertPurchaseOrder(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_purchase_orders', po.id, po.poNumber, () =>
       garageService.upsertPurchaseOrder(po, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return po;
   };
@@ -3235,37 +3400,174 @@ export const useGarageData = () => {
   };
 
   const upsertInsuranceClaim = (claim: BodyShopInsuranceClaim) => {
+    const existing = latestRef.current.claims.find((c) => c.id === claim.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped: BodyShopInsuranceClaim = { ...claim, branchId: claim.branchId || activeBranchId };
+    const nextSnap = cloneSnapshot(scoped);
     setClaims((prev) => {
       const idx = prev.findIndex((c) => c.id === scoped.id);
       return idx >= 0 ? prev.map((c) => (c.id === scoped.id ? scoped : c)) : [scoped, ...prev];
     });
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.claimNumber || scoped.id,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Sinistre ${scoped.claimNumber || scoped.id} modifié`,
+        en: `Insurance claim ${scoped.claimNumber || scoped.id} updated`,
+        ar: `تم تعديل ملف التأمين ${scoped.claimNumber || scoped.id}`,
+      } : {
+        fr: `Sinistre ${scoped.claimNumber || scoped.id} créé`,
+        en: `Insurance claim ${scoped.claimNumber || scoped.id} created`,
+        ar: `تم إنشاء ملف التأمين ${scoped.claimNumber || scoped.id}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setClaims((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+          trackGarageWrite('garage_insurance_claims', prevCopy.id, prevCopy.claimNumber || prevCopy.id, () =>
+            garageService.upsertInsuranceClaim(prevCopy, garageCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setClaims((prev) => prev.filter((c) => c.id !== nextSnap.id));
+          trackGarageWrite('garage_insurance_claims', nextSnap.id, nextSnap.claimNumber || nextSnap.id, () =>
+            syncCoordinator.softDeleteRow('garage_insurance_claims', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setClaims((prev) =>
+          prev.some((c) => c.id === re.id) ? prev.map((c) => (c.id === re.id ? re : c)) : [re, ...prev]
+        );
+        trackGarageWrite('garage_insurance_claims', re.id, re.claimNumber || re.id, () =>
+          prevSnap
+            ? garageService.upsertInsuranceClaim(re, garageCtx)
+            : syncCoordinator
+                .restoreRow('garage_insurance_claims', re.id, currentStaffId)
+                .then(() => garageService.upsertInsuranceClaim(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_insurance_claims', scoped.id, scoped.claimNumber || scoped.id, () =>
       garageService.upsertInsuranceClaim(scoped, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return scoped;
   };
 
   const createInspectionPv = (pv: InspectionCenterPv) => {
     const scoped: InspectionCenterPv = { ...pv, branchId: pv.branchId || activeBranchId };
+    const snap = cloneSnapshot(scoped);
     setInspectionPvs((prev) => [scoped, ...prev.filter((p) => p.id !== scoped.id)]);
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.pvNumber || scoped.id,
+      summary: pickLocalizedText(language, {
+        fr: `PV de contrôle ${scoped.pvNumber || scoped.id} créé`,
+        en: `Inspection PV ${scoped.pvNumber || scoped.id} created`,
+        ar: `تم إنشاء محضر المراقبة ${scoped.pvNumber || scoped.id}`,
+      }),
+      undo: () => {
+        setInspectionPvs((prev) => prev.filter((p) => p.id !== snap.id));
+        trackGarageWrite('garage_inspection_pvs', snap.id, snap.pvNumber || snap.id, () =>
+          syncCoordinator.softDeleteRow('garage_inspection_pvs', snap.id, currentStaffId).then((r) => r.success),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const re = cloneSnapshot(snap);
+        setInspectionPvs((prev) => [re, ...prev.filter((p) => p.id !== re.id)]);
+        trackGarageWrite('garage_inspection_pvs', re.id, re.pvNumber || re.id, () =>
+          syncCoordinator
+            .restoreRow('garage_inspection_pvs', re.id, currentStaffId)
+            .then(() => garageService.upsertInspectionPv(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_inspection_pvs', scoped.id, scoped.pvNumber || scoped.id, () =>
       garageService.upsertInspectionPv(scoped, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return scoped;
   };
 
   const upsertTireStorageEntry = (entry: TireStorageEntry) => {
+    const existing = latestRef.current.tireStorage.find((t) => t.id === entry.id);
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const scoped: TireStorageEntry = { ...entry, branchId: entry.branchId || activeBranchId };
+    const nextSnap = cloneSnapshot(scoped);
     setTireStorage((prev) => {
       const idx = prev.findIndex((t) => t.id === scoped.id);
       return idx >= 0 ? prev.map((t) => (t.id === scoped.id ? scoped : t)) : [scoped, ...prev];
     });
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: scoped.plateNumber || scoped.storageTag || scoped.id,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Consigne pneus ${scoped.plateNumber || scoped.storageTag} modifiée`,
+        en: `Tire storage ${scoped.plateNumber || scoped.storageTag} updated`,
+        ar: `تم تعديل تخزين الإطارات ${scoped.plateNumber || scoped.storageTag}`,
+      } : {
+        fr: `Consigne pneus ${scoped.plateNumber || scoped.storageTag} ajoutée`,
+        en: `Tire storage ${scoped.plateNumber || scoped.storageTag} added`,
+        ar: `تمت إضافة تخزين الإطارات ${scoped.plateNumber || scoped.storageTag}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setTireStorage((prev) => prev.map((t) => (t.id === prevCopy.id ? prevCopy : t)));
+          trackGarageWrite('garage_tire_storage', prevCopy.id, prevCopy.plateNumber || prevCopy.storageTag || prevCopy.id, () =>
+            garageService.upsertTireStorage(prevCopy, garageCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setTireStorage((prev) => prev.filter((t) => t.id !== nextSnap.id));
+          trackGarageWrite('garage_tire_storage', nextSnap.id, nextSnap.plateNumber || nextSnap.storageTag || nextSnap.id, () =>
+            syncCoordinator.softDeleteRow('garage_tire_storage', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setTireStorage((prev) =>
+          prev.some((t) => t.id === re.id) ? prev.map((t) => (t.id === re.id ? re : t)) : [re, ...prev]
+        );
+        trackGarageWrite('garage_tire_storage', re.id, re.plateNumber || re.storageTag || re.id, () =>
+          prevSnap
+            ? garageService.upsertTireStorage(re, garageCtx)
+            : syncCoordinator
+                .restoreRow('garage_tire_storage', re.id, currentStaffId)
+                .then(() => garageService.upsertTireStorage(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_tire_storage', scoped.id, scoped.plateNumber || scoped.storageTag || scoped.id, () =>
       garageService.upsertTireStorage(scoped, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return scoped;
   };
@@ -3333,6 +3635,7 @@ export const useGarageData = () => {
     input: Omit<WorkshopBay, 'id' | 'branchId'> & { id?: string; branchId?: string }
   ): WorkshopBay => {
     const existing = input.id ? latestRef.current.bays.find((b) => b.id === input.id) : undefined;
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextBay: WorkshopBay = {
       ...(existing || {}),
       ...input,
@@ -3346,12 +3649,63 @@ export const useGarageData = () => {
       maxTonnage: Number(input.maxTonnage || 4),
       isOccupied: existing ? existing.isOccupied : Boolean(input.isOccupied),
     };
+    const nextSnap = cloneSnapshot(nextBay);
     setBays((prev) => {
       const idx = prev.findIndex((b) => b.id === nextBay.id);
       return idx >= 0 ? prev.map((b) => (b.id === nextBay.id ? nextBay : b)) : [...prev, nextBay];
     });
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextBay.name,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Baie ${nextBay.name} modifiée`,
+        en: `Workshop bay ${nextBay.name} updated`,
+        ar: `تم تعديل منصة العمل ${nextBay.name}`,
+      } : {
+        fr: `Baie ${nextBay.name} ajoutée`,
+        en: `Workshop bay ${nextBay.name} added`,
+        ar: `تمت إضافة منصة العمل ${nextBay.name}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setBays((prev) => prev.map((b) => (b.id === prevCopy.id ? prevCopy : b)));
+          trackGarageWrite('garage_bays', prevCopy.id, prevCopy.name, () =>
+            garageService.upsertBay(prevCopy, garageCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setBays((prev) => prev.filter((b) => b.id !== nextSnap.id));
+          trackGarageWrite('garage_bays', nextSnap.id, nextSnap.name, () =>
+            syncCoordinator.softDeleteRow('garage_bays', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setBays((prev) =>
+          prev.some((b) => b.id === re.id) ? prev.map((b) => (b.id === re.id ? re : b)) : [...prev, re]
+        );
+        trackGarageWrite('garage_bays', re.id, re.name, () =>
+          prevSnap
+            ? garageService.upsertBay(re, garageCtx)
+            : syncCoordinator
+                .restoreRow('garage_bays', re.id, currentStaffId)
+                .then(() => garageService.upsertBay(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
+    });
     trackGarageWrite('garage_bays', nextBay.id, nextBay.name, () => garageService.upsertBay(nextBay, garageCtx), {
-      emitPillToast: true,
+      opId,
+      undoEntryId: undoEntry?.id,
     });
     return nextBay;
   };
@@ -3415,6 +3769,7 @@ export const useGarageData = () => {
     input: Omit<FlatRateLaborItem, 'id' | 'branchId'> & { id?: string; branchId?: string }
   ): FlatRateLaborItem => {
     const existing = input.id ? latestRef.current.flatRateCatalog.find((f) => f.id === input.id) : undefined;
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextItem: FlatRateLaborItem = {
       ...(existing || {}),
       ...input,
@@ -3428,16 +3783,66 @@ export const useGarageData = () => {
       hourlyRateDzd: Number(input.hourlyRateDzd || 2500),
       isActive: input.isActive !== undefined ? Boolean(input.isActive) : true,
     };
+    const nextSnap = cloneSnapshot(nextItem);
     setFlatRateCatalog((prev) => {
       const idx = prev.findIndex((f) => f.id === nextItem.id);
       return idx >= 0 ? prev.map((f) => (f.id === nextItem.id ? nextItem : f)) : [nextItem, ...prev];
+    });
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextItem.label,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Barème ${nextItem.code} modifié`,
+        en: `Flat-rate ${nextItem.code} updated`,
+        ar: `تم تعديل تعريفة ${nextItem.code}`,
+      } : {
+        fr: `Barème ${nextItem.code} ajouté`,
+        en: `Flat-rate ${nextItem.code} added`,
+        ar: `تمت إضافة تعريفة ${nextItem.code}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setFlatRateCatalog((prev) => prev.map((f) => (f.id === prevCopy.id ? prevCopy : f)));
+          trackGarageWrite('garage_flat_rate_labor', prevCopy.id, prevCopy.label, () =>
+            garageService.upsertFlatRateLabor(prevCopy, garageCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setFlatRateCatalog((prev) => prev.filter((f) => f.id !== nextSnap.id));
+          trackGarageWrite('garage_flat_rate_labor', nextSnap.id, nextSnap.label, () =>
+            syncCoordinator.softDeleteRow('garage_flat_rate_labor', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setFlatRateCatalog((prev) =>
+          prev.some((f) => f.id === re.id) ? prev.map((f) => (f.id === re.id ? re : f)) : [re, ...prev]
+        );
+        trackGarageWrite('garage_flat_rate_labor', re.id, re.label, () =>
+          prevSnap
+            ? garageService.upsertFlatRateLabor(re, garageCtx)
+            : syncCoordinator
+                .restoreRow('garage_flat_rate_labor', re.id, currentStaffId)
+                .then(() => garageService.upsertFlatRateLabor(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
     });
     trackGarageWrite(
       'garage_flat_rate_labor',
       nextItem.id,
       nextItem.label,
       () => garageService.upsertFlatRateLabor(nextItem, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return nextItem;
   };
@@ -3502,6 +3907,7 @@ export const useGarageData = () => {
     input: Omit<DetailingPackage, 'id' | 'branchId'> & { id?: string; branchId?: string }
   ): DetailingPackage => {
     const existing = input.id ? latestRef.current.detailingPackages.find((p) => p.id === input.id) : undefined;
+    const prevSnap = existing ? cloneSnapshot(existing) : null;
     const nextPkg: DetailingPackage = {
       ...(existing || {}),
       ...input,
@@ -3516,16 +3922,66 @@ export const useGarageData = () => {
       includedSteps: Array.isArray(input.includedSteps) ? input.includedSteps : [],
       isActive: input.isActive !== undefined ? Boolean(input.isActive) : true,
     };
+    const nextSnap = cloneSnapshot(nextPkg);
     setDetailingPackages((prev) => {
       const idx = prev.findIndex((p) => p.id === nextPkg.id);
       return idx >= 0 ? prev.map((p) => (p.id === nextPkg.id ? nextPkg : p)) : [nextPkg, ...prev];
+    });
+    const opId = generateIdempotencyKey('gar');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'auto_garage',
+      operationType: prevSnap ? 'edit' : 'create',
+      businessId: garageCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: nextPkg.name,
+      summary: pickLocalizedText(language, prevSnap ? {
+        fr: `Forfait detailing ${nextPkg.code} modifié`,
+        en: `Detailing package ${nextPkg.code} updated`,
+        ar: `تم تعديل باقة التلميع ${nextPkg.code}`,
+      } : {
+        fr: `Forfait detailing ${nextPkg.code} ajouté`,
+        en: `Detailing package ${nextPkg.code} added`,
+        ar: `تمت إضافة باقة التلميع ${nextPkg.code}`,
+      }),
+      undo: () => {
+        if (prevSnap) {
+          const prevCopy = cloneSnapshot(prevSnap);
+          setDetailingPackages((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
+          trackGarageWrite('garage_detailing_packages', prevCopy.id, prevCopy.name, () =>
+            garageService.upsertDetailingPackage(prevCopy, garageCtx),
+            { emitPillToast: true }
+          );
+        } else {
+          setDetailingPackages((prev) => prev.filter((p) => p.id !== nextSnap.id));
+          trackGarageWrite('garage_detailing_packages', nextSnap.id, nextSnap.name, () =>
+            syncCoordinator.softDeleteRow('garage_detailing_packages', nextSnap.id, currentStaffId).then((r) => r.success),
+            { emitPillToast: true }
+          );
+        }
+      },
+      redo: () => {
+        const re = cloneSnapshot(nextSnap);
+        setDetailingPackages((prev) =>
+          prev.some((p) => p.id === re.id) ? prev.map((p) => (p.id === re.id ? re : p)) : [re, ...prev]
+        );
+        trackGarageWrite('garage_detailing_packages', re.id, re.name, () =>
+          prevSnap
+            ? garageService.upsertDetailingPackage(re, garageCtx)
+            : syncCoordinator
+                .restoreRow('garage_detailing_packages', re.id, currentStaffId)
+                .then(() => garageService.upsertDetailingPackage(re, garageCtx)),
+          { emitPillToast: true }
+        );
+      },
     });
     trackGarageWrite(
       'garage_detailing_packages',
       nextPkg.id,
       nextPkg.name,
       () => garageService.upsertDetailingPackage(nextPkg, garageCtx),
-      { emitPillToast: true }
+      { opId, undoEntryId: undoEntry?.id }
     );
     return nextPkg;
   };

@@ -16,12 +16,24 @@ import {
   ChevronDown,
   ChevronUp,
   Briefcase,
+  Copy,
+  Check,
+  Lock,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect, SelectOption } from '../ui/LabelSelect';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { Button, notifyModalValidationError } from '@/atrium/core';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
+import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
+import { staffService } from '../../lib/supabase/services/staffService';
+import {
+  evaluatePasswordStrength,
+  generateSecurePassword,
+  hashLocalStaffPassword,
+  validateStaffPassword,
+} from '../../utils/passwordSecurity';
 import {
   StaffMember,
   StaffRole,
@@ -102,6 +114,9 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [mustChangePassword, setMustChangePassword] = useState(true);
+  const [copiedCredentials, setCopiedCredentials] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [age, setAge] = useState<number | string>('');
   const [gender, setGender] = useState<'male' | 'female'>('male');
@@ -127,7 +142,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [recruitmentType, setRecruitmentType] = useState<RecruitmentLegalType>('cdi');
 
   // Multi-Credential Authentication
-  const [canLoginEmail, setCanLoginEmail] = useState(false);
+  const [canLoginEmail, setCanLoginEmail] = useState(true);
   const [canLoginPhone, setCanLoginPhone] = useState(false);
   const [canLoginPin, setCanLoginPin] = useState(true);
   const [pinCode, setPinCode] = useState('');
@@ -155,6 +170,9 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setFullName(staffToEdit.fullName || '');
       setEmail(staffToEdit.email || '');
       setPassword('');
+      setConfirmPassword('');
+      setMustChangePassword(Boolean(staffToEdit.mustChangePassword));
+      setCopiedCredentials(false);
       setPhoneNumber(staffToEdit.phoneNumber || '');
       setAge(staffToEdit.age ?? '');
       setGender(staffToEdit.gender || 'male');
@@ -223,6 +241,9 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setFullName('');
       setEmail('');
       setPassword('');
+      setConfirmPassword('');
+      setMustChangePassword(true);
+      setCopiedCredentials(false);
       setPhoneNumber('');
       setAge('');
       setGender('male');
@@ -240,7 +261,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setBankRib('');
       setRecruitmentType('cdi');
 
-      setCanLoginEmail(false);
+      setCanLoginEmail(true);
       setCanLoginPhone(false);
       setCanLoginPin(true);
       setPinCode(generateRandomPin());
@@ -276,6 +297,38 @@ export const StaffModal: React.FC<StaffModalProps> = ({
     setPinCode(generateRandomPin());
   };
 
+  const handleGeneratePassword = () => {
+    const generated = generateSecurePassword(14);
+    setPassword(generated);
+    setConfirmPassword(generated);
+    setCopiedCredentials(false);
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.password;
+      delete next.confirmPassword;
+      return next;
+    });
+  };
+
+  const handleCopyCredentials = async () => {
+    if (!email.trim() || !password) return;
+    const roleLabel =
+      selectedRoleDef?.label?.[langKey] || selectedRoleDef?.label?.en || String(role);
+    const text =
+      isAr
+        ? `بيانات الدخول:\nالبريد: ${email.trim()}\nكلمة المرور: ${password}\nالدور: ${roleLabel}`
+        : isEn
+        ? `Login credentials:\nEmail: ${email.trim()}\nPassword: ${password}\nRole: ${roleLabel}`
+        : `Identifiants de connexion :\nEmail : ${email.trim()}\nMot de passe : ${password}\nRôle : ${roleLabel}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCredentials(true);
+      setTimeout(() => setCopiedCredentials(false), 2200);
+    } catch {
+      // Clipboard API unavailable in restricted iframe
+    }
+  };
+
   const handleGenerateBadge = () => {
     setCardId(generateBadgeCode(canonicalCategory));
   };
@@ -285,7 +338,10 @@ export const StaffModal: React.FC<StaffModalProps> = ({
     activeBranches.length > 1 &&
     (Boolean(selectedRoleDef?.isBranchScoped) || Boolean(staffToEdit?.branchId));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const hasExistingLogin = Boolean(staffToEdit?.authUserId || staffToEdit?.localPasswordHash);
+  const passwordStrength = evaluatePasswordStrength(password);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setErrors({});
@@ -298,6 +354,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       gender,
       address: address.trim(),
       role,
+      roleKey: String(role),
       customJobTitle: String(role).toLowerCase() === 'other' ? customJobTitle.trim() || undefined : undefined,
       roleRank: resolveRoleRank(canonicalCategory, role),
       branchId: showBranchAssignment ? branchId || activeBranches[0]?.id : staffToEdit?.branchId,
@@ -317,6 +374,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       canLoginEmail,
       canLoginPhone,
       canLoginPin,
+      mustChangePassword: canLoginEmail ? mustChangePassword : false,
       pinCode: canLoginPin ? pinCode.trim() : undefined,
       bloodGroup: bloodGroup as any,
       emergencyContactName: emergencyContactName.trim(),
@@ -334,12 +392,38 @@ export const StaffModal: React.FC<StaffModalProps> = ({
 
     // Run deep validation
     const validation = validateStaffCredentials(payload, existingStaff, staffToEdit?.id);
-    if (!validation.isValid) {
-      setErrors(validation.errors);
+    const mergedErrors: Record<string, string> = { ...validation.errors };
+
+    // Validate password policy whenever email login is enabled
+    const passwordRequired = canLoginEmail && (!staffToEdit || (!hasExistingLogin && !isSupabaseConfigured()));
+    if (canLoginEmail || password.length > 0) {
+      const pwCheck = validateStaffPassword({
+        password,
+        confirmPassword: password.length > 0 ? confirmPassword : undefined,
+        required: passwordRequired,
+        language: langKey,
+        email: payload.email,
+      });
+      if (!pwCheck.ok) {
+        if (pwCheck.error) mergedErrors.password = pwCheck.error;
+        if (pwCheck.confirmError) mergedErrors.confirmPassword = pwCheck.confirmError;
+      }
+      if (canLoginEmail && !payload.email) {
+        mergedErrors.email =
+          isAr
+            ? 'البريد الإلكتروني مطلوب لتمكين الدخول.'
+            : isEn
+            ? 'Email is required to enable login.'
+            : 'L’adresse email est requise pour activer la connexion.';
+      }
+    }
+
+    if (Object.keys(mergedErrors).length > 0) {
+      setErrors(mergedErrors);
       notifyModalValidationError();
       const nextDisclosure = resolveDisclosureAfterValidation(
         { advanced: showAdvanced },
-        validation.errors,
+        mergedErrors,
         {
           salary: 'advanced',
           paymentDay: 'advanced',
@@ -356,18 +440,71 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       return;
     }
 
+    const useCloudProvisioning = isSupabaseConfigured() && !isDemoModeEnabled();
+
     try {
+      let localPasswordHash: string | undefined;
+      if (password && !useCloudProvisioning) {
+        localPasswordHash = await hashLocalStaffPassword(password);
+      }
+
+      let savedStaffId = staffToEdit?.id;
       if (staffToEdit) {
-        updateStaffMember(staffToEdit.id, payload);
-      } else {
-        createStaffMember({
+        updateStaffMember(staffToEdit.id, {
           ...payload,
+          ...(localPasswordHash ? { localPasswordHash } : {}),
+        });
+      } else {
+        const created = createStaffMember({
+          ...payload,
+          ...(localPasswordHash ? { localPasswordHash } : {}),
           status: 'active',
           isActive: true,
           hireDate: new Date().toISOString().split('T')[0],
           allowedModules: ['all'],
         } as any);
+        savedStaffId = created?.id;
       }
+
+      // In Cloud mode, securely provision/update the Supabase Auth account on the server
+      if (useCloudProvisioning && canLoginEmail && payload.email && (password || !staffToEdit?.authUserId)) {
+        const provRes = await staffService.provisionStaffAccess({
+          businessId: currentBusinessId || '',
+          branchId: payload.branchId || currentBranchId || null,
+          staffId: savedStaffId || null,
+          fullName: payload.fullName || '',
+          email: payload.email,
+          role: String(payload.role || 'Staff'),
+          roleKey: payload.roleKey,
+          password: password || undefined,
+          mustChangePassword,
+        });
+        if (!provRes.ok) {
+          setErrors({
+            form:
+              provRes.error ||
+              (isAr
+                ? 'تم حفظ ملف الموظف لكن تعذر إنشاء حساب الدخول.'
+                : isEn
+                ? 'Staff profile saved, but login access could not be provisioned.'
+                : 'Fiche enregistrée, mais l’accès de connexion n’a pas pu être activé.'),
+          });
+          notifyModalValidationError();
+          setIsSubmitting(false);
+          return;
+        }
+        if (provRes.authUserId && savedStaffId) {
+          updateStaffMember(savedStaffId, {
+            authUserId: provRes.authUserId,
+            canLoginEmail: true,
+            mustChangePassword,
+          });
+        }
+      }
+
+      // Clear sensitive password fields immediately after successful save
+      setPassword('');
+      setConfirmPassword('');
       onClose();
     } catch (err: any) {
       setErrors({ form: err.message || 'Une erreur est survenue lors de l\'enregistrement.' });
@@ -532,7 +669,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               {errors.phoneNumber && <p className="t-cap text-red-500">{errors.phoneNumber}</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-[var(--s2)]">
+            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-[120px_minmax(220px,1fr)_minmax(0,1.4fr)] gap-[var(--s3)] items-center">
               <LabelInput
                 field={isAr ? 'العمر' : isEn ? 'Age' : 'Âge'}
                 type="number"
@@ -540,14 +677,13 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 max={75}
                 value={age}
                 onChange={(val) => setAge(val)}
+                height={40}
               />
-              <div className="flex flex-col gap-[var(--s1)]">
-                <label className="t-small font-medium text-[var(--text-2)]">
-                  {isAr ? 'الجنس' : isEn ? 'Gender' : 'Genre'}
-                </label>
+              <div className="min-w-0 w-full" data-testid="staff-modal-gender-control">
                 <LiveSegmentedControl
                   fullWidth
                   size="md"
+                  className="h-[40px] w-full items-center"
                   value={gender}
                   options={[
                     { value: 'male', label: isAr ? 'ذكر' : isEn ? 'Male' : 'Homme' },
@@ -557,16 +693,272 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                   aria-label={isAr ? 'الجنس' : isEn ? 'Gender' : 'Genre'}
                 />
               </div>
-            </div>
-
-            <div>
               <LabelInput
                 field={isAr ? 'العنوان' : isEn ? 'Address' : 'Adresse'}
                 value={address}
                 onChange={(val) => setAddress(val)}
                 placeholder="Hydra, Alger"
+                height={40}
               />
             </div>
+          </div>
+
+          {/* App Login & Password Provisioning */}
+          <div
+            data-sq="card"
+            data-sq-border="none"
+            className="p-[var(--s4)] bg-[var(--hover)] flex flex-col gap-[var(--s3)]"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3)]">
+              <div className="flex items-center gap-[var(--s3)] min-w-0">
+                <div
+                  data-sq="tile"
+                  data-sq-border="none"
+                  className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+                >
+                  <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
+                </div>
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <p className="t-small font-semibold text-[var(--ink)]">
+                    {isAr ? 'حساب الدخول وكلمة المرور' : isEn ? 'App Access & Password' : 'Accès App & Mot de passe'}
+                  </p>
+                  <p className="t-cap text-[var(--text-2)]">
+                    {isAr
+                      ? 'يتيح للموظف الدخول للتطبيق حسب صلاحيات دوره'
+                      : isEn
+                      ? 'Lets this staff member sign in with their role permissions'
+                      : 'Permet au collaborateur de se connecter selon son rôle'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="w-full sm:w-[190px] shrink-0">
+                <LiveSegmentedControl
+                  fullWidth
+                  size="sm"
+                  className="h-[32px] w-full items-center"
+                  value={canLoginEmail ? 'on' : 'off'}
+                  onValueChange={(v) => {
+                    const enabled = v === 'on';
+                    setCanLoginEmail(enabled);
+                    if (!enabled) {
+                      setErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.password;
+                        delete next.confirmPassword;
+                        return next;
+                      });
+                    }
+                  }}
+                  aria-label={isAr ? 'تفعيل الدخول' : isEn ? 'Enable login' : 'Activer la connexion'}
+                  options={[
+                    { value: 'on', label: isAr ? 'مفعّل' : isEn ? 'Enabled' : 'Activé' },
+                    { value: 'off', label: isAr ? 'بدون دخول' : isEn ? 'No access' : 'Aucun' },
+                  ]}
+                />
+              </div>
+            </div>
+
+            {canLoginEmail && (
+              <div className="flex flex-col gap-[var(--s3)] pt-[var(--s1)] border-t border-[var(--atr-divider)]">
+                {staffToEdit && hasExistingLogin && (
+                  <p className="t-cap text-[var(--text-2)] flex items-center gap-[var(--s2)]">
+                    <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" className="text-[var(--ok-fg)] shrink-0" />
+                    <span>
+                      {isAr
+                        ? 'الحساب مرتبط. اترك كلمة المرور فارغة للاحتفاظ بالحالية أو أدخل كلمة جديدة لإعادة التعيين.'
+                        : isEn
+                        ? 'Account active. Leave blank to keep the current password, or enter a new one to reset it.'
+                        : 'Compte actif. Laissez vide pour conserver le mot de passe actuel, ou saisissez-en un nouveau.'}
+                    </span>
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3)]">
+                  <div className="flex flex-col gap-[var(--s1)]">
+                    <LabelInput
+                      testId="staff-modal-password-input"
+                      field={
+                        staffToEdit
+                          ? isAr
+                            ? 'كلمة مرور جديدة (اختياري)'
+                            : isEn
+                            ? 'New Password (optional)'
+                            : 'Nouveau mot de passe (optionnel)'
+                          : isAr
+                          ? 'كلمة المرور'
+                          : isEn
+                          ? 'Password'
+                          : 'Mot de passe'
+                      }
+                      type="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(val) => {
+                        setPassword(val);
+                        setCopiedCredentials(false);
+                        if (errors.password) {
+                          setErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.password;
+                            return next;
+                          });
+                        }
+                      }}
+                      required={!staffToEdit || (!hasExistingLogin && !isSupabaseConfigured())}
+                      height={40}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><KeyRound size={18} strokeWidth={1.8} aria-hidden="true" /></span>}
+                    />
+                    {errors.password && <p className="t-cap text-red-500">{errors.password}</p>}
+                  </div>
+
+                  <div className="flex flex-col gap-[var(--s1)]">
+                    <LabelInput
+                      testId="staff-modal-confirm-password-input"
+                      field={
+                        isAr
+                          ? 'تأكيد كلمة المرور'
+                          : isEn
+                          ? 'Confirm Password'
+                          : 'Confirmer le mot de passe'
+                      }
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(val) => {
+                        setConfirmPassword(val);
+                        if (errors.confirmPassword) {
+                          setErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.confirmPassword;
+                            return next;
+                          });
+                        }
+                      }}
+                      required={Boolean(password)}
+                      height={40}
+                      prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--text-3)]"><Lock size={18} strokeWidth={1.8} aria-hidden="true" /></span>}
+                    />
+                    {errors.confirmPassword && <p className="t-cap text-red-500">{errors.confirmPassword}</p>}
+                  </div>
+                </div>
+
+                {/* Strength meter + quick secure actions */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3)]">
+                  <div className="flex flex-col gap-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-[var(--s2)]">
+                      <div className="grid grid-cols-4 gap-1 w-32 shrink-0" aria-hidden="true">
+                        {[1, 2, 3, 4].map((step) => {
+                          const active = passwordStrength.score >= step;
+                          const color =
+                            passwordStrength.score <= 1
+                              ? 'bg-red-500'
+                              : passwordStrength.score === 2
+                              ? 'bg-amber-500'
+                              : passwordStrength.score === 3
+                              ? 'bg-emerald-500'
+                              : 'bg-[var(--brand-text)]';
+                          return (
+                            <span
+                              key={step}
+                              className={`h-1.5 rounded-full transition-colors ${active ? color : 'bg-[var(--atr-divider)]'}`}
+                            />
+                          );
+                        })}
+                      </div>
+                      <span className="t-cap text-[var(--text-2)]">
+                        {passwordStrength.key === 'empty'
+                          ? isAr
+                            ? '8 أحرف على الأقل مع حروف وأرقام'
+                            : isEn
+                            ? 'Min. 8 characters with letters & numbers'
+                            : 'Min. 8 caractères avec lettres et chiffres'
+                          : passwordStrength.key === 'weak'
+                          ? isAr
+                            ? 'ضعيفة'
+                            : isEn
+                            ? 'Weak'
+                            : 'Faible'
+                          : passwordStrength.key === 'fair'
+                          ? isAr
+                            ? 'متوسطة'
+                            : isEn
+                            ? 'Fair'
+                            : 'Moyen'
+                          : passwordStrength.key === 'strong'
+                          ? isAr
+                            ? 'قوية'
+                            : isEn
+                            ? 'Strong'
+                            : 'Fort'
+                          : isAr
+                          ? 'ممتازة'
+                          : isEn
+                          ? 'Excellent'
+                          : 'Excellent'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-[var(--s2)] shrink-0">
+                    <Button
+                      type="button"
+                      tone="soft"
+                      size={36}
+                      onClick={handleGeneratePassword}
+                      leading={<span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Sparkles size={15} strokeWidth={2} aria-hidden="true" /></span>}
+                    >
+                      {isAr ? 'توليد آمن' : isEn ? 'Generate' : 'Générer'}
+                    </Button>
+                    {password && email.trim() && (
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size={36}
+                        onClick={handleCopyCredentials}
+                        leading={
+                          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+                            {copiedCredentials ? (
+                              <Check size={15} strokeWidth={2} aria-hidden="true" />
+                            ) : (
+                              <Copy size={15} strokeWidth={1.8} aria-hidden="true" />
+                            )}
+                          </span>
+                        }
+                      >
+                        {copiedCredentials
+                          ? isAr
+                            ? 'تم النسخ'
+                            : isEn
+                            ? 'Copied'
+                            : 'Copié'
+                          : isAr
+                          ? 'نسخ'
+                          : isEn
+                          ? 'Copy'
+                          : 'Copier'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <label className="inline-flex items-center gap-[var(--s2)] cursor-pointer select-none w-fit">
+                  <input
+                    type="checkbox"
+                    checked={mustChangePassword}
+                    onChange={(e) => setMustChangePassword(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[var(--atr-acc)] cursor-pointer"
+                  />
+                  <span className="t-cap text-[var(--text-2)]">
+                    {isAr
+                      ? 'طلب تغيير كلمة المرور عند أول تسجيل دخول'
+                      : isEn
+                      ? 'Require password change on first sign-in'
+                      : 'Demander un changement de mot de passe à la première connexion'}
+                  </span>
+                </label>
+              </div>
+            )}
           </div>
 
           {/* Access Badge */}
@@ -781,30 +1173,14 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                 </div>
               </div>
 
-              {/* Multi-Credential Authentication Toggles */}
+              {/* Terminal & Phone Quick Authentication Toggles */}
               <div data-sq="panel" data-sq-border="none" className="flex flex-col gap-[var(--s3)] p-[var(--s4)] bg-[var(--hover)]">
                 <div className="flex items-center gap-[var(--s2)] t-small font-semibold text-[var(--ink)]">
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><KeyRound size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-                  <span>{isAr ? 'بيانات الدخول' : isEn ? 'Login Access' : 'Accès Connexion'}</span>
+                  <span>{isAr ? 'دخول المحطة السريع' : isEn ? 'Quick Terminal Access' : 'Accès Rapide Terminal'}</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3)]">
-                  <div className="flex flex-col gap-[var(--s1)]">
-                    <span className="t-cap font-medium text-[var(--text-2)]">
-                      {isAr ? 'البريد' : isEn ? 'Email' : 'Email'}
-                    </span>
-                    <LiveSegmentedControl
-                      fullWidth
-                      size="sm"
-                      value={canLoginEmail ? 'on' : 'off'}
-                      onValueChange={(v) => setCanLoginEmail(v === 'on')}
-                      options={[
-                        { value: 'on', label: isAr ? 'مفعل' : isEn ? 'On' : 'Oui' },
-                        { value: 'off', label: isAr ? 'معطل' : isEn ? 'Off' : 'Non' },
-                      ]}
-                    />
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3)]">
                   <div className="flex flex-col gap-[var(--s1)]">
                     <span className="t-cap font-medium text-[var(--text-2)]">
                       {isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone'}
@@ -812,6 +1188,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                     <LiveSegmentedControl
                       fullWidth
                       size="sm"
+                      className="h-[32px] w-full items-center"
                       value={canLoginPhone ? 'on' : 'off'}
                       onValueChange={(v) => setCanLoginPhone(v === 'on')}
                       options={[
@@ -828,6 +1205,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                     <LiveSegmentedControl
                       fullWidth
                       size="sm"
+                      className="h-[32px] w-full items-center"
                       value={canLoginPin ? 'on' : 'off'}
                       onValueChange={(v) => setCanLoginPin(v === 'on')}
                       options={[

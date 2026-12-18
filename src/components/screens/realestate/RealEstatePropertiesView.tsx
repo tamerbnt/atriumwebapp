@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
 import {
   Building2,
   Plus,
@@ -165,16 +166,16 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const [isPropertyModalOpen, setIsPropertyModalOpen] = useState(false);
-  const [propertyToEdit, setPropertyToEdit] = useState<RealEstateProperty | null>(null);
+  const [propertyToEdit, setPropertyToEdit] = useLiveEntityState<RealEstateProperty>(properties);
   const [isLeaseModalOpen, setIsLeaseModalOpen] = useState(false);
-  const [leaseProperty, setLeaseProperty] = useState<RealEstateProperty | null>(null);
+  const [leaseProperty, setLeaseProperty] = useLiveEntityState<RealEstateProperty>(properties);
 
-  const [selectedProperty, setSelectedProperty] = useState<RealEstateProperty | null>(null);
+  const [selectedProperty, setSelectedProperty] = useLiveEntityState<RealEstateProperty>(properties);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('fiche');
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [shareProperty, setShareProperty] = useState<RealEstateProperty | null>(null);
+  const [shareProperty, setShareProperty] = useLiveEntityState<RealEstateProperty>(properties);
   const [flyerPrintPage, setFlyerPrintPage] = useState<PrintSheetPage | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
