@@ -46,6 +46,12 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { dzdToCentimes } from '../../../utils/money';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import {
   buildStudentCardQrPayload,
@@ -165,6 +171,9 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
     upsertCrmCredential,
     revokeCrmCredential,
     recordPromotionRedemptions,
+    ensurePartyForEntity,
+    reserveRewardRedemption,
+    commitRewardRedemption,
   } = useAtriumActions();
 
   const isStaff = activeEducationRole === 'staff';
@@ -224,6 +233,9 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
   const [allowInitialWaitlist, setAllowInitialWaitlist] = useState(false);
   const [applyRegistrationFee, setApplyRegistrationFee] = useState(true);
   const [enrollPromoCode, setEnrollPromoCode] = useState('');
+  const [enrollRewardsDraft, setEnrollRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
   const [parentMsgSubject, setParentMsgSubject] = useState('');
   const [parentMsgBody, setParentMsgBody] = useState('');
   const [parentMsgChannel, setParentMsgChannel] = useState<'portal' | 'email' | 'whatsapp'>('portal');
@@ -363,11 +375,17 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
     enrollGrossTuitionDzd,
     Math.max(0, Math.round(enrollPromoEval.totalDiscountHtDzd || 0))
   );
-  const enrollNetTuitionDzd = Math.max(0, enrollGrossTuitionDzd - enrollPromoDiscountDzd);
+  const enrollNetBeforeRewardsDzd = Math.max(0, enrollGrossTuitionDzd - enrollPromoDiscountDzd);
+  const enrollRewardsDiscountDzd = Math.min(
+    enrollNetBeforeRewardsDzd,
+    Math.max(0, Math.round(enrollRewardsDraft.totalDiscountDzd || 0))
+  );
+  const enrollNetTuitionDzd = Math.max(0, enrollNetBeforeRewardsDzd - enrollRewardsDiscountDzd);
 
   const handleOpenAdd = useCallback(() => {
     setStudentToEdit(null);
     setEnrollPromoCode('');
+    setEnrollRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setFormData({
       fullName: '',
       email: '',
@@ -435,13 +453,28 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           const appliedRegFee = applyRegistrationFee ? registrationFeeDzd : 0;
           const grossAgreedTuition = cohort.tuitionFee + appliedRegFee;
           const appliedPromoDiscount = Math.min(grossAgreedTuition, enrollPromoDiscountDzd);
-          const totalAgreedTuition = Math.max(0, grossAgreedTuition - appliedPromoDiscount);
+          const appliedRewardsDiscount = Math.min(
+            Math.max(0, grossAgreedTuition - appliedPromoDiscount),
+            enrollRewardsDiscountDzd
+          );
+          const combinedDiscount = appliedPromoDiscount + appliedRewardsDiscount;
+          const totalAgreedTuition = Math.max(0, grossAgreedTuition - combinedDiscount);
           const netCohortPart = Math.max(0, totalAgreedTuition - appliedRegFee);
           const tranche1Amount = Math.min(totalAgreedTuition, Math.round(netCohortPart * 0.5) + appliedRegFee);
-          const promoSummary =
-            appliedPromoDiscount > 0 && enrollPromoEval.appliedPromotions.length > 0
-              ? enrollPromoEval.appliedPromotions.map((a) => `${a.promotion.name} (-${formatMoney(a.discountDzd, cohort.currency || businessCurrency)})`).join(', ')
-              : undefined;
+          const promoSummaryParts: string[] = [];
+          if (appliedPromoDiscount > 0 && enrollPromoEval.appliedPromotions.length > 0) {
+            promoSummaryParts.push(
+              enrollPromoEval.appliedPromotions
+                .map((a) => `${a.promotion.name} (-${formatMoney(a.discountDzd, cohort.currency || businessCurrency)})`)
+                .join(', ')
+            );
+          }
+          if (appliedRewardsDiscount > 0) {
+            promoSummaryParts.push(
+              `${isAr ? 'مكافآت الولاء' : isEn ? 'Loyalty / Wallet' : 'Fidélité / Avoir'} (-${formatMoney(appliedRewardsDiscount, cohort.currency || businessCurrency)})`
+            );
+          }
+          const promoSummary = promoSummaryParts.length > 0 ? promoSummaryParts.join(' · ') : undefined;
           const enrResult = addEduEnrollment(
             {
               studentId: newStudent.id,
@@ -449,7 +482,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
               cohortId: cohort.id,
               cohortName: cohort.name,
               agreedTuition: totalAgreedTuition,
-              discountAmount: appliedPromoDiscount,
+              discountAmount: combinedDiscount,
               discountReason: promoSummary,
               paidAmount: 0,
               balanceDue: totalAgreedTuition,
@@ -484,6 +517,31 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
               orderSubtotalHtDzd: grossAgreedTuition,
               tvaRate: 0,
             });
+          }
+          if (appliedRewardsDiscount > 0) {
+            const targetPartyId =
+              enrollRewardsDraft.resolvedPartyId ||
+              ensurePartyForEntity({
+                sourceVertical: 'education_cohort',
+                entityType: 'student',
+                entityId: newStudent.id,
+                displayName: newStudent.fullName,
+                phone: newStudent.phone,
+                email: newStudent.email,
+              }).party.id;
+            const res = reserveRewardRedemption({
+              partyId: targetPartyId,
+              sourceDocType: 'education_enrollment',
+              sourceDocId: enrResult.id,
+              points: enrollRewardsDraft.pointsSpent,
+              creditCentimes: dzdToCentimes(enrollRewardsDraft.creditDzd),
+              avoirCentimes: dzdToCentimes(enrollRewardsDraft.avoirDzd),
+              voucherId: enrollRewardsDraft.voucherId,
+              idempotencyKey: `edu_enr_rwd_${enrResult.id}`,
+            });
+            if (res.ok) {
+              commitRewardRedemption(res.redemption.id);
+            }
           }
         }
       }
@@ -1926,6 +1984,13 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                         evaluation={enrollPromoEval}
                         compact
                       />
+                      <CheckoutRewardsWidget
+                        phone={formData.phone}
+                        grossPayableDzd={enrollNetBeforeRewardsDzd}
+                        value={enrollRewardsDraft}
+                        onChange={setEnrollRewardsDraft}
+                        compact
+                      />
                       <div
                         data-sq="card"
                         data-sq-border="none"
@@ -1939,6 +2004,12 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
                           <div className="flex justify-between text-emerald-600">
                             <span>{isAr ? 'تخفيض العرض الترويجي' : isEn ? 'Promotional Discount' : 'Remise promotionnelle'}</span>
                             <span className="tabular-nums font-semibold">-{formatMoney(enrollPromoDiscountDzd, businessCurrency)}</span>
+                          </div>
+                        )}
+                        {enrollRewardsDiscountDzd > 0 && (
+                          <div className="flex justify-between text-[var(--brand-text)]">
+                            <span>{isAr ? 'رصيد / مكافآت الولاء' : isEn ? 'Loyalty / Wallet Credit' : 'Fidélité / Avoir'}</span>
+                            <span className="tabular-nums font-semibold">-{formatMoney(enrollRewardsDiscountDzd, businessCurrency)}</span>
                           </div>
                         )}
                         <div className="flex justify-between font-semibold text-[var(--ink)] pt-1 border-t border-[var(--atr-divider)]">

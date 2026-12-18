@@ -8,6 +8,7 @@ import {
   Sparkles,
   Stethoscope,
   Trash2,
+  Truck,
   Wrench,
   CheckCircle2,
 } from 'lucide-react';
@@ -45,6 +46,9 @@ import { useGarageData, WorkshopBay, FlatRateLaborItem, DetailingPackage } from 
 import { useMedicalData } from '../medical/medicalData';
 import type { NgapActDefinition } from '../../../utils/medicalDepth';
 import { useManufacturingData } from '../manufacturing/manufacturingData';
+import { DEFAULT_TARIFF_RULES, type TariffRule, type WilayaZone } from '../../../utils/logisticsRules';
+import { useUnifiedBranchSlice } from '../../../lib/unifiedCategoryStore';
+import { WilayaTariffModal } from '../logistics/WilayaTariffModal';
 
 type ExpandGroupApi = ReturnType<typeof useSettingsExpandGroup>;
 
@@ -1973,6 +1977,118 @@ const ManufacturingWorkstationsConfigPanel: React.FC<SharedCatalogSectionProps> 
           </div>
         </form>
       </Modal>
+    </>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 7b. Logistics Wilaya Zone Tariffs (Formules & Tarifs Tab)
+// ---------------------------------------------------------------------------
+export const SettingsLogisticsTariffsSection: React.FC<SharedCatalogSectionProps> = ({
+  canEdit,
+  currency,
+  language,
+  expandGroup,
+}) => {
+  const L = makeL(language);
+  const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const [persistedTariffs] = useUnifiedBranchSlice<Record<WilayaZone, TariffRule>>(
+    'logistics_wilaya_tariffs',
+    currentBranchId || 'global',
+    DEFAULT_TARIFF_RULES,
+    'atrium_logistics_tariffs_v1'
+  );
+
+  const mergedTariffs = useMemo(
+    () => ({ ...DEFAULT_TARIFF_RULES, ...persistedTariffs }),
+    [persistedTariffs]
+  );
+
+  const zones: Array<{ id: WilayaZone; label: string }> = [
+    { id: 'Zone1_Local', label: L('Zone 1 — Local / Algiers', 'Zone 1 — Alger & Grand Alger', 'المنطقة 1 — الجزائر وضواحيها') },
+    { id: 'Zone2_Proche', label: L('Zone 2 — Nearby Mitidja', 'Zone 2 — Proche Mitidja', 'المنطقة 2 — متيجة والمناطق المجاورة') },
+    { id: 'Zone3_Nord', label: L('Zone 3 — North & Coast', 'Zone 3 — Nord & Métropoles', 'المنطقة 3 — الشمال والحواضر') },
+    { id: 'Zone4_Plateaux', label: L('Zone 4 — High Plateaux', 'Zone 4 — Hauts-Plateaux', 'المنطقة 4 — الهضاب العليا') },
+    { id: 'Zone5_Sud', label: L('Zone 5 — South & Oases', 'Zone 5 — Oasis & Portes du Sud', 'المنطقة 5 — الواحات وبوابات الجنوب') },
+    { id: 'Zone6_GrandSud', label: L('Zone 6 — Deep South', 'Zone 6 — Grand Sud', 'المنطقة 6 — أقصى الجنوب') },
+  ];
+
+  return (
+    <>
+      <SettingsAccordionRow
+        id="logistics_tariffs"
+        icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
+        title={L('Wilaya Delivery Tariff Matrix', 'Grille Tarifaire des Wilayas', 'شبكة تسعير التوصيل عبر الولايات')}
+        summary={L(`${zones.length} zones configured`, `${zones.length} zones configurées`, `${zones.length} مناطق مهيأة`)}
+        isExpanded={expandGroup.isExpanded('logistics_tariffs')}
+        isHighlighted={expandGroup.highlightedId === 'logistics_tariffs'}
+        onToggle={expandGroup.toggle}
+      >
+        <div className="flex flex-col gap-[var(--s3,12px)] pt-[var(--s2,8px)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="t-small text-[var(--muted)]">
+              {L(
+                'Home delivery, stop-desk, overweight per kg, and fragile surcharge rates per zone.',
+                'Tarifs domicile, stop-desk, kg supplémentaire et supplément fragile par zone.',
+                'أسعار التوصيل للمنزل والمكتب والكيلوغرام الإضافي والتعامل مع الطرود الهشة لكل منطقة.'
+              )}
+            </p>
+            {canEdit && (
+              <AtriumButton
+                type="button"
+                variant="primary"
+                onClick={() => setModalOpen(true)}
+                icon={<Edit2 size={15} strokeWidth={2} />}
+              >
+                {L('Edit Tariff Matrix', 'Modifier la grille tarifaire', 'تعديل شبكة الأسعار')}
+              </AtriumButton>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[var(--s3,12px)]">
+            {zones.map((z) => {
+              const rule = mergedTariffs[z.id];
+              return (
+                <div
+                  key={z.id}
+                  data-sq="card"
+                  className="p-[var(--s3,12px)] bg-[var(--panel)] border border-[var(--line)] flex flex-col gap-1.5"
+                >
+                  <div className="t-small font-semibold text-[var(--ink)]">{z.label}</div>
+                  <div className="flex items-center justify-between t-cap text-[var(--muted)]">
+                    <span>{L('Home', 'Domicile', 'المنزل')}</span>
+                    <span className="font-semibold text-[var(--ink)] tabular-nums">
+                      {formatMoney(rule?.homeBasePriceDzd ?? 0, currency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between t-cap text-[var(--muted)]">
+                    <span>{L('Stop-Desk', 'Stop-Desk', 'المكتب')}</span>
+                    <span className="font-semibold text-[var(--ink)] tabular-nums">
+                      {formatMoney(rule?.stopDeskBasePriceDzd ?? 0, currency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between t-cap text-[var(--muted)]">
+                    <span>{L('Extra / kg', 'Suppl. / kg', 'إضافي / كغ')}</span>
+                    <span className="tabular-nums">
+                      {formatMoney(rule?.overweightPerKgDzd ?? 0, currency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between t-cap text-[var(--muted)]">
+                    <span>{L('Fragile Fee', 'Suppl. fragile', 'رسوم الهشة')}</span>
+                    <span className="tabular-nums">
+                      {formatMoney(rule?.fragileHandlingSurchargeDzd ?? 0, currency)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </SettingsAccordionRow>
+
+      <WilayaTariffModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
     </>
   );
 };

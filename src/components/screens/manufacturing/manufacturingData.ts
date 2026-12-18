@@ -1640,6 +1640,15 @@ export const useManufacturingData = () => {
           displayName: existing.clientName || existing.productName,
         },
         amountCentimes: rewardAmt,
+        items: [
+          {
+            itemId: existing.bomId || existing.id,
+            formuleId: existing.bomId,
+            name: existing.productName || 'Production Order',
+            quantity: Math.max(1, Number(existing.targetQuantity || 1)),
+            amountCentimes: rewardAmt,
+          },
+        ],
         sourceRecordType: 'mfg_order',
         sourceRecordId: existing.id,
         idempotencyKey: `evt_mfg_${existing.id}`,

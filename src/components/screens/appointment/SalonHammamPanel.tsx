@@ -26,6 +26,11 @@ import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetMod
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
 
 const DEFAULT_HAMMAM_CABINS = [
   { id: 'Hammam Émeraude', label: 'Hammam Émeraude', defaultCap: 6 },
@@ -57,6 +62,8 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
     updateHammamSessionStatus,
     deleteHammamSession,
     checkoutHammamSession,
+    reserveRewardRedemption,
+    ensurePartyForEntity,
   } = useAtriumActions();
   const businessCurrency = useBusinessCurrency();
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
@@ -117,6 +124,9 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
   const [checkoutDiscountDzd, setCheckoutDiscountDzd] = useState('0');
   const [checkoutTipDzd, setCheckoutTipDzd] = useState('0');
   const [checkoutRetailItems, setCheckoutRetailItems] = useState<Array<{ productId: string; quantity: number }>>([]);
+  const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
   const [lastHammamReceipt, setLastHammamReceipt] = useState<{
     session: SalonHammamSession;
     amountDzd: number;
@@ -321,14 +331,55 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
   const handleConfirmHammamCheckout = () => {
     if (isReadOnlyAuditor || !checkoutSession) return;
     const applyTimbreFiscal = currentBusinessConfig?.applyTimbreFiscal !== false;
-    const discountDzd = Math.max(0, Number(checkoutDiscountDzd || 0));
+    const manualDiscountDzd = Math.max(0, Number(checkoutDiscountDzd || 0));
+    const rewardDiscountDzd = Math.max(0, Number(rewardsDraft.totalDiscountDzd || 0));
     const tipAmountDzd = Math.max(0, Number(checkoutTipDzd || 0));
+
+    const matchedMember = checkoutSession.clientId
+      ? members.find((m) => m.id === checkoutSession.clientId)
+      : undefined;
+    let targetPartyId = rewardsDraft.resolvedPartyId || matchedMember?.crmPartyId;
+    let reservedRedemptionId: string | undefined;
+
+    if (rewardDiscountDzd > 0 || rewardsDraft.voucherId) {
+      if (!targetPartyId) {
+        targetPartyId = ensurePartyForEntity({
+          sourceVertical: 'appointment_service',
+          entityType: 'member',
+          entityId: checkoutSession.clientId || `salon_ham_${checkoutSession.id}`,
+          displayName: checkoutSession.clientName,
+          phone: checkoutSession.clientPhone || matchedMember?.phoneNumber,
+          email: matchedMember?.email,
+        }).party.id;
+      }
+      const res = reserveRewardRedemption({
+        partyId: targetPartyId,
+        sourceDocType: 'salon_hammam_session',
+        sourceDocId: checkoutSession.id,
+        avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+        creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+        points: rewardsDraft.pointsSpent,
+        voucherId: rewardsDraft.voucherId,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'warning',
+          title: isAr ? 'تعذر تطبيق المكافأة' : isEn ? 'Reward deduction declined' : 'Déduction fidélité refusée',
+          message: res.errorMessage,
+        });
+        return;
+      }
+      reservedRedemptionId = res.redemption.id;
+    }
+
     let sale: Sale;
     try {
       sale = checkoutHammamSession(checkoutSession.id, checkoutMethod, {
         retailItems: checkoutRetailItems,
         tipAmountDzd,
-        discountDzd,
+        discountDzd: manualDiscountDzd + rewardDiscountDzd,
+        partyId: targetPartyId,
+        rewardRedemptionId: reservedRedemptionId,
         applyTimbreFiscal,
       });
     } catch {
@@ -344,6 +395,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
     setCheckoutRetailItems([]);
     setCheckoutDiscountDzd('0');
     setCheckoutTipDzd('0');
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
   };
 
   const renderStatusLabel = (status: HammamSessionStatus) => {
@@ -704,6 +756,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                         setCheckoutDiscountDzd('0');
                         setCheckoutTipDzd('0');
                         setCheckoutRetailItems([]);
+                        setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
                       }}
                       leading={<CreditCard size={15} strokeWidth={2} aria-hidden="true" />}
                     >
@@ -775,11 +828,17 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
         {checkoutSession &&
           (() => {
             const baseDzd = centimesToDzd(checkoutSession.priceCentimes || 0);
-            const discountDzd = Math.min(baseDzd + checkoutRetailTotalDzd, Math.max(0, Number(checkoutDiscountDzd || 0)));
+            const manualDiscountDzd = Math.min(baseDzd + checkoutRetailTotalDzd, Math.max(0, Number(checkoutDiscountDzd || 0)));
             const tipDzd = Math.max(0, Number(checkoutTipDzd || 0));
-            const netBeforeTimbre = Math.max(0, baseDzd + checkoutRetailTotalDzd - discountDzd + tipDzd);
+            const netAfterManualDzd = Math.max(0, baseDzd + checkoutRetailTotalDzd - manualDiscountDzd + tipDzd);
+            const rewardDiscountDzd = Math.min(netAfterManualDzd, Math.max(0, Number(rewardsDraft.totalDiscountDzd || 0)));
+            const discountDzd = manualDiscountDzd + rewardDiscountDzd;
+            const netBeforeTimbre = Math.max(0, netAfterManualDzd - rewardDiscountDzd);
             const applyTimbre = currentBusinessConfig?.applyTimbreFiscal !== false;
             const timbreDzd = applyTimbre && checkoutMethod === 'Cash' && netBeforeTimbre > 0 ? calculateArt317Timbre(netBeforeTimbre) : 0;
+            const checkoutMember = checkoutSession.clientId
+              ? members.find((m) => m.id === checkoutSession.clientId)
+              : undefined;
             return (
               <div
                 data-sq="panel"
@@ -908,6 +967,15 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                       corner={12}
                     />
                   </div>
+
+                  <CheckoutRewardsWidget
+                    partyId={checkoutMember?.crmPartyId}
+                    phone={checkoutSession.clientPhone || checkoutMember?.phoneNumber}
+                    grossPayableDzd={netAfterManualDzd}
+                    value={rewardsDraft}
+                    onChange={setRewardsDraft}
+                    compact
+                  />
 
                   <LiveSegmentedControl
                     size="md"

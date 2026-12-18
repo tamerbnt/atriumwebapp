@@ -657,7 +657,9 @@ export function evaluateRewardRulesForEvent(params: {
     let ruleEligibleCentimes = eligibleCentimes;
     if (cond.requiredFormuleIds && cond.requiredFormuleIds.length > 0) {
       const matchedItems = event.items.filter(
-        (it: RewardEventItemSnapshot) => it.formuleId && cond.requiredFormuleIds!.includes(it.formuleId)
+        (it: RewardEventItemSnapshot) =>
+          (it.formuleId && cond.requiredFormuleIds!.includes(it.formuleId)) ||
+          (it.itemId && cond.requiredFormuleIds!.includes(it.itemId))
       );
       if (matchedItems.length === 0) continue;
       ruleEligibleCentimes = matchedItems.reduce((s, it) => s + it.amountCentimes, 0);

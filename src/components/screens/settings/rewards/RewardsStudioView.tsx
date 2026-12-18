@@ -8,6 +8,9 @@ import {
   selectCurrentFormulesFromState,
   selectCurrentPlansFromState,
   selectCurrentServicesFromState,
+  selectCurrentProductsFromState,
+  selectCurrentEduCoursesFromState,
+  selectCurrentRentableUnitsFromState,
   selectCurrentRewardsPolicyFromState,
   selectCurrentRewardProgramsFromState,
   selectCurrentRewardRulesFromState,
@@ -31,10 +34,43 @@ import { BeadTabs } from '../../../ui/live/BeadTabs';
 import { useTabTransition } from '../../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../../ui/skeleton/TabSkeletons';
+import { formatMoney } from '../../../../utils/rules';
+import { useMedicalData } from '../../medical/medicalData';
+import { useGarageData } from '../../garage/garageData';
 import { RewardsProgramsRulesPanel } from './RewardsProgramsRulesPanel';
 import { RewardsPolicyPanel } from './RewardsPolicyPanel';
 import { RewardsSimulatorPanel } from './RewardsSimulatorPanel';
 import { RewardsAnalyticsPanel } from './RewardsAnalyticsPanel';
+
+const MedicalSellableBridge: React.FC<{
+  currency: string;
+  children: (items: Array<{ id: string; label: string }>) => React.ReactNode;
+}> = ({ currency, children }) => {
+  const { ngapActs } = useMedicalData();
+  const items = ngapActs.map((act) => ({
+    id: act.code,
+    label: `${act.code} · ${act.label} (${formatMoney(act.conventionFeeDzd, currency)})`,
+  }));
+  return <>{children(items)}</>;
+};
+
+const GarageSellableBridge: React.FC<{
+  currency: string;
+  children: (items: Array<{ id: string; label: string }>) => React.ReactNode;
+}> = ({ currency, children }) => {
+  const { flatRateCatalog, detailingPackages } = useGarageData();
+  const items = [
+    ...flatRateCatalog.map((item) => ({
+      id: item.id,
+      label: `${item.code} · ${item.label} (${formatMoney(item.standardHours * item.hourlyRateDzd, currency)})`,
+    })),
+    ...detailingPackages.map((pkg) => ({
+      id: pkg.id,
+      label: `${pkg.name} (${formatMoney(pkg.priceDzd, currency)})`,
+    })),
+  ];
+  return <>{children(items)}</>;
+};
 
 type RewardsStudioSubTab = 'programs' | 'policy' | 'simulator' | 'analytics';
 
@@ -59,6 +95,9 @@ export const RewardsStudioView: React.FC<{ isViewOnly?: boolean }> = ({
     formules,
     plans,
     services,
+    products,
+    eduCourses,
+    rentableUnits,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -78,6 +117,9 @@ export const RewardsStudioView: React.FC<{ isViewOnly?: boolean }> = ({
       formules: selectCurrentFormulesFromState(s),
       plans: selectCurrentPlansFromState(s),
       services: selectCurrentServicesFromState(s),
+      products: selectCurrentProductsFromState(s),
+      eduCourses: selectCurrentEduCoursesFromState(s),
+      rentableUnits: selectCurrentRentableUnitsFromState(s),
     }),
     shallowEqualObjects
   );
@@ -191,31 +233,71 @@ export const RewardsStudioView: React.FC<{ isViewOnly?: boolean }> = ({
             />
           }
         >
-        {displaySubTab === 'programs' && (
-          <RewardsProgramsRulesPanel
-            category={category}
-            language={language}
-            currency={businessCurrency}
-            canEdit={canEdit}
-            policy={rewardsPolicy}
-            programs={rewardPrograms}
-            rules={rewardRules}
-            tiers={rewardTiers}
-            vouchers={rewardVouchers}
-            branches={branches}
-            formules={formules}
-            plans={plans}
-            services={services}
-            onUpsertProgram={upsertRewardProgram}
-            onToggleKillSwitch={toggleRewardProgramKillSwitch}
-            onDeleteProgram={deleteRewardProgram}
-            onUpsertRule={upsertRewardRule}
-            onDeleteRule={deleteRewardRule}
-            onInstallRecipe={installRewardRecipe}
-            onUpsertTier={upsertRewardTier}
-            onIssueVoucher={issueRewardVoucher}
-          />
-        )}
+        {displaySubTab === 'programs' && (() => {
+          const baseItems: Array<{ id: string; label: string }> = [
+            ...(category === 'pos_inventory' || category === 'trading_commercial' || category === 'manufacturing_production'
+              ? products.map((p) => ({
+                  id: p.id,
+                  label: `${p.name} (${formatMoney(p.price?.amount ?? 0, p.price?.currency || businessCurrency)})`,
+                }))
+              : []),
+            ...(category === 'education_cohort'
+              ? eduCourses.map((c) => ({
+                  id: c.id,
+                  label: `${c.title} (${formatMoney(c.defaultPrice ?? 0, businessCurrency)})`,
+                }))
+              : []),
+            ...(category === 'rental_booking'
+              ? rentableUnits.map((u) => ({
+                  id: u.id,
+                  label: `${u.name} (${formatMoney(u.dailyRate || u.hourlyRate || 0, businessCurrency)})`,
+                }))
+              : []),
+          ];
+
+          const renderPanel = (extraItems: Array<{ id: string; label: string }>) => (
+            <RewardsProgramsRulesPanel
+              category={category}
+              language={language}
+              currency={businessCurrency}
+              canEdit={canEdit}
+              policy={rewardsPolicy}
+              programs={rewardPrograms}
+              rules={rewardRules}
+              tiers={rewardTiers}
+              vouchers={rewardVouchers}
+              branches={branches}
+              formules={formules}
+              plans={plans}
+              services={services}
+              extraSellableItems={[...baseItems, ...extraItems]}
+              onUpsertProgram={upsertRewardProgram}
+              onToggleKillSwitch={toggleRewardProgramKillSwitch}
+              onDeleteProgram={deleteRewardProgram}
+              onUpsertRule={upsertRewardRule}
+              onDeleteRule={deleteRewardRule}
+              onInstallRecipe={installRewardRecipe}
+              onUpsertTier={upsertRewardTier}
+              onIssueVoucher={issueRewardVoucher}
+            />
+          );
+
+          if (category === 'medical_clinic') {
+            return (
+              <MedicalSellableBridge currency={businessCurrency}>
+                {(items) => renderPanel(items)}
+              </MedicalSellableBridge>
+            );
+          }
+          if (category === 'auto_garage') {
+            return (
+              <GarageSellableBridge currency={businessCurrency}>
+                {(items) => renderPanel(items)}
+              </GarageSellableBridge>
+            );
+          }
+          return renderPanel([]);
+        })()}
 
         {displaySubTab === 'policy' && (
           <RewardsPolicyPanel

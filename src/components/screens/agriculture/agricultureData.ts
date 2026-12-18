@@ -2607,6 +2607,14 @@ export const useAgricultureData = () => {
             displayName: scoped.buyerName,
           },
           amountCentimes: dzdToCentimes(Number(scoped.paidAmountDzd || 0)),
+          items: [
+            {
+              itemId: scoped.parcelId || scoped.id,
+              name: scoped.cropDesignation || scoped.ticketNumber || 'Harvest Ticket',
+              quantity: Math.max(1, Number(scoped.netWeightKg || 1)),
+              amountCentimes: dzdToCentimes(Number(scoped.paidAmountDzd || 0)),
+            },
+          ],
           sourceRecordType: 'agri_weighbridge',
           sourceRecordId: scoped.id,
           idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,
@@ -2676,6 +2684,14 @@ export const useAgricultureData = () => {
             displayName: scoped.buyerName,
           },
           amountCentimes: dzdToCentimes(deltaPaid),
+          items: [
+            {
+              itemId: scoped.parcelId || scoped.id,
+              name: scoped.cropDesignation || scoped.ticketNumber || 'Harvest Ticket',
+              quantity: Math.max(1, Number(scoped.netWeightKg || 1)),
+              amountCentimes: dzdToCentimes(deltaPaid),
+            },
+          ],
           sourceRecordType: 'agri_weighbridge',
           sourceRecordId: scoped.id,
           idempotencyKey: `evt_agri_${scoped.id}_${Math.round(Number(scoped.paidAmountDzd || 0))}`,

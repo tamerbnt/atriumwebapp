@@ -99,6 +99,7 @@ import {
   selectCurrentMembersFromState,
   selectCurrentAppointmentsFromState,
   selectCurrentStylistSchedulesFromState,
+  selectCurrentRentalBookingsFromState,
   selectCurrentRentalRentersFromState,
   clearWebsiteNavigationHintAction,
   shallowEqualObjects,
@@ -220,6 +221,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     appointments,
     stylistSchedules,
     rentableUnits,
+    rentalBookings,
     rentalRenters,
     eduCourses,
     leads,
@@ -251,6 +253,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       appointments: selectCurrentAppointmentsFromState(s),
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
+      rentalBookings: selectCurrentRentalBookingsFromState(s),
       rentalRenters: selectCurrentRentalRentersFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
       leads: selectCurrentLeadsFromState(s),
@@ -279,6 +282,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     addMember,
     addLead,
     createRentalRenter,
+    createRentalBooking,
     addEduAdmissionLead,
     addPmTalent,
     updateBusinessIdentity,
@@ -498,6 +502,81 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     void loadWorkspace();
   }, [loadWorkspace]);
 
+  // Surface background server sync failures instead of silently swallowing them.
+  const lastSyncWarnAtRef = useRef<number>(0);
+  useEffect(() => {
+    return websiteService.onSyncError((res) => {
+      const now = Date.now();
+      if (now - lastSyncWarnAtRef.current < 15000) return;
+      lastSyncWarnAtRef.current = now;
+      showToast({
+        type: 'warning',
+        title: L(
+          'Public Site Sync Pending',
+          'Synchronisation du site en attente',
+          'تزامن الموقع العام معلق'
+        ),
+        message:
+          res.error ||
+          L(
+            'Changes saved locally; check connection or session.',
+            'Modifications enregistrées localement ; vérifiez votre session.',
+            'تم الحفظ محلياً؛ تحقق من الاتصال أو الجلسة.'
+          ),
+      });
+    });
+  }, [L]);
+
+  // Derive real blocked days for the current month from active ERP RentalBookings.
+  const realRentalBlockedDays = useMemo(() => {
+    if (category !== 'rental_booking' || !Array.isArray(rentalBookings) || rentalBookings.length === 0) {
+      return [] as number[];
+    }
+    const now = new Date();
+    const yr = now.getUTCFullYear();
+    const mo = now.getUTCMonth();
+    const daysInMonth = new Date(yr, mo + 1, 0).getUTCDate();
+    const blocked = new Set<number>();
+    for (const bk of rentalBookings) {
+      const statusStr = String(bk.status || '').toLowerCase();
+      if (statusStr === 'cancelled' || statusStr === 'rejected') continue;
+      const start = new Date(bk.startDateTime);
+      const end = new Date(bk.endDateTime);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dayStart = Date.UTC(yr, mo, d, 0, 0, 0);
+        const dayEnd = Date.UTC(yr, mo, d, 23, 59, 59);
+        if (start.getTime() <= dayEnd && end.getTime() >= dayStart) {
+          blocked.add(d);
+        }
+      }
+    }
+    return Array.from(blocked).sort((a, b) => a - b);
+  }, [category, rentalBookings]);
+
+  const previewSite = useMemo(() => {
+    if (!site || category !== 'rental_booking' || realRentalBlockedDays.length === 0) {
+      return site;
+    }
+    const existingCustom = (site.draftContent.customSectionsData || {}) as Record<string, unknown>;
+    const existingBlocked = Array.isArray(existingCustom.blockedDays)
+      ? (existingCustom.blockedDays as number[])
+      : [];
+    const mergedBlocked = Array.from(new Set([...existingBlocked, ...realRentalBlockedDays])).sort(
+      (a, b) => a - b
+    );
+    return {
+      ...site,
+      draftContent: {
+        ...site.draftContent,
+        customSectionsData: {
+          ...existingCustom,
+          blockedDays: mergedBlocked,
+        },
+      },
+    };
+  }, [site, category, realRentalBlockedDays]);
+
   useEffect(() => {
     if (!site || !currentBusiness?.id || typeof fetch === 'undefined') return;
     let cancelled = false;
@@ -544,6 +623,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   // Actions
   const handlePublish = useCallback(() => {
     if (!site) return;
+    if (category === 'rental_booking' && realRentalBlockedDays.length > 0 && previewSite) {
+      websiteService.saveDraftAutosave(site.id, {
+        draftContent: previewSite.draftContent,
+      });
+    }
     const published = websiteService.publishSiteVersion({
       siteId: site.id,
       businessName: currentBusiness.displayName || currentBusiness.name,
@@ -566,7 +650,16 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         }
       });
     }
-  }, [site, currentBusiness.displayName, currentBusiness.name, currentUser.id, L]);
+  }, [
+    site,
+    category,
+    realRentalBlockedDays,
+    previewSite,
+    currentBusiness.displayName,
+    currentBusiness.name,
+    currentUser.id,
+    L,
+  ]);
 
   const handleToggleOnline = useCallback(() => {
     if (!site) return;
@@ -851,6 +944,18 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       const conv = websiteService.buildErpConversionTarget({ category, submission: sub });
       let createdRef = conv.erpRecordId;
       const subPayload = (sub.payload || {}) as Record<string, unknown>;
+      const subNotes = (
+        sub.notes ||
+        (typeof subPayload.notes === 'string' ? subPayload.notes : '')
+      ).trim();
+      const selectedCatalogId =
+        typeof subPayload.selectedCatalogItemId === 'string'
+          ? subPayload.selectedCatalogItemId
+          : '';
+      const selectedCatalogTitle =
+        typeof subPayload.selectedCatalogTitle === 'string'
+          ? subPayload.selectedCatalogTitle.trim()
+          : '';
       const voucherId = typeof subPayload.voucherId === 'string' ? subPayload.voucherId : undefined;
       const voucherDiscountCentimes = Math.max(0, Number(subPayload.voucherDiscountCentimes || 0));
 
@@ -958,7 +1063,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             phone: sub.customerPhone || '',
             gender: 'Female',
             dateOfBirth: '1990-01-01',
-            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+            notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
             createdAt: new Date().toISOString(),
           };
           const createdPat = resolvedPatient;
@@ -998,7 +1103,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           durationMinutes: 30,
           reason:
             sub.items[0]?.title ||
-            sub.notes ||
+            selectedCatalogTitle ||
+            subNotes ||
             L('Website Consultation', 'Consultation Site Web', 'استشارة طبية (الموقع)'),
           status: 'Booked',
           urgency: 'Normal',
@@ -1034,10 +1140,21 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         category === 'appointment_service' &&
         (services[0] || sub.items.length > 0)
       ) {
+        const matchedCatalogItem = site.catalogItems.find(
+          (ci) => ci.id === selectedCatalogId
+        );
         const matchedService =
           services.find((s) => sub.items.some((it) => it.sourceId === s.id)) ||
-          services.find((s) =>
-            sub.items.some((it) => it.title.trim().toLowerCase() === s.name.trim().toLowerCase())
+          (matchedCatalogItem
+            ? services.find((s) => s.id === matchedCatalogItem.sourceId)
+            : undefined) ||
+          services.find(
+            (s) =>
+              sub.items.some(
+                (it) => it.title.trim().toLowerCase() === s.name.trim().toLowerCase()
+              ) ||
+              (selectedCatalogTitle &&
+                s.name.trim().toLowerCase() === selectedCatalogTitle.toLowerCase())
           ) ||
           services[0];
 
@@ -1094,7 +1211,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             source: 'Website',
             membershipPlanName: 'Online Booking',
             clientType: 'regular',
-            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+            notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
           });
 
         // 2. Pick a real active stylist & conflict-free slot respecting stylistSchedules + existing appointments
@@ -1200,7 +1317,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             durationMinutes,
             price: servicePrice,
             status: 'Booked',
-            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+            notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
             bookingChannel: 'online',
             source: 'website',
             siteSubmissionId: sub.id,
@@ -1209,18 +1326,31 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         );
         createdRef = createdApt.id;
       } else if (category === 'education_cohort') {
+        const matchedCourseItem = site.catalogItems.find((ci) => ci.id === selectedCatalogId);
         const matchedCourse =
-          eduCourses.find((c) => sub.items.some((it) => it.sourceId === c.id)) || eduCourses[0];
+          eduCourses.find((c) => sub.items.some((it) => it.sourceId === c.id)) ||
+          (matchedCourseItem
+            ? eduCourses.find((c) => c.id === matchedCourseItem.sourceId)
+            : undefined) ||
+          (selectedCatalogTitle
+            ? eduCourses.find(
+                (c) => c.title.trim().toLowerCase() === selectedCatalogTitle.toLowerCase()
+              )
+            : undefined) ||
+          eduCourses[0];
         const eduLead = addEduAdmissionLead({
           studentName: sub.customerName,
           phone: sub.customerPhone,
           email: sub.customerEmail || undefined,
           desiredCourseId: matchedCourse?.id || 'general',
           desiredCourseTitle:
-            matchedCourse?.title || sub.items[0]?.title || L('Training Program', 'Formation', 'تكوين'),
+            matchedCourse?.title ||
+            sub.items[0]?.title ||
+            selectedCatalogTitle ||
+            L('Training Program', 'Formation', 'تكوين'),
           stage: 'Inquiry',
           source: 'website',
-          notes: sub.notes || `${sub.kind} · Ref ${sub.referenceCode}`,
+          notes: subNotes || `${sub.kind} · Ref ${sub.referenceCode}`,
         });
         createdRef = eduLead.id;
       } else if (
@@ -1252,12 +1382,22 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           absencesCount: 0,
           isHrVerified: false,
           status: 'in_review',
-          hrNotes: `Site Web · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+          hrNotes: `Site Web · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
         });
         createdRef = newTalent.id;
       } else if (category === 'membership_session') {
+        const matchedPlanItem = site.catalogItems.find((ci) => ci.id === selectedCatalogId);
         const matchedPlan =
-          plans.find((p) => sub.items.some((it) => it.sourceId === p.id)) || plans[0];
+          plans.find((p) => sub.items.some((it) => it.sourceId === p.id)) ||
+          (matchedPlanItem
+            ? plans.find((p) => p.id === matchedPlanItem.sourceId)
+            : undefined) ||
+          (selectedCatalogTitle
+            ? plans.find(
+                (p) => p.name.trim().toLowerCase() === selectedCatalogTitle.toLowerCase()
+              )
+            : undefined) ||
+          plans[0];
         const lead = addLead({
           fullName: sub.customerName,
           email: sub.customerEmail || '',
@@ -1266,8 +1406,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           siteSubmissionId: sub.id,
           status: 'Pending',
           preferredPlanId: matchedPlan?.id,
-          preferredPlanName: matchedPlan?.name,
-          notes: sub.notes || `${sub.kind} · Ref ${sub.referenceCode}`,
+          preferredPlanName: matchedPlan?.name || selectedCatalogTitle || undefined,
+          notes: subNotes || `${sub.kind} · Ref ${sub.referenceCode}`,
         });
         createdRef = lead.id;
       } else if (category === 'rental_booking') {
@@ -1298,24 +1438,89 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             phone: sub.customerPhone || '',
             crmPartyId: ensuredParty.party.id,
             currency: businessConfig?.currency || 'DZD',
-            notes: `source=website · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+            notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
           });
+        const extraMap =
+          subPayload.extra && typeof subPayload.extra === 'object'
+            ? (subPayload.extra as Record<string, string>)
+            : {};
+        const rawFrom =
+          typeof extraMap.dateFrom === 'string' && /^\d{4}-\d{2}-\d{2}/.test(extraMap.dateFrom)
+            ? extraMap.dateFrom.slice(0, 10)
+            : typeof subPayload.preferredDate === 'string' &&
+                /^\d{4}-\d{2}-\d{2}/.test(subPayload.preferredDate)
+              ? subPayload.preferredDate.slice(0, 10)
+              : '';
+        const rawTo =
+          typeof extraMap.dateTo === 'string' && /^\d{4}-\d{2}-\d{2}/.test(extraMap.dateTo)
+            ? extraMap.dateTo.slice(0, 10)
+            : rawFrom;
+        const matchedUnitItem = site.catalogItems.find((ci) => ci.id === selectedCatalogId);
+        const matchedUnit =
+          rentableUnits.find((u) => sub.items.some((it) => it.sourceId === u.id)) ||
+          (matchedUnitItem
+            ? rentableUnits.find((u) => u.id === matchedUnitItem.sourceId)
+            : undefined) ||
+          (selectedCatalogTitle
+            ? rentableUnits.find(
+                (u) => u.name.trim().toLowerCase() === selectedCatalogTitle.toLowerCase()
+              )
+            : undefined) ||
+          rentableUnits[0];
+        let createdBookingId: string | null = null;
+        if (matchedUnit && rawFrom) {
+          const startIso = `${rawFrom}T09:00:00.000Z`;
+          const endIso = `${rawTo || rawFrom}T18:00:00.000Z`;
+          const durHours = Math.max(
+            1,
+            Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 3_600_000)
+          );
+          const amt = centimesToDzd(sub.computedTotalCentimes || 0);
+          const createdBooking = createRentalBooking({
+            renterId: resolvedRenter.id,
+            renterName: resolvedRenter.fullName,
+            renterPhone: resolvedRenter.phone || sub.customerPhone,
+            renterEmail: sub.customerEmail || undefined,
+            renterCompany: extraMap.company || undefined,
+            unitId: matchedUnit.id,
+            unitName: matchedUnit.name,
+            unitType: matchedUnit.type,
+            purpose: selectedCatalogTitle || subNotes || `Website Booking ${sub.referenceCode}`,
+            startDateTime: startIso,
+            endDateTime: endIso,
+            durationHours: durHours,
+            attendeeCount: 1,
+            status: 'Tentative',
+            baseAmount: amt,
+            addonsAmount: 0,
+            totalAmount: amt,
+            currency: businessConfig?.currency || 'DZD',
+            depositAmount: 0,
+            depositStatus: 'Pending',
+            paidAmount: 0,
+            balanceDue: amt,
+            addons: [],
+            contractSigned: false,
+            notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
+          });
+          if (createdBooking) createdBookingId = createdBooking.id;
+        }
         tasksService.createTask({
           accountId: currentBusiness.accountId || account?.id || '',
           businessId: currentBusiness.id,
           branchId: mainBranch?.id || currentBusiness.id,
           category: 'rental_booking',
           title: `${L('Website rental inquiry', 'Demande location Site Web', 'طلب تأجير من الموقع')}: ${resolvedRenter.fullName}`,
-          description: `${sub.referenceCode} · ${sub.items.map((i) => i.title).join(', ') || sub.notes || ''}`,
+          description: `${sub.referenceCode} · ${sub.items.map((i) => i.title).join(', ') || selectedCatalogTitle || subNotes || ''}`,
           kind: 'follow_up',
           priority: sub.kind === 'order' ? 'high' : 'normal',
           linkType: 'rental_booking',
-          linkId: resolvedRenter.id,
+          linkId: createdBookingId || resolvedRenter.id,
           linkLabel: sub.referenceCode,
           dedupeKey: `web_sub_${sub.id}`,
           createdByStaffId: currentUser.id,
         });
-        createdRef = resolvedRenter.id;
+        createdRef = createdBookingId || resolvedRenter.id;
       } else {
         const crmEntityTypeByCat: Partial<Record<BusinessCategory, 'pos_customer' | 'b2b_client' | 'pm_client' | 'freelance_client' | 'legal_client' | 're_client' | 'garage_client' | 'mfg_client' | 'contractor_client' | 'logistics_client' | 'agri_client'>> = {
           pos_inventory: 'pos_customer',
@@ -1347,7 +1552,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           branchId: mainBranch?.id || currentBusiness.id,
           category,
           title: `${sub.customerName} — ${sub.referenceCode}`,
-          description: sub.notes || sub.items.map((i) => `${i.title} x${i.quantity}`).join(', ') || sub.kind,
+          description: subNotes || sub.items.map((i) => `${i.title} x${i.quantity}`).join(', ') || selectedCatalogTitle || sub.kind,
           kind: 'follow_up',
           priority: sub.kind === 'order' ? 'high' : 'normal',
           linkType: conv.linkType,
@@ -1442,9 +1647,12 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       addMember,
       addLead,
       createRentalRenter,
+      createRentalBooking,
+      rentableUnits,
       addEduAdmissionLead,
       addPmTalent,
       adjustStock,
+      site?.catalogItems,
       L,
     ]
   );
@@ -2508,7 +2716,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           <div className="lg:col-span-2">
             <WebsitePreviewStudio
-              site={site}
+              site={previewSite || site}
               businessName={currentBusiness.displayName || currentBusiness.name}
               publicSiteUrl={publicSiteUrl}
               hasUnpublishedChanges={hasUnpublishedChanges}
@@ -3000,7 +3208,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           </ScreenPod>
 
           <WebsitePreviewStudio
-            site={site}
+            site={previewSite || site}
             businessName={currentBusiness.displayName || currentBusiness.name}
             publicSiteUrl={publicSiteUrl}
             hasUnpublishedChanges={hasUnpublishedChanges}

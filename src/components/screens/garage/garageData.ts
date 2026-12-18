@@ -2636,6 +2636,14 @@ export const useGarageData = () => {
           phone: existing.clientPhone,
         },
         amountCentimes: dzdToCentimes(Number(existing.netToPayDzd || existing.totalTtc || 0)),
+        items: [
+          {
+            itemId: existing.orderId || existing.id,
+            name: existing.orderNumber || existing.vehiclePlate || 'Repair Order',
+            quantity: 1,
+            amountCentimes: dzdToCentimes(Number(existing.netToPayDzd || existing.totalTtc || 0)),
+          },
+        ],
         sourceRecordType: 'garage_invoice',
         sourceRecordId: existing.id,
         idempotencyKey: `evt_garage_${existing.id}`,

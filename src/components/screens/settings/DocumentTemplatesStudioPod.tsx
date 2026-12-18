@@ -128,6 +128,9 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
     [currentBusiness.category, currentBusinessConfig, capabilities]
   );
 
+  const ordonnanceFormat: PrintTemplatePaperFormat =
+    currentBusinessConfig?.categorySettings?.ordonnancePaperSize === 'A4' ? 'a4' : 'a5';
+
   const docTypeGroups = useMemo(() => {
     const allowedFormatsSet = new Set(orgContext.allowedTemplateFormats);
     const allowedCoreTemplatesSet = new Set(orgContext.allowedCoreTemplateKeys);
@@ -137,19 +140,28 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         .map((t) => t.docTypeKey || t.docType)
     );
     const coreEntries = CORE_DOCUMENT_TEMPLATE_CATALOG.filter((c) => {
-      if (!allowedFormatsSet.has(c.paperFormat)) return false;
-      if (!allowedCoreTemplatesSet.has(c.docTypeKey) && !customTemplateKeys.has(c.docTypeKey)) {
-        return false;
-      }
-      return true;
-    }).map((c) => ({
-      docTypeKey: c.docTypeKey,
-      docType: c.docType,
-      label: isAr ? c.nameAr : isFr ? c.nameFr : c.nameEn,
-      scope: 'all' as const,
-      paperFormat: c.paperFormat,
-    }));
+      const inPolicy = allowedFormatsSet.has(c.paperFormat) && allowedCoreTemplatesSet.has(c.docTypeKey);
+      const isLegacyCustom = !inPolicy && customTemplateKeys.has(c.docTypeKey);
+      return inPolicy || isLegacyCustom;
+    }).map((c) => {
+      const inPolicy = allowedFormatsSet.has(c.paperFormat) && allowedCoreTemplatesSet.has(c.docTypeKey);
+      return {
+        docTypeKey: c.docTypeKey,
+        docType: c.docType,
+        label: isAr ? c.nameAr : isFr ? c.nameFr : c.nameEn,
+        scope: 'all' as const,
+        paperFormat: c.paperFormat,
+        isLegacy: !inPolicy,
+      };
+    });
     const verticalEntries = blueprint.verticalTemplates
+      .map((v) => {
+        const effectiveFormat = v.docTypeKey === 'med_ordonnance' ? ordonnanceFormat : v.paperFormat;
+        return {
+          ...v,
+          paperFormat: effectiveFormat,
+        };
+      })
       .filter((v) => allowedFormatsSet.has(v.paperFormat))
       .map((v) => ({
         docTypeKey: v.docTypeKey,
@@ -157,6 +169,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
         label: isAr ? v.nameAr : isFr ? v.nameFr : v.nameEn,
         scope: currentBusiness.category,
         paperFormat: v.paperFormat,
+        isLegacy: false,
       }));
     return [...verticalEntries, ...coreEntries];
   }, [
@@ -165,15 +178,21 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
     orgContext.allowedCoreTemplateKeys,
     templates,
     currentBusiness.category,
+    ordonnanceFormat,
     isAr,
     isFr,
   ]);
+
+  const legacyGroupCount = useMemo(
+    () => docTypeGroups.filter((g) => g.isLegacy).length,
+    [docTypeGroups]
+  );
 
   const [viewMode, setViewMode] = useState<'templates' | 'defaults'>(initialView);
   const viewModeTransition = useTabTransition(viewMode, { kind: 'bead' });
   const displayViewMode = viewModeTransition.settledTab;
   const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [scopeFilter, setScopeFilter] = useState<'all' | 'custom_only' | 'vertical_only'>('all');
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'custom_only' | 'vertical_only' | 'legacy'>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [editorTemplate, setEditorTemplate] = useState<PlatformPrintTemplate | null>(null);
   const [editorIsNew, setEditorIsNew] = useState(false);
@@ -196,6 +215,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
     return docTypeGroups
       .filter((g) => {
         if (typeFilter !== 'all' && g.docTypeKey !== typeFilter) return false;
+        if (scopeFilter === 'legacy') return g.isLegacy;
+        if (g.isLegacy) return false;
         if (scopeFilter === 'vertical_only' && g.scope === 'all') return false;
         const groupTemplates = templates.filter((t) => (t.docTypeKey || t.docType) === g.docTypeKey);
         if (scopeFilter === 'custom_only' && !groupTemplates.some((t) => !t.isPlatformDefault)) {
@@ -369,12 +390,15 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
             <LabelSelect
               label={L('Scope', 'Portée', 'النطاق')}
               value={scopeFilter}
-              onChange={(val) => setScopeFilter(val as 'all' | 'custom_only' | 'vertical_only')}
+              onChange={(val) => setScopeFilter(val as 'all' | 'custom_only' | 'vertical_only' | 'legacy')}
               height={38}
               options={[
                 { value: 'all', label: L('All Scopes', 'Tous', 'الكل') },
                 { value: 'vertical_only', label: L('Sector Documents Only', 'Documents métier', 'مستندات النشاط') },
                 { value: 'custom_only', label: L('Customized Only', 'Personnalisés uniquement', 'المخصصة فقط') },
+                ...(legacyGroupCount > 0
+                  ? [{ value: 'legacy', label: L(`Archived / Legacy (${legacyGroupCount})`, `Archivés / Hérités (${legacyGroupCount})`, `مؤرشفة / سابقة (${legacyGroupCount})`) }]
+                  : []),
               ]}
             />
           </div>

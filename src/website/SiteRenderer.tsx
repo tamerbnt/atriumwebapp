@@ -685,6 +685,8 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           lang={lang}
           currency={currency}
           cart={cart}
+          wilayaFees={site.settings.wilayaDeliveryFees}
+          defaultWilayaCode={site.settings.wilayaCode}
           onClose={() => setFormModalState({ open: false, options: {} })}
           onSubmitForm={handleSubmitWrapper}
           onSubmitted={({ referenceCode, summaryRows }) => {

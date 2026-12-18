@@ -64,6 +64,12 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { dzdToCentimes } from '../../../utils/money';
 
 interface CommercialDocComposerModalProps {
   isOpen: boolean;
@@ -103,7 +109,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	  [categoryFormules]
 	);
 	const [selectedTradingFormuleId, setSelectedTradingFormuleId] = React.useState("");
-	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber, recordPromotionRedemptions } = useAtriumActions();
+	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber, recordPromotionRedemptions, ensurePartyForEntity, reserveRewardRedemption, commitRewardRedemption } = useAtriumActions();
 	const taxContext = useTaxRegimeContext();
 	const businessCurrency = useBusinessCurrency();
 	const creditControlEnabled = React.useMemo(
@@ -139,6 +145,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	const [managerPin, setManagerPin] = React.useState("");
 	const [overrideReason, setOverrideReason] = React.useState(editingDoc?.creditOverrideReason || "");
 	const [promoManualCode, setPromoManualCode] = React.useState("");
+	const [rewardsDraft, setRewardsDraft] = React.useState<CheckoutRewardRedemptionDraft>(EMPTY_CHECKOUT_REWARDS_DRAFT);
 	const [tierMetaByRow, setTierMetaByRow] = React.useState<Record<number, { listName?: string; tier?: TradingPriceTier }>>({});
 	const [items, setItems] = React.useState(() => {
 		if (editingDoc?.items && editingDoc.items.length > 0) return editingDoc.items;
@@ -181,6 +188,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 		setManagerPin("");
 		setOverrideReason(editingDoc?.creditOverrideReason || "");
 		setPromoManualCode("");
+		setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
 		setTierMetaByRow({});
 		if (editingDoc?.items && editingDoc.items.length > 0) {
 			setItems(editingDoc.items);
@@ -624,6 +632,40 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 					tvaRate: effectiveWeightedTvaRate,
 				});
 			}
+			const appliedRewardsDiscountDzd =
+				docType !== "avoir"
+					? Math.min(Math.max(0, calculations.netToPay), Math.max(0, Math.round(rewardsDraft.totalDiscountDzd || 0)))
+					: 0;
+			if (appliedRewardsDiscountDzd > 0) {
+				const targetPartyId =
+					rewardsDraft.resolvedPartyId ||
+					selectedClientPartyId ||
+					(selectedClient
+						? ensurePartyForEntity({
+								sourceVertical: "trading_commercial",
+								entityType: "b2b_client",
+								entityId: selectedClient.id,
+								displayName: selectedClient.companyName,
+								phone: selectedClient.phone,
+								email: selectedClient.email,
+						  }).party.id
+						: "");
+				if (targetPartyId) {
+					const res = reserveRewardRedemption({
+						partyId: targetPartyId,
+						sourceDocType: "trading_doc",
+						sourceDocId: created.id,
+						points: rewardsDraft.pointsSpent,
+						creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+						avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+						voucherId: rewardsDraft.voucherId,
+						idempotencyKey: `trd_doc_rwd_${created.id}`,
+					});
+					if (res.ok) {
+						commitRewardRedemption(res.redemption.id);
+					}
+				}
+			}
 			if (onSaved) onSaved(created);
 		}
 		onClose();
@@ -1007,6 +1049,7 @@ options={[
 </div>}
 </div>
 {!isEdit && docType !== "avoir" && (
+<div className="space-y-2">
 <CheckoutPromotionsWidget
 	branchId={currentBranchId || currentBranch?.id}
 	partyId={selectedClientPartyId}
@@ -1019,6 +1062,15 @@ options={[
 	evaluation={promoEval}
 	compact
 />
+<CheckoutRewardsWidget
+	partyId={selectedClientPartyId}
+	phone={selectedClient?.phone}
+	grossPayableDzd={Math.max(0, calculations.netToPay)}
+	value={rewardsDraft}
+	onChange={setRewardsDraft}
+	compact
+/>
+</div>
 )}
 <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2">
 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 t-cap tabular-nums">
@@ -1067,9 +1119,18 @@ options={[
 {formatMoney(calculations.guaranteeRetentionAmount, businessCurrency)}
 </span>
 </div>}
+{!isEdit && docType !== "avoir" && rewardsDraft.totalDiscountDzd > 0 && /* @__PURE__ */ <div>
+<span className="text-[var(--muted)] block t-cap">
+{language === "ar" ? "رصيد / مكافآت الولاء" : language === "en" ? "Loyalty / Wallet" : "Fidélité / Avoir"}
+</span>
+<span className="text-[var(--brand-text)] font-semibold t-label">
+-
+{formatMoney(Math.min(calculations.netToPay, rewardsDraft.totalDiscountDzd), businessCurrency)}
+</span>
+</div>}
 <div data-sq="ctl-sm" data-sq-border="none" className="col-span-2 sm:col-span-1 p-2 bg-[var(--pri)]/10 sm:ms-auto w-full text-end">
 <span className="text-[var(--brand-text)] block t-small font-semibold">{t("trading_composer_net_to_pay")}</span>
-<span className="text-[var(--brand-text)] font-semibold t-card tabular-nums">{formatMoney(calculations.netToPay, businessCurrency)}</span>
+<span className="text-[var(--brand-text)] font-semibold t-card tabular-nums">{formatMoney(Math.max(0, calculations.netToPay - (!isEdit && docType !== "avoir" ? rewardsDraft.totalDiscountDzd : 0)), businessCurrency)}</span>
 </div>
 </div>
 </div>

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { SiteModuleConfig } from '../../types';
 import { generateCardMotifSvg } from '../illustrations/generator';
 import { RevealItem } from '../motion/RevealObserver';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { resolvePlansData } from '../resources/sectionDataResolver';
 import {
   ensureAccessibleAccent,
   ensureAccessibleInk,
@@ -15,6 +16,7 @@ interface CustomPlanItem {
   id?: string;
   title: string;
   price: number;
+  yearlyPrice?: number;
   currency?: string;
   perks?: string[];
   highlighted?: boolean;
@@ -27,48 +29,27 @@ interface PlansSectionProps {
 
 export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
   const s = getWebsiteStrings(ctx.lang);
-
-  const customPlans = Array.isArray(ctx.customSections.plans)
-    ? (ctx.customSections.plans as CustomPlanItem[]).slice(0, 4)
-    : [];
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
   const visibleCatalog = ctx.catalogItems.filter((item) => item.isVisible);
-  const directPlanItems = visibleCatalog.filter(
-    (item) =>
-      item.itemKind === 'plan' ||
-      item.itemKind === 'pack' ||
-      item.itemKind === 'course' ||
-      ctx.category === 'membership_session' ||
-      ctx.category === 'freelance_solo'
+  const catalogPlans: CustomPlanItem[] = resolvePlansData({
+    category: ctx.category,
+    customSections: ctx.customSections,
+    visibleCatalog,
+    lang: ctx.lang,
+    defaultCurrency: 'DZD',
+  });
+  const hasYearlyPricing = catalogPlans.some(
+    (p) => typeof p.yearlyPrice === 'number' && p.yearlyPrice > 0
   );
-  const allowCatalogFallbackForPlans =
-    ctx.category === 'logistics_delivery' ||
-    ctx.category === 'agriculture_farming' ||
-    !ctx.modules.some((m) => m.kind === 'listings');
-  const fallbackCatalogItems =
-    directPlanItems.length > 0
-      ? directPlanItems
-      : allowCatalogFallbackForPlans
-        ? visibleCatalog
-        : [];
-
-  const catalogPlans: CustomPlanItem[] =
-    customPlans.length > 0
-      ? customPlans
-      : fallbackCatalogItems
-          .slice(0, 4)
-          .map((item, idx) => ({
-            id: item.id,
-            title: ctx.lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr,
-            price: item.priceOnRequest ? 0 : Math.round(item.priceCentimes / 100),
-            currency: item.currency || 'DZD',
-            perks:
-              (ctx.lang === 'ar' ? item.descAr || item.descFr : item.descFr)
-                ?.split(/·|\n|,/)
-                .map((x) => x.trim())
-                .filter(Boolean) || [],
-            highlighted: idx === 1,
-          }));
+  const monthlyLabel =
+    ctx.lang === 'ar' ? 'شهري' : ctx.lang === 'en' ? 'Monthly' : 'Mensuel';
+  const yearlyLabel =
+    ctx.lang === 'ar' ? 'سنوي' : ctx.lang === 'en' ? 'Yearly' : 'Annuel';
+  const perMonthSuffix =
+    ctx.lang === 'ar' ? '/شهر' : ctx.lang === 'en' ? '/mo' : '/mois';
+  const perYearSuffix =
+    ctx.lang === 'ar' ? '/سنة' : ctx.lang === 'en' ? '/yr' : '/an';
 
   if (catalogPlans.length === 0) {
     return (
@@ -105,13 +86,60 @@ export const PlansSection: React.FC<PlansSectionProps> = ({ ctx, module }) => {
 
   return (
     <SectionShell ctx={ctx} module={module}>
+      {hasYearlyPricing && ctx.site.draftContent.showPrices && (
+        <div className="flex justify-center mb-6">
+          <div
+            className="inline-flex items-center p-1 rounded-[8px] border"
+            style={{
+              borderColor: 'var(--mod-line, #E4DCD5)',
+              backgroundColor: 'var(--mod-card-bg, #FFFFFF)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setBillingCycle('monthly')}
+              className="px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-[6px] transition-colors cursor-pointer"
+              style={
+                billingCycle === 'monthly'
+                  ? { backgroundColor: 'var(--a)', color: 'var(--a-fg, #FFFFFF)' }
+                  : { color: 'var(--mod-muted, #4A443E)' }
+              }
+            >
+              {monthlyLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle('yearly')}
+              className="px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-[6px] transition-colors cursor-pointer"
+              style={
+                billingCycle === 'yearly'
+                  ? { backgroundColor: 'var(--a)', color: 'var(--a-fg, #FFFFFF)' }
+                  : { color: 'var(--mod-muted, #4A443E)' }
+              }
+            >
+              {yearlyLabel}
+            </button>
+          </div>
+        </div>
+      )}
       <div className={colsCls}>
         {catalogPlans.map((plan, idx) => {
           const isFeatured = Boolean(plan.highlighted ?? idx === 1);
+          const useYearly =
+            billingCycle === 'yearly' &&
+            typeof plan.yearlyPrice === 'number' &&
+            plan.yearlyPrice > 0;
+          const activePrice = useYearly ? plan.yearlyPrice! : plan.price;
           const displayPrice =
-            !ctx.site.draftContent.showPrices || plan.price <= 0
+            !ctx.site.draftContent.showPrices || activePrice <= 0
               ? null
-              : formatMoney(plan.price, plan.currency || 'DZD', ctx.lang);
+              : `${formatMoney(activePrice, plan.currency || 'DZD', ctx.lang)}${
+                  hasYearlyPricing
+                    ? useYearly
+                      ? perYearSuffix
+                      : perMonthSuffix
+                    : ''
+                }`;
 
           const openDetail = () => {
             ctx.onOpenItemDetail({

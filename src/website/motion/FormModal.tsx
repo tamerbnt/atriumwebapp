@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { WebsiteLanguage } from '../../types';
+import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
 import type { OpenFormModalOptions, SiteSubmissionPayload } from '../sections/types';
 import type { SiteCartItem } from './CartDrawer';
@@ -15,6 +16,8 @@ interface FormModalProps {
   lang: WebsiteLanguage;
   currency: string;
   cart: SiteCartItem[];
+  wilayaFees?: Record<string, number>;
+  defaultWilayaCode?: number;
   onClose: () => void;
   onSubmitForm: (payload: SiteSubmissionPayload) => Promise<{
     ok: boolean;
@@ -34,6 +37,8 @@ export const FormModal: React.FC<FormModalProps> = ({
   lang,
   currency,
   cart,
+  wilayaFees,
+  defaultWilayaCode,
   onClose,
   onSubmitForm,
   onSubmitted,
@@ -49,6 +54,11 @@ export const FormModal: React.FC<FormModalProps> = ({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [fulfillment, setFulfillment] = useState<'pickup' | 'delivery'>('delivery');
+  const [wilayaCode, setWilayaCode] = useState<string>(
+    defaultWilayaCode ? String(defaultWilayaCode) : ''
+  );
+  const [commune, setCommune] = useState('');
+  const [voucherCode, setVoucherCode] = useState('');
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [invalidField, setInvalidField] = useState<'name' | 'phone' | null>(null);
@@ -64,7 +74,15 @@ export const FormModal: React.FC<FormModalProps> = ({
     setDateFrom(options.dateFrom || '');
     setDateTo(options.dateTo || '');
     setNotes(options.notes || '');
-  }, [open, options.dateFrom, options.dateTo, options.notes]);
+    if (defaultWilayaCode && !wilayaCode) {
+      setWilayaCode(String(defaultWilayaCode));
+    }
+  }, [open, options.dateFrom, options.dateTo, options.notes, defaultWilayaCode, wilayaCode]);
+
+  const modalDeliveryFee =
+    options.showFulfillment && fulfillment === 'delivery' && wilayaCode
+      ? Math.round((wilayaFees?.[wilayaCode] ?? 0) / 100)
+      : 0;
 
   const title =
     options.title ||
@@ -74,10 +92,11 @@ export const FormModal: React.FC<FormModalProps> = ({
         ? s.modalRentalTitle
         : s.modalConfirmTitle);
 
+  const cartBaseTotal = cart.reduce((acc, c) => acc + c.unitPrice * c.qty, 0);
   const cartSummaryLabel =
     options.includeCart && cart.length > 0
       ? `${cart.map((c) => `${c.name} ×${c.qty}`).join(', ')} (${formatMoney(
-          cart.reduce((acc, c) => acc + c.unitPrice * c.qty, 0),
+          cartBaseTotal + modalDeliveryFee,
           currency,
           lang
         )})`
@@ -121,6 +140,20 @@ export const FormModal: React.FC<FormModalProps> = ({
       customerName: cleanName,
       customerPhone: cleanPhone,
       customerEmail: email.trim() || undefined,
+      wilayaCode:
+        options.showFulfillment && fulfillment === 'delivery' && wilayaCode
+          ? Number(wilayaCode) || undefined
+          : undefined,
+      commune:
+        options.showFulfillment && fulfillment === 'delivery' && commune.trim()
+          ? commune.trim()
+          : undefined,
+      deliveryMode: options.showFulfillment
+        ? fulfillment === 'pickup'
+          ? 'pickup'
+          : 'wilaya_courier'
+        : undefined,
+      voucherCode: options.includeCart && voucherCode.trim() ? voucherCode.trim() : undefined,
       preferredDate: dateFrom || undefined,
       preferredStaffName: options.staffName || undefined,
       selectedCatalogItemId: options.itemId || undefined,
@@ -285,16 +318,54 @@ export const FormModal: React.FC<FormModalProps> = ({
           )}
 
           {options.showFulfillment && (
-            <FloatingField
-              label={s.fulfillmentLabel}
-              name="modal_fulfillment"
-              value={fulfillment}
-              onChange={(v) => setFulfillment(v === 'pickup' ? 'pickup' : 'delivery')}
-              options={[
-                { value: 'delivery', label: s.deliveryOption },
-                { value: 'pickup', label: s.pickupOption },
-              ]}
-            />
+            <>
+              <FloatingField
+                label={s.fulfillmentLabel}
+                name="modal_fulfillment"
+                value={fulfillment}
+                onChange={(v) => setFulfillment(v === 'pickup' ? 'pickup' : 'delivery')}
+                options={[
+                  { value: 'delivery', label: s.deliveryOption },
+                  { value: 'pickup', label: s.pickupOption },
+                ]}
+              />
+              {fulfillment === 'delivery' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FloatingField
+                    label={s.wilayaLabel}
+                    name="modal_wilaya"
+                    value={wilayaCode}
+                    onChange={setWilayaCode}
+                    options={ALGERIAN_WILAYAS.map((w) => ({
+                      value: String(w.code),
+                      label: `${String(w.code).padStart(2, '0')} — ${
+                        lang === 'ar' ? w.nameAr : w.nameFr
+                      }`,
+                    }))}
+                  />
+                  <FloatingField
+                    label={s.communeLabel}
+                    name="modal_commune"
+                    value={commune}
+                    onChange={setCommune}
+                  />
+                </div>
+              )}
+              {options.includeCart && (
+                <FloatingField
+                  label={
+                    lang === 'ar'
+                      ? 'كود التخفيض (اختياري)'
+                      : lang === 'en'
+                        ? 'Promo code (optional)'
+                        : 'Code promo (optionnel)'
+                  }
+                  name="modal_voucher"
+                  value={voucherCode}
+                  onChange={setVoucherCode}
+                />
+              )}
+            </>
           )}
 
           <FloatingField

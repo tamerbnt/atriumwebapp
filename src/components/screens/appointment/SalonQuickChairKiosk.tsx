@@ -744,6 +744,15 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           sourceVertical: 'appointment_service',
           partyId: settledParty.id,
           amountCentimes: dzdToCentimes(netPriceDzd),
+          items: [
+            {
+              itemId: current.serviceId || `chair_${current.workstationId}`,
+              formuleId: current.serviceId,
+              name: current.serviceName || 'Salon Service',
+              quantity: 1,
+              amountCentimes: dzdToCentimes(netPriceDzd),
+            },
+          ],
           sourceRecordType: 'salon_chair_checkout',
           sourceRecordId: seqRes.data.formattedNumber,
           idempotencyKey: `evt_chair_${seqRes.data.formattedNumber}`,

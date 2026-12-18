@@ -8366,7 +8366,7 @@ export type PrintTemplateDocType =
   | 'expense'
   | 'vertical_doc';
 
-export type PrintTemplatePaperFormat = 'a4' | '80mm' | 'label' | 'cr80';
+export type PrintTemplatePaperFormat = 'a4' | 'a5' | '80mm' | 'label' | 'cr80';
 
 export type PrintTemplateLegalIdKey =
   | 'rc'
@@ -9448,6 +9448,8 @@ export interface SiteVersionSnapshot {
     defaultLang: 'fr' | 'ar' | 'en';
     content: SiteDraftContent;
     settings: SiteSettingsRecord;
+    catalogItems?: SiteCatalogItem[];
+    showcaseItems?: SiteShowcaseItem[];
   };
   publishedByStaffId?: string | null;
   publishedAt: string;

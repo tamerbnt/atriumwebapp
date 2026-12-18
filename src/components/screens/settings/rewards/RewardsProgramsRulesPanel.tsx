@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Plus,
@@ -31,6 +31,7 @@ import {
   isRegulatedRewardCategory,
   renderRulePlainSentence,
 } from '../../../../utils/rewardsEngine';
+import { getRewardsCapabilitiesForCategory } from '../../../../utils/settingsPolicyResolver';
 import { centimesToDzd, dzdToCentimes } from '../../../../utils/money';
 import { formatMoney } from '../../../../utils/rules';
 import { AtriumButton } from '../../../ui/AtriumButton';
@@ -51,6 +52,7 @@ interface RewardsProgramsRulesPanelProps {
   formules: CategoryFormule[];
   plans: MembershipPlan[];
   services: ServiceItem[];
+  extraSellableItems?: Array<{ id: string; label: string }>;
   onUpsertProgram: (input: Partial<RewardProgram> & { name: string }) => RewardProgram;
   onToggleKillSwitch: (programId: string) => void;
   onDeleteProgram: (programId: string) => void;
@@ -109,6 +111,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
   formules,
   plans,
   services,
+  extraSellableItems = [],
   onUpsertProgram,
   onToggleKillSwitch,
   onDeleteProgram,
@@ -124,6 +127,11 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
 
   const isLocked = isRegulatedRewardCategory(category) && !policy.regulatedVerticalUnlocked;
   const recipes = useMemo(() => getRecipesForCategory(category), [category]);
+  const rewardsCaps = useMemo(() => getRewardsCapabilitiesForCategory(category), [category]);
+  const allowedTriggers = useMemo(
+    () => ALL_TRIGGERS.filter((t) => rewardsCaps.allowedTriggers.includes(t.value)),
+    [rewardsCaps.allowedTriggers]
+  );
 
   // Program creation draft
   const [progName, setProgName] = useState('');
@@ -133,7 +141,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
   const [selectedProgramId, setSelectedProgramId] = useState<string>(programs[0]?.id || '');
   const [ruleName, setRuleName] = useState('');
   const [triggerType, setTriggerType] = useState<RewardTriggerType>(
-    recipes[0]?.triggerType || 'sale_paid'
+    rewardsCaps.defaultTriggerType || recipes[0]?.triggerType || 'sale_paid'
   );
   const [minAmountDzd, setMinAmountDzd] = useState('1000');
   const [streakCount, setStreakCount] = useState('');
@@ -141,7 +149,19 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
   const [branchFilterId, setBranchFilterId] = useState('');
   const [happyStart, setHappyStart] = useState('');
   const [happyEnd, setHappyEnd] = useState('');
-  const [grantKind, setGrantKind] = useState<RewardGrantKind>('points');
+  const [grantKind, setGrantKind] = useState<RewardGrantKind>(
+    rewardsCaps.defaultGrantKind || 'points'
+  );
+
+  useEffect(() => {
+    setTriggerType((prev) =>
+      rewardsCaps.allowedTriggers.includes(prev) ? prev : rewardsCaps.defaultTriggerType
+    );
+    setGrantKind((prev) =>
+      rewardsCaps.allowedGrantKinds.includes(prev) ? prev : rewardsCaps.defaultGrantKind
+    );
+    setLinkedFormuleId('');
+  }, [category, rewardsCaps]);
   const [grantMode, setGrantMode] = useState<'fixed' | 'per_1000_dzd' | 'percent_of_spend'>('per_1000_dzd');
   const [grantValue, setGrantValue] = useState('1');
   const [expiryDays, setExpiryDays] = useState('365');
@@ -232,20 +252,29 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
   );
 
   const sellableOptions = useMemo(() => {
+    const seen = new Set<string>();
     const out: Array<{ value: string; label: string }> = [
       { value: '', label: L('Any Formule / Cart Item', 'Toutes formules / Articles', 'كل الصيغ والخدمات') },
     ];
+    const push = (id: string, label: string) => {
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      out.push({ value: id, label });
+    };
+    for (const ex of extraSellableItems) {
+      push(ex.id, ex.label);
+    }
     for (const f of formules) {
-      out.push({ value: f.id, label: `${f.name} (${formatMoney(f.priceAmount, f.currency || currency)})` });
+      push(f.id, `${f.name} (${formatMoney(f.priceAmount, f.currency || currency)})`);
     }
     for (const p of plans) {
-      out.push({ value: p.id, label: `${p.name} (${formatMoney(p.price.amount, p.price.currency || currency)})` });
+      push(p.id, `${p.name} (${formatMoney(p.price.amount, p.price.currency || currency)})`);
     }
     for (const s of services) {
-      out.push({ value: s.id, label: `${s.name} (${formatMoney(s.price, currency)})` });
+      push(s.id, `${s.name} (${formatMoney(s.price, currency)})`);
     }
     return out;
-  }, [formules, plans, services, language, currency]);
+  }, [extraSellableItems, formules, plans, services, language, currency]);
 
   const handleCreateProgram = (e: React.FormEvent) => {
     e.preventDefault();
@@ -524,7 +553,7 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                 disabled={isLocked}
                 height={40}
                 corner={12}
-                options={ALL_TRIGGERS.map((t) => ({
+                options={allowedTriggers.map((t) => ({
                   value: t.value,
                   label: isAr ? t.ar : isFr ? t.fr : t.en,
                 }))}
@@ -607,8 +636,11 @@ export const RewardsProgramsRulesPanel: React.FC<RewardsProgramsRulesPanelProps>
                   { value: 'stamps', label: L('Stamps', 'Tampons', 'أختام') },
                   { value: 'credit_centimes', label: L(`Reward Credit (${currency})`, `Crédit Récompense (${currency})`, `رصيد مكافأة (${currency})`) },
                   { value: 'extra_membership_days', label: L('Extra Membership Days', 'Jours Abonnement Offerts', 'أيام اشتراك إضافية') },
+                  { value: 'bonus_freeze_days', label: L('Bonus Freeze Days', 'Jours de Gel Offerts', 'أيام تجميد إضافية') },
                   { value: 'voucher', label: L('Issue Reward Voucher', 'Émettre Bon Cadeau', 'إصدار قسيمة مكافأة') },
-                ]}
+                ].filter((opt) =>
+                  rewardsCaps.allowedGrantKinds.includes(opt.value as RewardGrantKind)
+                )}
               />
               <LabelSelect
                 field="grantMode"

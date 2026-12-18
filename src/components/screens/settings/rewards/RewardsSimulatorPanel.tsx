@@ -16,12 +16,38 @@ import {
   evaluateRewardRulesForEvent,
   simulateRewardRuleReplay,
 } from '../../../../utils/rewardsEngine';
+import { getRewardsCapabilitiesForCategory } from '../../../../utils/settingsPolicyResolver';
 import { centimesToDzd, dzdToCentimes } from '../../../../utils/money';
 import { formatMoney } from '../../../../utils/rules';
 import { rewardsService } from '../../../../lib/supabase/services/rewardsService';
 import { LabelInput } from '../../../ui/LabelInput';
 import { LabelSelect } from '../../../ui/LabelSelect';
 import { AtriumButton } from '../../../ui/AtriumButton';
+
+const TRIGGER_LABELS: Record<RewardTriggerType, { en: string; fr: string; ar: string }> = {
+  sale_paid: { en: 'POS Sale Paid', fr: 'Vente Caisse Réglée', ar: 'دفع مبيعة صندوق' },
+  appointment_completed: { en: 'Appointment Completed', fr: 'Rendez-vous Clôturé', ar: 'إتمام موعد' },
+  checkin_recorded: { en: 'Gym Check-In Recorded', fr: 'Passage Enregistré', ar: 'تسجيل دخول' },
+  streak_reached: { en: 'Attendance Streak Reached', fr: 'Série de Présences Atteinte', ar: 'بلوغ سلسلة حضور' },
+  membership_renewed: { en: 'Membership Renewed', fr: 'Abonnement Renouvelé', ar: 'تجديد اشتراك' },
+  invoice_paid_on_time: { en: 'Invoice Paid On Time', fr: 'Facture Réglée à Temps', ar: 'دفع فاتورة في موعدها' },
+  milestone_approved: { en: 'Project Milestone Settled', fr: 'Jalon Projet Réglé', ar: 'تسديد مرحلة مشروع' },
+  rental_settled: { en: 'Rental Booking Settled', fr: 'Location Réglée', ar: 'تسوية إيجار' },
+  tuition_paid: { en: 'Education Tuition Paid', fr: 'Scolarité Payée', ar: 'دفع رسوم الدراسة' },
+  repair_order_settled: { en: 'Garage Repair Order Settled', fr: 'Ordre Réparation Réglé', ar: 'تسوية أمر إصلاح' },
+  lease_rent_paid: { en: 'Real Estate Rent Paid', fr: 'Loyer Quittance Réglée', ar: 'دفع الإيجار العقاري' },
+  shipment_settled_tier: { en: 'Logistics Shipment Settled', fr: 'Expédition Colis Réglée', ar: 'تسوية شحنة لوجستية' },
+  production_order_delivered: { en: 'Production Order Delivered', fr: 'Ordre Fabrication Livré', ar: 'تسليم طلب تصنيع' },
+  btp_decompte_settled: { en: 'BTP Décompte Settled', fr: 'Situation BTP Réglée', ar: 'تسديد كشف أشغال' },
+  agri_wholesale_settled: { en: 'Agri Harvest Sale Settled', fr: 'Vente Récolte Réglée', ar: 'تسديد مبيعة محصول' },
+  website_order_settled: { en: 'Website Order Settled', fr: 'Commande Site Web Réglée', ar: 'تأكيد ودفع طلب الموقع' },
+  referral_converted: { en: 'Referral Converted', fr: 'Parrainage Converti', ar: 'تحويل إحالة مدفوعة' },
+  birthday: { en: 'Customer Birthday', fr: 'Anniversaire Client', ar: 'عيد ميلاد العميل' },
+  anniversary: { en: 'Customer Anniversary', fr: 'Anniversaire Inscription', ar: 'ذكرى الانضمام' },
+  class_attended: { en: 'Class Attended', fr: 'Séance Suivie', ar: 'حضور حصة' },
+  manual_staff_grant: { en: 'Manual Staff Grant', fr: 'Attribution Manuelle', ar: 'منحة يدوية من الفريق' },
+  review_submitted: { en: 'Review Submitted', fr: 'Avis Déposé', ar: 'تقديم تقييم' },
+};
 
 interface RewardsSimulatorPanelProps {
   businessId: string;
@@ -56,10 +82,20 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
+  const rewardCaps = useMemo(() => getRewardsCapabilitiesForCategory(category), [category]);
+
   // Dry-Run Tester
-  const [sampleTrigger, setSampleTrigger] = useState<RewardTriggerType>(
-    rules[0]?.triggerType || 'sale_paid'
-  );
+  const [sampleTrigger, setSampleTrigger] = useState<RewardTriggerType>(() => {
+    const firstRuleTrigger = rules[0]?.triggerType;
+    return firstRuleTrigger && rewardCaps.allowedTriggers.includes(firstRuleTrigger)
+      ? firstRuleTrigger
+      : rewardCaps.defaultTriggerType;
+  });
+  React.useEffect(() => {
+    if (!rewardCaps.allowedTriggers.includes(sampleTrigger)) {
+      setSampleTrigger(rewardCaps.defaultTriggerType);
+    }
+  }, [rewardCaps, sampleTrigger]);
   const [sampleAmountDzd, setSampleAmountDzd] = useState('4500');
   const [sampleExcludedDzd, setSampleExcludedDzd] = useState('0');
   const [sampleTierId, setSampleTierId] = useState('');
@@ -195,24 +231,10 @@ export const RewardsSimulatorPanel: React.FC<RewardsSimulatorPanelProps> = ({
             onChange={(v) => setSampleTrigger(v as RewardTriggerType)}
             height={40}
             corner={12}
-            options={[
-              { value: 'sale_paid', label: 'sale_paid' },
-              { value: 'appointment_completed', label: 'appointment_completed' },
-              { value: 'checkin_recorded', label: 'checkin_recorded' },
-              { value: 'streak_reached', label: 'streak_reached' },
-              { value: 'membership_renewed', label: 'membership_renewed' },
-              { value: 'invoice_paid_on_time', label: 'invoice_paid_on_time' },
-              { value: 'milestone_approved', label: 'milestone_approved' },
-              { value: 'rental_settled', label: 'rental_settled' },
-              { value: 'tuition_paid', label: 'tuition_paid' },
-              { value: 'repair_order_settled', label: 'repair_order_settled' },
-              { value: 'lease_rent_paid', label: 'lease_rent_paid' },
-              { value: 'shipment_settled_tier', label: 'shipment_settled_tier' },
-              { value: 'production_order_delivered', label: 'production_order_delivered' },
-              { value: 'btp_decompte_settled', label: 'btp_decompte_settled' },
-              { value: 'agri_wholesale_settled', label: 'agri_wholesale_settled' },
-              { value: 'website_order_settled', label: 'website_order_settled' },
-            ]}
+            options={rewardCaps.allowedTriggers.map((trig) => {
+              const lbl = TRIGGER_LABELS[trig];
+              return { value: trig, label: lbl ? L(lbl.en, lbl.fr, lbl.ar) : trig };
+            })}
           />
           <LabelInput
             field="simAmountDzd"

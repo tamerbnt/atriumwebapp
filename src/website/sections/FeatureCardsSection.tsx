@@ -4,6 +4,7 @@ import { generateCardMotifSvg } from '../illustrations/generator';
 import type { MapPinKind, MapPinMarker } from '../maps/mapUtils';
 import { RevealItem } from '../motion/RevealObserver';
 import { getWebsiteStrings } from '../resources/i18n';
+import { resolveFeatureCards } from '../resources/sectionDataResolver';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
@@ -36,32 +37,13 @@ export const FeatureCardsSection: React.FC<FeatureCardsSectionProps> = ({
     setIsClient(true);
   }, []);
 
-  const customKey =
-    module.id === 'feature_cards_2' ||
-    module.variant === 'secondary' ||
-    module.variant === 'patient_info_3' ||
-    module.variant === 'zones_3'
-      ? 'featureCardsSecondary'
-      : 'featureCards';
-  const rawList = ctx.customSections[customKey];
-  const fromCustom: FeatureCardData[] = Array.isArray(rawList)
-    ? (rawList as FeatureCardData[])
-    : [];
-
-  // Derive fallback from catalog categories or practice areas if custom list is unset
-  const fromCatalog: FeatureCardData[] =
-    fromCustom.length > 0
-      ? fromCustom
-      : ctx.catalogItems
-          .filter((i) => i.isVisible)
-          .slice(0, 6)
-          .map((i) => ({
-            id: i.id,
-            title: ctx.lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr,
-            desc:
-              (ctx.lang === 'ar' ? i.descAr || i.descFr : i.descFr) || '',
-            tag: ctx.lang === 'ar' ? i.badgeAr || i.badgeFr : i.badgeFr,
-          }));
+  const fromCatalog: FeatureCardData[] = resolveFeatureCards({
+    category: ctx.category,
+    mod: module,
+    customSections: ctx.customSections,
+    visibleCatalog: ctx.catalogItems.filter((i) => i.isVisible),
+    lang: ctx.lang,
+  });
 
   const isLogisticsZonesMap =
     module.variant === 'zones_3' && ctx.category === 'logistics_delivery';

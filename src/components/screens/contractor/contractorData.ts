@@ -2011,6 +2011,14 @@ export const useContractorData = () => {
             displayName: proj?.clientName || existing.dgpNumber,
           },
           amountCentimes,
+          items: [
+            {
+              itemId: existing.projectId || existing.id,
+              name: existing.dgpNumber || proj?.projectName || 'BTP Décompte',
+              quantity: 1,
+              amountCentimes,
+            },
+          ],
           sourceRecordType: 'contractor_dgp',
           sourceRecordId: existing.id,
           idempotencyKey: `evt_btp_${existing.id}`,

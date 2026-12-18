@@ -1913,6 +1913,14 @@ export const useLegalData = () => {
           displayName: scopedRc.clientName,
         },
         amountCentimes: dzdToCentimes(Number(scopedRc.netCollectedDzd || 0)),
+        items: [
+          {
+            itemId: scopedRc.matterId || scopedRc.id,
+            name: scopedRc.matterTitle || 'Legal Fee Receipt',
+            quantity: 1,
+            amountCentimes: dzdToCentimes(Number(scopedRc.netCollectedDzd || 0)),
+          },
+        ],
         sourceRecordType: 'legal_cash_receipt',
         sourceRecordId: scopedRc.id,
         idempotencyKey: `evt_legal_rc_${scopedRc.id}`,

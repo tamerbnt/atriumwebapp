@@ -6,6 +6,7 @@ import { RevealItem } from '../motion/RevealObserver';
 import { SwapContainer } from '../motion/SwapContainer';
 import { TabUnderlineBar } from '../motion/TabUnderlineBar';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { resolveListingCatalogItems } from '../resources/sectionDataResolver';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
@@ -62,10 +63,12 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
   const visibleItems = useMemo(
     () =>
-      ctx.catalogItems
-        .filter((item) => item.isVisible)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
-    [ctx.catalogItems]
+      resolveListingCatalogItems(
+        ctx.category,
+        ctx.catalogItems.filter((item) => item.isVisible),
+        module
+      ),
+    [ctx.category, ctx.catalogItems, module]
   );
 
   const kindLabel = useMemo(

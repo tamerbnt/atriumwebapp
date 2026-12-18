@@ -12,7 +12,7 @@ import {
   calculateUnifiedDocumentTotals,
   type UnifiedLineInput,
 } from '../../../utils/invoicingEngine';
-import { centimesToDzd } from '../../../utils/money';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import {
   useAtriumActions,
@@ -39,6 +39,11 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../promotions/CheckoutPromotionsWidget';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../rewards/CheckoutRewardsWidget';
 import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 
 export interface UnifiedInvoiceComposerPrefill {
@@ -78,7 +83,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const { language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { createUnifiedDocument, updateUnifiedDraft, recordPromotionRedemptions } = useAtriumActions();
+  const { createUnifiedDocument, updateUnifiedDraft, recordPromotionRedemptions, ensurePartyForEntity, reserveRewardRedemption, commitRewardRedemption } = useAtriumActions();
   const { statutoryRate, currentBusinessConfig, currentBranch, categoryFormules } = useAtriumSelector(
     (s) => ({
       statutoryRate: s.effectiveStatutoryRate,
@@ -115,6 +120,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const [includeStampSignature, setIncludeStampSignature] = useState(true);
   const [notesTop, setNotesTop] = useState('');
   const [promoCode, setPromoCode] = useState('');
+  const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(EMPTY_CHECKOUT_REWARDS_DRAFT);
   const [items, setItems] = useState<UnifiedLineInput[]>([
     { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
   ]);
@@ -182,6 +188,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     setIncludeStampSignature(true);
     setNotesTop(prefill?.notesTop || '');
     setPromoCode('');
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setItems(
       prefill?.items && prefill.items.length > 0
         ? prefill.items.map((it) => ({
@@ -387,6 +394,61 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           orderSubtotalHtDzd: rawHtAfterManualDzd,
           tvaRate: promoTvaRate,
         });
+      }
+      const appliedRewardsDiscountDzd =
+        issueImmediately && docType !== 'avoir'
+          ? Math.min(
+              Math.max(0, centimesToDzd(totals.netToPayCentimes)),
+              Math.max(0, Math.round(rewardsDraft.totalDiscountDzd || 0))
+            )
+          : 0;
+      if (appliedRewardsDiscountDzd > 0) {
+        const entityTypeByCategory: Record<string, import('../../../types/index').CrmLinkEntityType> = {
+          membership_session: 'member',
+          appointment_service: 'appointment_client',
+          pos_inventory: 'pos_customer',
+          project_milestone: 'pm_client',
+          rental_booking: 'renter',
+          education_cohort: 'student',
+          freelance_solo: 'freelance_client',
+          trading_commercial: 'b2b_client',
+          medical_clinic: 'patient',
+          auto_garage: 'garage_client',
+          real_estate: 're_client',
+          manufacturing_production: 'mfg_client',
+          legal_accounting: 'legal_client',
+          logistics_delivery: 'logistics_client',
+          construction_contractor: 'contractor_client',
+          agriculture_farming: 'agri_client',
+        };
+        const verticalKey = prefill?.sourceVertical || currentBusinessConfig?.category || 'pos_inventory';
+        const targetPartyId =
+          rewardsDraft.resolvedPartyId ||
+          prefill?.partyId ||
+          (partyName.trim()
+            ? ensurePartyForEntity({
+                sourceVertical: verticalKey as any,
+                entityType: entityTypeByCategory[verticalKey] || 'pos_customer',
+                entityId: prefill?.sourceEntityId || created.id,
+                displayName: partyName.trim(),
+                phone: prefill?.partyPhone,
+              }).party.id
+            : '');
+        if (targetPartyId) {
+          const res = reserveRewardRedemption({
+            partyId: targetPartyId,
+            sourceDocType: 'unified_document',
+            sourceDocId: created.id,
+            points: rewardsDraft.pointsSpent,
+            creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+            avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+            voucherId: rewardsDraft.voucherId,
+            idempotencyKey: `uni_doc_rwd_${created.id}`,
+          });
+          if (res.ok) {
+            commitRewardRedemption(res.redemption.id);
+          }
+        }
       }
       onSaved?.(created);
       onClose();
@@ -829,18 +891,28 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                 </div>
 
                 {!editingDraft && docType !== 'avoir' && (
-                  <CheckoutPromotionsWidget
-                    branchId={currentBranch?.id}
-                    partyId={prefill?.partyId}
-                    customerName={partyName}
-                    subtotalHtDzd={rawHtAfterManualDzd}
-                    tvaRate={promoTvaRate}
-                    itemIds={promoItemIds}
-                    manualCode={promoCode}
-                    onManualCodeChange={setPromoCode}
-                    evaluation={promoEval}
-                    compact
-                  />
+                  <div className="space-y-2">
+                    <CheckoutPromotionsWidget
+                      branchId={currentBranch?.id}
+                      partyId={prefill?.partyId}
+                      customerName={partyName}
+                      subtotalHtDzd={rawHtAfterManualDzd}
+                      tvaRate={promoTvaRate}
+                      itemIds={promoItemIds}
+                      manualCode={promoCode}
+                      onManualCodeChange={setPromoCode}
+                      evaluation={promoEval}
+                      compact
+                    />
+                    <CheckoutRewardsWidget
+                      partyId={prefill?.partyId}
+                      phone={prefill?.partyPhone}
+                      grossPayableDzd={Math.max(0, centimesToDzd(totals.netToPayCentimes))}
+                      value={rewardsDraft}
+                      onChange={setRewardsDraft}
+                      compact
+                    />
+                  </div>
                 )}
 
                 <EntityAttachmentsPod
@@ -875,8 +947,19 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           <div>
             <div className="text-[var(--muted)]">{isAr ? 'الصافي للدفع' : isEn ? 'Net Payable' : 'Net à Payer'}</div>
             <div className="t-label font-semibold text-[var(--brand-text)]">
-              {formatMoney(centimesToDzd(totals.netToPayCentimes))}
+              {formatMoney(
+                Math.max(
+                  0,
+                  centimesToDzd(totals.netToPayCentimes) -
+                    (!editingDraft && docType !== 'avoir' ? rewardsDraft.totalDiscountDzd : 0)
+                )
+              )}
             </div>
+            {!editingDraft && docType !== 'avoir' && rewardsDraft.totalDiscountDzd > 0 && (
+              <div className="text-[11px] font-medium text-[var(--brand-text)]">
+                -{formatMoney(Math.min(centimesToDzd(totals.netToPayCentimes), rewardsDraft.totalDiscountDzd))}
+              </div>
+            )}
           </div>
         </div>
 

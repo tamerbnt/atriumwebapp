@@ -57,6 +57,7 @@ import { PromotionsSettingsPanel } from './PromotionsSettingsPanel';
 import {
   SettingsEduCoursesSection,
   SettingsGarageTariffsSection,
+  SettingsLogisticsTariffsSection,
   SettingsMedicalNgapActsSection,
   SettingsRentalUnitsSection,
 } from './SettingsCategoryReferenceCatalogs';
@@ -974,6 +975,15 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
 
       {category === 'medical_clinic' && (
         <SettingsMedicalNgapActsSection
+          canEdit={canEdit}
+          currency={currency}
+          language={language}
+          expandGroup={expandGroup}
+        />
+      )}
+
+      {descriptor.mode === 'logistics_tariffs' && (
+        <SettingsLogisticsTariffsSection
           canEdit={canEdit}
           currency={currency}
           language={language}

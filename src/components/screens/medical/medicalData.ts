@@ -2112,6 +2112,15 @@ export const useMedicalData = () => {
           phone: patient?.phone,
         },
         amountCentimes: totalFeeCentimes,
+        items: [
+          {
+            itemId: existing.ngapCode || existing.id,
+            formuleId: existing.ngapCode,
+            name: existing.chiefComplaint || 'Medical Consultation',
+            quantity: 1,
+            amountCentimes: totalFeeCentimes,
+          },
+        ],
         excludedCentimes,
         sourceRecordType: 'medical_consultation',
         sourceRecordId: existing.id,

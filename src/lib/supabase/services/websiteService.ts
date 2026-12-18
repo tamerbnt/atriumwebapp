@@ -551,6 +551,9 @@ export interface SiteServerSyncResult {
   error?: string;
 }
 
+type SyncErrorListener = (result: SiteServerSyncResult) => void;
+const syncErrorListeners = new Set<SyncErrorListener>();
+
 async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteServerSyncResult> {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') {
     return { ok: true };
@@ -563,20 +566,34 @@ async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteS
       body: JSON.stringify({ site }),
     });
     if (!resp.ok) {
+      const result: SiteServerSyncResult = {
+        ok: false,
+        status: resp.status,
+        error: `HTTP ${resp.status}`,
+      };
       console.warn('[websiteService] /api/sites/sync-public returned', resp.status);
-      return { ok: false, status: resp.status, error: `HTTP ${resp.status}` };
+      syncErrorListeners.forEach((fn) => fn(result));
+      return result;
     }
     return { ok: true, status: resp.status };
   } catch (err) {
-    console.warn('[websiteService] /api/sites/sync-public skipped:', err);
-    return {
+    const result: SiteServerSyncResult = {
       ok: false,
       error: err instanceof Error ? err.message : 'Network error',
     };
+    console.warn('[websiteService] /api/sites/sync-public skipped:', err);
+    syncErrorListeners.forEach((fn) => fn(result));
+    return result;
   }
 }
 
 export const websiteService = {
+  onSyncError(listener: SyncErrorListener): () => void {
+    syncErrorListeners.add(listener);
+    return () => {
+      syncErrorListeners.delete(listener);
+    };
+  },
   syncSiteToServerNow(site: BusinessSiteRecord): Promise<SiteServerSyncResult> {
     return syncSiteSnapshotToServer(site);
   },
@@ -847,6 +864,8 @@ export const websiteService = {
         defaultLang: current.defaultLang,
         content: deepClone(current.draftContent),
         settings: deepClone(current.settings),
+        catalogItems: deepClone(current.catalogItems || []),
+        showcaseItems: deepClone(current.showcaseItems || []),
       },
       publishedByStaffId: params.staffId || null,
       publishedAt: nowIso,
@@ -883,6 +902,12 @@ export const websiteService = {
       publishedVersionNumber: target.versionNumber,
       draftContent: deepClone(target.snapshot.content),
       settings: deepClone(target.snapshot.settings),
+      catalogItems: Array.isArray(target.snapshot.catalogItems)
+        ? deepClone(target.snapshot.catalogItems)
+        : current.catalogItems,
+      showcaseItems: Array.isArray(target.snapshot.showcaseItems)
+        ? deepClone(target.snapshot.showcaseItems)
+        : current.showcaseItems,
       draftUpdatedAt: nowIso,
       updatedAt: nowIso,
     };

@@ -229,7 +229,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
       { docTypeKey: 'med_certificat', prefix: 'CMED', labelEn: 'Medical Certificate', labelFr: 'Certificat médical', labelAr: 'شهادة طبية' },
     ],
     verticalTemplates: [
-      { docTypeKey: 'med_ordonnance', docType: 'vertical_doc', paperFormat: 'a4', nameEn: 'Clinic Ordonnance Header', nameFr: 'Ordonnance médicale cabinet', nameAr: 'نموذج وصفة طبية' },
+      { docTypeKey: 'med_ordonnance', docType: 'vertical_doc', paperFormat: 'a5', nameEn: 'Clinic Ordonnance Header', nameFr: 'Ordonnance médicale cabinet', nameAr: 'نموذج وصفة طبية' },
       { docTypeKey: 'med_certificat', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Medical Certificate', nameFr: 'Certificat médical officiel', nameAr: 'نموذج شهادة طبية' },
       { docTypeKey: 'med_consult', docType: 'receipt', paperFormat: 'a4', nameEn: 'Medical Consultation Slip', nameFr: 'Fiche & reçu de consultation', nameAr: 'وصل الفحص الطبي' },
     ],

@@ -107,31 +107,32 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
     [orgContext.allowedCoreSeriesKeys]
   );
 
-  const seriesList = useMemo(
+  const isSeriesInPolicy = (s: DocumentNumberingSeries) =>
+    allowedDomainsSet.has(s.domain) &&
+    (s.domain === 'vertical' || s.categoryScope !== 'all' || allowedCoreKeysSet.has(s.docTypeKey));
+
+  const allBuiltSeries = useMemo(
     () =>
       buildDefaultNumberingSeriesForBusiness({
         businessId: currentBusiness.id,
         category: currentBusiness.category,
         existing: currentBusinessConfig.numberingSeries,
-      }).filter(
-        (s) =>
-          allowedDomainsSet.has(s.domain) &&
-          (s.domain === 'vertical' ||
-            s.categoryScope !== 'all' ||
-            allowedCoreKeysSet.has(s.docTypeKey) ||
-            (s.usedCount || 0) > 0)
-      ),
-    [
-      currentBusiness.id,
-      currentBusiness.category,
-      currentBusinessConfig.numberingSeries,
-      allowedDomainsSet,
-      allowedCoreKeysSet,
-    ]
+      }),
+    [currentBusiness.id, currentBusiness.category, currentBusinessConfig.numberingSeries]
+  );
+
+  const seriesList = useMemo(
+    () => allBuiltSeries.filter((s) => isSeriesInPolicy(s)),
+    [allBuiltSeries, allowedDomainsSet, allowedCoreKeysSet]
+  );
+
+  const legacySeriesList = useMemo(
+    () => allBuiltSeries.filter((s) => !isSeriesInPolicy(s) && (s.usedCount || 0) > 0),
+    [allBuiltSeries, allowedDomainsSet, allowedCoreKeysSet]
   );
 
   const [query, setQuery] = useState('');
-  const [domainFilter, setDomainFilter] = useState<'all' | DocumentNumberingDomain>('all');
+  const [domainFilter, setDomainFilter] = useState<'all' | 'legacy' | DocumentNumberingDomain>('all');
   const [editingSeries, setEditingSeries] = useState<DocumentNumberingSeries | null>(null);
   const [draftPrefix, setDraftPrefix] = useState('');
   const [draftPattern, setDraftPattern] = useState('');
@@ -146,10 +147,14 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
   }, [currentBusiness.id, currentBusiness.category]);
 
   useEffect(() => {
-    if (domainFilter !== 'all' && !allowedDomainsSet.has(domainFilter)) {
+    if (domainFilter === 'legacy' && legacySeriesList.length === 0) {
+      setDomainFilter('all');
+      return;
+    }
+    if (domainFilter !== 'all' && domainFilter !== 'legacy' && !allowedDomainsSet.has(domainFilter)) {
       setDomainFilter('all');
     }
-  }, [domainFilter, allowedDomainsSet]);
+  }, [domainFilter, allowedDomainsSet, legacySeriesList.length]);
 
   const usedCount = useMemo(
     () => seriesList.filter((s) => (s.usedCount || 0) > 0).length,
@@ -162,8 +167,9 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
 
   const filteredSeries = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return seriesList.filter((s) => {
-      if (domainFilter !== 'all' && s.domain !== domainFilter) return false;
+    const source = domainFilter === 'legacy' ? legacySeriesList : seriesList;
+    return source.filter((s) => {
+      if (domainFilter !== 'all' && domainFilter !== 'legacy' && s.domain !== domainFilter) return false;
       if (!q) return true;
       const preview = resolveNextSeriesPreview(
         s,
@@ -180,10 +186,12 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
         preview.includes(q)
       );
     });
-  }, [seriesList, domainFilter, query, branchCode, currentBusinessConfig.fiscalCalendar]);
+  }, [seriesList, legacySeriesList, domainFilter, query, branchCode, currentBusinessConfig.fiscalCalendar]);
 
   const groupedByDomain = useMemo(() => {
-    const allowedOrder = DOMAIN_ORDER.filter((d) => allowedDomainsSet.has(d));
+    const allowedOrder = domainFilter === 'legacy'
+      ? DOMAIN_ORDER
+      : DOMAIN_ORDER.filter((d) => allowedDomainsSet.has(d));
     const map = new Map<DocumentNumberingDomain, DocumentNumberingSeries[]>();
     for (const d of allowedOrder) {
       map.set(d, []);
@@ -196,7 +204,7 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
     return allowedOrder
       .map((d) => ({ domain: d, items: map.get(d) || [] }))
       .filter((g) => g.items.length > 0);
-  }, [filteredSeries, allowedDomainsSet]);
+  }, [filteredSeries, allowedDomainsSet, domainFilter]);
 
   const domainMeta = (domain: DocumentNumberingDomain) => {
     switch (domain) {
@@ -359,9 +367,12 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
                 { id: 'treasury', label: L('Treasury', 'Trésorerie', 'الخزينة') },
                 { id: 'stock', label: L('Stock', 'Stock', 'المخزون') },
                 { id: 'expenses', label: L('Expenses', 'Dépenses', 'المصاريف') },
+                ...(legacySeriesList.length > 0
+                  ? [{ id: 'legacy' as const, label: L(`Archived / Legacy (${legacySeriesList.length})`, `Archivées / Héritées (${legacySeriesList.length})`, `مؤرشفة / سابقة (${legacySeriesList.length})`) }]
+                  : []),
               ] as const
             )
-              .filter((tab) => tab.id === 'all' || allowedDomainsSet.has(tab.id))
+              .filter((tab) => tab.id === 'all' || tab.id === 'legacy' || allowedDomainsSet.has(tab.id))
               .map((tab) => (
                 <button
                   key={tab.id}

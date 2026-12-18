@@ -453,6 +453,7 @@ export async function hydratePublicSitesFromSupabase(): Promise<number> {
         deliveryMode: (s.delivery_mode || 'pickup') as SiteSubmissionRecord['deliveryMode'],
         paymentMethod: (s.payment_method || 'cod') as SiteSubmissionRecord['paymentMethod'],
         items: Array.isArray(payload.items) ? (payload.items as SiteSubmissionLineItem[]) : [],
+        notes: typeof payload.notes === 'string' ? payload.notes : '',
         payload: {
           notes: typeof payload.notes === 'string' ? payload.notes : '',
           formVariant: typeof payload.formVariant === 'string' ? payload.formVariant : undefined,
@@ -871,6 +872,13 @@ export function createPublicSiteSubmission(
     }
   }
 
+  const sanitizedNotes =
+    site.context === 'medical_clinic'
+      ? ''
+      : site.context === 'legal_accounting'
+        ? (input.notes || '').trim().slice(0, 240)
+        : (input.notes || '').trim().slice(0, 600);
+
   const submission: SiteSubmissionRecord = {
     id: `sub_${crypto.randomUUID()}`,
     accountId: site.accountId,
@@ -889,8 +897,9 @@ export function createPublicSiteSubmission(
     paymentMethod:
       input.paymentMethod || (tpl.supportsDirectOrder ? 'cod' : 'quote_only'),
     items: verifiedItems,
+    notes: sanitizedNotes,
     payload: {
-      notes: tpl.isRegulatedLight ? '' : (input.notes || '').trim().slice(0, 600),
+      notes: sanitizedNotes,
       formVariant: cleanField(input.kind, 60),
       preferredDate: cleanField(input.preferredDate, 40),
       preferredTime: cleanField(input.preferredTime, 40),

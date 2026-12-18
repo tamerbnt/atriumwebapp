@@ -107,7 +107,23 @@ export function renderEmptyNotice(
       )}
       <p className="opacity-85 max-w-md font-medium">{message}</p>
       {editorOpts && (
-        <p className="text-xs opacity-65 max-w-md">{s.emptySectionHint}</p>
+        <div className="flex flex-col items-center gap-1.5 max-w-md">
+          <span
+            className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-sm border"
+            style={{
+              borderColor: 'rgba(217, 119, 6, 0.45)',
+              color: '#B45309',
+              backgroundColor: 'rgba(245, 158, 11, 0.1)',
+            }}
+          >
+            {lang === 'ar'
+              ? 'مخفي في الموقع المباشر حتى تتم الإضافة والنشر'
+              : lang === 'en'
+                ? 'Hidden on live site until populated & published'
+                : 'Masqué sur le site réel jusqu’à remplissage et publication'}
+          </span>
+          <p className="text-xs opacity-65">{s.emptySectionHint}</p>
+        </div>
       )}
       {(editorOpts?.onFillSample || editorOpts?.onAddFirst) && (
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">

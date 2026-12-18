@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { SiteModuleConfig } from '../../types';
 import { getWebsiteStrings } from '../resources/i18n';
+import { resolveListingCatalogItems } from '../resources/sectionDataResolver';
 import { SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
@@ -18,25 +19,32 @@ export const AvailabilityCalendarSection: React.FC<
       new Set<number>(
         Array.isArray(ctx.customSections.blockedDays)
           ? (ctx.customSections.blockedDays as number[])
-          : [5, 12, 19]
+          : []
       ),
     [ctx.customSections.blockedDays]
   );
 
-  const yearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const now = useMemo(() => new Date(), []);
+  const yearMonth = useMemo(() => now.toISOString().slice(0, 7), [now]);
+  const daysInMonth = useMemo(
+    () => new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 0).getUTCDate(),
+    [now]
+  );
   const [dateFrom, setDateFrom] = useState<string>(`${yearMonth}-06`);
   const [dateTo, setDateTo] = useState<string>(`${yearMonth}-09`);
   const [selectedItemTitle, setSelectedItemTitle] = useState<string>('');
   const [selectedIso, setSelectedIso] = useState<string>('');
 
   const itemOptions = useMemo(() => {
-    return ctx.catalogItems
-      .filter((i) => i.isVisible)
-      .map((i) => ({
-        id: i.id,
-        title: ctx.lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr,
-      }));
-  }, [ctx.catalogItems, ctx.lang]);
+    return resolveListingCatalogItems(
+      ctx.category,
+      ctx.catalogItems.filter((i) => i.isVisible),
+      module
+    ).map((i) => ({
+      id: i.id,
+      title: ctx.lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr,
+    }));
+  }, [ctx.category, ctx.catalogItems, ctx.lang, module]);
 
   const handleVerify = () => {
     const picked = itemOptions.find((o) => o.title === selectedItemTitle) || itemOptions[0];
@@ -97,7 +105,7 @@ export const AvailabilityCalendarSection: React.FC<
         </div>
 
         <div className="grid grid-cols-7 gap-2">
-          {Array.from({ length: 28 }, (_, i) => {
+          {Array.from({ length: daysInMonth }, (_, i) => {
             const dayNum = i + 1;
             const isAvail = !blocked.has(dayNum);
             const iso = `${yearMonth}-${String(dayNum).padStart(2, '0')}`;

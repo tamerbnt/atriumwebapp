@@ -59,6 +59,12 @@ import {
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
 import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { dzdToCentimes } from '../../../utils/money';
+import {
   resolveInitialDisclosureState,
   formatDisclosureSummary,
 } from '../../../utils/modalDisclosure';
@@ -122,6 +128,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     createRentalRenter,
     allocateDocumentNumber,
     recordPromotionRedemptions,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    ensurePartyForEntity,
     openSettingsTab,
   } = useAtriumActions();
 
@@ -155,6 +164,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [selectedPricingRuleId, setSelectedPricingRuleId] = useState<string>('');
   const [useWeddingSchedule, setUseWeddingSchedule] = useState<boolean>(false);
   const [bookingPromoCode, setBookingPromoCode] = useState<string>('');
+  const [bookingRewardsDraft, setBookingRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
 
   // Vehicle / Fleet / Gear inspection fields
   const [driverLicenseNumber, setDriverLicenseNumber] = useState('');
@@ -284,6 +296,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setShowContractDisclosure(false);
     }
     setBookingPromoCode('');
+    setBookingRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
   }, [bookingToEdit, isOpen]);
 
   const handleSelectRenter = (renterId: string) => {
@@ -365,7 +378,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const bookingPromoDiscountDzd = !bookingToEdit
     ? Math.min(rawTotalAmount, Math.max(0, Math.round(bookingPromoEval.totalDiscountHtDzd || 0)))
     : 0;
-  const totalAmount = Math.max(0, rawTotalAmount - bookingPromoDiscountDzd);
+  const bookingNetAfterPromoDzd = Math.max(0, rawTotalAmount - bookingPromoDiscountDzd);
+  const bookingRewardDiscountDzd = !bookingToEdit
+    ? Math.min(bookingNetAfterPromoDzd, Math.max(0, Math.round(bookingRewardsDraft.totalDiscountDzd || 0)))
+    : 0;
+  const totalAmount = Math.max(0, bookingNetAfterPromoDzd - bookingRewardDiscountDzd);
   const balanceDue = Math.max(0, totalAmount - paidAmount);
 
   useEffect(() => {
@@ -521,9 +538,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         !bookingToEdit && bookingPromoDiscountDzd > 0 && bookingPromoEval.appliedPromotions.length > 0
           ? `[PROMO: ${bookingPromoEval.appliedPromotions.map((a) => `${a.promotion.name} -${a.discountDzd} ${selectedUnit.currency || businessCurrency}`).join(', ')}]`
           : '';
+      const rewardNote =
+        !bookingToEdit && bookingRewardDiscountDzd > 0
+          ? `[FIDÉLITÉ: -${bookingRewardDiscountDzd} ${selectedUnit.currency || businessCurrency}]`
+          : '';
       const mergedNotes = [
         allocatedContractRef ? `[${allocatedContractRef}]` : '',
         promoNote,
+        rewardNote,
         notes.trim(),
       ]
         .filter(Boolean)
@@ -571,8 +593,44 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       if (bookingToEdit) {
         saveSucceeded = updateRentalBooking(bookingToEdit.id, commonFields);
       } else {
+        let reservedRedemptionId: string | undefined;
+        let rewardPartyId = bookingRewardsDraft.resolvedPartyId || linkedRenterPartyId;
+        if (bookingRewardDiscountDzd > 0 || bookingRewardsDraft.voucherId) {
+          if (!rewardPartyId) {
+            rewardPartyId = ensurePartyForEntity({
+              sourceVertical: 'rental_booking',
+              entityType: 'renter',
+              entityId: targetRenterId,
+              displayName: renterName.trim(),
+              phone: renterPhone.trim() || undefined,
+              email: renterEmail.trim() || undefined,
+            }).party.id;
+          }
+          const res = reserveRewardRedemption({
+            partyId: rewardPartyId,
+            sourceDocType: 'rental_booking',
+            sourceDocId: `booking_${Date.now()}`,
+            avoirCentimes: dzdToCentimes(bookingRewardsDraft.avoirDzd),
+            creditCentimes: dzdToCentimes(bookingRewardsDraft.creditDzd),
+            points: bookingRewardsDraft.pointsSpent,
+            voucherId: bookingRewardsDraft.voucherId,
+          });
+          if (!res.ok) {
+            showToast({
+              type: 'warning',
+              title: language === 'ar' ? 'تعذر تطبيق المكافأة' : language === 'fr' ? 'Déduction fidélité refusée' : 'Reward deduction declined',
+              message: res.errorMessage,
+            });
+            saveSucceeded = false;
+            return;
+          }
+          reservedRedemptionId = res.redemption.id;
+        }
         const created = createRentalBooking(commonFields);
         saveSucceeded = Boolean(created);
+        if (created && reservedRedemptionId) {
+          commitRewardRedemption(reservedRedemptionId);
+        }
         if (created && bookingPromoEval.appliedPromotions.length > 0 && bookingPromoDiscountDzd > 0) {
           recordPromotionRedemptions({
             appliedPromotions: bookingPromoEval.appliedPromotions.map((a) => ({
@@ -581,7 +639,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             })),
             sourceType: 'rental_booking',
             sourceId: created.id,
-            partyId: linkedRenterPartyId,
+            partyId: rewardPartyId,
             customerName: renterName.trim(),
             orderSubtotalHtDzd: rawTotalAmount,
             tvaRate: 0,
@@ -1115,18 +1173,28 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
 
             {!bookingToEdit && (
-              <CheckoutPromotionsWidget
-                branchId={currentBranch?.id}
-                partyId={linkedRenterPartyId}
-                customerName={renterName}
-                subtotalHtDzd={rawTotalAmount}
-                tvaRate={0}
-                itemIds={bookingPromoItemIds}
-                manualCode={bookingPromoCode}
-                onManualCodeChange={setBookingPromoCode}
-                evaluation={bookingPromoEval}
-                compact
-              />
+              <div className="space-y-3">
+                <CheckoutPromotionsWidget
+                  branchId={currentBranch?.id}
+                  partyId={linkedRenterPartyId}
+                  customerName={renterName}
+                  subtotalHtDzd={rawTotalAmount}
+                  tvaRate={0}
+                  itemIds={bookingPromoItemIds}
+                  manualCode={bookingPromoCode}
+                  onManualCodeChange={setBookingPromoCode}
+                  evaluation={bookingPromoEval}
+                  compact
+                />
+                <CheckoutRewardsWidget
+                  partyId={linkedRenterPartyId}
+                  phone={renterPhone}
+                  grossPayableDzd={bookingNetAfterPromoDzd}
+                  value={bookingRewardsDraft}
+                  onChange={setBookingRewardsDraft}
+                  compact
+                />
+              </div>
             )}
 
             <div
@@ -1173,6 +1241,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   </span>
                   <span className="font-semibold tabular-nums">
                     -{formatCurrencyAmount(bookingPromoDiscountDzd, selectedUnit?.currency)}
+                  </span>
+                </div>
+              )}
+              {bookingRewardDiscountDzd > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>
+                    {language === 'ar'
+                      ? 'خصم نقاط / رصيد الولاء'
+                      : language === 'fr'
+                      ? 'Déduction Fidélité / Avoir'
+                      : 'Loyalty / Credit Deduction'}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    -{formatCurrencyAmount(bookingRewardDiscountDzd, selectedUnit?.currency)}
                   </span>
                 </div>
               )}

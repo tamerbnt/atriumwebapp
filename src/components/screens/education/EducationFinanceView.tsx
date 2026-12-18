@@ -36,6 +36,12 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { dzdToCentimes } from '../../../utils/money';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import {
   buildVerificationUrl,
@@ -137,6 +143,9 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
     signEduEnrollmentContract,
     createEnrollmentUnifiedInvoice,
     recordPromotionRedemptions,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    ensurePartyForEntity,
     retryCloudSync,
   } = useAtriumActions();
 
@@ -162,6 +171,9 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
   const [paymentAmount, setPaymentAmount] = useState<number>(15000);
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
   const [paymentPromoCode, setPaymentPromoCode] = useState<string>('');
+  const [paymentRewardsDraft, setPaymentRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
   const [receiptToPrint, setReceiptToPrint] = useState<{
     studentName: string;
     cohortName: string;
@@ -294,6 +306,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
     setSelectedEnrollmentForPayment(enrollment);
     setSelectedInstallmentIndex(instIndex);
     setPaymentPromoCode('');
+    setPaymentRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     const inst = enrollment.installments?.[instIndex];
     setPaymentAmount(inst && !inst.isPaid ? inst.amount : enrollment.balanceDue);
   }, []);
@@ -301,25 +314,68 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
   const handleConfirmPayment = (e: React.FormEvent) => {
     e.preventDefault();
     if (isReadOnlyAuditor || !selectedEnrollmentForPayment) return;
+    const rewardDiscountDzd = Math.max(0, Math.round(paymentRewardsDraft.totalDiscountDzd || 0));
+    const totalCombinedDiscountDzd = paymentPromoDiscountDzd + rewardDiscountDzd;
     const netMaxPayable = Math.max(
       0,
-      (selectedEnrollmentForPayment.balanceDue || 0) - paymentPromoDiscountDzd
+      (selectedEnrollmentForPayment.balanceDue || 0) - totalCombinedDiscountDzd
     );
     const effectivePaidAmount = Math.min(netMaxPayable, Math.max(0, paymentAmount));
     const promoCurrency = selectedEnrollmentForPayment.currency || businessCurrency;
-    const promoNote =
-      paymentPromoDiscountDzd > 0 && paymentPromoEval.appliedPromotions.length > 0
-        ? paymentPromoEval.appliedPromotions
-            .map((a) => `${a.promotion.name} (-${formatMoney(a.discountDzd, promoCurrency)})`)
-            .join(', ')
-        : undefined;
+    const matchedStudent = eduStudents.find((s) => s.id === selectedEnrollmentForPayment.studentId);
+    let targetPartyId = paymentRewardsDraft.resolvedPartyId || paymentStudentPartyId;
+
+    if (rewardDiscountDzd > 0 || paymentRewardsDraft.voucherId) {
+      if (!targetPartyId) {
+        targetPartyId = ensurePartyForEntity({
+          sourceVertical: 'education_cohort',
+          entityType: 'student',
+          entityId: selectedEnrollmentForPayment.studentId,
+          displayName: selectedEnrollmentForPayment.studentName,
+          phone: matchedStudent?.phone,
+          email: matchedStudent?.email,
+        }).party.id;
+      }
+      const res = reserveRewardRedemption({
+        partyId: targetPartyId,
+        sourceDocType: 'edu_tuition',
+        sourceDocId: selectedEnrollmentForPayment.id,
+        avoirCentimes: dzdToCentimes(paymentRewardsDraft.avoirDzd),
+        creditCentimes: dzdToCentimes(paymentRewardsDraft.creditDzd),
+        points: paymentRewardsDraft.pointsSpent,
+        voucherId: paymentRewardsDraft.voucherId,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'warning',
+          title: isAr ? 'تعذر تطبيق المكافأة' : isEn ? 'Reward deduction declined' : 'Déduction fidélité refusée',
+          message: res.errorMessage,
+        });
+        return;
+      }
+      commitRewardRedemption(res.redemption.id);
+    }
+
+    const promoParts: string[] = [];
+    if (paymentPromoDiscountDzd > 0 && paymentPromoEval.appliedPromotions.length > 0) {
+      promoParts.push(
+        paymentPromoEval.appliedPromotions
+          .map((a) => `${a.promotion.name} (-${formatMoney(a.discountDzd, promoCurrency)})`)
+          .join(', ')
+      );
+    }
+    if (rewardDiscountDzd > 0) {
+      promoParts.push(`Fidélité (-${formatMoney(rewardDiscountDzd, promoCurrency)})`);
+    }
+    const promoNote = promoParts.length > 0 ? promoParts.join(' · ') : undefined;
+
     recordTuitionPayment(
       selectedEnrollmentForPayment.id,
       selectedInstallmentIndex,
       effectivePaidAmount,
       paymentMethod,
-      paymentPromoDiscountDzd > 0
-        ? { promoDiscountDzd: paymentPromoDiscountDzd, promoNote }
+      totalCombinedDiscountDzd > 0
+        ? { promoDiscountDzd: totalCombinedDiscountDzd, promoNote }
         : undefined
     );
     if (paymentPromoDiscountDzd > 0 && paymentPromoEval.appliedPromotions.length > 0) {
@@ -330,7 +386,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
         })),
         sourceType: 'education_enrollment',
         sourceId: selectedEnrollmentForPayment.id,
-        partyId: paymentStudentPartyId,
+        partyId: targetPartyId,
         customerName: selectedEnrollmentForPayment.studentName,
         orderSubtotalHtDzd: paymentPromoBaseDzd,
         tvaRate: 0,
@@ -345,6 +401,7 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
       receiptNumber: `REC-${Date.now().toString().slice(-6)}`,
     });
     setPaymentPromoCode('');
+    setPaymentRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setSelectedEnrollmentForPayment(null);
   };
 
@@ -1387,6 +1444,16 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   compact
                 />
               )}
+              {retainedPaymentEnrollment.balanceDue > 0 && (
+                <CheckoutRewardsWidget
+                  partyId={paymentStudentPartyId}
+                  phone={eduStudents.find((s) => s.id === retainedPaymentEnrollment.studentId)?.phone}
+                  grossPayableDzd={Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd)}
+                  value={paymentRewardsDraft}
+                  onChange={setPaymentRewardsDraft}
+                  compact
+                />
+              )}
               {paymentPromoDiscountDzd > 0 && (
                 <div
                   data-sq="card"
@@ -1411,10 +1478,10 @@ export const EducationFinanceView: React.FC<EducationFinanceViewProps> = ({ embe
                   id="payment-amount"
                   label={t('edu_field_pay_amount')}
                   type="number"
-                  min={paymentPromoDiscountDzd >= retainedPaymentEnrollment.balanceDue ? '0' : '1'}
-                  max={Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd)}
+                  min={paymentPromoDiscountDzd + paymentRewardsDraft.totalDiscountDzd >= retainedPaymentEnrollment.balanceDue ? '0' : '1'}
+                  max={Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd - paymentRewardsDraft.totalDiscountDzd)}
                   value={Math.min(
-                    Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd),
+                    Math.max(0, retainedPaymentEnrollment.balanceDue - paymentPromoDiscountDzd - paymentRewardsDraft.totalDiscountDzd),
                     paymentAmount
                   )}
                   onChange={(v) => setPaymentAmount(parseInt(v, 10) || 0)}

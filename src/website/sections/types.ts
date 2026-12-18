@@ -10,10 +10,13 @@ import type {
   SiteTeamMemberRecord,
   WebsiteLanguage,
 } from '../../types';
+import type { CategoryBlueprint } from '../resources/categoryBlueprints';
 import {
-  resolveOrderedModules,
-  type CategoryBlueprint,
-} from '../resources/categoryBlueprints';
+  resolveFeatureCards,
+  resolveListingCatalogItems,
+  resolvePlanCatalogItems,
+  resolvePriceListCatalogItems,
+} from '../resources/sectionDataResolver';
 import type { SiteCartItem } from '../motion/CartDrawer';
 import type { LightboxItem } from '../motion/LightboxModal';
 import type { ItemDetailPayload } from '../motion/ItemDetailModal';
@@ -25,6 +28,7 @@ export interface SiteSubmissionPayload {
   customerEmail?: string;
   wilayaCode?: number;
   commune?: string;
+  deliveryMode?: 'pickup' | 'local_delivery' | 'wilaya_courier' | 'none';
   notes?: string;
   preferredDate?: string;
   preferredTime?: string;
@@ -253,49 +257,27 @@ export function hasCollectionSectionContent(
   const visibleShowcase = (site.showcaseItems || []).filter((i) => i.isVisible);
 
   switch (mod.kind) {
-    case 'feature_cards': {
-      const customKey =
-        mod.id === 'feature_cards_2' ||
-        mod.variant === 'secondary' ||
-        mod.variant === 'patient_info_3' ||
-        mod.variant === 'zones_3'
-          ? 'featureCardsSecondary'
-          : 'featureCards';
-      const arr = Array.isArray(custom[customKey]) ? custom[customKey] : [];
-      return arr.length > 0 || visibleCatalog.length > 0;
-    }
+    case 'feature_cards':
+      return (
+        resolveFeatureCards({
+          category: site.context,
+          mod,
+          customSections: custom,
+          visibleCatalog,
+          lang: site.defaultLang || 'fr',
+        }).length > 0
+      );
     case 'plans': {
       const customPlans = Array.isArray(custom.plans) ? custom.plans : [];
       if (customPlans.length > 0) return true;
-      const hasDirectPlans = visibleCatalog.some(
-        (item) =>
-          item.itemKind === 'plan' ||
-          item.itemKind === 'pack' ||
-          item.itemKind === 'course' ||
-          site.context === 'membership_session' ||
-          site.context === 'freelance_solo'
-      );
-      if (hasDirectPlans) return true;
-      const resolvedModules = resolveOrderedModules(
-        site.context,
-        site.draftContent.modules,
-        {
-          showHoursSection: site.draftContent.showHoursSection,
-          showShowcaseSection: site.draftContent.showShowcaseSection,
-        }
-      );
-      const allowCatalogFallback =
-        site.context === 'logistics_delivery' ||
-        site.context === 'agriculture_farming' ||
-        !resolvedModules.some((m) => m.kind === 'listings' && m.enabled);
-      return allowCatalogFallback && visibleCatalog.length > 0;
+      return resolvePlanCatalogItems(site.context, visibleCatalog).length > 0;
     }
     case 'schedule':
       return Array.isArray(custom.scheduleSlots) && custom.scheduleSlots.length > 0;
     case 'steps':
       return Array.isArray(custom.steps) && custom.steps.length > 0;
     case 'listings':
-      return visibleCatalog.length > 0;
+      return resolveListingCatalogItems(site.context, visibleCatalog, mod).length > 0;
     case 'milestones':
       return Array.isArray(custom.milestones) && custom.milestones.length > 0;
     case 'stats':
@@ -307,7 +289,7 @@ export function hasCollectionSectionContent(
     case 'price_list':
       return (
         (Array.isArray(custom.priceRows) && custom.priceRows.length > 0) ||
-        visibleCatalog.length > 0
+        resolvePriceListCatalogItems(site.context, visibleCatalog).length > 0
       );
     case 'faq':
       return Array.isArray(custom.faqs) && custom.faqs.length > 0;

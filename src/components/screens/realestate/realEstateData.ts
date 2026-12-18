@@ -2295,6 +2295,14 @@ export const useRealEstateData = () => {
           phone: lease?.tenantPhone,
         },
         amountCentimes: dzdToCentimes(calc.appliedPaymentDzd),
+        items: [
+          {
+            itemId: existing.propertyId || existing.leaseId || existing.id,
+            name: existing.propertyTitle || 'Rent Payment',
+            quantity: 1,
+            amountCentimes: dzdToCentimes(calc.appliedPaymentDzd),
+          },
+        ],
         sourceRecordType: 're_quittance',
         sourceRecordId: `${updated.id}_${calc.partialPaymentSeq}`,
         idempotencyKey: `evt_re_${updated.id}_${calc.partialPaymentSeq}`,

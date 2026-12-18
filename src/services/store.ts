@@ -11763,6 +11763,71 @@ function createAtriumActions() {
         )
       : globalState.rewardReferrals || [];
 
+    let nextMembers = globalState.members || [];
+    if (
+      category === 'membership_session' &&
+      result.newLedgerEntries.some((e) => e.currencyKind === 'days' && (e.units || 0) > 0)
+    ) {
+      const rulesById = new Map((globalState.rewardRules || []).map((r) => [r.id, r]));
+      const memberLink = party
+        ? (globalState.crmPartyLinks || []).find(
+            (l) =>
+              l.businessId === businessId &&
+              l.partyId === party!.id &&
+              l.entityType === 'member' &&
+              !l.deletedAt
+          )
+        : undefined;
+      const targetMemberId =
+        (input.customerLookup?.entityType === 'member' ? input.customerLookup.entityId : undefined) ||
+        memberLink?.entityId ||
+        (party
+          ? (globalState.members || []).find((m) => !m.deletedAt && m.crmPartyId === party!.id)?.id
+          : undefined);
+      if (targetMemberId) {
+        let extraDaysToAdd = 0;
+        let bonusFreezeToAdd = 0;
+        for (const entry of result.newLedgerEntries) {
+          if (entry.currencyKind !== 'days' || !entry.units || entry.units <= 0) continue;
+          const rule = entry.ruleId ? rulesById.get(entry.ruleId) : undefined;
+          const gKind = rule?.ruleSpec?.grant?.kind;
+          if (gKind === 'extra_membership_days') {
+            extraDaysToAdd += Math.round(entry.units);
+          } else if (gKind === 'bonus_freeze_days') {
+            bonusFreezeToAdd += Math.round(entry.units);
+          }
+        }
+        if (extraDaysToAdd > 0 || bonusFreezeToAdd > 0) {
+          const nowIso = new Date().toISOString();
+          nextMembers = (globalState.members || []).map((m) => {
+            if (m.id !== targetMemberId) return m;
+            let nextExpirationDate = m.expirationDate;
+            if (extraDaysToAdd > 0) {
+              const baseMs = Math.max(
+                Date.now(),
+                m.expirationDate ? Date.parse(m.expirationDate) || Date.now() : Date.now()
+              );
+              const extended = new Date(baseMs + extraDaysToAdd * 86_400_000);
+              nextExpirationDate = extended.toISOString().slice(0, 10);
+            }
+            const nextSegmentData =
+              bonusFreezeToAdd > 0
+                ? {
+                    ...(m.segmentData || {}),
+                    bonusFreezeDays: Math.max(0, Number(m.segmentData?.bonusFreezeDays || 0)) + bonusFreezeToAdd,
+                  }
+                : m.segmentData;
+            return {
+              ...m,
+              expirationDate: nextExpirationDate,
+              segmentData: nextSegmentData,
+              updatedAt: nowIso,
+            };
+          });
+        }
+      }
+    }
+
     globalState = {
       ...globalState,
       rewardEvents: [result.eventRecord, ...(globalState.rewardEvents || [])],
@@ -11772,6 +11837,7 @@ function createAtriumActions() {
       rewardVouchers: [...result.newVouchers, ...(globalState.rewardVouchers || [])],
       crmParties: nextParties,
       rewardReferrals: nextReferrals,
+      members: nextMembers,
     };
     notify();
 
@@ -16881,10 +16947,12 @@ function createAtriumActions() {
     const member = (globalState.members || []).find((m) => m.id === params.memberId);
     if (!member) return { allowed: false as const, error: 'MEMBER_NOT_FOUND' as const };
     const bizCfg = selectCurrentBusinessConfigFromState(globalState);
-    const maxFreezeDaysPerCycle = Math.max(
+    const baseMaxFreezeDays = Math.max(
       1,
       bizCfg?.categorySettings?.maxFreezeDaysPerYear ?? DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle
     );
+    const bonusFreezeDays = Math.max(0, Number(member.segmentData?.bonusFreezeDays || 0));
+    const maxFreezeDaysPerCycle = baseMaxFreezeDays + bonusFreezeDays;
     const evalRes = evaluateMemberFreeze({
       member,
       checkInLogs: globalState.memberCheckIns || [],
@@ -17342,6 +17410,15 @@ function createAtriumActions() {
       sourceVertical: 'membership_session',
       partyId: ensured.party.id,
       amountCentimes: dzdToCentimes(netCashDzd),
+      items: [
+        {
+          itemId: plan?.id || member.membershipPlanId || `plan_${member.id}`,
+          formuleId: plan?.id || member.membershipPlanId,
+          name: plan?.name || member.membershipPlanName || 'Membership Renewal',
+          quantity: 1,
+          amountCentimes: dzdToCentimes(netCashDzd),
+        },
+      ],
       sourceRecordType: 'membership_renewal',
       sourceRecordId: `${member.id}_${nextExp}`,
       idempotencyKey: `evt_mem_renew_${member.id}_${nextExp}`,
@@ -22642,6 +22719,7 @@ function createAtriumActions() {
       tipAmountDzd?: number;
       discountDzd?: number;
       partyId?: string;
+      rewardRedemptionId?: string;
       applyTimbreFiscal?: boolean;
     }
   ): Sale => {
@@ -22951,6 +23029,10 @@ function createAtriumActions() {
       } catch {
         // Keep Hammam checkout resilient
       }
+    }
+
+    if (options?.rewardRedemptionId) {
+      commitRewardRedemption(options.rewardRedemptionId);
     }
 
     emitBusinessRewardEvent({
@@ -29165,6 +29247,15 @@ function createAtriumActions() {
           email: booking.renterEmail,
         },
         amountCentimes: paidCentimes,
+        items: [
+          {
+            itemId: booking.unitId || booking.id,
+            formuleId: booking.unitId,
+            name: booking.unitName || 'Rental Booking',
+            quantity: 1,
+            amountCentimes: dzdToCentimes(Number(nextBooking.totalAmount || 0)),
+          },
+        ],
         excludedCentimes:
           policy.excludeRentalDeposits && depositDzd > 0
             ? Math.max(0, paidCentimes - dzdToCentimes(Number(nextBooking.totalAmount || 0)))
@@ -30592,6 +30683,15 @@ function createAtriumActions() {
           sourceVertical: 'rental_booking',
           partyId: partyLink.party.id,
           amountCentimes: payment.amountCentimes,
+          items: [
+            {
+              itemId: booking.unitId || booking.id,
+              formuleId: booking.unitId,
+              name: booking.unitName || 'Rental Payment',
+              quantity: 1,
+              amountCentimes: payment.amountCentimes,
+            },
+          ],
           excludedCentimes,
           sourceRecordType: 'rental_booking',
           sourceRecordId: booking.id,
@@ -31757,6 +31857,15 @@ function createAtriumActions() {
           email: student?.email,
         },
         amountCentimes: dzdToCentimes(amount),
+        items: [
+          {
+            itemId: prevEn.cohortId || enrollmentId,
+            formuleId: (globalState.eduCohorts || []).find((c) => c.id === prevEn.cohortId)?.courseId || prevEn.cohortId,
+            name: prevEn.cohortName || 'Tuition',
+            quantity: 1,
+            amountCentimes: dzdToCentimes(amount),
+          },
+        ],
         sourceRecordType: 'edu_tuition',
         sourceRecordId: tuitionSourceId,
         idempotencyKey: `evt_edu_${enrollmentId}_${installmentIndex}_${Math.round(amount)}`,
@@ -35239,6 +35348,14 @@ function createAtriumActions() {
           displayName: proj?.clientName || prev.title,
         },
         amountCentimes: dzdToCentimes(eventAmountDzd),
+        items: [
+          {
+            itemId: prev.id,
+            name: prev.title || 'Project Milestone',
+            quantity: 1,
+            amountCentimes: dzdToCentimes(eventAmountDzd),
+          },
+        ],
         sourceRecordType: 'pm_milestone',
         sourceRecordId: milestoneId,
         idempotencyKey: `evt_pm_${milestoneId}_${clampedPct}_${Math.round(eventAmountDzd)}`,
@@ -37479,6 +37596,13 @@ function createAtriumActions() {
             email: targetClient?.email,
           },
           amountCentimes: netEligibleCentimes,
+          items: (newDoc.items || []).map((it) => ({
+            itemId: it.productId || it.id,
+            formuleId: it.productId,
+            name: it.description || newDoc.docNumber,
+            quantity: Math.max(1, Number(it.quantity || 1)),
+            amountCentimes: dzdToCentimes(Number(it.totalHt || 0)),
+          })),
           sourceRecordType: 'commercial_doc',
           sourceRecordId: newDoc.id,
           idempotencyKey: `evt_cdoc_${newDoc.id}`,
@@ -37665,6 +37789,13 @@ function createAtriumActions() {
               email: targetClient?.email,
             },
             amountCentimes: netEligibleCentimes,
+            items: (target.items || []).map((it) => ({
+              itemId: it.productId || it.id,
+              formuleId: it.productId,
+              name: it.description || target.docNumber,
+              quantity: Math.max(1, Number(it.quantity || 1)),
+              amountCentimes: dzdToCentimes(Number(it.totalHt || 0)),
+            })),
             sourceRecordType: 'commercial_doc',
             sourceRecordId: target.id,
             idempotencyKey: `evt_cdoc_${target.id}`,
@@ -37789,7 +37920,7 @@ function createAtriumActions() {
       case 'devis':
         return { key: 'devis', prefix: 'DEV' };
       case 'commande':
-        return { key: 'bon_commande', prefix: 'BC' };
+        return { key: 'commande', prefix: 'BC' };
       case 'bl':
         return { key: 'bl', prefix: 'BL' };
       case 'facture':

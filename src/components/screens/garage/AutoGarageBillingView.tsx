@@ -59,6 +59,12 @@ import {
   CheckoutPromotionsWidget,
   useCheckoutPromotionEvaluation,
 } from '../../common/promotions/CheckoutPromotionsWidget';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { dzdToCentimes } from '../../../utils/money';
 import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
@@ -130,6 +136,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     createCreditNoteForDocument,
     postManualJournalEntry,
     recordPromotionRedemptions,
+    reserveRewardRedemption,
+    commitRewardRedemption,
   } = useAtriumActions();
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
@@ -235,6 +243,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   const [paymentMethod, setPaymentMethod] = useState<'especes' | 'cib_dahabia' | 'cheque' | 'virement'>('especes');
   const [partsDiscountPercent, setPartsDiscountPercent] = useState('0');
   const [settlePromoCode, setSettlePromoCode] = useState('');
+  const [settleRewardsDraft, setSettleRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
   const [reopenTargetOrder, setReopenTargetOrder] = useState<RepairOrder | null>(null);
   const [reopenReason, setReopenReason] = useState('');
 
@@ -474,6 +485,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     setBillingType(order.billingType === 'bon_caisse' ? 'bon_caisse' : 'facture_dgi');
     setPartsDiscountPercent('0');
     setSettlePromoCode('');
+    setSettleRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
     setIsPaymentModalOpen(true);
   }, [isReadOnlyAuditor]);
 
@@ -545,6 +557,31 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       });
       partyId = partyResult.party.id;
 
+      let reservedRedemptionId: string | undefined;
+      const requestedRewardDiscount = Math.max(0, Math.round(settleRewardsDraft.totalDiscountDzd || 0));
+      if (requestedRewardDiscount > 0 || settleRewardsDraft.voucherId) {
+        const res = reserveRewardRedemption({
+          partyId: settleRewardsDraft.resolvedPartyId || partyId,
+          sourceDocType: 'garage_invoice',
+          sourceDocId: orderToSettle.id,
+          avoirCentimes: dzdToCentimes(settleRewardsDraft.avoirDzd),
+          creditCentimes: dzdToCentimes(settleRewardsDraft.creditDzd),
+          points: settleRewardsDraft.pointsSpent,
+          voucherId: settleRewardsDraft.voucherId,
+        });
+        if (!res.ok) {
+          showToast({
+            type: 'warning',
+            title: isAr ? 'تعذر تطبيق المكافأة' : isEn ? 'Reward deduction declined' : 'Déduction fidélité refusée',
+            message: res.errorMessage,
+          });
+          return;
+        }
+        reservedRedemptionId = res.redemption.id;
+      }
+
+      const effectiveNetToPayDzd = Math.max(0, netToPayDzd - requestedRewardDiscount);
+
       const mappedPaymentMethod =
         paymentMethod === 'especes'
           ? 'cash'
@@ -614,11 +651,14 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           partyName: orderToSettle.clientName,
           method: mappedPaymentMethod,
           direction: 'inflow',
-          amountDzd: netToPayDzd,
+          amountDzd: effectiveNetToPayDzd,
           paymentDate: todayIso,
-          allocations: [{ documentId: createdDoc.id, requestedDzd: netToPayDzd }],
+          allocations: [{ documentId: createdDoc.id, requestedDzd: effectiveNetToPayDzd }],
           idempotencyKey: `garage_pay_${orderToSettle.id}_${sequentialNumber}`,
         });
+      }
+      if (reservedRedemptionId) {
+        commitRewardRedemption(reservedRedemptionId);
       }
     } catch (err: any) {
       if (err?.message) {
@@ -2042,7 +2082,12 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             tvaRatePercent: configuredTvaRate,
           });
           const modalTimbre = applyTimbre ? totals.timbreFiscal : 0;
-          const modalNet = applyTimbre ? totals.netToPayDzd : totals.totalTtc;
+          const modalGrossNet = applyTimbre ? totals.netToPayDzd : totals.totalTtc;
+          const modalRewardDiscount = Math.min(
+            modalGrossNet,
+            Math.max(0, Math.round(settleRewardsDraft.totalDiscountDzd || 0))
+          );
+          const modalNet = Math.max(0, modalGrossNet - modalRewardDiscount);
           const modalDrift = detectQuoteToInvoicePriceDrift({
             partsUsed: retainedOrderToSettle.partsUsed || [],
             quoteUnitPricesSnapshot: retainedOrderToSettle.quoteUnitPricesSnapshot,
@@ -2188,6 +2233,14 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                     evaluation={settlePromoEval}
                     compact
                   />
+                  <CheckoutRewardsWidget
+                    partyId={retainedOrderToSettle.clientCrmPartyId}
+                    phone={retainedOrderToSettle.clientPhone}
+                    grossPayableDzd={modalGrossNet}
+                    value={settleRewardsDraft}
+                    onChange={setSettleRewardsDraft}
+                    compact
+                  />
                 </div>
 
                 <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5 t-cap tabular-nums">
@@ -2221,6 +2274,12 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                     <div className="flex justify-between text-amber-700 dark:text-amber-400">
                       <span>Droit de Timbre Fiscal (Espèces) :</span>
                       <span className="font-semibold">{formatMoney(modalTimbre, businessCurrency)}</span>
+                    </div>
+                  )}
+                  {modalRewardDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                      <span>{isAr ? 'خصم رصيد / نقاط الولاء :' : isEn ? 'Loyalty / Credit Deduction:' : 'Déduction Fidélité / Avoir :'}</span>
+                      <span className="font-semibold">-{formatMoney(modalRewardDiscount, businessCurrency)}</span>
                     </div>
                   )}
                 </div>

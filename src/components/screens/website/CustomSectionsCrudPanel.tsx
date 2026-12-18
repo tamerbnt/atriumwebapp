@@ -13,6 +13,7 @@ import { Button, Segmented, Toggle } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import type { BusinessCategory, WebsiteLanguage } from '../../../types';
+import { getCategoryBlueprint } from '../../../website/resources/categoryBlueprints';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
 
 export type CrudTab =
@@ -150,18 +151,73 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
   activeTabOverride,
 }) => {
   const s = getWebsiteStrings(lang);
-  const [activeTab, setActiveTab] = useState<CrudTab>('plans');
+  const [showAllTabs, setShowAllTabs] = useState(false);
+
+  const relevantTabIds = React.useMemo(() => {
+    const bp = getCategoryBlueprint(category);
+    const kinds = new Set(bp.defaultModules.filter((m) => m.enabled).map((m) => m.kind));
+    const ids = new Set<CrudTab>(['hours']);
+    if (kinds.has('plans')) ids.add('plans');
+    if (kinds.has('feature_cards')) ids.add('featureCards');
+    if (kinds.has('price_list')) ids.add('priceRows');
+    if (kinds.has('steps')) ids.add('steps');
+    if (kinds.has('stats')) ids.add('stats');
+    if (kinds.has('schedule')) ids.add('scheduleSlots');
+    if (kinds.has('milestones')) ids.add('milestones');
+    if (kinds.has('testimonials')) ids.add('testimonials');
+    if (kinds.has('faq')) ids.add('faqs');
+    if (kinds.has('logo_strip')) ids.add('logoStrip');
+    if (kinds.has('gallery')) ids.add('galleryLabels');
+    if (kinds.has('availability_calendar') || bp.supportsAvailabilityCalendar) {
+      ids.add('blockedDays');
+    }
+    if (kinds.has('visit') || category === 'logistics_delivery') {
+      ids.add('mapPins');
+    }
+    return ids;
+  }, [category]);
+
+  const firstRelevantTab: CrudTab = React.useMemo(() => {
+    const order: CrudTab[] = [
+      'plans',
+      'featureCards',
+      'priceRows',
+      'scheduleSlots',
+      'steps',
+      'milestones',
+      'stats',
+      'testimonials',
+      'faqs',
+      'logoStrip',
+      'galleryLabels',
+      'blockedDays',
+      'mapPins',
+      'hours',
+    ];
+    return order.find((id) => relevantTabIds.has(id)) || 'hours';
+  }, [relevantTabIds]);
+
+  const [activeTab, setActiveTab] = useState<CrudTab>(firstRelevantTab);
   const [featureTargetKey, setFeatureTargetKey] = useState<
     'featureCards' | 'featureCardsSecondary'
   >('featureCards');
 
   useEffect(() => {
+    if (!showAllTabs && !relevantTabIds.has(activeTab) && !activeTabOverride) {
+      setActiveTab(firstRelevantTab);
+    }
+  }, [category, relevantTabIds, firstRelevantTab, showAllTabs, activeTab, activeTabOverride]);
+
+  useEffect(() => {
     if (!activeTabOverride) return;
     setActiveTab(activeTabOverride.tab);
+    if (!relevantTabIds.has(activeTabOverride.tab)) {
+      setShowAllTabs(true);
+    }
     if (activeTabOverride.featureTargetKey) {
       setFeatureTargetKey(activeTabOverride.featureTargetKey);
     }
-  }, [activeTabOverride]);
+  }, [activeTabOverride, relevantTabIds]);
 
   // Local creation inputs
   const [newPlanTitle, setNewPlanTitle] = useState('');
@@ -283,6 +339,10 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
     { id: 'mapPins', label: lang === 'ar' ? 'نقاط الخريطة' : lang === 'en' ? 'Map Pins' : 'Points Carte' },
   ];
 
+  const visibleTabs = showAllTabs
+    ? tabOptions
+    : tabOptions.filter((t) => relevantTabIds.has(t.id) || t.id === activeTab);
+
   return (
     <div
       data-sq="card"
@@ -300,10 +360,29 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                 : 'Contenu des sections modulaires'}
           </h3>
         </div>
+        {visibleTabs.length < tabOptions.length || showAllTabs ? (
+          <button
+            type="button"
+            onClick={() => setShowAllTabs((prev) => !prev)}
+            className="text-[11px] font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
+          >
+            {showAllTabs
+              ? lang === 'ar'
+                ? 'أقسام الفئة فقط'
+                : lang === 'en'
+                  ? 'Category only'
+                  : 'Catégorie seule'
+              : lang === 'ar'
+                ? `عرض الكل (${tabOptions.length})`
+                : lang === 'en'
+                  ? `All tabs (${tabOptions.length})`
+                  : `Tout afficher (${tabOptions.length})`}
+          </button>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        {tabOptions.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"

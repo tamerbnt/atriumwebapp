@@ -53,6 +53,12 @@ export const FormSection: React.FC<FormSectionProps> = ({
   const [propertyArea, setPropertyArea] = useState('');
   const [blueprintRef, setBlueprintRef] = useState('');
 
+  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherStatus, setVoucherStatus] = useState<{
+    checked: boolean;
+    valid: boolean;
+    label?: string;
+  }>({ checked: false, valid: false });
   const [shakeField, setShakeField] = useState<'name' | 'phone' | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [formError, setFormError] = useState('');
@@ -267,7 +273,9 @@ export const FormSection: React.FC<FormSectionProps> = ({
         customerEmail: customerEmail.trim() || undefined,
         wilayaCode: isOrderVariant ? Number(wilayaCode) || undefined : undefined,
         commune: commune.trim() || undefined,
-        notes: notes.trim() || undefined,
+        deliveryMode: isOrderVariant ? 'wilaya_courier' : undefined,
+        voucherCode: isOrderVariant && voucherCode.trim() ? voucherCode.trim() : undefined,
+        notes: ctx.category === 'medical_clinic' ? undefined : notes.trim() || undefined,
         preferredDate: preferredDate || undefined,
         preferredTime: preferredTime || undefined,
         preferredStaffName: selectedStaff || undefined,
@@ -337,8 +345,8 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 <FloatingField
                   label={s.selectService}
                   name="serviceText"
-                  value={notes}
-                  onChange={setNotes}
+                  value={selectedItemId}
+                  onChange={setSelectedItemId}
                 />
               )}
               {staffOptions.length > 0 ? (
@@ -798,6 +806,237 @@ export const FormSection: React.FC<FormSectionProps> = ({
           </>
         );
 
+      case 'pos_inventory':
+      case 'agriculture_farming':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullNameLabel}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phoneInputLabel}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.wilayaLabel}
+                name="wilayaCode"
+                value={wilayaCode}
+                onChange={setWilayaCode}
+                options={ALGERIAN_WILAYAS.map((w) => ({
+                  value: String(w.code),
+                  label: `${String(w.code).padStart(2, '0')} — ${
+                    ctx.lang === 'ar' ? w.nameAr : w.nameFr
+                  }`,
+                }))}
+              />
+              <FloatingField
+                label={s.communeLabel}
+                name="commune"
+                value={commune}
+                onChange={setCommune}
+              />
+            </div>
+            <FloatingField
+              label={s.notesLabel}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
+      case 'membership_session':
+      case 'education_cohort':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={
+                  ctx.category === 'membership_session'
+                    ? ctx.lang === 'ar'
+                      ? 'الاشتراك أو الخطة'
+                      : ctx.lang === 'en'
+                        ? 'Membership plan'
+                        : 'Formule souhaitée'
+                    : ctx.lang === 'ar'
+                      ? 'التكوين أو الدورة'
+                      : ctx.lang === 'en'
+                        ? 'Course / Cohort'
+                        : 'Formation souhaitée'
+                }
+                name="selectedCatalogItemId"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+              <FloatingField
+                label={s.emailInputLabel}
+                name="email"
+                type="email"
+                value={customerEmail}
+                onChange={setCustomerEmail}
+                autoComplete="email"
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullNameLabel}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phoneInputLabel}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.notesLabel}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
+      case 'rental_booking':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.selectService}
+                name="selectedCatalogItemId"
+                value={selectedItemId}
+                onChange={setSelectedItemId}
+                options={serviceOptions.length > 0 ? serviceOptions : undefined}
+              />
+              <FloatingField
+                label={s.stepDate}
+                name="preferredDate"
+                type="date"
+                value={preferredDate}
+                onChange={setPreferredDate}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullNameLabel}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phoneInputLabel}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.notesLabel}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
+      case 'logistics_delivery':
+        return (
+          <>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.wilayaLabel}
+                name="wilayaCode"
+                value={wilayaCode}
+                onChange={setWilayaCode}
+                options={ALGERIAN_WILAYAS.map((w) => ({
+                  value: String(w.code),
+                  label: `${String(w.code).padStart(2, '0')} — ${
+                    ctx.lang === 'ar' ? w.nameAr : w.nameFr
+                  }`,
+                }))}
+              />
+              <FloatingField
+                label={s.communeLabel}
+                name="commune"
+                value={commune}
+                onChange={setCommune}
+              />
+            </div>
+            <div className="atr-cq-g2" style={{ gap: '16px' }}>
+              <FloatingField
+                label={s.fullNameLabel}
+                name="name"
+                value={customerName}
+                onChange={setCustomerName}
+                shaking={shakeField === 'name'}
+                invalid={shakeField === 'name'}
+                required
+                autoComplete="name"
+              />
+              <FloatingField
+                label={s.phoneInputLabel}
+                name="phone"
+                type="tel"
+                value={customerPhone}
+                onChange={setCustomerPhone}
+                shaking={shakeField === 'phone'}
+                invalid={shakeField === 'phone'}
+                required
+                autoComplete="tel"
+              />
+            </div>
+            <FloatingField
+              label={s.notesLabel}
+              name="notes"
+              value={notes}
+              onChange={setNotes}
+              multiline
+            />
+          </>
+        );
+
       case 'construction_contractor':
       default:
         return (
@@ -932,6 +1171,58 @@ export const FormSection: React.FC<FormSectionProps> = ({
               <p className="text-xs pt-1" style={{ color: 'var(--mod-muted, #4A443E)' }}>
                 {s.codNote}
               </p>
+              <div className="pt-3 border-t border-[var(--mod-line,#E4DCD5)] space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={voucherCode}
+                    onChange={(e) => {
+                      setVoucherCode(e.target.value);
+                      if (voucherStatus.checked) {
+                        setVoucherStatus({ checked: false, valid: false });
+                      }
+                    }}
+                    placeholder={
+                      ctx.lang === 'ar'
+                        ? 'كود التخفيض'
+                        : ctx.lang === 'en'
+                          ? 'Promo code'
+                          : 'Code promo'
+                    }
+                    className="flex-1 min-w-0 h-9 px-3 rounded-[8px] border border-[var(--mod-line,#E4DCD5)] bg-transparent text-xs"
+                  />
+                  <button
+                    type="button"
+                    className="btn gh sm"
+                    onClick={async () => {
+                      const code = voucherCode.trim();
+                      if (!code || !ctx.onVerifyVoucher) return;
+                      const res = await ctx.onVerifyVoucher(code);
+                      setVoucherStatus({
+                        checked: true,
+                        valid: res.valid,
+                        label: res.discountLabel,
+                      });
+                    }}
+                  >
+                    {ctx.lang === 'ar' ? 'تطبيق' : ctx.lang === 'en' ? 'Apply' : 'Valider'}
+                  </button>
+                </div>
+                {voucherStatus.checked && (
+                  <p
+                    className="text-xs font-semibold"
+                    style={{ color: voucherStatus.valid ? '#15803D' : '#C23B3B' }}
+                  >
+                    {voucherStatus.valid
+                      ? voucherStatus.label || 'OK'
+                      : ctx.lang === 'ar'
+                        ? 'كود غير صالح'
+                        : ctx.lang === 'en'
+                          ? 'Invalid code'
+                          : 'Code invalide'}
+                  </p>
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-2 text-sm">

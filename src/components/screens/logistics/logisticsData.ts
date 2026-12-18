@@ -1926,6 +1926,14 @@ export const useLogisticsData = () => {
             displayName: target.merchantName || target.recipientName,
           },
           amountCentimes: feeCentimes + codCentimes,
+          items: [
+            {
+              itemId: target.trackingCode || target.id,
+              name: `${target.destinationWilaya || 'Shipment'} (${target.trackingCode || target.id})`,
+              quantity: 1,
+              amountCentimes: feeCentimes + codCentimes,
+            },
+          ],
           excludedCentimes: policy.excludeCodPrincipal ? codCentimes : 0,
           sourceRecordType: 'logistics_shipment',
           sourceRecordId: target.id,

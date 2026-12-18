@@ -35,6 +35,12 @@ import { useAtriumActions } from '../../../services/store';
 import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
+import { dzdToCentimes } from '../../../utils/money';
 
 interface QuittanceModalProps {
   isOpen: boolean;
@@ -69,6 +75,9 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const [signedToken, setSignedToken] = useState<string>('');
   const [shareOpen, setShareOpen] = useState(false);
   const [showExtraDetails, setShowExtraDetails] = useState(false);
+  const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
 
   const {
     account,
@@ -91,7 +100,12 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const cashierStaffName = currentUser?.fullName || 'Agent Gestion';
-  const { allocateDocumentNumber } = useAtriumActions();
+  const {
+    allocateDocumentNumber,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    ensurePartyForEntity,
+  } = useAtriumActions();
   const { previewFor } = useBusinessNumberingSeries();
   const taxContext = useTaxRegimeContext();
   const businessCurrency = useBusinessCurrency();
@@ -121,6 +135,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
     setPaymentMethod('Cash');
     setNotes('');
     setSignedToken('');
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
   }, [isOpen, selectedLease]);
 
   useEffect(() => {
@@ -157,10 +172,15 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const applyTimbre = businessConfig.applyTimbreFiscal !== false;
 
   const amountDueDzd = Math.max(0, Number(rentAmountDzd) + Number(chargesDzd));
-  const requestedPaymentDzd = paidOverrideDzd.trim() !== '' ? Math.max(0, Number(paidOverrideDzd) || 0) : amountDueDzd;
+  const rewardDiscountDzd = Math.min(amountDueDzd, Math.max(0, Math.round(rewardsDraft.totalDiscountDzd || 0)));
+  const netAmountDueAfterRewardsDzd = Math.max(0, amountDueDzd - rewardDiscountDzd);
+  const requestedPaymentDzd =
+    paidOverrideDzd.trim() !== ''
+      ? Math.max(0, Number(paidOverrideDzd) || 0)
+      : netAmountDueAfterRewardsDzd;
 
   const partialCalc = allocatePartialRentPayment({
-    amountDueDzd,
+    amountDueDzd: netAmountDueAfterRewardsDzd,
     previouslyPaidDzd: 0,
     previousSeq: 0,
     paymentAmountDzd: requestedPaymentDzd,
@@ -207,8 +227,40 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
     );
     const nowIso = new Date().toISOString();
 
+    const quittanceId = `qtc_${Date.now()}`;
+    if (rewardDiscountDzd > 0 || rewardsDraft.voucherId) {
+      let targetPartyId = rewardsDraft.resolvedPartyId || activeLease?.crmPartyId;
+      if (!targetPartyId) {
+        targetPartyId = ensurePartyForEntity({
+          sourceVertical: 'real_estate',
+          entityType: 're_client',
+          entityId: activeLease?.id || quittanceId,
+          displayName: activeLease?.tenantName || 'Locataire',
+          phone: activeLease?.tenantPhone,
+        }).party.id;
+      }
+      const res = reserveRewardRedemption({
+        partyId: targetPartyId,
+        sourceDocType: 're_quittance',
+        sourceDocId: quittanceId,
+        avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+        creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+        points: rewardsDraft.pointsSpent,
+        voucherId: rewardsDraft.voucherId,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'warning',
+          title: isAr ? 'تعذر تطبيق المكافأة' : isEn ? 'Reward deduction declined' : 'Déduction fidélité refusée',
+          message: res.errorMessage,
+        });
+        return;
+      }
+      commitRewardRedemption(res.redemption.id);
+    }
+
     const newQuittance: RentalQuittanceRecord = {
-      id: `qtc_${Date.now()}`,
+      id: quittanceId,
       accountId: activeAccountId,
       businessId: activeLease?.businessId || currentBusiness?.id || '',
       branchId: activeBranchId,
@@ -238,7 +290,10 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       isDisbursedToOwner: false,
       paymentDate: nowIso.split('T')[0],
       cashierStaffName,
-      notes: notes.trim(),
+      notes: [
+        rewardDiscountDzd > 0 ? `[FIDÉLITÉ: -${formatMoney(rewardDiscountDzd, businessCurrency)}]` : '',
+        notes.trim(),
+      ].filter(Boolean).join(' '),
       createdAt: nowIso,
     };
 
@@ -375,6 +430,17 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             />
           </div>
 
+          <div className="print:hidden">
+            <CheckoutRewardsWidget
+              partyId={activeLease?.crmPartyId}
+              phone={activeLease?.tenantPhone}
+              grossPayableDzd={amountDueDzd}
+              value={rewardsDraft}
+              onChange={setRewardsDraft}
+              compact
+            />
+          </div>
+
           <div
             data-sq="card"
             data-sq-border="none"
@@ -394,6 +460,13 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
                 <span>Loyer Principal + Charges (Appelé)</span>
                 <span className="tabular-nums font-semibold">{formatMoney(amountDueDzd, businessCurrency)}</span>
               </div>
+
+              {rewardDiscountDzd > 0 && (
+                <div className="flex justify-between py-1 border-b border-[var(--atr-divider)] text-emerald-700 dark:text-emerald-300 font-semibold">
+                  <span>{isAr ? 'خصم رصيد / نقاط الولاء' : isEn ? 'Loyalty / Credit Deduction' : 'Déduction Fidélité / Avoir'}</span>
+                  <span className="tabular-nums">-{formatMoney(rewardDiscountDzd, businessCurrency)}</span>
+                </div>
+              )}
 
               {partialCalc.isPartial && (
                 <div className="flex justify-between py-1 border-b border-[var(--atr-divider)] text-amber-700 dark:text-amber-300 font-semibold">

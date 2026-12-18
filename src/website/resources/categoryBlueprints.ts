@@ -72,7 +72,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
     defaultBackground: 'warm_paper',
     defaultMotif: CATEGORY_HUE_WINDOWS.membership_session.motif,
     hasVisitMapByDefault: false,
-    supportsCartDrawer: false,
+    supportsCartDrawer: true,
     supportsBookingFlow: true,
     supportsTracker: false,
     supportsAvailabilityCalendar: false,
@@ -108,7 +108,17 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'اختر خطتك',
         headingEn: 'CHOOSE YOUR PLAN',
       }),
-      mod('team', 'team', 4, {
+      mod('listings', 'listings', 4, {
+        variant: 'shop',
+        eyebrowFr: 'BOUTIQUE',
+        eyebrowAr: 'المتجر',
+        eyebrowEn: 'SHOP',
+        headingFr: 'PRODUITS & ACCESSOIRES',
+        headingAr: 'المنتجات والإكسسوارات',
+        headingEn: 'PRODUCTS & GEAR',
+      }),
+      mod('team', 'team', 5, {
+        backgroundStyle: 'surface_alt',
         eyebrowFr: 'ÉQUIPE',
         eyebrowAr: 'الفريق',
         eyebrowEn: 'TEAM',
@@ -116,13 +126,13 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'مدربوك',
         headingEn: 'YOUR COACHES',
       }),
-      mod('stats', 'stats', 5, {
+      mod('stats', 'stats', 6, {
         backgroundStyle: 'surface_dark',
         eyebrowFr: 'CHIFFRES',
         eyebrowAr: 'الأرقام',
         eyebrowEn: 'NUMBERS',
       }),
-      mod('testimonials', 'testimonials', 6, {
+      mod('testimonials', 'testimonials', 7, {
         eyebrowFr: 'AVIS',
         eyebrowAr: 'الآراء',
         eyebrowEn: 'REVIEWS',
@@ -130,7 +140,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'آراء أعضائنا',
         headingEn: 'MEMBER STORIES',
       }),
-      mod('faq', 'faq', 7, {
+      mod('faq', 'faq', 8, {
         backgroundStyle: 'surface_alt',
         eyebrowFr: 'FAQ',
         eyebrowAr: 'الأسئلة الشائعة',
@@ -139,7 +149,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'أسئلة متكررة',
         headingEn: 'FREQUENT QUESTIONS',
       }),
-      mod('visit', 'visit', 8, {
+      mod('visit', 'visit', 9, {
         enabled: false,
         eyebrowFr: 'CLUB',
         eyebrowAr: 'النادي',
@@ -148,7 +158,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'موقعنا',
         headingEn: 'FIND US',
       }),
-      mod('final_cta', 'final_cta', 9, {
+      mod('final_cta', 'final_cta', 10, {
         locked: true,
         backgroundStyle: 'surface_dark',
         headingFr: 'VOTRE PREMIÈRE SÉANCE EST OFFERTE',
@@ -158,7 +168,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         ctaLabelAr: 'احجز الآن',
         ctaLabelEn: 'Book now',
       }),
-      mod('footer', 'footer', 10, { locked: true }),
+      mod('footer', 'footer', 11, { locked: true }),
     ],
   },
 
@@ -749,9 +759,18 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'الأصناف التجارية',
         headingEn: 'PRODUCT LINES',
       }),
-      mod('price_list', 'price_list', 3, {
-        variant: 'volume_tiers',
+      mod('listings', 'listings', 3, {
+        variant: 'shop',
         backgroundStyle: 'surface_alt',
+        eyebrowFr: 'BOUTIQUE PRO',
+        eyebrowAr: 'المنتجات',
+        eyebrowEn: 'PRODUCTS',
+        headingFr: 'PRODUITS EN STOCK',
+        headingAr: 'المنتجات المتوفرة',
+        headingEn: 'IN-STOCK PRODUCTS',
+      }),
+      mod('price_list', 'price_list', 4, {
+        variant: 'volume_tiers',
         eyebrowFr: 'PRIX PRO',
         eyebrowAr: 'أسعار الجملة',
         eyebrowEn: 'PRO TIERS',
@@ -759,7 +778,8 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'أسعار حسب الكمية',
         headingEn: 'VOLUME PRICING TIERS',
       }),
-      mod('logo_strip', 'logo_strip', 4, {
+      mod('logo_strip', 'logo_strip', 5, {
+        backgroundStyle: 'surface_alt',
         eyebrowFr: 'CLIENTS',
         eyebrowAr: 'الشركاء',
         eyebrowEn: 'CLIENTS',
@@ -767,8 +787,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'شركاء يثقون بنا',
         headingEn: 'TRUSTED BY PARTNERS',
       }),
-      mod('steps', 'steps', 5, {
-        backgroundStyle: 'surface_alt',
+      mod('steps', 'steps', 6, {
         eyebrowFr: 'PROCESSUS',
         eyebrowAr: 'الطلب',
         eyebrowEn: 'ORDERING',
@@ -776,13 +795,13 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'خطوات الطلب',
         headingEn: 'HOW TO ORDER',
       }),
-      mod('stats', 'stats', 6, {
+      mod('stats', 'stats', 7, {
         backgroundStyle: 'surface_dark',
         eyebrowFr: 'LOGISTIQUE',
         eyebrowAr: 'الأرقام',
         eyebrowEn: 'CAPACITY',
       }),
-      mod('form', 'form', 7, {
+      mod('form', 'form', 8, {
         variant: 'quote_b2b',
         eyebrowFr: 'PROFESSIONNELS',
         eyebrowAr: 'للمحترفين',
@@ -791,7 +810,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         headingAr: 'اطلب عرض سعر',
         headingEn: 'REQUEST A QUOTE',
       }),
-      mod('final_cta', 'final_cta', 8, {
+      mod('final_cta', 'final_cta', 9, {
         locked: true,
         backgroundStyle: 'surface_dark',
         headingFr: 'VOTRE PROCHAIN APPROVISIONNEMENT, SIMPLIFIÉ',
@@ -801,7 +820,7 @@ export const CATEGORY_BLUEPRINTS: Record<BusinessCategory, CategoryBlueprint> = 
         ctaLabelAr: 'اطلب عرض سعر',
         ctaLabelEn: 'Request quote',
       }),
-      mod('footer', 'footer', 9, { locked: true }),
+      mod('footer', 'footer', 10, { locked: true }),
     ],
   },
 

@@ -383,7 +383,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     () => resolveCategoryCapabilities(canonicalCat, effectiveRole, currentBusinessConfig),
     [canonicalCat, effectiveRole, currentBusinessConfig]
   );
-  const businessSize = currentBusinessConfig.businessSize || 'small';
+  const businessSize = currentBusinessConfig.businessSize;
   const permissionContext = getEffectivePermissionContext(canonicalCat, rolePermState);
   const settingsScreenMode = getScreenAccessMode(canonicalCat, rolePermState, 'settings');
   const effectivePreferencesOnly =

@@ -3,6 +3,7 @@ import type { SiteModuleConfig } from '../../types';
 import { generateCardMotifSvg } from '../illustrations/generator';
 import { RevealItem } from '../motion/RevealObserver';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { resolvePriceListCatalogItems } from '../resources/sectionDataResolver';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
@@ -32,9 +33,10 @@ export const PriceListSection: React.FC<PriceListSectionProps> = ({
   const rows: PriceRowData[] =
     customRows.length > 0
       ? customRows
-      : ctx.catalogItems
-          .filter((item) => item.isVisible)
-          .map((item) => ({
+      : resolvePriceListCatalogItems(
+          ctx.category,
+          ctx.catalogItems.filter((item) => item.isVisible)
+        ).map((item) => ({
             id: item.id,
             title: ctx.lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr,
             meta: ctx.lang === 'ar' ? item.descAr || item.descFr : item.descFr,

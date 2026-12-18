@@ -30,6 +30,12 @@ import {
   PDF_DARK_ANCHOR_BG,
   resolveModuleSurface,
 } from '../website/resources/themePresets';
+import {
+  resolveFeatureCards,
+  resolveListingCatalogItems,
+  resolvePlansData,
+  resolvePriceListCatalogItems,
+} from '../website/resources/sectionDataResolver';
 import { getPrimaryFormTargetId, hasCollectionSectionContent } from '../website/sections/types';
 
 function pickLoc(
@@ -308,10 +314,21 @@ export function renderModularPublicSiteHtml(params: {
   const accentDark = ensureAccessibleAccent(rawAccent, PDF_DARK_ANCHOR_BG);
   const accentDarkFg = ensureAccessibleInk(accentDark);
 
+  const effectiveCatalogItems =
+    published && Array.isArray(published.catalogItems)
+      ? published.catalogItems
+      : site.catalogItems || [];
+  const effectiveShowcaseItems =
+    published && Array.isArray(published.showcaseItems)
+      ? published.showcaseItems
+      : site.showcaseItems || [];
+
   const effectiveSite: BusinessSiteRecord = {
     ...site,
     draftContent: content,
     settings,
+    catalogItems: effectiveCatalogItems,
+    showcaseItems: effectiveShowcaseItems,
   };
 
   const orderedModules = resolveOrderedModules(category, content.modules, {
@@ -327,13 +344,18 @@ export function renderModularPublicSiteHtml(params: {
       m.kind !== 'footer'
   );
 
-  const visibleCatalog: SiteCatalogItem[] = [...(site.catalogItems || [])]
+  const visibleCatalog: SiteCatalogItem[] = [...effectiveCatalogItems]
     .filter((i) => i.isVisible)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const visibleShowcase = [...(site.showcaseItems || [])]
+  const visibleShowcase = [...effectiveShowcaseItems]
     .filter((i) => i.isVisible)
     .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const globalWilayaOptions = ALGERIAN_WILAYAS.map(
+    (w) =>
+      `<option value="${w.code}">${escapeHtml(String(w.code).padStart(2, '0'))} — ${escapeHtml(lang === 'ar' ? w.nameAr : w.nameFr)}</option>`
+  ).join('');
 
   const customSections = (content.customSectionsData || {}) as Record<string, unknown>;
   const locations = extractSsrLocations(effectiveSite);
@@ -611,25 +633,13 @@ export function renderModularPublicSiteHtml(params: {
       }
 
       case 'feature_cards': {
-        const customKey =
-          mod.id === 'feature_cards_2' ||
-          mod.variant === 'secondary' ||
-          mod.variant === 'patient_info_3' ||
-          mod.variant === 'zones_3'
-            ? 'featureCardsSecondary'
-            : 'featureCards';
-        const rawList = customSections[customKey];
-        const fromCustom: FeatureCardEntry[] = Array.isArray(rawList)
-          ? (rawList as FeatureCardEntry[])
-          : [];
-        const items: FeatureCardEntry[] =
-          fromCustom.length > 0
-            ? fromCustom
-            : visibleCatalog.slice(0, 6).map((i) => ({
-                id: i.id,
-                title: lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr,
-                desc: (lang === 'ar' ? i.descAr || i.descFr : i.descFr) || '',
-              }));
+        const items: FeatureCardEntry[] = resolveFeatureCards({
+          category,
+          mod,
+          customSections,
+          visibleCatalog,
+          lang,
+        });
 
         if (items.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
@@ -670,64 +680,60 @@ export function renderModularPublicSiteHtml(params: {
       }
 
       case 'plans': {
-        const customPlans = Array.isArray(customSections.plans)
-          ? (customSections.plans as PlanEntry[]).slice(0, 4)
-          : [];
-        const directPlanItems = visibleCatalog.filter(
-          (item) =>
-            item.itemKind === 'plan' ||
-            item.itemKind === 'pack' ||
-            item.itemKind === 'course' ||
-            category === 'membership_session' ||
-            category === 'freelance_solo'
-        );
-        const allowCatalogFallbackForPlans =
-          category === 'logistics_delivery' ||
-          category === 'agriculture_farming' ||
-          !orderedModules.some((m) => m.kind === 'listings');
-        const fallbackCatalogItems =
-          directPlanItems.length > 0
-            ? directPlanItems
-            : allowCatalogFallbackForPlans
-              ? visibleCatalog
-              : [];
-        const plans: PlanEntry[] =
-          customPlans.length > 0
-            ? customPlans
-            : fallbackCatalogItems
-                .slice(0, 4)
-                .map((item, idx) => ({
-                  id: item.id,
-                  title: lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr,
-                  price: item.priceOnRequest ? 0 : Math.round(item.priceCentimes / 100),
-                  currency: item.currency || defaultCurrency,
-                  perks:
-                    (lang === 'ar' ? item.descAr || item.descFr : item.descFr)
-                      ?.split(/·|\n|,/)
-                      .map((x) => x.trim())
-                      .filter(Boolean) || [],
-                  highlighted: idx === 1,
-                }));
+        const plans = resolvePlansData({
+          category,
+          customSections,
+          visibleCatalog,
+          lang,
+          defaultCurrency,
+        });
 
         if (plans.length === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
 
+        const hasYearlyPricing = plans.some(
+          (p) => typeof p.yearlyPrice === 'number' && p.yearlyPrice > 0
+        );
+        const monthlyLbl = lang === 'ar' ? 'شهري' : lang === 'en' ? 'Monthly' : 'Mensuel';
+        const yearlyLbl = lang === 'ar' ? 'سنوي' : lang === 'en' ? 'Yearly' : 'Annuel';
+        const perMo = lang === 'ar' ? '/شهر' : lang === 'en' ? '/mo' : '/mois';
+        const perYr = lang === 'ar' ? '/سنة' : lang === 'en' ? '/yr' : '/an';
+
         const gridCls = plans.length === 2 ? 'atr-g2' : plans.length === 4 ? 'atr-g4' : 'atr-g3';
+        const billingToggleHtml =
+          hasYearlyPricing && content.showPrices
+            ? `<div style="display:flex;justify-content:center;margin-bottom:24px">
+                <div data-plans-toggle="${escapeHtml(mod.id)}" style="display:inline-flex;padding:4px;border-radius:8px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#FFFFFF);gap:4px">
+                  <button type="button" data-billing-btn="monthly" style="padding:6px 16px;border-radius:6px;border:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;cursor:pointer;background:var(--a);color:var(--a-fg,#FFFFFF)">${escapeHtml(monthlyLbl)}</button>
+                  <button type="button" data-billing-btn="yearly" style="padding:6px 16px;border-radius:6px;border:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;cursor:pointer;background:transparent;color:var(--mod-muted,#4A443E)">${escapeHtml(yearlyLbl)}</button>
+                </div>
+              </div>`
+            : '';
         const cardsHtml = plans
           .map((plan, idx) => {
             const isFeat = Boolean(plan.highlighted ?? idx === 1);
             const cur = plan.currency || defaultCurrency;
-            const priceStr =
+            const monthlyStr =
               !content.showPrices || plan.price <= 0
                 ? ''
-                : formatMoney(plan.price, cur, lang);
+                : `${formatMoney(plan.price, cur, lang)}${hasYearlyPricing ? perMo : ''}`;
+            const yearlyVal =
+              typeof plan.yearlyPrice === 'number' && plan.yearlyPrice > 0
+                ? plan.yearlyPrice
+                : plan.price;
+            const yearlyStr =
+              !content.showPrices || yearlyVal <= 0
+                ? ''
+                : `${formatMoney(yearlyVal, cur, lang)}${
+                    typeof plan.yearlyPrice === 'number' && plan.yearlyPrice > 0 ? perYr : hasYearlyPricing ? perMo : ''
+                  }`;
             const detailJson = escapeHtml(
               JSON.stringify({
                 kind: 'plan',
                 id: plan.id || plan.title,
                 title: plan.title,
-                priceLabel: priceStr || null,
+                priceLabel: monthlyStr || null,
                 perks: plan.perks || [],
                 featured: isFeat,
                 motifIdx: (idx + 2) % 6,
@@ -747,8 +753,8 @@ export function renderModularPublicSiteHtml(params: {
               <div style="display:flex;flex-direction:column;gap:14px">
                 <h3 style="font:700 24px/1.1 ${headingFont};text-transform:uppercase;color:${cardFg}">${escapeHtml(plan.title)}</h3>
                 ${
-                  priceStr
-                    ? `<div style="font:700 36px/1 ${headingFont};color:${escapeHtml(cardPriceColor)};font-variant-numeric:tabular-nums">${escapeHtml(priceStr)}</div>`
+                  monthlyStr
+                    ? `<div data-plan-price data-price-monthly="${escapeHtml(monthlyStr)}" data-price-yearly="${escapeHtml(yearlyStr)}" style="font:700 36px/1 ${headingFont};color:${escapeHtml(cardPriceColor)};font-variant-numeric:tabular-nums">${escapeHtml(monthlyStr)}</div>`
                     : ''
                 }
                 ${
@@ -764,7 +770,7 @@ export function renderModularPublicSiteHtml(params: {
           })
           .join('');
 
-        return sectionWrapper(mod, `<div class="${gridCls}">${cardsHtml}</div>`);
+        return sectionWrapper(mod, `${billingToggleHtml}<div class="${gridCls}">${cardsHtml}</div>`);
       }
 
       case 'schedule': {
@@ -868,7 +874,7 @@ export function renderModularPublicSiteHtml(params: {
         const rows: PriceRowEntry[] =
           customRows.length > 0
             ? customRows
-            : visibleCatalog.map((item) => ({
+            : resolvePriceListCatalogItems(category, visibleCatalog).map((item) => ({
                 id: item.id,
                 title: lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr,
                 meta: lang === 'ar' ? item.descAr || item.descFr : item.descFr,
@@ -935,7 +941,8 @@ export function renderModularPublicSiteHtml(params: {
       }
 
       case 'listings': {
-        const total = visibleCatalog.length;
+        const listingItems = resolveListingCatalogItems(category, visibleCatalog, mod);
+        const total = listingItems.length;
         if (total === 0) {
           return sectionWrapper(mod, `<div class="atr-empty">${escapeHtml(s.emptySection)}</div>`);
         }
@@ -962,7 +969,7 @@ export function renderModularPublicSiteHtml(params: {
         };
         const explicitBadges = Array.from(
           new Set(
-            visibleCatalog
+            listingItems
               .map((i) => (lang === 'ar' ? i.badgeAr || i.badgeFr : i.badgeFr) || '')
               .map((b) => b.trim())
               .filter(Boolean)
@@ -975,7 +982,7 @@ export function renderModularPublicSiteHtml(params: {
           return explicit || kindLabel(item.itemKind);
         };
         const badges = useKindFallback
-          ? Array.from(new Set(visibleCatalog.map(resolveItemFilterCat).filter(Boolean)))
+          ? Array.from(new Set(listingItems.map(resolveItemFilterCat).filter(Boolean)))
           : explicitBadges;
         const canAddCart =
           blueprint.supportsCartDrawer &&
@@ -983,7 +990,7 @@ export function renderModularPublicSiteHtml(params: {
           site.tradeVariant !== 'price_on_request';
 
         if (total === 1) {
-          const item = visibleCatalog[0];
+          const item = listingItems[0];
           const title = lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr;
           const desc = (lang === 'ar' ? item.descAr || item.descFr : item.descFr) || '';
           const badge = (lang === 'ar' ? item.badgeAr || item.badgeFr : item.badgeFr) || '';
@@ -1089,7 +1096,7 @@ export function renderModularPublicSiteHtml(params: {
                 ? 'atr-g4'
                 : 'atr-g3';
 
-        const cardsHtml = visibleCatalog
+        const cardsHtml = listingItems
           .map((item, idx) => {
             const title = lang === 'ar' ? item.titleAr || item.titleFr : item.titleFr;
             const desc = (lang === 'ar' ? item.descAr || item.descFr : item.descFr) || '';
@@ -1908,17 +1915,21 @@ export function renderModularPublicSiteHtml(params: {
 
       case 'availability_calendar': {
         const blocked = new Set<number>(
-          Array.isArray(customSections.blockedDays) ? (customSections.blockedDays as number[]) : [5, 12, 19]
+          Array.isArray(customSections.blockedDays)
+            ? (customSections.blockedDays as number[])
+            : []
         );
         const now = new Date();
         const yearMonth = now.toISOString().slice(0, 7);
-        const calCatOpts = visibleCatalog
+        const daysInMonth = new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 0).getUTCDate();
+        const rentalItems = resolveListingCatalogItems(category, visibleCatalog, mod);
+        const calCatOpts = rentalItems
           .map((i) => {
             const lbl = lang === 'ar' ? i.titleAr || i.titleFr : i.titleFr;
             return `<option value="${escapeHtml(lbl)}">${escapeHtml(lbl)}</option>`;
           })
           .join('');
-        const daysHtml = Array.from({ length: 28 }, (_, i) => {
+        const daysHtml = Array.from({ length: daysInMonth }, (_, i) => {
           const dayNum = i + 1;
           const isAvail = !blocked.has(dayNum);
           const iso = `${yearMonth}-${String(dayNum).padStart(2, '0')}`;
@@ -3151,6 +3162,8 @@ export function renderModularPublicSiteHtml(params: {
     var mFormCompanyWrap = document.getElementById('m-form-company-wrap');
     var mFormDatesWrap = document.getElementById('m-form-dates-wrap');
     var mFormFulfillmentWrap = document.getElementById('m-form-fulfillment-wrap');
+    var mFormShippingWrap = document.getElementById('m-form-shipping-wrap');
+    var mFormVoucherWrap = document.getElementById('m-form-voucher-wrap');
     var mFormOpts = {};
 
     var mOkOv = document.getElementById('m-ok');
@@ -3238,6 +3251,8 @@ export function renderModularPublicSiteHtml(params: {
       if (mFormCompanyWrap) mFormCompanyWrap.style.display = opts.showCompany ? '' : 'none';
       if (mFormDatesWrap) mFormDatesWrap.style.display = opts.showDates ? 'grid' : 'none';
       if (mFormFulfillmentWrap) mFormFulfillmentWrap.style.display = opts.showFulfillment ? '' : 'none';
+      if (mFormShippingWrap) mFormShippingWrap.style.display = opts.showFulfillment ? 'grid' : 'none';
+      if (mFormVoucherWrap) mFormVoucherWrap.style.display = opts.includeCart ? '' : 'none';
       var dfEl = document.getElementById('m-form-date-from');
       var dtEl = document.getElementById('m-form-date-to');
       var ntEl = document.getElementById('m-form-notes');
@@ -3338,6 +3353,9 @@ export function renderModularPublicSiteHtml(params: {
         var dfEl = document.getElementById('m-form-date-from');
         var dtEl = document.getElementById('m-form-date-to');
         var flEl = document.getElementById('m-form-fulfillment');
+        var mwEl = document.getElementById('m-form-wilaya');
+        var mcEl = document.getElementById('m-form-commune');
+        var mvEl = document.getElementById('m-form-voucher');
         var ntEl = document.getElementById('m-form-notes');
         var cleanName = nEl ? nEl.value.trim() : '';
         var cleanPhone = pEl ? pEl.value.trim() : '';
@@ -3359,6 +3377,9 @@ export function renderModularPublicSiteHtml(params: {
         if (dfEl && dfEl.value) extraObj.dateFrom = dfEl.value;
         if (dtEl && dtEl.value) extraObj.dateTo = dtEl.value;
         if (mFormOpts.showFulfillment && flEl) extraObj.fulfillment = flEl.value;
+        var modalDeliveryMode = (mFormOpts.showFulfillment && flEl)
+          ? (flEl.value === 'pickup' ? 'pickup' : 'wilaya_courier')
+          : undefined;
         var itemsPayload = (mFormOpts.includeCart && cart.length)
           ? cart.map(function(c){ return { catalogItemId: c.id, quantity: c.qty }; })
           : [];
@@ -3369,6 +3390,10 @@ export function renderModularPublicSiteHtml(params: {
             customerName: cleanName,
             customerPhone: cleanPhone,
             customerEmail: (eEl && eEl.value.trim()) ? eEl.value.trim() : undefined,
+            wilayaCode: (mwEl && mwEl.value) ? Number(mwEl.value) : undefined,
+            commune: (mcEl && mcEl.value.trim()) ? mcEl.value.trim() : undefined,
+            deliveryMode: modalDeliveryMode,
+            voucherCode: (mvEl && mvEl.value.trim()) ? mvEl.value.trim() : undefined,
             preferredDate: (dfEl && dfEl.value) ? dfEl.value : undefined,
             preferredStaffName: mFormOpts.staffName || undefined,
             selectedCatalogItemId: mFormOpts.itemId || undefined,
@@ -3446,6 +3471,32 @@ export function renderModularPublicSiteHtml(params: {
         syncCartUi();
       });
     }
+    var mFormWilayaSel = document.getElementById('m-form-wilaya');
+    if (mFormWilayaSel) {
+      mFormWilayaSel.addEventListener('change', function(){
+        var rawFee = wilayaFeesMap[String(mFormWilayaSel.value || '')];
+        activeDeliveryFee = rawFee !== undefined ? Math.round(Number(rawFee) / 100) : 0;
+        syncCartUi();
+      });
+    }
+    /* Plans monthly/yearly billing toggle */
+    document.querySelectorAll('[data-plans-toggle]').forEach(function(wrap){
+      var section = wrap.closest('section');
+      if (!section) return;
+      wrap.querySelectorAll('[data-billing-btn]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var cycle = btn.getAttribute('data-billing-btn');
+          wrap.querySelectorAll('[data-billing-btn]').forEach(function(b){
+            var active = b.getAttribute('data-billing-btn') === cycle;
+            b.style.background = active ? 'var(--a)' : 'transparent';
+            b.style.color = active ? 'var(--a-fg,#FFFFFF)' : 'var(--mod-muted,#4A443E)';
+          });
+          section.querySelectorAll('[data-plan-price]').forEach(function(el){
+            el.textContent = el.getAttribute(cycle === 'yearly' ? 'data-price-yearly' : 'data-price-monthly') || '';
+          });
+        });
+      });
+    });
 
     /* Voucher verification */
     var voucherBtn = document.getElementById('atr-voucher-btn');
@@ -3517,9 +3568,11 @@ export function renderModularPublicSiteHtml(params: {
         var branchSel = document.getElementById('atr-form-branch');
         var branchName = branchSel && branchSel.selectedOptions && branchSel.selectedOptions[0] ? branchSel.selectedOptions[0].text : undefined;
         var itemSelEl = document.getElementById('atr-form-item');
-        var selectedItemTitle = itemSelEl && itemSelEl.selectedOptions && itemSelEl.selectedOptions[0] && itemSelEl.value
-          ? itemSelEl.selectedOptions[0].text
-          : '';
+        var itemTextEl = document.getElementById('atr-form-item-text');
+        var selectedItemTitle =
+          itemSelEl && itemSelEl.selectedOptions && itemSelEl.selectedOptions[0] && itemSelEl.value
+            ? itemSelEl.selectedOptions[0].text
+            : (itemTextEl && itemTextEl.value ? itemTextEl.value.trim() : '');
         var wilayaSel = document.getElementById('atr-form-wilaya');
         var wilayaLabelVal = wilayaSel && wilayaSel.selectedOptions && wilayaSel.selectedOptions[0] && wilayaSel.value
           ? wilayaSel.selectedOptions[0].text
@@ -3531,6 +3584,9 @@ export function renderModularPublicSiteHtml(params: {
           if (v && String(v).trim()) extraObj[k] = String(v).trim();
         });
         var itemsPayload = cart.map(function(c){ return { catalogItemId: c.id, quantity: c.qty }; });
+        var inlineDeliveryMode = fd.get('deliveryMode')
+          ? String(fd.get('deliveryMode'))
+          : (fd.get('wilayaCode') ? 'wilaya_courier' : undefined);
         fetch('/api/public/sites/' + encodeURIComponent(slug) + '/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -3540,6 +3596,7 @@ export function renderModularPublicSiteHtml(params: {
             customerEmail: fd.get('customerEmail') || undefined,
             wilayaCode: fd.get('wilayaCode') ? Number(fd.get('wilayaCode')) : undefined,
             commune: fd.get('commune') || undefined,
+            deliveryMode: inlineDeliveryMode,
             preferredDate: fd.get('preferredDate') || undefined,
             preferredTime: fd.get('preferredTime') || undefined,
             preferredStaffName: fd.get('preferredStaffName') || undefined,
@@ -3785,6 +3842,25 @@ export function renderModularPublicSiteHtml(params: {
                 <option value="pickup">${escapeHtml(s.pickupOption)}</option>
               </select>
               <span class="atr-fl-label">${escapeHtml(s.fulfillmentLabel)}</span>
+            </label>
+          </div>
+          <div id="m-form-shipping-wrap" class="atr-g2" style="gap:12px;display:none">
+            <label class="fl">
+              <select id="m-form-wilaya" name="modal_wilaya" data-filled="true">
+                <option value="">${escapeHtml(s.wilayaLabel)}</option>
+                ${globalWilayaOptions}
+              </select>
+              <span class="atr-fl-label">${escapeHtml(s.wilayaLabel)}</span>
+            </label>
+            <label class="fl">
+              <input type="text" id="m-form-commune" name="modal_commune" placeholder=" " />
+              <span class="atr-fl-label">${escapeHtml(s.communeLabel)}</span>
+            </label>
+          </div>
+          <div id="m-form-voucher-wrap" style="display:none">
+            <label class="fl">
+              <input type="text" id="m-form-voucher" name="modal_voucher" placeholder=" " />
+              <span class="atr-fl-label">${lang === 'ar' ? 'كود التخفيض (اختياري)' : lang === 'en' ? 'Promo code (optional)' : 'Code promo (optionnel)'}</span>
             </label>
           </div>
           <label class="fl">
