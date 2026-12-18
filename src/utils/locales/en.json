@@ -3482,5 +3482,18 @@
   "free_nav_deliverables": "Deliverables",
   "schedule_modal_title": "Schedule Class / Session",
   "edu_kpi_sessions_logged": "Attendance Records",
-  "trading_catalog_sections": "Catalog Sections"
+  "trading_catalog_sections": "Catalog Sections",
+  "kpi_banner_details": "Details",
+  "kpi_banner_collapse": "Collapse",
+  "kpi_banner_reveal": "Reveal",
+  "kpi_banner_hide": "Hide",
+  "kpi_banner_reveal_all": "Reveal all values",
+  "kpi_banner_hide_all": "Hide all values",
+  "kpi_banner_reveal_metric": "Reveal {label}",
+  "kpi_banner_hide_metric": "Hide {label}",
+  "kpi_banner_masked_label": "Masked value",
+  "kpi_banner_peek_filter_hint": "Hover to preview · Click to filter",
+  "kpi_banner_peek_lock_hint": "Hover to preview · Click to keep visible",
+  "kpi_banner_click_to_filter": "Click to filter list",
+  "kpi_banner_click_to_clear": "Click to clear filter"
 }

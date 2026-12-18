@@ -3482,5 +3482,18 @@
   "free_nav_deliverables": "المخرجات",
   "schedule_modal_title": "جدولة حصة جديدة",
   "edu_kpi_sessions_logged": "سجلات الحضور",
-  "trading_catalog_sections": "أقسام الكتالوج"
+  "trading_catalog_sections": "أقسام الكتالوج",
+  "kpi_banner_details": "التفاصيل",
+  "kpi_banner_collapse": "طيّ",
+  "kpi_banner_reveal": "إظهار",
+  "kpi_banner_hide": "إخفاء",
+  "kpi_banner_reveal_all": "إظهار جميع القيم",
+  "kpi_banner_hide_all": "إخفاء جميع القيم",
+  "kpi_banner_reveal_metric": "إظهار {label}",
+  "kpi_banner_hide_metric": "إخفاء {label}",
+  "kpi_banner_masked_label": "قيمة مخفية",
+  "kpi_banner_peek_filter_hint": "مرّر للمعاينة · انقر للتصفية",
+  "kpi_banner_peek_lock_hint": "مرّر للمعاينة · انقر لتثبيت الإظهار",
+  "kpi_banner_click_to_filter": "انقر لتصفية القائمة",
+  "kpi_banner_click_to_clear": "انقر لإزالة التصفية"
 }

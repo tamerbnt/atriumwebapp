@@ -3482,5 +3482,18 @@
   "free_nav_deliverables": "Livrables",
   "schedule_modal_title": "Planifier une Séance",
   "edu_kpi_sessions_logged": "Relevés de Présence",
-  "trading_catalog_sections": "Sections du catalogue"
+  "trading_catalog_sections": "Sections du catalogue",
+  "kpi_banner_details": "Détails",
+  "kpi_banner_collapse": "Réduire",
+  "kpi_banner_reveal": "Révéler",
+  "kpi_banner_hide": "Masquer",
+  "kpi_banner_reveal_all": "Afficher toutes les valeurs",
+  "kpi_banner_hide_all": "Masquer toutes les valeurs",
+  "kpi_banner_reveal_metric": "Afficher {label}",
+  "kpi_banner_hide_metric": "Masquer {label}",
+  "kpi_banner_masked_label": "Valeur masquée",
+  "kpi_banner_peek_filter_hint": "Survoler pour aperçu · Cliquer pour filtrer",
+  "kpi_banner_peek_lock_hint": "Survoler pour aperçu · Cliquer pour garder visible",
+  "kpi_banner_click_to_filter": "Cliquer pour filtrer la liste",
+  "kpi_banner_click_to_clear": "Cliquer pour retirer le filtre"
 }

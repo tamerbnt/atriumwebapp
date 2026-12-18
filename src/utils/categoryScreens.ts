@@ -839,8 +839,7 @@ export function isScreenValidForCategory(
   if (
     screenId === 'home' ||
     screenId === 'preferences' ||
-    screenId === 'chart_catalog' ||
-    screenId === 'kpi_concepts'
+    screenId === 'chart_catalog'
   ) {
     return true;
   }

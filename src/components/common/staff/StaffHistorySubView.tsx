@@ -71,7 +71,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
   );
   const { entries: staffUndoEntries } = useUndoHistory(currentBusinessId, currentBranchId);
   const staffUndoCount = useMemo(
-    () => staffUndoEntries.filter((e) => e.vertical === 'staff' && e.status === 'available').length,
+    () => staffUndoEntries.filter((e) => e.vertical === 'staff' && e.status === 'undone').length,
     [staffUndoEntries]
   );
 
@@ -442,6 +442,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
           vertical="staff"
           language={(language as SupportedLanguage) || 'fr'}
           lockVerticalScope
+          wrapInPod
         />
       )}
 

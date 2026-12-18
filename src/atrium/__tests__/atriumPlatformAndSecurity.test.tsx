@@ -2406,7 +2406,7 @@ describe('Atrium Universal Undo Engine', () => {
     expect(accent.accent).toBe('#34D399');
   });
 
-  it('renders EmbeddedUndoHistoryPanel and ToastStack markup cleanly across languages', () => {
+  it('renders EmbeddedUndoHistoryPanel and ToastStack markup cleanly across languages', async () => {
     configureUndoToastBridge({
       emitToast: () => {},
       getContext: () => ({
@@ -2417,7 +2417,7 @@ describe('Atrium Universal Undo Engine', () => {
       }),
     });
 
-    registerUndoEntry({
+    const entry = registerUndoEntry({
       vertical: 'rental_booking',
       operationType: 'delete',
       summary: 'Réservation Salle A supprimée',
@@ -2425,7 +2425,8 @@ describe('Atrium Universal Undo Engine', () => {
       undo: () => {},
     });
 
-    const panelHtml = renderToStaticMarkup(
+    // Default view is 'undone' (Annulés): available entries stay under Annulables
+    const defaultHtml = renderToStaticMarkup(
       <EmbeddedUndoHistoryPanel
         businessId="biz_ui"
         branchId="br_ui"
@@ -2433,8 +2434,36 @@ describe('Atrium Universal Undo Engine', () => {
         language="fr"
       />
     );
-    expect(panelHtml).toContain('Réservation Salle A supprimée');
-    expect(panelHtml).toContain('Annuler');
+    expect(defaultHtml).toContain('Annulés');
+    expect(defaultHtml).toContain('Annulables');
+    expect(defaultHtml).toContain('Aucune opération annulée');
+    expect(defaultHtml).not.toContain('Réservation Salle A supprimée');
+
+    const availableHtml = renderToStaticMarkup(
+      <EmbeddedUndoHistoryPanel
+        businessId="biz_ui"
+        branchId="br_ui"
+        vertical="rental_booking"
+        language="fr"
+        statusFilter="available"
+      />
+    );
+    expect(availableHtml).toContain('Réservation Salle A supprimée');
+    expect(availableHtml).toContain('Annuler');
+
+    if (entry) {
+      await triggerUndoById(entry.id);
+    }
+    const undoneHtml = renderToStaticMarkup(
+      <EmbeddedUndoHistoryPanel
+        businessId="biz_ui"
+        branchId="br_ui"
+        vertical="rental_booking"
+        language="fr"
+      />
+    );
+    expect(undoneHtml).toContain('Réservation Salle A supprimée');
+    expect(undoneHtml).toContain('Annulé');
 
     showToast({
       type: 'success',
@@ -2530,10 +2559,11 @@ describe('Atrium Universal Undo Engine', () => {
         branchId="br_embed"
         vertical="medical_clinic"
         language="fr"
+        statusFilter="available"
       />
     );
-    expect(panelHtml).toContain('Ce module');
-    expect(panelHtml).toContain("Tout l&#x27;établissement");
+    expect(panelHtml).toContain('Module');
+    expect(panelHtml).toContain('Établissement');
     expect(panelHtml).toContain('Consultation Dr. Benali enregistrée');
     expect(panelHtml).not.toContain('Staff role updated');
 
@@ -2545,7 +2575,7 @@ describe('Atrium Universal Undo Engine', () => {
         language="fr"
       />
     );
-    expect(emptyHtml).toContain('Aucune annulation correspondante');
+    expect(emptyHtml).toContain('Aucune opération annulée');
   });
 
   it('renders StaffHistorySubView with Annulations as the 3rd segmented tab', () => {

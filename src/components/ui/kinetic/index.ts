@@ -19,4 +19,5 @@ export * from './KineticSlideOverInspector';
 export * from './KineticInspectorBlocks';
 export * from './ScreenFocusContext';
 export * from './ListAdvancedMenuButton';
+export * from './ExportIconButton';
 export { printPodElement } from './podFocusMotion';

@@ -27,7 +27,6 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { useBusinessCurrency } from '../../../hooks/useIsReadOnlyAuditor';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
-import { AtriumButton } from '../../ui/AtriumButton';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -290,10 +289,11 @@ export const PosInventoryView: React.FC<PosInventoryViewProps> = ({
   }, [perms.canViewSuppliers, isAr, isEn, handleOpenAddProduct]);
 
   const extraCatalogueToolbarActions = products.length > 0 ? (
-    <AtriumButton
-      variant="outline"
-      size="sm"
-      icon={<Barcode size={16} strokeWidth={2} aria-hidden="true" />}
+    <button
+      type="button"
+      data-no-liquid="true"
+      data-sq="ctl"
+      data-sq-border="solid"
       onClick={() =>
         setBarcodePrintTargets(
           products.slice(0, 24).map((p) => ({
@@ -305,9 +305,12 @@ export const PosInventoryView: React.FC<PosInventoryViewProps> = ({
           }))
         )
       }
+      className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+      title={L('Print Labels', 'Étiquettes', 'طباعة الملصقات')}
+      aria-label={L('Print Labels', 'Étiquettes', 'طباعة الملصقات')}
     >
-      {L('Print Labels', 'Étiquettes', 'طباعة الملصقات')}
-    </AtriumButton>
+      <Barcode size={16} strokeWidth={2} aria-hidden="true" />
+    </button>
   ) : undefined;
 
   return (

@@ -664,15 +664,19 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               canManageCatalogue ? (
                 <div className="flex items-center gap-2">
                   {extraToolbarActions}
-                  <AtriumButton
-                    variant="primary"
-                    size="md"
-                    icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sq="ctl"
+                    data-sq-border="none"
                     onClick={openAddModal}
                     data-guide-action="add-product"
+                    className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                    title={strings.addArticle}
+                    aria-label={strings.addArticle}
                   >
-                    {strings.addArticle}
-                  </AtriumButton>
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
                 </div>
               ) : undefined
             }

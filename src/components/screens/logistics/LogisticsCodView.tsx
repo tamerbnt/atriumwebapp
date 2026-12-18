@@ -1641,14 +1641,18 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             onViewTransitionSettle={remittanceViewTransition.notifySettled}
             showViewToggle
             extraTrailingControls={
-              <AtriumButton
-                variant="primary"
-                size="sm"
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl"
+                data-sq-border="none"
                 onClick={() => setIsSfp01ModalOpen(true)}
-                icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
+                className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                title={isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
+                aria-label={isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
               >
-                {isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
-              </AtriumButton>
+                <Building2 size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
             }
             activeChips={remittanceActiveChips}
             onResetAllFilters={resetRemittanceAllFilters}

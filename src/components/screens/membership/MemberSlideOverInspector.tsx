@@ -23,12 +23,28 @@ import {
   QrCode,
   RefreshCw,
   Users,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Member, UnifiedDocument } from '../../../types/index';
 import { calculateDaysRemaining, formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
-import { Sp, TUNES, subscribeFrame, wake } from './motion/adherentsMotion';
-import { clamp, computePanelMetrics } from './motion/adherentsMath';
+import {
+  Sp,
+  TUNES,
+  subscribeFrame,
+  wake,
+  checkInstantMotion,
+  checkReducedMotion,
+} from './motion/adherentsMotion';
+import {
+  clamp,
+  computePanelMetrics,
+  computePanelBaseWidth,
+  computePanelFullWidth,
+  canExpandPanel,
+  computePanelExpandMetrics,
+} from './motion/adherentsMath';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -232,17 +248,33 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
   const holdLabelRef = useRef<HTMLSpanElement | null>(null);
   const holdTextWrapRef = useRef<HTMLSpanElement | null>(null);
 
+  const PANEL_INSET_PX = 14;
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(() =>
+    typeof window !== 'undefined' ? canExpandPanel(window.innerWidth, PANEL_INSET_PX) : true
+  );
+
   const openerRef = useRef<HTMLElement | null>(null);
   const isHoldingRef = useRef(false);
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
+  const isExpandedRef = useRef(isExpanded);
+  isExpandedRef.current = isExpanded;
+  const baseWidthRef = useRef<number>(
+    typeof window !== 'undefined' ? computePanelBaseWidth(window.innerWidth, PANEL_INSET_PX) : 580
+  );
+  const fullWidthRef = useRef<number>(
+    typeof window !== 'undefined' ? computePanelFullWidth(window.innerWidth, PANEL_INSET_PX) : 1200
+  );
 
   // Panel springs on shared loop
   const ppRef = useRef<Sp | null>(null);
+  const expRef = useRef<Sp | null>(null);
   const holdRef = useRef<Sp | null>(null);
 
   if (!ppRef.current) {
     ppRef.current = new Sp(0, TUNES.panel);
+    expRef.current = new Sp(0, TUNES.panelExpand);
     holdRef.current = new Sp(0, 22);
   }
 
@@ -328,17 +360,33 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       : 0;
 
   const lastPanelKeyRef = useRef<string>('');
+  const lastExpandKeyRef = useRef<string>('');
   const lastHoldQRef = useRef<number>(-1);
-  const panelWillChangeRef = useRef<boolean>(false);
+  const panelWillChangeRef = useRef<string>('');
 
   // Draw panel, scrim, and hold-to-delete fill inside shared rAF loop
   const drawPanel = useCallback(() => {
     const pp = ppRef.current;
+    const exp = expRef.current;
     const hold = holdRef.current;
-    if (!pp || !hold) return;
+    if (!pp || !exp || !hold) return;
+
+    // 0. Width expansion spring (strictly clamped to floating viewport inset)
+    const em = computePanelExpandMetrics(exp.x, baseWidthRef.current, fullWidthRef.current);
+    const shouldApplyWidth = !(exp.t === 0 && exp.rest() && em.isAtCollapsedEdge);
+    const expandKey = shouldApplyWidth ? `${em.widthPx}` : 'css';
+    if (expandKey !== lastExpandKeyRef.current) {
+      lastExpandKeyRef.current = expandKey;
+      if (panelRef.current) {
+        panelRef.current.style.width = shouldApplyWidth ? `${em.widthPx}px` : '';
+      }
+    }
 
     // 1. Panel + Scrim (only when pp moves or target changes)
-    const panelTravel = panelRef.current?.offsetWidth ? panelRef.current.offsetWidth + 40 : 620;
+    const currentW = shouldApplyWidth
+      ? em.widthPx
+      : panelRef.current?.offsetWidth || baseWidthRef.current || 580;
+    const panelTravel = currentW + 40;
     const isRtl =
       typeof document !== 'undefined' &&
       (document.documentElement.dir === 'rtl' || document.documentElement.getAttribute('dir') === 'rtl');
@@ -350,9 +398,18 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     const panelKey = `${vis}|${signedTx}|${opQ}|${ptr}`;
 
     const isPanelMoving = !pp.rest();
-    if (isPanelMoving !== panelWillChangeRef.current) {
-      panelWillChangeRef.current = isPanelMoving;
-      if (panelRef.current) panelRef.current.style.willChange = isPanelMoving ? 'transform' : '';
+    const isExpandMoving = !exp.rest();
+    const nextWillChange =
+      isPanelMoving && isExpandMoving
+        ? 'transform, width'
+        : isPanelMoving
+        ? 'transform'
+        : isExpandMoving
+        ? 'width'
+        : '';
+    if (nextWillChange !== panelWillChangeRef.current) {
+      panelWillChangeRef.current = nextWillChange;
+      if (panelRef.current) panelRef.current.style.willChange = nextWillChange;
       if (scrimRef.current) scrimRef.current.style.willChange = isPanelMoving ? 'opacity' : '';
     }
 
@@ -367,6 +424,23 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
         scrimRef.current.style.opacity = String(opQ);
         scrimRef.current.style.pointerEvents = ptr;
       }
+    }
+
+    if (
+      !isOpenRef.current &&
+      !pm.visible &&
+      (exp.x !== 0 || exp.t !== 0 || isExpandedRef.current)
+    ) {
+      exp.t = 0;
+      exp.x = 0;
+      exp.v = 0;
+      isExpandedRef.current = false;
+      lastExpandKeyRef.current = 'css';
+      if (panelRef.current) {
+        panelRef.current.style.width = '';
+        panelRef.current.removeAttribute('data-expanded');
+      }
+      setIsExpanded(false);
     }
 
     // 2. Hold-to-delete spring fill (only when hold moves)
@@ -409,12 +483,61 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     };
   }, [drawPanel]);
 
+  const syncViewportMetrics = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    baseWidthRef.current = computePanelBaseWidth(vw, PANEL_INSET_PX);
+    fullWidthRef.current = computePanelFullWidth(vw, PANEL_INSET_PX);
+    setCanExpand(canExpandPanel(vw, PANEL_INSET_PX));
+    lastExpandKeyRef.current = '';
+  }, []);
+
+  useLayoutEffect(() => {
+    const exp = expRef.current;
+    if (!exp || !isOpen) return;
+    syncViewportMetrics();
+    exp.setTarget(isExpanded ? 100 : 0);
+    if (panelRef.current) {
+      if (isExpanded) {
+        panelRef.current.setAttribute('data-expanded', 'true');
+      } else {
+        panelRef.current.removeAttribute('data-expanded');
+      }
+    }
+    if (checkInstantMotion() || checkReducedMotion()) {
+      exp.snap();
+    }
+    drawPanel();
+    if (!checkInstantMotion() && !checkReducedMotion()) {
+      wake();
+    }
+  }, [isExpanded, isOpen, drawPanel, syncViewportMetrics]);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    let raf = 0;
+    const onResize = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        syncViewportMetrics();
+        drawPanel();
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [isOpen, syncViewportMetrics, drawPanel]);
+
   // Open / close orchestration matching Section B exact order (pre-paint for <17ms frame-0)
   useLayoutEffect(() => {
     const pp = ppRef.current;
     if (!pp) return;
 
     if (isOpen && activeMember) {
+      syncViewportMetrics();
       openerRef.current = openerElement || (document.activeElement as HTMLElement | null);
 
       if (panelRef.current) {
@@ -422,6 +545,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       }
 
       pp.setTarget(100);
+      if (checkInstantMotion() || checkReducedMotion()) {
+        pp.snap();
+        drawPanel();
+        closeBtnRef.current?.focus({ preventScroll: true });
+        return;
+      }
       drawPanel();
       wake();
 
@@ -435,8 +564,13 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       if (panelRef.current) {
         panelRef.current.setAttribute('aria-hidden', 'true');
       }
+      if (checkInstantMotion() || checkReducedMotion()) {
+        pp.snap();
+      }
       drawPanel();
-      wake();
+      if (!checkInstantMotion() && !checkReducedMotion()) {
+        wake();
+      }
 
       if (openerRef.current && openerRef.current.isConnected) {
         openerRef.current.focus({ preventScroll: true });
@@ -523,6 +657,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
         if (hasHigherDialog) return;
         e.preventDefault();
         e.stopPropagation();
+        if (isExpandedRef.current) {
+          isExpandedRef.current = false;
+          setIsExpanded(false);
+          return;
+        }
         onClose();
         return;
       }
@@ -578,8 +717,10 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
   useEffect(() => {
     return () => {
       ppRef.current?.destroy();
+      expRef.current?.destroy();
       holdRef.current?.destroy();
       ppRef.current = null;
+      expRef.current = null;
       holdRef.current = null;
     };
   }, []);
@@ -723,6 +864,31 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 >
                   <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
+                {canExpand && (
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    onClick={() => setIsExpanded((prev) => !prev)}
+                    aria-expanded={isExpanded}
+                    aria-label={
+                      isExpanded
+                        ? L('Collapse drawer', 'Réduire le panneau', 'تصغير اللوحة')
+                        : L('Expand drawer', 'Agrandir le panneau', 'توسيع اللوحة')
+                    }
+                    title={
+                      isExpanded
+                        ? L('Collapse', 'Réduire', 'تصغير')
+                        : L('Expand', 'Agrandir', 'توسيع')
+                    }
+                    className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:bg-[var(--atr-hl)] cursor-pointer transition-colors"
+                  >
+                    {isExpanded ? (
+                      <Minimize2 size={16} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />
+                    )}
+                  </button>
+                )}
                 <button
                   ref={closeBtnRef}
                   type="button"
@@ -819,7 +985,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 >
                   <div
                     ref={binderPanelRef}
-                    className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
+                    className={`flex flex-col gap-[var(--drawer-section-gap,24px)] w-full ${
+                      isExpanded ? 'max-w-[980px] mx-auto' : ''
+                    }`}
                   >
                   <TabTransitionPanel
                     surface="binder"

@@ -1175,21 +1175,31 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
           extraTrailingControls={
-            !isReadOnlyAuditor && canAccessInvoices && unbilledLogs.length > 0 ? (
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="ctl"
-                data-sq-border="none"
-                onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
-                className="h-10 px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-              >
-                <FileText size={16} strokeWidth={2} aria-hidden="true" />
-                <span>
-                  {t('free_clients_quick_bill', language)} ({unbilledHours}h)
-                </span>
-              </button>
-            ) : undefined
+            !isReadOnlyAuditor && canAccessInvoices && unbilledLogs.length > 0 ? (() => {
+              const billLabel = `${t('free_clients_quick_bill', language)} (${unbilledHours}h)`;
+              return (
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sq="ctl"
+                    data-sq-border="none"
+                    onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
+                    className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                    title={billLabel}
+                    aria-label={billLabel}
+                  >
+                    <FileText size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold leading-[18px] text-center flex items-center justify-center bg-[var(--card)] text-[var(--brand-text)] border border-[var(--atr-divider)] tabular-nums"
+                  >
+                    {unbilledHours}h
+                  </span>
+                </div>
+              );
+            })() : undefined
           }
           onExport={handleExportCSV}
           activeChips={activeChips}

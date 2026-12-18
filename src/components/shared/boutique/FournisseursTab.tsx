@@ -660,30 +660,38 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
           extraTrailingControls={
             canManageSuppliers ? (
               displaySubMode === 'orders' ? (
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  data-sq="ctl"
+                  data-sq-border="none"
                   onClick={() => {
                     setPoSupplierId(b2bSuppliers[0]?.id || '');
                     setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
                     setIsNewPoOpen(true);
                   }}
+                  className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                  title={strings.newPurchaseOrder}
+                  aria-label={strings.newPurchaseOrder}
                 >
-                  {strings.newPurchaseOrder}
-                </AtriumButton>
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
               ) : (
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  data-sq="ctl"
+                  data-sq-border="none"
                   onClick={() => {
                     setEditingSupplier(null);
                     setIsSupplierModalOpen(true);
                   }}
+                  className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                  title={strings.newSupplier}
+                  aria-label={strings.newSupplier}
                 >
-                  {strings.newSupplier}
-                </AtriumButton>
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
               )
             ) : undefined
           }

@@ -86,7 +86,7 @@ export const PosHistoryView: React.FC = () => {
       undoEntries.filter(
         (e) =>
           (e.vertical === 'pos_inventory' || e.vertical === 'settings') &&
-          e.status === 'available'
+          e.status === 'undone'
       ).length,
     [undoEntries]
   );

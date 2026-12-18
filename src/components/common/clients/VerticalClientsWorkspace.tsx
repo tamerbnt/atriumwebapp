@@ -1870,10 +1870,11 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 data-sq="ctl"
                 data-sq-border="none"
                 onClick={() => handleOpenBadgeSheet(filteredClients.slice(0, 8))}
-                className="h-10 px-3.5 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                title={L('CR80 Sheet', 'Badges CR80', 'بطاقات CR80')}
+                aria-label={L('CR80 Sheet', 'Badges CR80', 'بطاقات CR80')}
               >
                 <Printer size={16} strokeWidth={1.8} aria-hidden="true" />
-                <span>{L('CR80 Sheet', 'Badges CR80', 'بطاقات CR80')}</span>
               </button>
             ) : undefined
           }

@@ -191,21 +191,16 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
                 type="button"
                 size={40}
                 shape="squircle"
-                tone={isExpanded ? 'outline' : 'soft'}
+                tone="ghost"
                 aria-label={labels.menuAria}
                 aria-haspopup={triggerProps['aria-haspopup']}
                 aria-expanded={triggerProps['aria-expanded']}
                 title={labels.menuAria}
                 onClick={triggerProps.onClick}
-                style={
-                  open || isExpanded
-                    ? undefined
-                    : ({ '--atr-soft': 'var(--atr-elev)' } as React.CSSProperties)
-                }
                 className={
                   open || isExpanded
-                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--sq-stroke:var(--pri)]'
-                    : 'toolbar-white-btn bg-[var(--card)] hover:bg-[var(--hover)]'
+                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--ob:var(--brand-text)]'
+                    : ''
                 }
                 icon={<MoreVertical size={16} strokeWidth={2} aria-hidden="true" />}
               />

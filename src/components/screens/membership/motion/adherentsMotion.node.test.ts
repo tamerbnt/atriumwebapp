@@ -19,6 +19,10 @@ import {
   computeRowTargets,
   computeRowVisualGeometry,
   computePanelMetrics,
+  computePanelBaseWidth,
+  computePanelFullWidth,
+  canExpandPanel,
+  computePanelExpandMetrics,
   computeBulkBarMetrics,
   doesRowOverlapWindow,
 } from './adherentsMath';
@@ -238,5 +242,59 @@ describe('Adherents Spring Engine & Geometry Math', () => {
       visibleGridCount >= 24 && visibleGridCount <= 36,
       `expected ~30 visible grid cards in 1520px window, got ${visibleGridCount}`
     );
+  });
+
+  it('computes clamped panel expand/collapse widths without overflowing viewport inset', () => {
+    // Desktop 1440px with 12px inset (shared drawer)
+    const base1440 = computePanelBaseWidth(1440, 12);
+    const full1440 = computePanelFullWidth(1440, 12);
+    assert.equal(Math.round(base1440), Math.round(1440 * 0.42));
+    assert.equal(full1440, 1416);
+    assert.equal(canExpandPanel(1440, 12), true);
+
+    // Member drawer 14px inset
+    assert.equal(computePanelFullWidth(1440, 14), 1412);
+    assert.equal(canExpandPanel(1440, 14), true);
+
+    // Narrow mobile viewport (<= base width + 40px) hides expand toggle
+    assert.equal(canExpandPanel(440, 12), false);
+    assert.equal(computePanelBaseWidth(440, 12), 416);
+    assert.equal(computePanelFullWidth(440, 12), 416);
+
+    // Spring overshoot above 100 must clamp strictly to fullWidth (never clip left edge)
+    const exp = new Sp(0, 26);
+    exp.t = 100;
+    const atRestCollapsed = computePanelExpandMetrics(0, base1440, full1440);
+    assert.equal(atRestCollapsed.widthPx, Math.round(base1440 * 2) / 2);
+    assert.equal(atRestCollapsed.isAtCollapsedEdge, true);
+
+    let peakX = 0;
+    for (let f = 0; f < 30; f++) {
+      exp.step(1);
+      if (exp.x > peakX) peakX = exp.x;
+      const em = computePanelExpandMetrics(exp.x, base1440, full1440);
+      assert.ok(em.widthPx >= base1440 && em.widthPx <= full1440);
+    }
+    assert.ok(peakX > 100, `expected slight spring overshoot above 100, got ${peakX}`);
+    const clampedOvershoot = computePanelExpandMetrics(peakX, base1440, full1440);
+    assert.equal(clampedOvershoot.widthPx, full1440);
+    assert.equal(clampedOvershoot.progress, 1);
+
+    // Mid-flight collapse back toward 0 stays bounded and reaches collapsed edge
+    exp.t = 0;
+    for (let f = 0; f < 60; f++) {
+      exp.step(1);
+      const em = computePanelExpandMetrics(exp.x, base1440, full1440);
+      assert.ok(em.widthPx >= base1440 && em.widthPx <= full1440);
+    }
+    exp.snap();
+    assert.equal(computePanelExpandMetrics(exp.x, base1440, full1440).isAtCollapsedEdge, true);
+
+    // Expanded close travel clears entire viewport in both LTR and RTL
+    const expandedTravel = full1440 + 40;
+    assert.equal(computePanelMetrics(0, 0, expandedTravel, false).translateX, expandedTravel);
+    assert.equal(computePanelMetrics(0, 0, expandedTravel, true).translateX, -expandedTravel);
+
+    exp.destroy();
   });
 });

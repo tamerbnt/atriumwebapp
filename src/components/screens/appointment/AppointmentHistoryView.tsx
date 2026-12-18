@@ -34,8 +34,10 @@ import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabT
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
-import { useUndoHistory } from '../../../services/undoEngine';
-import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
+import {
+  EmbeddedUndoHistoryPanel,
+  useUndoToolbarController,
+} from '../../ui/EmbeddedUndoHistoryPanel';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   ScreenHeaderBar,
@@ -147,16 +149,13 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   const isEn = language === 'en';
   const L = useCallback((en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr), [isAr, isEn]);
 
-  const { entries: undoEntries } = useUndoHistory(currentBusinessId, currentBranchId);
-  const appointmentUndoCount = useMemo(
-    () =>
-      undoEntries.filter(
-        (e) =>
-          (e.vertical === 'appointment_service' || e.vertical === 'settings') &&
-          e.status === 'available'
-      ).length,
-    [undoEntries]
-  );
+  const undoController = useUndoToolbarController({
+    businessId: currentBusinessId,
+    branchId: currentBranchId,
+    vertical: 'appointment_service',
+    language,
+  });
+  const appointmentUndoCount = undoController.undoneCount;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceTab, setSourceTab] = useState<SalonHistorySourceTab>('all');
@@ -888,21 +887,40 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
 
       <ScreenPod>
         <ScreenCollectionToolbar
-          title={isAr ? 'السجل الزمني للخدمات' : isEn ? 'Service & Sales Ledger' : 'Registre Chronologique'}
-          liveRegionText={`${sortedEntries.length} ${L('records', 'opérations', 'عمليات')}`}
+          title={
+            isUndoTab
+              ? undoController.title
+              : isAr
+              ? 'السجل الزمني للخدمات'
+              : isEn
+              ? 'Service & Sales Ledger'
+              : 'Registre Chronologique'
+          }
+          liveRegionText={
+            isUndoTab
+              ? undoController.liveRegionText
+              : `${sortedEntries.length} ${L('records', 'opérations', 'عمليات')}`
+          }
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={
-            isAr
+            isUndoTab
+              ? undoController.searchPlaceholder
+              : isAr
               ? 'بحث بالزبون، الخدمة أو الفرع...'
               : isEn
               ? 'Search client, service, sale, branch...'
               : 'Rechercher client, soin, vente, branche...'
           }
-          statusOptions={isUndoTab ? undefined : statusOptions}
-          statusValue={statusFilter}
-          onStatusChange={(v) => setStatusFilter(v as any)}
+          statusOptions={isUndoTab ? undoController.statusOptions : statusOptions}
+          statusValue={isUndoTab ? undoController.statusFilter : statusFilter}
+          onStatusChange={
+            isUndoTab
+              ? (v) => undoController.setStatusFilter(v === 'available' ? 'available' : 'undone')
+              : (v) => setStatusFilter(v as any)
+          }
+          extraTrailingControls={isUndoTab ? undoController.trailingControls : undefined}
           hasActiveAdvancedFilters={!isUndoTab && hasActiveAdvancedFilters}
           activeFiltersCount={isUndoTab ? 0 : activeFiltersCount}
           isFilterModalOpen={!isUndoTab && isFilterModalOpen}
@@ -925,6 +943,11 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
             language={language}
             externalSearchQuery={searchQuery}
             onExternalSearchChange={setSearchQuery}
+            statusFilter={undoController.statusFilter}
+            onStatusFilterChange={undoController.setStatusFilter}
+            scopeMode={undoController.scopeMode}
+            onScopeModeChange={undoController.setScopeMode}
+            showToolbar={false}
           />
         ) : (
           <TabTransitionPanel

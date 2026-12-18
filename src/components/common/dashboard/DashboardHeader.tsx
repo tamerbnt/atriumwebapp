@@ -3,7 +3,7 @@ import { LayoutGrid } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { resolveScreenTitle } from '../../../utils/screenTitles';
-import { LiquidButton } from '@/atrium/core';
+import { ExportIconButton } from '../../ui/kinetic/ExportIconButton';
 
 export interface DashboardHeaderProps {
   title?: string;
@@ -28,18 +28,11 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const displayTitle =
     title || resolveScreenTitle('membership_session', 'dashboard', language);
 
-  const [exportProgress, setExportProgress] = React.useState<number | undefined>(undefined);
-
   const handleExport = async () => {
-    setExportProgress(0.15);
     if (onExportReport) {
       await Promise.resolve(onExportReport());
     }
-    for (let step = 1; step <= 5; step++) {
-      await new Promise((r) => setTimeout(r, 180));
-      setExportProgress(step / 5);
-    }
-    setExportProgress(undefined);
+    await new Promise((r) => setTimeout(r, 320));
     showToast({
       type: 'info',
       title:
@@ -78,20 +71,14 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
       <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
         {extraActions}
-        <LiquidButton
-          kind="export"
-          size={40}
-          progress={exportProgress}
-          onPress={handleExport}
+        <ExportIconButton
           id="dash-header-export-btn"
           data-guide-action="dashboard-export"
-          labels={{
-            idle: language === 'ar' ? 'تصدير' : language === 'fr' ? 'Exporter' : 'Export',
-            busy: language === 'ar' ? 'جاري التصدير' : language === 'fr' ? 'Exportation' : 'Exporting',
-            done: language === 'ar' ? 'تم التصدير' : language === 'fr' ? 'Exporté' : 'Exported',
-            error: language === 'ar' ? 'فشل' : language === 'fr' ? 'Échec' : 'Failed',
-          }}
+          size={40}
+          language={language}
+          onPress={handleExport}
           aria-label={language === 'ar' ? 'تصدير التقرير' : language === 'fr' ? 'Exporter le rapport' : 'Export report'}
+          title={language === 'ar' ? 'تصدير التقرير' : language === 'fr' ? 'Exporter le rapport' : 'Export report'}
         />
       </div>
     </div>

@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { SupportedLanguage, UndoVerticalKey } from '../../../types/index';
-import { useUndoHistory } from '../../../services/undoEngine';
-import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
+import {
+  EmbeddedUndoHistoryPanel,
+  useUndoToolbarController,
+} from '../../ui/EmbeddedUndoHistoryPanel';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { SegmentedOption } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
@@ -152,14 +154,12 @@ export function VerticalHistoryScaffold<T>({
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const { entries: undoEntries } = useUndoHistory(businessId, branchId);
-  const moduleUndoAvailableCount = useMemo(
-    () =>
-      undoEntries.filter(
-        (e) => (e.vertical === vertical || e.vertical === 'settings') && e.status === 'available'
-      ).length,
-    [undoEntries, vertical]
-  );
+  const undoController = useUndoToolbarController({
+    businessId,
+    branchId,
+    vertical,
+    language,
+  });
 
   const isAnnulationsTab = statusValue === 'annulations' || sectionTab === 'annulations';
   const activeHistoryTab: 'history' | 'annulations' = isAnnulationsTab ? 'annulations' : 'history';
@@ -219,7 +219,7 @@ export function VerticalHistoryScaffold<T>({
           {
             value: 'annulations',
             label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
-            count: moduleUndoAvailableCount,
+            count: undoController.undoneCount,
           },
         ]}
       />
@@ -255,15 +255,20 @@ export function VerticalHistoryScaffold<T>({
           <ScreenPod>
 
         <ScreenCollectionToolbar
-          title={podTitle}
-          liveRegionText={`${items.length} ${entityPluralLabel}`}
+          title={isSettledAnnulationsTab ? undoController.title : podTitle}
+          liveRegionText={isSettledAnnulationsTab ? undoController.liveRegionText : `${items.length} ${entityPluralLabel}`}
           language={language}
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
-          searchPlaceholder={searchPlaceholder}
-          statusOptions={isSettledAnnulationsTab ? undefined : statusOptions}
-          statusValue={statusValue}
-          onStatusChange={onStatusChange}
+          searchPlaceholder={isSettledAnnulationsTab ? undoController.searchPlaceholder : searchPlaceholder}
+          statusOptions={isSettledAnnulationsTab ? undoController.statusOptions : statusOptions}
+          statusValue={isSettledAnnulationsTab ? undoController.statusFilter : statusValue}
+          onStatusChange={
+            isSettledAnnulationsTab
+              ? (val) => undoController.setStatusFilter(val === 'available' ? 'available' : 'undone')
+              : onStatusChange
+          }
+          extraTrailingControls={isSettledAnnulationsTab ? undoController.trailingControls : undefined}
           hasActiveAdvancedFilters={!isSettledAnnulationsTab && hasActiveAdvancedFilters}
           activeFiltersCount={isSettledAnnulationsTab ? 0 : activeFiltersCount}
           isFilterModalOpen={!isSettledAnnulationsTab && isFilterModalOpen}
@@ -308,6 +313,11 @@ export function VerticalHistoryScaffold<T>({
             language={language}
             externalSearchQuery={searchQuery}
             onExternalSearchChange={onSearchChange}
+            statusFilter={undoController.statusFilter}
+            onStatusFilterChange={undoController.setStatusFilter}
+            scopeMode={undoController.scopeMode}
+            onScopeModeChange={undoController.setScopeMode}
+            showToolbar={false}
           />
         ) : (
           <UniversalDataCollection<T>

@@ -181,6 +181,17 @@ export function LivePopoverPanel({
       if (!target) return;
       if (panel && (panel.contains(target) || panel === target)) return;
       if (anchor.contains(target) || anchor === target) return;
+      if (target instanceof Element) {
+        const hitPopover = target.closest('[data-atr-popover-open="true"]');
+        if (
+          hitPopover &&
+          panel &&
+          hitPopover !== panel &&
+          Boolean(panel.compareDocumentPosition(hitPopover) & Node.DOCUMENT_POSITION_FOLLOWING)
+        ) {
+          return;
+        }
+      }
       closeRef.current?.('outside');
     };
 

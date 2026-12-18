@@ -151,6 +151,12 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     preserveOnCacheReset: true,
     notes: 'Per-user/staff/device Web Audio mute and volume preferences',
   },
+  {
+    key: 'atrium_user_kpi_banner_prefs',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Per-user/staff KPI accordion banner expanded state and soft-blur reveal preferences',
+  },
 
   // Step 7 Payroll & Attendance Migration keys (retained 1 release as read-only backup)
   {

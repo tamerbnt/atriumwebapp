@@ -9732,9 +9732,8 @@ export type ActiveScreen =
   // Atrium Tasks & Team Work + Category-Native Business Websites
   | 'tasks'
   | 'website'
-  // Dev-only Phase 1 Component Catalog & KPI Concepts Lab
-  | 'chart_catalog'
-  | 'kpi_concepts';
+  // Dev-only Phase 1 Component Catalog
+  | 'chart_catalog';
 
 export interface PendingFacilitySwitchRequest {
   businessId: string;

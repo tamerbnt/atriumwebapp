@@ -22,7 +22,6 @@ import type { ServiceConsumableItem, ServiceItem } from '../../../types/index';
 import { SalonPackagesConsentPanel } from './SalonPackagesConsentPanel';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { KineticModalShell } from '../../ui/kinetic';
 import {
@@ -366,15 +365,19 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
   }, [appointmentCapabilities, isAr, isEn]);
 
   const extraCatalogueToolbarActions = perms.canManageCatalogue ? (
-    <AtriumButton
-      variant="secondary"
-      size="md"
-      icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+    <button
+      type="button"
+      data-no-liquid="true"
+      data-sq="ctl"
+      data-sq-border="solid"
       onClick={handleOpenCreateModal}
       data-guide-action="add-service"
+      className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+      title={L('New Service', 'Nouvelle Prestation', 'خدمة جديدة')}
+      aria-label={L('New Service', 'Nouvelle Prestation', 'خدمة جديدة')}
     >
-      {L('New Service', 'Nouvelle Prestation', 'خدمة جديدة')}
-    </AtriumButton>
+      <Plus size={16} strokeWidth={2} aria-hidden="true" />
+    </button>
   ) : undefined;
 
   return (

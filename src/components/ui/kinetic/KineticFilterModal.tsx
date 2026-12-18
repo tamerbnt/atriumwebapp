@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { SlidersHorizontal, RotateCcw, X } from 'lucide-react';
 import { Button as BrandedAtriumButton } from '@/atrium/core';
 import { LiveSegmentedControl, SegmentedOption } from '../live/LiveSegmentedControl';
 import { LiveSelect } from '../live/LiveSelect';
-import { KineticModalShell } from './KineticModalShell';
+import { LivePopoverPanel } from '../live/LivePopoverPanel';
 
 export interface KineticFilterTileOption {
   value: string;
@@ -48,6 +48,18 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
   onResetFilters,
   sections,
 }) => {
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const resolved =
+      triggerRef?.current ||
+      (typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('[data-filter-trigger="true"][aria-expanded="true"]')
+        : null);
+    setAnchorEl(resolved);
+  }, [isOpen, triggerRef]);
+
   const dialogTitle =
     language === 'ar'
       ? 'مرشحات متقدمة'
@@ -55,44 +67,49 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
       ? 'Filtres avancés'
       : 'Advanced Filters';
 
+  const isAr = language === 'ar';
+
   return (
-    <KineticModalShell
-      isOpen={isOpen}
-      onClose={onClose}
-      triggerRef={triggerRef}
-      maxWidthClass="max-w-lg"
-      zIndexClass="z-[9999]"
-      ariaLabel={dialogTitle}
-      scrimClassName="bg-black/45 dark:bg-black/70 p-4 sm:p-6"
-      dialogClassName="max-h-[85dvh] flex flex-col"
+    <LivePopoverPanel
+      anchor={anchorEl}
+      open={isOpen}
+      role="dialog"
+      aria-label={dialogTitle}
+      placement={isAr ? 'bottom-start' : 'bottom-end'}
+      width={340}
+      focus={null}
+      onRequestClose={onClose}
+      className="!p-0 max-w-[calc(100vw-24px)]"
+      style={{
+        overflow: 'visible',
+        borderRadius: 'var(--r-panel, 20px)',
+      }}
     >
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full max-h-[85dvh] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] text-[var(--ink)] overflow-hidden select-text"
+        className="relative w-full max-h-[min(520px,calc(100dvh-96px))] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-4 flex flex-col gap-3.5 text-[var(--ink)] overflow-hidden select-text rounded-[var(--r-panel,20px)]"
       >
-        <div className="flex items-center justify-between pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0">
-          <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
-            <div className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shadow-2xs shrink-0">
-              <SlidersHorizontal size={20} strokeWidth={1.8} aria-hidden="true" />
+        <div className="flex items-center justify-between pb-2.5 border-b border-[var(--atr-divider)] shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-full bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shrink-0">
+              <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
             </div>
-            <span className="t-dialog text-[var(--text-1)] truncate">
+            <span className="t-label font-semibold text-[var(--text-1)] truncate">
               {dialogTitle}
             </span>
           </div>
-          <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             {hasActiveFilters && (
               <button
                 type="button"
                 data-no-liquid="true"
-                data-sq="ctl-sm"
-                data-sq-border="none"
                 onClick={onResetFilters}
-                className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-[var(--s1,4px)] cursor-pointer transition-colors px-[var(--s2,8px)] h-[var(--btn-sm-h,32px)]"
+                className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-1 cursor-pointer transition-colors px-1.5 h-7"
               >
-                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+                <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
                 <span>
-                  {language === 'ar' ? 'إعادة ضبط' : language === 'fr' ? 'Réinitialiser' : 'Reset'}
+                  {isAr ? 'إعادة' : language === 'fr' ? 'Effacer' : 'Reset'}
                 </span>
               </button>
             )}
@@ -100,24 +117,25 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
               type="button"
               data-no-liquid="true"
               onClick={onClose}
-              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
+              className="w-7 h-7 rounded-full hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
               aria-label="Close filters"
+              title={isAr ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
             >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
+              <X size={15} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col gap-[var(--s4,16px)] overflow-y-auto pe-[var(--s1,4px)] max-h-[58dvh]">
+        <div className="flex flex-col gap-3 overflow-y-auto pe-0.5 max-h-[min(360px,52dvh)]">
           {sections.map((section) => {
             const resetVal = section.resetValue ?? 'All';
             const resetText =
               section.resetLabel ||
-              (language === 'ar' ? 'الكل' : language === 'fr' ? 'Tous' : 'All');
+              (isAr ? 'الكل' : language === 'fr' ? 'Tous' : 'All');
             const useSegmented = section.options.length <= 4;
             return (
-              <div key={section.id} className="flex flex-col gap-[var(--s2,8px)]">
-                <div className="flex items-center justify-between gap-[var(--s2,8px)]">
+              <div key={section.id} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <label className="t-small font-semibold text-[var(--text-2)]">
                     {section.label}
                   </label>
@@ -137,7 +155,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
                   <LiveSegmentedControl
                     size="sm"
                     fullWidth
-                    className="min-w-0 [&>button]:min-w-0 [&>button]:px-[var(--s2,8px)]"
+                    className="min-w-0 [&>button]:min-w-0 [&>button]:px-2"
                     options={section.options as SegmentedOption[]}
                     value={section.value}
                     onValueChange={(val) => section.onChange(val)}
@@ -167,27 +185,27 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
           })}
         </div>
 
-        <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex items-center gap-[var(--s2,8px)] shrink-0">
+        <div className="pt-2.5 border-t border-[var(--atr-divider)] flex items-center gap-2 shrink-0">
           {hasActiveFilters && (
             <BrandedAtriumButton
               tone="soft"
-              size={40}
+              size={32}
               onClick={onResetFilters}
-              className="t-btn"
+              className="t-small"
             >
               <span>
-                {language === 'ar' ? 'إعادة ضبط' : language === 'fr' ? 'Réinitialiser' : 'Reset'}
+                {isAr ? 'إعادة ضبط' : language === 'fr' ? 'Réinitialiser' : 'Reset'}
               </span>
             </BrandedAtriumButton>
           )}
           <BrandedAtriumButton
             tone="accent"
-            size={40}
+            size={32}
             onClick={onClose}
-            className="flex-1 t-btn"
+            className="flex-1 t-small"
           >
             <span>
-              {language === 'ar'
+              {isAr
                 ? `عرض ${displayCount} من ${entityPluralLabel}`
                 : language === 'fr'
                 ? `Afficher ${displayCount} ${entityPluralLabel}`
@@ -196,7 +214,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
           </BrandedAtriumButton>
         </div>
       </div>
-    </KineticModalShell>
+    </LivePopoverPanel>
   );
 });
 

@@ -1925,10 +1925,11 @@ export const TasksWorkspace: React.FC = () => {
                   onClick={() => {
                     if (!isReadOnly) setIsRoutineConfigOpen(true);
                   }}
-                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--brand-text)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={L('Configure Routines', 'Configurer routines', 'إعداد الروتين')}
+                  aria-label={L('Configure Routines', 'Configurer routines', 'إعداد الروتين')}
                 >
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Settings2 size={16} strokeWidth={2} aria-hidden="true" /></span>
-                  <span>{L('Configure Routines', 'Configurer routines', 'إعداد الروتين')}</span>
+                  <Settings2 size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               ) : (
                 <button
@@ -1940,13 +1941,11 @@ export const TasksWorkspace: React.FC = () => {
                   onClick={() => {
                     if (!isReadOnly) setIsSaveFilterOpen(true);
                   }}
-                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--brand-text)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   title={L('Save current filter view', 'Enregistrer la vue actuelle', 'حفظ الفلتر الحالي')}
+                  aria-label={L('Save current filter view', 'Enregistrer la vue actuelle', 'حفظ الفلتر الحالي')}
                 >
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Bookmark size={16} strokeWidth={2} aria-hidden="true" /></span>
-                  <span className="hidden sm:inline">
-                    {L('Save View', 'Enregistrer vue', 'حفظ الفلتر')}
-                  </span>
+                  <Bookmark size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               )
             }

@@ -1863,36 +1863,40 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           onExport={handleExportCSV}
           exportTooltip={t('members_export_csv', language)}
           extraTrailingControls={
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="ctl"
-              data-sq-border="none"
-              data-testid="members-autorenew-alerts-btn"
-              onClick={() => setIsAutoRenewModalOpen(true)}
-              className="h-10 px-3.5 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-              title={
+            (() => {
+              const renewCount = autoRenewalCandidates.length + expiringCount;
+              const renewLabel =
                 language === 'ar'
                   ? 'التجديد التلقائي وتنبيهات الانتهاء'
                   : language === 'fr'
                   ? 'Renouvellements auto & rappels'
-                  : 'Auto-renewals & alerts'
-              }
-            >
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><RefreshCw size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span className="hidden sm:inline">
-                {language === 'ar'
-                  ? 'التجديد التلقائي'
-                  : language === 'fr'
-                  ? 'Renouvellements'
-                  : 'Auto-Renewals'}
-              </span>
-              {(autoRenewalCandidates.length > 0 || expiringCount > 0) && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--badge-bg)] text-[var(--badge-fg)] tabular-nums">
-                  {autoRenewalCandidates.length + expiringCount}
-                </span>
-              )}
-            </button>
+                  : 'Auto-renewals & alerts';
+              return (
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sq="ctl"
+                    data-sq-border="none"
+                    data-testid="members-autorenew-alerts-btn"
+                    onClick={() => setIsAutoRenewModalOpen(true)}
+                    className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--brand-text)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    title={renewLabel}
+                    aria-label={renewCount > 0 ? `${renewLabel} (${renewCount})` : renewLabel}
+                  >
+                    <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  {renewCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold leading-[18px] text-center flex items-center justify-center bg-[var(--badge-bg)] text-[var(--badge-fg)] tabular-nums"
+                    >
+                      {renewCount}
+                    </span>
+                  )}
+                </div>
+              );
+            })()
           }
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}

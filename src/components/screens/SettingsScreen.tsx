@@ -2998,18 +2998,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onToggle={toggleCoreRow}
             inlineControl={
               <div className="flex items-center gap-[var(--s2,8px)]">
-                <LiquidButton
-                  kind="export"
+                <Button
+                  type="button"
+                  tone="soft"
                   size="sm"
-                  labels={{
-                    idle: language === 'ar' ? 'تصدير JSON' : language === 'fr' ? 'Exporter JSON' : 'Export JSON',
-                    busy: language === 'ar' ? 'تصدير...' : language === 'fr' ? 'Export...' : 'Exporting...',
-                    done: language === 'ar' ? 'تم' : language === 'fr' ? 'Exporté' : 'Exported',
+                  leading={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    void handleExportDataBackup();
                   }}
-                  onPress={async () => {
-                    await handleExportDataBackup();
-                  }}
-                />
+                >
+                  {language === 'ar' ? 'تصدير JSON' : language === 'fr' ? 'Exporter JSON' : 'Export JSON'}
+                </Button>
                 <LiquidButton
                   kind="import"
                   size="sm"

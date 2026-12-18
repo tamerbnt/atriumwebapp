@@ -929,14 +929,18 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
               onExport={() => handleExportScorecardsCsv(false)}
               extraTrailingControls={
                 mode === 'B' || mode === 'G' ? (
-                  <AtriumButton
-                    variant="outline"
-                    size="sm"
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sq="ctl"
+                    data-sq-border="solid"
                     onClick={() => onOpenTab('branches')}
-                    icon={<GitBranch size={16} strokeWidth={2} aria-hidden="true" />}
+                    className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    title={wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
+                    aria-label={wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
                   >
-                    {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
-                  </AtriumButton>
+                    <GitBranch size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
                 ) : undefined
               }
               activeChips={scorecardActiveChips}
@@ -1853,19 +1857,23 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
                 >
                   {wtxt(language, 'Archived', 'Archives', 'الأرشيف')}
                 </AtriumButton>
-                <AtriumButton
-                  variant="primary"
-                  size="md"
-                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  data-sq="ctl"
+                  data-sq-border="none"
                   onClick={() =>
                     onOpenLifecycleModal({
                       mode: 'create_branch',
                       businessId: businesses[0]?.id,
                     })
                   }
+                  className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                  title={wtxt(language, 'Add Branch', 'Ajouter succursale', 'إضافة فرع')}
+                  aria-label={wtxt(language, 'Add Branch', 'Ajouter succursale', 'إضافة فرع')}
                 >
-                  {wtxt(language, 'Add Branch', 'Ajouter succursale', 'إضافة فرع')}
-                </AtriumButton>
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
               </div>
             ) : undefined
           }

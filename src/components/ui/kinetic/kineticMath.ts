@@ -26,6 +26,7 @@ export const TUNES = {
   rowExpand: 26,
   rowPosition: 22,
   panel: 24,
+  panelExpand: 26,
   tabIndicator: 26,
   modal: 28,
   bulkBar: 26,
@@ -200,6 +201,53 @@ export function computePanelMetrics(
     translateX: isRtl ? (rawTx === 0 ? 0 : -rawTx) : rawTx,
     scrimOpacity: clamp(pq, 0, 1),
     visible: !(ppX < 1 && ppTarget === 0),
+  };
+}
+
+export const PANEL_MIN_WIDTH_PX = 420;
+export const PANEL_MAX_WIDTH_PX = 680;
+export const PANEL_VIEWPORT_FRACTION = 0.42;
+export const PANEL_EXPAND_MIN_GAIN_PX = 40;
+
+export interface PanelExpandMetrics {
+  progress: number;
+  widthPx: number;
+  isAtCollapsedEdge: boolean;
+}
+
+export function computePanelBaseWidth(viewportWidth: number, insetPx = 12): number {
+  const vw = Math.max(0, viewportWidth || 0);
+  const maxAvailable = Math.max(0, vw - insetPx * 2);
+  const preferred = clamp(vw * PANEL_VIEWPORT_FRACTION, PANEL_MIN_WIDTH_PX, PANEL_MAX_WIDTH_PX);
+  return Math.min(maxAvailable, preferred);
+}
+
+export function computePanelFullWidth(viewportWidth: number, insetPx = 12): number {
+  const vw = Math.max(0, viewportWidth || 0);
+  const maxAvailable = Math.max(0, vw - insetPx * 2);
+  return Math.max(computePanelBaseWidth(vw, insetPx), maxAvailable);
+}
+
+export function canExpandPanel(viewportWidth: number, insetPx = 12): boolean {
+  const baseW = computePanelBaseWidth(viewportWidth, insetPx);
+  const fullW = computePanelFullWidth(viewportWidth, insetPx);
+  return fullW - baseW > PANEL_EXPAND_MIN_GAIN_PX;
+}
+
+export function computePanelExpandMetrics(
+  expX: number,
+  baseWidth: number,
+  fullWidth: number
+): PanelExpandMetrics {
+  const safeBase = Math.max(0, baseWidth);
+  const safeFull = Math.max(safeBase, fullWidth);
+  const progress = clamp(expX / 100, 0, 1);
+  const rawWidth = safeBase + (safeFull - safeBase) * progress;
+  const widthPx = clamp(Math.round(rawWidth * 2) / 2, safeBase, safeFull);
+  return {
+    progress,
+    widthPx,
+    isAtCollapsedEdge: expX <= 0.05,
   };
 }
 

@@ -761,6 +761,86 @@ describe('List Pod Focus Expansion & Advanced Menu', () => {
     expect(arHtml).toContain('aria-label="خيارات متقدمة للقائمة"');
   });
 
+  it('keeps trailing toolbar action tools icon-only with localized tooltips across categories', () => {
+    const iconOnlyFiles = [
+      'src/components/screens/membership/MembershipMembersView.tsx',
+      'src/components/screens/tasks/TasksWorkspace.tsx',
+      'src/components/screens/freelance/FreelanceTimeTrackerView.tsx',
+      'src/components/screens/logistics/LogisticsCodView.tsx',
+      'src/components/screens/realestate/RealEstateSalesPipelinePanel.tsx',
+      'src/components/screens/website/WebsiteStudioWorkspace.tsx',
+      'src/components/common/clients/VerticalClientsWorkspace.tsx',
+      'src/components/common/staff/StaffActionToolbar.tsx',
+      'src/components/common/workspace/WorkspaceOverviewAndBranchesTabs.tsx',
+      'src/components/common/workspace/WorkspaceStrategyAndControlTabs.tsx',
+      'src/components/shared/boutique/CatalogueStockTab.tsx',
+      'src/components/shared/boutique/FournisseursTab.tsx',
+      'src/components/screens/pos/PosInventoryView.tsx',
+      'src/components/screens/appointment/AppointmentServicesView.tsx',
+    ];
+    for (const relPath of iconOnlyFiles) {
+      const src = fs.readFileSync(relPath, 'utf8');
+      expect(src, `${relPath} should render icon-only sq="ctl" button(s)`).toMatch(
+        /w-\[var\(--btn-h,40px\)\] h-\[var\(--btn-h,40px\)\]|w-8 h-8/
+      );
+      expect(src, `${relPath} should provide aria-label for icon-only toolbar action`).toContain(
+        'aria-label='
+      );
+    }
+
+    const membersSrc = fs.readFileSync(
+      'src/components/screens/membership/MembershipMembersView.tsx',
+      'utf8'
+    );
+    expect(membersSrc).not.toContain("'Renouvellements'");
+    expect(membersSrc).not.toContain("'Auto-Renewals'");
+    expect(membersSrc).toContain('data-testid="members-autorenew-alerts-btn"');
+    expect(membersSrc).toContain('aria-label={renewCount > 0 ? `${renewLabel} (${renewCount})` : renewLabel}');
+
+    const staffSrc = fs.readFileSync(
+      'src/components/common/staff/StaffActionToolbar.tsx',
+      'utf8'
+    );
+    expect(staffSrc).not.toContain("<span>{isAr ? 'تسجيل الحضور'");
+    expect(staffSrc).toContain("aria-label={isAr ? 'تسجيل الحضور'");
+
+    const clientsSrc = fs.readFileSync(
+      'src/components/common/clients/VerticalClientsWorkspace.tsx',
+      'utf8'
+    );
+    expect(clientsSrc).not.toContain("<span>{L('CR80 Sheet'");
+  });
+
+  it('removes counts from switchers, uses anchored filter popover, replaces branded export, and aligns toolbar hover with TopBar', () => {
+    const segSrc = fs.readFileSync('src/components/ui/live/LiveSegmentedControl.tsx', 'utf8');
+    expect(segSrc).not.toContain('atr-badge');
+
+    const filterSrc = fs.readFileSync('src/components/ui/kinetic/KineticFilterModal.tsx', 'utf8');
+    expect(filterSrc).toContain('LivePopoverPanel');
+    expect(filterSrc).not.toContain('KineticModalShell');
+
+    const toolbarSrc = fs.readFileSync('src/components/ui/kinetic/ScreenCollectionToolbar.tsx', 'utf8');
+    expect(toolbarSrc).toContain('ExportIconButton');
+    expect(toolbarSrc).not.toContain('kind="export"');
+    expect(toolbarSrc).toContain('tone="ghost"');
+    expect(toolbarSrc).toContain('variant="ghost"');
+    expect(toolbarSrc).toContain('data-toolbar-tools="true"');
+    expect(toolbarSrc).toContain('data-filter-trigger="true"');
+
+    const advMenuSrc = fs.readFileSync('src/components/ui/kinetic/ListAdvancedMenuButton.tsx', 'utf8');
+    expect(advMenuSrc).toContain('tone="ghost"');
+    expect(advMenuSrc).not.toContain('toolbar-white-btn');
+
+    for (const relPath of [
+      'src/components/common/dashboard/DashboardHeader.tsx',
+      'src/components/common/workspace/WorkspaceScreen.tsx',
+      'src/components/common/workspace/WorkspaceStrategyAndControlTabs.tsx',
+      'src/components/screens/SettingsScreen.tsx',
+    ]) {
+      expect(fs.readFileSync(relPath, 'utf8'), `${relPath} must not render old LiquidButton export`).not.toContain('kind="export"');
+    }
+  });
+
   it('drives PodFlipGlideBody, UpperPodRevealBody, and UpperGhostExitBody springs and cleans up in onSleep()', () => {
     const podEl = createMockNode() as unknown as HTMLElement;
     const flipBody = new PodFlipGlideBody(podEl);

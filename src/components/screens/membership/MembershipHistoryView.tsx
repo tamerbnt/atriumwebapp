@@ -46,8 +46,10 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { t } from '../../../utils/i18n';
-import { useUndoHistory } from '../../../services/undoEngine';
-import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
+import {
+  EmbeddedUndoHistoryPanel,
+  useUndoToolbarController,
+} from '../../ui/EmbeddedUndoHistoryPanel';
 import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
@@ -197,16 +199,12 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   const businessCurrency = useBusinessCurrency();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { entries: undoEntries } = useUndoHistory(currentBusinessId, currentBranchId);
-  const membershipUndoCount = useMemo(
-    () =>
-      undoEntries.filter(
-        (e) =>
-          (e.vertical === 'membership_session' || e.vertical === 'settings') &&
-          e.status === 'available'
-      ).length,
-    [undoEntries]
-  );
+  const undoController = useUndoToolbarController({
+    businessId: currentBusinessId,
+    branchId: currentBranchId,
+    vertical: 'membership_session',
+    language,
+  });
 
   const [activityCategory, setActivityCategory] = useState<ActivityCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1166,7 +1164,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           {
             value: 'undos',
             label: isAr ? 'سجل التراجع' : isEn ? 'Undo Log' : 'Annulations',
-            count: membershipUndoCount,
+            count: undoController.undoneCount,
             icon: <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />,
           },
         ]}
@@ -1174,21 +1172,40 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
 
       <ScreenPod>
         <ScreenCollectionToolbar
-          title={isAr ? 'سجل العمليات الموحد' : isEn ? 'Unified Activity Ledger' : 'Journal unifié'}
-          liveRegionText={`${sortedActivities.length} ${isAr ? 'سجل' : isEn ? 'records' : 'écritures'}`}
+          title={
+            activityCategory === 'undos'
+              ? undoController.title
+              : isAr
+              ? 'سجل العمليات الموحد'
+              : isEn
+              ? 'Unified Activity Ledger'
+              : 'Journal unifié'
+          }
+          liveRegionText={
+            activityCategory === 'undos'
+              ? undoController.liveRegionText
+              : `${sortedActivities.length} ${isAr ? 'سجل' : isEn ? 'records' : 'écritures'}`
+          }
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={
-            isAr
+            activityCategory === 'undos'
+              ? undoController.searchPlaceholder
+              : isAr
               ? 'بحث بالمرجع، المشترك أو التفاصيل...'
               : isEn
               ? 'Search reference, member, item...'
               : 'Rechercher réf, adhérent, détail...'
           }
-          statusOptions={statusOptions}
-          statusValue={statusFilter}
-          onStatusChange={setStatusFilter}
+          statusOptions={activityCategory === 'undos' ? undoController.statusOptions : statusOptions}
+          statusValue={activityCategory === 'undos' ? undoController.statusFilter : statusFilter}
+          onStatusChange={
+            activityCategory === 'undos'
+              ? (v) => undoController.setStatusFilter(v === 'available' ? 'available' : 'undone')
+              : setStatusFilter
+          }
+          extraTrailingControls={activityCategory === 'undos' ? undoController.trailingControls : undefined}
           hasActiveAdvancedFilters={activityCategory !== 'undos' && hasActiveAdvancedFilters}
           activeFiltersCount={activityCategory === 'undos' ? 0 : activeFiltersCount}
           isFilterModalOpen={activityCategory !== 'undos' && isFilterModalOpen}
@@ -1211,6 +1228,11 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             language={language}
             externalSearchQuery={searchQuery}
             onExternalSearchChange={setSearchQuery}
+            statusFilter={undoController.statusFilter}
+            onStatusFilterChange={undoController.setStatusFilter}
+            scopeMode={undoController.scopeMode}
+            onScopeModeChange={undoController.setScopeMode}
+            showToolbar={false}
           />
         ) : (
           <TabTransitionPanel

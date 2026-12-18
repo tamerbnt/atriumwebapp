@@ -635,9 +635,18 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
           onExport={handleExportDealsCsv}
           extraTrailingControls={
             !isReadOnlyAuditor ? (
-              <AtriumButton variant="primary" size="sm" icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />} onClick={() => setIsNewModalOpen(true)}>
-                {L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
-              </AtriumButton>
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl"
+                data-sq-border="none"
+                onClick={() => setIsNewModalOpen(true)}
+                className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                title={L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
+                aria-label={L('New Sale Deal', 'Nouveau Dossier Vente', 'صفقة بيع جديدة')}
+              >
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
             ) : undefined
           }
           activeChips={activeChips}

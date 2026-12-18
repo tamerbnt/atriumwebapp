@@ -368,29 +368,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
 
   const showDevRoleSwitcher = Boolean(import.meta.env.DEV);
-  const lastNonLabScreenRef = useRef<string>('home');
-
-  useEffect(() => {
-    if (activeScreen && activeScreen !== 'kpi_concepts') {
-      lastNonLabScreenRef.current = activeScreen;
-    }
-  }, [activeScreen]);
-
-  const isKpiLabActive = activeScreen === 'kpi_concepts';
-
-  const handleToggleKpiLab = () => {
-    setUserMenuOpen(false);
-    setDevRoleMenuOpen(false);
-    setNotificationsOpen(false);
-    setTasksOpen(false);
-    setNetworkMenuOpen(false);
-    setSearchOpen(false);
-    if (isKpiLabActive) {
-      setScreen((lastNonLabScreenRef.current || 'home') as Parameters<typeof setScreen>[0]);
-    } else {
-      setScreen('kpi_concepts');
-    }
-  };
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -1206,47 +1183,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-[var(--top-gap,8px)] min-w-0 shrink-0 relative z-[2]">
 
         <div data-guide-target="topbar-tools" className="flex items-center gap-[var(--top-gap,8px)] shrink-0">
-        {/* Dev-mode button: KPI Concepts Showcase Lab */}
-        <LiveButton
-          type="button"
-          data-testid="dev-kpi-concepts-btn"
-          shape="squircle"
-          data-sq="bar-ctl"
-          tone={isKpiLabActive ? 'accent' : 'soft'}
-          onClick={handleToggleKpiLab}
-          className="!rounded-[8px] !px-[var(--s2,8px)] !py-[var(--s1,4px)] !h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] gap-[var(--s1,4px)] cursor-pointer select-none whitespace-nowrap shrink-0"
-          title={
-            language === 'ar'
-              ? 'وضع التطوير: معاينة 3 تصاميم تفاعلية لفلتر مؤشرات الأداء المخفي'
-              : language === 'fr'
-              ? 'Mode Dev : comparer 3 concepts interactifs pour masquer et filtrer les KPIs'
-              : 'Dev Mode: compare 3 interactive concepts for masked dropdown KPI filters'
-          }
-          aria-pressed={isKpiLabActive}
-          aria-label={isKpiLabActive ? 'Exit KPI Concepts Lab' : 'Open KPI Concepts Lab'}
-        >
-          <Layers
-            size={14}
-            strokeWidth={2}
-            aria-hidden="true"
-            className={isKpiLabActive ? 'text-[var(--on-pri)] shrink-0' : 'text-[var(--brand-text)] shrink-0'}
-          />
-          <span
-            className={`t-cap font-bold uppercase tracking-wider shrink-0 ${
-              isKpiLabActive ? 'text-[var(--on-pri)]' : 'text-[var(--brand-text)]'
-            }`}
-          >
-            DEV
-          </span>
-          <span
-            className={`t-small font-semibold hidden md:inline shrink-0 ${
-              isKpiLabActive ? 'text-[var(--on-pri)]' : 'text-[var(--ink)]'
-            }`}
-          >
-            {language === 'ar' ? 'نماذج KPI' : language === 'fr' ? 'KPI Lab' : 'KPI Lab'}
-          </span>
-        </LiveButton>
-
         {/* Dev-mode only: Role Switcher for all 16 business categories */}
         {showDevRoleSwitcher && devRoleData.items.length > 0 && (
           <div ref={devRoleMenuRef} className="relative">

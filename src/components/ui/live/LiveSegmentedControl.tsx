@@ -166,7 +166,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
     };
 
     const optionsLayoutKey = options
-      .map((o) => `${getOptVal(o)}_${String(o.label)}_${o.count}`)
+      .map((o) => `${getOptVal(o)}_${String(o.label)}`)
       .join('|');
 
     // Initialize controller only when option count or fullWidth layout mode changes
@@ -298,7 +298,6 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
           const val = getOptVal(opt);
           const isChecked = val === currentValue;
           const isIconOnly = opt.icon && !opt.label;
-          const hasCount = opt.count !== undefined && opt.count !== null;
           const compacted = typeof opt.label === 'string'
             ? compactFilterLabel(opt.label, undefined, opt.tooltip)
             : null;
@@ -333,7 +332,6 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
             >
               {opt.icon}
               {displayLabel && <span>{displayLabel}</span>}
-              {hasCount && <span className="atr-badge">{opt.count}</span>}
             </button>
           );
         })}

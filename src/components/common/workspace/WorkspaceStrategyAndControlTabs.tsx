@@ -22,7 +22,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { LiquidButton } from '@/atrium/core';
+import { ExportIconButton } from '../../ui/kinetic/ExportIconButton';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -2599,16 +2599,15 @@ export const WorkspaceReportsTab: React.FC<{
         icon={<Sliders size={20} strokeWidth={1.8} aria-hidden="true" />}
         rightControls={
           <div className="flex items-center gap-2">
-            <LiquidButton
-              kind="export"
+            <ExportIconButton
               size={40}
-              tone="accent"
-              labels={exportLabels}
+              language={language}
               onPress={async () => {
                 await new Promise((r) => setTimeout(r, 200));
                 onExportCsv();
               }}
-              className="shrink-0 !h-10 !max-h-10"
+              title={exportLabels.idle}
+              aria-label={exportLabels.idle}
             />
             <AtriumButton
               size="md"
@@ -3339,21 +3338,36 @@ export const WorkspaceControlTab: React.FC<{
           icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
           rightControls={
             <div className="flex items-center gap-2">
-              {archivedCount > 0 && (
-                <AtriumButton
-                  size="xs"
-                  variant="outline"
-                  icon={<ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() => onOpenLifecycleModal({ isOpen: true, mode: 'restore_archived' })}
-                >
-                  {stxt(
-                    language,
-                    `Restore (${archivedCount})`,
-                    `Restaurer (${archivedCount})`,
-                    `استعادة (${archivedCount})`
-                  )}
-                </AtriumButton>
-              )}
+              {archivedCount > 0 && (() => {
+                const restoreLabel = stxt(
+                  language,
+                  `Restore (${archivedCount})`,
+                  `Restaurer (${archivedCount})`,
+                  `استعادة (${archivedCount})`
+                );
+                return (
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      data-no-liquid="true"
+                      data-sq="ctl-sm"
+                      data-sq-border="solid"
+                      onClick={() => onOpenLifecycleModal({ isOpen: true, mode: 'restore_archived' })}
+                      className="w-8 h-8 bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                      title={restoreLabel}
+                      aria-label={restoreLabel}
+                    >
+                      <ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-1 -end-1 min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-semibold leading-[16px] text-center flex items-center justify-center bg-[var(--pri)] text-[var(--on-pri)] tabular-nums"
+                    >
+                      {archivedCount}
+                    </span>
+                  </div>
+                );
+              })()}
               <LiveSegmentedControl
                 size="sm"
                 aria-label={stxt(language, 'Assignments view mode', 'Mode d’affichage', 'طريقة العرض')}

@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
-import { Sp, TUNES, subscribeFrame, wake, checkInstantMotion } from './kineticMotion';
-import { clamp, computePanelMetrics } from './kineticMath';
+import { X, ChevronUp, ChevronDown, Trash2, Maximize2, Minimize2 } from 'lucide-react';
+import { Sp, TUNES, subscribeFrame, wake, checkInstantMotion, checkReducedMotion } from './kineticMotion';
+import {
+  clamp,
+  computePanelMetrics,
+  computePanelBaseWidth,
+  computePanelFullWidth,
+  canExpandPanel,
+  computePanelExpandMetrics,
+} from './kineticMath';
 import { BinderTabs } from '../live/BinderTabs';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../skeleton/TabTransitionPanel';
@@ -94,16 +101,32 @@ function KineticSlideOverInspectorInner<T>({
   const holdLabelRef = useRef<HTMLSpanElement | null>(null);
   const holdTextWrapRef = useRef<HTMLSpanElement | null>(null);
 
+  const PANEL_INSET_PX = 12;
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(() =>
+    typeof window !== 'undefined' ? canExpandPanel(window.innerWidth, PANEL_INSET_PX) : true
+  );
+
   const openerRef = useRef<HTMLElement | null>(null);
   const isHoldingRef = useRef(false);
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
+  const isExpandedRef = useRef(isExpanded);
+  isExpandedRef.current = isExpanded;
+  const baseWidthRef = useRef<number>(
+    typeof window !== 'undefined' ? computePanelBaseWidth(window.innerWidth, PANEL_INSET_PX) : 580
+  );
+  const fullWidthRef = useRef<number>(
+    typeof window !== 'undefined' ? computePanelFullWidth(window.innerWidth, PANEL_INSET_PX) : 1200
+  );
 
   const ppRef = useRef<Sp | null>(null);
+  const expRef = useRef<Sp | null>(null);
   const holdRef = useRef<Sp | null>(null);
 
   if (!ppRef.current) {
     ppRef.current = new Sp(0, TUNES.panel);
+    expRef.current = new Sp(0, TUNES.panelExpand);
     holdRef.current = new Sp(0, 22);
   }
 
@@ -137,8 +160,9 @@ function KineticSlideOverInspectorInner<T>({
   const binderMotion = binderMotionRef.current;
 
   const lastPanelKeyRef = useRef<string>('');
+  const lastExpandKeyRef = useRef<string>('');
   const lastHoldQRef = useRef<number>(-1);
-  const panelWillChangeRef = useRef<boolean>(false);
+  const panelWillChangeRef = useRef<string>('');
 
   const defaultHoldIdle =
     deleteLabel ||
@@ -152,10 +176,24 @@ function KineticSlideOverInspectorInner<T>({
 
   const drawPanel = useCallback(() => {
     const pp = ppRef.current;
+    const exp = expRef.current;
     const hold = holdRef.current;
-    if (!pp || !hold) return;
+    if (!pp || !exp || !hold) return;
 
-    const panelTravel = panelRef.current?.offsetWidth ? panelRef.current.offsetWidth + 40 : 620;
+    const em = computePanelExpandMetrics(exp.x, baseWidthRef.current, fullWidthRef.current);
+    const shouldApplyWidth = !(exp.t === 0 && exp.rest() && em.isAtCollapsedEdge);
+    const expandKey = shouldApplyWidth ? `${em.widthPx}` : 'css';
+    if (expandKey !== lastExpandKeyRef.current) {
+      lastExpandKeyRef.current = expandKey;
+      if (panelRef.current) {
+        panelRef.current.style.width = shouldApplyWidth ? `${em.widthPx}px` : '';
+      }
+    }
+
+    const currentW = shouldApplyWidth
+      ? em.widthPx
+      : panelRef.current?.offsetWidth || baseWidthRef.current || 580;
+    const panelTravel = currentW + 40;
     const isRtl =
       typeof document !== 'undefined' &&
       (document.documentElement.dir === 'rtl' || document.documentElement.getAttribute('dir') === 'rtl');
@@ -167,9 +205,18 @@ function KineticSlideOverInspectorInner<T>({
     const panelKey = `${vis}|${txQ}|${opQ}|${ptr}`;
 
     const isPanelMoving = !pp.rest();
-    if (isPanelMoving !== panelWillChangeRef.current) {
-      panelWillChangeRef.current = isPanelMoving;
-      if (panelRef.current) panelRef.current.style.willChange = isPanelMoving ? 'transform' : '';
+    const isExpandMoving = !exp.rest();
+    const nextWillChange =
+      isPanelMoving && isExpandMoving
+        ? 'transform, width'
+        : isPanelMoving
+        ? 'transform'
+        : isExpandMoving
+        ? 'width'
+        : '';
+    if (nextWillChange !== panelWillChangeRef.current) {
+      panelWillChangeRef.current = nextWillChange;
+      if (panelRef.current) panelRef.current.style.willChange = nextWillChange;
       if (scrimRef.current) scrimRef.current.style.willChange = isPanelMoving ? 'opacity' : '';
     }
 
@@ -184,6 +231,23 @@ function KineticSlideOverInspectorInner<T>({
         scrimRef.current.style.opacity = String(opQ);
         scrimRef.current.style.pointerEvents = ptr;
       }
+    }
+
+    if (
+      !isOpenRef.current &&
+      !pm.visible &&
+      (exp.x !== 0 || exp.t !== 0 || isExpandedRef.current)
+    ) {
+      exp.t = 0;
+      exp.x = 0;
+      exp.v = 0;
+      isExpandedRef.current = false;
+      lastExpandKeyRef.current = 'css';
+      if (panelRef.current) {
+        panelRef.current.style.width = '';
+        panelRef.current.removeAttribute('data-expanded');
+      }
+      setIsExpanded(false);
     }
 
     const hp = clamp(hold.x / 100, 0, 1);
@@ -229,11 +293,60 @@ function KineticSlideOverInspectorInner<T>({
     resetKey: isOpen ? activeId : null,
   });
 
+  const syncViewportMetrics = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    baseWidthRef.current = computePanelBaseWidth(vw, PANEL_INSET_PX);
+    fullWidthRef.current = computePanelFullWidth(vw, PANEL_INSET_PX);
+    setCanExpand(canExpandPanel(vw, PANEL_INSET_PX));
+    lastExpandKeyRef.current = '';
+  }, []);
+
+  useLayoutEffect(() => {
+    const exp = expRef.current;
+    if (!exp || !isOpen) return;
+    syncViewportMetrics();
+    exp.setTarget(isExpanded ? 100 : 0);
+    if (panelRef.current) {
+      if (isExpanded) {
+        panelRef.current.setAttribute('data-expanded', 'true');
+      } else {
+        panelRef.current.removeAttribute('data-expanded');
+      }
+    }
+    if (checkInstantMotion() || checkReducedMotion()) {
+      exp.snap();
+    }
+    drawPanel();
+    if (!checkInstantMotion() && !checkReducedMotion()) {
+      wake();
+    }
+  }, [isExpanded, isOpen, drawPanel, syncViewportMetrics]);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    let raf = 0;
+    const onResize = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        syncViewportMetrics();
+        drawPanel();
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [isOpen, syncViewportMetrics, drawPanel]);
+
   useLayoutEffect(() => {
     const pp = ppRef.current;
     if (!pp) return;
 
     if (isOpen && activeItem) {
+      syncViewportMetrics();
       openerRef.current = openerElement || (document.activeElement as HTMLElement | null);
       if (panelRef.current) {
         panelRef.current.setAttribute('aria-hidden', 'false');
@@ -259,11 +372,11 @@ function KineticSlideOverInspectorInner<T>({
       if (panelRef.current) {
         panelRef.current.setAttribute('aria-hidden', 'true');
       }
-      if (checkInstantMotion()) {
+      if (checkInstantMotion() || checkReducedMotion()) {
         pp.snap();
       }
       drawPanel();
-      if (!checkInstantMotion()) {
+      if (!checkInstantMotion() && !checkReducedMotion()) {
         wake();
       }
 
@@ -302,6 +415,12 @@ function KineticSlideOverInspectorInner<T>({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        if (isExpandedRef.current) {
+          e.preventDefault();
+          isExpandedRef.current = false;
+          setIsExpanded(false);
+          return;
+        }
         onClose();
         return;
       }
@@ -352,8 +471,10 @@ function KineticSlideOverInspectorInner<T>({
   useEffect(() => {
     return () => {
       ppRef.current?.destroy();
+      expRef.current?.destroy();
       holdRef.current?.destroy();
       ppRef.current = null;
+      expRef.current = null;
       holdRef.current = null;
     };
   }, []);
@@ -475,6 +596,47 @@ function KineticSlideOverInspectorInner<T>({
                 </button>
               </>
             )}
+            {canExpand && (
+              <button
+                type="button"
+                data-no-liquid="true"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                aria-expanded={isExpanded}
+                aria-label={
+                  isExpanded
+                    ? language === 'ar'
+                      ? 'تصغير اللوحة'
+                      : language === 'fr'
+                      ? 'Réduire le panneau'
+                      : 'Collapse drawer'
+                    : language === 'ar'
+                    ? 'توسيع اللوحة'
+                    : language === 'fr'
+                    ? 'Agrandir le panneau'
+                    : 'Expand drawer'
+                }
+                title={
+                  isExpanded
+                    ? language === 'ar'
+                      ? 'تصغير'
+                      : language === 'fr'
+                      ? 'Réduire'
+                      : 'Collapse'
+                    : language === 'ar'
+                    ? 'توسيع'
+                    : language === 'fr'
+                    ? 'Agrandir'
+                    : 'Expand'
+                }
+                className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] hover:bg-[var(--atr-hl)] transition-colors cursor-pointer"
+              >
+                {isExpanded ? (
+                  <Minimize2 size={16} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={16} strokeWidth={2} aria-hidden="true" />
+                )}
+              </button>
+            )}
             <button
               ref={closeBtnRef}
               type="button"
@@ -588,7 +750,9 @@ function KineticSlideOverInspectorInner<T>({
                   >
                     <div
                       ref={binderPanelRef}
-                      className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
+                      className={`flex flex-col gap-[var(--drawer-section-gap,24px)] w-full ${
+                        isExpanded ? 'max-w-[980px] mx-auto' : ''
+                      }`}
                     >
                       <TabTransitionPanel
                         surface="binder"
@@ -619,7 +783,11 @@ function KineticSlideOverInspectorInner<T>({
                   onDelete ? 'pb-16' : 'pb-5'
                 } select-text`}
               >
-                <div className="flex flex-col gap-[var(--drawer-section-gap,24px)]">
+                <div
+                  className={`flex flex-col gap-[var(--drawer-section-gap,24px)] w-full ${
+                    isExpanded ? 'max-w-[980px] mx-auto' : ''
+                  }`}
+                >
                   {renderBody(activeItem, activeTab, entranceEpoch)}
                 </div>
               </div>

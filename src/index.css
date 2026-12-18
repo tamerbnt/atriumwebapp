@@ -2798,6 +2798,182 @@ div[tabindex],
   opacity: 0;
 }
 
+/* ══ Desktop-Spec Floating Bulk Action Pill (matches Undo & Notification Pill) ══ */
+.atrium-bulk-pill {
+  position: fixed;
+  top: var(--inset, 12px);
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--edge-fab-size, 40px);
+  max-width: calc(100vw - 24px);
+  padding-block: 4px;
+  padding-inline-start: 12px;
+  padding-inline-end: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 9999px;
+  border: 0;
+  background-color: var(--pri);
+  color: var(--on-pri);
+  font-family: var(--font-ui);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--app) 88%, transparent),
+    0 8px 22px -4px color-mix(in srgb, var(--pri) 55%, transparent),
+    0 3px 10px color-mix(in srgb, var(--hero, var(--ink)) 22%, transparent);
+  user-select: none;
+  transition:
+    background-color 150ms ease,
+    box-shadow 220ms ease;
+}
+
+.atrium-bulk-pill::-webkit-scrollbar {
+  display: none;
+}
+
+.atrium-bulk-pill:hover {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--app) 94%, transparent),
+    0 10px 26px -4px color-mix(in srgb, var(--pri) 65%, transparent),
+    0 4px 12px color-mix(in srgb, var(--hero, var(--ink)) 26%, transparent);
+}
+
+.atrium-bulk-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  margin-inline-end: 4px;
+  flex-shrink: 0;
+  color: var(--on-pri);
+  background-color: color-mix(in srgb, var(--on-pri) 16%, transparent);
+}
+
+.atrium-bulk-msg {
+  font: var(--t-small);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--on-pri);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 6px;
+  flex-shrink: 0;
+}
+
+.atrium-bulk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: none;
+  cursor: pointer;
+  color: var(--on-pri);
+  background-color: color-mix(in srgb, var(--on-pri) 16%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms ease,
+    transform 120ms ease,
+    opacity 150ms ease,
+    filter 150ms ease;
+}
+
+.atrium-bulk-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.atrium-bulk-btn:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--on-pri) 26%, transparent);
+}
+
+.atrium-bulk-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.atrium-bulk-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.atrium-bulk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.atrium-bulk-btn[data-tone="accent"] {
+  background-color: var(--on-pri);
+  color: var(--pri);
+}
+
+.atrium-bulk-btn[data-tone="accent"]:hover:not(:disabled),
+.atrium-bulk-btn[data-tone="accent"]:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--on-pri) 88%, var(--app));
+}
+
+.atrium-bulk-btn[data-tone="danger"] {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--danger-bg), var(--danger-bg));
+  color: var(--danger-fg);
+}
+
+.atrium-bulk-btn[data-tone="danger"]:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.atrium-bulk-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-inline-start: 2px;
+  border: none;
+  background: transparent;
+  color: var(--on-pri);
+  opacity: 0.85;
+  cursor: pointer;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.atrium-bulk-dismiss:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--on-pri) 18%, transparent);
+}
+
+.atrium-bulk-dismiss:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atrium-bulk-pill,
+  .atrium-bulk-btn,
+  .atrium-bulk-dismiss {
+    transition: none;
+  }
+}
+
+[data-atr-motion='off'] .atrium-bulk-pill,
+[data-atr-motion='off'] .atrium-bulk-btn,
+[data-atr-motion='off'] .atrium-bulk-dismiss {
+  transition: none !important;
+}
+
 /* Universal Shimmer & Skeleton Animations */
 @keyframes atrium-shimmer {
   0% { transform: translateX(-100%); }
@@ -5793,3 +5969,117 @@ html[data-atr-motion="off"] .stairs-curtain-crest {
 [class~='bg-[var(--bar)]'] {
   background: var(--bar);
 }
+
+/* Slim Hover-to-Peek KPI Accordion Banner */
+.kpi-acc-blur {
+  display: inline-block;
+  filter: blur(0px);
+  opacity: 1;
+  transform: translateZ(0) scale(1);
+  transition:
+    filter 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: filter, opacity, transform;
+}
+.kpi-acc-blur[data-masked='true'] {
+  filter: blur(8px);
+  opacity: 0.86;
+  transform: translateZ(0) scale(0.97);
+}
+.kpi-acc-chevron {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kpi-acc-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+.kpi-acc-drawer[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.kpi-acc-drawer-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.kpi-acc-spot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    220px circle at var(--spot-x, 85%) var(--spot-y, 18%),
+    color-mix(in srgb, var(--pri) 14%, transparent),
+    transparent 72%
+  );
+}
+.kpi-acc-spot[data-tone='emerald']::before {
+  background: radial-gradient(
+    220px circle at var(--spot-x, 85%) var(--spot-y, 18%),
+    color-mix(in srgb, var(--ok-fg) 14%, transparent),
+    transparent 72%
+  );
+}
+.kpi-acc-spot[data-tone='dark']::before {
+  opacity: 0.35;
+  background: radial-gradient(
+    240px circle at var(--spot-x, 85%) var(--spot-y, 18%),
+    color-mix(in srgb, var(--logo) 22%, transparent),
+    transparent 72%
+  );
+}
+.kpi-acc-spot:hover::before,
+.kpi-acc-spot[data-active='true']::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-acc-blur,
+  .kpi-acc-chevron,
+  .kpi-acc-drawer,
+  .kpi-acc-spot::before {
+    transition-duration: 0.01ms !important;
+  }
+}
+html[data-atr-motion='off'] .kpi-acc-blur,
+html[data-atr-motion='off'] .kpi-acc-chevron,
+html[data-atr-motion='off'] .kpi-acc-drawer,
+html[data-atr-motion='off'] .kpi-acc-spot::before {
+  transition-duration: 0ms !important;
+}
+
+/* Unified TopBar-style ghost hover effect for second-pod toolbar icon buttons */
+[data-toolbar-tools="true"] button[data-no-liquid="true"][data-sq="ctl"]:not([class*="bg-[var(--pri)]"]):not([class*="rose-"]) {
+  background: transparent;
+  color: var(--muted);
+  --sq-stroke: transparent;
+  transition: background-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-toolbar-tools="true"] button[data-no-liquid="true"][data-sq="ctl"]:not([class*="bg-[var(--pri)]"]):not([class*="rose-"]):hover:not(:disabled),
+[data-toolbar-tools="true"] button[data-no-liquid="true"][data-sq="ctl"]:not([class*="bg-[var(--pri)]"]):not([class*="rose-"]):focus-visible:not(:disabled) {
+  background: var(--atr-ghost-hover, var(--hover));
+  color: var(--ink);
+}
+[data-toolbar-tools="true"] button[data-no-liquid="true"][data-sq="ctl"]:not([class*="bg-[var(--pri)]"]):not([class*="rose-"]):active:not(:disabled) {
+  transform: scale(0.96);
+}
+[data-toolbar-tools="true"] .e:hover:not(:disabled):not([aria-checked="true"]) {
+  background: var(--atr-ghost-hover, var(--hover));
+  color: var(--ink);
+}
+html[data-atr-motion='off'] [data-toolbar-tools="true"] button[data-no-liquid="true"][data-sq="ctl"] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-toolbar-tools="true"] button[data-no-liquid="true"][data-sq="ctl"] {
+    transition: none;
+  }
+}
+

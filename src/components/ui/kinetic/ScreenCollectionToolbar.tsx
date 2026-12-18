@@ -8,9 +8,10 @@ import {
 } from 'lucide-react';
 import { Seek } from '../Seek';
 import { LiveSegmentedControl, SegmentedOption } from '../live/LiveSegmentedControl';
-import { LiquidButton } from '@/atrium/core';
+import { LiveIconButton } from '../live/LiveIconButton';
 import { ScreenPodBridgeContext } from './ScreenPod';
 import { ListAdvancedMenuButton } from './ListAdvancedMenuButton';
+import { ExportIconButton } from './ExportIconButton';
 
 export interface ActiveFilterChip {
   key: string;
@@ -51,12 +52,6 @@ export interface ScreenCollectionToolbarProps {
   onResetAllFilters?: () => void;
 }
 
-const EXPORT_BTN_STYLE: React.CSSProperties = {
-  height: 'var(--btn-h, 40px)',
-  maxHeight: 'var(--btn-h, 40px)',
-  width: 'clamp(108px, 8.5vw, 128px)',
-};
-
 export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = React.memo(({
   title,
   liveRegionText,
@@ -89,19 +84,26 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
   onResetAllFilters,
 }) => {
   const viewSwitcherOptions = useMemo(() => {
+    const listLabel =
+      language === 'ar' ? 'عرض القائمة' : language === 'fr' ? 'Vue liste' : 'List View';
+    const gridLabel =
+      language === 'ar' ? 'عرض الشبكة' : language === 'fr' ? 'Vue grille' : 'Grid View';
+    const calLabel =
+      language === 'ar' ? 'عرض التقويم' : language === 'fr' ? 'Vue calendrier' : 'Calendar View';
     const opts: SegmentedOption[] = [
-      { value: 'list', icon: <List size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': 'List View' },
-      { value: 'grid', icon: <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': 'Grid View' },
+      { value: 'list', icon: <List size={20} strokeWidth={1.8} aria-hidden="true" />, tooltip: listLabel, 'aria-label': listLabel },
+      { value: 'grid', icon: <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />, tooltip: gridLabel, 'aria-label': gridLabel },
     ];
     if (showCalendarToggle) {
       opts.push({
         value: 'calendar',
         icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-        'aria-label': 'Calendar View',
+        tooltip: calLabel,
+        'aria-label': calLabel,
       });
     }
     return opts;
-  }, [showCalendarToggle]);
+  }, [showCalendarToggle, language]);
 
   const exportLabels = useMemo(
     () => ({
@@ -244,6 +246,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             shutSize={40}
             openWidth={220}
             shape="squircle"
+            variant="ghost"
             className="shrink-0 max-w-full"
           />
 
@@ -261,21 +264,23 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             </div>
           )}
 
-          {/* 3. Advanced Filters Trigger Button (icon-only) */}
+          {/* 3. Advanced Filters Trigger Button (icon-only, matching TopBar hover) */}
           {onToggleFilterModal && (
-            <div className="relative shrink-0 sq-elev-card">
-              <button
+            <div className="relative shrink-0">
+              <LiveIconButton
                 ref={filterButtonRef}
                 type="button"
-                data-no-liquid="true"
-                data-sq="ctl"
-                data-sq-border="solid"
+                data-filter-trigger="true"
+                size={40}
+                shape="squircle"
+                tone="ghost"
                 onClick={onToggleFilterModal}
-                className={`relative w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] flex items-center justify-center t-btn cursor-pointer transition-colors select-none ${
+                badge={activeFiltersCount > 0 ? activeFiltersCount : null}
+                className={
                   hasActiveAdvancedFilters || isFilterModalOpen
-                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--sq-stroke:var(--pri)]'
-                    : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
-                }`}
+                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--ob:var(--brand-text)]'
+                    : ''
+                }
                 title={
                   language === 'ar'
                     ? 'مرشحات متقدمة'
@@ -299,30 +304,14 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                     : 'Advanced Filters'
                 }
                 aria-expanded={isFilterModalOpen}
-              >
-                <span
-                  className={`inline-flex items-center justify-center shrink-0 ${
-                    hasActiveAdvancedFilters || isFilterModalOpen
-                      ? 'text-[var(--brand-text)]'
-                      : 'text-[var(--muted)]'
-                  }`}
-                >
-                  <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-                </span>
-              </button>
-              {activeFiltersCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold leading-[18px] text-center flex items-center justify-center bg-[var(--pri)] text-[var(--on-pri)] tabular-nums"
-                >
-                  {activeFiltersCount}
-                </span>
-              )}
+                aria-haspopup="dialog"
+                icon={<SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />}
+              />
             </div>
           )}
 
-          {/* 4 & 5. View Switcher + Liquid Export Button + Three-Dots Advanced Menu */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* 4 & 5. View Switcher + Export Icon Button + Three-Dots Advanced Menu */}
+          <div data-toolbar-tools="true" className="flex items-center gap-2 shrink-0">
             {showViewToggle && (
               <LiveSegmentedControl
                 size="md"
@@ -342,16 +331,12 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             )}
             {extraTrailingControls}
             {handleExportPress && (
-              <LiquidButton
-                kind="export"
+              <ExportIconButton
                 size={40}
-                tone="accent"
-                labels={exportLabels}
+                language={language}
                 onPress={handleExportPress}
                 title={exportTooltip || exportLabels.idle}
                 aria-label={exportTooltip || exportLabels.idle}
-                className="shrink-0 !h-10 !max-h-10"
-                style={EXPORT_BTN_STYLE}
               />
             )}
             <ListAdvancedMenuButton

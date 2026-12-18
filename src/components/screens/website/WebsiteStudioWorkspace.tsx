@@ -3298,15 +3298,18 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 setCatalogPriceFilter('all');
               }}
               extraTrailingControls={
-                <Button
+                <button
                   type="button"
-                  tone="soft"
-                  size="sm"
-                  leading={<RefreshCw size={16} strokeWidth={2} aria-hidden="true" className={isResyncingCatalog ? 'animate-spin' : ''} />}
+                  data-no-liquid="true"
+                  data-sq="ctl"
+                  data-sq-border="solid"
                   onClick={handleResyncCatalog}
+                  className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                  title={L('Sync ERP', 'Synchro ERP', 'تحديث الأسعار')}
+                  aria-label={L('Sync ERP', 'Synchro ERP', 'تحديث الأسعار')}
                 >
-                  {L('Sync ERP', 'Synchro ERP', 'تحديث الأسعار')}
-                </Button>
+                  <RefreshCw size={16} strokeWidth={2} aria-hidden="true" className={isResyncingCatalog ? 'animate-spin' : ''} />
+                </button>
               }
             />
 
@@ -3757,15 +3760,18 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               activeChips={inboxFilterChips}
               extraTrailingControls={
                 !isScopedInboxOnly ? (
-                  <Button
+                  <button
                     type="button"
-                    tone="soft"
-                    size="sm"
+                    data-no-liquid="true"
+                    data-sq="ctl"
+                    data-sq-border="solid"
                     onClick={() => handleCopyLink(publicSiteUrl)}
-                    leading={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
+                    className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    title={L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
+                    aria-label={L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
                   >
-                    {L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
-                  </Button>
+                    <Copy size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
                 ) : undefined
               }
               onResetAllFilters={() => {

@@ -22,7 +22,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { LiquidButton, Menu, type MenuEntry } from '@/atrium/core';
+import { Menu, type MenuEntry } from '@/atrium/core';
+import { ExportIconButton } from '../../ui/kinetic/ExportIconButton';
 import type { SparkPoint } from '@/atrium';
 import {
   selectCurrentBiKpiDefinitionsFromState,
@@ -1500,15 +1501,12 @@ export const WorkspaceScreen: React.FC = () => {
                 )}
               />
             )}
-            <LiquidButton
-              kind="export"
+            <ExportIconButton
               size={40}
-              tone="accent"
-              labels={exportLabels}
+              language={language}
               onPress={handleLiquidExport}
               title={t('phase2_bi_export_csv', language)}
               aria-label={t('phase2_bi_export_csv', language)}
-              className="shrink-0 !h-10 !max-h-10"
             />
           </>
         }
