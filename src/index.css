@@ -72,7 +72,7 @@ html[data-atr-motion='off']::view-transition-new(*) {
   --color-pod-border: var(--line);
   --color-main-panel: var(--panel);
   --color-page-bg: var(--app);
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Allo', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-barlow: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   --font-display: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
 }
@@ -523,12 +523,39 @@ html[data-atr-motion='off']::view-transition-new(*) {
 
 /* Self-hosted fonts (zero external Google Fonts round-trip) */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Allo';
   font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('/fonts/Inter-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-weight: 100 900;
+  font-display: block;
+  src: url('/fonts/AlloVariableFriendly.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url('/fonts/Allo-Oblique.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: italic;
+  font-weight: 500;
+  font-display: block;
+  src: url('/fonts/Allo-MediumOblique.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: italic;
+  font-weight: 600;
+  font-display: block;
+  src: url('/fonts/Allo-SemiBoldOblique.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: italic;
+  font-weight: 700;
+  font-display: block;
+  src: url('/fonts/Allo-BoldOblique.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Cairo';
@@ -709,8 +736,9 @@ html[data-atr-motion='off']::view-transition-new(*) {
     background-color: var(--color-window-bg);
     color: var(--text-1);
     font: var(--t-body);
+    font-optical-sizing: auto;
     letter-spacing: var(--tr-13);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "ss03", "ss05", "calt";
     font-variant-numeric: tabular-nums;
     text-rendering: auto;
     margin: 0;
@@ -718,6 +746,14 @@ html[data-atr-motion='off']::view-transition-new(*) {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
+  }
+
+  input,
+  textarea,
+  select,
+  code,
+  pre {
+    font-feature-settings: "ss03", "ss05", "clig" 0;
   }
 
   [data-theme="dark"] body,
@@ -2193,7 +2229,7 @@ div[tabindex],
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  width: min(var(--frame, 260px), 100%);
+  width: var(--frame, 260px);
   max-width: 100%;
   height: var(--frameh, 40px);
   font-family: var(--font-ui);
@@ -2202,7 +2238,7 @@ div[tabindex],
 
 .sek-skin {
   position: relative;
-  width: min(var(--w), 100%);
+  width: var(--w);
   max-width: 100%;
   height: var(--shut);
   border-radius: var(--sek-r, 9999px);
@@ -3766,7 +3802,7 @@ div[tabindex],
   align-items: center;
   gap: calc(var(--h) * 0.2);
   white-space: nowrap;
-  font: 500 calc(var(--h) * 0.3) / 1.15 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 500 calc(var(--h) * 0.3) / 1.15 var(--font-ui);
   color: var(--bead-mut);
   background: transparent;
   overflow: visible;
@@ -3786,7 +3822,7 @@ div[tabindex],
 }
 
 [dir='rtl'] .atr-bead-tab {
-  font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+  font-family: 'Cairo', var(--font-ui);
 }
 
 .atr-bead-tab:focus-visible {
@@ -3927,7 +3963,7 @@ div[tabindex],
   align-items: stretch;
   padding-inline: var(--binder-edge);
   gap: var(--binder-gap);
-  font-family: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', var(--font-ui);
   font-weight: 600;
   font-size: var(--binder-fs);
   line-height: 1;
@@ -3936,7 +3972,7 @@ div[tabindex],
 }
 
 [dir='rtl'] .atr-binder-ly {
-  font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+  font-family: 'Cairo', var(--font-ui);
 }
 
 .atr-binder-lyA {
@@ -4556,7 +4592,7 @@ div[tabindex],
 }
 
 .atrium-guide-label {
-  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-family: var(--font-ui, 'Allo', sans-serif);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -4600,7 +4636,7 @@ div[tabindex],
 
 .atrium-guide-body {
   margin: 0 0 14px;
-  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-family: var(--font-ui, 'Allo', sans-serif);
   font-size: 14.5px;
   line-height: 1.52;
   color: var(--atr-ink-2);
@@ -4621,7 +4657,7 @@ div[tabindex],
   border-radius: var(--r-ctl-sm, 10px);
   background: var(--atr-hl);
   border: 1px solid var(--line);
-  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-family: var(--font-ui, 'Allo', sans-serif);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.38;
@@ -4652,7 +4688,7 @@ div[tabindex],
   border-radius: var(--r-ctl, 12px);
   background: var(--pri);
   color: var(--on-pri);
-  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-family: var(--font-ui, 'Allo', sans-serif);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -4681,7 +4717,7 @@ div[tabindex],
   border: 0;
   padding: 7px 6px;
   border-radius: var(--r-bar-ctl, 8px);
-  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-family: var(--font-ui, 'Allo', sans-serif);
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
@@ -4774,7 +4810,7 @@ div[tabindex],
   border-radius: var(--r-ctl, 12px);
   background: var(--tip-bg);
   color: var(--tip-fg);
-  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-family: var(--font-ui, 'Allo', sans-serif);
   font-size: 13.5px;
   font-weight: 500;
   border: 1px solid rgba(255, 255, 255, 0.12);

@@ -1988,7 +1988,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         {isPhase2_5Enabled() && displayScfViewMode === 'shared_scf' ? (
           <ScfAccountingWorkspace sourceVerticalFilter="legal_accounting" compactHeader />
         ) : (
-          <>
+          <div className="space-y-6">
 
         <ScreenKpiBanner
           heading={
@@ -2125,7 +2125,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           />
           </TabTransitionPanel>
         </ScreenPod>
-          </>
+          </div>
         )}
         </TabTransitionPanel>
 

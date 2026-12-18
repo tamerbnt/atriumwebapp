@@ -877,7 +877,7 @@ describe('Atrium 16-category template & motion system', () => {
       );
       const ssrHtml = renderPublishedPublicSiteHtml({ site, lang });
       expect(ssrHtml).toContain(`dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`);
-      expect(ssrHtml).toContain("url('/fonts/Inter-latin.woff2')");
+      expect(ssrHtml).toContain("url('/fonts/AlloVariableFriendly.woff2')");
       expect(ssrHtml).toContain("url('/fonts/Cairo-arabic.woff2')");
       expect(ssrHtml).toContain('h2.atr-sec-title{font-size:42px;line-height:1}');
       expect(ssrHtml).toContain('class="atr-sched-pill"');

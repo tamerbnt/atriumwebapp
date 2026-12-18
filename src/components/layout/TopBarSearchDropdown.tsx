@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Command, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { computePosition } from '../../atrium/components/Panel/position';
 import {
   getGlobalState,
@@ -47,10 +47,10 @@ export interface TopBarSearchDropdownProps {
   anchorRef: React.RefObject<HTMLElement | null>;
   listboxId?: string;
   onClose: () => void;
-  onOpenCommandPalette?: (initialQuery?: string) => void;
   onOpenVoucherModal?: () => void;
   onOpenMemberModal?: (memberId?: string) => void;
   onAfterSelect?: () => void;
+  align?: 'start' | 'end';
 }
 
 const DROPDOWN_MAX_HEIGHT = 480;
@@ -65,10 +65,10 @@ const TopBarSearchDropdownBody = React.forwardRef<
       anchorRef,
       listboxId = 'topbar-search-listbox',
       onClose,
-      onOpenCommandPalette,
       onOpenVoucherModal,
       onOpenMemberModal,
       onAfterSelect,
+      align = 'start',
     },
     ref
   ) => {
@@ -174,17 +174,25 @@ const TopBarSearchDropdownBody = React.forwardRef<
         DROPDOWN_MAX_HEIGHT,
         panelRef.current?.offsetHeight || 380
       );
+      const placement =
+        align === 'start'
+          ? isRtl
+            ? 'bottom-end'
+            : 'bottom-start'
+          : isRtl
+          ? 'bottom-start'
+          : 'bottom-end';
       const pos = computePosition(
         rect,
         panelW,
         estimatedH,
-        isRtl ? 'bottom-start' : 'bottom-end',
+        placement,
         6,
         { width: vw, height: vh },
         12
       );
       setCoords({ top: pos.top, left: pos.left, width: panelW });
-    }, [anchorRef, isRtl]);
+    }, [anchorRef, isRtl, align]);
 
     useLayoutEffect(() => {
       updatePosition();
@@ -277,13 +285,6 @@ const TopBarSearchDropdownBody = React.forwardRef<
         : language === 'fr'
         ? 'Essayez un nom, téléphone, code SKU, ou un mot-clé FR / EN / AR.'
         : 'Try searching by name, phone, code, or FR / EN / AR keywords.';
-
-    const viewAllLabel =
-      language === 'ar'
-        ? `عرض كل النتائج (${results.totalMatches})`
-        : language === 'fr'
-        ? `Voir tous les résultats (${results.totalMatches})`
-        : `View all results (${results.totalMatches})`;
 
     if (typeof document === 'undefined') return null;
 
@@ -451,7 +452,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
           )}
         </div>
 
-        {/* Footer with partial index indicator & Command Palette handoff */}
+        {/* Footer with partial index indicator & keyboard hints */}
         <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] border-t border-[var(--atr-divider)] bg-[var(--panel)] flex items-center justify-between gap-[var(--s2,8px)]">
           <div className="flex items-center gap-[8px] t-cap text-[var(--muted)] min-w-0">
             {results.isPartialIndex ? (
@@ -475,27 +476,6 @@ const TopBarSearchDropdownBody = React.forwardRef<
               </span>
             )}
           </div>
-
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              data-no-liquid="true"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              onClick={() => {
-                onClose();
-                onOpenCommandPalette(query);
-              }}
-              className="inline-flex items-center gap-[6px] px-[8px] py-[4px] rounded-[8px] t-small font-medium text-[var(--brand-text)] hover:bg-[var(--atr-hl)] transition-colors cursor-pointer shrink-0"
-            >
-              <span>{viewAllLabel}</span>
-              <span className="inline-flex items-center gap-[2px] px-[5px] py-[1px] rounded-[5px] bg-[var(--card)] text-[var(--muted)] tabular-nums">
-                <Command size={16} strokeWidth={2} aria-hidden="true" />K
-              </span>
-            </button>
-          )}
         </div>
       </div>,
       document.body

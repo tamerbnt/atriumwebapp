@@ -82,9 +82,6 @@ import {
 const FastSwitchModal = React.lazy(() =>
   import('./components/auth/FastSwitchModal').then((m) => ({ default: m.FastSwitchModal }))
 );
-const CommandPaletteModal = React.lazy(() =>
-  import('./components/modals/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal }))
-);
 const VoucherModal = React.lazy(() =>
   import('./components/modals/VoucherModal').then((m) => ({ default: m.VoucherModal }))
 );
@@ -524,13 +521,10 @@ export default function App() {
     };
   }, []);
 
-  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [commandPaletteInitialQuery, setCommandPaletteInitialQuery] = useState('');
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [hasActivatedMemberModal, setHasActivatedMemberModal] = useState(false);
   const [activatedModals, setActivatedModals] = useState({
-    cmd: false,
     voucher: false,
     lead: false,
     fastSwitch: false,
@@ -583,7 +577,6 @@ export default function App() {
   useEffect(() => {
     setActivatedModals((prev) => {
       const next = {
-        cmd: prev.cmd || isCommandPaletteOpen,
         voucher: prev.voucher || isVoucherModalOpen,
         lead: prev.lead || isLeadModalOpen,
         fastSwitch: prev.fastSwitch || isFastSwitchOpen,
@@ -593,7 +586,6 @@ export default function App() {
         facilitySwitch: prev.facilitySwitch || hasPendingFacilitySwitch,
       };
       if (
-        next.cmd === prev.cmd &&
         next.voucher === prev.voucher &&
         next.lead === prev.lead &&
         next.fastSwitch === prev.fastSwitch &&
@@ -607,7 +599,6 @@ export default function App() {
       return next;
     });
   }, [
-    isCommandPaletteOpen,
     isVoucherModalOpen,
     isLeadModalOpen,
     isFastSwitchOpen,
@@ -628,7 +619,9 @@ export default function App() {
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsCommandPaletteOpen((prev) => !prev);
+        if (typeof document !== 'undefined') {
+          document.querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')?.focus();
+        }
       } else if (
         (e.metaKey || e.ctrlKey) &&
         !e.shiftKey &&
@@ -657,7 +650,6 @@ export default function App() {
         const hasBlockingOverlay =
           e.defaultPrevented ||
           isEditingInput ||
-          isCommandPaletteOpen ||
           isVoucherModalOpen ||
           isMemberModalOpen ||
           isLeadModalOpen ||
@@ -684,7 +676,9 @@ export default function App() {
         }
       } else if (e.key === '/' && !isEditingInput) {
         e.preventDefault();
-        setIsCommandPaletteOpen(true);
+        if (typeof document !== 'undefined') {
+          document.querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')?.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -693,7 +687,6 @@ export default function App() {
     isTopBarCollapsed,
     isTopBarAutoHide,
     isFocusMode,
-    isCommandPaletteOpen,
     isVoucherModalOpen,
     isMemberModalOpen,
     isLeadModalOpen,
@@ -827,14 +820,6 @@ export default function App() {
   const handleCloseVoucherModal = useCallback(() => setIsVoucherModalOpen(false), []);
   const handleOpenLeadModal = useCallback(() => setIsLeadModalOpen(true), []);
   const handleCloseLeadModal = useCallback(() => setIsLeadModalOpen(false), []);
-  const handleOpenCommandPalette = useCallback((initialQuery?: string) => {
-    setCommandPaletteInitialQuery(typeof initialQuery === 'string' ? initialQuery : '');
-    setIsCommandPaletteOpen(true);
-  }, []);
-  const handleCloseCommandPalette = useCallback(() => {
-    setIsCommandPaletteOpen(false);
-    setCommandPaletteInitialQuery('');
-  }, []);
   const handleOpenSearchMemberModal = useCallback(
     (memberId?: string) => {
       if (memberId) {
@@ -999,7 +984,6 @@ export default function App() {
       hasVerifyParamToken: Boolean(verifyParamToken),
       hasConcurrencyConflicts,
       hasOtherOpenModal:
-        isCommandPaletteOpen ||
         isVoucherModalOpen ||
         isMemberModalOpen ||
         isLeadModalOpen ||
@@ -1036,7 +1020,6 @@ export default function App() {
     isPostCurtainSettling,
     verifyParamToken,
     hasConcurrencyConflicts,
-    isCommandPaletteOpen,
     isVoucherModalOpen,
     isMemberModalOpen,
     isLeadModalOpen,
@@ -2637,7 +2620,6 @@ export default function App() {
               <TopBar
                 onOpenVoucherModal={handleOpenVoucherModal}
                 onToggleMobileMenu={handleToggleMobileSidebar}
-                onOpenCommandPalette={handleOpenCommandPalette}
                 onOpenMemberModal={handleOpenSearchMemberModal}
               />
             }
@@ -2734,18 +2716,6 @@ export default function App() {
       }
 
       {/* Global Modals - Loaded On-Demand via React.Suspense & retained for smooth close springs */}
-      {(activatedModals.cmd || isCommandPaletteOpen) && (
-        <React.Suspense fallback={null}>
-          <CommandPaletteModal
-            isOpen={isCommandPaletteOpen}
-            onClose={handleCloseCommandPalette}
-            initialQuery={commandPaletteInitialQuery}
-            onOpenVoucherModal={handleOpenVoucherModal}
-            onOpenMemberModal={handleOpenSearchMemberModal}
-          />
-        </React.Suspense>
-      )}
-
       {(activatedModals.voucher || isVoucherModalOpen) && (
         <React.Suspense fallback={null}>
           <VoucherModal
@@ -2850,7 +2820,6 @@ export default function App() {
           isPostCurtainSettling ||
           !isAuthenticated ||
           Boolean(verifyParamToken) ||
-          isCommandPaletteOpen ||
           isVoucherModalOpen ||
           isMemberModalOpen ||
           isLeadModalOpen ||

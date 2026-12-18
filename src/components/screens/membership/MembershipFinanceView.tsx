@@ -1091,7 +1091,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       {isPhase2_5Enabled() && displayFinanceMode === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="membership_session" />
       ) : (
-        <>
+        <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={isAr ? 'ملخص الخزينة والتدفقات' : isEn ? 'Treasury Overview' : 'Trésorerie & Encaissements'}
@@ -1539,7 +1539,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       {isPhase2_5Enabled() && membershipUnifiedPayments.length > 0 && (
         <UnifiedPaymentsLedgerPanel payments={membershipUnifiedPayments} />
       )}
-        </>
+        </div>
       )}
       </TabTransitionPanel>
 

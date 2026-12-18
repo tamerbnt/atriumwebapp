@@ -787,6 +787,7 @@ export const LogisticsScannerView: React.FC = () => {
         revealKey={scanModeTransition.revealKey}
         skeleton={<VerticalTabSkeleton preset="scanner_intake" />}
       >
+      <div className="space-y-6">
       {displayScanMode === 'Bagging' && (
         <ScreenKpiBanner
           heading={isAr ? 'مؤشرات الفرز والأكياس' : isEn ? 'Hub Sorting & Bags Overview' : 'Indicateurs Tri Quai & Sacs-Navette'}
@@ -1116,6 +1117,7 @@ export const LogisticsScannerView: React.FC = () => {
             </TabTransitionPanel>
           </ScreenPod>
         </div>
+      </div>
       </div>
       </TabTransitionPanel>
 

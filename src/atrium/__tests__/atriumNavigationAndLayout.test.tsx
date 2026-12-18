@@ -28,7 +28,6 @@ import { setLocalStorageItem } from '../../config/localStorageRegistry';
 import { bumpSearchStorageRevision, clearEnterpriseSearchCache, ensureEnterpriseSearchIndex, getSearchCacheDebugInfo, recordRecentSearchSelection, runEnterpriseSearch } from '../../utils/search/enterpriseSearchEngine';
 import { boundedDamerauLevenshtein, findHighlightRanges, normalizeCompactCode, normalizeSearchText, sanitizeLegacyMetadataText } from '../../utils/search/searchNormalizer';
 import { expandSearchTokens } from '../../utils/search/searchDictionaries';
-import { CommandPaletteModal } from '../../components/modals/CommandPaletteModal';
 import { Seek } from '../../components/ui/Seek';
 import { HighlightText } from '../../components/layout/SearchResultPrimitives';
 import { resetUndoEngineForTests, undoLatestForBranch, redoLatestForBranch, configureUndoToastBridge } from '../../services/undoEngine';
@@ -1837,7 +1836,7 @@ describe('Enterprise Contextual TopBar Search & Command Palette', () => {
     expect(elapsedMs).toBeLessThan(80);
   });
 
-  it('renders TopBar, Seek (RTL), and upgraded CommandPaletteModal cleanly in SSR', () => {
+  it('renders TopBar and Seek (RTL) cleanly in SSR without the removed Command Palette button', () => {
     switchToCategory('pos_inventory');
     setLanguageAction('ar', false);
 
@@ -1850,14 +1849,11 @@ describe('Enterprise Contextual TopBar Search & Command Palette', () => {
     expect(seekHtml).toContain('sek-clear');
 
     const topBarHtml = renderToStaticMarkup(
-      <TopBar onOpenVoucherModal={() => {}} onOpenCommandPalette={() => {}} />
+      <TopBar onOpenVoucherModal={() => {}} />
     );
     expect(topBarHtml).toContain('topbar-search-listbox');
-
-    const cmdHtml = renderToStaticMarkup(
-      <CommandPaletteModal isOpen={true} onClose={() => {}} initialQuery="caisse" />
-    );
-    expect(cmdHtml).toContain('command-palette-listbox');
+    expect(topBarHtml).not.toContain('Command palette');
+    expect(topBarHtml).not.toContain('فتح لوحة الأوامر');
   });
 });
 });

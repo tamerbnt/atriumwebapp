@@ -792,7 +792,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
       {settledMainTab === 'deposits' && canViewDeposits ? (
         <VenueFinanceView embedded />
       ) : (
-        <>
+        <div className="space-y-6">
 
       {!hideHeader && !hideKpis && (
         <ScreenKpiBanner
@@ -1149,7 +1149,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         />
         </TabTransitionPanel>
       </ScreenPod>
-        </>
+        </div>
       )}
       </TabTransitionPanel>
 

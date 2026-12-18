@@ -977,7 +977,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       {canViewTuitionTab && displayMainTab === 'tuition' ? (
         <EducationFinanceView embedded />
       ) : (
-        <>
+        <div className="space-y-6">
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الانضباط والتحصيل الدراسي' : isEn ? 'Student Body & Attendance Health' : 'Effectifs & Assiduité Scolaire'}
         language={language}
@@ -1208,7 +1208,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
         />
         </TabTransitionPanel>
       </ScreenPod>
-        </>
+        </div>
       )}
       </TabTransitionPanel>
 

@@ -551,7 +551,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
     }, [stockMovements, activeInspected]);
 
     return (
-      <div className="flex flex-col gap-4">
+      <div className="space-y-6">
         {!canManageCatalogue && (
           <div className="px-4 py-2.5 rounded-[12px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[13px] font-medium text-[var(--text-2)]">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>

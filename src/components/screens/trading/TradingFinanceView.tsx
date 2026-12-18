@@ -634,7 +634,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
       {isPhase2_5Enabled() && tabTransition.settledTab === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="trading_commercial" />
       ) : (
-        <>
+        <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات التحصيل المالي' : isEn ? 'Receivables & Cash Metrics' : 'Indicateurs Trésorerie B2B'}
@@ -972,7 +972,7 @@ export const TradingFinanceView: React.FC<TradingFinanceViewProps> = ({ embedded
       {isPhase2_5Enabled() && unifiedPayments.length > 0 && (
         <UnifiedPaymentsLedgerPanel payments={unifiedPayments} isReadOnly={isReadOnlyAuditor} />
       )}
-        </>
+        </div>
       )}
       </TabTransitionPanel>
 

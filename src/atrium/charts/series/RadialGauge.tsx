@@ -267,7 +267,7 @@ export const RadialGauge: React.FC<RadialGaugeProps> = React.memo(
               textAnchor="middle"
               className="fill-[var(--ax-mut)]"
               style={{
-                fontFamily: "var(--font-ui, 'Inter', sans-serif)",
+                fontFamily: "var(--font-ui, 'Allo', sans-serif)",
                 fontSize: '12px',
                 fontVariantNumeric: 'tabular-nums',
               }}
@@ -280,7 +280,7 @@ export const RadialGauge: React.FC<RadialGaugeProps> = React.memo(
               textAnchor="middle"
               className="fill-[var(--ax-mut)]"
               style={{
-                fontFamily: "var(--font-ui, 'Inter', sans-serif)",
+                fontFamily: "var(--font-ui, 'Allo', sans-serif)",
                 fontSize: '12px',
                 fontVariantNumeric: 'tabular-nums',
               }}

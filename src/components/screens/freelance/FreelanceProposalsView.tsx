@@ -1192,7 +1192,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
           </div>
         </ScreenPod>
       ) : (
-        <>
+        <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={
@@ -1440,7 +1440,7 @@ export const FreelanceProposalsView: React.FC<FreelanceProposalsViewProps> = ({ 
         />
         </TabTransitionPanel>
       </ScreenPod>
-      </>
+      </div>
       )}
       </TabTransitionPanel>
 

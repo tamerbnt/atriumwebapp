@@ -687,6 +687,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
+        className="space-y-6"
         skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
       >
       <ScreenKpiBanner

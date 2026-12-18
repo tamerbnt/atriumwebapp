@@ -250,7 +250,7 @@ export const BubbleScatterChart: React.FC<BubbleScatterChartProps> = React.memo(
                     textAnchor="end"
                     className="fill-[var(--ax-mut)]"
                     style={{
-                      fontFamily: "var(--font-ui, 'Inter', sans-serif)",
+                      fontFamily: "var(--font-ui, 'Allo', sans-serif)",
                       fontSize: '12px',
                       fontVariantNumeric: 'tabular-nums',
                     }}
@@ -276,7 +276,7 @@ export const BubbleScatterChart: React.FC<BubbleScatterChartProps> = React.memo(
                   textAnchor="middle"
                   className="fill-[var(--ax-mut)]"
                   style={{
-                    fontFamily: "var(--font-ui, 'Inter', sans-serif)",
+                    fontFamily: "var(--font-ui, 'Allo', sans-serif)",
                     fontSize: '12px',
                     fontVariantNumeric: 'tabular-nums',
                   }}

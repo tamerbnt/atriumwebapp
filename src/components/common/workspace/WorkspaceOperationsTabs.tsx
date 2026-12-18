@@ -479,6 +479,7 @@ export const WorkspaceCustomersTab: React.FC<{
       >
       {displaySubView === 'customers' && (
         <>
+          <div className="space-y-6">
           <ScreenKpiBanner
             heading={otxt(
               language,
@@ -652,6 +653,7 @@ export const WorkspaceCustomersTab: React.FC<{
               />
             </TabTransitionPanel>
           </ScreenPod>
+          </div>
 
           <KineticFilterModal
             isOpen={isFilterModalOpen}

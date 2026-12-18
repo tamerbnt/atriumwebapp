@@ -1415,7 +1415,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           </div>
         </div>
       ) : (
-      <>
+      <div className="space-y-6">
       <ScreenKpiBanner
         heading={isAr ? 'تخطيط واستخدام القاعات' : isEn ? 'Timetable & Classroom Utilization' : 'Planning & Utilisation des Espaces'}
         language={language}
@@ -1621,7 +1621,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         />
         </TabTransitionPanel>
       </ScreenPod>
-      </>
+      </div>
       )}
       </TabTransitionPanel>
 

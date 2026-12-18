@@ -163,11 +163,11 @@ interface FaqEntry {
 
 const SELF_HOSTED_FONTS_CSS = `
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Allo';
   font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('/fonts/Inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  src: url('/fonts/AlloVariableFriendly.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Cairo';
@@ -217,7 +217,7 @@ html,body{margin:0;padding:0;min-height:100%}
 .atr-mob-menu-btn{display:none;width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.25);align-items:center;justify-content:center;color:#FFFFFF;flex-shrink:0}
 .atr-mob-drawer{position:absolute;top:100%;inset-inline:0;z-index:45;background:#0A0807;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,.15);padding:14px 20px 18px;display:none;flex-direction:column;gap:8px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
 .atr-mob-drawer.open{display:flex}
-.atr-mob-drawer-link{width:100%;padding:10px 12px;border-radius:8px;font:600 14px/1.3 'Inter',sans-serif;text-align:start;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,.12)}
+.atr-mob-drawer-link{width:100%;padding:10px 12px;border-radius:8px;font:600 14px/1.3 'Allo',sans-serif;text-align:start;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,.12)}
 @media(max-width:1023px){#atr-nav-bar,.atr-hdr-cta-desk{display:none !important}.atr-mob-menu-btn{display:inline-flex}}
 #hero{overflow:hidden}
 .atr-hero-grid{max-width:1440px;margin:0 auto;padding:44px clamp(20px,4.44vw,64px);min-height:580px;display:grid;grid-template-columns:1fr;gap:40px;align-items:center}
@@ -262,7 +262,7 @@ html,body{margin:0;padding:0;min-height:100%}
 @media(min-width:1024px){.atr-footer-grid{grid-template-columns:4fr 2fr 3fr 3fr;gap:36px}}
 .atr-empty{border:1px dashed var(--mod-line,#E4DCD5);border-radius:12px;padding:28px 20px;text-align:center;font-size:14px;color:var(--mod-muted,#4A443E)}
 .atr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.atr-search{width:100%;max-width:280px;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:400 14px 'Inter',sans-serif}
+.atr-search{width:100%;max-width:280px;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:400 14px 'Allo',sans-serif}
 .atr-dtl-wrap{display:flex;flex-direction:column;max-height:85vh;overflow:hidden;width:100%}
 .atr-dtl-vis{position:relative;height:192px;width:100%;background:#0E0B0A;overflow:hidden;flex-shrink:0}
 .atr-dtl-vis img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1068,7 +1068,7 @@ export function renderModularPublicSiteHtml(params: {
                 ${
                   total >= 4 || badges.length > 1
                     ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-inline-start:auto">
-                        <select id="atr-listings-sort" aria-label="${escapeHtml(s.sortFeatured)}" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:600 12px 'Inter',sans-serif">
+                        <select id="atr-listings-sort" aria-label="${escapeHtml(s.sortFeatured)}" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:var(--mod-card-bg,#fff);color:var(--mod-fg,#14110F);font:600 12px 'Allo',sans-serif">
                           <option value="featured">${escapeHtml(s.sortFeatured)}</option>
                           <option value="price_asc">${escapeHtml(s.sortPriceAsc)}</option>
                           <option value="price_desc">${escapeHtml(s.sortPriceDesc)}</option>
@@ -1932,15 +1932,15 @@ export function renderModularPublicSiteHtml(params: {
             <div class="atr-cal-filters">
               <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
                 <span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.fromDate)}</span>
-                <input type="date" id="atr-cal-from" value="${escapeHtml(yearMonth)}-06" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif" />
+                <input type="date" id="atr-cal-from" value="${escapeHtml(yearMonth)}-06" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Allo',sans-serif" />
               </label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
                 <span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.toDate)}</span>
-                <input type="date" id="atr-cal-to" value="${escapeHtml(yearMonth)}-09" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif" />
+                <input type="date" id="atr-cal-to" value="${escapeHtml(yearMonth)}-09" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Allo',sans-serif" />
               </label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
                 <span style="color:var(--mod-muted,#4A443E)">${escapeHtml(s.categoryLabel)}</span>
-                <select id="atr-cal-cat" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Inter',sans-serif">
+                <select id="atr-cal-cat" style="height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--mod-line,#E4DCD5);background:#FFFFFF;color:#14110F;font:500 13.5px 'Allo',sans-serif">
                   <option value="">${escapeHtml(s.filterAll)}</option>
                   ${calCatOpts}
                 </select>

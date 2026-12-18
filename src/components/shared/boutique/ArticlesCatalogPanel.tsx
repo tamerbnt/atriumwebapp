@@ -435,27 +435,37 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             )}
           </form>
 
-          <button
-            ref={filterBtnRef}
-            type="button"
-            data-no-liquid="true"
-            data-sq="ctl"
-            data-sq-border="solid"
-            onClick={() => setIsFilterOpen(true)}
-            className={`h-[44px] px-3.5 rounded-[12px] border flex items-center gap-2 text-[13px] font-medium cursor-pointer shrink-0 transition-colors ${
-              activeFilterCount > 0
-                ? 'bg-[var(--atr-hl)] border-[var(--pri)] text-[var(--brand-text)]'
-                : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--pri)]'
-            }`}
-          >
-            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{strings.filterBtn}</span>
+          <div className="relative shrink-0">
+            <button
+              ref={filterBtnRef}
+              type="button"
+              data-no-liquid="true"
+              data-sq="ctl"
+              data-sq-border="solid"
+              onClick={() => setIsFilterOpen(true)}
+              title={strings.filterBtn}
+              aria-label={
+                activeFilterCount > 0
+                  ? `${strings.filterBtn} (${activeFilterCount})`
+                  : strings.filterBtn
+              }
+              className={`w-[44px] h-[44px] rounded-[12px] border flex items-center justify-center cursor-pointer transition-colors ${
+                activeFilterCount > 0
+                  ? 'bg-[var(--atr-hl)] border-[var(--pri)] text-[var(--brand-text)]'
+                  : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--pri)]'
+              }`}
+            >
+              <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
             {activeFilterCount > 0 && (
-              <span className="min-w-[20px] h-[20px] px-1.5 rounded-[6px] bg-[var(--pri)] text-[var(--on-pri)] text-[12px] font-semibold leading-[20px] text-center tabular-nums">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--pri)] text-[var(--on-pri)] text-[11px] font-semibold leading-[18px] text-center tabular-nums"
+              >
                 {activeFilterCount}
               </span>
             )}
-          </button>
+          </div>
 
           {onOpenCustomItem && (
             <button

@@ -912,6 +912,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       >
       {canViewHrTabs && displayTab === 'talents' && (
         <>
+          <div className="space-y-6">
           <ScreenKpiBanner
             heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}
             language={language}
@@ -1086,6 +1087,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             />
             </TabTransitionPanel>
           </ScreenPod>
+          </div>
 
           <KineticFilterModal
             isOpen={isFilterModalOpen}

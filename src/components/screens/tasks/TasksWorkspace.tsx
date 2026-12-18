@@ -1702,7 +1702,7 @@ export const TasksWorkspace: React.FC = () => {
         skeleton={<TasksTabSkeleton tab={tabTransition.activeTab} viewMode={viewMode} />}
       >
       {displayTab !== 'automations' ? (
-        <>
+        <div className="space-y-6">
           <ScreenKpiBanner
             heading={L('Operations & Execution Health', 'Pilotage Opérationnel & Routines', 'مؤشرات الإنجاز والروتين')}
             language={language}
@@ -1901,7 +1901,7 @@ export const TasksWorkspace: React.FC = () => {
           )}
           </TabTransitionPanel>
         </ScreenPod>
-        </>
+        </div>
       ) : (
         /* TAB 4: AUTOMATION RULES IN KINETIC COLLECTION STAGE */
         <ScreenPod>

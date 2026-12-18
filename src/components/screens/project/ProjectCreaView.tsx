@@ -946,6 +946,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
+        className="space-y-6"
         skeleton={
           <VerticalTabSkeleton
             preset={

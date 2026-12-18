@@ -1531,7 +1531,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           </div>
         </ScreenPod>
       ) : (
-        <>
+        <div className="space-y-6">
 
       <ScreenKpiBanner
         heading={
@@ -2040,7 +2040,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         )}
         </TabTransitionPanel>
       </ScreenPod>
-      </>
+      </div>
       )}
       </TabTransitionPanel>
 

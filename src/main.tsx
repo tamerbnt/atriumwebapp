@@ -1,9 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import '@fontsource/space-grotesk/400.css';
-import '@fontsource/space-grotesk/500.css';
-import '@fontsource/space-grotesk/600.css';
 import './index.css';
 import { initUnifiedMotionFromStorage } from './utils/motionCoordinator';
 import { initFluidScrollbar } from './utils/fluidScrollbar';
@@ -41,8 +38,27 @@ if (typeof window !== 'undefined') {
   };
 }
 
+async function ensureUiFontsReady(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    const loads = Promise.allSettled([
+      document.fonts.load('400 13px "Allo"'),
+      document.fonts.load('500 13px "Allo"'),
+      document.fonts.load('600 15px "Allo"'),
+      document.fonts.load('700 13px "Allo"'),
+      document.fonts.ready,
+    ]);
+    await Promise.race([
+      loads,
+      new Promise<void>((resolve) => window.setTimeout(resolve, 600)),
+    ]);
+  } catch {
+    // Non-blocking fallback on restricted environments
+  }
+}
+
 async function bootstrap() {
-  await loadLocale(getResolvedInitialLanguage());
+  await Promise.all([loadLocale(getResolvedInitialLanguage()), ensureUiFontsReady()]);
   createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <App />

@@ -1,7 +1,6 @@
 import React, { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   SlidersHorizontal,
-  ChevronDown,
   List,
   LayoutGrid,
   Calendar,
@@ -52,7 +51,7 @@ export interface ScreenCollectionToolbarProps {
 const EXPORT_BTN_STYLE: React.CSSProperties = {
   height: 'var(--btn-h, 40px)',
   maxHeight: 'var(--btn-h, 40px)',
-  width: 'clamp(124px, 10.5vw, 156px)',
+  width: 'clamp(108px, 8.5vw, 128px)',
 };
 
 export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = React.memo(({
@@ -216,9 +215,9 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
 
   return (
     <div className="flex flex-col gap-[var(--s3,12px)]">
-      <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] w-full pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s1,4px)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-[var(--s4,16px)] gap-y-[var(--s2,8px)] w-full py-[var(--s1,4px)] px-[var(--s3,12px)]">
         {/* Left: Inter SemiBold 17px/22px Pod Title + Polite aria-live count */}
-        <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
+        <div className="flex items-center gap-[var(--s2,8px)] min-w-[160px] flex-1">
           <h2 className="t-pod text-[var(--ink)] truncate">
             {title}
           </h2>
@@ -230,16 +229,16 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
         </div>
 
         {/* Right: Exact Control Order & 40px Height */}
-        <div className="flex flex-wrap items-center justify-end gap-[var(--s2,8px)] min-w-0 max-w-full ms-auto">
+        <div className="flex flex-wrap md:flex-nowrap items-center justify-end gap-[var(--s2,8px)] min-w-0 max-w-full ms-auto">
           {/* 1. Seek Expanding Search */}
           <Seek
             value={searchQuery}
             onChange={onSearchChange}
             placeholder={defaultSearchPlaceholder}
             shutSize={40}
-            openWidth={260}
+            openWidth={220}
             shape="squircle"
-            className="shrink max-w-full"
+            className="shrink-0 max-w-full"
           />
 
           {/* 2. Quick Status Segmented Control */}
@@ -256,7 +255,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             </div>
           )}
 
-          {/* 3. Advanced Filters Trigger Button */}
+          {/* 3. Advanced Filters Trigger Button (icon-only) */}
           {onToggleFilterModal && (
             <div className="relative shrink-0 sq-elev-card">
               <button
@@ -266,7 +265,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                 data-sq="ctl"
                 data-sq-border="solid"
                 onClick={onToggleFilterModal}
-                className={`relative h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn cursor-pointer transition-colors select-none ${
+                className={`relative w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] flex items-center justify-center t-btn cursor-pointer transition-colors select-none ${
                   hasActiveAdvancedFilters || isFilterModalOpen
                     ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--sq-stroke:var(--pri)]'
                     : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
@@ -278,21 +277,41 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                     ? 'Filtres avancés'
                     : 'Advanced Filters'
                 }
+                aria-label={
+                  activeFiltersCount > 0
+                    ? `${
+                        language === 'ar'
+                          ? 'مرشحات متقدمة'
+                          : language === 'fr'
+                          ? 'Filtres avancés'
+                          : 'Advanced Filters'
+                      } (${activeFiltersCount})`
+                    : language === 'ar'
+                    ? 'مرشحات متقدمة'
+                    : language === 'fr'
+                    ? 'Filtres avancés'
+                    : 'Advanced Filters'
+                }
                 aria-expanded={isFilterModalOpen}
               >
-                <span className={`inline-flex items-center justify-center shrink-0 ${hasActiveAdvancedFilters
+                <span
+                  className={`inline-flex items-center justify-center shrink-0 ${
+                    hasActiveAdvancedFilters || isFilterModalOpen
                       ? 'text-[var(--brand-text)]'
-                      : 'text-[var(--muted)]'}`}><SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" /></span>
-                <span>
-                  {language === 'ar' ? 'مرشحات' : language === 'fr' ? 'Filtres' : 'Filters'}
+                      : 'text-[var(--muted)]'
+                  }`}
+                >
+                  <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
-                {activeFiltersCount > 0 && (
-                  <span className="min-w-[var(--badge-h,22px)] h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] rounded-full t-small flex items-center justify-center bg-[var(--pri)] text-[var(--on-pri)] tabular-nums">
-                    {activeFiltersCount}
-                  </span>
-                )}
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--text-2)] dark:text-[var(--text-dark-2)]"><ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 ${ isFilterModalOpen ? 'rotate-180' : '' }`} /></span>
               </button>
+              {activeFiltersCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold leading-[18px] text-center flex items-center justify-center bg-[var(--pri)] text-[var(--on-pri)] tabular-nums"
+                >
+                  {activeFiltersCount}
+                </span>
+              )}
             </div>
           )}
 

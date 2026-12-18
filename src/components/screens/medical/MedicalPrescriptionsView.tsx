@@ -983,7 +983,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
           </div>
         </ScreenPod>
       ) : (
-        <>
+        <div className="space-y-6">
           <ScreenKpiBanner
             heading={
               isAr
@@ -1168,7 +1168,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             />
             </TabTransitionPanel>
           </ScreenPod>
-        </>
+        </div>
       )}
       </TabTransitionPanel>
 

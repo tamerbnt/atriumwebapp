@@ -1275,7 +1275,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
             className="flex-1 min-w-0 flex flex-col"
             style={{
               opacity: 'clamp(0, (var(--open, 1) - 0.36) * 2.5, 1)',
-              fontFamily: "var(--font-sidebar, 'Space Grotesk', sans-serif)",
+              fontFamily: "var(--font-sidebar, 'Allo', sans-serif)",
             }}
           >
             <span className="text-[13.5px] font-semibold leading-[17px] text-[var(--rail-ict)] truncate">

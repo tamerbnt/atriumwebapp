@@ -962,6 +962,7 @@ export const PosOrdersView: React.FC = () => {
       <TabTransitionPanel
         isSwitching={subTabTransition.isSwitching}
         revealKey={subTabTransition.revealKey}
+        className="space-y-6"
         skeleton={
           <VerticalTabSkeleton
             preset={

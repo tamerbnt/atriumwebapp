@@ -110,7 +110,7 @@ export const SidebarMembershipCard: React.FC<SidebarMembershipCardProps> = React
                 style={{
                   fontFamily: isRtl
                     ? "'Cairo', 'Barlow Condensed', sans-serif"
-                    : "'Barlow Condensed', 'Space Grotesk', sans-serif",
+                    : "'Barlow Condensed', 'Allo', sans-serif",
                 }}
                 className="text-[19px] font-bold leading-[20px] tracking-[0.03em] uppercase truncate text-[var(--hero-t)]"
               >

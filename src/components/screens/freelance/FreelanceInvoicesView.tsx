@@ -1226,7 +1226,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       ) : canAccessFinance && displayMainTab === 'taxes' ? (
         <FreelanceFinanceView embedded />
       ) : (
-        <>
+        <div className="space-y-6">
       <ScreenKpiBanner
         heading={
           isAr
@@ -1467,7 +1467,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
         />
         </TabTransitionPanel>
       </ScreenPod>
-        </>
+        </div>
       )}
       </TabTransitionPanel>
 

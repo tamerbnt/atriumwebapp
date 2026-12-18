@@ -1123,7 +1123,7 @@ export const VenueInventoryView: React.FC = () => {
       )}
 
       {displayTab === 'catalog' && (
-        <>
+        <div className="space-y-6">
           <ScreenKpiBanner
             heading={
               isAr
@@ -1464,7 +1464,7 @@ export const VenueInventoryView: React.FC = () => {
         />
         </TabTransitionPanel>
           </ScreenPod>
-        </>
+        </div>
       )}
 
       {displayTab === 'fleet' && canShowFleetTab && (() => {

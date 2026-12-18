@@ -107,14 +107,14 @@ export const SITE_MOTION_CSS = `
   position: relative;
   color: var(--site-fg, var(--ink));
   background: var(--site-bg, var(--cream));
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Allo', system-ui, sans-serif;
 }
 [data-atrium-site="true"]:not([data-preview-overlay-root="true"]) {
   container-type: inline-size;
   container-name: storefront;
 }
 [data-atrium-site="true"][dir="rtl"] {
-  font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+  font-family: 'Cairo', 'Allo', system-ui, sans-serif;
 }
 [data-atrium-site="true"],
 [data-atrium-site="true"] * {
@@ -248,11 +248,11 @@ export const SITE_MOTION_CSS = `
   border-radius: 999px;
   background: var(--a, var(--ink));
   color: var(--a-fg, #FFFFFF);
-  font: 600 14px/1 'Inter', sans-serif;
+  font: 600 14px/1 'Allo', sans-serif;
   white-space: nowrap;
 }
 [data-atrium-site="true"][dir="rtl"] .btn {
-  font-family: 'Cairo', 'Inter', sans-serif;
+  font-family: 'Cairo', 'Allo', sans-serif;
 }
 [data-atrium-site="true"] .btn.ink {
   background: var(--site-fg, var(--ink));
@@ -312,7 +312,7 @@ export const SITE_MOTION_CSS = `
 /* Underline links (.lk2) */
 [data-atrium-site="true"] .lk2 {
   color: inherit;
-  font: 600 14px/1.4 'Inter', sans-serif;
+  font: 600 14px/1.4 'Allo', sans-serif;
   text-decoration: none;
   background: linear-gradient(var(--a), var(--a)) no-repeat 0 100%/0 2px;
   padding-bottom: 3px;
@@ -362,7 +362,7 @@ export const SITE_MOTION_CSS = `
   padding: 10px 14px;
   background: rgba(10, 8, 7, 0.82);
   color: #FFFFFF;
-  font: 500 12.5px 'Inter', sans-serif;
+  font: 500 12.5px 'Allo', sans-serif;
   transform: translateY(100%);
   transition: transform var(--d2) var(--out);
 }
@@ -400,7 +400,7 @@ export const SITE_MOTION_CSS = `
   z-index: 1;
   padding: 8px 13px;
   border-radius: 9px;
-  font: 500 13px/1 'Inter', sans-serif;
+  font: 500 13px/1 'Allo', sans-serif;
   color: rgba(255, 255, 255, 0.86);
   transition: color var(--d2);
   text-decoration: none;
@@ -422,7 +422,7 @@ export const SITE_MOTION_CSS = `
 }
 [data-atrium-site="true"] .k10 button {
   padding: 10px 14px;
-  font: 500 13px 'Inter', sans-serif;
+  font: 500 13px 'Allo', sans-serif;
   color: var(--mod-muted, #4A443E);
   transition: color var(--d2);
 }
@@ -539,7 +539,7 @@ export const SITE_MOTION_CSS = `
   gap: 12px;
   width: 100%;
   padding: 16px 0;
-  font: 600 15px/1.3 'Inter', sans-serif;
+  font: 600 15px/1.3 'Allo', sans-serif;
   text-align: start;
   border-bottom: 1.5px solid var(--mod-line, var(--site-line, var(--line)));
 }
@@ -563,7 +563,7 @@ export const SITE_MOTION_CSS = `
   overflow: hidden;
 }
 [data-atrium-site="true"] .acb p {
-  font: 400 14px/1.55 'Inter', sans-serif;
+  font: 400 14px/1.55 'Allo', sans-serif;
   color: var(--mod-muted, #4A443E);
 }
 [data-atrium-site="true"] .k11 button[aria-expanded="true"] + .acb {
@@ -589,7 +589,7 @@ export const SITE_MOTION_CSS = `
   border: 1.5px solid var(--mod-line, var(--site-line, #D6CCC2));
   background: var(--mod-card-bg, var(--site-card, #FFFFFF));
   color: var(--mod-fg, var(--site-fg, #14110F));
-  font: 400 14.5px 'Inter', sans-serif;
+  font: 400 14.5px 'Allo', sans-serif;
   outline: 0;
   transition: border-color var(--d1), box-shadow var(--d2) var(--out);
 }
@@ -601,7 +601,7 @@ export const SITE_MOTION_CSS = `
   position: absolute;
   inset-inline-start: 15px;
   top: 15px;
-  font: 400 13.5px 'Inter', sans-serif;
+  font: 400 13.5px 'Allo', sans-serif;
   color: var(--mod-muted, #4A443E);
   pointer-events: none;
   transition: transform var(--d2) var(--out), color var(--d1);
@@ -689,7 +689,7 @@ export const SITE_MOTION_CSS = `
   font-variant-numeric: tabular-nums;
 }
 [data-atrium-site="true"] .sts2 small {
-  font: 400 13.5px 'Inter', sans-serif;
+  font: 400 13.5px 'Allo', sans-serif;
   color: rgba(255,255,255,0.82);
 }
 
@@ -818,7 +818,7 @@ export const SITE_MOTION_CSS = `
   background: color-mix(in srgb, var(--a) 12%, transparent);
   border-inline-start: 3px solid var(--a);
   color: var(--mod-fg, var(--site-fg, var(--ink)));
-  font: 600 12.5px/1.35 'Inter', sans-serif;
+  font: 600 12.5px/1.35 'Allo', sans-serif;
   transition: transform var(--d1) var(--out), background var(--d1);
 }
 [data-atrium-site="true"] .atr-sched-pill:hover {
@@ -876,7 +876,7 @@ export const SITE_MOTION_CSS = `
   line-height: 1.15;
 }
 [data-atrium-site="true"] .md2 p {
-  font: 400 15px/1.55 'Inter', sans-serif;
+  font: 400 15px/1.55 'Allo', sans-serif;
   color: #4A443E;
   margin: 0;
 }
@@ -902,7 +902,7 @@ export const SITE_MOTION_CSS = `
   border: 1px solid var(--site-line, var(--line));
   border-radius: 10px;
   padding: 14px;
-  font: 400 13px 'Inter', sans-serif;
+  font: 400 13px 'Allo', sans-serif;
   color: #14110F;
 }
 [data-atrium-site="true"] .md2 .sm b {
@@ -1044,7 +1044,7 @@ export const SITE_MOTION_CSS = `
   color: #FFFFFF;
   border-radius: 12px;
   padding: 14px 16px;
-  font: 500 13.5px 'Inter', sans-serif;
+  font: 500 13.5px 'Allo', sans-serif;
   display: flex;
   gap: 16px;
   justify-content: space-between;
@@ -1056,7 +1056,7 @@ export const SITE_MOTION_CSS = `
 }
 [data-atrium-site="true"] .ts button {
   color: #F2B632;
-  font: 600 13px 'Inter', sans-serif;
+  font: 600 13px 'Allo', sans-serif;
 }
 [data-atrium-site="true"] .ts:after {
   content: "";

@@ -2386,6 +2386,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
+        className="space-y-6"
         skeleton={<WebsiteStudioTabSkeleton tab={tabTransition.activeTab} />}
       >
       {/* 2. Branded 3-Card KPI Banner */}

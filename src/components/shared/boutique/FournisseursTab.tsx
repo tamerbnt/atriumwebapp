@@ -383,6 +383,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       <TabTransitionPanel
         isSwitching={subModeTransition.isSwitching}
         revealKey={subModeTransition.revealKey}
+        className="space-y-6"
         skeleton={
           <VerticalTabSkeleton
             preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}

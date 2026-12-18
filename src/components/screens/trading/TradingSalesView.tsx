@@ -1122,6 +1122,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       <TabTransitionPanel
         isSwitching={docTabTransition.isSwitching}
         revealKey={docTabTransition.revealKey}
+        className="space-y-6"
         skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
       >
       {(docTabTransition.settledTab === 'all' ||
