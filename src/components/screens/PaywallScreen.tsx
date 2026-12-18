@@ -44,6 +44,7 @@ import {
 } from '../../utils/membershipUpgradeContext';
 import { validateVoucherCode } from '../../utils/rules';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
+import { INITIAL_PLANS } from '../../services/seedData';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
 import { LiveSegmentedControl, type SegmentedOption } from '../ui/live/LiveSegmentedControl';
@@ -981,11 +982,18 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                             }
                             className="w-full"
                           >
-                            {language === 'ar'
-                              ? `بدء تجربة مجانية ${LICENSING_CONFIG.refundGuaranteeDays} يوماً`
-                              : language === 'fr'
-                              ? `Démarrer l’essai gratuit ${LICENSING_CONFIG.refundGuaranteeDays} jours`
-                              : `Start ${LICENSING_CONFIG.refundGuaranteeDays}-Day Free Trial`}
+                            {(() => {
+                              const matchedPlan =
+                                subscription?.plan?.code === tierKey && (subscription.plan.trialDays || 0) > 0
+                                  ? subscription.plan
+                                  : INITIAL_PLANS.find((p) => p.name.toLowerCase() === tierKey);
+                              const trialDays = Math.max(1, Number(matchedPlan?.trialDays || 14));
+                              return language === 'ar'
+                                ? `بدء تجربة مجانية ${trialDays} يوماً`
+                                : language === 'fr'
+                                ? `Démarrer l’essai gratuit ${trialDays} jours`
+                                : `Start ${trialDays}-Day Free Trial`;
+                            })()}
                           </AtriumButton>
                           <span className="t-cap text-[var(--muted)] text-center">
                             {language === 'ar'

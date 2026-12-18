@@ -18,6 +18,14 @@ export interface OnboardParams {
   branchName: string;
   category: BusinessCategory;
   voucherCode?: string;
+  planCode?: string;
+  billingCycle?: 'monthly' | 'yearly' | 'lifetime' | 'trial';
+  modules?: string[] | null;
+  phone?: string;
+  address?: string;
+  wilayaCode?: string;
+  onboardingContext?: Record<string, unknown>;
+  preferences?: Record<string, unknown>;
 }
 
 export interface CreateBusinessAtomicParams {
@@ -52,7 +60,12 @@ export const tenantService = {
       throw new Error('Supabase is not configured');
     }
 
-    const { data, error } = await client.rpc('onboard_owner_account', {
+    const rpcCaller = client.rpc.bind(client) as unknown as (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: any; error: { message: string } | null }>;
+
+    const baseArgs: Record<string, unknown> = {
       p_owner_id: params.ownerId,
       p_full_name: params.fullName,
       p_email: params.email,
@@ -61,8 +74,28 @@ export const tenantService = {
       p_category: params.category,
       p_device_label: 'Web App',
       p_voucher_code: params.voucherCode || null,
-      p_modules: null,
-    });
+      p_modules: params.modules ?? null,
+      p_plan_code: params.planCode || null,
+      p_billing_cycle: params.billingCycle || null,
+    };
+
+    const extendedArgs: Record<string, unknown> = {
+      ...baseArgs,
+      p_phone: params.phone || null,
+      p_address: params.address || null,
+      p_wilaya_code: params.wilayaCode || null,
+      p_onboarding_context: params.onboardingContext || {},
+      p_preferences: params.preferences || {},
+    };
+
+    let { data, error } = await rpcCaller('onboard_owner_account', extendedArgs);
+
+    // Graceful fallback if the target Supabase project has not yet applied migration 202612180003
+    if (error && /could not find the function|does not exist|schema cache/i.test(error.message)) {
+      const retry = await rpcCaller('onboard_owner_account', baseArgs);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       throw new Error(error.message);

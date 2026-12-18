@@ -15,7 +15,7 @@ export const configService = {
           (client as any)
             .from('business_configs')
             .select(
-              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, fiscal_calendar, numbering_series, default_template_ids, currency_locked, setup_state, neg_variance_pin_threshold_centimes, trade_preset_id, enabled_modules, disabled_modules, terminology_overrides, active_field_sets, default_document_template, invoice_footer, rewards_policy, version, updated_at'
+              'id, account_id, business_id, branch_id, category, business_size, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, fiscal_calendar, numbering_series, default_template_ids, currency_locked, setup_state, neg_variance_pin_threshold_centimes, trade_preset_id, enabled_modules, disabled_modules, terminology_overrides, active_field_sets, default_document_template, invoice_footer, rewards_policy, version, updated_at'
             )
             .eq('account_id', accountId)
             .is('deleted_at', null)
@@ -67,6 +67,7 @@ export const configService = {
       business_id: toValidUuid(config.businessId),
       branch_id: config.branchId ? toValidUuid(config.branchId) : trace.branch_id,
       category: config.category,
+      business_size: config.businessSize || config.onboardingContext?.teamScale || null,
       currency: config.currency || 'DZD',
       default_tva_rate: Number(config.defaultTvaRate ?? 19),
       apply_timbre_fiscal: Boolean(config.applyTimbreFiscal),

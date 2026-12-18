@@ -122,6 +122,7 @@ import {
   SettingsScreen,
   CategoryHomeView,
   DashboardCatalogScreen,
+  KpiConceptsLabScreen,
   FreelanceDashboardView,
   FreelanceClientsView,
   FreelanceDeliverablesView,
@@ -1334,6 +1335,7 @@ export default function App() {
     if (
       resolvedScreen === 'home' ||
       resolvedScreen === 'chart_catalog' ||
+      resolvedScreen === 'kpi_concepts' ||
       resolvedScreen === 'settings' ||
       resolvedScreen === 'preferences' ||
       resolvedScreen === 'pm_dir_dashboard' ||
@@ -1389,6 +1391,10 @@ export default function App() {
   const renderActiveScreen = () => {
     if (import.meta.env.DEV && resolvedScreen === 'chart_catalog') {
       return <DashboardCatalogScreen />;
+    }
+
+    if (resolvedScreen === 'kpi_concepts') {
+      return <KpiConceptsLabScreen />;
     }
 
     if (!isRouteAllowed) {

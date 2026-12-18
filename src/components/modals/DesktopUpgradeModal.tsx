@@ -95,11 +95,14 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
       ? 'Expiré'
       : 'Expired'
     : ctx.currentTier === 'trial'
-    ? language === 'ar'
-      ? `فترة تجريبية · ${ctx.trialDaysRemaining ?? 14} يوم`
-      : language === 'fr'
-      ? `Essai · ${ctx.trialDaysRemaining ?? 14} j`
-      : `Trial · ${ctx.trialDaysRemaining ?? 14}d left`
+    ? (() => {
+        const displayDays = ctx.trialDaysRemaining ?? subscription?.plan?.trialDays ?? 0;
+        return language === 'ar'
+          ? `فترة تجريبية · ${displayDays} يوم`
+          : language === 'fr'
+          ? `Essai · ${displayDays} j`
+          : `Trial · ${displayDays}d left`;
+      })()
     : ctx.isLifetime
     ? `${ctx.currentPlanName} · ${language === 'ar' ? 'مدى الحياة' : language === 'fr' ? 'Perpétuel' : 'Lifetime'}`
     : ctx.currentPlanName;

@@ -8,7 +8,12 @@ import type {
   SupportedLanguage,
 } from '../types/index';
 import type { GuideMode } from '../guide/guideTypes';
-import { calculateDaysRemaining, checkQuota, TERMINOLOGY_STORE } from './rules';
+import {
+  calculateExactDaysRemaining,
+  checkQuota,
+  normalizeSubscriptionStatus,
+  TERMINOLOGY_STORE,
+} from './rules';
 import { normalizeBusinessCategory } from './staffRules';
 
 export type DesktopUpgradeReason =
@@ -339,15 +344,24 @@ function buildQuotaMetrics(
   const maxDevices = plan?.maxDevices ?? 1;
   const maxStaff = plan?.maxStaff ?? 3;
 
+  const activeBusinesses = (businesses || []).filter((b) => b.isActive !== false && !b.archivedAt);
+  const activeBranches = (branches || []).filter(
+    (br) => br.isActive !== false && !br.archivedAt && br.operationalStatus !== 'archived'
+  );
+  const activeDevices = (devices || []).filter((d) => d.isActive !== false);
+  const activeStaff = (staff || []).filter(
+    (s) =>
+      !s.deletedAt &&
+      s.isActive !== false &&
+      s.status !== 'frozen' &&
+      s.status !== 'terminated'
+  );
+
   const entries: Array<{ key: QuotaMetric['key']; used: number; max: number }> = [
-    { key: 'businesses', used: businesses.length, max: maxBusinesses },
-    { key: 'branches', used: branches.length, max: maxBranches },
-    { key: 'devices', used: devices.length, max: maxDevices },
-    {
-      key: 'staff',
-      used: staff.filter((s) => !s.deletedAt && s.isActive !== false).length,
-      max: maxStaff,
-    },
+    { key: 'businesses', used: activeBusinesses.length, max: maxBusinesses },
+    { key: 'branches', used: activeBranches.length, max: maxBranches },
+    { key: 'devices', used: activeDevices.length, max: maxDevices },
+    { key: 'staff', used: activeStaff.length, max: maxStaff },
   ];
 
   return entries.map(({ key, used, max }) => {
@@ -377,18 +391,32 @@ function resolveCurrentTierKey(subscription: AccountSubscription | undefined): {
 } {
   const plan = subscription?.plan;
   const tierRank = plan?.tierRank ?? 0;
-  const status = subscription?.status ?? 'active';
+  const canonicalStatus = normalizeSubscriptionStatus(subscription?.rawStatus || subscription?.status);
   const isLifetime = Boolean(subscription?.isLifetime);
+  const isFreeTier = Boolean(plan?.isFreeTier ?? tierRank === 0);
+  const nowMs = Date.now() + Number(subscription?.serverNowOffsetMs || 0);
+
   const isTrialStatus =
-    status === 'trial' ||
-    (!isLifetime && Boolean(subscription?.trialEndsAt) && tierRank > 0);
+    canonicalStatus === 'trialing' && !isLifetime && !isFreeTier;
   const trialDays = isTrialStatus
-    ? calculateDaysRemaining(false, subscription?.trialEndsAt)
+    ? calculateExactDaysRemaining(false, subscription?.trialEndsAt, nowMs)
     : null;
+  const periodDays =
+    canonicalStatus === 'active' && !isLifetime && !isFreeTier
+      ? calculateExactDaysRemaining(false, subscription?.currentPeriodEnd, nowMs)
+      : null;
+  const graceDays =
+    canonicalStatus === 'grace_period'
+      ? calculateExactDaysRemaining(false, subscription?.graceEndsAt, nowMs)
+      : null;
+
   const isExpiredOrGrace =
-    status === 'expired' ||
-    status === 'grace' ||
-    (isTrialStatus && trialDays !== null && trialDays <= 0);
+    canonicalStatus === 'expired' ||
+    canonicalStatus === 'suspended' ||
+    canonicalStatus === 'cancelled' ||
+    canonicalStatus === 'grace_period' ||
+    (isTrialStatus && trialDays !== null && trialDays <= 0) ||
+    (canonicalStatus === 'active' && !isLifetime && !isFreeTier && periodDays !== null && periodDays <= 0);
 
   if (isTrialStatus) {
     return {

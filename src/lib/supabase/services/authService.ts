@@ -42,7 +42,12 @@ export const authService = {
     }
   },
 
-  async signUp(email: string, password: string, fullName: string): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
+  async signUp(
+    email: string,
+    password: string,
+    fullName: string,
+    extraMetadata?: Record<string, unknown>
+  ): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
     const client = getSupabaseClient();
     if (!client) {
       return { user: null, session: null, error: new Error('Supabase is not configured') };
@@ -53,6 +58,7 @@ export const authService = {
       options: {
         data: {
           full_name: fullName,
+          ...(extraMetadata || {}),
         },
       },
     });
@@ -138,11 +144,132 @@ export const authService = {
     };
   },
 
+  async resolveAuthContext(): Promise<{
+    state: 'owner' | 'staff' | 'invite_pending' | 'onboarding_required' | 'unauthenticated' | 'disabled';
+    accountId: string | null;
+    staffId: string | null;
+    role: string | null;
+    branchId: string | null;
+    inviteId?: string | null;
+    invitedEmail?: string | null;
+    accountName?: string | null;
+    reason?: string | null;
+  }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { state: 'unauthenticated', accountId: null, staffId: null, role: null, branchId: null };
+    }
+
+    try {
+      const rpcFn = client.rpc.bind(client) as unknown as (
+        fn: string,
+        args?: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+      const { data, error } = await rpcFn('resolve_auth_context', {});
+      if (error || !data || typeof data !== 'object') {
+        console.warn('[authService] resolveAuthContext failed:', error?.message);
+        return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
+      }
+
+      const d = data as Record<string, unknown>;
+      const pendingInvite =
+        d.pending_invite && typeof d.pending_invite === 'object'
+          ? (d.pending_invite as Record<string, unknown>)
+          : null;
+      const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
+        ? d.allowed_branch_ids.map((id) => String(id))
+        : [];
+      const resolvedState = String(d.state || d.role_kind || 'onboarding_required') as
+        | 'owner'
+        | 'staff'
+        | 'invite_pending'
+        | 'onboarding_required'
+        | 'unauthenticated'
+        | 'disabled';
+      return {
+        state: resolvedState,
+        accountId: d.account_id ? String(d.account_id) : null,
+        staffId: d.staff_id ? String(d.staff_id) : null,
+        role: d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : pendingInvite?.role ? String(pendingInvite.role) : null,
+        branchId: d.branch_id
+          ? String(d.branch_id)
+          : pendingInvite?.branch_id
+          ? String(pendingInvite.branch_id)
+          : allowedBranchIds[0] || null,
+        inviteId: d.invite_id ? String(d.invite_id) : pendingInvite?.id ? String(pendingInvite.id) : null,
+        invitedEmail: d.email ? String(d.email) : pendingInvite?.email ? String(pendingInvite.email) : null,
+        accountName: d.account_name
+          ? String(d.account_name)
+          : pendingInvite?.business_name
+          ? String(pendingInvite.business_name)
+          : null,
+        reason: d.reason ? String(d.reason) : null,
+      };
+    } catch (err) {
+      console.warn('[authService] resolveAuthContext error:', err);
+      return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
+    }
+  },
+
+  async claimStaffInvite(inviteToken: string): Promise<{
+    success: boolean;
+    accountId?: string;
+    staffId?: string;
+    role?: string;
+    branchId?: string | null;
+    message?: string;
+  }> {
+    const client = getSupabaseClient();
+    if (!client) return { success: false, message: 'Supabase is not configured' };
+
+    const rpcFn = client.rpc.bind(client) as unknown as (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+    const { data, error } = await rpcFn('claim_staff_invite', {
+      p_token: inviteToken.trim(),
+    });
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    if (d.success !== true) {
+      return {
+        success: false,
+        message: String(d.message || d.error || 'Unable to claim invitation.'),
+      };
+    }
+
+    return {
+      success: true,
+      accountId: d.account_id ? String(d.account_id) : undefined,
+      staffId: d.staff_id ? String(d.staff_id) : undefined,
+      role: d.role ? String(d.role) : undefined,
+      branchId: d.branch_id ? String(d.branch_id) : null,
+    };
+  },
+
   async ensureUserAccount(user: User): Promise<string> {
     const client = getSupabaseClient();
     if (!client) return user.id;
 
     try {
+      // Never auto-create a personal account for an authenticated staff user
+      const context = await this.resolveAuthContext();
+      if (context.state === 'staff' && context.accountId) {
+        return context.accountId;
+      }
+      if (context.state === 'owner' && context.accountId) {
+        return context.accountId;
+      }
+      if (context.state === 'invite_pending' || context.state === 'disabled') {
+        return context.accountId || '';
+      }
+
       const { data: existingAccount } = await client
         .from('accounts')
         .select('id, full_name, email')
@@ -153,7 +280,7 @@ export const authService = {
         return existingAccount.id;
       }
 
-      // Create new account row for Google OAuth user
+      // Create new account row only for genuine new owners
       const fullName =
         user.user_metadata?.full_name ||
         user.user_metadata?.name ||
@@ -287,6 +414,32 @@ export const authService = {
       });
     } catch (err) {
       console.warn('[authService] Failed to sync user sound preference:', err);
+    }
+  },
+
+  async updateUserAppearancePreferences(prefs: {
+    language?: string;
+    languageMode?: 'auto' | 'manual';
+    themeMode?: string;
+    palette?: string;
+    density?: string;
+  }): Promise<void> {
+    const client = getSupabaseClient();
+    if (!client) return;
+    try {
+      const { data } = await client.auth.getSession();
+      if (!data?.session?.user) return;
+      const meta: Record<string, unknown> = {
+        preferences_updated_at: Date.now(),
+      };
+      if (prefs.language) meta.language = prefs.language;
+      if (prefs.languageMode) meta.language_mode = prefs.languageMode;
+      if (prefs.themeMode) meta.theme_mode = prefs.themeMode;
+      if (prefs.palette) meta.palette = prefs.palette;
+      if (prefs.density) meta.density = prefs.density;
+      await client.auth.updateUser({ data: meta });
+    } catch (err) {
+      console.warn('[authService] Failed to sync user appearance preferences:', err);
     }
   },
 };

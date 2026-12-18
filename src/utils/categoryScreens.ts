@@ -836,7 +836,12 @@ export function isScreenValidForCategory(
   options?: CategoryScreenQueryOptions
 ): boolean {
   if (!screenId) return false;
-  if (screenId === 'home' || screenId === 'preferences' || screenId === 'chart_catalog') {
+  if (
+    screenId === 'home' ||
+    screenId === 'preferences' ||
+    screenId === 'chart_catalog' ||
+    screenId === 'kpi_concepts'
+  ) {
     return true;
   }
   const cat = normalizeCategoryKey(category);

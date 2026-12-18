@@ -34,6 +34,7 @@ import type {
   WorkspaceTabId,
 } from '../types/index';
 import {
+  accountSubscriptionToSnapshot,
   evaluateLicenseEntitlement,
   type LicenseEntitlementResource,
   type LicenseEntitlementResult,
@@ -304,26 +305,10 @@ export function getCategoryCapacityMeta(
 }
 
 export function buildPlanSnapshotFromSubscription(
-  sub?: AccountSubscription | null
+  sub?: AccountSubscription | null,
+  category?: BusinessCategory | null
 ): LicenseSubscriptionSnapshot | null {
-  if (!sub || !sub.plan) return null;
-  return {
-    status: sub.status,
-    is_lifetime: sub.isLifetime,
-    trial_ends_at: sub.trialEndsAt ?? null,
-    current_period_end: sub.currentPeriodEnd ?? null,
-    grace_ends_at: sub.graceEndsAt ?? null,
-    subscription_plans: {
-      name: sub.plan.name,
-      tier_rank: sub.plan.tierRank,
-      max_businesses: sub.plan.maxBusinesses,
-      max_branches: sub.plan.maxBranches,
-      max_devices: sub.plan.maxDevices,
-      max_staff: sub.plan.maxStaff,
-      cross_branch_reports: sub.plan.crossBranchReports,
-      shared_members: sub.plan.sharedMembers,
-    },
-  };
+  return accountSubscriptionToSnapshot(sub, category);
 }
 
 export interface DynamicTenantEntitlementResult extends LicenseEntitlementResult {
@@ -338,10 +323,21 @@ export interface DynamicTenantEntitlementResult extends LicenseEntitlementResult
 export function evaluateDynamicTenantEntitlement(
   subscription: AccountSubscription | null | undefined,
   resource: LicenseEntitlementResource,
-  activeCount: number
+  activeCount: number,
+  options?: {
+    category?: BusinessCategory | null;
+    nowMs?: number;
+    requireOfflineLease?: boolean;
+  }
 ): DynamicTenantEntitlementResult {
-  const snapshot = buildPlanSnapshotFromSubscription(subscription);
-  const res = evaluateLicenseEntitlement(snapshot, resource, activeCount);
+  const snapshot = buildPlanSnapshotFromSubscription(subscription, options?.category ?? null);
+  const effectiveNowMs =
+    options?.nowMs ?? Date.now() + Number(subscription?.serverNowOffsetMs || 0);
+  const res = evaluateLicenseEntitlement(snapshot, resource, activeCount, effectiveNowMs, {
+    category: options?.category ?? null,
+    offlineLeaseExpiresAt: subscription?.offlineLeaseExpiresAt ?? null,
+    requireOfflineLease: options?.requireOfflineLease ?? false,
+  });
   const limit = res.limit_value >= 999 || res.limit_value < 0 ? null : res.limit_value;
   return {
     ...res,
@@ -537,7 +533,14 @@ export function getVisibleWorkspaceTabs(params: {
 }): WorkspaceTabDescriptor[] {
   const { mode, scopedBusinesses, businessConfigs, subscription, isOwnerOrExecutive, isRegionalManager } =
     params;
-  const planAllowsCrossBranch = Boolean(subscription?.plan?.crossBranchReports);
+  const primaryCategory = scopedBusinesses[0]?.category
+    ? (normalizeBusinessCategory(scopedBusinesses[0].category) as BusinessCategory)
+    : null;
+  const planAllowsCrossBranch = subscription
+    ? evaluateDynamicTenantEntitlement(subscription, 'cross_branch_reports', 0, {
+        category: primaryCategory,
+      }).allowed
+    : false;
   const stockApplicable = isStockModuleApplicableForBusinesses(
     scopedBusinesses,
     businessConfigs

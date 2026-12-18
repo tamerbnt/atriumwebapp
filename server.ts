@@ -81,6 +81,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Ephemeral fallback avoids committing or leaking any static signing secret.
 const EPHEMERAL_SIGNING_KEY = crypto.randomBytes(32).toString('hex');
@@ -1181,6 +1182,37 @@ async function createApp() {
               serverPinVerified = true;
               staffName = parsed.staff.full_name || staffName;
               role = parsed.staff.role || role;
+              // Enforce employer subscription write availability on the primary RPC path too
+              if (adminClient && UUID_RE.test(businessId)) {
+                const { data: bizOwnerRow } = await adminClient
+                  .from('businesses')
+                  .select('account_id')
+                  .eq('id', businessId)
+                  .is('deleted_at', null)
+                  .maybeSingle();
+                if (bizOwnerRow?.account_id && UUID_RE.test(String(bizOwnerRow.account_id))) {
+                  const { data: effSub, error: effErr } = await adminClient.rpc('get_effective_subscription', {
+                    p_account_id: bizOwnerRow.account_id,
+                  });
+                  if (effErr) {
+                    if (effErr.code !== '42883' && effErr.code !== 'PGRST202') {
+                      console.warn('[pin-unlock] get_effective_subscription failed:', effErr.message);
+                    }
+                  } else if (
+                    effSub &&
+                    typeof effSub === 'object' &&
+                    (effSub as Record<string, unknown>).found === true &&
+                    (effSub as Record<string, unknown>).write_allowed === false
+                  ) {
+                    res.status(402).json({
+                      ok: false,
+                      errorCode: 'subscription_read_only',
+                      error: 'Workspace subscription is currently read-only. Ask the owner to renew.',
+                    });
+                    return;
+                  }
+                }
+              }
             } else {
               serverPinVerified = false;
             }
@@ -1202,7 +1234,26 @@ async function createApp() {
             .maybeSingle();
 
           if (!staffErr && staffRow) {
-            if (authUserId && staffRow.account_id && staffRow.account_id !== authUserId) {
+            // Allow either the account owner OR an active staff member belonging to the same employer account
+            let callerBelongsToAccount = !authUserId || !staffRow.account_id || staffRow.account_id === authUserId;
+            if (!callerBelongsToAccount && authUserId && staffRow.account_id) {
+              const { data: callerStaffRow } = await adminClient
+                .from('staff')
+                .select('id, status, is_active')
+                .eq('account_id', staffRow.account_id)
+                .eq('auth_user_id', authUserId)
+                .is('deleted_at', null)
+                .maybeSingle();
+              if (
+                callerStaffRow &&
+                callerStaffRow.is_active !== false &&
+                callerStaffRow.status !== 'frozen' &&
+                callerStaffRow.status !== 'terminated'
+              ) {
+                callerBelongsToAccount = true;
+              }
+            }
+            if (!callerBelongsToAccount) {
               const nextLock = recordFailedPinAttempt(
                 businessId,
                 terminalId,
@@ -1217,6 +1268,29 @@ async function createApp() {
                 error: 'Cross-tenant staff PIN unlock rejected.',
               });
               return;
+            }
+            // Enforce employer subscription write availability when RPC is installed
+            if (staffRow.account_id && UUID_RE.test(String(staffRow.account_id))) {
+              const { data: effSub, error: effErr } = await adminClient.rpc('get_effective_subscription', {
+                p_account_id: staffRow.account_id,
+              });
+              if (effErr) {
+                if (effErr.code !== '42883' && effErr.code !== 'PGRST202') {
+                  console.warn('[pin-unlock] get_effective_subscription failed:', effErr.message);
+                }
+              } else if (
+                effSub &&
+                typeof effSub === 'object' &&
+                (effSub as Record<string, unknown>).found === true &&
+                (effSub as Record<string, unknown>).write_allowed === false
+              ) {
+                res.status(402).json({
+                  ok: false,
+                  errorCode: 'subscription_read_only',
+                  error: 'Workspace subscription is currently read-only. Ask the owner to renew.',
+                });
+                return;
+              }
             }
             const isSuspended =
               staffRow.is_active === false ||
@@ -1324,11 +1398,318 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
       return;
     }
+
+    // Server-side plan entitlement enforcement for website publishing & custom domains
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (supabaseUrl && serviceRoleKey && supabaseUrl.startsWith('http') && authz.ownerUserId && UUID_RE.test(authz.ownerUserId)) {
+      try {
+        const admin = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const isPublishing = site.site.status === 'published' || !existing;
+        if (isPublishing) {
+          const { data: effSub } = await admin.rpc('get_effective_subscription', {
+            p_account_id: authz.ownerUserId,
+          });
+          if (effSub && typeof effSub === 'object' && (effSub as Record<string, unknown>).found === true) {
+            const subObj = effSub as {
+              write_allowed?: boolean;
+              effective_features?: Record<string, unknown>;
+              features?: Record<string, unknown>;
+              effective_limits?: Record<string, unknown>;
+              limits?: Record<string, unknown>;
+              usage?: Record<string, unknown>;
+            };
+            const effFeatures = subObj.effective_features || subObj.features || {};
+            const effLimits = subObj.effective_limits || subObj.limits || {};
+            if (subObj.write_allowed === false) {
+              res.status(402).json({
+                ok: false,
+                errorCode: 'subscription_read_only',
+                error: 'Your subscription is expired or read-only. Renew to publish website changes.',
+              });
+              return;
+            }
+            if (!effFeatures.branch_website) {
+              res.status(403).json({
+                ok: false,
+                errorCode: 'plan_feature_locked',
+                error: 'Your current plan does not include Branch Websites. Upgrade to Essential or higher.',
+              });
+              return;
+            }
+            if (site.customDomain && !effFeatures.custom_website) {
+              res.status(403).json({
+                ok: false,
+                errorCode: 'plan_feature_locked',
+                error: 'Custom domains require the Scale plan.',
+              });
+              return;
+            }
+            const maxWebsites = Number(effLimits.websites ?? 0);
+            const usedWebsites = Number(subObj.usage?.websites ?? 0);
+            if (!existing && maxWebsites >= 0 && usedWebsites >= maxWebsites) {
+              res.status(403).json({
+                ok: false,
+                errorCode: 'limit_reached',
+                error: `Website quota reached (${usedWebsites}/${maxWebsites}). Upgrade your plan to add more sites.`,
+              });
+              return;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[sync-public] entitlement check skipped:', err instanceof Error ? err.message : err);
+      }
+    }
+
     const saved = syncPublicSiteSnapshotToServer(site.site);
     if (site.customDomain) {
       registerCustomDomainHost(site.customDomain, saved.id);
     }
     res.json({ ok: true, siteId: saved.id, slug: saved.slug, status: saved.status });
+  });
+
+  // =========================================================================
+  // STAFF INVITATIONS — SINGLE-ACCOUNT EMAIL LINKING (HASHED SINGLE-USE TOKENS)
+  // =========================================================================
+  app.post('/api/staff/invites', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as {
+      businessId?: string;
+      branchId?: string | null;
+      staffId?: string | null;
+      email?: string;
+      role?: string;
+      expiresInDays?: number;
+    };
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const role = typeof body.role === 'string' && body.role.trim() ? body.role.trim() : 'Staff';
+    if (!businessId || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'Valid businessId and email are required.' });
+      return;
+    }
+
+    const authz = await resolveBusinessAuthorization({
+      req,
+      businessId,
+      branchId: body.branchId || null,
+    });
+    if (!authz.allowed || !authz.ownerUserId) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !serviceRoleKey || !supabaseUrl.startsWith('http')) {
+      res.status(503).json({ ok: false, error: 'Supabase admin client is not configured for invitations.' });
+      return;
+    }
+
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const authedReq = req as Request & { authUserId?: string };
+
+    // Only account owner or active Admin/Manager can issue invitations
+    const isOwner = authedReq.authUserId === authz.ownerUserId;
+    if (!isOwner && authedReq.authUserId) {
+      const { data: callerStaff } = await admin
+        .from('staff')
+        .select('role, is_active, status')
+        .eq('account_id', authz.ownerUserId)
+        .eq('auth_user_id', authedReq.authUserId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      const callerRole = String(callerStaff?.role || '').toLowerCase();
+      if (
+        !callerStaff ||
+        callerStaff.is_active === false ||
+        callerStaff.status === 'frozen' ||
+        callerStaff.status === 'terminated' ||
+        !['owner', 'admin', 'superadmin', 'manager', 'director', 'branch manager'].includes(callerRole)
+      ) {
+        res.status(403).json({ ok: false, error: 'Only owners or managers can invite staff.' });
+        return;
+      }
+    }
+
+    // Enforce live staff quota if creating an invite not tied to an existing active staff row
+    if (!body.staffId) {
+      const { data: entitlement } = await admin.rpc('check_account_license_entitlement', {
+        p_account_id: authz.ownerUserId,
+        p_resource: 'staff',
+        p_current_count: 0,
+      });
+      if (entitlement && typeof entitlement === 'object' && (entitlement as { allowed?: boolean }).allowed === false) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'limit_reached',
+          error: 'User limit reached for your current plan. Upgrade to invite more staff.',
+          entitlement,
+        });
+        return;
+      }
+    }
+
+    // Generate cryptographically random single-use token; store only its SHA-256 hash
+    const rawToken = `inv_${crypto.randomBytes(24).toString('base64url')}`;
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expiresDays = Math.min(30, Math.max(1, Math.trunc(Number(body.expiresInDays) || 7)));
+    const expiresAt = new Date(Date.now() + expiresDays * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: invite, error: insErr } = await admin
+      .from('staff_invites')
+      .insert({
+        account_id: authz.ownerUserId,
+        business_id: UUID_RE.test(businessId) ? businessId : null,
+        branch_id: body.branchId && UUID_RE.test(body.branchId) ? body.branchId : null,
+        staff_id: body.staffId && UUID_RE.test(body.staffId) ? body.staffId : null,
+        email,
+        role,
+        token_hash: tokenHash,
+        invited_by_user_id: authedReq.authUserId || authz.ownerUserId,
+        expires_at: expiresAt,
+      })
+      .select('id, email, role, branch_id, staff_id, expires_at, accepted_at, revoked_at, created_at')
+      .single();
+
+    if (insErr) {
+      res.status(400).json({ ok: false, error: insErr.message });
+      return;
+    }
+
+    res.status(201).json({
+      ok: true,
+      invite: { ...invite, status: 'pending' },
+      inviteToken: rawToken,
+    });
+  });
+
+  app.get('/api/staff/invites', requireValidUserIfConfigured, async (req, res) => {
+    const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'businessId query parameter is required.' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed || !authz.ownerUserId) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !serviceRoleKey || !supabaseUrl.startsWith('http')) {
+      res.json({ ok: true, invites: [] });
+      return;
+    }
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await admin
+      .from('staff_invites')
+      .select('id, email, role, branch_id, staff_id, expires_at, accepted_at, revoked_at, created_at')
+      .eq('account_id', authz.ownerUserId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) {
+      res.status(400).json({ ok: false, error: error.message });
+      return;
+    }
+    const nowMs = Date.now();
+    const invites = (data || []).map((row) => ({
+      ...row,
+      status: row.accepted_at
+        ? 'accepted'
+        : row.revoked_at
+        ? 'revoked'
+        : row.expires_at && Date.parse(String(row.expires_at)) <= nowMs
+        ? 'expired'
+        : 'pending',
+    }));
+    res.json({ ok: true, invites });
+  });
+
+  app.delete('/api/staff/invites/:inviteId', requireValidUserIfConfigured, async (req, res) => {
+    const inviteId = String(req.params.inviteId || '').trim();
+    const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+    if (!UUID_RE.test(inviteId) || !businessId) {
+      res.status(400).json({ ok: false, error: 'Valid inviteId and businessId are required.' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed || !authz.ownerUserId) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !serviceRoleKey || !supabaseUrl.startsWith('http')) {
+      res.status(503).json({ ok: false, error: 'Supabase admin client is not configured.' });
+      return;
+    }
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const revokedAt = new Date().toISOString();
+    const { data: revokedRow, error } = await admin
+      .from('staff_invites')
+      .update({ revoked_at: revokedAt, updated_at: revokedAt })
+      .eq('id', inviteId)
+      .eq('account_id', authz.ownerUserId)
+      .is('accepted_at', null)
+      .is('revoked_at', null)
+      .select('id')
+      .maybeSingle();
+    if (error) {
+      res.status(400).json({ ok: false, error: error.message });
+      return;
+    }
+    if (!revokedRow) {
+      res.status(404).json({ ok: false, error: 'Pending invite not found or already accepted/revoked.' });
+      return;
+    }
+    res.json({ ok: true, inviteId, status: 'revoked', revokedAt });
+  });
+
+  app.post('/api/staff/invites/claim', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as { inviteToken?: string };
+    const inviteToken = typeof body.inviteToken === 'string' ? body.inviteToken.trim() : '';
+    if (!inviteToken) {
+      res.status(400).json({ ok: false, error: 'inviteToken is required.' });
+      return;
+    }
+    const authHeader = req.headers.authorization || '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!jwt || !supabaseUrl || !anonKey) {
+      res.status(401).json({ ok: false, error: 'Authenticated user session required to claim invite.' });
+      return;
+    }
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await userClient.rpc('claim_staff_invite', {
+      p_token: inviteToken,
+    });
+    if (error) {
+      res.status(400).json({ ok: false, error: error.message });
+      return;
+    }
+    const parsed = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    if (parsed.success !== true) {
+      res.status(400).json({
+        ok: false,
+        errorCode: parsed.error ? String(parsed.error) : 'INVITE_CLAIM_FAILED',
+        error: String(parsed.message || parsed.error || 'Unable to claim invitation.'),
+      });
+      return;
+    }
+    res.json({ ok: true, ...parsed });
   });
 
   app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, async (req, res) => {

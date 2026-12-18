@@ -1,4 +1,72 @@
-import type { BusinessCategory, MemberStatus, SupportedLanguage } from '../types/index.ts';
+import type {
+  BusinessCategory,
+  CanonicalSubscriptionStatus,
+  MemberStatus,
+  SupportedLanguage,
+} from '../types/index.ts';
+
+/**
+ * Normalizes legacy and canonical subscription statuses into the single DB standard.
+ */
+export function normalizeSubscriptionStatus(status?: string | null): CanonicalSubscriptionStatus {
+  const raw = String(status || '').trim().toLowerCase();
+  switch (raw) {
+    case 'trial':
+    case 'trialing':
+      return 'trialing';
+    case 'grace':
+    case 'grace_period':
+      return 'grace_period';
+    case 'active':
+      return 'active';
+    case 'suspended':
+      return 'suspended';
+    case 'cancelled':
+    case 'canceled':
+      return 'cancelled';
+    case 'expired':
+    default:
+      return raw ? 'expired' : 'trialing';
+  }
+}
+
+/**
+ * Adds calendar months while preserving the billing anchor day (e.g. Jan 31 + 1m -> Feb 28/29,
+ * then Feb 28 + 1m anchored to 31 -> Mar 31), matching Postgres `add_anchored_months()`.
+ */
+export function addAnchoredMonths(
+  baseInput: Date | string | number,
+  months: number,
+  anchorDay?: number
+): Date {
+  const base = baseInput instanceof Date ? new Date(baseInput.getTime()) : new Date(baseInput);
+  if (Number.isNaN(base.getTime())) {
+    throw new Error('Invalid base date for addAnchoredMonths');
+  }
+  const safeMonths = Math.trunc(Number(months) || 0);
+  if (safeMonths === 0) return base;
+
+  const targetAnchor = Math.min(31, Math.max(1, Math.trunc(anchorDay ?? base.getUTCDate())));
+  const year = base.getUTCFullYear();
+  const monthIndex = base.getUTCMonth() + safeMonths;
+  const targetYear = year + Math.floor(monthIndex / 12);
+  const normalizedMonth = ((monthIndex % 12) + 12) % 12;
+
+  const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(targetAnchor, lastDayOfTargetMonth);
+
+  return new Date(
+    Date.UTC(
+      targetYear,
+      normalizedMonth,
+      clampedDay,
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+      base.getUTCMilliseconds()
+    )
+  );
+}
 
 /**
  * Validates license voucher format:
@@ -100,19 +168,30 @@ export function checkQuota(
 }
 
 /**
+ * Calculates exact remaining days from an ISO date string.
+ * Returns -1 for perpetual lifetime licenses, null when the date is missing or invalid.
+ */
+export function calculateExactDaysRemaining(
+  isLifetime: boolean,
+  expiresAt?: string | null,
+  nowMs = Date.now()
+): number | null {
+  if (isLifetime) return -1;
+  if (!expiresAt) return null;
+  const target = Date.parse(expiresAt);
+  if (!Number.isFinite(target)) return null;
+  const diffTime = target - nowMs;
+  if (diffTime <= 0) return 0;
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+/**
  * Calculates remaining days from an ISO date string
  * Returns -1 for perpetual lifetime licenses
  */
 export function calculateDaysRemaining(isLifetime: boolean, expiresAt?: string): number {
-  if (isLifetime) return -1;
-  if (!expiresAt) return 0;
-
-  const now = new Date().getTime();
-  const target = new Date(expiresAt).getTime();
-  const diffTime = target - now;
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-  return Math.max(0, diffDays);
+  const exact = calculateExactDaysRemaining(isLifetime, expiresAt);
+  return exact === null ? 0 : exact;
 }
 
 /**

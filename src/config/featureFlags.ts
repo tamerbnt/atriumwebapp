@@ -231,14 +231,6 @@ export const PHASE2_5_RPCS: ReadonlySet<string> = new Set([
   'agri_consume_input_stock',
   'agri_log_irrigation_guarded',
   'agri_record_milking_guarded',
-  'check_account_license_entitlement',
-  'create_business_atomic',
-  'create_branch_atomic',
-  'update_business_details',
-  'update_branch_details',
-  'inspect_tenant_deletion_impact',
-  'archive_or_delete_tenant_entity',
-  'restore_tenant_entity',
 ]);
 
 let testPhase2_5Override: boolean | null = null;

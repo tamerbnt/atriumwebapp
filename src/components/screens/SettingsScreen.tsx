@@ -67,6 +67,12 @@ import { decryptBackupJson, encryptBackupJson, isEncryptedBackupEnvelope } from 
 import { getDefaultBrowserTerminalLabel, getOrCreateBrowserTerminalHardwareId } from '../../utils/terminalBinding';
 import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
 import { computeCategoryBackupCounts, isSettingsTabVisibleForContext } from '../../utils/settingsPolicyResolver';
+import {
+  evaluateDynamicTenantEntitlement,
+  getActiveBranches,
+  getActiveBusinesses,
+} from '../../utils/workspaceEngine';
+import { normalizeSubscriptionStatus } from '../../utils/rules';
 import { AppPalette, AppThemeMode, BusinessCategory, SettingsTabId } from '../../types/index';
 import { Modal } from '../ui/Modal';
 import { AuditLogViewerModal } from '../modals/AuditLogViewerModal';
@@ -832,7 +838,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleOpenAddBranch = () => {
-    if (branches.length >= subscription.plan.maxBranches) {
+    const activeBranchCount = getActiveBranches(branches).length;
+    const ent = evaluateDynamicTenantEntitlement(subscription, 'branches', activeBranchCount);
+    if (!ent.allowed) {
       openDesktopUpgradeModal('branch_limit');
     } else {
       setIsAddBranchOpen(true);
@@ -2503,15 +2511,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
               <div className="flex flex-col gap-[2px]">
                 {(() => {
-                  const isFreeWebPlan =
-                    subscription.plan.tierRank === 0 || Boolean(subscription.plan.isFreeTier);
+                  const activeBizCount = getActiveBusinesses(businesses).length;
+                  const activeBrCount = getActiveBranches(branches).length;
+                  const activeDevCount = devices.filter((d) => d.isActive !== false).length;
+                  const canonicalStatus = normalizeSubscriptionStatus(
+                    subscription.rawStatus || subscription.status
+                  );
+                  const isPendingVoucherTrial =
+                    subscription.activatedByVoucher === 'TRIAL-PENDING-VOUCHER';
                   const isTrialPlan =
-                    !isFreeWebPlan &&
-                    (subscription.status === 'trial' ||
-                      (!subscription.isLifetime &&
-                        Boolean(subscription.trialEndsAt) &&
-                        subscription.billingCycle !== 'monthly' &&
-                        subscription.billingCycle !== 'yearly'));
+                    isPendingVoucherTrial ||
+                    ((subscription.plan.tierRank > 0 || !subscription.plan.isFreeTier) &&
+                      (canonicalStatus === 'trialing' ||
+                        (!subscription.isLifetime &&
+                          Boolean(subscription.trialEndsAt) &&
+                          subscription.billingCycle !== 'monthly' &&
+                          subscription.billingCycle !== 'yearly')));
+                  const isFreeWebPlan =
+                    !isTrialPlan &&
+                    (subscription.plan.tierRank === 0 || Boolean(subscription.plan.isFreeTier));
                   const isLifetimePlan =
                     !isFreeWebPlan &&
                     !isTrialPlan &&
@@ -2521,9 +2539,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     !isTrialPlan &&
                     !isLifetimePlan &&
                     subscription.billingCycle === 'yearly';
-                  const isPaidActive = !isFreeWebPlan && !isTrialPlan;
+                  const isGraceOrExpired =
+                    canonicalStatus === 'grace_period' ||
+                    canonicalStatus === 'expired' ||
+                    canonicalStatus === 'suspended' ||
+                    canonicalStatus === 'cancelled';
+                  const isPaidActive = !isFreeWebPlan && !isTrialPlan && !isGraceOrExpired;
+                  const planTrialDays = subscription.plan.trialDays || 14;
 
-                  const badgeLabel = isFreeWebPlan
+                  const badgeLabel = canonicalStatus === 'suspended'
+                    ? language === 'ar' ? 'موقوف' : language === 'fr' ? 'SUSPENDU' : 'SUSPENDED'
+                    : canonicalStatus === 'cancelled'
+                    ? language === 'ar' ? 'ملغى' : language === 'fr' ? 'ANNULÉ' : 'CANCELLED'
+                    : canonicalStatus === 'expired'
+                    ? language === 'ar' ? 'منتهي' : language === 'fr' ? 'EXPIRÉ' : 'EXPIRED'
+                    : canonicalStatus === 'grace_period'
+                    ? language === 'ar' ? 'فترة سماح' : language === 'fr' ? 'PÉRIODE DE GRÂCE' : 'GRACE PERIOD'
+                    : isFreeWebPlan
                     ? language === 'ar'
                       ? 'النسخة المجانية'
                       : language === 'fr'
@@ -2549,29 +2581,47 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     ? new Date(subscription.currentPeriodEnd).toLocaleDateString(
                         language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US'
                       )
+                    : subscription.trialEndsAt
+                    ? new Date(subscription.trialEndsAt).toLocaleDateString(
+                        language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US'
+                      )
                     : null;
 
                   const entitlementDetail = isFreeWebPlan
-                    ? language === 'ar'
-                      ? 'نشاط واحد · فرع واحد · 3 مستخدمين'
-                      : language === 'fr'
-                      ? '1 Commerce · 1 Agence · 3 Utilisateurs'
-                      : '1 Business · 1 Branch · 3 Users'
+                    ? `${subscription.plan.maxBusinesses} ${
+                        language === 'ar' ? 'نشاط' : language === 'fr' ? 'Commerce' : 'Business'
+                      } · ${subscription.plan.maxBranches} ${
+                        language === 'ar' ? 'فرع' : language === 'fr' ? 'Agence' : 'Branch'
+                      } · ${subscription.plan.maxStaff} ${
+                        language === 'ar' ? 'مستخدمين' : language === 'fr' ? 'Utilisateurs' : 'Users'
+                      }`
                     : isTrialPlan
-                    ? language === 'ar'
-                      ? 'فترة تجريبية 14 يوماً'
+                    ? periodEndLabel
+                      ? language === 'ar'
+                        ? `تجربة ${planTrialDays} يوماً · صالحة حتى ${periodEndLabel}`
+                        : language === 'fr'
+                        ? `Essai ${planTrialDays} jours · Valide jusqu’au ${periodEndLabel}`
+                        : `${planTrialDays}-day trial · Valid until ${periodEndLabel}`
+                      : language === 'ar'
+                      ? `فترة تجريبية ${planTrialDays} يوماً`
                       : language === 'fr'
-                      ? 'Essai gratuit 14 jours'
-                      : '14-day evaluation'
+                      ? `Essai gratuit ${planTrialDays} jours`
+                      : `${planTrialDays}-day evaluation`
                     : isLifetimePlan
                     ? subscription.activatedByVoucher || 'LIFETIME'
                     : periodEndLabel
                     ? `${subscription.activatedByVoucher || badgeLabel} · ${
-                        language === 'ar'
-                          ? `يتجدد في ${periodEndLabel}`
+                        isGraceOrExpired
+                          ? language === 'ar'
+                            ? `انتهت في ${periodEndLabel}`
+                            : language === 'fr'
+                            ? `Expirée le ${periodEndLabel}`
+                            : `Expired ${periodEndLabel}`
+                          : language === 'ar'
+                          ? `صالحة حتى ${periodEndLabel}`
                           : language === 'fr'
-                          ? `Renouvellement ${periodEndLabel}`
-                          : `Renews ${periodEndLabel}`
+                          ? `Valide jusqu’au ${periodEndLabel}`
+                          : `Valid until ${periodEndLabel}`
                       }`
                     : subscription.activatedByVoucher || badgeLabel;
 
@@ -2583,6 +2633,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           className={`px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center rounded-full t-small font-semibold ${
                             isPaidActive
                               ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                              : isGraceOrExpired
+                              ? 'bg-[var(--err-bg)] text-[var(--err-fg)]'
                               : 'bg-[var(--tile)] text-[var(--ink)]'
                           }`}
                         >
@@ -2592,13 +2644,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span className="t-cap text-[var(--muted)] tabular-nums">
                         {t('settings_license_entitlement', language)} · {entitlementDetail}
                       </span>
+                      <span className="hidden" data-active-counts={`${activeBizCount}:${activeBrCount}:${activeDevCount}`} />
                     </>
                   );
                 })()}
               </div>
             </div>
             <AtriumButton
-              disabled={isSettingsViewOnly}
+              disabled={isSettingsViewOnly || (currentUser?.role || '').toLowerCase() !== 'owner'}
+              title={
+                (currentUser?.role || '').toLowerCase() !== 'owner'
+                  ? language === 'ar'
+                    ? 'تفعيل الرمز متاح للمالك فقط'
+                    : language === 'fr'
+                    ? 'Réservé au propriétaire du compte'
+                    : 'Only the account owner can redeem license keys'
+                  : undefined
+              }
               onClick={onOpenVoucherModal}
               icon={<KeyRound size={16} strokeWidth={2} aria-hidden="true" />}
               size="sm"
@@ -2618,13 +2680,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 ? 'Quotas & Détails de licence'
                 : 'Plan Quotas & Entitlements'
             }
-            summary={`${businesses.length}/${subscription.plan.maxBusinesses} ${
+            summary={`${getActiveBusinesses(businesses).length}/${subscription.plan.maxBusinesses} ${
               language === 'ar' ? 'منشآت' : language === 'fr' ? 'commerces' : 'businesses'
-            } · ${branches.length}/${subscription.plan.maxBranches} ${
+            } · ${getActiveBranches(branches).length}/${subscription.plan.maxBranches} ${
               language === 'ar' ? 'فروع' : language === 'fr' ? 'agences' : 'branches'
             } · ${activeStaffCount}/${subscription.plan.maxStaff} ${
               language === 'ar' ? 'مستخدمين' : language === 'fr' ? 'utilisateurs' : 'users'
-            } · ${devices.length}/${subscription.plan.maxDevices} ${
+            } · ${devices.filter((d) => d.isActive !== false).length}/${subscription.plan.maxDevices} ${
               language === 'ar' ? 'أجهزة' : language === 'fr' ? 'terminaux' : 'terminals'
             }`}
             isExpanded={isCoreExpanded('license_status')}
@@ -2637,7 +2699,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {language === 'ar' ? 'المنشآت' : language === 'fr' ? 'Commerces' : 'Businesses'}
                 </span>
                 <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {businesses.length} / {subscription.plan.maxBusinesses}
+                  {getActiveBusinesses(businesses).length} / {subscription.plan.maxBusinesses}
                 </span>
               </div>
               <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
@@ -2645,7 +2707,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {language === 'ar' ? 'الفروع' : language === 'fr' ? 'Succursales' : 'Branches'}
                 </span>
                 <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {branches.length} / {subscription.plan.maxBranches}
+                  {getActiveBranches(branches).length} / {subscription.plan.maxBranches}
                 </span>
               </div>
               <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
@@ -2661,7 +2723,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {language === 'ar' ? 'نقاط البيع' : language === 'fr' ? 'Caisses' : 'Terminals'}
                 </span>
                 <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {devices.length} / {subscription.plan.maxDevices}
+                  {devices.filter((d) => d.isActive !== false).length} / {subscription.plan.maxDevices}
                 </span>
               </div>
               <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">

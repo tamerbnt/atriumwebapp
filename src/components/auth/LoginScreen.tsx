@@ -133,7 +133,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
   };
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!email.trim()) {
@@ -156,6 +156,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       );
       return;
     }
+
+    if (cloudAuthConfigured && !isDemoModeEnabled()) {
+      setIsGoogleLoading(true);
+      try {
+        const cloudRes = await authService.signIn(email.trim(), password);
+        if (cloudRes.error || !cloudRes.user) {
+          setError(
+            cloudRes.error?.message ||
+              (isAr
+                ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+                : isFr
+                ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
+                : 'Sign-in failed. Please check your email and password.')
+          );
+          return;
+        }
+        markOnboardedSession();
+      } catch (err: any) {
+        setError(err?.message || 'Unable to reach authentication service.');
+      } finally {
+        setIsGoogleLoading(false);
+      }
+      return;
+    }
+
     const res = login(email, password);
     if (res.success) {
       markOnboardedSession();

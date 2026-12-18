@@ -80,6 +80,12 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     notes: 'Browser onboarding completion flag',
   },
   {
+    key: 'atrium_pending_onboarding_v1',
+    scope: 'auth_onboarding',
+    preserveOnCacheReset: true,
+    notes: 'Temporary onboarding answers & preferences preserved across email confirmation before final workspace provisioning',
+  },
+  {
     key: 'atrium_language',
     scope: 'ui_preference',
     preserveOnCacheReset: true,

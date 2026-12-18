@@ -97,6 +97,8 @@ import { CATEGORY_SECTOR_CONTEXT } from '../screens/settings/moduleCatalogContex
 import { V7NativeEmblem } from '../../guide/emblems/V7NativeEmblem';
 import type { PaywallOnboardingLaunchPayload } from '../screens/PaywallScreen';
 import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
+import { authService } from '../../lib/supabase/services/authService';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
@@ -304,9 +306,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const { completeOnboarding, logout, setLanguage, setThemeMode, setPalette } = useAtriumActions();
   const {
     language,
+    isLanguageAuto,
     theme,
     themeMode,
     palette,
+    density,
+    motionTier,
     isAuthenticated,
     currentUser,
     currentBusinessName,
@@ -319,9 +324,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       const br = (s.branches || []).find((b) => b.id === s.currentBranchId);
       return {
         language: s.language,
+        isLanguageAuto: s.isLanguageAuto,
         theme: s.theme,
         themeMode: s.themeMode,
         palette: s.palette,
+        density: s.density,
+        motionTier: s.motionTier,
         isAuthenticated: s.isAuthenticated,
         currentUser: s.currentUser,
         currentBusinessName: biz?.displayName || biz?.name || 'Atrium Workspace',
@@ -682,6 +690,53 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     billingCycle: 'yearly',
     isTrial: true,
   });
+
+  // Restore non-secret onboarding answers preserved across email confirmation
+  useEffect(() => {
+    if (typeof localStorage === 'undefined' || isDemoModeEnabled()) return;
+    try {
+      const raw = localStorage.getItem('atrium_pending_onboarding_v1');
+      if (!raw) return;
+      const draft = JSON.parse(raw) as Record<string, any>;
+      if (!draft || typeof draft !== 'object') return;
+      if (typeof draft.fullName === 'string' && draft.fullName.trim()) setFullName(draft.fullName);
+      if (typeof draft.email === 'string' && draft.email.trim()) setEmail(draft.email);
+      if (typeof draft.phone === 'string' && draft.phone.trim()) setPhone(draft.phone);
+      if (typeof draft.workspaceName === 'string' && draft.workspaceName.trim()) {
+        setWorkspaceName(draft.workspaceName);
+      }
+      if (typeof draft.branchAddress === 'string' && draft.branchAddress.trim()) {
+        setBranchAddress(draft.branchAddress);
+      }
+      if (typeof draft.wilayaCode === 'string' && draft.wilayaCode.trim()) {
+        setWilayaCode(draft.wilayaCode);
+      }
+      if (draft.primaryFrustration) setPrimaryFrustration(draft.primaryFrustration);
+      if (draft.selectedGoalId) setSelectedGoalId(draft.selectedGoalId);
+      if (draft.dailyWorkflow) setDailyWorkflow(draft.dailyWorkflow);
+      if (draft.teamScale) setTeamScale(draft.teamScale);
+      if (draft.settlementStyle) setSettlementStyle(draft.settlementStyle);
+      if (typeof draft.selectedTradeId === 'string') setSelectedTradeId(draft.selectedTradeId);
+      if (typeof draft.catalogSearchQuery === 'string') setCatalogSearchQuery(draft.catalogSearchQuery);
+      if (typeof draft.referralSource === 'string') setReferralSource(draft.referralSource);
+      if (draft.manualCategoryOverride && CATEGORY_METADATA[draft.manualCategoryOverride as BusinessCategory]) {
+        setManualCategoryOverride(draft.manualCategoryOverride as BusinessCategory);
+      }
+      if (draft.planTier && draft.planTier !== 'free') {
+        setSelectedPlanTier(draft.planTier as PaidTierKey);
+      }
+      if (draft.billingCycle) {
+        setSelectedBillingCycle(draft.billingCycle as BillingCycleKey);
+      }
+      setSelectedPlanLaunch({
+        planTier: draft.planTier || 'growth',
+        billingCycle: draft.billingCycle || 'yearly',
+        isTrial: typeof draft.isTrial === 'boolean' ? draft.isTrial : true,
+      });
+    } catch (err) {
+      console.warn('[PowerOnboardingScreen] Failed to restore pending onboarding draft:', err);
+    }
+  }, []);
 
   const handleApplyLicenseKey = (): boolean => {
     const trimmed = licenseKeyInput.trim().toUpperCase();
@@ -1044,6 +1099,15 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     const cleanAddress = branchAddress.trim() || ALGERIAN_WILAYAS.find((w) => String(w.code).padStart(2, '0') === wilayaCode)?.nameFr || '';
     const finalBranchName = isAr ? 'المقر الرئيسي' : isFr ? 'Siège Principal' : 'Main Headquarters';
 
+    const languageMode: 'auto' | 'manual' = isLanguageAuto ? 'auto' : 'manual';
+    const skippedDiscovery =
+      !primaryFrustration &&
+      !selectedGoalId &&
+      !dailyWorkflow &&
+      !settlementStyle &&
+      !selectedTradeId &&
+      !referralSource;
+
     const params: OnboardingParams = {
       fullName: fullName.trim() || (isAr ? 'المسؤول' : isFr ? 'Administrateur' : 'Owner'),
       email: email.trim(),
@@ -1058,15 +1122,31 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       planTier: planParams.planTier,
       billingCycle: planParams.billingCycle,
       isTrial: planParams.isTrial,
+      preferences: {
+        language,
+        languageMode,
+        themeMode,
+        palette,
+        density,
+        motionTier,
+      },
       onboardingContext: {
         primaryFrustration: primaryFrustration ?? undefined,
         selectedGoalId: selectedGoalId ?? undefined,
         dailyWorkflow: dailyWorkflow ?? undefined,
         teamScale: (teamScale ?? (activeCategory === 'freelance_solo' ? 'solo' : 'small')) as BusinessSize,
         settlementStyle: settlementStyle ?? undefined,
-        selectedTradeId: isPhase2_5Enabled() ? selectedTradeId ?? undefined : undefined,
+        selectedTradeId: selectedTradeId ?? undefined,
+        catalogSearchQuery: catalogSearchQuery.trim() || undefined,
+        recommendedCategory: verticalInference.recommendedCategory,
+        recommendationConfidence: verticalInference.confidencePercent,
+        skippedDiscovery,
         referralSource: referralSource ?? undefined,
         wilayaCode,
+        language,
+        languageMode,
+        themeMode,
+        palette,
       },
     };
 
@@ -1087,75 +1167,171 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         setIsLaunchingToDashboard(false);
         return;
       }
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('atrium_pending_onboarding_v1');
+        }
+      } catch {
+        // ignore storage errors
+      }
       onComplete();
     };
 
-    if (!onRequestDashboardTransition) {
-      commitEnterDashboard();
+    const launchWithTransition = () => {
+      if (!onRequestDashboardTransition) {
+        commitEnterDashboard();
+        return;
+      }
+
+      const sessionId = ++launchSessionRef.current;
+      setIsLaunchingToDashboard(true);
+      setShowLaunchLoader(true);
+
+      const waitMs = (ms: number) =>
+        new Promise<void>((resolve) => {
+          if (ms <= 0 || typeof window === 'undefined') {
+            resolve();
+            return;
+          }
+          window.setTimeout(resolve, ms);
+        });
+
+      const waitTwoFrames = () =>
+        new Promise<void>((resolve) => {
+          if (typeof requestAnimationFrame !== 'function') {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+
+      void (async () => {
+        try {
+          // 1. Let the 4-petal light-sweep loader paint two clean compositor frames first
+          await waitTwoFrames();
+          if (launchSessionRef.current !== sessionId) return;
+
+          // 2. Defer synchronous localStorage persistence spikes during module warming
+          if (!launchPersistDeferredRef.current) {
+            launchPersistDeferredRef.current = true;
+            setAtriumPersistDeferred(true);
+          }
+
+          // 3. Run real pre-warming concurrently with at least one fluid 4-petal sweep beat
+          const minBeatMs = isReducedMotion ? 160 : 1850;
+          const warmPipeline = Promise.all([
+            preloadDashboardDestination('home', activeCategory),
+            loadCategoryGuidePack(activeCategory).catch(() => undefined),
+            preloadCategoryScreensStaggered(activeCategory, { batchSize: 2, delayMs: 40 }),
+          ]);
+
+          await Promise.all([
+            waitMs(minBeatMs),
+            Promise.race([warmPipeline, waitMs(2800)]),
+          ]);
+          if (launchSessionRef.current !== sessionId) return;
+
+          // 4. Hand off directly into the Stairs Curtain transition while loader remains mounted underneath
+          onRequestDashboardTransition(commitEnterDashboard, {
+            targetScreen: 'home',
+            targetCategory: activeCategory,
+          });
+        } catch {
+          releaseLaunchPersistDeferral();
+          setShowLaunchLoader(false);
+          if (launchSessionRef.current === sessionId) {
+            commitEnterDashboard();
+          }
+        }
+      })();
+    };
+
+    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+      setIsLaunchingToDashboard(true);
+      setFlowStepError(null);
+      void (async () => {
+        try {
+          const existingSession = await authService.getSession();
+          if (!existingSession?.user) {
+            if (!params.email || !params.password) {
+              setIsLaunchingToDashboard(false);
+              setFlowStepError(
+                isAr
+                  ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور لإنشاء حسابك.'
+                  : isFr
+                  ? 'Veuillez saisir votre e-mail et votre mot de passe pour créer votre compte.'
+                  : 'Please enter your email and password to create your account.'
+              );
+              return;
+            }
+            const signUpRes = await authService.signUp(params.email, params.password, params.fullName, {
+              phone_number: cleanPhone || undefined,
+              language,
+              language_mode: languageMode,
+              theme_mode: themeMode,
+              palette,
+              density,
+              motion_tier: motionTier,
+              preferences_updated_at: Date.now(),
+            });
+            if (signUpRes.error) {
+              setIsLaunchingToDashboard(false);
+              setFlowStepError(signUpRes.error.message);
+              return;
+            }
+            if (!signUpRes.session) {
+              // Persist non-secret onboarding answers & preferences so they survive email confirmation
+              try {
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.setItem(
+                    'atrium_pending_onboarding_v1',
+                    JSON.stringify({
+                      fullName: params.fullName,
+                      email: params.email,
+                      phone: cleanPhone,
+                      workspaceName: cleanName,
+                      branchAddress: cleanAddress,
+                      wilayaCode,
+                      primaryFrustration,
+                      selectedGoalId,
+                      dailyWorkflow,
+                      teamScale,
+                      settlementStyle,
+                      selectedTradeId,
+                      catalogSearchQuery: catalogSearchQuery.trim() || '',
+                      referralSource,
+                      manualCategoryOverride,
+                      planTier: planParams.planTier,
+                      billingCycle: planParams.billingCycle,
+                      isTrial: planParams.isTrial,
+                      savedAt: new Date().toISOString(),
+                    })
+                  );
+                }
+              } catch {
+                // ignore storage errors
+              }
+              setIsLaunchingToDashboard(false);
+              setFlowStepError(
+                isAr
+                  ? 'تم إنشاء حسابك. يرجى تأكيد بريدك الإلكتروني ثم تسجيل الدخول لإكمال الإعداد.'
+                  : isFr
+                  ? 'Compte créé. Veuillez confirmer votre e-mail puis vous connecter pour finaliser la configuration.'
+                  : 'Account created. Please confirm your email address, then sign in to finish setup.'
+              );
+              return;
+            }
+          }
+          launchWithTransition();
+        } catch (err: any) {
+          setIsLaunchingToDashboard(false);
+          setFlowStepError(err?.message || 'Unable to verify cloud authentication.');
+        }
+      })();
       return;
     }
 
-    const sessionId = ++launchSessionRef.current;
-    setIsLaunchingToDashboard(true);
-    setShowLaunchLoader(true);
-
-    const waitMs = (ms: number) =>
-      new Promise<void>((resolve) => {
-        if (ms <= 0 || typeof window === 'undefined') {
-          resolve();
-          return;
-        }
-        window.setTimeout(resolve, ms);
-      });
-
-    const waitTwoFrames = () =>
-      new Promise<void>((resolve) => {
-        if (typeof requestAnimationFrame !== 'function') {
-          resolve();
-          return;
-        }
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      });
-
-    void (async () => {
-      try {
-        // 1. Let the 4-petal light-sweep loader paint two clean compositor frames first
-        await waitTwoFrames();
-        if (launchSessionRef.current !== sessionId) return;
-
-        // 2. Defer synchronous localStorage persistence spikes during module warming
-        if (!launchPersistDeferredRef.current) {
-          launchPersistDeferredRef.current = true;
-          setAtriumPersistDeferred(true);
-        }
-
-        // 3. Run real pre-warming concurrently with at least one fluid 4-petal sweep beat
-        const minBeatMs = isReducedMotion ? 160 : 1850;
-        const warmPipeline = Promise.all([
-          preloadDashboardDestination('home', activeCategory),
-          loadCategoryGuidePack(activeCategory).catch(() => undefined),
-          preloadCategoryScreensStaggered(activeCategory, { batchSize: 2, delayMs: 40 }),
-        ]);
-
-        await Promise.all([
-          waitMs(minBeatMs),
-          Promise.race([warmPipeline, waitMs(2800)]),
-        ]);
-        if (launchSessionRef.current !== sessionId) return;
-
-        // 4. Hand off directly into the Stairs Curtain transition while loader remains mounted underneath
-        onRequestDashboardTransition(commitEnterDashboard, {
-          targetScreen: 'home',
-          targetCategory: activeCategory,
-        });
-      } catch {
-        releaseLaunchPersistDeferral();
-        setShowLaunchLoader(false);
-        if (launchSessionRef.current === sessionId) {
-          commitEnterDashboard();
-        }
-      }
-    })();
+    launchWithTransition();
   };
 
   // Interactive Stage 08 / 09 / 10 warm greetings
@@ -1212,7 +1388,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : isFr
         ? 'Créez votre compte Atrium'
         : 'Create your Atrium account',
-      subtext: '',
+      subtext: isAr
+        ? 'أنشئ حساب المسؤول واضبط مساحة عملك في دقائق.'
+        : isFr
+        ? 'Configurez votre profil administrateur et votre espace en quelques instants.'
+        : 'Set up your administrator profile and workspace in moments.',
     },
     {
       eyebrow: isAr ? 'الاستكشاف 1 من 7' : isFr ? 'Découverte 1 sur 7' : 'Discovery 1 of 7',
@@ -1437,13 +1617,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     return (
       <div
         style={{ '--cascade-idx': 8, '--cascade-step': '46ms' } as React.CSSProperties}
-        className="onb-cascade-item pt-[clamp(16px,2.2dvh,22px)] border-t border-white/[0.08] flex items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full"
+        className="onb-cascade-item pt-[clamp(16px,2.2dvh,20px)] border-t border-white/[0.1] flex items-center justify-between gap-[var(--s4,16px)] shrink-0 w-full"
       >
         {onSwitchToLogin ? (
           <button
             type="button"
             onClick={onSwitchToLogin}
-            className="t-small font-medium text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer text-start"
+            className="t-small font-medium text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer text-start whitespace-nowrap"
           >
             {isAr
               ? 'لديك حساب بالفعل؟ تسجيل الدخول'
@@ -1457,7 +1637,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         <LiquidButton
           key="onb-continue-btn-step0"
           kind="continue"
-          size={36}
+          size={isTightHeight ? 36 : 40}
           holdMs={550}
           onPress={continueConfig.onClick}
           aria-label={primaryContinueLabel}
@@ -1754,7 +1934,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         )}
         <h1
           style={{ '--cascade-idx': 1, '--cascade-step': '52ms' } as React.CSSProperties}
-          className="onb-cascade-item onb-cascade-text onboarding-title text-[var(--ob-text-heading,#FFF5EE)]"
+          className={`onb-cascade-item onb-cascade-text text-[var(--ob-text-heading,#FFF5EE)] ${
+            currentStep === 0 && !isLanguageStage ? 'onboarding-auth-title' : 'onboarding-title'
+          }`}
         >
           {currentStep === 0 && !isLanguageStage ? (
             isAr ? (
@@ -1779,7 +1961,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             style={{ '--cascade-idx': 2, '--cascade-step': '52ms' } as React.CSSProperties}
             className={`onb-cascade-item onb-cascade-text text-[var(--ob-text-muted,#D9BEB0)] ${
               isTightHeight ? 't-small line-clamp-1' : 't-small sm:text-[15px] leading-relaxed'
-            } ${centered ? 'max-w-[62ch]' : 'max-w-[54ch]'}`}
+            } ${centered ? 'max-w-[62ch]' : 'max-w-[52ch]'}`}
           >
             {meta.subtext}
           </p>
@@ -1823,7 +2005,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         >
           <div
             className={`relative w-full min-h-0 flex-1 flex flex-col ${
-              isAuthStage ? 'max-h-[860px] my-auto' : ''
+              isAuthStage ? 'lg:max-h-[min(860px,calc(42vw*1.5))] my-auto' : ''
             }`}
           >
           {isAuthStage ? (
@@ -1868,21 +2050,22 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
               {/* Right Column: Returning User Play-to-Enter OR New Account Form */}
               {isReturningPlayStage ? (
-                <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(22px,3.2dvh,32px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
-                  {/* Top: Brand Lockup & Greeting */}
-                  <div className="flex flex-col gap-[clamp(16px,2.4dvh,24px)] shrink-0">
-                    <div
-                      style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
-                      className="onb-cascade-item flex items-center"
-                    >
-                      <OnboardingBrandLockup
-                        variant="horizontal"
-                        height={isCompactHeight ? 32 : 40}
-                        isReducedMotion={isReducedMotion}
-                      />
-                    </div>
+                <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-between gap-[clamp(22px,3.2dvh,36px)] py-[clamp(8px,1.5dvh,16px)] lg:py-3 overflow-visible">
+                  {/* Top Anchor: Larger Brand Lockup aligned flush with top of showcase image */}
+                  <div
+                    style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
+                    className="onb-cascade-item flex items-center shrink-0"
+                  >
+                    <OnboardingBrandLockup
+                      variant="horizontal"
+                      height={isTightHeight ? 38 : isCompactHeight ? 48 : 62}
+                      isReducedMotion={isReducedMotion}
+                    />
+                  </div>
 
-                    <div className="flex flex-col gap-[clamp(8px,1.1dvh,10px)] items-start text-start">
+                  {/* Middle Core: Greeting + Recognized Identity + Primary Play CTA */}
+                  <div className="w-full flex flex-col justify-center gap-[clamp(24px,3.4dvh,34px)] shrink-0 my-auto">
+                    <div className="flex flex-col gap-[clamp(8px,1.2dvh,12px)] items-start text-start">
                       <span
                         style={{ '--cascade-idx': 1, '--cascade-step': '46ms' } as React.CSSProperties}
                         className="onb-cascade-item onb-cascade-text t-small font-semibold uppercase tracking-[0.08em] text-[var(--ob-amber,#FF8F63)]"
@@ -1891,7 +2074,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       </span>
                       <h1
                         style={{ '--cascade-idx': 2, '--cascade-step': '46ms' } as React.CSSProperties}
-                        className="onb-cascade-item onb-cascade-text onboarding-title text-[var(--ob-text-heading,#FFF5EE)]"
+                        className="onb-cascade-item onb-cascade-text onboarding-auth-title text-[var(--ob-text-heading,#FFF5EE)]"
                       >
                         {(() => {
                           const first = (currentUser?.fullName || '').trim().split(/\s+/)[0] || '';
@@ -1911,7 +2094,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           : 'Your account is remembered on this terminal. Press Play to enter your workspace directly.'}
                       </p>
                     </div>
-                  </div>
 
                   {/* Center: Recognized Identity Card + Primary Play Button */}
                   <div className="w-full flex flex-col justify-center gap-[clamp(16px,2.4dvh,22px)] shrink-0">
@@ -1985,10 +2167,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     </button>
                   </div>
 
+                  </div>
+
                   {/* Bottom Quiet Secondary Actions */}
                   <div
                     style={{ '--cascade-idx': 6, '--cascade-step': '46ms' } as React.CSSProperties}
-                    className="onb-cascade-item pt-[clamp(16px,2.2dvh,22px)] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full"
+                    className="onb-cascade-item pt-[clamp(16px,2.2dvh,20px)] border-t border-white/[0.1] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full"
                   >
                     <button
                       type="button"
@@ -2022,28 +2206,27 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 </div>
               ) : (
               <div
-                className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(22px,3.2dvh,32px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible"
+                className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-between gap-[clamp(20px,3dvh,32px)] py-[clamp(8px,1.5dvh,16px)] lg:py-3 overflow-visible"
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
               >
-                {/* Zone 1 + Zone 2: Brand Anchor & Login Header */}
-                <div className="flex flex-col gap-[clamp(16px,2.4dvh,24px)] shrink-0">
-                  <div
-                    style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
-                    className="onb-cascade-item flex items-center"
-                  >
-                    <OnboardingBrandLockup
-                      variant="horizontal"
-                      height={isCompactHeight ? 32 : 40}
-                      isReducedMotion={isReducedMotion}
-                    />
-                  </div>
-                  {renderQuestionHeader(false, false)}
+                {/* Zone 1: Enlarged Brand Anchor aligned flush with the top of the showcase image */}
+                <div
+                  style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
+                  className="onb-cascade-item flex items-center shrink-0"
+                >
+                  <OnboardingBrandLockup
+                    variant="horizontal"
+                    height={isTightHeight ? 38 : isCompactHeight ? 48 : 62}
+                    isReducedMotion={isReducedMotion}
+                  />
                 </div>
 
-                {/* Zone 3: Step 0 Credential Cluster (Proximity UX grouped) */}
-                <div className="w-full flex flex-col justify-center shrink-0">
-                  <div className="flex flex-col gap-[clamp(18px,2.4dvh,22px)] w-full">
+                {/* Zone 2 + Zone 3: Balanced Heading & Step 0 Credential Cluster */}
+                <div className="w-full flex flex-col justify-center gap-[clamp(20px,3.2dvh,32px)] shrink-0 my-auto">
+                  {renderQuestionHeader(false, false)}
+
+                  <div className="flex flex-col gap-[clamp(16px,2.3dvh,22px)] w-full">
                     {/* Primary Google SSO One-Click Experience */}
                     <button
                       type="button"
@@ -2052,7 +2235,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       onClick={handleGoogleLogin}
                       disabled={isGoogleLoading}
                       style={{ '--cascade-idx': 3, '--cascade-step': '46ms' } as React.CSSProperties}
-                      className="onb-cascade-item w-full h-[clamp(42px,5.2dvh,46px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-[background-color,transform] duration-200 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
+                      className="onb-cascade-item w-full h-[clamp(42px,5.4dvh,48px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-[background-color,transform] duration-200 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
                     >
                       {isGoogleLoading ? (
                         <div className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] border-2 border-neutral-700 border-t-transparent rounded-full animate-spin" />
@@ -2101,21 +2284,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       </div>
                     )}
 
-                    {/* Glass-Matching Divider */}
+                    {/* Seamless Hairline Divider over Glowing Mesh */}
                     <div
                       style={{ '--cascade-idx': 4, '--cascade-step': '46ms' } as React.CSSProperties}
-                      className="onb-cascade-item onb-cascade-text relative flex items-center justify-center"
+                      className="onb-cascade-item onb-cascade-text flex items-center gap-[var(--s3,12px)] w-full"
                     >
-                      <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-white/10" />
-                      </div>
-                      <span className="relative h-[var(--badge-h,22px)] px-[var(--s3,12px)] inline-flex items-center t-small text-[#EDE0D6] bg-[#140F0D] rounded-full">
+                      <div className="h-px flex-1 bg-white/[0.12]" />
+                      <span className="t-small text-[#D9BEB0] whitespace-nowrap shrink-0">
                         {isAr ? 'أو باستخدام بريدك المهني' : isFr ? 'Ou avec un e-mail professionnel' : 'Or with work email'}
                       </span>
+                      <div className="h-px flex-1 bg-white/[0.12]" />
                     </div>
 
                     {/* Credentials Cluster */}
-                    <div className="flex flex-col gap-[clamp(16px,2.2dvh,20px)]">
+                    <div className="flex flex-col gap-[clamp(14px,2dvh,18px)]">
                       {step0Error && (
                         <div
                           role="alert"
@@ -2142,7 +2324,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             if (step0Error) setStep0Error(null);
                           }}
                           prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><User size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                          height={isCompactHeight ? 42 : 46}
+                          height={isTightHeight ? 42 : isCompactHeight ? 44 : 48}
                           corner={12}
                         />
                       </div>
@@ -2161,7 +2343,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             if (step0Error) setStep0Error(null);
                           }}
                           prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                          height={isCompactHeight ? 42 : 46}
+                          height={isTightHeight ? 42 : isCompactHeight ? 44 : 48}
                           corner={12}
                         />
                       </div>
@@ -2180,7 +2362,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             if (step0Error) setStep0Error(null);
                           }}
                           prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Lock size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
-                          height={isCompactHeight ? 42 : 46}
+                          height={isTightHeight ? 42 : isCompactHeight ? 44 : 48}
                           corner={12}
                         />
                       </div>

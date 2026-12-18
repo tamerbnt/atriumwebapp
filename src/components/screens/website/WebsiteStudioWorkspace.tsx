@@ -108,6 +108,7 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { websiteService } from '../../../lib/supabase/services/websiteService';
+import { evaluateDynamicTenantEntitlement } from '../../../utils/workspaceEngine';
 import { medicalService } from '../../../lib/supabase/services/medicalService';
 import { tasksService } from '../../../lib/supabase/services/tasksService';
 import {
@@ -239,9 +240,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     language,
     isSyncing,
     networkMode,
+    subscription,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
+      subscription: s.subscription,
       currentBusiness: selectCurrentBusinessFromState(s),
       mainBranch: selectCurrentBranchFromState(s),
       businessConfig: selectCurrentBusinessConfigFromState(s),
@@ -291,6 +294,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     commitRewardRedemption,
     emitBusinessRewardEvent,
     reverseRewardEventsForSource,
+    openDesktopUpgradeModal,
   } = useAtriumActions();
 
   const category = normalizeBusinessCategory(currentBusiness.category) as BusinessCategory;
@@ -623,6 +627,29 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   // Actions
   const handlePublish = useCallback(() => {
     if (!site) return;
+    const websiteEnt = evaluateDynamicTenantEntitlement(subscription, 'branch_website', 0, {
+      category,
+    });
+    if (!websiteEnt.allowed) {
+      openDesktopUpgradeModal('general');
+      showToast({
+        type: 'warning',
+        title: L('Upgrade Required', 'Mise à niveau requise', 'الترقية مطلوبة'),
+        message:
+          websiteEnt.reason === 'PLAN_FEATURE_LOCKED'
+            ? L(
+                'Branch websites are available starting from the Essential plan.',
+                'Les sites web de succursale sont disponibles à partir de l’offre Essential.',
+                'مواقع الفروع متاحة ابتداءً من باقة Essential.'
+              )
+            : L(
+                'Your subscription is currently read-only. Renew to publish website updates.',
+                'Votre abonnement est en lecture seule. Renouvelez pour publier.',
+                'اشتراكك حالياً للقراءة فقط. جدّد الباقة لنشر التحديثات.'
+              ),
+      });
+      return;
+    }
     if (category === 'rental_booking' && realRentalBlockedDays.length > 0 && previewSite) {
       websiteService.saveDraftAutosave(site.id, {
         draftContent: previewSite.draftContent,
@@ -652,6 +679,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     }
   }, [
     site,
+    subscription,
+    openDesktopUpgradeModal,
     category,
     realRentalBlockedDays,
     previewSite,

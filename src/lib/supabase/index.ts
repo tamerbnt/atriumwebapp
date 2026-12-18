@@ -8,6 +8,7 @@ export * from './tenantContext';
 export * from './syncCoordinator';
 export * from './services/auditService';
 export * from './services/authService';
+export * from './services/userPreferencesService';
 export * from './services/tenantService';
 export * from './services/licenseService';
 export * from './services/memberService';

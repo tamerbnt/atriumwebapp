@@ -446,7 +446,16 @@ import {
 } from './seedData';
 import { buildProjectMilestoneSeedForScope } from './pmSeedData';
 
-import { checkQuota, getCategoryTerminology, validateVoucherCode, calculateDaysRemaining, formatMoney, calculateArt317Timbre } from '../utils/rules';
+import {
+  addAnchoredMonths,
+  checkQuota,
+  getCategoryTerminology,
+  validateVoucherCode,
+  calculateDaysRemaining,
+  normalizeSubscriptionStatus,
+  formatMoney,
+  calculateArt317Timbre,
+} from '../utils/rules';
 import type { DesktopUpgradeReason } from '../utils/membershipUpgradeContext';
 import { numberToWordsFrench, numberToWordsArabic } from '../utils/algerianPtt';
 import {
@@ -729,6 +738,7 @@ import {
   biService,
   workspaceService,
   rewardsService,
+  userPreferencesService,
   readCachedWorkspaceSnapshots,
   writeCachedWorkspaceSnapshot,
   removeCachedWorkspaceSnapshot,
@@ -2160,6 +2170,15 @@ let globalState: AppState = backfillTraceability((() => {
           currentBranchId,
           subscription: (() => {
             const rawSub = parsed.subscription?.plan ? parsed.subscription : DEFAULT_STATE.subscription;
+            // Preserve live server-synced plan limits, features, and overrides without overwriting onto hardcoded INITIAL_PLANS.
+            if (rawSub.plan && (rawSub.plan.catalogVersion || rawSub.plan.code || rawSub.effectiveLimits || rawSub.lastVerifiedAt)) {
+              const norm = normalizeSubscriptionStatus(rawSub.rawStatus || rawSub.status);
+              return {
+                ...rawSub,
+                rawStatus: norm,
+                status: norm === 'trialing' ? 'trial' : norm === 'grace_period' ? 'grace' : norm,
+              };
+            }
             const rawPlanId = rawSub.planId || rawSub.plan?.id;
             const rankByPlanId: Record<string, number> = {
               plan_free_web: 0,
@@ -2183,7 +2202,7 @@ let globalState: AppState = backfillTraceability((() => {
                 return {
                   ...rawSub,
                   planId: mapped.id,
-                  plan: mapped,
+                  plan: { ...mapped, ...rawSub.plan },
                 };
               }
             }
@@ -4409,6 +4428,149 @@ export function getResolvedInitialLanguage(): SupportedLanguage {
   return globalState.language;
 }
 
+function syncAppearancePreferencesRemote(patch: {
+  language?: SupportedLanguage;
+  languageMode?: 'auto' | 'manual';
+  themeMode?: AppThemeMode;
+  palette?: AppPalette;
+  density?: AppDensity;
+  motionTier?: AppMotionTier | null;
+  soundMuted?: boolean | null;
+  soundVolume?: number | null;
+}) {
+  if (!isSupabaseConfigured() || globalState.actingStaffSession?.staffId) return;
+  const accountId =
+    globalState.account?.id && isUuid(globalState.account.id) ? globalState.account.id : undefined;
+  void userPreferencesService.upsertUserPreferences({
+    ...(accountId ? { accountId } : {}),
+    ...patch,
+  });
+  if (
+    patch.language !== undefined ||
+    patch.languageMode !== undefined ||
+    patch.themeMode !== undefined ||
+    patch.palette !== undefined ||
+    patch.density !== undefined
+  ) {
+    void authService.updateUserAppearancePreferences({
+      language: patch.language,
+      languageMode: patch.languageMode,
+      themeMode: patch.themeMode,
+      palette: patch.palette,
+      density: patch.density,
+    });
+  }
+}
+
+function hydrateUserPreferencesLocally(prefs: {
+  language?: SupportedLanguage;
+  languageMode?: 'auto' | 'manual';
+  themeMode?: AppThemeMode;
+  palette?: AppPalette;
+  density?: AppDensity;
+  motionTier?: AppMotionTier | null;
+  soundMuted?: boolean | null;
+  soundVolume?: number | null;
+}) {
+  let changed = false;
+  let nextState = globalState;
+
+  if (prefs.language === 'fr' || prefs.language === 'en' || prefs.language === 'ar') {
+    const nextIsAuto = prefs.languageMode === 'auto';
+    if (nextState.language !== prefs.language || nextState.isLanguageAuto !== nextIsAuto) {
+      nextState = { ...nextState, language: prefs.language, isLanguageAuto: nextIsAuto };
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('atrium_language', prefs.language);
+          localStorage.setItem('atrium_language_mode', nextIsAuto ? 'auto' : 'manual');
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('dir', prefs.language === 'ar' ? 'rtl' : 'ltr');
+        document.documentElement.setAttribute('lang', prefs.language);
+      }
+      if (!isLocaleLoaded(prefs.language) && !ensureLocaleLoadedSync(prefs.language)) {
+        void loadLocale(prefs.language).then(() => notify());
+      }
+      changed = true;
+    }
+  }
+
+  let appearanceChanged = false;
+  if (prefs.themeMode === 'dark' || prefs.themeMode === 'light' || prefs.themeMode === 'auto') {
+    const normalizedMode = normalizeAppThemeMode(prefs.themeMode);
+    const effectiveTheme = resolveEffectiveTheme(normalizedMode);
+    if (nextState.themeMode !== normalizedMode || nextState.theme !== effectiveTheme) {
+      nextState = { ...nextState, themeMode: normalizedMode, theme: effectiveTheme };
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('atrium_theme_mode', normalizedMode);
+          localStorage.setItem('atrium_theme', effectiveTheme);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      appearanceChanged = true;
+      changed = true;
+    }
+  }
+
+  if (typeof prefs.palette === 'string' && prefs.palette) {
+    const normalizedPalette = normalizeAppPalette(prefs.palette as AppPalette);
+    if (nextState.palette !== normalizedPalette) {
+      nextState = { ...nextState, palette: normalizedPalette };
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('atrium_palette', normalizedPalette);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      appearanceChanged = true;
+      changed = true;
+    }
+  }
+
+  if (prefs.density === 'compact' || prefs.density === 'default' || prefs.density === 'comfortable') {
+    if (nextState.density !== prefs.density) {
+      nextState = { ...nextState, density: prefs.density };
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('atrium_density', prefs.density);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-density', prefs.density);
+      }
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    globalState = nextState;
+    if (appearanceChanged) {
+      const biz = selectCurrentBusinessFromState(globalState);
+      applyAppearanceToDom(globalState.palette, globalState.theme, biz?.category);
+    }
+    notify();
+  }
+
+  if (prefs.motionTier === 'full' || prefs.motionTier === 'lite' || prefs.motionTier === 'off') {
+    syncResolvedMotionTierFromGlobalState({ tier: prefs.motionTier, updatedAt: Date.now() });
+  }
+  if (typeof prefs.soundMuted === 'boolean' || typeof prefs.soundVolume === 'number') {
+    syncResolvedSoundPrefFromGlobalState({
+      muted: typeof prefs.soundMuted === 'boolean' ? prefs.soundMuted : null,
+      volume: typeof prefs.soundVolume === 'number' ? prefs.soundVolume : null,
+      updatedAt: Date.now(),
+    });
+  }
+}
+
 function applyResolvedLanguage(language: SupportedLanguage, isAuto: boolean) {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -4424,6 +4586,10 @@ function applyResolvedLanguage(language: SupportedLanguage, isAuto: boolean) {
     document.documentElement.setAttribute('lang', language);
   }
   notify();
+  syncAppearancePreferencesRemote({
+    language,
+    languageMode: isAuto ? 'auto' : 'manual',
+  });
 }
 
 export function setSystemDefaultLanguageAction() {
@@ -4498,6 +4664,7 @@ export function setThemeAction(
     const biz = selectCurrentBusinessFromState(globalState);
     applyAppearanceToDom(palette, theme, biz?.category);
     notify();
+    syncAppearancePreferencesRemote({ themeMode: theme, palette });
   };
 
   if (theme === globalState.theme) {
@@ -4533,6 +4700,7 @@ export function setThemeModeAction(
     const biz = selectCurrentBusinessFromState(globalState);
     applyAppearanceToDom(palette, effectiveTheme, biz?.category);
     notify();
+    syncAppearancePreferencesRemote({ themeMode: normalizedMode, palette });
   };
 
   if (effectiveTheme === globalState.theme) {
@@ -4580,6 +4748,7 @@ export function setPaletteAction(
     const biz = selectCurrentBusinessFromState(globalState);
     applyAppearanceToDom(normalizedPalette, globalState.theme, biz?.category);
     notify();
+    syncAppearancePreferencesRemote({ palette: normalizedPalette });
   };
   runAppearanceTransition(apply, transitionOptions);
 }
@@ -4597,6 +4766,7 @@ export function setDensityAction(density: AppDensity) {
     document.documentElement.setAttribute('data-density', density);
   }
   notify();
+  syncAppearancePreferencesRemote({ density });
 }
 
 function getCurrentWorkspaceMotionDefaultFromState(state: AppState): AppMotionTier | null {
@@ -4663,6 +4833,7 @@ export function setMotionTierAction(
 
   if (options?.syncCloud !== false && !staffId && isSupabaseConfigured()) {
     void authService.updateUserMotionPreference(normalized, now);
+    syncAppearancePreferencesRemote({ motionTier: normalized });
   }
 }
 
@@ -4765,6 +4936,7 @@ export function setSoundMutedAction(
       { muted: normalizedMuted, volume: currentVolume },
       now
     );
+    syncAppearancePreferencesRemote({ soundMuted: normalizedMuted, soundVolume: currentVolume });
   }
 }
 
@@ -4796,6 +4968,7 @@ export function setSoundVolumeAction(
       { muted: currentMuted, volume: normalizedVolume },
       now
     );
+    syncAppearancePreferencesRemote({ soundMuted: currentMuted, soundVolume: normalizedVolume });
   }
 }
 
@@ -7951,7 +8124,11 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
 
   return syncCoordinator.runSingleFlight(singleFlightKey, async () => {
     const session = await authService.getSession();
-    const accountId = session?.user?.id || globalState.account.id;
+    // Always use the resolved employer account ID (staff sessions differ from employer account_id)
+    const accountId =
+      globalState.account.id && isUuid(globalState.account.id)
+        ? globalState.account.id
+        : session?.user?.id || globalState.account.id;
     lastSyncedAuthUserId = session?.user?.id || lastSyncedAuthUserId;
     const updatedAfter = syncCoordinator.getDeltaCursor(branchId, activeCategory);
     const canClearEmptyOnFullSync =
@@ -8001,6 +8178,20 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     const registerTier1 = (fn: () => Promise<void>) => {
       tier1Tasks.push(fn);
     };
+
+    // Always hydrate live server-authoritative subscription, limits, features, and clock offset
+    registerTier1(async () => {
+      const effPayload = await licenseService.fetchEffectiveSubscription(accountId, activeCategory);
+      if (effPayload) {
+        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
+          '../lib/supabase/services/licenseService'
+        );
+        const mappedSub = mapEffectiveSubscriptionToAccountSubscription(effPayload, accountId);
+        if (mappedSub) {
+          updates.subscription = mappedSub;
+        }
+      }
+    });
 
     if (shouldSyncTable('businesses')) {
       registerTier1(async () => {
@@ -9752,6 +9943,37 @@ export function useAtriumStoreLifecycle() {
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
+    const refreshLiveSubscription = async () => {
+      const accountId = globalState.account?.id;
+      if (!accountId || !isUuid(accountId) || !globalState.isAuthenticated) return;
+      try {
+        const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+        const eff = await licenseService.fetchEffectiveSubscription(accountId, activeCat);
+        if (!eff) return;
+        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
+          '../lib/supabase/services/licenseService'
+        );
+        const mapped = mapEffectiveSubscriptionToAccountSubscription(eff, accountId);
+        if (mapped) {
+          globalState = { ...globalState, subscription: mapped };
+          notify();
+        }
+      } catch {
+        // Offline lease remains active until expiry
+      }
+    };
+
+    const onWindowFocus = () => {
+      void refreshLiveSubscription();
+    };
+    const onWindowOnline = () => {
+      void refreshLiveSubscription();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onWindowFocus);
+      window.addEventListener('online', onWindowOnline);
+    }
+
     const unsubscribe = authService.onAuthStateChange(async (session, event) => {
       if (event === 'TOKEN_REFRESHED') {
         return;
@@ -9759,18 +9981,73 @@ export function useAtriumStoreLifecycle() {
 
       if (session?.user) {
         const userId = session.user.id;
-        const linkedNonOwnerStaff = (globalState.staff || []).find(
-          (s) =>
-            s.authUserId === userId &&
-            s.accountId &&
-            s.accountId !== userId &&
-            (s.role || '').toLowerCase() !== 'owner'
-        );
-        const resolvedAccountId = linkedNonOwnerStaff?.accountId || userId;
-        if (!linkedNonOwnerStaff) {
-          await authService.ensureUserAccount(session.user);
+        // Resolve authoritative single-account role on the server BEFORE touching accounts table
+        const authCtx = await authService.resolveAuthContext();
+
+        if (authCtx.state === 'disabled') {
+          await authService.signOut();
+          logoutAction();
+          showToast({
+            type: 'error',
+            title: 'Account Suspended',
+            message: 'Your staff membership is currently suspended or terminated.',
+          });
+          return;
         }
+
+        if (authCtx.state === 'invite_pending') {
+          globalState = {
+            ...globalState,
+            currentUser: {
+              ...globalState.currentUser,
+              id: userId,
+              email: authCtx.invitedEmail || session.user.email || globalState.currentUser.email,
+              fullName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Invited User',
+            },
+            isAuthenticated: false,
+          };
+          showToast({
+            type: 'info',
+            title: 'Invitation Pending',
+            message: authCtx.accountName
+              ? `You have a pending staff invitation from ${authCtx.accountName}. Accept your invite link to join.`
+              : 'You have a pending staff invitation. Use your invitation link to finish joining your organization.',
+          });
+          notify();
+          return;
+        }
+
+        const isStaffSession = authCtx.state === 'staff' && Boolean(authCtx.accountId);
+        const resolvedAccountId = authCtx.accountId || userId;
+        const previousAccountId = globalState.account?.id;
+
+        if (authCtx.state === 'onboarding_required') {
+          // Do NOT blindly auto-create a ghost account row; send user to onboarding
+          globalState = {
+            ...globalState,
+            isAuthenticated: false,
+            isOnboardingOpen: true,
+          };
+          notify();
+          return;
+        }
+
         const fetchedAccount = await authService.fetchAccountProfile(resolvedAccountId);
+        const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+        const effPayload = await licenseService.fetchEffectiveSubscription(resolvedAccountId, activeCat);
+        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
+          '../lib/supabase/services/licenseService'
+        );
+        const liveSubscription = effPayload
+          ? mapEffectiveSubscriptionToAccountSubscription(effPayload, resolvedAccountId)
+          : null;
+
+        const linkedNonOwnerStaff = isStaffSession
+          ? (globalState.staff || []).find(
+              (s) => s.id === authCtx.staffId || s.authUserId === userId
+            )
+          : undefined;
+
         const metaAvatarId =
           typeof session.user.user_metadata?.avatar_id === 'string' &&
           isValidAvatarPresetId(session.user.user_metadata.avatar_id)
@@ -9786,15 +10063,21 @@ export function useAtriumStoreLifecycle() {
           session.user.user_metadata?.full_name ||
           session.user.user_metadata?.name ||
           session.user.email?.split('@')[0] ||
-          'Atrium Owner';
+          'Atrium User';
+
         globalState = {
           ...globalState,
-          ...(fetchedAccount ? { account: fetchedAccount } : {}),
+          ...(fetchedAccount
+            ? { account: fetchedAccount }
+            : { account: { ...globalState.account, id: resolvedAccountId } }),
+          ...(liveSubscription ? { subscription: liveSubscription } : {}),
           currentUser: {
             ...globalState.currentUser,
-            id: linkedNonOwnerStaff?.id || userId,
+            id: authCtx.staffId || linkedNonOwnerStaff?.id || userId,
             email: linkedNonOwnerStaff?.email || session.user.email || globalState.currentUser.email,
             fullName,
+            ...(authCtx.role ? { role: authCtx.role as CurrentUser['role'] } : {}),
+            ...(authCtx.branchId ? { branchId: authCtx.branchId } : {}),
             phoneNumber:
               linkedNonOwnerStaff?.phoneNumber ||
               fetchedAccount?.phone ||
@@ -9808,6 +10091,12 @@ export function useAtriumStoreLifecycle() {
           },
           isAuthenticated: true,
         };
+
+        // Clear account-scoped delta cursors if switching accounts
+        if (previousAccountId && previousAccountId !== resolvedAccountId) {
+          syncCoordinator.clearCursors();
+        }
+
         const metaMotionTier = normalizeMotionTier(session.user.user_metadata?.motion_tier);
         const metaMotionUpdatedAt = Number(session.user.user_metadata?.motion_tier_updated_at || 0);
         syncResolvedMotionTierFromGlobalState(
@@ -9827,6 +10116,31 @@ export function useAtriumStoreLifecycle() {
               }
             : undefined
         );
+        // Hydrate appearance/language preferences from user_metadata fallback immediately
+        const meta = session.user.user_metadata || {};
+        if (meta.language || meta.theme_mode || meta.palette || meta.density) {
+          hydrateUserPreferencesLocally({
+            language:
+              meta.language === 'fr' || meta.language === 'en' || meta.language === 'ar'
+                ? meta.language
+                : undefined,
+            languageMode: meta.language_mode === 'manual' ? 'manual' : meta.language_mode === 'auto' ? 'auto' : undefined,
+            themeMode:
+              meta.theme_mode === 'dark' || meta.theme_mode === 'light' || meta.theme_mode === 'auto'
+                ? meta.theme_mode
+                : undefined,
+            palette: typeof meta.palette === 'string' ? (meta.palette as AppPalette) : undefined,
+            density:
+              meta.density === 'compact' || meta.density === 'default' || meta.density === 'comfortable'
+                ? meta.density
+                : undefined,
+          });
+        }
+        // Then hydrate authoritative preferences from public.user_preferences (non-blocking)
+        void userPreferencesService.fetchUserPreferences(userId).then((remotePrefs) => {
+          if (!remotePrefs || lastSyncedAuthUserId !== userId) return;
+          hydrateUserPreferencesLocally(remotePrefs);
+        });
         notify();
 
         const isDuplicateInitialSession =
@@ -9845,6 +10159,10 @@ export function useAtriumStoreLifecycle() {
     });
     return () => {
       unsubscribe();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onWindowFocus);
+        window.removeEventListener('online', onWindowOnline);
+      }
     };
   }, []);
 
@@ -17795,13 +18113,48 @@ function createAtriumActions() {
       }
     }
 
+    const wasActive =
+      !target.deletedAt &&
+      target.isActive !== false &&
+      target.status !== 'frozen' &&
+      target.status !== 'terminated';
+    const nextIsActive = updates.status ? updates.status === 'active' : (updates.isActive ?? target.isActive);
+    const nextStatus = updates.status ?? target.status;
+    const willBeActive =
+      !updates.deletedAt &&
+      nextIsActive !== false &&
+      nextStatus !== 'frozen' &&
+      nextStatus !== 'terminated';
+
+    if (!wasActive && willBeActive) {
+      const activeStaffCount = (globalState.staff || []).filter(
+        (s) =>
+          !s.deletedAt &&
+          s.isActive !== false &&
+          s.status !== 'frozen' &&
+          s.status !== 'terminated'
+      ).length;
+      const ent = evaluateDynamicTenantEntitlement(
+        globalState.subscription,
+        'staff',
+        activeStaffCount,
+        { category: getActiveCategoryForBranch(globalState.currentBranchId) }
+      );
+      if (!ent.allowed) {
+        openDesktopUpgradeModal('staff_limit');
+        throw new Error(
+          `User limit reached (${ent.used}/${ent.limit ?? '∞'}) for ${ent.planName || 'current'} plan.`
+        );
+      }
+    }
+
     const before = captureStoreSlices(['staff']);
     const updatedStaffList = globalState.staff.map((s) =>
       s.id === id
         ? {
             ...s,
             ...updates,
-            isActive: updates.status ? updates.status === 'active' : (updates.isActive ?? s.isActive),
+            isActive: nextIsActive,
           }
         : s
     );
@@ -17814,7 +18167,14 @@ function createAtriumActions() {
 
     const updated = updatedStaffList.find((s) => s.id === id);
     if (updated && isSupabaseConfigured()) {
-      staffService.updateStaff(updated).catch(() => {});
+      staffService.updateStaff(updated).catch((err) => {
+        restoreStoreSlices(before);
+        showToast({
+          type: 'error',
+          title: ul('Update blocked', 'Mise à jour bloquée', 'تم حظر التحديث'),
+          message: err?.message || 'Unable to update staff member on server.',
+        });
+      });
     }
 
     const after = captureStoreSlices(['staff']);
@@ -24217,11 +24577,24 @@ function createAtriumActions() {
 
 
   const addStaff = (staffData: Omit<StaffMember, 'id' | 'tenantId' | 'facilityId'>) => {
-    const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
-    const staffQuota = checkQuota((globalState.staff || []).length, plan?.maxStaff || 1);
-    if (!staffQuota.isAllowed) {
+    const activeStaffCount = (globalState.staff || []).filter(
+      (s) =>
+        !s.deletedAt &&
+        s.isActive !== false &&
+        s.status !== 'frozen' &&
+        s.status !== 'terminated'
+    ).length;
+    const staffEnt = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'staff',
+      activeStaffCount,
+      { category: getActiveCategoryForBranch(globalState.currentBranchId) }
+    );
+    if (!staffEnt.allowed) {
       openDesktopUpgradeModal('staff_limit');
-      throw new Error(`Staff limit reached for ${plan.name} plan. Upgrade to expand capacity.`);
+      throw new Error(
+        `User limit reached (${staffEnt.used}/${staffEnt.limit ?? '∞'}) for ${staffEnt.planName || 'current'} plan. Upgrade to expand capacity.`
+      );
     }
 
     const before = captureStoreSlices(['staff']);
@@ -24240,7 +24613,12 @@ function createAtriumActions() {
 
     if (isSupabaseConfigured()) {
       staffService.createStaff(newStaff).catch((err) => {
-        console.warn('[store] Supabase createStaff notice:', err);
+        restoreStoreSlices(before);
+        showToast({
+          type: 'error',
+          title: ul('User limit or license error', 'Limite atteinte', 'تم بلوغ الحد المسموح'),
+          message: err?.message || 'Server rejected staff creation.',
+        });
       });
     }
 
@@ -24460,12 +24838,18 @@ function createAtriumActions() {
         })
         .catch((err) => {
           console.warn('[store] Failed to create business on Supabase:', err);
+          restoreStoreSlices(before);
           if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
           settleSyncOperation(opId, 'error', {
             category: params.category,
             table: 'businesses',
             entityLabel: cleanName,
             errorMessage: err?.message || 'Failed to create business on Supabase',
+          });
+          showToast({
+            type: 'error',
+            title: ul('Business creation blocked', 'Création bloquée', 'تم حظر الإنشاء'),
+            message: err?.message || 'Plan limit reached or subscription read-only.',
           });
         });
     }
@@ -24617,6 +25001,12 @@ function createAtriumActions() {
         })
         .catch((err) => {
           console.warn('[store] Failed to create branch on Supabase:', err);
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Branch creation blocked', 'Création bloquée', 'تم حظر الإنشاء'),
+            message: err?.message || 'Plan limit reached or subscription read-only.',
+          });
         });
     }
 
@@ -25437,6 +25827,7 @@ function createAtriumActions() {
     entityType: 'business' | 'branch',
     entityId: string
   ): { success: boolean; error?: string } => {
+    const before = captureStoreSlices(['businesses', 'branches']);
     if (entityType === 'business') {
       const ent = evaluateDynamicTenantEntitlement(
         globalState.subscription,
@@ -25451,6 +25842,29 @@ function createAtriumActions() {
             'Active business limit reached in your current plan.',
             'Limite d’établissements actifs atteinte pour votre offre.',
             'تم بلوغ حد المنشآت النشطة في باقتك الحالية.'
+          ),
+        };
+      }
+      // Guard against child-branch overflow when restoring a business with multiple archived branches
+      const activeBranchCount = getActiveBranches(globalState.branches || []).length;
+      const archivedChildBranches = (globalState.branches || []).filter(
+        (br) =>
+          br.businessId === entityId &&
+          (br.isActive === false || Boolean(br.archivedAt) || br.operationalStatus === 'archived')
+      ).length;
+      const maxBranchCheck = evaluateDynamicTenantEntitlement(
+        globalState.subscription,
+        'branches',
+        activeBranchCount + Math.max(0, archivedChildBranches - 1)
+      );
+      if (archivedChildBranches > 0 && !maxBranchCheck.allowed) {
+        openDesktopUpgradeModal('branch_limit');
+        return {
+          success: false,
+          error: ul(
+            'Restoring this business would exceed your active branch limit.',
+            'La restauration de cet établissement dépasserait votre limite de succursales actives.',
+            'استعادة هذه المنشأة ستتجاوز حد الفروع النشطة في باقتك.'
           ),
         };
       }
@@ -25511,7 +25925,14 @@ function createAtriumActions() {
           entityType,
           entityId,
         })
-        .catch(() => {});
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Restore blocked', 'Restauration bloquée', 'تم حظر الاستعادة'),
+            message: err?.message || 'Unable to restore entity due to plan limit.',
+          });
+        });
     }
     showToast({
       type: 'success',
@@ -25549,11 +25970,18 @@ function createAtriumActions() {
       return;
     }
 
-    const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
-    const deviceQuota = checkQuota((globalState.devices || []).length, plan?.maxDevices || 1);
-    if (!deviceQuota.isAllowed) {
+    const activeDeviceCount = (globalState.devices || []).filter((d) => d.isActive !== false).length;
+    const deviceEnt = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'devices',
+      activeDeviceCount,
+      { category: getActiveCategoryForBranch(globalState.currentBranchId) }
+    );
+    if (!deviceEnt.allowed) {
       openDesktopUpgradeModal('device_limit');
-      throw new Error(`Device limit reached for ${plan.name} plan.`);
+      throw new Error(
+        `Device limit reached (${deviceEnt.used}/${deviceEnt.limit ?? '∞'}) for ${deviceEnt.planName || 'current'} plan.`
+      );
     }
 
     const before = captureStoreSlices(['devices']);
@@ -25597,7 +26025,14 @@ function createAtriumActions() {
           entityLabel: newDevice.label,
           localData: devPayload,
         })
-        .catch(() => {});
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Device limit reached', 'Limite de postes atteinte', 'تم بلوغ حد الأجهزة'),
+            message: err?.message || 'Unable to register device on server.',
+          });
+        });
     }
 
     const after = captureStoreSlices(['devices']);
@@ -25678,27 +26113,64 @@ function createAtriumActions() {
   const applyActivatedVoucherSubscription = (
     code: string,
     matchingPlan: (typeof INITIAL_PLANS)[number],
-    billingCycle: AccountSubscription['billingCycle']
+    billingCycle: AccountSubscription['billingCycle'],
+    hydratedServerSub?: AccountSubscription | null
   ) => {
-    const isLifetime = billingCycle === 'lifetime';
-    let currentPeriodEnd: string | undefined = undefined;
-    if (!isLifetime) {
-      const nextEnd = new Date();
-      nextEnd.setDate(nextEnd.getDate() + (billingCycle === 'yearly' ? 365 : 30));
-      currentPeriodEnd = nextEnd.toISOString();
-    }
+    const isLifetime = hydratedServerSub ? hydratedServerSub.isLifetime : billingCycle === 'lifetime';
+    const resolvedCycle = hydratedServerSub?.billingCycle || billingCycle;
 
-    const updatedSubscription: AccountSubscription = {
-      ...globalState.subscription,
-      planId: matchingPlan.id,
-      status: 'active',
-      isLifetime,
-      billingCycle,
-      trialEndsAt: undefined,
-      currentPeriodEnd,
-      activatedByVoucher: code.toUpperCase().trim(),
-      plan: matchingPlan,
-    };
+    let updatedSubscription: AccountSubscription;
+    if (hydratedServerSub) {
+      updatedSubscription = {
+        ...hydratedServerSub,
+        activatedByVoucher: code.toUpperCase().trim(),
+      };
+    } else {
+      const now = new Date();
+      const currentSub = globalState.subscription;
+      const currentRank = currentSub?.plan?.tierRank ?? 0;
+      const currentStatus = normalizeSubscriptionStatus(currentSub?.rawStatus || currentSub?.status);
+      const currentPeriodEndMs = currentSub?.currentPeriodEnd ? Date.parse(currentSub.currentPeriodEnd) : NaN;
+      const sameTierActive =
+        currentRank === matchingPlan.tierRank &&
+        currentStatus === 'active' &&
+        !currentSub?.isLifetime &&
+        Number.isFinite(currentPeriodEndMs) &&
+        currentPeriodEndMs > now.getTime();
+
+      let currentPeriodStart = now.toISOString();
+      let currentPeriodEnd: string | undefined = undefined;
+      let periodAnchorDay = now.getUTCDate();
+
+      if (!isLifetime) {
+        const baseDate = sameTierActive ? new Date(currentPeriodEndMs) : now;
+        if (sameTierActive && currentSub?.periodAnchorDay) {
+          periodAnchorDay = currentSub.periodAnchorDay;
+        }
+        if (sameTierActive && currentSub?.currentPeriodStart) {
+          currentPeriodStart = currentSub.currentPeriodStart;
+        }
+        const monthsToAdd = billingCycle === 'yearly' ? 12 : 1;
+        currentPeriodEnd = addAnchoredMonths(baseDate, monthsToAdd, periodAnchorDay).toISOString();
+      }
+
+      updatedSubscription = {
+        ...currentSub,
+        planId: matchingPlan.id,
+        status: 'active',
+        rawStatus: 'active',
+        isLifetime,
+        billingCycle: resolvedCycle,
+        trialEndsAt: undefined,
+        graceStartedAt: undefined,
+        graceEndsAt: undefined,
+        currentPeriodStart,
+        currentPeriodEnd,
+        periodAnchorDay: isLifetime ? undefined : periodAnchorDay,
+        activatedByVoucher: code.toUpperCase().trim(),
+        plan: matchingPlan,
+      };
+    }
 
     globalState = {
       ...globalState,
@@ -25707,16 +26179,16 @@ function createAtriumActions() {
     notify();
 
     const cycleText =
-      billingCycle === 'monthly'
+      resolvedCycle === 'monthly'
         ? 'Monthly'
-        : billingCycle === 'yearly'
+        : resolvedCycle === 'yearly'
         ? 'Yearly'
         : 'Perpetual Lifetime';
 
     showToast({
       type: 'success',
       title: `${cycleText} License Active`,
-      message: `${matchingPlan.name} (${cycleText}) unlocked successfully.`,
+      message: `${updatedSubscription.plan.name} (${cycleText}) unlocked successfully.`,
       action: {
         label: 'Entitlements',
         onClick: () => {
@@ -25728,9 +26200,9 @@ function createAtriumActions() {
 
     return {
       success: true,
-      message: `Activated Atrium ${matchingPlan.name} (${cycleText}) License.`,
-      plan: matchingPlan,
-      billingCycle,
+      message: `Activated Atrium ${updatedSubscription.plan.name} (${cycleText}) License.`,
+      plan: updatedSubscription.plan,
+      billingCycle: resolvedCycle,
     };
   };
 
@@ -25753,26 +26225,61 @@ function createAtriumActions() {
     const billingCycle = res.billingCycle || 'lifetime';
 
     if (!isSupabaseConfigured()) {
+      // Offline/demo safety guards matching DB RPC rules
+      const currentRank = globalState.subscription?.plan?.tierRank ?? 0;
+      const currentStatus = normalizeSubscriptionStatus(globalState.subscription?.rawStatus || globalState.subscription?.status);
+      const currentActive = currentStatus === 'active' || currentStatus === 'grace_period';
+      if (currentActive && globalState.subscription?.isLifetime && res.tierRank <= currentRank) {
+        return {
+          success: false,
+          message: 'Your account already has a lifetime license at this tier or higher.',
+        };
+      }
+      if (currentActive && !globalState.subscription?.plan?.isFreeTier && res.tierRank < currentRank && globalState.subscription?.currentPeriodEnd && Date.parse(globalState.subscription.currentPeriodEnd) > Date.now()) {
+        return {
+          success: false,
+          message: `Cannot redeem a lower-tier voucher while ${globalState.subscription.plan.name} is still active.`,
+        };
+      }
       return applyActivatedVoucherSubscription(code, matchingPlan, billingCycle);
     }
 
     try {
-      const rpcRes = await licenseService.redeemVoucher(globalState.account.id, code);
+      const idempotencyKey = `redeem_${globalState.account.id}_${code.trim().toUpperCase()}`;
+      const rpcRes = await licenseService.redeemVoucher(
+        globalState.account.id,
+        code,
+        idempotencyKey
+      );
       if (!rpcRes || rpcRes.success !== true) {
         return {
           success: false,
           message: rpcRes?.message || 'Invalid or already redeemed voucher code.',
         };
       }
+
+      // Always hydrate server-authoritative effective subscription returned by RPC
+      let hydratedSub: AccountSubscription | null = null;
+      if (rpcRes.effective_subscription) {
+        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
+          '../lib/supabase/services/licenseService'
+        );
+        hydratedSub = mapEffectiveSubscriptionToAccountSubscription(
+          rpcRes.effective_subscription,
+          globalState.account.id
+        );
+      }
+
       const verifiedTierRank = Number(rpcRes.plan?.tier_rank ?? res.tierRank);
       const verifiedPlan =
-        INITIAL_PLANS.find((p) => p.tierRank === verifiedTierRank) || matchingPlan;
+        hydratedSub?.plan ||
+        INITIAL_PLANS.find((p) => p.tierRank === verifiedTierRank) ||
+        matchingPlan;
       const verifiedCycle: AccountSubscription['billingCycle'] = rpcRes.plan?.is_lifetime
         ? 'lifetime'
-        : billingCycle === 'lifetime'
-        ? 'yearly'
-        : billingCycle;
-      return applyActivatedVoucherSubscription(code, verifiedPlan, verifiedCycle);
+        : (rpcRes.plan?.billing_cycle as AccountSubscription['billingCycle']) ||
+          (billingCycle === 'lifetime' ? 'yearly' : billingCycle);
+      return applyActivatedVoucherSubscription(code, verifiedPlan, verifiedCycle, hydratedSub);
     } catch (err) {
       const message =
         err instanceof Error && err.message
@@ -25940,6 +26447,18 @@ function createAtriumActions() {
   } => {
     const cleanInput = identifier.trim().toLowerCase();
     const norm = normalizePhone(identifier);
+    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+      const lang = globalState.language || 'fr';
+      return {
+        success: false,
+        message:
+          lang === 'ar'
+            ? 'يرجى تسجيل الدخول عبر البريد الإلكتروني وكلمة المرور للتحقق السحابي.'
+            : lang === 'en'
+            ? 'Cloud authentication is required. Please sign in with your verified email and password.'
+            : 'Authentification cloud requise. Connectez-vous avec votre e-mail et mot de passe vérifiés.',
+      };
+    }
     if (!isDemoModeEnabled() && (!password || !password.trim())) {
       const lang = globalState.language || 'fr';
       return {
@@ -26425,7 +26944,9 @@ function createAtriumActions() {
     let billingCycle: AccountSubscription['billingCycle'] = 'lifetime';
     let activatedVoucher: string | undefined = 'WEB-FREE-EDITION';
     let expiresAt: string | undefined = undefined;
+    let periodStart: string | undefined = undefined;
     let periodEnd: string | undefined = undefined;
+    let periodAnchorDay: number | undefined = undefined;
 
     if (params.voucherCode && !isSupabaseConfigured()) {
       const vRes = validateVoucherCode(params.voucherCode);
@@ -26437,21 +26958,35 @@ function createAtriumActions() {
           isLifetime = billingCycle === 'lifetime';
           activatedVoucher = params.voucherCode.trim().toUpperCase();
           if (!isLifetime) {
-            const nextEnd = new Date();
-            nextEnd.setDate(nextEnd.getDate() + (billingCycle === 'yearly' ? 365 : 30));
-            periodEnd = nextEnd.toISOString();
+            const now = new Date();
+            periodStart = now.toISOString();
+            periodAnchorDay = now.getUTCDate();
+            periodEnd = addAnchoredMonths(
+              now,
+              billingCycle === 'yearly' ? 12 : 1,
+              periodAnchorDay
+            ).toISOString();
           }
         }
       }
     } else if (params.voucherCode && isSupabaseConfigured()) {
       // Defer paid tier activation until Supabase onboard_owner_account confirms redeem_license_voucher
-      chosenPlan = INITIAL_PLANS[0];
+      const tierMap: Record<string, number> = {
+        essential: 1,
+        growth: 2,
+        business: 3,
+        scale: 4,
+        starter: 1,
+        pro: 2,
+        enterprise: 3,
+      };
+      const pendingRank = (params.planTier && tierMap[params.planTier]) || 1;
+      chosenPlan = INITIAL_PLANS.find((p) => p.tierRank === pendingRank) || INITIAL_PLANS[1] || INITIAL_PLANS[0];
       isLifetime = false;
       billingCycle = 'trial';
       activatedVoucher = 'TRIAL-PENDING-VOUCHER';
-      const trialExpiry = new Date();
-      trialExpiry.setDate(trialExpiry.getDate() + 14);
-      expiresAt = trialExpiry.toISOString();
+      const trialDays = Math.max(1, Number(chosenPlan?.trialDays || 14));
+      expiresAt = new Date(Date.now() + trialDays * 86_400_000).toISOString();
     } else if (params.planTier && params.planTier !== 'free') {
       const tierMap: Record<string, number> = {
         essential: 1,
@@ -26468,10 +27003,9 @@ function createAtriumActions() {
         chosenPlan = matching;
         isLifetime = false;
         billingCycle = 'trial';
-        activatedVoucher = `TRIAL-${matching.name.toUpperCase()}-14D`;
-        const trialExpiry = new Date();
-        trialExpiry.setDate(trialExpiry.getDate() + 14);
-        expiresAt = trialExpiry.toISOString();
+        const trialDays = Math.max(1, Number(matching.trialDays || 14));
+        activatedVoucher = `TRIAL-${matching.name.toUpperCase()}-${trialDays}D`;
+        expiresAt = new Date(Date.now() + trialDays * 86_400_000).toISOString();
       }
     }
 
@@ -26479,13 +27013,17 @@ function createAtriumActions() {
       id: `sub_${Date.now()}`,
       accountId,
       planId: chosenPlan.id,
-      status: params.isTrial ? 'trial' : 'active',
+      status: params.isTrial || billingCycle === 'trial' ? 'trial' : 'active',
+      rawStatus: params.isTrial || billingCycle === 'trial' ? 'trialing' : 'active',
       isLifetime,
       billingCycle,
       activatedByVoucher: activatedVoucher,
       plan: chosenPlan,
+      trialStartedAt: expiresAt ? new Date().toISOString() : undefined,
       trialEndsAt: expiresAt,
+      currentPeriodStart: periodStart,
       currentPeriodEnd: periodEnd,
+      periodAnchorDay,
     };
 
     const newOwnerStaff: StaffMember = {
@@ -26506,15 +27044,38 @@ function createAtriumActions() {
       allowedModules: ['all'],
     };
 
-    // Build derived business config + trade preset defaults (specialty presets Phase 2-5 gated)
+    // Build derived business config + trade preset defaults (specialty presets stay Phase 2-5 gated in createDefaultBusinessConfig)
     const resolvedScale =
       params.onboardingContext?.teamScale ||
       (params.category === 'freelance_solo' ? 'solo' : 'small');
+    const resolvedPrefs = {
+      language: params.preferences?.language || params.onboardingContext?.language || globalState.language || 'fr',
+      languageMode:
+        params.preferences?.languageMode ||
+        params.onboardingContext?.languageMode ||
+        (globalState.isLanguageAuto ? 'auto' : 'manual'),
+      themeMode:
+        params.preferences?.themeMode ||
+        params.onboardingContext?.themeMode ||
+        globalState.themeMode ||
+        'dark',
+      palette:
+        params.preferences?.palette ||
+        params.onboardingContext?.palette ||
+        globalState.palette ||
+        'default',
+      density: params.preferences?.density || globalState.density || 'default',
+      motionTier: params.preferences?.motionTier ?? globalState.motionTier ?? null,
+    };
     const onboardingCtx: OnboardingContext = {
       ...(params.onboardingContext || {}),
       teamScale: resolvedScale,
-      selectedTradeId: isPhase2_5Enabled() ? params.onboardingContext?.selectedTradeId : undefined,
+      selectedTradeId: params.onboardingContext?.selectedTradeId,
       wilayaCode: params.wilayaCode || params.onboardingContext?.wilayaCode || '16',
+      language: resolvedPrefs.language,
+      languageMode: resolvedPrefs.languageMode,
+      themeMode: resolvedPrefs.themeMode,
+      palette: resolvedPrefs.palette,
       capturedAt: new Date().toISOString(),
     };
     const newBusinessConfig = createDefaultBusinessConfig(newBusiness, onboardingCtx, branchId);
@@ -26599,45 +27160,187 @@ function createAtriumActions() {
             ownerId: accountId,
             fullName: params.fullName,
             email: params.email,
+            phone: params.branchPhone || params.phone,
             businessName: params.businessName,
             branchName: params.branchName,
+            address: params.branchAddress,
+            wilayaCode: onboardingCtx.wilayaCode,
             category: params.category,
             voucherCode: params.voucherCode,
+            planCode: params.planTier === 'free' ? 'free_web' : params.planTier || undefined,
+            billingCycle: params.billingCycle || (params.isTrial ? 'trial' : undefined),
+            onboardingContext: onboardingCtx as unknown as Record<string, unknown>,
+            preferences: resolvedPrefs as unknown as Record<string, unknown>,
           })
-          .then((onboardRes) => {
+          .then(async (onboardRes) => {
+            if (!onboardRes || onboardRes.success === false) {
+              showToast({
+                type: 'error',
+                title: 'Onboarding Sync Failed',
+                message:
+                  onboardRes?.message ||
+                  onboardRes?.error ||
+                  'Could not complete workspace provisioning on the server.',
+              });
+              return;
+            }
+
+            // Adopt authoritative server UUIDs immediately so subsequent syncs never stay on acc_*/biz_*/branch_*
+            const serverAccountId = onboardRes.account_id ? String(onboardRes.account_id) : accountId;
+            const serverBusinessId = onboardRes.business_id ? String(onboardRes.business_id) : businessId;
+            const serverBranchId = onboardRes.branch_id ? String(onboardRes.branch_id) : branchId;
+            const remappedConfig = {
+              ...newBusinessConfig,
+              id: toValidUuid(`cfg_${serverBusinessId}`),
+              accountId: serverAccountId,
+              businessId: serverBusinessId,
+              branchId: serverBranchId,
+              businessSize: resolvedScale,
+              onboardingContext: onboardingCtx,
+            };
+
+            const { mapEffectiveSubscriptionToAccountSubscription } = await import(
+              '../lib/supabase/services/licenseService'
+            );
+            const mappedSub = onboardRes?.effective_subscription
+              ? mapEffectiveSubscriptionToAccountSubscription(
+                  onboardRes.effective_subscription,
+                  serverAccountId
+                )
+              : null;
+
+            globalState = {
+              ...globalState,
+              account: { ...globalState.account, id: serverAccountId },
+              businesses: globalState.businesses.map((b) =>
+                b.id === businessId ? { ...b, id: serverBusinessId, accountId: serverAccountId } : b
+              ),
+              branches: globalState.branches.map((br) =>
+                br.id === branchId
+                  ? { ...br, id: serverBranchId, businessId: serverBusinessId, accountId: serverAccountId }
+                  : br
+              ),
+              currentBusinessId:
+                globalState.currentBusinessId === businessId ? serverBusinessId : globalState.currentBusinessId,
+              currentBranchId:
+                globalState.currentBranchId === branchId ? serverBranchId : globalState.currentBranchId,
+              currentUser:
+                globalState.currentUser.branchId === branchId
+                  ? { ...globalState.currentUser, branchId: serverBranchId }
+                  : globalState.currentUser,
+              staff: globalState.staff.map((st) =>
+                st.id === staffId ? { ...st, tenantId: serverAccountId, facilityId: serverBranchId } : st
+              ),
+              businessConfigs: {
+                ...(globalState.businessConfigs || {}),
+                [serverBusinessId]: remappedConfig,
+              },
+              plansByBranch: {
+                ...globalState.plansByBranch,
+                ...(globalState.plansByBranch[branchId]
+                  ? { [serverBranchId]: globalState.plansByBranch[branchId] }
+                  : {}),
+              },
+              ...(mappedSub ? { subscription: mappedSub } : {}),
+            };
+            notify();
+
             if (params.voucherCode) {
-              const verifiedRank = Number(onboardRes?.tier_rank ?? 0);
-              const verifiedActive = onboardRes?.plan_status === 'active' && verifiedRank > 0;
-              if (verifiedActive) {
-                const verifiedPlan = INITIAL_PLANS.find((p) => p.tierRank === verifiedRank);
-                if (verifiedPlan) {
-                  const verifiedCycle: AccountSubscription['billingCycle'] = onboardRes?.is_lifetime
-                    ? 'lifetime'
-                    : params.billingCycle || 'yearly';
-                  applyActivatedVoucherSubscription(params.voucherCode, verifiedPlan, verifiedCycle);
-                }
-              } else {
+              const effStatus = onboardRes?.effective_subscription?.status;
+              const effRank = Number(onboardRes?.effective_subscription?.tier_rank ?? onboardRes?.tier_rank ?? 0);
+              const verifiedActive = (effStatus === 'active' || onboardRes?.plan_status === 'active') && effRank > 0;
+              if (!verifiedActive) {
                 showToast({
                   type: 'error',
                   title: 'License Verification Failed',
-                  message: 'The supplied license voucher could not be verified. Workspace remains on Free Trial.',
+                  message:
+                    onboardRes?.voucher_error ||
+                    'The supplied license voucher could not be verified. Workspace remains on Trial.',
                 });
               }
             }
-            configService.upsertBusinessConfig(newBusinessConfig).catch(() => {});
+            configService
+              .upsertBusinessConfig(remappedConfig, {
+                accountId: serverAccountId,
+                branchId: serverBranchId,
+                staffId: newOwnerStaff.id,
+              })
+              .catch((err) => {
+                console.warn('[store] Failed to upsert business_config after onboarding:', err);
+              });
+            // Idempotent persistence guarantee for user_preferences + onboarding_responses (also covers legacy RPC fallback)
+            userPreferencesService
+              .upsertUserPreferences({
+                accountId: serverAccountId,
+                language: resolvedPrefs.language,
+                languageMode: resolvedPrefs.languageMode,
+                themeMode: resolvedPrefs.themeMode,
+                palette: resolvedPrefs.palette,
+                density: resolvedPrefs.density,
+                motionTier: resolvedPrefs.motionTier,
+                soundMuted: globalState.soundMuted ?? null,
+                soundVolume: globalState.soundVolume ?? null,
+              })
+              .catch((err) => {
+                console.warn('[store] Failed to upsert user_preferences after onboarding:', err);
+              });
+            authService
+              .updateUserAppearancePreferences({
+                language: resolvedPrefs.language,
+                languageMode: resolvedPrefs.languageMode,
+                themeMode: resolvedPrefs.themeMode,
+                palette: resolvedPrefs.palette,
+                density: resolvedPrefs.density,
+              })
+              .catch((err) => {
+                console.warn('[store] Failed to sync auth appearance metadata after onboarding:', err);
+              });
+            userPreferencesService
+              .upsertOnboardingResponse({
+                accountId: serverAccountId,
+                businessId: serverBusinessId,
+                branchId: serverBranchId,
+                fullName: params.fullName,
+                email: params.email,
+                phone: params.branchPhone || params.phone,
+                language: resolvedPrefs.language,
+                languageMode: resolvedPrefs.languageMode,
+                themeMode: resolvedPrefs.themeMode,
+                palette: resolvedPrefs.palette,
+                onboardingContext: onboardingCtx,
+                selectedCategory: params.category,
+                businessName: params.businessName,
+                branchName: params.branchName,
+                branchAddress: params.branchAddress,
+                wilayaCode: onboardingCtx.wilayaCode,
+                planTier: params.planTier || undefined,
+                billingCycle: params.billingCycle || (params.isTrial ? 'trial' : undefined),
+                isTrial: params.isTrial ?? true,
+                voucherCodeSupplied: Boolean(params.voucherCode?.trim()),
+              })
+              .catch((err) => {
+                console.warn('[store] Failed to upsert onboarding_responses after onboarding:', err);
+              });
             starterFormules.forEach((frm) => {
               configService
                 .upsertCategoryFormule(frm, {
-                  accountId,
-                  businessId: newBusiness.id,
-                  branchId: newBranch.id,
+                  accountId: serverAccountId,
+                  businessId: serverBusinessId,
+                  branchId: serverBranchId,
                   staffId: newOwnerStaff.id,
                 })
-                .catch(() => {});
+                .catch((err) => {
+                  console.warn('[store] Failed to upsert starter category formule after onboarding:', err);
+                });
             });
           })
           .catch((err) => {
             console.warn('[store] Supabase onboard_owner_account RPC notice:', err);
+            showToast({
+              type: 'error',
+              title: 'Onboarding Sync Failed',
+              message: err?.message || 'Could not complete workspace provisioning on the server.',
+            });
           });
       };
 

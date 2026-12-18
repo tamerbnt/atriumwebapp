@@ -545,6 +545,7 @@ export function getDefaultScreenAccessMode(
   if (targetScreen === 'home') return 'full';
   if (!isKnownBusinessCategory(category)) return 'none';
   if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
+  if (targetScreen === 'kpi_concepts') return 'full';
 
   const hasIdentifiedRole = Boolean(
     state.currentUser ||
@@ -576,7 +577,8 @@ export function getDefaultScreenAccessMode(
     state.businessConfig &&
     targetScreen !== 'settings' &&
     targetScreen !== 'preferences' &&
-    targetScreen !== 'chart_catalog'
+    targetScreen !== 'chart_catalog' &&
+    targetScreen !== 'kpi_concepts'
   ) {
     const capabilities = resolveCategoryCapabilities(
       ctx.category,
@@ -708,6 +710,7 @@ export function getScreenAccessMode(
   if (targetScreen === 'home') return 'full';
   if (!isKnownBusinessCategory(category)) return 'none';
   if (targetScreen === 'chart_catalog') return options?.isDev ? 'full' : 'none';
+  if (targetScreen === 'kpi_concepts') return 'full';
 
   const hasIdentifiedRole = Boolean(
     state.currentUser ||
@@ -739,7 +742,8 @@ export function getScreenAccessMode(
     state.businessConfig &&
     targetScreen !== 'settings' &&
     targetScreen !== 'preferences' &&
-    targetScreen !== 'chart_catalog'
+    targetScreen !== 'chart_catalog' &&
+    targetScreen !== 'kpi_concepts'
   ) {
     const capabilities = resolveCategoryCapabilities(
       ctx.category,
@@ -902,7 +906,8 @@ export function assertCanMutate(
     screenToCheck &&
     screenToCheck !== 'home' &&
     screenToCheck !== 'preferences' &&
-    screenToCheck !== 'chart_catalog'
+    screenToCheck !== 'chart_catalog' &&
+    screenToCheck !== 'kpi_concepts'
   ) {
     const mode = getScreenAccessMode(ctx.category, state, screenToCheck);
     if (mode === 'view_only') {

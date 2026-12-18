@@ -128,8 +128,50 @@ export interface Device {
 
 export type SubscriptionBillingCycle = 'monthly' | 'yearly' | 'lifetime' | 'trial';
 
+export type CanonicalSubscriptionStatus =
+  | 'trialing'
+  | 'active'
+  | 'grace_period'
+  | 'expired'
+  | 'suspended'
+  | 'cancelled';
+
+export type SubscriptionStatus = CanonicalSubscriptionStatus | 'trial' | 'grace';
+
+export interface SubscriptionPlanLimits {
+  businesses?: number;
+  branches?: number;
+  devices?: number;
+  staff?: number;
+  websites?: number;
+  [key: string]: number | undefined;
+}
+
+export interface SubscriptionPlanFeatures {
+  cross_branch_reports?: boolean;
+  shared_members?: boolean;
+  branch_website?: boolean;
+  custom_website?: boolean;
+  [key: string]: boolean | undefined;
+}
+
+export interface SubscriptionPlanCategoryOverride {
+  limits?: Partial<SubscriptionPlanLimits>;
+  features?: Partial<SubscriptionPlanFeatures>;
+}
+
+export interface SubscriptionUsageSnapshot {
+  businesses?: number;
+  branches?: number;
+  devices?: number;
+  staff?: number;
+  websites?: number;
+  [key: string]: number | undefined;
+}
+
 export interface SubscriptionPlan {
   id: string;
+  code?: string;
   name:
     | 'Free Web'
     | 'Free Trial'
@@ -139,31 +181,65 @@ export interface SubscriptionPlan {
     | 'Scale'
     | 'Starter'
     | 'Pro'
-    | 'Enterprise';
+    | 'Enterprise'
+    | (string & {});
   tierRank: 0 | 1 | 2 | 3 | 4;
+  sortOrder?: number;
+  catalogVersion?: number;
+  isActive?: boolean;
+  isPublic?: boolean;
   maxBusinesses: number;
   maxBranches: number;
   maxDevices: number;
   maxStaff: number;
+  maxWebsites?: number;
   crossBranchReports: boolean;
   sharedMembers: boolean;
   branchWebsiteIncluded?: boolean;
   customWebsiteIncluded?: boolean;
   isFreeTier: boolean;
   trialDays: number;
+  gracePeriodDays?: number;
+  lifetimeAllowed?: boolean;
+  monthlyPriceDzd?: number;
+  yearlyPriceDzd?: number;
+  lifetimePriceDzd?: number | null;
+  currency?: string;
   priceLabel: string;
+  limits?: SubscriptionPlanLimits;
+  features?: SubscriptionPlanFeatures;
+  categoryOverrides?: Record<string, SubscriptionPlanCategoryOverride>;
+  displayMeta?: Record<string, unknown>;
+  updatedAt?: string;
 }
 
 export interface AccountSubscription {
   id: string;
   accountId: string;
   planId: string;
-  status: 'active' | 'trial' | 'expired' | 'grace';
+  status: SubscriptionStatus;
+  rawStatus?: CanonicalSubscriptionStatus;
   isLifetime: boolean;
   billingCycle?: SubscriptionBillingCycle;
+  trialStartedAt?: string;
   trialEndsAt?: string;
+  currentPeriodStart?: string;
   currentPeriodEnd?: string;
+  periodAnchorDay?: number;
+  graceStartedAt?: string;
   graceEndsAt?: string;
+  cancelledAt?: string;
+  cancelAtPeriodEnd?: boolean;
+  lastVerifiedAt?: string;
+  pendingPlanId?: string;
+  pendingBillingCycle?: SubscriptionBillingCycle;
+  pendingEffectiveAt?: string;
+  serverNowOffsetMs?: number;
+  offlineLeaseExpiresAt?: string;
+  writeAllowed?: boolean;
+  effectiveLimits?: SubscriptionPlanLimits;
+  effectiveFeatures?: SubscriptionPlanFeatures;
+  usage?: SubscriptionUsageSnapshot;
   activatedByVoucher?: string;
   plan: SubscriptionPlan;
 }
@@ -710,6 +786,16 @@ export interface OnboardingParams {
   billingCycle?: 'monthly' | 'yearly' | 'lifetime';
   isTrial?: boolean;
   onboardingContext?: OnboardingContext;
+  preferences?: {
+    language?: SupportedLanguage;
+    languageMode?: 'auto' | 'manual';
+    themeMode?: AppThemeMode;
+    palette?: AppPalette;
+    density?: AppDensity;
+    motionTier?: AppMotionTier | null;
+    soundMuted?: boolean | null;
+    soundVolume?: number | null;
+  };
 }
 
 export type AppointmentStatus = 'Confirmed' | 'InChair' | 'Completed' | 'Cancelled' | 'NoShow' | 'Booked';
@@ -6707,6 +6793,14 @@ export interface OnboardingContext {
   teamScale?: 'solo' | 'small' | 'mid' | 'large';
   settlementStyle?: 'pos_cash' | 'b2b_tva' | 'ccp_postal' | 'recurring_retainer';
   selectedTradeId?: string;
+  catalogSearchQuery?: string;
+  recommendedCategory?: BusinessCategory;
+  recommendationConfidence?: number;
+  skippedDiscovery?: boolean;
+  language?: SupportedLanguage;
+  languageMode?: 'auto' | 'manual';
+  themeMode?: AppThemeMode;
+  palette?: AppPalette;
   referralSource?: string;
   wilayaCode?: string;
   capturedAt?: string;
@@ -9638,8 +9732,9 @@ export type ActiveScreen =
   // Atrium Tasks & Team Work + Category-Native Business Websites
   | 'tasks'
   | 'website'
-  // Dev-only Phase 1 Component Catalog
-  | 'chart_catalog';
+  // Dev-only Phase 1 Component Catalog & KPI Concepts Lab
+  | 'chart_catalog'
+  | 'kpi_concepts';
 
 export interface PendingFacilitySwitchRequest {
   businessId: string;
