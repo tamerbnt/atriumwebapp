@@ -31,7 +31,6 @@ import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsR
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
-import { FilterSelect } from '../../ui/FilterSelect';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
@@ -144,6 +143,8 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
   const [billingSection, setBillingSection] = useState<'dgps' | 'subcontractors'>('dgps');
   const [searchQuery, setSearchQuery] = useState('');
   const [billingStatus, setBillingStatus] = useState<string>('all');
+  const [cautionFilter, setCautionFilter] = useState<string>('All');
+  const [vatFilter, setVatFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, {
@@ -231,6 +232,12 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     return projectDgps.filter((d) => {
       if (billingStatus === 'paid' && d.status !== 'Paid') return false;
       if (billingStatus === 'bet' && d.status === 'Paid') return false;
+      if (cautionFilter === 'caution' && !d.hasBankCautionReplacement) return false;
+      if (cautionFilter === 'retention' && d.hasBankCautionReplacement) return false;
+      if (vatFilter !== 'All') {
+        const rate = String(d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct));
+        if (rate !== vatFilter) return false;
+      }
       if (branchFilter !== 'All') {
         const b = resolveRecordBranch(d, branchesById, currentBranch, language);
         if (b.id !== branchFilter && b.name !== branchFilter) return false;
@@ -246,7 +253,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       }
       return true;
     });
-  }, [projectDgps, billingStatus, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [projectDgps, billingStatus, cautionFilter, vatFilter, taxContext.isZeroTva, defaultTvaPct, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedDgps = useMemo(() => {
     const list = [...filteredDgps];
@@ -304,10 +311,17 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     [projectDgps]
   );
 
-  const projectOptions = projects.map((p) => ({
-    value: p.id,
-    label: `${p.projectCode} - ${p.projectName.substring(0, 24)}...`,
-  }));
+  const defaultProjectId = projects[0]?.id || '';
+  const projectFilterOptions = useMemo(
+    () =>
+      projects.map((p) => ({
+        value: p.id,
+        label: p.projectCode,
+        sublabel: p.projectName,
+        count: dgps.filter((d) => d.projectId === p.id).length,
+      })),
+    [projects, dgps]
+  );
 
   const handleTogglePin = useCallback(
     (d: ContractorDgp) => {
@@ -518,20 +532,40 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
     showToast(isAr ? 'تم تصدير كشوف الحساب CSV' : 'Export CSV des décomptes généré', 'info');
   }, [sortedDgps, branchesById, currentBranch, language, isAr]);
 
+  const isCustomProject = Boolean(defaultProjectId && selectedProject && selectedProject.id !== defaultProjectId);
+
   const activeFiltersCount = useMemo(() => {
     let count = 0;
-    if (billingStatus !== 'all') count += 1;
+    if (isCustomProject) count += 1;
+    if (cautionFilter !== 'All') count += 1;
+    if (vatFilter !== 'All') count += 1;
     if (branchFilter !== 'All') count += 1;
     return count;
-  }, [billingStatus, branchFilter]);
+  }, [isCustomProject, cautionFilter, vatFilter, branchFilter]);
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (billingStatus !== 'all') {
+    if (isCustomProject && selectedProject) {
       chips.push({
-        key: 'status',
-        label: billingStatus === 'paid' ? 'Réglées' : 'Validées BET',
-        onRemove: () => setBillingStatus('all'),
+        key: 'project',
+        label: selectedProject.projectCode,
+        onRemove: () => setSelectedProjectId(defaultProjectId),
+      });
+    }
+    if (cautionFilter !== 'All') {
+      chips.push({
+        key: 'caution',
+        label: cautionFilter === 'caution'
+          ? isAr ? 'كفالة بنكية' : isEn ? 'Bank Caution' : 'Caution bancaire'
+          : isAr ? 'اقتطاع الضمان' : isEn ? 'Retention Held' : 'Retenue appliquée',
+        onRemove: () => setCautionFilter('All'),
+      });
+    }
+    if (vatFilter !== 'All') {
+      chips.push({
+        key: 'vat',
+        label: `TVA ${vatFilter}%`,
+        onRemove: () => setVatFilter('All'),
       });
     }
     if (branchFilter !== 'All') {
@@ -543,26 +577,76 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
       });
     }
     return chips;
-  }, [billingStatus, branchFilter, branchOptions]);
+  }, [isCustomProject, selectedProject, defaultProjectId, setSelectedProjectId, cautionFilter, vatFilter, branchFilter, branchOptions, isAr, isEn]);
 
   const resetAllFilters = useCallback(() => {
     setSearchQuery('');
     setBillingStatus('all');
+    setCautionFilter('All');
+    setVatFilter('All');
     setBranchFilter('All');
-  }, []);
+    if (defaultProjectId) setSelectedProjectId(defaultProjectId);
+  }, [defaultProjectId, setSelectedProjectId]);
 
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
+      ...(projectFilterOptions.length > 0
+        ? [
+            {
+              id: 'project',
+              kind: 'tiles' as const,
+              label: isAr ? 'المشروع / الصفقة' : isEn ? 'Project' : 'Chantier / Marché',
+              value: selectedProject?.id || selectedProjectId,
+              onChange: setSelectedProjectId,
+              resetValue: defaultProjectId,
+              resetLabel: projects[0]?.projectCode,
+              options: projectFilterOptions,
+            },
+          ]
+        : []),
       {
-        id: 'status',
+        id: 'caution',
         kind: 'segmented',
-        label: isAr ? 'حالة الدفع' : isEn ? 'Status' : 'Statut Situation',
-        value: billingStatus,
-        onChange: setBillingStatus,
+        label: isAr ? 'نظام الضمان' : isEn ? 'Guarantee Mode' : 'Mode de Garantie',
+        value: cautionFilter,
+        onChange: setCautionFilter,
         options: [
-          { value: 'all', label: isAr ? 'الكل' : 'Toutes', count: projectDgps.length },
-          { value: 'bet', label: isAr ? 'مقبولة BET' : 'Validées BET', count: betApprovedCount },
-          { value: 'paid', label: isAr ? 'مسددة' : 'Réglées', count: paidCount },
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: projectDgps.length },
+          {
+            value: 'retention',
+            label: isAr ? 'اقتطاع الضمان' : isEn ? 'Retention' : 'Retenue',
+            count: projectDgps.filter((d) => !d.hasBankCautionReplacement).length,
+          },
+          {
+            value: 'caution',
+            label: isAr ? 'كفالة بنكية' : isEn ? 'Bank Caution' : 'Caution Art.99',
+            count: projectDgps.filter((d) => d.hasBankCautionReplacement).length,
+          },
+        ],
+      },
+      {
+        id: 'vat',
+        kind: 'segmented',
+        label: isAr ? 'نظام الرسم TVA' : isEn ? 'VAT Rate' : 'Régime TVA',
+        value: vatFilter,
+        onChange: setVatFilter,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: projectDgps.length },
+          {
+            value: '19',
+            label: '19%',
+            count: projectDgps.filter((d) => String(d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)) === '19').length,
+          },
+          {
+            value: '9',
+            label: '9%',
+            count: projectDgps.filter((d) => String(d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)) === '9').length,
+          },
+          {
+            value: '0',
+            label: '0%',
+            count: projectDgps.filter((d) => String(d.tvaPercent ?? (taxContext.isZeroTva ? 0 : defaultTvaPct)) === '0').length,
+          },
         ],
       },
       {
@@ -574,7 +658,7 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
         options: branchOptions,
       },
     ],
-    [isAr, isEn, billingStatus, branchFilter, projectDgps.length, betApprovedCount, paidCount, branchOptions]
+    [projectFilterOptions, projects, isAr, isEn, selectedProject?.id, selectedProjectId, setSelectedProjectId, defaultProjectId, cautionFilter, vatFilter, branchFilter, projectDgps, taxContext.isZeroTva, defaultTvaPct, branchOptions]
   );
 
   const getRowMeta = useCallback(
@@ -1052,15 +1136,6 @@ export const ContractorBillingView: React.FC<ContractorBillingViewProps> = ({ em
           onViewModeChange={setViewMode}
           onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
-          extraTrailingControls={
-            <div className="w-52">
-              <FilterSelect
-                value={selectedProject?.id || selectedProjectId}
-                onChange={setSelectedProjectId}
-                options={projectOptions}
-              />
-            </div>
-          }
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />

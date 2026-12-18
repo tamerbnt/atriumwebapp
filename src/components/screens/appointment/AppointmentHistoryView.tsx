@@ -1224,7 +1224,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         onClose={() => setPrintSheetState(null)}
         language={language}
         format={printSheetState?.mode === 'receipt' ? '80mm' : 'a4'}
-        docTypeKey={printSheetState?.mode === 'receipt' ? 'pos_receipt_80mm' : 'sales_report'}
+        docTypeKey={printSheetState?.mode === 'receipt' ? 'receipt' : 'attestation_service'}
         title={
           printSheetState?.mode === 'receipt'
             ? isAr

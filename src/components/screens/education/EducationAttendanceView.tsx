@@ -121,6 +121,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
   const displayTab = tabTransition.settledTab;
   const [selectedCohortId, setSelectedCohortId] = useState<string>(eduCohorts[0]?.id || 'all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [gradeLevelFilter, setGradeLevelFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'ok' | 'watch' | 'risk'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
@@ -179,22 +181,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
     return map;
   }, [cohortStudents, branchesById, currentBranch, language]);
 
-  const filteredCohortStudents = useMemo(() => {
-    return cohortStudents.filter((s) => {
-      if (branchFilter !== 'All') {
-        const b = resolveRecordBranch(s, branchesById, currentBranch, language).name;
-        if (b !== branchFilter) return false;
-      }
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return (
-        s.fullName.toLowerCase().includes(q) ||
-        Boolean(s.phone && s.phone.includes(q)) ||
-        Boolean(s.email && s.email.toLowerCase().includes(q)) ||
-        Boolean(s.nfcBadgeCode && s.nfcBadgeCode.toLowerCase().includes(q))
-      );
-    });
-  }, [cohortStudents, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  const activeScale = activeCohort?.gradeScale === 100 ? 100 : 20;
 
   const cohortAttendance = useMemo(() => {
     if (selectedCohortId === 'all') return eduAttendance;
@@ -210,6 +197,58 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
     if (selectedCohortId === 'all') return eduGrades;
     return eduGrades.filter((g) => g.cohortId === (activeCohort?.id || selectedCohortId));
   }, [eduGrades, activeCohort, selectedCohortId]);
+
+  const filteredCohortStudents = useMemo(() => {
+    return cohortStudents.filter((s) => {
+      if (branchFilter !== 'All') {
+        const b = resolveRecordBranch(s, branchesById, currentBranch, language).name;
+        if (b !== branchFilter) return false;
+      }
+      if (gradeLevelFilter !== 'All' && (s.schoolGrade || 'Standard') !== gradeLevelFilter) return false;
+      if (statusFilter !== 'all') {
+        if (displayTab === 'gradebook') {
+          const stGrades = cohortGrades.filter((g) => g.studentId === s.id);
+          const avgOnScale = computeWeightedAverageOnScale(stGrades, activeScale);
+          const passThreshold = (passingGradeOutOf20 / 20) * activeScale;
+          if (statusFilter === 'ok' && (stGrades.length === 0 || avgOnScale < passThreshold)) return false;
+          if (statusFilter === 'watch' && (stGrades.length === 0 || avgOnScale >= passThreshold)) return false;
+          if (statusFilter === 'risk' && stGrades.length > 0) return false;
+        } else {
+          const studentRecords = cohortAttendance.filter((a) => a.studentId === s.id);
+          const presents = studentRecords.filter((a) => a.status === 'Present' || a.status === 'Late').length;
+          const total = studentRecords.length;
+          const rate = total > 0 ? Math.round((presents / total) * 100) : s.attendanceRatePercent ?? 95;
+          if (statusFilter === 'ok' && rate < minAttendancePercent) return false;
+          if (statusFilter === 'watch' && (rate >= minAttendancePercent || rate < warnAttendancePercent)) return false;
+          if (statusFilter === 'risk' && rate >= warnAttendancePercent) return false;
+        }
+      }
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        s.fullName.toLowerCase().includes(q) ||
+        Boolean(s.phone && s.phone.includes(q)) ||
+        Boolean(s.email && s.email.toLowerCase().includes(q)) ||
+        Boolean(s.nfcBadgeCode && s.nfcBadgeCode.toLowerCase().includes(q))
+      );
+    });
+  }, [
+    cohortStudents,
+    branchFilter,
+    gradeLevelFilter,
+    statusFilter,
+    displayTab,
+    cohortGrades,
+    cohortAttendance,
+    activeScale,
+    passingGradeOutOf20,
+    minAttendancePercent,
+    warnAttendancePercent,
+    searchQuery,
+    branchesById,
+    currentBranch,
+    language,
+  ]);
 
   const sortedStudents = useMemo(() => {
     return [...filteredCohortStudents].sort((a, b) => {
@@ -376,7 +415,6 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
     });
   }, [activeTab, sortedStudents, cohortAttendance, cohortGrades, activeCohort, branchesById, currentBranch, language]);
 
-  const activeScale = activeCohort?.gradeScale === 100 ? 100 : 20;
   const totalAttRecords = cohortAttendance.length;
   const presentAttRecords = cohortAttendance.filter(
     (a) => a.status === 'Present' || a.status === 'Late'
@@ -473,7 +511,12 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
       { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes les branches', count: cohortStudents.length },
       ...Array.from(branchCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
     ];
-    return [
+    const gradeCounts = new Map<string, number>();
+    cohortStudents.forEach((st) => {
+      const g = st.schoolGrade || 'Standard';
+      gradeCounts.set(g, (gradeCounts.get(g) || 0) + 1);
+    });
+    const sections: KineticFilterSection[] = [
       {
         id: 'branch',
         label: isAr ? 'الفرع / المؤسسة' : isEn ? 'Branch' : 'Branche',
@@ -490,14 +533,31 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         value: selectedCohortId,
         onChange: setSelectedCohortId,
         resetValue: 'all',
-        kind: 'segmented',
+        kind: 'tiles',
+        columns: 2,
         options: [
           { value: 'all', label: t('edu_filter_all') },
           ...eduCohorts.map((c) => ({ value: c.id, label: c.cohortCode || c.name })),
         ],
       },
     ];
-  }, [branchFilter, selectedCohortId, branchCounts, cohortStudents.length, eduCohorts, isAr, isEn, t]);
+    if (gradeCounts.size > 0) {
+      sections.push({
+        id: 'level',
+        label: isAr ? 'المستوى الدراسي' : isEn ? 'Academic Level' : 'Niveau / Classe',
+        value: gradeLevelFilter,
+        onChange: setGradeLevelFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع المستويات' : isEn ? 'All Levels' : 'Tous les niveaux', count: cohortStudents.length },
+          ...Array.from(gradeCounts.entries()).map(([g, c]) => ({ value: g, label: g, count: c })),
+        ],
+      });
+    }
+    return sections;
+  }, [branchFilter, selectedCohortId, gradeLevelFilter, branchCounts, cohortStudents, eduCohorts, isAr, isEn, t]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
@@ -518,10 +578,18 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         });
       }
     }
+    if (gradeLevelFilter !== 'All') {
+      chips.push({
+        key: 'level',
+        label: `${isAr ? 'المستوى' : isEn ? 'Level' : 'Niveau'}: ${gradeLevelFilter}`,
+        onRemove: () => setGradeLevelFilter('All'),
+      });
+    }
     return chips;
-  }, [branchFilter, selectedCohortId, eduCohorts, isAr, isEn]);
+  }, [branchFilter, selectedCohortId, gradeLevelFilter, eduCohorts, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (selectedCohortId !== 'all' ? 1 : 0);
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) + (selectedCohortId !== 'all' ? 1 : 0) + (gradeLevelFilter !== 'All' ? 1 : 0);
 
   const getStudentRowMeta = useCallback(
     (st: EduStudent): KineticRowMeta => {
@@ -1023,6 +1091,23 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder={t('edu_search_in_cohort')}
+              statusOptions={
+                displayTab === 'gradebook'
+                  ? [
+                      { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                      { value: 'ok', label: isAr ? 'ناجح' : isEn ? 'Passing' : 'Admis' },
+                      { value: 'watch', label: isAr ? 'استدراك' : isEn ? 'Below Pass' : 'Rattrapage' },
+                      { value: 'risk', label: isAr ? 'بدون علامة' : isEn ? 'Ungraded' : 'Non notés' },
+                    ]
+                  : [
+                      { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                      { value: 'ok', label: isAr ? 'منضبط' : isEn ? 'On Track' : 'Assidus' },
+                      { value: 'watch', label: isAr ? 'للمتابعة' : isEn ? 'Watch' : 'À suivre' },
+                      { value: 'risk', label: isAr ? 'تحت العتبة' : isEn ? 'At Risk' : 'À risque' },
+                    ]
+              }
+              statusValue={statusFilter}
+              onStatusChange={(v) => setStatusFilter(v as 'all' | 'ok' | 'watch' | 'risk')}
               hasActiveAdvancedFilters={activeFiltersCount > 0}
               activeFiltersCount={activeFiltersCount}
               isFilterModalOpen={isFilterModalOpen}
@@ -1037,6 +1122,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
               onResetAllFilters={() => {
                 setBranchFilter('All');
                 setSelectedCohortId('all');
+                setGradeLevelFilter('All');
+                setStatusFilter('all');
                 setSearchQuery('');
               }}
             />
@@ -1301,6 +1388,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         onResetFilters={() => {
           setBranchFilter('All');
           setSelectedCohortId('all');
+          setGradeLevelFilter('All');
         }}
         sections={filterSections}
       />

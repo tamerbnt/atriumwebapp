@@ -56,6 +56,8 @@ import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordio
 import { PromotionsSettingsPanel } from './PromotionsSettingsPanel';
 import {
   SettingsEduCoursesSection,
+  SettingsGarageTariffsSection,
+  SettingsMedicalNgapActsSection,
   SettingsRentalUnitsSection,
 } from './SettingsCategoryReferenceCatalogs';
 
@@ -566,6 +568,36 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
                 {L(`Courses (${eduCourses.length})`, `Cours (${eduCourses.length})`, `البرامج (${eduCourses.length})`)}
               </button>
             )}
+            {category === 'auto_garage' && (
+              <button
+                type="button"
+                data-sq="ctl-sm"
+                onClick={() => {
+                  expandGroup.expand('garage_tariffs');
+                  document
+                    .getElementById('settings-row-garage_tariffs')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }}
+                className="hidden sm:inline-flex items-center h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
+              >
+                {L('Flat-Rate & Detailing', 'Barèmes & Detailing', 'التعريفات والتلميع')}
+              </button>
+            )}
+            {category === 'medical_clinic' && (
+              <button
+                type="button"
+                data-sq="ctl-sm"
+                onClick={() => {
+                  expandGroup.expand('medical_ngap_acts');
+                  document
+                    .getElementById('settings-row-medical_ngap_acts')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }}
+                className="hidden sm:inline-flex items-center h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
+              >
+                {L('NGAP / Chifa Acts', 'Actes NGAP / Chifa', 'تعريفات NGAP')}
+              </button>
+            )}
             {canEdit && (
               <AtriumButton size="sm" onClick={openCreateModal} icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}>
                 {L('New Formule', 'Nouvelle Formule', 'صيغة جديدة')}
@@ -924,6 +956,24 @@ export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
 
       {descriptor.mode === 'rental_units' && (
         <SettingsRentalUnitsSection
+          canEdit={canEdit}
+          currency={currency}
+          language={language}
+          expandGroup={expandGroup}
+        />
+      )}
+
+      {category === 'auto_garage' && (
+        <SettingsGarageTariffsSection
+          canEdit={canEdit}
+          currency={currency}
+          language={language}
+          expandGroup={expandGroup}
+        />
+      )}
+
+      {category === 'medical_clinic' && (
+        <SettingsMedicalNgapActsSection
           canEdit={canEdit}
           currency={currency}
           language={language}

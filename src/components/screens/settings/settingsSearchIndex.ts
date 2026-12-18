@@ -1,6 +1,7 @@
 import type { BusinessCategory, BusinessSize, SettingsTabId } from '../../../types/index';
 import {
   isPromotionsFormuleEligibleCategory,
+  isRolesAccessRelevant,
   isSecurityPinLockoutRelevant,
 } from '../../../utils/settingsPolicyResolver';
 
@@ -244,6 +245,36 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     summaryFr: 'Campagnes automatiques, codes promo, happy-hour et simulateur de remise HT/TVA',
     summaryAr: 'العروض التلقائية، الرموز الترويجية، ساعات التخفيض ومحاكاة الخصم',
     keywords: ['promo', 'promotion', 'discount', 'remise', 'coupon', 'code promo', 'happy hour', 'solde', 'reduction', 'خصم', 'تخفيض', 'عرض'],
+  },
+  {
+    id: 'formules_garage_tariffs',
+    tab: 'formules',
+    focusSection: 'garage_tariffs',
+    titleEn: 'Flat-Rate Labor & Detailing Packages',
+    titleFr: 'Barèmes Main-d’Œuvre & Forfaits Detailing',
+    titleAr: 'تسعيرة اليد العاملة وباقات التلميع',
+    tabLabelEn: 'Formules & Pricing',
+    tabLabelFr: 'Formules & Tarifs',
+    tabLabelAr: 'الصيغ والأسعار',
+    summaryEn: 'Standard workshop flat-rate operations and detailing wash packages',
+    summaryFr: 'Barèmes temps forfaitaires et forfaits lavage & detailing',
+    summaryAr: 'جدول ساعات العمل المحددة وباقات الغسيل والتلميع',
+    keywords: ['flat rate', 'labor', 'detailing', 'garage', 'barème', 'forfait', 'main oeuvre', 'تلميع', 'يد عاملة'],
+  },
+  {
+    id: 'formules_medical_ngap_acts',
+    tab: 'formules',
+    focusSection: 'medical_ngap_acts',
+    titleEn: 'NGAP / Chifa Acts & Tariffs',
+    titleFr: 'Actes NGAP & Tarifs Conventionnés',
+    titleAr: 'تعريفات NGAP والشفاء',
+    tabLabelEn: 'Formules & Pricing',
+    tabLabelFr: 'Formules & Tarifs',
+    tabLabelAr: 'الصيغ والأسعار',
+    summaryEn: 'Convention consultation fees, CNAS coverage and NGAP codes',
+    summaryFr: 'Tarifs actes NGAP, remboursement CNAS et ticket modérateur',
+    summaryAr: 'تعريفات الأعمال الطبية وتغطية بطاقة الشفاء',
+    keywords: ['ngap', 'chifa', 'cnas', 'medical', 'act', 'acte', 'tarif', 'الشفاء', 'أعمال طبية'],
   },
 
   // ── Reminders Engine ──
@@ -535,6 +566,27 @@ export function searchSettingsEntries(
     if (
       entry.id === 'biz_cards' &&
       context?.supportsClientCardStudio === false
+    ) {
+      return false;
+    }
+    if (
+      entry.id === 'roles_access_screens' &&
+      context?.category &&
+      !isRolesAccessRelevant(context.category, context.businessSize)
+    ) {
+      return false;
+    }
+    if (
+      entry.id === 'formules_garage_tariffs' &&
+      context?.category &&
+      context.category !== 'auto_garage'
+    ) {
+      return false;
+    }
+    if (
+      entry.id === 'formules_medical_ngap_acts' &&
+      context?.category &&
+      context.category !== 'medical_clinic'
     ) {
       return false;
     }

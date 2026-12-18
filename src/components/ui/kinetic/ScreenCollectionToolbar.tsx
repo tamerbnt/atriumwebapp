@@ -39,6 +39,9 @@ export interface ScreenCollectionToolbarProps {
   onViewModeChange: (mode: 'list' | 'grid' | 'calendar') => void;
   onViewTransitionSettle?: (val: string) => void;
   showViewToggle?: boolean;
+  customViewOptions?: SegmentedOption[];
+  customViewValue?: string;
+  onCustomViewChange?: (val: string) => void;
   showCalendarToggle?: boolean;
   showRowSizeToggle?: boolean;
   onExport?: () => void | Promise<void>;
@@ -74,6 +77,9 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
   onViewModeChange,
   onViewTransitionSettle,
   showViewToggle = true,
+  customViewOptions,
+  customViewValue,
+  onCustomViewChange,
   showCalendarToggle = false,
   showRowSizeToggle = true,
   onExport,
@@ -321,9 +327,15 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
               <LiveSegmentedControl
                 size="md"
                 className="seg-surface-white"
-                options={viewSwitcherOptions}
-                value={viewMode}
-                onValueChange={(val) => onViewModeChange(val as 'list' | 'grid' | 'calendar')}
+                options={customViewOptions || viewSwitcherOptions}
+                value={customViewOptions ? customViewValue ?? '' : viewMode}
+                onValueChange={(val) => {
+                  if (customViewOptions && onCustomViewChange) {
+                    onCustomViewChange(val);
+                  } else {
+                    onViewModeChange(val as 'list' | 'grid' | 'calendar');
+                  }
+                }}
                 onTransitionSettle={onViewTransitionSettle}
                 aria-label="View Switcher"
               />

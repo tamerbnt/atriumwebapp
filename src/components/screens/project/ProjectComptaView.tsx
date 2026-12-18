@@ -80,6 +80,7 @@ import {
   ScreenKpiBanner,
   ScreenPod,
   ScreenCollectionToolbar,
+  ActiveFilterChip,
   KineticFilterModal,
   KineticModalShell,
   KineticSlideOverInspector,
@@ -285,6 +286,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   // CCP state
   const [ccpSearch, setCcpSearch] = useState('');
   const [ccpPrintFilter, setCcpPrintFilter] = useState('all');
+  const [ccpWilayaFilter, setCcpWilayaFilter] = useState('all');
+  const [ccpBranchFilter, setCcpBranchFilter] = useState('All');
   const [ccpViewMode, setCcpViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [isCcpFilterOpen, setIsCcpFilterOpen] = useState(false);
   const ccpFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -298,6 +301,9 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   // Expenses state
   const [expenseSearch, setExpenseSearch] = useState('');
   const [expenseStatusFilter, setExpenseStatusFilter] = useState('all');
+  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('all');
+  const [expenseProjectFilter, setExpenseProjectFilter] = useState('all');
+  const [expenseReceiptFilter, setExpenseReceiptFilter] = useState<'all' | 'nif' | 'simple' | 'missing'>('all');
   const [expenseViewMode, setExpenseViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [isExpenseFilterOpen, setIsExpenseFilterOpen] = useState(false);
   const expenseFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -309,7 +315,9 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
 
   // Stock state
   const [stockSearch, setStockSearch] = useState('');
+  const [stockStatusFilter, setStockStatusFilter] = useState('all');
   const [stockCategoryFilter, setStockCategoryFilter] = useState('all');
+  const [stockBranchFilter, setStockBranchFilter] = useState('All');
   const [stockViewMode, setStockViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [isStockFilterOpen, setIsStockFilterOpen] = useState(false);
   const stockFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -336,9 +344,13 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         ccpPrintFilter === 'all' ||
         (ccpPrintFilter === 'printed' && s.isPrinted) ||
         (ccpPrintFilter === 'to_print' && !s.isPrinted);
-      return matchQ && matchPr;
+      const matchWilaya = ccpWilayaFilter === 'all' || s.wilayaName === ccpWilayaFilter;
+      const matchBranch =
+        ccpBranchFilter === 'All' ||
+        resolveRecordBranch(s, branchesById, currentBranch, language).name === ccpBranchFilter;
+      return matchQ && matchPr && matchWilaya && matchBranch;
     });
-  }, [pmCcpSlips, ccpSearch, ccpPrintFilter]);
+  }, [pmCcpSlips, ccpSearch, ccpPrintFilter, ccpWilayaFilter, ccpBranchFilter, branchesById, currentBranch, language]);
 
   const sortedSlips = useMemo(() => {
     return [...filteredSlips].sort((a, b) => {
@@ -368,7 +380,15 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           e.declaredByUserName.toLowerCase().includes(q) ||
           e.category.toLowerCase().includes(q);
         const matchSt = expenseStatusFilter === 'all' || e.status === expenseStatusFilter;
-        return matchQ && matchSt;
+        const matchCat = expenseCategoryFilter === 'all' || e.category === expenseCategoryFilter;
+        const matchProj = expenseProjectFilter === 'all' || e.projectTitle === expenseProjectFilter;
+        const comp = evaluateExpenseReceiptCompliance(e);
+        const matchReceipt =
+          expenseReceiptFilter === 'all' ||
+          (expenseReceiptFilter === 'nif' && e.hasFiscalInvoice) ||
+          (expenseReceiptFilter === 'simple' && !e.hasFiscalInvoice && !comp.missingReceiptFlagged) ||
+          (expenseReceiptFilter === 'missing' && comp.missingReceiptFlagged);
+        return matchQ && matchSt && matchCat && matchProj && matchReceipt;
       })
       .sort((a, b) => {
         const aP = pinnedExpenseIds.has(a.id);
@@ -377,7 +397,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         if (!aP && bP) return 1;
         return 0;
       });
-  }, [pmExpenses, expenseSearch, expenseStatusFilter, pinnedExpenseIds]);
+  }, [pmExpenses, expenseSearch, expenseStatusFilter, expenseCategoryFilter, expenseProjectFilter, expenseReceiptFilter, pinnedExpenseIds]);
 
   const filteredStock = useMemo(() => {
     const q = stockSearch.toLowerCase().trim();
@@ -388,6 +408,11 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           eq.assetCode.toLowerCase().includes(q) ||
           eq.title.toLowerCase().includes(q) ||
           (eq.currentCustodianName || '').toLowerCase().includes(q);
+        const matchStatus =
+          stockStatusFilter === 'all' ||
+          (stockStatusFilter === 'in_stock' && eq.currentStatus === 'in_stock') ||
+          (stockStatusFilter === 'deployed_on_mission' && eq.currentStatus === 'deployed_on_mission') ||
+          (stockStatusFilter === 'in_maintenance' && eq.currentStatus === 'in_maintenance');
         const matchCat =
           stockCategoryFilter === 'all' ||
           eq.category === stockCategoryFilter ||
@@ -395,7 +420,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             (eq.category === 'display_stand' || eq.category === 'rollup_base')) ||
           (stockCategoryFilter === 'sound_tech' && eq.category === 'sound_system') ||
           (stockCategoryFilter === 'uniforms' && eq.category === 'uniform');
-        return matchQ && matchCat;
+        const matchBranch =
+          stockBranchFilter === 'All' ||
+          resolveRecordBranch(eq, branchesById, currentBranch, language).name === stockBranchFilter;
+        return matchQ && matchStatus && matchCat && matchBranch;
       })
       .sort((a, b) => {
         const aP = pinnedStockIds.has(a.id);
@@ -404,7 +432,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         if (!aP && bP) return 1;
         return 0;
       });
-  }, [pmEquipmentStock, stockSearch, stockCategoryFilter, pinnedStockIds]);
+  }, [pmEquipmentStock, stockSearch, stockStatusFilter, stockCategoryFilter, stockBranchFilter, branchesById, currentBranch, language, pinnedStockIds]);
 
   const activeSlip = useMemo(
     () => (inspectedSlip ? pmCcpSlips.find((s) => s.id === inspectedSlip.id) || inspectedSlip : null),
@@ -1241,8 +1269,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 ]}
                 statusValue={ccpPrintFilter}
                 onStatusChange={setCcpPrintFilter}
-                hasActiveAdvancedFilters={ccpPrintFilter !== 'all'}
-                activeFiltersCount={ccpPrintFilter !== 'all' ? 1 : 0}
+                hasActiveAdvancedFilters={ccpWilayaFilter !== 'all' || ccpBranchFilter !== 'All'}
+                activeFiltersCount={(ccpWilayaFilter !== 'all' ? 1 : 0) + (ccpBranchFilter !== 'All' ? 1 : 0)}
                 isFilterModalOpen={isCcpFilterOpen}
                 filterButtonRef={ccpFilterRef}
                 onToggleFilterModal={() => setIsCcpFilterOpen((p) => !p)}
@@ -1250,20 +1278,19 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 onViewModeChange={setCcpViewMode}
                 onViewTransitionSettle={ccpViewTransition.notifySettled}
                 onExport={handleExportCcpCsv}
-                activeChips={
-                  ccpPrintFilter !== 'all'
-                    ? [
-                        {
-                          key: 'print',
-                          label: ccpPrintFilter === 'printed' ? 'Imprimés' : 'À Imprimer',
-                          onRemove: () => setCcpPrintFilter('all'),
-                        },
-                      ]
-                    : []
-                }
+                activeChips={[
+                  ...(ccpWilayaFilter !== 'all'
+                    ? [{ key: 'wilaya', label: ccpWilayaFilter, onRemove: () => setCcpWilayaFilter('all') }]
+                    : []),
+                  ...(ccpBranchFilter !== 'All'
+                    ? [{ key: 'ccpBranch', label: ccpBranchFilter, onRemove: () => setCcpBranchFilter('All') }]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setCcpSearch('');
                   setCcpPrintFilter('all');
+                  setCcpWilayaFilter('all');
+                  setCcpBranchFilter('All');
                 }}
               />
 
@@ -1394,17 +1421,39 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 ]}
                 statusValue={expenseStatusFilter}
                 onStatusChange={setExpenseStatusFilter}
-                hasActiveAdvancedFilters={expenseStatusFilter !== 'all'}
-                activeFiltersCount={expenseStatusFilter !== 'all' ? 1 : 0}
+                hasActiveAdvancedFilters={
+                  expenseCategoryFilter !== 'all' ||
+                  expenseProjectFilter !== 'all' ||
+                  expenseReceiptFilter !== 'all'
+                }
+                activeFiltersCount={
+                  (expenseCategoryFilter !== 'all' ? 1 : 0) +
+                  (expenseProjectFilter !== 'all' ? 1 : 0) +
+                  (expenseReceiptFilter !== 'all' ? 1 : 0)
+                }
                 isFilterModalOpen={isExpenseFilterOpen}
                 filterButtonRef={expenseFilterRef}
                 onToggleFilterModal={() => setIsExpenseFilterOpen((p) => !p)}
                 viewMode={expenseViewMode}
                 onViewModeChange={setExpenseViewMode}
                 onViewTransitionSettle={expenseViewTransition.notifySettled}
+                activeChips={[
+                  ...(expenseCategoryFilter !== 'all'
+                    ? [{ key: 'expCat', label: expenseCategoryFilter, onRemove: () => setExpenseCategoryFilter('all') }]
+                    : []),
+                  ...(expenseProjectFilter !== 'all'
+                    ? [{ key: 'expProj', label: expenseProjectFilter, onRemove: () => setExpenseProjectFilter('all') }]
+                    : []),
+                  ...(expenseReceiptFilter !== 'all'
+                    ? [{ key: 'expReceipt', label: expenseReceiptFilter === 'nif' ? 'Facture NIF' : expenseReceiptFilter === 'simple' ? 'Reçu Simple' : t('pm_depth_missing_receipt_short'), onRemove: () => setExpenseReceiptFilter('all') }]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setExpenseSearch('');
                   setExpenseStatusFilter('all');
+                  setExpenseCategoryFilter('all');
+                  setExpenseProjectFilter('all');
+                  setExpenseReceiptFilter('all');
                 }}
               />
 
@@ -1598,25 +1647,34 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     : 'Rechercher équipement par code actif ou nom...'
                 }
                 statusOptions={[
-                  { value: 'all', label: isAr ? 'الكل' : 'Toutes', count: pmEquipmentStock.length },
-                  { value: 'counter_desk', label: isAr ? 'منصات' : 'Comptoirs' },
-                  { value: 'display_stand', label: isAr ? 'هياكل' : 'Totems' },
-                  { value: 'sound_system', label: isAr ? 'صوتيات' : 'Sono' },
-                  { value: 'uniform', label: isAr ? 'أزياء' : 'Textiles' },
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: pmEquipmentStock.length },
+                  { value: 'in_stock', label: isAr ? 'متوفر' : isEn ? 'In Stock' : 'En Stock' },
+                  { value: 'deployed_on_mission', label: isAr ? 'مُنشر' : isEn ? 'Deployed' : 'Déployé' },
+                  { value: 'in_maintenance', label: isAr ? 'صيانة' : isEn ? 'Maintenance' : 'SAV' },
                 ]}
-                statusValue={stockCategoryFilter}
-                onStatusChange={setStockCategoryFilter}
-                hasActiveAdvancedFilters={stockCategoryFilter !== 'all'}
-                activeFiltersCount={stockCategoryFilter !== 'all' ? 1 : 0}
+                statusValue={stockStatusFilter}
+                onStatusChange={setStockStatusFilter}
+                hasActiveAdvancedFilters={stockCategoryFilter !== 'all' || stockBranchFilter !== 'All'}
+                activeFiltersCount={(stockCategoryFilter !== 'all' ? 1 : 0) + (stockBranchFilter !== 'All' ? 1 : 0)}
                 isFilterModalOpen={isStockFilterOpen}
                 filterButtonRef={stockFilterRef}
                 onToggleFilterModal={() => setIsStockFilterOpen((p) => !p)}
                 viewMode={stockViewMode}
                 onViewModeChange={setStockViewMode}
                 onViewTransitionSettle={stockViewTransition.notifySettled}
+                activeChips={[
+                  ...(stockCategoryFilter !== 'all'
+                    ? [{ key: 'stockCat', label: stockCategoryFilter, onRemove: () => setStockCategoryFilter('all') }]
+                    : []),
+                  ...(stockBranchFilter !== 'All'
+                    ? [{ key: 'stockBranch', label: stockBranchFilter, onRemove: () => setStockBranchFilter('All') }]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setStockSearch('');
+                  setStockStatusFilter('all');
                   setStockCategoryFilter('all');
+                  setStockBranchFilter('All');
                 }}
               />
 
@@ -1899,23 +1957,47 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         triggerRef={ccpFilterRef}
         language={language}
         displayCount={sortedSlips.length}
-        entityPluralLabel="bordereaux"
-        hasActiveFilters={ccpPrintFilter !== 'all'}
+        entityPluralLabel={isAr ? 'حوالات' : isEn ? 'slips' : 'bordereaux'}
+        hasActiveFilters={ccpWilayaFilter !== 'all' || ccpBranchFilter !== 'All'}
         onResetFilters={() => {
-          setCcpSearch('');
-          setCcpPrintFilter('all');
+          setCcpWilayaFilter('all');
+          setCcpBranchFilter('All');
         }}
         sections={[
           {
-            id: 'ccpStatus',
-            kind: 'segmented',
-            label: 'Statut Impression',
-            value: ccpPrintFilter,
-            onChange: setCcpPrintFilter,
+            id: 'ccpWilaya',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'الولاية' : 'Wilaya',
+            value: ccpWilayaFilter,
+            onChange: setCcpWilayaFilter,
+            resetValue: 'all',
             options: [
-              { value: 'all', label: 'Tous', count: pmCcpSlips.length },
-              { value: 'to_print', label: 'À Imprimer' },
-              { value: 'printed', label: 'Imprimés' },
+              { value: 'all', label: isAr ? 'جميع الولايات' : isEn ? 'All Wilayas' : 'Toutes wilayas', count: pmCcpSlips.length },
+              ...Array.from(new Set(pmCcpSlips.map((s) => s.wilayaName).filter(Boolean))).map((w) => ({
+                value: w,
+                label: w,
+                count: pmCcpSlips.filter((s) => s.wilayaName === w).length,
+              })),
+            ],
+          },
+          {
+            id: 'ccpBranch',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
+            value: ccpBranchFilter,
+            onChange: setCcpBranchFilter,
+            resetValue: 'All',
+            options: [
+              { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes branches', count: pmCcpSlips.length },
+              ...Array.from(
+                new Set(pmCcpSlips.map((s) => resolveRecordBranch(s, branchesById, currentBranch, language).name))
+              ).map((bn) => ({
+                value: bn,
+                label: bn,
+                count: pmCcpSlips.filter((s) => resolveRecordBranch(s, branchesById, currentBranch, language).name === bn).length,
+              })),
             ],
           },
         ]}
@@ -1927,23 +2009,64 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         triggerRef={expenseFilterRef}
         language={language}
         displayCount={filteredExpenses.length}
-        entityPluralLabel="justificatifs"
-        hasActiveFilters={expenseStatusFilter !== 'all'}
+        entityPluralLabel={isAr ? 'مصاريف' : isEn ? 'receipts' : 'justificatifs'}
+        hasActiveFilters={
+          expenseCategoryFilter !== 'all' ||
+          expenseProjectFilter !== 'all' ||
+          expenseReceiptFilter !== 'all'
+        }
         onResetFilters={() => {
-          setExpenseSearch('');
-          setExpenseStatusFilter('all');
+          setExpenseCategoryFilter('all');
+          setExpenseProjectFilter('all');
+          setExpenseReceiptFilter('all');
         }}
         sections={[
           {
-            id: 'expStatus',
-            kind: 'segmented',
-            label: 'Validation Direction',
-            value: expenseStatusFilter,
-            onChange: setExpenseStatusFilter,
+            id: 'expCategory',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'تصنيف النفقة' : isEn ? 'Category' : 'Catégorie',
+            value: expenseCategoryFilter,
+            onChange: setExpenseCategoryFilter,
+            resetValue: 'all',
             options: [
-              { value: 'all', label: 'Tous', count: pmExpenses.length },
-              { value: 'pending_direction_approval', label: 'En Attente' },
-              { value: 'approved_by_direction', label: 'Validés DG' },
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmExpenses.length },
+              ...Array.from(new Set(pmExpenses.map((e) => e.category).filter(Boolean))).map((cat) => ({
+                value: cat,
+                label: cat,
+                count: pmExpenses.filter((e) => e.category === cat).length,
+              })),
+            ],
+          },
+          {
+            id: 'expProject',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'المشروع / الحملة' : isEn ? 'Project' : 'Projet / Campagne',
+            value: expenseProjectFilter,
+            onChange: setExpenseProjectFilter,
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'جميع المشاريع' : isEn ? 'All Projects' : 'Tous projets', count: pmExpenses.length },
+              ...Array.from(new Set(pmExpenses.map((e) => e.projectTitle).filter(Boolean))).map((pt) => ({
+                value: pt,
+                label: pt,
+                count: pmExpenses.filter((e) => e.projectTitle === pt).length,
+              })),
+            ],
+          },
+          {
+            id: 'expReceipt',
+            kind: 'segmented',
+            label: isAr ? 'الوثيقة الضريبية' : isEn ? 'Fiscal Proof' : 'Justificatif & NIF',
+            value: expenseReceiptFilter,
+            onChange: (v) => setExpenseReceiptFilter(v as typeof expenseReceiptFilter),
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+              { value: 'nif', label: 'Facture NIF' },
+              { value: 'simple', label: isAr ? 'وصل بسيط' : isEn ? 'Simple' : 'Reçu simple' },
+              { value: 'missing', label: isAr ? 'مفقود' : isEn ? 'Missing' : 'Sans reçu' },
             ],
           },
         ]}
@@ -1955,25 +2078,46 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         triggerRef={stockFilterRef}
         language={language}
         displayCount={filteredStock.length}
-        entityPluralLabel="actifs"
-        hasActiveFilters={stockCategoryFilter !== 'all'}
+        entityPluralLabel={isAr ? 'أصول' : isEn ? 'assets' : 'actifs'}
+        hasActiveFilters={stockCategoryFilter !== 'all' || stockBranchFilter !== 'All'}
         onResetFilters={() => {
-          setStockSearch('');
           setStockCategoryFilter('all');
+          setStockBranchFilter('All');
         }}
         sections={[
           {
             id: 'stockCat',
-            kind: 'segmented',
-            label: 'Catégorie Matériel',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'فئة العتاد' : isEn ? 'Equipment Category' : 'Catégorie Matériel',
             value: stockCategoryFilter,
             onChange: setStockCategoryFilter,
+            resetValue: 'all',
             options: [
-              { value: 'all', label: 'Toutes', count: pmEquipmentStock.length },
-              { value: 'counter_desk', label: 'Comptoirs' },
-              { value: 'display_stand', label: 'Totems' },
-              { value: 'sound_system', label: 'Sono' },
-              { value: 'uniform', label: 'Textiles' },
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmEquipmentStock.length },
+              { value: 'counter_desk', label: isAr ? 'منصات' : 'Comptoirs', count: pmEquipmentStock.filter((e) => e.category === 'counter_desk').length },
+              { value: 'display_stand', label: isAr ? 'هياكل' : 'Totems', count: pmEquipmentStock.filter((e) => e.category === 'display_stand').length },
+              { value: 'sound_system', label: isAr ? 'صوتيات' : 'Sono', count: pmEquipmentStock.filter((e) => e.category === 'sound_system').length },
+              { value: 'uniform', label: isAr ? 'أزياء' : 'Textiles', count: pmEquipmentStock.filter((e) => e.category === 'uniform').length },
+            ],
+          },
+          {
+            id: 'stockBranch',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
+            value: stockBranchFilter,
+            onChange: setStockBranchFilter,
+            resetValue: 'All',
+            options: [
+              { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes branches', count: pmEquipmentStock.length },
+              ...Array.from(
+                new Set(pmEquipmentStock.map((eq) => resolveRecordBranch(eq, branchesById, currentBranch, language).name))
+              ).map((bn) => ({
+                value: bn,
+                label: bn,
+                count: pmEquipmentStock.filter((eq) => resolveRecordBranch(eq, branchesById, currentBranch, language).name === bn).length,
+              })),
             ],
           },
         ]}

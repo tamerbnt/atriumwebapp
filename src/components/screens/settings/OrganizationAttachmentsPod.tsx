@@ -81,19 +81,23 @@ export const OrganizationAttachmentsPod: React.FC<{ isViewOnly?: boolean }> = ({
   );
 
   const entityOptions = useMemo(() => {
-    const allowPurchases = orgContext.allowedNumberingDomains.includes('purchases');
+    const allowedCoreSet = new Set(orgContext.allowedAttachmentCoreTypes);
     const base = [
-      { value: 'unified_document', label: L('Invoices & Quotes', 'Factures & Devis', 'الفواتير والعروض') },
-      ...(currentBusiness.category !== 'freelance_solo'
+      ...(allowedCoreSet.has('unified_document')
+        ? [{ value: 'unified_document', label: L('Invoices & Quotes', 'Factures & Devis', 'الفواتير والعروض') }]
+        : []),
+      ...(allowedCoreSet.has('trading_doc')
         ? [{ value: 'trading_doc', label: L('Commercial Documents', 'Documents commerciaux', 'المستندات التجارية') }]
         : []),
-      ...(allowPurchases
+      ...(allowedCoreSet.has('purchase_doc')
         ? [{ value: 'purchase_doc', label: L('Supplier Orders & Bills', 'Achats & Fournisseurs', 'المشتريات والموردون') }]
         : []),
-      ...(orgContext.showFiscalClosureLocks
+      ...(allowedCoreSet.has('scf_entry')
         ? [{ value: 'scf_entry', label: L('Accounting Entries (SCF)', 'Écritures comptables', 'القيود المحاسبية') }]
         : []),
-      { value: 'org_vault', label: L('Company Legal Dossier', 'Dossier juridique société', 'الملف القانوني للشركة') },
+      ...(allowedCoreSet.has('org_vault')
+        ? [{ value: 'org_vault', label: L('Company Legal Dossier', 'Dossier juridique société', 'الملف القانوني للشركة') }]
+        : []),
     ];
     for (const v of orgContext.attachmentEntities) {
       base.unshift({
@@ -104,9 +108,7 @@ export const OrganizationAttachmentsPod: React.FC<{ isViewOnly?: boolean }> = ({
     return base;
   }, [
     orgContext.attachmentEntities,
-    orgContext.allowedNumberingDomains,
-    orgContext.showFiscalClosureLocks,
-    currentBusiness.category,
+    orgContext.allowedAttachmentCoreTypes,
     isAr,
     isFr,
   ]);

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Truck,
   Plus,
@@ -38,6 +38,9 @@ import {
   ScreenKpiBanner,
   ScreenPod,
   ScreenCollectionToolbar,
+  ActiveFilterChip,
+  KineticFilterModal,
+  KineticFilterSection,
   KineticSlideOverInspector,
   InspectorSection,
   InspectorQuickActions,
@@ -45,6 +48,8 @@ import {
   InspectorKeyValue,
   InspectorListItem,
   KineticRowData,
+  buildBranchesByIdMap,
+  resolveRecordBranch,
 } from '../../ui/kinetic';
 import { BoutiqueModalFrame } from './BoutiqueModals';
 import type { BoutiqueStrings } from './boutiqueI18n';
@@ -68,6 +73,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
     businessId,
     branchId,
     branchName,
+    currentBranch,
+    branches,
     products,
     b2bSuppliers,
     purchaseDocs,
@@ -80,6 +87,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         businessId: s.currentBusinessId || '',
         branchId: br.id,
         branchName: br.name,
+        currentBranch: br,
+        branches: s.branches,
         products: selectCurrentProductsFromState(s),
         b2bSuppliers: s.b2bSuppliers || [],
         purchaseDocs: selectCurrentPurchaseDocsFromState(s),
@@ -104,6 +113,15 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
   const subModeTransition = useTabTransition(subMode, { kind: 'bead' });
   const displaySubMode = subModeTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
+  const [poStatusFilter, setPoStatusFilter] = useState<'all' | 'Ordered' | 'Received'>('all');
+  const [supplierTermsFilter, setSupplierTermsFilter] = useState<'all' | 'cash' | 'credit'>('all');
+  const [poSupplierFilter, setPoSupplierFilter] = useState<string>('All');
+  const [depotFilter, setDepotFilter] = useState<string>('All');
+  const [cityFilter, setCityFilter] = useState<string>('All');
+  const [sectorFilter, setSectorFilter] = useState<string>('All');
+  const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
@@ -117,6 +135,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
 
   const [inspectingPo, setInspectingPo] = useState<PurchaseDocument | null>(null);
 
+  const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
   const lowStockProducts = useMemo(
     () => products.filter((p) => p.stockQuantity <= (p.reorderLevel || 5)),
     [products]
@@ -125,6 +145,13 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return purchaseDocs.filter((d) => {
+      if (poStatusFilter !== 'all' && d.status !== poStatusFilter) return false;
+      if (poSupplierFilter !== 'All' && d.supplierName !== poSupplierFilter) return false;
+      if (depotFilter !== 'All' && (d.depotName || 'Dépôt') !== depotFilter) return false;
+      if (branchFilter !== 'All') {
+        const b = resolveRecordBranch(d, branchesById, currentBranch, language).name;
+        if (b !== branchFilter) return false;
+      }
       if (!q) return true;
       return (
         d.docNumber.toLowerCase().includes(q) ||
@@ -132,11 +159,19 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         d.status.toLowerCase().includes(q)
       );
     });
-  }, [purchaseDocs, searchQuery]);
+  }, [purchaseDocs, poStatusFilter, poSupplierFilter, depotFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const filteredSuppliers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return b2bSuppliers.filter((s) => {
+      if (supplierTermsFilter === 'cash' && (s.paymentTermsDays || 0) > 0) return false;
+      if (supplierTermsFilter === 'credit' && (s.paymentTermsDays || 0) === 0) return false;
+      if (cityFilter !== 'All' && (s.city || '') !== cityFilter) return false;
+      if (sectorFilter !== 'All' && (s.sector || '') !== sectorFilter) return false;
+      if (branchFilter !== 'All') {
+        const b = resolveRecordBranch(s, branchesById, currentBranch, language).name;
+        if (b !== branchFilter) return false;
+      }
       if (!q) return true;
       return (
         s.supplierName.toLowerCase().includes(q) ||
@@ -144,7 +179,133 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         (s.city && s.city.toLowerCase().includes(q))
       );
     });
-  }, [b2bSuppliers, searchQuery]);
+  }, [b2bSuppliers, supplierTermsFilter, cityFilter, sectorFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+
+  const filterSections: KineticFilterSection[] = useMemo(() => {
+    const branchCounts = new Map<string, number>();
+    const listForBranch = displaySubMode === 'orders' ? purchaseDocs : b2bSuppliers;
+    listForBranch.forEach((rec) => {
+      const b = resolveRecordBranch(rec, branchesById, currentBranch, language).name;
+      branchCounts.set(b, (branchCounts.get(b) || 0) + 1);
+    });
+
+    const sections: KineticFilterSection[] = [];
+    if (displaySubMode === 'orders') {
+      const supCounts = new Map<string, number>();
+      const depCounts = new Map<string, number>();
+      purchaseDocs.forEach((d) => {
+        if (d.supplierName) supCounts.set(d.supplierName, (supCounts.get(d.supplierName) || 0) + 1);
+        const dep = d.depotName || 'Dépôt';
+        depCounts.set(dep, (depCounts.get(dep) || 0) + 1);
+      });
+      if (supCounts.size > 0) {
+        sections.push({
+          id: 'supplier',
+          label: strings.tabSuppliers,
+          value: poSupplierFilter,
+          onChange: setPoSupplierFilter,
+          resetValue: 'All',
+          kind: 'tiles',
+          columns: 2,
+          options: [
+            { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: purchaseDocs.length },
+            ...Array.from(supCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
+          ],
+        });
+      }
+      if (depCounts.size > 0) {
+        sections.push({
+          id: 'depot',
+          label: isAr ? 'المستودع' : isEn ? 'Depot' : 'Dépôt',
+          value: depotFilter,
+          onChange: setDepotFilter,
+          resetValue: 'All',
+          kind: 'tiles',
+          columns: 2,
+          options: [
+            { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: purchaseDocs.length },
+            ...Array.from(depCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
+          ],
+        });
+      }
+    } else {
+      const cityCounts = new Map<string, number>();
+      const sectorCounts = new Map<string, number>();
+      b2bSuppliers.forEach((s) => {
+        if (s.city) cityCounts.set(s.city, (cityCounts.get(s.city) || 0) + 1);
+        if (s.sector) sectorCounts.set(s.sector, (sectorCounts.get(s.sector) || 0) + 1);
+      });
+      if (cityCounts.size > 0) {
+        sections.push({
+          id: 'city',
+          label: isAr ? 'الولاية' : isEn ? 'City' : 'Wilaya / Ville',
+          value: cityFilter,
+          onChange: setCityFilter,
+          resetValue: 'All',
+          kind: 'tiles',
+          columns: 2,
+          options: [
+            { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: b2bSuppliers.length },
+            ...Array.from(cityCounts.entries()).map(([c, n]) => ({ value: c, label: c, count: n })),
+          ],
+        });
+      }
+      if (sectorCounts.size > 0) {
+        sections.push({
+          id: 'sector',
+          label: isAr ? 'القطاع' : isEn ? 'Sector' : 'Secteur',
+          value: sectorFilter,
+          onChange: setSectorFilter,
+          resetValue: 'All',
+          kind: 'tiles',
+          columns: 2,
+          options: [
+            { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: b2bSuppliers.length },
+            ...Array.from(sectorCounts.entries()).map(([s, n]) => ({ value: s, label: s, count: n })),
+          ],
+        });
+      }
+    }
+    if (branchCounts.size > 0) {
+      sections.push({
+        id: 'branch',
+        label: strings.branchFilterLabel,
+        value: branchFilter,
+        onChange: setBranchFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: strings.allBranches, count: listForBranch.length },
+          ...Array.from(branchCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
+        ],
+      });
+    }
+    return sections;
+  }, [displaySubMode, purchaseDocs, b2bSuppliers, poSupplierFilter, depotFilter, cityFilter, sectorFilter, branchFilter, branchesById, currentBranch, language, strings, isAr, isEn]);
+
+  const activeChips: ActiveFilterChip[] = useMemo(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (branchFilter !== 'All') {
+      chips.push({ key: 'branch', label: `${strings.branchFilterLabel}: ${branchFilter}`, onRemove: () => setBranchFilter('All') });
+    }
+    if (displaySubMode === 'orders') {
+      if (poSupplierFilter !== 'All') {
+        chips.push({ key: 'sup', label: poSupplierFilter, onRemove: () => setPoSupplierFilter('All') });
+      }
+      if (depotFilter !== 'All') {
+        chips.push({ key: 'dep', label: depotFilter, onRemove: () => setDepotFilter('All') });
+      }
+    } else {
+      if (cityFilter !== 'All') {
+        chips.push({ key: 'city', label: cityFilter, onRemove: () => setCityFilter('All') });
+      }
+      if (sectorFilter !== 'All') {
+        chips.push({ key: 'sector', label: sectorFilter, onRemove: () => setSectorFilter('All') });
+      }
+    }
+    return chips;
+  }, [displaySubMode, branchFilter, poSupplierFilter, depotFilter, cityFilter, sectorFilter, strings.branchFilterLabel]);
 
   const openPoCount = useMemo(
     () => purchaseDocs.filter((d) => d.type === 'po' && d.status !== 'Received' && d.status !== 'Canceled').length,
@@ -194,7 +355,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       const totalHt = items.reduce((s, i) => s + i.totalHt, 0);
       const totalTva = Math.round(totalHt * 0.19);
       const todayIso = new Date().toISOString().slice(0, 10);
-      const poNumber = allocateDocumentNumber('po', todayIso, 'PO').formattedNumber;
+      const poNumber = allocateDocumentNumber('commande', todayIso, 'BC').formattedNumber;
       createPurchaseDoc({
         accountId,
         businessId,
@@ -233,7 +394,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
     const totalHt = cost * qty;
     const tva = Math.round((totalHt * (prod.taxRate ?? 19)) / 100);
     const todayIso = new Date().toISOString().slice(0, 10);
-    const poNumber = allocateDocumentNumber('po', todayIso, 'PO').formattedNumber;
+    const poNumber = allocateDocumentNumber('commande', todayIso, 'BC').formattedNumber;
     createPurchaseDoc({
       accountId,
       businessId,
@@ -454,42 +615,78 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
       )}
 
       <ScreenPod>
-        {canManageSuppliers && (
-          <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
-            <AtriumButton
-              variant="secondary"
-              size="sm"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => {
-                setEditingSupplier(null);
-                setIsSupplierModalOpen(true);
-              }}
-            >
-              {strings.newSupplier}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => {
-                setPoSupplierId(b2bSuppliers[0]?.id || '');
-                setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
-                setIsNewPoOpen(true);
-              }}
-            >
-              {strings.newPurchaseOrder}
-            </AtriumButton>
-          </div>
-        )}
-
         <ScreenCollectionToolbar
           title={displaySubMode === 'orders' ? strings.poTabTitle : strings.suppliersTabTitle}
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={strings.searchPlaceholder}
+          statusOptions={
+            displaySubMode === 'orders'
+              ? [
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                  { value: 'Ordered', label: isAr ? 'قيد الطلب' : isEn ? 'Ordered' : 'Commandé' },
+                  { value: 'Received', label: isAr ? 'مستلم' : isEn ? 'Received' : 'Réceptionné' },
+                ]
+              : [
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                  { value: 'cash', label: isAr ? 'فوري' : isEn ? 'Immediate' : 'Comptant' },
+                  { value: 'credit', label: isAr ? 'آجل' : isEn ? 'Credit Terms' : 'À terme' },
+                ]
+          }
+          statusValue={displaySubMode === 'orders' ? poStatusFilter : supplierTermsFilter}
+          onStatusChange={(v) => {
+            if (displaySubMode === 'orders') setPoStatusFilter(v as 'all' | 'Ordered' | 'Received');
+            else setSupplierTermsFilter(v as 'all' | 'cash' | 'credit');
+          }}
+          hasActiveAdvancedFilters={activeChips.length > 0}
+          activeFiltersCount={activeChips.length}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+          activeChips={activeChips}
+          onResetAllFilters={() => {
+            setSearchQuery('');
+            setPoStatusFilter('all');
+            setSupplierTermsFilter('all');
+            setPoSupplierFilter('All');
+            setDepotFilter('All');
+            setCityFilter('All');
+            setSectorFilter('All');
+            setBranchFilter('All');
+          }}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          extraTrailingControls={
+            canManageSuppliers ? (
+              displaySubMode === 'orders' ? (
+                <AtriumButton
+                  variant="primary"
+                  size="md"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    setPoSupplierId(b2bSuppliers[0]?.id || '');
+                    setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
+                    setIsNewPoOpen(true);
+                  }}
+                >
+                  {strings.newPurchaseOrder}
+                </AtriumButton>
+              ) : (
+                <AtriumButton
+                  variant="primary"
+                  size="md"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => {
+                    setEditingSupplier(null);
+                    setIsSupplierModalOpen(true);
+                  }}
+                >
+                  {strings.newSupplier}
+                </AtriumButton>
+              )
+            ) : undefined
+          }
         />
 
         {displaySubMode === 'orders' ? (
@@ -502,8 +699,15 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             totalCount={purchaseDocs.length}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            hasActiveFilters={searchQuery.trim().length > 0}
-            onResetFilters={() => setSearchQuery('')}
+            activeChips={activeChips}
+            hasActiveFilters={activeChips.length > 0 || poStatusFilter !== 'all' || searchQuery.trim().length > 0}
+            onResetFilters={() => {
+              setSearchQuery('');
+              setPoStatusFilter('all');
+              setPoSupplierFilter('All');
+              setDepotFilter('All');
+              setBranchFilter('All');
+            }}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
             isOffline={networkMode === 'offline'}
             isTimedOut={isSyncTimeout}
@@ -544,8 +748,15 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             totalCount={b2bSuppliers.length}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            hasActiveFilters={searchQuery.trim().length > 0}
-            onResetFilters={() => setSearchQuery('')}
+            activeChips={activeChips}
+            hasActiveFilters={activeChips.length > 0 || supplierTermsFilter !== 'all' || searchQuery.trim().length > 0}
+            onResetFilters={() => {
+              setSearchQuery('');
+              setSupplierTermsFilter('all');
+              setCityFilter('All');
+              setSectorFilter('All');
+              setBranchFilter('All');
+            }}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
             isOffline={networkMode === 'offline'}
             isTimedOut={isSyncTimeout}
@@ -583,6 +794,24 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         )}
       </ScreenPod>
       </TabTransitionPanel>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={displaySubMode === 'orders' ? filteredDocs.length : filteredSuppliers.length}
+        entityPluralLabel={displaySubMode === 'orders' ? strings.poTabTitle : strings.suppliersTabTitle}
+        hasActiveFilters={activeChips.length > 0}
+        onResetFilters={() => {
+          setPoSupplierFilter('All');
+          setDepotFilter('All');
+          setCityFilter('All');
+          setSectorFilter('All');
+          setBranchFilter('All');
+        }}
+        sections={filterSections}
+      />
 
       <KineticSlideOverInspector<PurchaseDocument>
         isOpen={Boolean(inspectingPo)}

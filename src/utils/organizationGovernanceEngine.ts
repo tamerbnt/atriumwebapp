@@ -125,6 +125,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     ],
     verticalTemplates: [
       { docTypeKey: 'pm_bat', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Deliverable Acceptance (PV / BAT)', nameFr: 'PV de recette & Bon à tirer', nameAr: 'محضر استلام واعتماد' },
+      { docTypeKey: 'pm_ndf', docType: 'receipt', paperFormat: 'a4', nameEn: 'Mission Expense & CCP Slip', nameFr: 'Note de frais & Bordereau CCP', nameAr: 'مذكرة مصاريف ووصل CCP' },
     ],
     attachmentEntities: [
       { entityType: 'pm_project', labelEn: 'BAT Deliverable / Brief / Signed PV', labelFr: 'Livrable BAT / Cahier des charges', labelAr: 'ملفات التسليم والعقد' },
@@ -145,6 +146,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     ],
     verticalTemplates: [
       { docTypeKey: 'rental_contract', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Rental Agreement & Inventory', nameFr: 'Contrat de location & État des lieux', nameAr: 'عقد الكراء وجرد الحالة' },
+      { docTypeKey: 'rental_deposit', docType: 'receipt', paperFormat: 'a4', nameEn: 'Security Deposit Voucher', nameFr: 'Reçu de caution', nameAr: 'وصل ضمان' },
     ],
     attachmentEntities: [
       { entityType: 'rental_booking', labelEn: 'Renter ID / Signed Contract / Photos', labelFr: 'Pièce ID / Contrat signé / Photos', labelAr: 'بطاقة الهوية / العقد / صور المعاينة' },
@@ -165,6 +167,8 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     ],
     verticalTemplates: [
       { docTypeKey: 'edu_cert', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Official Training Certificate', nameFr: 'Attestation officielle de formation', nameAr: 'شهادة تكوين رسمية' },
+      { docTypeKey: 'edu_enroll', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Student Enrollment Dossier', nameFr: "Attestation d'inscription scolaire", nameAr: 'وثيقة تسجيل الطالب' },
+      { docTypeKey: 'edu_tuition', docType: 'receipt', paperFormat: 'a4', nameEn: 'Tuition Payment Receipt', nameFr: 'Reçu frais de scolarité', nameAr: 'وصل دفع الرسوم الدراسية' },
     ],
     attachmentEntities: [
       { entityType: 'edu_student', labelEn: 'Student ID / Diploma / Convention', labelFr: 'Dossier étudiant / Diplôme / Convention', labelAr: 'ملف الطالب / الشهادة / الاتفاقية' },
@@ -201,6 +205,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     verticalSeries: [
       { docTypeKey: 'trading_proforma', prefix: 'PF', labelEn: 'Proforma Invoice', labelFr: 'Facture proforma', labelAr: 'فاتورة شكلية' },
       { docTypeKey: 'trading_bl_gros', prefix: 'BLG', labelEn: 'Wholesale Dispatch Note', labelFr: 'Bon de livraison gros', labelAr: 'وصل تسليم بالجملة' },
+      { docTypeKey: 'delivery_round', prefix: 'TRN', labelEn: 'Delivery Round Manifest', labelFr: 'Tournée de livraison', labelAr: 'جولة توصيل' },
     ],
     verticalTemplates: [
       { docTypeKey: 'trading_proforma', docType: 'quote', paperFormat: 'a4', nameEn: 'B2B Proforma Invoice', nameFr: 'Facture Proforma B2B', nameAr: 'فاتورة شكلية للمعاملات' },
@@ -226,6 +231,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     verticalTemplates: [
       { docTypeKey: 'med_ordonnance', docType: 'vertical_doc', paperFormat: 'a4', nameEn: 'Clinic Ordonnance Header', nameFr: 'Ordonnance médicale cabinet', nameAr: 'نموذج وصفة طبية' },
       { docTypeKey: 'med_certificat', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Medical Certificate', nameFr: 'Certificat médical officiel', nameAr: 'نموذج شهادة طبية' },
+      { docTypeKey: 'med_consult', docType: 'receipt', paperFormat: 'a4', nameEn: 'Medical Consultation Slip', nameFr: 'Fiche & reçu de consultation', nameAr: 'وصل الفحص الطبي' },
     ],
     attachmentEntities: [
       { entityType: 'medical_patient', labelEn: 'Lab Results / Imaging / Referral', labelFr: 'Analyses labo / Imagerie / Compte-rendu', labelAr: 'نتائج التحاليل والأشعة' },
@@ -289,6 +295,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     ],
     verticalTemplates: [
       { docTypeKey: 'mfg_of', docType: 'vertical_doc', paperFormat: 'a4', nameEn: 'Workshop Production Sheet', nameFr: 'Fiche de fabrication atelier', nameAr: 'بطاقة تصنيع الورشة' },
+      { docTypeKey: 'mfg_qc', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'QC Inspection Certificate', nameFr: 'Fiche contrôle qualité (QC)', nameAr: 'شهادة مراقبة الجودة' },
     ],
     attachmentEntities: [
       { entityType: 'mfg_order', labelEn: 'BOM Spec / Material Cert / QC Photo', labelFr: 'Fiche technique / Certificat matière / Photos NC', labelAr: 'البطاقة التقنية وشهادة المطابقة' },
@@ -309,6 +316,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
     ],
     verticalTemplates: [
       { docTypeKey: 'legal_escrow', docType: 'receipt', paperFormat: 'a4', nameEn: 'Escrow & Fee Receipt', nameFr: 'Reçu séquestre & honoraires', nameAr: 'وصل أتعاب وأمانات' },
+      { docTypeKey: 'legal_deed', docType: 'vertical_doc', paperFormat: 'a4', nameEn: 'Notarized Deed / Matter Sheet', nameFr: 'Acte notarié / Fiche dossier', nameAr: 'عقد توثيقي / بطاقة ملف' },
     ],
     attachmentEntities: [
       { entityType: 'legal_matter', labelEn: 'Pleadings / Deeds / Court Orders', labelFr: 'Pièces procédure / Actes / Jugements', labelAr: 'مذكرات وعقود وأحكام قضائية' },
@@ -327,10 +335,16 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
       { docTypeKey: 'log_manifest', prefix: 'MAN', labelEn: 'Route Transport Manifest', labelFr: 'Manifeste de transport', labelAr: 'كشف رحلة التوصيل' },
       { docTypeKey: 'log_discharge', prefix: 'DCH', labelEn: 'Courier Cash Discharge', labelFr: 'Décharge espèces livreur', labelAr: 'إبراء ذمة موزع' },
       { docTypeKey: 'log_cod', prefix: 'COD', labelEn: 'COD Remittance Batch', labelFr: 'Bordereau virement COD', labelAr: 'كشف تحويل مستحقات COD' },
+      { docTypeKey: 'log_bag', prefix: 'SAC', labelEn: 'Hub Bag Seal', labelFr: 'Sac de tri hub', labelAr: 'كيس فرز الشحنات' },
+      { docTypeKey: 'log_driver_pay', prefix: 'LPAY', labelEn: 'Driver Payout Slip', labelFr: 'Bordereau paie chauffeur', labelAr: 'كشف مستحقات السائق' },
+      { docTypeKey: 'log_waybill', prefix: 'FRT', labelEn: 'Freight Waybill', labelFr: 'Lettre de voiture fret', labelAr: 'بوليصة شحن البضائع' },
+      { docTypeKey: 'log_customs', prefix: 'D10', labelEn: 'Customs D10 Dossier', labelFr: 'Dossier douane D10', labelAr: 'ملف جمركي D10' },
+      { docTypeKey: 'log_towing', prefix: 'TOW', labelEn: 'Towing Dispatch', labelFr: 'Intervention dépannage', labelAr: 'تدخل القطر' },
     ],
     verticalTemplates: [
       { docTypeKey: 'log_manifest', docType: 'delivery_note', paperFormat: 'a4', nameEn: 'Carrier Route Manifest', nameFr: 'Manifeste routier transport', nameAr: 'بيان حمولة ونقل' },
       { docTypeKey: 'log_parcel', docType: 'vertical_doc', paperFormat: 'label', nameEn: 'Thermal Parcel Waybill 100x150', nameFr: 'Étiquette colis 100x150', nameAr: 'ملصق شحن 100×150' },
+      { docTypeKey: 'log_cod', docType: 'receipt', paperFormat: 'a4', nameEn: 'COD Remittance Statement', nameFr: 'Bordereau virement COD', nameAr: 'كشف تحويل مستحقات COD' },
     ],
     attachmentEntities: [
       { entityType: 'logistics_shipment', labelEn: 'POD Photo / SFP01 / Signed Manifest', labelFr: 'Preuve livraison (POD) / SFP01 / Manifeste', labelAr: 'إثبات التسليم وكشف البريد' },
@@ -349,9 +363,16 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
       { docTypeKey: 'btp_dgp', prefix: 'DGP', labelEn: 'Progress Billing (Décompte)', labelFr: 'Décompte provisoire (DGP)', labelAr: 'كشف أشغال مرحلي' },
       { docTypeKey: 'btp_ods', prefix: 'ODS', labelEn: 'Service Order (ODS)', labelFr: 'Ordre de service (ODS)', labelAr: 'أمر بالخدمة' },
       { docTypeKey: 'btp_att', prefix: 'ATT', labelEn: 'Site Measurement Sheet', labelFr: 'Attachement contradictoire', labelAr: 'كشف قياس حضوري' },
+      { docTypeKey: 'btp_tender', prefix: 'AO', labelEn: 'Tender Submission (AO)', labelFr: "Soumission Appel d'Offres", labelAr: 'ملف مناقصة' },
+      { docTypeKey: 'btp_quick_quote', prefix: 'DEV', labelEn: 'Quick Site Quote', labelFr: 'Devis estimatif chantier', labelAr: 'عرض سعر ورشة' },
+      { docTypeKey: 'btp_avenant', prefix: 'AVN', labelEn: 'Contract Amendment', labelFr: 'Avenant marché BTP', labelAr: 'ملحق عقد الأشغال' },
+      { docTypeKey: 'btp_guarantee', prefix: 'CAUT', labelEn: 'Bank Guarantee Slip', labelFr: 'Caution bancaire marché', labelAr: 'كفالة بنكية' },
+      { docTypeKey: 'btp_req', prefix: 'BSM', labelEn: 'Site Material Requisition', labelFr: 'Bon sortie matériaux chantier', labelAr: 'طلب مواد ورشة' },
+      { docTypeKey: 'btp_sub_stmt', prefix: 'SST', labelEn: 'Subcontractor Statement', labelFr: 'Situation sous-traitant', labelAr: 'كشف مقاول فرعي' },
     ],
     verticalTemplates: [
       { docTypeKey: 'btp_dgp', docType: 'invoice', paperFormat: 'a4', nameEn: 'BTP Situation / Décompte (DGP)', nameFr: 'Situation de travaux & Décompte DGP', nameAr: 'وضعية الأشغال وكشف الحساب', showRetenueGarantie: true },
+      { docTypeKey: 'btp_ods', docType: 'service_attestation', paperFormat: 'a4', nameEn: 'Service Order (ODS)', nameFr: 'Ordre de service chantier (ODS)', nameAr: 'أمر بالخدمة (ODS)' },
     ],
     attachmentEntities: [
       { entityType: 'btp_project', labelEn: 'Blueprints / Signed Attachements / CACOBATPH', labelFr: 'Plans DQE / Attachements / Dossier CACOBATPH', labelAr: 'المخططات وكشوف القياس وملف كاكوبات' },
@@ -370,6 +391,7 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
       { docTypeKey: 'agri_weigh', prefix: 'PES', labelEn: 'Weighbridge Ticket', labelFr: 'Bon de pesée pont-bascule', labelAr: 'وصل وزن الميزان' },
       { docTypeKey: 'agri_onil', prefix: 'ONIL', labelEn: 'ONIL Dairy Bordereau', labelFr: 'Bordereau collecte lait ONIL', labelAr: 'كشف جمع الحليب ONIL' },
       { docTypeKey: 'agri_trt', prefix: 'TRT', labelEn: 'Treatment Log', labelFr: 'Fiche traitement phyto/véto', labelAr: 'سجل المعالجة الفلاحية' },
+      { docTypeKey: 'agri_irrigation', prefix: 'IRR', labelEn: 'Irrigation Schedule', labelFr: 'Tour d’eau / Irrigation', labelAr: 'جدول السقي والري' },
     ],
     verticalTemplates: [
       { docTypeKey: 'agri_onil', docType: 'vertical_doc', paperFormat: 'a4', nameEn: 'ONIL Milk Collection Slip', nameFr: 'Bordereau collecte laitière ONIL', nameAr: 'كشف تسليم الحليب ONIL' },

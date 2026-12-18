@@ -15109,9 +15109,9 @@ function createAtriumActions() {
     let sequentialReceiptNumber: string | undefined;
     try {
       sequentialReceiptNumber = allocateDocumentNumberAction(
-        'pos_receipt',
+        'pos_ticket',
         nowSaleIsoEarly.slice(0, 10),
-        'POS'
+        'TK'
       ).formattedNumber;
     } catch {
       sequentialReceiptNumber = undefined;
@@ -29839,9 +29839,9 @@ function createAtriumActions() {
       }
       if (!allocatedNumber) {
         allocatedNumber = allocateDocumentNumberAction(
-          'deposit_receipt',
+          'rental_deposit',
           new Date().toISOString().slice(0, 10),
-          'DR'
+          'CAU'
         ).formattedNumber;
       }
     }
@@ -32216,7 +32216,7 @@ function createAtriumActions() {
     const before = captureStoreSlices(['eduCertificates']);
     const nowIso = new Date().toISOString();
     const issueDate = certData.issueDate || nowIso.slice(0, 10);
-    const certNum = allocateDocumentNumberAction('edu_certificate', issueDate, 'CERT').formattedNumber;
+    const certNum = allocateDocumentNumberAction('edu_cert', issueDate, 'CERT').formattedNumber;
     const certId = generateClientUuid();
     const seed = `${certId}:${certNum}:${certData.studentId}:${nowIso}`;
     let h1 = 0x811c9dc5;

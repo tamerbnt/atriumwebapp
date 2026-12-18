@@ -34,7 +34,6 @@ import {
 import { LabelInput } from '../../ui/LabelInput';
 import { FilterSelect } from '../../ui/FilterSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
-import { LiveSelect } from '../../ui/live/LiveSelect';
 import { ALGERIAN_WILAYAS } from '../../../utils/algerianPtt';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { formatMoney } from '../../../utils/rules';
@@ -54,6 +53,7 @@ import {
   ScreenKpiBanner,
   ScreenPod,
   ScreenCollectionToolbar,
+  ActiveFilterChip,
   KineticFilterModal,
   KineticModalShell,
   KineticSlideOverInspector,
@@ -251,7 +251,9 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
 
   // Missions collection state
   const [missionSearch, setMissionSearch] = useState('');
+  const [missionStatusFilter, setMissionStatusFilter] = useState('all');
   const [wilayaFilter, setWilayaFilter] = useState('all');
+  const [activationTypeFilter, setActivationTypeFilter] = useState('all');
   const [missionsViewMode, setMissionsViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [isMissionsFilterOpen, setIsMissionsFilterOpen] = useState(false);
   const missionsFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -263,6 +265,8 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
   // Attendance collection state
   const [attendanceSearch, setAttendanceSearch] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('all');
+  const [attendanceLockFilter, setAttendanceLockFilter] = useState<'all' | 'open' | 'locked'>('all');
+  const [attendanceLateFilter, setAttendanceLateFilter] = useState<'all' | 'on_time' | 'late'>('all');
   const [attendanceViewMode, setAttendanceViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [isAttendanceFilterOpen, setIsAttendanceFilterOpen] = useState(false);
   const attendanceFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -273,7 +277,12 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
   // Staffing collection state
   const [talentSearch, setTalentSearch] = useState('');
   const [requireVehicle, setRequireVehicle] = useState(false);
+  const [talentWilayaFilter, setTalentWilayaFilter] = useState('all');
+  const [talentRoleFilter, setTalentRoleFilter] = useState('all');
+  const [talentScoreFilter, setTalentScoreFilter] = useState<'all' | 'top' | 'verified'>('all');
   const [staffingViewMode, setStaffingViewMode] = useState<'list' | 'grid' | 'calendar'>('grid');
+  const [isStaffingFilterOpen, setIsStaffingFilterOpen] = useState(false);
+  const staffingFilterRef = useRef<HTMLButtonElement | null>(null);
   const [inspectedTalent, setInspectedTalent] = useState<PMTalent | null>(null);
   const [talentOpenerEl, setTalentOpenerEl] = useState<HTMLElement | null>(null);
 
@@ -314,8 +323,14 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
           m.title.toLowerCase().includes(q) ||
           m.venueName.toLowerCase().includes(q) ||
           m.wilayaName.toLowerCase().includes(q);
+        const matchStatus =
+          missionStatusFilter === 'all' ||
+          m.status === missionStatusFilter ||
+          (missionStatusFilter === 'scheduled' && m.status === 'upcoming');
         const matchWilaya = wilayaFilter === 'all' || m.wilayaCode === wilayaFilter;
-        return matchQ && matchWilaya;
+        const matchAct =
+          activationTypeFilter === 'all' || m.activationType === activationTypeFilter;
+        return matchQ && matchStatus && matchWilaya && matchAct;
       })
       .sort((a, b) => {
         const aP = pinnedMissionIds.has(a.id);
@@ -324,16 +339,22 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         if (!aP && bP) return 1;
         return 0;
       });
-  }, [pmMissions, missionSearch, wilayaFilter, pinnedMissionIds]);
+  }, [pmMissions, missionSearch, missionStatusFilter, wilayaFilter, activationTypeFilter, pinnedMissionIds]);
 
   const filteredAttendances = useMemo(() => {
     const q = attendanceSearch.toLowerCase().trim();
     return missionAttendances.filter((att) => {
       const matchQ = !q || att.talentName.toLowerCase().includes(q);
       const matchSt = attendanceStatusFilter === 'all' || att.status === attendanceStatusFilter;
-      return matchQ && matchSt;
+      const matchLock =
+        attendanceLockFilter === 'all' ||
+        (attendanceLockFilter === 'locked' ? att.isLocked : !att.isLocked);
+      const matchLate =
+        attendanceLateFilter === 'all' ||
+        (attendanceLateFilter === 'late' ? (att.minutesLate || 0) > 0 : !(att.minutesLate || 0));
+      return matchQ && matchSt && matchLock && matchLate;
     });
-  }, [missionAttendances, attendanceSearch, attendanceStatusFilter]);
+  }, [missionAttendances, attendanceSearch, attendanceStatusFilter, attendanceLockFilter, attendanceLateFilter]);
 
   const filteredTalents = useMemo(() => {
     const q = talentSearch.toLowerCase().trim();
@@ -344,9 +365,16 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         tal.wilayaName.toLowerCase().includes(q) ||
         tal.commune.toLowerCase().includes(q);
       const matchVeh = !requireVehicle || tal.isVehicleOwner;
-      return matchQ && matchVeh;
+      const matchWilaya = talentWilayaFilter === 'all' || tal.wilayaCode === talentWilayaFilter;
+      const matchRole =
+        talentRoleFilter === 'all' || tal.desiredRoles.includes(talentRoleFilter);
+      const matchScore =
+        talentScoreFilter === 'all' ||
+        (talentScoreFilter === 'top' && tal.consolidatedScore >= 4.5) ||
+        (talentScoreFilter === 'verified' && tal.isHrVerified);
+      return matchQ && matchVeh && matchWilaya && matchRole && matchScore;
     });
-  }, [pmTalents, talentSearch, requireVehicle]);
+  }, [pmTalents, talentSearch, requireVehicle, talentWilayaFilter, talentRoleFilter, talentScoreFilter]);
 
   const activeMission = useMemo(
     () =>
@@ -1139,23 +1167,29 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   isAr ? 'بحث بالرمز أو الموقع أو الولاية...' : isEn ? 'Search code, venue or wilaya...' : 'Rechercher par code, lieu ou wilaya...'
                 }
                 statusOptions={[
-                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All Wilayas' : 'Toutes les Wilayas', count: pmMissions.length },
-                  ...Array.from(
-                    new Map(
-                      pmMissions
-                        .filter((m) => Boolean(m.wilayaCode))
-                        .map((m) => [m.wilayaCode, `${m.wilayaCode} - ${m.wilayaName}`])
-                    ).entries()
-                  ).map(([code, label]) => ({
-                    value: code,
-                    label,
-                    count: pmMissions.filter((m) => m.wilayaCode === code).length,
-                  })),
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmMissions.length },
+                  {
+                    value: 'live_today',
+                    label: isAr ? 'مباشر' : isEn ? 'Live' : 'En direct',
+                    count: pmMissions.filter((m) => m.status === 'live_today').length,
+                  },
+                  {
+                    value: 'scheduled',
+                    label: isAr ? 'مجدولة' : isEn ? 'Scheduled' : 'Planifiées',
+                    count: pmMissions.filter((m) => m.status === 'upcoming').length,
+                  },
+                  {
+                    value: 'completed',
+                    label: isAr ? 'منتهية' : isEn ? 'Completed' : 'Terminées',
+                    count: pmMissions.filter((m) => m.status === 'completed').length,
+                  },
                 ]}
-                statusValue={wilayaFilter}
-                onStatusChange={setWilayaFilter}
-                hasActiveAdvancedFilters={wilayaFilter !== 'all'}
-                activeFiltersCount={wilayaFilter !== 'all' ? 1 : 0}
+                statusValue={missionStatusFilter}
+                onStatusChange={setMissionStatusFilter}
+                hasActiveAdvancedFilters={wilayaFilter !== 'all' || activationTypeFilter !== 'all'}
+                activeFiltersCount={
+                  (wilayaFilter !== 'all' ? 1 : 0) + (activationTypeFilter !== 'all' ? 1 : 0)
+                }
                 isFilterModalOpen={isMissionsFilterOpen}
                 filterButtonRef={missionsFilterRef}
                 onToggleFilterModal={() => setIsMissionsFilterOpen((p) => !p)}
@@ -1163,14 +1197,25 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 onViewModeChange={setMissionsViewMode}
                 onViewTransitionSettle={missionsViewTransition.notifySettled}
                 onExport={handleExportMissionsCsv}
-                activeChips={
-                  wilayaFilter !== 'all'
+                activeChips={[
+                  ...(wilayaFilter !== 'all'
                     ? [{ key: 'wilaya', label: `Wilaya ${wilayaFilter}`, onRemove: () => setWilayaFilter('all') }]
-                    : []
-                }
+                    : []),
+                  ...(activationTypeFilter !== 'all'
+                    ? [
+                        {
+                          key: 'act',
+                          label: activationTypeFilter.replace(/_/g, ' '),
+                          onRemove: () => setActivationTypeFilter('all'),
+                        },
+                      ]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setMissionSearch('');
+                  setMissionStatusFilter('all');
                   setWilayaFilter('all');
+                  setActivationTypeFilter('all');
                 }}
               />
 
@@ -1276,85 +1321,16 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
 
           {displayTab === 'attendance' && (
             <div className="space-y-4">
-              <div className="sq-elev-card">
-                <div
-                  data-sq="card"
-                  data-sq-border="none"
-                  className="p-5 bg-[var(--card)] flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="t-small font-semibold text-[var(--brand-text)]">
-                        {isAr
-                          ? 'ورقة الحضور والتنقيط الحي'
-                          : isEn
-                          ? 'Live Roll Call & Payroll Sheet'
-                          : 'Feuille de Présence & Pointage'}
-                      </span>
-                      {isMissionLocked && (
-                        <span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)] flex items-center gap-1">
-                          <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
-                          {isAr ? 'مغلق' : isEn ? 'Locked' : 'Verrouillé'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <LiveSelect
-                        value={selectedMission?.id || ''}
-                        onValueChange={setSelectedMissionId}
-                        aria-label={isAr ? 'اختيار المهمة' : 'Sélectionner la mission'}
-                        size="md"
-                        tone="soft"
-                        options={pmMissions.map((m) => ({
-                          value: m.id,
-                          label: `${m.code} · ${m.title} (${m.wilayaName})`,
-                        }))}
-                      />
-                    </div>
-                    <div className="t-cap text-[var(--muted)]">
-                      {selectedMission?.venueName} · {selectedMission?.startDate} (
-                      {selectedMission?.dailyStartHour} - {selectedMission?.dailyEndHour})
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <div
-                      data-sq="ctl"
-                      data-sq-border="none"
-                      className="flex items-center gap-3 t-small font-semibold tabular-nums px-4 py-2 bg-[var(--pod)]"
-                    >
-                      <span className="text-emerald-600">
-                        {presentCount} {isAr ? 'حاضر' : isEn ? 'Present' : 'Présents'}
-                      </span>
-                      <span>·</span>
-                      <span className="text-amber-500">
-                        {lateCount} {isAr ? 'تأخر' : isEn ? 'Late' : 'Retards'}
-                      </span>
-                      <span>·</span>
-                      <span className="text-red-500">
-                        {absentCount} {isAr ? 'غائب' : isEn ? 'Absent' : 'Absents'}
-                      </span>
-                    </div>
-                    {!isReadOnlyAuditor && !isMissionLocked && selectedMission && (
-                      <button
-                        type="button"
-                        onClick={handleCloseShift}
-                        data-sq="ctl"
-                        className="px-4 py-2 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 transition-colors flex items-center gap-2 cursor-pointer"
-                      >
-                        <Lock size={16} strokeWidth={2} aria-hidden="true" />
-                        {isAr
-                          ? 'غلق وإحالة للأجور'
-                          : isEn
-                          ? 'Lock & Send Payroll'
-                          : 'Clôturer & Transmettre Paie DG'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
               <ScreenCollectionToolbar
-                title={isAr ? 'قائمة التنقيط الميداني' : isEn ? 'Shift Attendance' : 'Émargements Animateurs'}
+                title={
+                  selectedMission
+                    ? `${isAr ? 'تنقيط' : isEn ? 'Roll Call' : 'Émargements'} · ${selectedMission.code}`
+                    : isAr
+                    ? 'قائمة التنقيط الميداني'
+                    : isEn
+                    ? 'Shift Attendance'
+                    : 'Émargements Animateurs'
+                }
                 liveRegionText={`${filteredAttendances.length} ${isAr ? 'منشط' : 'animateurs'}`}
                 language={language}
                 searchQuery={attendanceSearch}
@@ -1368,17 +1344,73 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 ]}
                 statusValue={attendanceStatusFilter}
                 onStatusChange={setAttendanceStatusFilter}
-                hasActiveAdvancedFilters={attendanceStatusFilter !== 'all'}
-                activeFiltersCount={attendanceStatusFilter !== 'all' ? 1 : 0}
+                hasActiveAdvancedFilters={
+                  attendanceLockFilter !== 'all' ||
+                  attendanceLateFilter !== 'all' ||
+                  (pmMissions[0]?.id ? selectedMission?.id !== pmMissions[0].id : false)
+                }
+                activeFiltersCount={
+                  (attendanceLockFilter !== 'all' ? 1 : 0) +
+                  (attendanceLateFilter !== 'all' ? 1 : 0) +
+                  (pmMissions[0]?.id && selectedMission?.id !== pmMissions[0].id ? 1 : 0)
+                }
                 isFilterModalOpen={isAttendanceFilterOpen}
                 filterButtonRef={attendanceFilterRef}
                 onToggleFilterModal={() => setIsAttendanceFilterOpen((p) => !p)}
                 viewMode={attendanceViewMode}
                 onViewModeChange={setAttendanceViewMode}
                 onViewTransitionSettle={attendanceViewTransition.notifySettled}
+                activeChips={[
+                  ...(selectedMission
+                    ? [
+                        {
+                          key: 'mission',
+                          label: `${selectedMission.code} · ${selectedMission.wilayaName}`,
+                          onRemove: () => {
+                            if (pmMissions[0]) setSelectedMissionId(pmMissions[0].id);
+                          },
+                        } as ActiveFilterChip,
+                      ].filter(() => Boolean(pmMissions[0] && selectedMission.id !== pmMissions[0].id))
+                    : []),
+                  ...(attendanceLockFilter !== 'all'
+                    ? [
+                        {
+                          key: 'lock',
+                          label:
+                            attendanceLockFilter === 'locked'
+                              ? isAr
+                                ? 'مقفل'
+                                : 'Verrouillé'
+                              : isAr
+                              ? 'مفتوح'
+                              : 'Ouvert',
+                          onRemove: () => setAttendanceLockFilter('all'),
+                        },
+                      ]
+                    : []),
+                  ...(attendanceLateFilter !== 'all'
+                    ? [
+                        {
+                          key: 'late',
+                          label:
+                            attendanceLateFilter === 'late'
+                              ? isAr
+                                ? 'مع تأخير'
+                                : 'Avec retard'
+                              : isAr
+                              ? 'في الوقت'
+                              : 'À l’heure',
+                          onRemove: () => setAttendanceLateFilter('all'),
+                        },
+                      ]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setAttendanceSearch('');
                   setAttendanceStatusFilter('all');
+                  setAttendanceLockFilter('all');
+                  setAttendanceLateFilter('all');
+                  if (pmMissions[0]) setSelectedMissionId(pmMissions[0].id);
                 }}
               />
 
@@ -1525,9 +1557,44 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 ]}
                 statusValue={requireVehicle ? 'vehicle' : 'all'}
                 onStatusChange={(val) => setRequireVehicle(val === 'vehicle')}
+                hasActiveAdvancedFilters={
+                  talentWilayaFilter !== 'all' || talentRoleFilter !== 'all' || talentScoreFilter !== 'all'
+                }
+                activeFiltersCount={
+                  (talentWilayaFilter !== 'all' ? 1 : 0) +
+                  (talentRoleFilter !== 'all' ? 1 : 0) +
+                  (talentScoreFilter !== 'all' ? 1 : 0)
+                }
+                isFilterModalOpen={isStaffingFilterOpen}
+                filterButtonRef={staffingFilterRef}
+                onToggleFilterModal={() => setIsStaffingFilterOpen((p) => !p)}
                 viewMode={staffingViewMode}
                 onViewModeChange={setStaffingViewMode}
                 onViewTransitionSettle={staffingViewTransition.notifySettled}
+                activeChips={[
+                  ...(talentWilayaFilter !== 'all'
+                    ? [{ key: 'wilaya', label: `Wilaya ${talentWilayaFilter}`, onRemove: () => setTalentWilayaFilter('all') }]
+                    : []),
+                  ...(talentRoleFilter !== 'all'
+                    ? [{ key: 'role', label: talentRoleFilter, onRemove: () => setTalentRoleFilter('all') }]
+                    : []),
+                  ...(talentScoreFilter !== 'all'
+                    ? [
+                        {
+                          key: 'score',
+                          label: talentScoreFilter === 'top' ? '≥ 4.5 ★' : isAr ? 'مُعتمد RH' : 'Vérifié RH',
+                          onRemove: () => setTalentScoreFilter('all'),
+                        },
+                      ]
+                    : []),
+                ]}
+                onResetAllFilters={() => {
+                  setTalentSearch('');
+                  setRequireVehicle(false);
+                  setTalentWilayaFilter('all');
+                  setTalentRoleFilter('all');
+                  setTalentScoreFilter('all');
+                }}
               />
 
               <TabTransitionPanel
@@ -1736,17 +1803,36 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         language={language}
         displayCount={filteredMissions.length}
         entityPluralLabel={isAr ? 'مهام' : 'missions'}
-        hasActiveFilters={wilayaFilter !== 'all'}
+        hasActiveFilters={wilayaFilter !== 'all' || activationTypeFilter !== 'all'}
         onResetFilters={() => {
           setMissionSearch('');
           setWilayaFilter('all');
+          setActivationTypeFilter('all');
         }}
         sections={[
+          {
+            id: 'activation',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'نوع التفعيل' : isEn ? 'Activation Type' : "Type d'activation",
+            value: activationTypeFilter,
+            resetValue: 'all',
+            onChange: setActivationTypeFilter,
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: pmMissions.length },
+              ...Array.from(new Set(pmMissions.map((m) => m.activationType))).map((at) => ({
+                value: at,
+                label: at.replace(/_/g, ' '),
+                count: pmMissions.filter((m) => m.activationType === at).length,
+              })),
+            ],
+          },
           {
             id: 'wilaya',
             kind: 'tiles',
             label: isAr ? 'الولاية' : 'Wilaya',
             value: wilayaFilter,
+            resetValue: 'all',
             onChange: setWilayaFilter,
             options: [
               { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmMissions.length },
@@ -1767,23 +1853,150 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         language={language}
         displayCount={filteredAttendances.length}
         entityPluralLabel={isAr ? 'منشطين' : 'animateurs'}
-        hasActiveFilters={attendanceStatusFilter !== 'all'}
+        hasActiveFilters={
+          attendanceLockFilter !== 'all' ||
+          attendanceLateFilter !== 'all' ||
+          (pmMissions[0]?.id ? selectedMission?.id !== pmMissions[0].id : false)
+        }
         onResetFilters={() => {
           setAttendanceSearch('');
-          setAttendanceStatusFilter('all');
+          setAttendanceLockFilter('all');
+          setAttendanceLateFilter('all');
+          if (pmMissions[0]) setSelectedMissionId(pmMissions[0].id);
         }}
         sections={[
           {
-            id: 'attStatus',
+            id: 'mission',
+            kind: 'tiles',
+            label: isAr ? 'المهمة الميدانية' : isEn ? 'Field Mission' : 'Mission terrain',
+            value: selectedMission?.id || '',
+            resetValue: pmMissions[0]?.id || '',
+            resetLabel: pmMissions[0] ? pmMissions[0].code : undefined,
+            onChange: setSelectedMissionId,
+            options: pmMissions.map((m) => ({
+              value: m.id,
+              label: `${m.code} · ${m.title} (${m.wilayaName})`,
+              count: pmAttendances.filter((a) => a.missionId === m.id).length,
+            })),
+          },
+          {
+            id: 'punctuality',
             kind: 'segmented',
-            label: isAr ? 'حالة الحضور' : 'Statut Pointage',
-            value: attendanceStatusFilter,
-            onChange: setAttendanceStatusFilter,
+            label: isAr ? 'الالتزام بالوقت' : isEn ? 'Punctuality' : 'Ponctualité',
+            value: attendanceLateFilter,
+            resetValue: 'all',
+            onChange: (v) => setAttendanceLateFilter(v as 'all' | 'on_time' | 'late'),
             options: [
               { value: 'all', label: isAr ? 'الكل' : 'Tous', count: missionAttendances.length },
-              { value: 'present', label: 'Présent', count: presentCount },
-              { value: 'late', label: 'Retard', count: lateCount },
-              { value: 'absent', label: 'Absent', count: absentCount },
+              {
+                value: 'on_time',
+                label: isAr ? 'في الوقت' : isEn ? 'On time' : 'À l’heure',
+                count: missionAttendances.filter((a) => !(a.minutesLate || 0)).length,
+              },
+              {
+                value: 'late',
+                label: isAr ? 'متأخر' : isEn ? 'Late' : 'Retard > 0m',
+                count: missionAttendances.filter((a) => (a.minutesLate || 0) > 0).length,
+              },
+            ],
+          },
+          {
+            id: 'lockState',
+            kind: 'segmented',
+            label: isAr ? 'حالة الإغلاق' : isEn ? 'Sheet Lock' : 'Visa / Clôture',
+            value: attendanceLockFilter,
+            resetValue: 'all',
+            onChange: (v) => setAttendanceLockFilter(v as 'all' | 'open' | 'locked'),
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : 'Tous', count: missionAttendances.length },
+              {
+                value: 'open',
+                label: isAr ? 'مفتوح' : isEn ? 'Open' : 'Ouvert',
+                count: missionAttendances.filter((a) => !a.isLocked).length,
+              },
+              {
+                value: 'locked',
+                label: isAr ? 'مقفل' : isEn ? 'Locked' : 'Verrouillé',
+                count: missionAttendances.filter((a) => a.isLocked).length,
+              },
+            ],
+          },
+        ]}
+      />
+
+      <KineticFilterModal
+        isOpen={isStaffingFilterOpen}
+        onClose={() => setIsStaffingFilterOpen(false)}
+        triggerRef={staffingFilterRef}
+        language={language}
+        displayCount={filteredTalents.length}
+        entityPluralLabel={isAr ? 'منشطين' : 'animateurs'}
+        hasActiveFilters={
+          talentWilayaFilter !== 'all' || talentRoleFilter !== 'all' || talentScoreFilter !== 'all'
+        }
+        onResetFilters={() => {
+          setTalentSearch('');
+          setTalentWilayaFilter('all');
+          setTalentRoleFilter('all');
+          setTalentScoreFilter('all');
+        }}
+        sections={[
+          {
+            id: 'score',
+            kind: 'segmented',
+            label: isAr ? 'التقييم والاعتماد' : isEn ? 'Rating & Verification' : 'Note & Visa RH',
+            value: talentScoreFilter,
+            resetValue: 'all',
+            onChange: (v) => setTalentScoreFilter(v as 'all' | 'top' | 'verified'),
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : 'Tous', count: pmTalents.length },
+              {
+                value: 'top',
+                label: '≥ 4.5 ★',
+                count: pmTalents.filter((t) => t.consolidatedScore >= 4.5).length,
+              },
+              {
+                value: 'verified',
+                label: isAr ? 'مُعتمد' : isEn ? 'HR Verified' : 'Vérifiés RH',
+                count: pmTalents.filter((t) => t.isHrVerified).length,
+              },
+            ],
+          },
+          {
+            id: 'role',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'الدور المطلوب' : isEn ? 'Promoter Role' : 'Rôle terrain',
+            value: talentRoleFilter,
+            resetValue: 'all',
+            onChange: setTalentRoleFilter,
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All Roles' : 'Tous rôles', count: pmTalents.length },
+              ...Array.from(new Set(pmTalents.flatMap((t) => t.desiredRoles))).map((role) => ({
+                value: role,
+                label: role,
+                count: pmTalents.filter((t) => t.desiredRoles.includes(role)).length,
+              })),
+            ],
+          },
+          {
+            id: 'wilaya',
+            kind: 'tiles',
+            label: isAr ? 'الولاية' : 'Wilaya',
+            value: talentWilayaFilter,
+            resetValue: 'all',
+            onChange: setTalentWilayaFilter,
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmTalents.length },
+              ...Array.from(
+                new Map(
+                  pmTalents.map((t) => [t.wilayaCode, `${t.wilayaCode} - ${t.wilayaName}`])
+                ).entries()
+              ).map(([code, label]) => ({
+                value: code,
+                label,
+                count: pmTalents.filter((t) => t.wilayaCode === code).length,
+              })),
             ],
           },
         ]}

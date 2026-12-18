@@ -20,6 +20,8 @@ import {
   Receipt,
   ShieldAlert,
   ExternalLink,
+  List,
+  LayoutGrid,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -264,6 +266,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
   const displayCollectionViewMode = collectionViewTransition.settledTab;
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [stageFilter, setStageFilter] = useState<string>('all');
+  const [scopeFilter, setScopeFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -357,6 +360,9 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
     activeProjects.forEach((project) => {
       project.deliverables.forEach((deliv) => {
         if (stageFilter !== 'all' && deliv.stage !== stageFilter) return;
+        const isOverrun = deliv.loggedHours > deliv.estimatedHours;
+        if (scopeFilter === 'overrun' && !isOverrun) return;
+        if (scopeFilter === 'within_budget' && isOverrun) return;
         const matchesQuery =
           !q ||
           deliv.title.toLowerCase().includes(q) ||
@@ -386,7 +392,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       });
     });
     return list;
-  }, [activeProjects, stageFilter, searchQuery]);
+  }, [activeProjects, stageFilter, scopeFilter, searchQuery]);
 
   const sortedDeliverables = useMemo(() => {
     return [...flatDeliverablesList].sort((a, b) => {
@@ -962,13 +968,17 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         options: projectOpts,
       },
       {
-        id: 'stage',
-        label: t('free_deliv_field_stage', language),
-        value: stageFilter,
-        onChange: setStageFilter,
+        id: 'scope',
+        label: isAr ? 'الميزانية الزمنية' : isFr ? 'Budget horaire' : 'Hours Budget',
+        value: scopeFilter,
+        onChange: setScopeFilter,
         resetValue: 'all',
         kind: 'segmented',
-        options: statusOptions.map((o) => ({ value: o.value, label: String(o.label) })),
+        options: [
+          { value: 'all', label: t('common_all', language) },
+          { value: 'within_budget', label: isAr ? 'ضمن الميزانية' : isFr ? 'Dans budget' : 'On budget' },
+          { value: 'overrun', label: isAr ? 'تجاوز الساعات' : isFr ? 'Dépassement' : 'Overrun' },
+        ],
       },
     ];
   }, [
@@ -978,8 +988,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
     branchCounts,
     branchFilter,
     selectedProjectId,
-    stageFilter,
-    statusOptions,
+    scopeFilter,
     t,
     language,
   ]);
@@ -1001,20 +1010,22 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         onRemove: () => setSelectedProjectId('all'),
       });
     }
-    if (stageFilter !== 'all') {
+    if (scopeFilter !== 'all') {
       chips.push({
-        key: 'stage',
-        label: t(STAGE_KEYS[stageFilter] || 'common_all', language),
-        onRemove: () => setStageFilter('all'),
+        key: 'scope',
+        label: scopeFilter === 'overrun'
+          ? isAr ? 'تجاوز الساعات' : isFr ? 'Dépassement' : 'Overrun'
+          : isAr ? 'ضمن الميزانية' : isFr ? 'Dans budget' : 'On budget',
+        onRemove: () => setScopeFilter('all'),
       });
     }
     return chips;
-  }, [branchFilter, selectedProjectId, stageFilter, scopedProjects, isAr, isFr, t, language]);
+  }, [branchFilter, selectedProjectId, scopeFilter, scopedProjects, isAr, isFr]);
 
   const activeFiltersCount =
     (branchFilter !== 'All' ? 1 : 0) +
     (selectedProjectId !== 'all' ? 1 : 0) +
-    (stageFilter !== 'all' ? 1 : 0);
+    (scopeFilter !== 'all' ? 1 : 0);
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -1592,18 +1603,6 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
       />
 
       <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={viewLayout}
-            onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
-            onTransitionSettle={layoutTransition.notifySettled}
-            aria-label="Deliverable layout"
-            options={[
-              { value: 'kanban', label: isAr ? 'كانبان' : 'Kanban' },
-              { value: 'collection', label: isAr ? 'قائمة' : isFr ? 'Liste' : 'List' },
-            ]}
-          />
-        </div>
         <ScreenCollectionToolbar
           title={t('free_deliv_title', language)}
           liveRegionText={`${sortedDeliverables.length} ${isAr ? 'مهام' : 'deliverables'}`}
@@ -1619,10 +1618,28 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
           isFilterModalOpen={isFilterModalOpen}
           filterButtonRef={filterButtonRef}
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
-          showViewToggle={viewLayout === 'collection'}
+          showViewToggle
           viewMode={collectionViewMode}
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={collectionViewTransition.notifySettled}
+          customViewOptions={[
+            { value: 'kanban', icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': isAr ? 'كانبان' : 'Kanban' },
+            { value: 'list', icon: <List size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': isAr ? 'قائمة' : isFr ? 'Liste' : 'List View' },
+            { value: 'grid', icon: <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />, 'aria-label': isAr ? 'شبكة' : isFr ? 'Grille' : 'Grid View' },
+          ]}
+          customViewValue={viewLayout === 'kanban' ? 'kanban' : collectionViewMode}
+          onCustomViewChange={(v) => {
+            if (v === 'kanban') {
+              setViewLayout('kanban');
+            } else {
+              setViewLayout('collection');
+              setCollectionViewMode(v === 'grid' ? 'grid' : 'list');
+            }
+          }}
+          onViewTransitionSettle={
+            viewLayout === 'kanban'
+              ? layoutTransition.notifySettled
+              : collectionViewTransition.notifySettled
+          }
           extraTrailingControls={
             !isReadOnlyAuditor && !isSubcontractor && selectedProjectId !== 'all' ? (
               <button
@@ -1647,6 +1664,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
             setBranchFilter('All');
             setSelectedProjectId('all');
             setStageFilter('all');
+            setScopeFilter('all');
             setSearchQuery('');
           }}
         />
@@ -2055,7 +2073,7 @@ export const FreelanceDeliverablesView: React.FC<FreelanceDeliverablesViewProps>
         onResetFilters={() => {
           setBranchFilter('All');
           setSelectedProjectId('all');
-          setStageFilter('all');
+          setScopeFilter('all');
         }}
         sections={filterSections}
       />

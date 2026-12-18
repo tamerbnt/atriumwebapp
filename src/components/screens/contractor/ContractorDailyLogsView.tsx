@@ -43,7 +43,6 @@ import { useIsReadOnlyAuditor, useBusinessCurrency } from '../../../hooks/useIsR
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
-import { FilterSelect } from '../../ui/FilterSelect';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
@@ -183,6 +182,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const displaySection = sectionTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [weatherFilter, setWeatherFilter] = useState<string>('All');
+  const [complianceFilter, setComplianceFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
@@ -190,11 +190,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [isEqFilterModalOpen, setIsEqFilterModalOpen] = useState(false);
+  const eqFilterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedLogIds, setPinnedLogIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedEquipmentIds, setPinnedEquipmentIds] = useState<Set<string>>(() => new Set<string>());
   const [eqSearchQuery, setEqSearchQuery] = useState('');
+  const [eqStatusFilter, setEqStatusFilter] = useState<string>('All');
+  const [eqCategoryFilter, setEqCategoryFilter] = useState<string>('All');
+  const [eqBranchFilter, setEqBranchFilter] = useState<string>('All');
   const [eqViewMode, setEqViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const eqViewTransition = useTabTransition(eqViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayEqViewMode = eqViewTransition.settledTab;
@@ -419,6 +424,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         if (weatherFilter === 'Sunny' && !isSunny) return false;
         if (weatherFilter === 'Adverse' && isSunny) return false;
       }
+      if (complianceFilter === 'stoppage' && !log.hasWorkStoppage && !log.cacobatphNoticeFiled) return false;
+      if (complianceFilter === 'ctc' && !log.ctcVisit && !log.isSignedByBet) return false;
       if (branchFilter !== 'All') {
         const b = resolveRecordBranch(log, branchesById, currentBranch, language);
         if (b.id !== branchFilter && b.name !== branchFilter) return false;
@@ -437,7 +444,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       }
       return true;
     });
-  }, [projectLogs, weatherFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [projectLogs, weatherFilter, complianceFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const handleTogglePinLog = useCallback(
     (id: string) => {
@@ -491,9 +498,30 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     return list;
   }, [filteredLogs, pinnedLogIds, sortBy, sortDir, branchesById, currentBranch, language]);
 
+  const eqAnomalyFlags = useMemo(() => {
+    const map = new Map<string, boolean>();
+    projectEquipmentLogs.forEach((log) => {
+      const anomaly = calculateFuelConsumptionAnomaly(
+        log.operatingHours,
+        log.fuelAddedLiters,
+        log.theoreticalHourlyBurnRate
+      );
+      map.set(log.id, anomaly.isAnomaly);
+    });
+    return map;
+  }, [projectEquipmentLogs]);
+
   const sortedEquipmentLogs = useMemo(() => {
     const q = eqSearchQuery.trim().toLowerCase();
     const list = projectEquipmentLogs.filter((log) => {
+      const isAnomaly = eqAnomalyFlags.get(log.id) ?? false;
+      if (eqStatusFilter === 'Compliant' && isAnomaly) return false;
+      if (eqStatusFilter === 'Anomaly' && !isAnomaly) return false;
+      if (eqCategoryFilter !== 'All' && (log.equipmentCategory || 'Other') !== eqCategoryFilter) return false;
+      if (eqBranchFilter !== 'All') {
+        const b = resolveRecordBranch(log, branchesById, currentBranch, language);
+        if (b.id !== eqBranchFilter && b.name !== eqBranchFilter) return false;
+      }
       if (!q) return true;
       return (
         log.equipmentName.toLowerCase().includes(q) ||
@@ -510,7 +538,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       return b.date.localeCompare(a.date);
     });
     return list;
-  }, [projectEquipmentLogs, eqSearchQuery, pinnedEquipmentIds]);
+  }, [projectEquipmentLogs, eqAnomalyFlags, eqStatusFilter, eqCategoryFilter, eqBranchFilter, eqSearchQuery, pinnedEquipmentIds, branchesById, currentBranch, language]);
 
   const handleExportEquipment = useCallback(() => {
     const headers = ['Date', 'Engin', 'Matricule', 'Opérateur', 'Heures (h)', 'Gasoil (L)', 'Ratio Réel (L/h)', 'Norme (L/h)', 'Statut'];
@@ -541,10 +569,30 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     return projectLogs.find((l) => l.id === selectedLog.id) || selectedLog;
   }, [selectedLog, projectLogs]);
 
-  const projectOptions = projects.map((p) => ({
-    value: p.id,
-    label: `${p.projectCode} - ${p.projectName.substring(0, 24)}...`,
-  }));
+  const defaultProjectId = projects[0]?.id || '';
+  const isCustomProject = Boolean(defaultProjectId && selectedProject && selectedProject.id !== defaultProjectId);
+
+  const projectLogFilterOptions = useMemo(
+    () =>
+      projects.map((p) => ({
+        value: p.id,
+        label: p.projectCode,
+        sublabel: p.projectName,
+        count: dailyLogs.filter((l) => l.projectId === p.id).length,
+      })),
+    [projects, dailyLogs]
+  );
+
+  const projectEqFilterOptions = useMemo(
+    () =>
+      projects.map((p) => ({
+        value: p.id,
+        label: p.projectCode,
+        sublabel: p.projectName,
+        count: equipmentLogs.filter((eq) => eq.projectId === p.id).length,
+      })),
+    [projects, equipmentLogs]
+  );
 
   const handleDeleteLog = useCallback(
     (log: ContractorDailyLog) => {
@@ -889,18 +937,28 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
-    if (weatherFilter !== 'All') count += 1;
+    if (isCustomProject) count += 1;
+    if (complianceFilter !== 'All') count += 1;
     if (branchFilter !== 'All') count += 1;
     return count;
-  }, [weatherFilter, branchFilter]);
+  }, [isCustomProject, complianceFilter, branchFilter]);
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (weatherFilter !== 'All') {
+    if (isCustomProject && selectedProject) {
       chips.push({
-        key: 'weather',
-        label: weatherFilter === 'Sunny' ? 'Ensoleillé' : 'Intempéries',
-        onRemove: () => setWeatherFilter('All'),
+        key: 'project',
+        label: selectedProject.projectCode,
+        onRemove: () => setSelectedProjectId(defaultProjectId),
+      });
+    }
+    if (complianceFilter !== 'All') {
+      chips.push({
+        key: 'compliance',
+        label: complianceFilter === 'stoppage'
+          ? isAr ? 'توقف / CACOBATPH' : isEn ? 'Stoppage' : 'Arrêt / Intempéries'
+          : isAr ? 'مراقبة CTC / BET' : isEn ? 'CTC / BET Signed' : 'Visite CTC / BET',
+        onRemove: () => setComplianceFilter('All'),
       });
     }
     if (branchFilter !== 'All') {
@@ -912,33 +970,49 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       });
     }
     return chips;
-  }, [weatherFilter, branchFilter, branchOptions]);
+  }, [isCustomProject, selectedProject, defaultProjectId, setSelectedProjectId, complianceFilter, branchFilter, branchOptions, isAr, isEn]);
 
   const resetAllFilters = useCallback(() => {
     setSearchQuery('');
     setWeatherFilter('All');
+    setComplianceFilter('All');
     setBranchFilter('All');
-  }, []);
+    if (defaultProjectId) setSelectedProjectId(defaultProjectId);
+  }, [defaultProjectId, setSelectedProjectId]);
 
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
+      ...(projectLogFilterOptions.length > 0
+        ? [
+            {
+              id: 'project',
+              kind: 'tiles' as const,
+              label: isAr ? 'المشروع / الورشة' : isEn ? 'Project' : 'Chantier / Marché',
+              value: selectedProject?.id || selectedProjectId,
+              onChange: setSelectedProjectId,
+              resetValue: defaultProjectId,
+              resetLabel: projects[0]?.projectCode,
+              options: projectLogFilterOptions,
+            },
+          ]
+        : []),
       {
-        id: 'weather',
+        id: 'compliance',
         kind: 'segmented',
-        label: isAr ? 'حالة الطقس' : isEn ? 'Weather' : 'Conditions Météo',
-        value: weatherFilter,
-        onChange: setWeatherFilter,
+        label: isAr ? 'المراقبة والتوقف' : isEn ? 'Compliance & Stoppage' : 'Contrôle CTC & Arrêts',
+        value: complianceFilter,
+        onChange: setComplianceFilter,
         options: [
-          { value: 'All', label: isAr ? 'الكل' : 'Tous', count: projectLogs.length },
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: projectLogs.length },
           {
-            value: 'Sunny',
-            label: isAr ? 'مشمس' : 'Ensoleillé',
-            count: projectLogs.filter((l) => l.weather.toLowerCase().includes('ensoleill')).length,
+            value: 'ctc',
+            label: isAr ? 'تأشيرة CTC/BET' : isEn ? 'CTC / BET' : 'CTC / Signé BET',
+            count: projectLogs.filter((l) => l.ctcVisit || l.isSignedByBet).length,
           },
           {
-            value: 'Adverse',
-            label: isAr ? 'تقلبات جوية' : 'Intempéries / Vent',
-            count: projectLogs.filter((l) => !l.weather.toLowerCase().includes('ensoleill')).length,
+            value: 'stoppage',
+            label: isAr ? 'توقف الورشة' : isEn ? 'Stoppages' : 'Arrêt / CACOBATPH',
+            count: projectLogs.filter((l) => l.hasWorkStoppage || l.cacobatphNoticeFiled).length,
           },
         ],
       },
@@ -951,7 +1025,146 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         options: branchOptions,
       },
     ],
-    [isAr, isEn, weatherFilter, branchFilter, projectLogs, branchOptions]
+    [projectLogFilterOptions, projects, isAr, isEn, selectedProject?.id, selectedProjectId, setSelectedProjectId, defaultProjectId, complianceFilter, branchFilter, projectLogs, branchOptions]
+  );
+
+  const eqCompliantCount = useMemo(
+    () => projectEquipmentLogs.filter((l) => !(eqAnomalyFlags.get(l.id) ?? false)).length,
+    [projectEquipmentLogs, eqAnomalyFlags]
+  );
+  const eqAnomalyCount = useMemo(
+    () => projectEquipmentLogs.filter((l) => eqAnomalyFlags.get(l.id) ?? false).length,
+    [projectEquipmentLogs, eqAnomalyFlags]
+  );
+
+  const eqCategoryOptions = useMemo(() => {
+    const labels: Record<string, string> = {
+      Excavator: isAr ? 'حفارة' : 'Pelle hydraulique',
+      TowerCrane: isAr ? 'رافعة برجية' : 'Grue à tour',
+      BackhoeLoader: isAr ? 'جرافة' : 'Rétrochargeuse',
+      DumpTruck: isAr ? 'شاحنة قلاب' : 'Camion benne',
+      Generator: isAr ? 'مولد كهربائي' : 'Groupe électrogène',
+    };
+    const counts = new Map<string, number>();
+    projectEquipmentLogs.forEach((l) => {
+      const cat = l.equipmentCategory || 'Other';
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    });
+    return [
+      { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: projectEquipmentLogs.length },
+      ...Array.from(counts.entries()).map(([cat, count]) => ({
+        value: cat,
+        label: labels[cat] || cat,
+        count,
+      })),
+    ];
+  }, [projectEquipmentLogs, isAr, isEn]);
+
+  const eqBranchOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    projectEquipmentLogs.forEach((l) => {
+      const b = resolveRecordBranch(l, branchesById, currentBranch, language);
+      const key = b.id || b.name;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    const opts: Array<{ value: string; label: string; count: number }> = [
+      { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: projectEquipmentLogs.length },
+    ];
+    const seen = new Set<string>();
+    branches.forEach((b) => {
+      if (!seen.has(b.id)) {
+        seen.add(b.id);
+        opts.push({ value: b.id, label: b.name, count: counts.get(b.id) || 0 });
+      }
+    });
+    if (seen.size === 0 && currentBranch) {
+      opts.push({
+        value: currentBranch.id,
+        label: currentBranch.name,
+        count: counts.get(currentBranch.id) || projectEquipmentLogs.length,
+      });
+    }
+    return opts;
+  }, [projectEquipmentLogs, branchesById, currentBranch, language, branches, isAr, isEn]);
+
+  const eqActiveFiltersCount = useMemo(() => {
+    let count = 0;
+    if (isCustomProject) count += 1;
+    if (eqCategoryFilter !== 'All') count += 1;
+    if (eqBranchFilter !== 'All') count += 1;
+    return count;
+  }, [isCustomProject, eqCategoryFilter, eqBranchFilter]);
+
+  const eqActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (isCustomProject && selectedProject) {
+      chips.push({
+        key: 'project',
+        label: selectedProject.projectCode,
+        onRemove: () => setSelectedProjectId(defaultProjectId),
+      });
+    }
+    if (eqCategoryFilter !== 'All') {
+      const opt = eqCategoryOptions.find((o) => o.value === eqCategoryFilter);
+      chips.push({
+        key: 'category',
+        label: opt?.label || eqCategoryFilter,
+        onRemove: () => setEqCategoryFilter('All'),
+      });
+    }
+    if (eqBranchFilter !== 'All') {
+      const opt = eqBranchOptions.find((o) => o.value === eqBranchFilter);
+      chips.push({
+        key: 'branch',
+        label: opt?.label || eqBranchFilter,
+        onRemove: () => setEqBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [isCustomProject, selectedProject, defaultProjectId, setSelectedProjectId, eqCategoryFilter, eqCategoryOptions, eqBranchFilter, eqBranchOptions]);
+
+  const resetEqFilters = useCallback(() => {
+    setEqSearchQuery('');
+    setEqStatusFilter('All');
+    setEqCategoryFilter('All');
+    setEqBranchFilter('All');
+    if (defaultProjectId) setSelectedProjectId(defaultProjectId);
+  }, [defaultProjectId, setSelectedProjectId]);
+
+  const eqFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      ...(projectEqFilterOptions.length > 0
+        ? [
+            {
+              id: 'project',
+              kind: 'tiles' as const,
+              label: isAr ? 'المشروع / الورشة' : isEn ? 'Project' : 'Chantier / Marché',
+              value: selectedProject?.id || selectedProjectId,
+              onChange: setSelectedProjectId,
+              resetValue: defaultProjectId,
+              resetLabel: projects[0]?.projectCode,
+              options: projectEqFilterOptions,
+            },
+          ]
+        : []),
+      {
+        id: 'eqCategory',
+        kind: 'tiles',
+        label: isAr ? 'فئة الآلية' : isEn ? 'Equipment Category' : 'Catégorie d’engin',
+        value: eqCategoryFilter,
+        onChange: setEqCategoryFilter,
+        options: eqCategoryOptions,
+      },
+      {
+        id: 'eqBranch',
+        kind: 'tiles',
+        label: isAr ? 'الفرع / المديرية' : isEn ? 'Branch' : 'Agence / Direction',
+        value: eqBranchFilter,
+        onChange: setEqBranchFilter,
+        options: eqBranchOptions,
+      },
+    ],
+    [projectEqFilterOptions, projects, isAr, isEn, selectedProject?.id, selectedProjectId, setSelectedProjectId, defaultProjectId, eqCategoryFilter, eqCategoryOptions, eqBranchFilter, eqBranchOptions]
   );
 
   const getRowMeta = useCallback(
@@ -1182,24 +1395,15 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             : undefined
         }
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              type="button"
-              tone="soft"
-              size={36}
-              leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsScannerOpen(true)}
-            >
-              {isAr ? 'مسح مادة / آلية' : isEn ? 'Scan Material / Eq' : 'Scanner Matériel / BSM'}
-            </Button>
-            <div className="w-52">
-              <FilterSelect
-                value={selectedProject?.id || selectedProjectId}
-                onChange={setSelectedProjectId}
-                options={projectOptions}
-              />
-            </div>
-          </div>
+          <Button
+            type="button"
+            tone="soft"
+            size={36}
+            leading={<QrCode size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={() => setIsScannerOpen(true)}
+          >
+            {isAr ? 'مسح مادة / آلية' : isEn ? 'Scan Material / Eq' : 'Scanner Matériel / BSM'}
+          </Button>
         }
       />
 
@@ -1807,24 +2011,25 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             searchPlaceholder={
               isAr ? 'بحث بالآلية، الترقيم أو السائق...' : 'Rechercher engin, matricule, opérateur...'
             }
+            statusOptions={[
+              { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: projectEquipmentLogs.length },
+              { value: 'Compliant', label: isAr ? 'مطابق' : isEn ? 'Compliant' : 'Conformes', count: eqCompliantCount },
+              { value: 'Anomaly', label: isAr ? 'تجاوز وقود' : isEn ? 'Fuel Alert' : 'Surconsommation', count: eqAnomalyCount },
+            ]}
+            statusValue={eqStatusFilter}
+            onStatusChange={setEqStatusFilter}
+            hasActiveAdvancedFilters={eqActiveFiltersCount > 0}
+            activeFiltersCount={eqActiveFiltersCount}
+            isFilterModalOpen={isEqFilterModalOpen}
+            filterButtonRef={eqFilterButtonRef}
+            onToggleFilterModal={() => setIsEqFilterModalOpen((prev) => !prev)}
             viewMode={eqViewMode}
             onViewModeChange={setEqViewMode}
             onViewTransitionSettle={eqViewTransition.notifySettled}
             showViewToggle
             onExport={handleExportEquipment}
-            extraTrailingControls={
-              canEditLogs ? (
-                <AtriumButton
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsEquipmentModalOpen(true)}
-                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                >
-                  {isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé'}
-                </AtriumButton>
-              ) : undefined
-            }
-            onResetAllFilters={() => setEqSearchQuery('')}
+            activeChips={eqActiveChips}
+            onResetAllFilters={resetEqFilters}
           />
 
           <TabTransitionPanel
@@ -1999,8 +2204,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             emptyDescription={isAr ? 'أضف أول سجل ساعات ووقود' : 'Enregistrez le premier relevé horaire & gasoil'}
             primaryActionLabel={canEditLogs ? (isAr ? 'تسجيل ساعات ووقود' : 'Nouveau Relevé') : undefined}
             onAddFirstItem={canEditLogs ? () => setIsEquipmentModalOpen(true) : undefined}
-            onResetFilters={() => setEqSearchQuery('')}
-            hasActiveFilters={eqSearchQuery.trim().length > 0}
+            onResetFilters={resetEqFilters}
+            hasActiveFilters={eqSearchQuery.trim().length > 0 || eqStatusFilter !== 'All' || eqActiveFiltersCount > 0}
           />
           </TabTransitionPanel>
         </ScreenPod>
@@ -2018,6 +2223,18 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         hasActiveFilters={activeFiltersCount > 0}
         onResetFilters={resetAllFilters}
         sections={filterSections}
+      />
+
+      <KineticFilterModal
+        isOpen={isEqFilterModalOpen}
+        onClose={() => setIsEqFilterModalOpen(false)}
+        triggerRef={eqFilterButtonRef}
+        language={language}
+        displayCount={sortedEquipmentLogs.length}
+        entityPluralLabel={isAr ? 'سجلات' : 'relevés'}
+        hasActiveFilters={eqActiveFiltersCount > 0}
+        onResetFilters={resetEqFilters}
+        sections={eqFilterSections}
       />
 
       <KineticSlideOverInspector

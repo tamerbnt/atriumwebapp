@@ -21,6 +21,7 @@ import {
   selectCurrentCrmCredentialsFromState,
   selectCurrentCrmPartiesFromState,
   selectCurrentCrmPartyLinksFromState,
+  selectCurrentFormulesFromState,
   selectCurrentMembersFromState,
   selectCurrentPosCashSessionsFromState,
   selectCurrentPosFloorTablesFromState,
@@ -129,6 +130,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     account,
     currentUser,
     products,
+    categoryFormules,
     members,
     crmParties,
     crmPartyLinks,
@@ -151,6 +153,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
       account: s.account,
       currentUser: s.currentUser,
       products: selectCurrentProductsFromState(s),
+      categoryFormules: selectCurrentFormulesFromState(s),
       members: selectCurrentMembersFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
       crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
@@ -317,32 +320,49 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     tab: string;
   } | null>(null);
 
-  // Map Store Products -> Unified BoutiqueCatalogItem[]
-  const catalogItems: BoutiqueCatalogItem[] = useMemo(
-    () =>
-      products.map((p) => ({
-        id: p.id,
-        kind: 'product',
-        name: p.name,
-        sku: p.sku || p.id,
-        barcode: p.barcode,
-        category: p.category || 'General',
-        priceDzd: Number(p.price?.amount || 0),
-        costDzd: Number(p.costPrice ?? p.cost?.amount ?? Math.round((p.price?.amount || 0) * 0.6)),
-        stockQuantity: Number(p.stockQuantity || 0),
-        reorderLevel: Number(p.reorderLevel ?? lowStockThreshold),
-        unit: p.unit || 'pcs',
-        taxRate: taxContext.isZeroTva ? 0 : (p.taxRate ?? configuredDefaultTva),
-        isActive: p.isActive !== false,
-        isWeighted: Boolean(p.isWeighted),
-        pluCode: p.pluCode,
-        branchId: p.branchId,
-        facilityId: p.facilityId,
-        description: p.description,
-        rawProduct: p,
-      })),
-    [products, configuredDefaultTva, lowStockThreshold, taxContext.isZeroTva]
-  );
+  // Map Store Products + Active POS Formules -> Unified BoutiqueCatalogItem[]
+  const catalogItems: BoutiqueCatalogItem[] = useMemo(() => {
+    const productEntries: BoutiqueCatalogItem[] = products.map((p) => ({
+      id: p.id,
+      kind: 'product',
+      name: p.name,
+      sku: p.sku || p.id,
+      barcode: p.barcode,
+      category: p.category || 'General',
+      priceDzd: Number(p.price?.amount || 0),
+      costDzd: Number(p.costPrice ?? p.cost?.amount ?? Math.round((p.price?.amount || 0) * 0.6)),
+      stockQuantity: Number(p.stockQuantity || 0),
+      reorderLevel: Number(p.reorderLevel ?? lowStockThreshold),
+      unit: p.unit || 'pcs',
+      taxRate: taxContext.isZeroTva ? 0 : (p.taxRate ?? configuredDefaultTva),
+      isActive: p.isActive !== false,
+      isWeighted: Boolean(p.isWeighted),
+      pluCode: p.pluCode,
+      branchId: p.branchId,
+      facilityId: p.facilityId,
+      description: p.description,
+      rawProduct: p,
+    }));
+    const existingIds = new Set(productEntries.map((item) => item.id));
+    const formuleEntries: BoutiqueCatalogItem[] = categoryFormules
+      .filter((f) => f.isActive && f.priceAmount > 0 && !existingIds.has(f.id))
+      .map((f) => ({
+        id: f.id,
+        kind: 'service',
+        name: f.name,
+        sku: f.code || f.id,
+        category: 'Formules & Menus',
+        priceDzd: Number(f.priceAmount || 0),
+        costDzd: Math.round(Number(f.priceAmount || 0) * 0.5),
+        stockQuantity: 9999,
+        reorderLevel: 0,
+        unit: f.durationUnit || 'forfait',
+        taxRate: taxContext.isZeroTva ? 0 : (f.taxRate ?? configuredDefaultTva),
+        isActive: true,
+        description: f.description,
+      }));
+    return [...productEntries, ...formuleEntries];
+  }, [products, categoryFormules, configuredDefaultTva, lowStockThreshold, taxContext.isZeroTva]);
 
   // Resolve CRM wallet (Avoir + reward credit) via link -> credential -> normalized +213 phone -> name
   const resolveCustomerPartyAndWallet = useCallback(

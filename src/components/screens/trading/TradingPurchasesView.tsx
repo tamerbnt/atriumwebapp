@@ -64,7 +64,7 @@ const STATUS_PILL_WARN =
   'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 
 type PurchaseTab = 'all' | 'po' | 'br' | 'facture_fournisseur';
-type StatusFilter = 'all' | 'Ordered' | 'Received';
+type StatusFilter = 'all' | 'Ordered' | 'Received' | 'Paid';
 type DrawerTab = 'commande' | 'lignes' | 'reception';
 
 export const TradingPurchasesView: React.FC = () => {
@@ -107,6 +107,8 @@ export const TradingPurchasesView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PurchaseTab>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [depotFilter, setDepotFilter] = useState<string>('All');
+  const [supplierFilter, setSupplierFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
@@ -237,6 +239,8 @@ export const TradingPurchasesView: React.FC = () => {
     return purchaseDocs.filter((p) => {
       if (tabTransition.settledTab !== 'all' && p.type !== tabTransition.settledTab) return false;
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+      if (depotFilter !== 'All' && (p.depotName || 'Dépôt Central') !== depotFilter) return false;
+      if (supplierFilter !== 'All' && p.supplierName !== supplierFilter) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -253,7 +257,7 @@ export const TradingPurchasesView: React.FC = () => {
       }
       return true;
     });
-  }, [purchaseDocs, tabTransition.settledTab, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [purchaseDocs, tabTransition.settledTab, statusFilter, depotFilter, supplierFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedDocs = useMemo(() => {
     return [...filteredDocs].sort((a, b) => {
@@ -293,9 +297,9 @@ export const TradingPurchasesView: React.FC = () => {
     const dep = warehouses.find((w) => w.id === depotId) || warehouses[0];
     const todayIso = new Date().toISOString().split('T')[0];
     const docNumber = allocateDocumentNumber(
-      purchaseDocType === 'facture_fournisseur' ? 'facture_fournisseur' : 'bon_commande',
+      purchaseDocType === 'facture_fournisseur' ? 'facture_fournisseur' : 'commande',
       todayIso,
-      purchaseDocType === 'facture_fournisseur' ? 'FF' : 'PO'
+      purchaseDocType === 'facture_fournisseur' ? 'FF' : 'BC'
     ).formattedNumber;
     const normalizedPoItems = poItems
       .filter((it) => it.orderedQty > 0 && (it.productId || it.description))
@@ -386,7 +390,14 @@ export const TradingPurchasesView: React.FC = () => {
         count,
       })),
     ];
-    return [
+    const depotCounts = new Map<string, number>();
+    const supplierCounts = new Map<string, number>();
+    purchaseDocs.forEach((doc) => {
+      const dep = doc.depotName || 'Dépôt Central';
+      depotCounts.set(dep, (depotCounts.get(dep) || 0) + 1);
+      if (doc.supplierName) supplierCounts.set(doc.supplierName, (supplierCounts.get(doc.supplierName) || 0) + 1);
+    });
+    const sections: KineticFilterSection[] = [
       {
         id: 'branch',
         label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
@@ -398,20 +409,36 @@ export const TradingPurchasesView: React.FC = () => {
         options: branchOptions,
       },
       {
-        id: 'status',
-        label: isAr ? 'حالة الاستلام' : isEn ? 'Receipt Status' : 'Statut réception',
-        value: statusFilter,
-        onChange: (val) => setStatusFilter(val as StatusFilter),
-        resetValue: 'all',
-        kind: 'segmented',
+        id: 'depot',
+        label: isAr ? 'المستودع المستهدف' : isEn ? 'Warehouse / Depot' : 'Dépôt cible',
+        value: depotFilter,
+        onChange: setDepotFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
         options: [
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'Ordered', label: isAr ? 'قيد الطلب' : isEn ? 'Ordered' : 'Commandé' },
-          { value: 'Received', label: isAr ? 'مستلم' : isEn ? 'Received' : 'Réceptionné' },
+          { value: 'All', label: isAr ? 'جميع المستودعات' : isEn ? 'All Depots' : 'Tous les dépôts', count: purchaseDocs.length },
+          ...Array.from(depotCounts.entries()).map(([dep, count]) => ({ value: dep, label: dep, count })),
         ],
       },
     ];
-  }, [branchFilter, statusFilter, metrics.branchCounts, purchaseDocs.length, isAr, isEn]);
+    if (supplierCounts.size > 0) {
+      sections.push({
+        id: 'supplier',
+        label: isAr ? 'المورد' : isEn ? 'Supplier' : 'Fournisseur',
+        value: supplierFilter,
+        onChange: setSupplierFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع الموردين' : isEn ? 'All Suppliers' : 'Tous les fournisseurs', count: purchaseDocs.length },
+          ...Array.from(supplierCounts.entries()).map(([sup, count]) => ({ value: sup, label: sup, count })),
+        ],
+      });
+    }
+    return sections;
+  }, [branchFilter, depotFilter, supplierFilter, metrics.branchCounts, purchaseDocs, isAr, isEn]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
@@ -422,17 +449,25 @@ export const TradingPurchasesView: React.FC = () => {
         onRemove: () => setBranchFilter('All'),
       });
     }
-    if (statusFilter !== 'all') {
+    if (depotFilter !== 'All') {
       chips.push({
-        key: 'status',
-        label: `${isAr ? 'الحالة' : isEn ? 'Status' : 'Statut'}: ${statusFilter}`,
-        onRemove: () => setStatusFilter('all'),
+        key: 'depot',
+        label: `${isAr ? 'المستودع' : isEn ? 'Depot' : 'Dépôt'}: ${depotFilter}`,
+        onRemove: () => setDepotFilter('All'),
+      });
+    }
+    if (supplierFilter !== 'All') {
+      chips.push({
+        key: 'supplier',
+        label: `${isAr ? 'المورد' : isEn ? 'Supplier' : 'Fournisseur'}: ${supplierFilter}`,
+        onRemove: () => setSupplierFilter('All'),
       });
     }
     return chips;
-  }, [branchFilter, statusFilter, isAr, isEn]);
+  }, [branchFilter, depotFilter, supplierFilter, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) + (depotFilter !== 'All' ? 1 : 0) + (supplierFilter !== 'All' ? 1 : 0);
 
   const columns: ColumnDefinition<PurchaseDocument>[] = useMemo(
     () => [
@@ -737,6 +772,14 @@ export const TradingPurchasesView: React.FC = () => {
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder={isAr ? 'بحث برقم المستند، المورد...' : 'Rechercher document, fournisseur...'}
+            statusOptions={[
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+              { value: 'Ordered', label: isAr ? 'قيد الطلب' : isEn ? 'Ordered' : 'Commandé' },
+              { value: 'Received', label: isAr ? 'مستلم' : isEn ? 'Received' : 'Réceptionné' },
+              { value: 'Paid', label: isAr ? 'مسدد' : isEn ? 'Paid' : 'Payée' },
+            ]}
+            statusValue={statusFilter}
+            onStatusChange={(v) => setStatusFilter(v as StatusFilter)}
             hasActiveAdvancedFilters={activeFiltersCount > 0}
             activeFiltersCount={activeFiltersCount}
             isFilterModalOpen={isFilterModalOpen}
@@ -749,6 +792,8 @@ export const TradingPurchasesView: React.FC = () => {
             activeChips={activeChips}
             onResetAllFilters={() => {
               setBranchFilter('All');
+              setDepotFilter('All');
+              setSupplierFilter('All');
               setStatusFilter('all');
               setActiveTab('all');
               setSearchQuery('');
@@ -903,7 +948,8 @@ export const TradingPurchasesView: React.FC = () => {
         hasActiveFilters={activeFiltersCount > 0}
         onResetFilters={() => {
           setBranchFilter('All');
-          setStatusFilter('all');
+          setDepotFilter('All');
+          setSupplierFilter('All');
         }}
         sections={filterSections}
       />

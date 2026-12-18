@@ -102,6 +102,10 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
     () => new Set<DocumentNumberingDomain>(orgContext.allowedNumberingDomains),
     [orgContext.allowedNumberingDomains]
   );
+  const allowedCoreKeysSet = useMemo(
+    () => new Set<string>(orgContext.allowedCoreSeriesKeys),
+    [orgContext.allowedCoreSeriesKeys]
+  );
 
   const seriesList = useMemo(
     () =>
@@ -109,8 +113,21 @@ export const DocumentNumberingPod: React.FC<{ isViewOnly?: boolean }> = ({
         businessId: currentBusiness.id,
         category: currentBusiness.category,
         existing: currentBusinessConfig.numberingSeries,
-      }).filter((s) => allowedDomainsSet.has(s.domain)),
-    [currentBusiness.id, currentBusiness.category, currentBusinessConfig.numberingSeries, allowedDomainsSet]
+      }).filter(
+        (s) =>
+          allowedDomainsSet.has(s.domain) &&
+          (s.domain === 'vertical' ||
+            s.categoryScope !== 'all' ||
+            allowedCoreKeysSet.has(s.docTypeKey) ||
+            (s.usedCount || 0) > 0)
+      ),
+    [
+      currentBusiness.id,
+      currentBusiness.category,
+      currentBusinessConfig.numberingSeries,
+      allowedDomainsSet,
+      allowedCoreKeysSet,
+    ]
   );
 
   const [query, setQuery] = useState('');

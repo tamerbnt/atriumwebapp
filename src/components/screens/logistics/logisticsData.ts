@@ -2233,7 +2233,7 @@ export const useLogisticsData = () => {
     });
     const inv: LogisticsMerchantFeeInvoice = withBranch({
       id: `mfi_${Date.now()}_${merchantFeeInvoices.length}`,
-      invoiceNumber: allocLogisticsDocNumber('invoice', 'FAC'),
+      invoiceNumber: allocLogisticsDocNumber('facture', 'F'),
       merchantName: summary.merchantName,
       periodLabel: summary.periodLabel,
       deliveredCount: summary.deliveredCount,
@@ -2398,7 +2398,7 @@ export const useLogisticsData = () => {
     const item: LogisticsMovingQuote = withBranch({
       ...input,
       id: `mov_${Date.now()}_${movingQuotes.length}`,
-      quoteNumber: allocLogisticsDocNumber('quote', 'DEV'),
+      quoteNumber: allocLogisticsDocNumber('devis', 'D'),
       createdAt: new Date().toISOString(),
     });
     const snap = cloneSnapshot(item);

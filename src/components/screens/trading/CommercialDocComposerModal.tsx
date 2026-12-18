@@ -24,6 +24,7 @@ import {
   selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
   selectCurrentTradingPriceListsFromState,
+  selectCurrentFormulesFromState,
   selectCurrentStaffFromState,
   selectCurrentCrmPartyLinksFromState,
   useAtriumActions,
@@ -77,7 +78,7 @@ interface CommercialDocComposerModalProps {
 
 export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProps> = ({ isOpen, onClose, initialType = "devis", editingDoc, prefillLinkedDoc, onSaved }) => {
 	const { t, isRtl, language } = useTranslation();
-	const { account, currentUser, activeTradingRole, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, staffList, crmPartyLinks, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
+	const { account, currentUser, activeTradingRole, b2bClients, warehouses, products, allCommercialDocs, tradingPriceLists, categoryFormules, staffList, crmPartyLinks, currentBusiness, currentBusinessConfig, currentBranchId, currentBranch } = useAtriumSelector(
 	  (s) => ({
 	    account: s.account,
 	    currentUser: s.currentUser,
@@ -87,6 +88,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	    products: selectCurrentProductsFromState(s),
 	    allCommercialDocs: s.commercialDocs || [],
 	    tradingPriceLists: selectCurrentTradingPriceListsFromState(s),
+	    categoryFormules: selectCurrentFormulesFromState(s),
 	    staffList: selectCurrentStaffFromState(s),
 	    crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
 	    currentBusiness: selectCurrentBusinessFromState(s),
@@ -96,6 +98,11 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	  }),
 	  shallowEqualObjects
 	);
+	const activeTradingFormules = React.useMemo(
+	  () => categoryFormules.filter((f) => f.isActive),
+	  [categoryFormules]
+	);
+	const [selectedTradingFormuleId, setSelectedTradingFormuleId] = React.useState("");
 	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber, recordPromotionRedemptions } = useAtriumActions();
 	const taxContext = useTaxRegimeContext();
 	const businessCurrency = useBusinessCurrency();
@@ -810,17 +817,61 @@ options={[
 </div>
 </div>
 <div>
-<div className="flex items-center justify-between mb-2">
+<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
 <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
 {t("trading_composer_items_services")}
 {" ("}
 {items.length}
 )
 </h3>
+<div className="flex flex-wrap items-center gap-2">
+{activeTradingFormules.length > 0 && (
+<LiveSelect
+size="sm"
+tone="soft"
+aria-label={language === "ar" ? "تطبيق صيغة تجارية" : "Appliquer formule / grille"}
+placeholder={language === "ar" ? "صيغة / سلم تسعير..." : "Formule / Grille tarifaire..."}
+value={selectedTradingFormuleId}
+onValueChange={(fid) => {
+	const frm = activeTradingFormules.find((f) => f.id === fid);
+	if (!frm) return;
+	if (frm.priceAmount > 0) {
+		const tva = taxContext.isZeroTva ? 0 : (frm.taxRate ?? defaultLineTva);
+		const ht = Number(frm.priceAmount) || 0;
+		const ttc = Math.round(ht * (1 + tva / 100) * 100) / 100;
+		setItems((prev: any) => [
+			...prev,
+			{
+				id: `item_${Date.now()}_${prev.length + 1}`,
+				productId: frm.id,
+				description: frm.code ? `[${frm.code}] ${frm.name}` : frm.name,
+				isService: true,
+				quantity: 1,
+				unit: "forfait",
+				unitPriceHt: ht,
+				tvaPercent: tva,
+				discountPercent: 0,
+				totalHt: ht,
+				totalTtc: ttc,
+			},
+		]);
+	} else if (frm.ratePercent > 0) {
+		setGeneralDiscountPercent(Math.min(100, Math.max(0, frm.ratePercent)));
+		setShowAdvancedOptions(true);
+	}
+	setSelectedTradingFormuleId("");
+}}
+options={activeTradingFormules.map((f) => ({
+	value: f.id,
+	label: `${f.code ? `[${f.code}] ` : ""}${f.name} (${f.priceAmount > 0 ? formatMoney(f.priceAmount, businessCurrency) : `-${f.ratePercent}%`})`,
+}))}
+/>
+)}
 <button type="button" onClick={addItemRow} data-sq="ctl-sm" data-sq-border="none" className="inline-flex items-center gap-2 px-3 py-1 t-small font-medium bg-[var(--pri)]/10 text-[var(--brand-text)] hover:bg-[var(--pri)]/20 transition-colors">
 <Plus size={16} strokeWidth={2} aria-hidden="true" />
 <span>{t("trading_composer_add_line")}</span>
 </button>
+</div>
 </div>
 <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
 <table className="w-full min-w-[660px] text-start t-cap">

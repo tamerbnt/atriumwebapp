@@ -1177,7 +1177,10 @@ export interface SetupEvaluationContext {
   freelanceClients: FreelanceClient[];
   warehouses: WarehouseDepot[];
   medicalConsultations: MedicalConsultation[];
+  ngapActs?: Array<{ code: string }>;
   garageOrders: Array<{ id: string }>;
+  flatRateCatalog?: Array<{ id: string }>;
+  detailingPackages?: Array<{ id: string }>;
   reProperties: RealEstateProperty[];
   mfgWorkstations: Array<{ id: string }>;
   mfgBomRecipes: ManufacturingBom[];
@@ -1611,7 +1614,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           id: 'med_acts',
           title: L('Consultation & NGAP Tariffs', 'Tarifs Actes & NGAP / Chifa', 'تعريفات الفحص والأعمال الطبية'),
           description: L('Consultation fees & Chifa rates', 'Consultations, actes & taux Chifa', 'تسعير الفحوصات وتغطية بطاقة الشفاء'),
-          completed: activeCatFormules.length >= 1,
+          completed: activeCatFormules.length >= 1 || (ctx.ngapActs?.length ?? 0) >= 1,
           targetTab: 'formules',
           actionLabel: L('Manage Acts', 'Tarifs', 'التعريفات'),
         },
@@ -1660,7 +1663,10 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           id: 'gar_packs',
           title: L('Maintenance Formules', 'Forfaits Vidange & Diag', 'باقات الصيانة والفحص'),
           description: L('Standard service packs & fleet tiers', 'Forfaits vidange, freins & valise OBD', 'باقات تغيير الزيت، الفرامل والفحص'),
-          completed: activeCatFormules.length >= 1,
+          completed:
+            activeCatFormules.length >= 1 ||
+            (ctx.flatRateCatalog?.length ?? 0) >= 1 ||
+            (ctx.detailingPackages?.length ?? 0) >= 1,
           targetTab: 'formules',
           actionLabel: L('Manage Packs', 'Forfaits', 'الباقات'),
         },

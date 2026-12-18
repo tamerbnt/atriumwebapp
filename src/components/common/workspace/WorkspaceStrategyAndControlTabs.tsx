@@ -142,6 +142,8 @@ export const WorkspaceTasksTab: React.FC<{
   const [statusFilter, setStatusFilter] = useState<'open' | 'done' | 'all' | 'overdue'>('open');
   const [priorityFilter, setPriorityFilter] = useState<string>('All');
   const [businessFilter, setBusinessFilter] = useState<string>('all');
+  const [kindFilter, setKindFilter] = useState<string>('all');
+  const [dueFilter, setDueFilter] = useState<'all' | 'overdue' | 'upcoming' | 'no_date'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -207,17 +209,22 @@ export const WorkspaceTasksTab: React.FC<{
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const now = Date.now();
     return workspaceTasks.filter((t) => {
       if (statusFilter === 'open' && (t.status === 'done' || t.status === 'cancelled')) return false;
       if (statusFilter === 'done' && t.status !== 'done') return false;
       if (
         statusFilter === 'overdue' &&
-        (t.status === 'done' || t.status === 'cancelled' || !t.dueAt || Date.parse(t.dueAt) >= Date.now())
+        (t.status === 'done' || t.status === 'cancelled' || !t.dueAt || Date.parse(t.dueAt) >= now)
       ) {
         return false;
       }
       if (priorityFilter !== 'All' && t.priority !== priorityFilter) return false;
       if (businessFilter !== 'all' && t.businessId !== businessFilter) return false;
+      if (kindFilter !== 'all' && t.kind !== kindFilter) return false;
+      if (dueFilter === 'overdue' && (!t.dueAt || Date.parse(t.dueAt) >= now || t.status === 'done')) return false;
+      if (dueFilter === 'upcoming' && (!t.dueAt || Date.parse(t.dueAt) < now)) return false;
+      if (dueFilter === 'no_date' && Boolean(t.dueAt)) return false;
       if (q) {
         const biz = bizMap.get(t.businessId);
         const br = t.branchId ? brMap.get(t.branchId) : undefined;
@@ -226,7 +233,7 @@ export const WorkspaceTasksTab: React.FC<{
       }
       return true;
     });
-  }, [workspaceTasks, statusFilter, priorityFilter, businessFilter, searchQuery, bizMap, brMap]);
+  }, [workspaceTasks, statusFilter, priorityFilter, businessFilter, kindFilter, dueFilter, searchQuery, bizMap, brMap]);
 
   const sortedTasks = useMemo(() => {
     const list = [...filteredTasks];
@@ -277,12 +284,18 @@ export const WorkspaceTasksTab: React.FC<{
     }
   }, [selectedIds, workspaceTasks, language]);
 
+  const handleResetModalFilters = useCallback(() => {
+    setPriorityFilter('All');
+    setBusinessFilter('all');
+    setKindFilter('all');
+    setDueFilter('all');
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setStatusFilter('open');
-    setPriorityFilter('All');
-    setBusinessFilter('all');
-  }, []);
+    handleResetModalFilters();
+  }, [handleResetModalFilters]);
 
   const handleExportCsv = useCallback(
     (onlySelected = false) => {
@@ -312,20 +325,47 @@ export const WorkspaceTasksTab: React.FC<{
     [sortedTasks, selectedIds, language, bizMap, brMap]
   );
 
-  const hasActiveAdvancedFilters = priorityFilter !== 'All' || businessFilter !== 'all';
-  const activeFiltersCount = (priorityFilter !== 'All' ? 1 : 0) + (businessFilter !== 'all' ? 1 : 0);
+  const hasActiveAdvancedFilters =
+    priorityFilter !== 'All' || businessFilter !== 'all' || kindFilter !== 'all' || dueFilter !== 'all';
+  const activeFiltersCount =
+    (priorityFilter !== 'All' ? 1 : 0) +
+    (businessFilter !== 'all' ? 1 : 0) +
+    (kindFilter !== 'all' ? 1 : 0) +
+    (dueFilter !== 'all' ? 1 : 0);
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
     if (priorityFilter !== 'All') {
       chips.push({ key: 'priority', label: priorityFilter, onRemove: () => setPriorityFilter('All') });
     }
+    if (kindFilter !== 'all') {
+      chips.push({
+        key: 'kind',
+        label:
+          kindFilter === 'routine_checklist'
+            ? stxt(language, 'Routine', 'Routine', 'روتين')
+            : stxt(language, 'Follow-up', 'Relance', 'متابعة'),
+        onRemove: () => setKindFilter('all'),
+      });
+    }
+    if (dueFilter !== 'all') {
+      chips.push({
+        key: 'due',
+        label:
+          dueFilter === 'overdue'
+            ? stxt(language, 'Overdue', 'En retard', 'متأخرة')
+            : dueFilter === 'upcoming'
+            ? stxt(language, 'Upcoming', 'À venir', 'قادمة')
+            : stxt(language, 'No due date', 'Sans échéance', 'بدون موعد'),
+        onRemove: () => setDueFilter('all'),
+      });
+    }
     if (businessFilter !== 'all') {
       const bizName = bizMap.get(businessFilter)?.displayName || bizMap.get(businessFilter)?.name || businessFilter;
       chips.push({ key: 'biz', label: bizName, onRemove: () => setBusinessFilter('all') });
     }
     return chips;
-  }, [priorityFilter, businessFilter, bizMap]);
+  }, [priorityFilter, kindFilter, dueFilter, businessFilter, bizMap, language]);
 
   return (
     <div className="space-y-6">
@@ -432,7 +472,7 @@ export const WorkspaceTasksTab: React.FC<{
               };
             }}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${priorityFilter}|${businessFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${priorityFilter}|${kindFilter}|${dueFilter}|${businessFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -568,7 +608,7 @@ export const WorkspaceTasksTab: React.FC<{
         displayCount={sortedTasks.length}
         entityPluralLabel={stxt(language, 'tasks', 'tâches', 'مهام')}
         hasActiveFilters={hasActiveAdvancedFilters}
-        onResetFilters={handleResetFilters}
+        onResetFilters={handleResetModalFilters}
         sections={[
           {
             id: 'priority',
@@ -579,9 +619,37 @@ export const WorkspaceTasksTab: React.FC<{
             kind: 'segmented',
             options: [
               { value: 'All', label: stxt(language, 'All', 'Toutes', 'الكل') },
-              { value: 'urgent', label: 'Urgent' },
-              { value: 'high', label: 'High' },
-              { value: 'medium', label: 'Medium' },
+              { value: 'urgent', label: stxt(language, 'Urgent', 'Urgente', 'عاجلة') },
+              { value: 'high', label: stxt(language, 'High', 'Haute', 'عالية') },
+              { value: 'normal', label: stxt(language, 'Normal', 'Normale', 'عادية') },
+              { value: 'low', label: stxt(language, 'Low', 'Basse', 'منخفضة') },
+            ],
+          },
+          {
+            id: 'kind',
+            label: stxt(language, 'Task Type', 'Type de tâche', 'نوع المهمة'),
+            value: kindFilter,
+            onChange: setKindFilter,
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل') },
+              { value: 'follow_up', label: stxt(language, 'Follow-up', 'Relance', 'متابعة') },
+              { value: 'routine_checklist', label: stxt(language, 'Routine', 'Routine', 'روتين') },
+            ],
+          },
+          {
+            id: 'due',
+            label: stxt(language, 'Schedule Window', 'Échéance', 'الاستحقاق'),
+            value: dueFilter,
+            onChange: (v) => setDueFilter(v as 'all' | 'overdue' | 'upcoming' | 'no_date'),
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: stxt(language, 'All', 'Toutes', 'الكل') },
+              { value: 'overdue', label: stxt(language, 'Overdue', 'En retard', 'متأخرة') },
+              { value: 'upcoming', label: stxt(language, 'Upcoming', 'À venir', 'قادمة') },
+              { value: 'no_date', label: stxt(language, 'No Date', 'Sans date', 'بلا تاريخ') },
             ],
           },
           ...(scopedBusinesses.length > 1
@@ -642,6 +710,10 @@ export const WorkspaceMarketingTab: React.FC<{
 }> = ({ language, scopedBusinesses, branches, allowedBranchIds, leads, openItemId, onInspectItem, onDrilldown }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'with_leads' | 'converted'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [leadStageFilter, setLeadStageFilter] = useState<'all' | 'has_pending' | 'has_declined' | 'no_leads'>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -670,10 +742,9 @@ export const WorkspaceMarketingTab: React.FC<{
   const wonCount = scopedLeads.filter((l) => l.status === 'Approved').length;
   const conversionPct = scopedLeads.length > 0 ? Math.round((wonCount / scopedLeads.length) * 100) : 0;
 
-  const byBusiness = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return scopedBusinesses
-      .map((biz) => {
+  const allMarketingRows = useMemo(
+    () =>
+      scopedBusinesses.map((biz) => {
         const bizLeads = scopedLeads.filter((l) => (l.businessId || brMap.get(l.facilityId)?.businessId) === biz.id);
         const bizWon = bizLeads.filter((l) => l.status === 'Approved').length;
         const defaultBr = branches.find((br) => br.businessId === biz.id && allowedBranchIds.has(br.id));
@@ -685,17 +756,70 @@ export const WorkspaceMarketingTab: React.FC<{
           declinedCount: bizLeads.filter((l) => l.status === 'Declined').length,
           wonCount: bizWon,
         };
-      })
-      .filter((row) => {
-        if (statusFilter === 'with_leads' && row.total === 0) return false;
-        if (statusFilter === 'converted' && row.wonCount === 0) return false;
-        if (q) {
-          const name = (row.business.displayName || row.business.name).toLowerCase();
-          if (!name.includes(q)) return false;
-        }
-        return true;
+      }),
+    [scopedBusinesses, scopedLeads, brMap, branches, allowedBranchIds]
+  );
+
+  const marketingCategories = useMemo(
+    () => Array.from(new Set(allMarketingRows.map((r) => r.business.category).filter(Boolean))),
+    [allMarketingRows]
+  );
+
+  const byBusiness = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allMarketingRows.filter((row) => {
+      if (statusFilter === 'with_leads' && row.total === 0) return false;
+      if (statusFilter === 'converted' && row.wonCount === 0) return false;
+      if (categoryFilter !== 'All' && row.business.category !== categoryFilter) return false;
+      if (leadStageFilter === 'has_pending' && row.pendingCount === 0) return false;
+      if (leadStageFilter === 'has_declined' && row.declinedCount === 0) return false;
+      if (leadStageFilter === 'no_leads' && row.total > 0) return false;
+      if (q) {
+        const name = (row.business.displayName || row.business.name).toLowerCase();
+        if (!name.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allMarketingRows, statusFilter, categoryFilter, leadStageFilter, searchQuery]);
+
+  const marketingHasActiveFilters = categoryFilter !== 'All' || leadStageFilter !== 'all';
+  const marketingActiveFiltersCount =
+    (categoryFilter !== 'All' ? 1 : 0) + (leadStageFilter !== 'all' ? 1 : 0);
+
+  const handleResetMarketingModalFilters = useCallback(() => {
+    setCategoryFilter('All');
+    setLeadStageFilter('all');
+  }, []);
+
+  const handleResetMarketingAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    handleResetMarketingModalFilters();
+  }, [handleResetMarketingModalFilters]);
+
+  const marketingActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (categoryFilter !== 'All') {
+      chips.push({
+        key: 'mkt-cat',
+        label: categoryFilter.replace(/_/g, ' '),
+        onRemove: () => setCategoryFilter('All'),
       });
-  }, [scopedBusinesses, scopedLeads, brMap, branches, allowedBranchIds, statusFilter, searchQuery]);
+    }
+    if (leadStageFilter !== 'all') {
+      chips.push({
+        key: 'mkt-stage',
+        label:
+          leadStageFilter === 'has_pending'
+            ? stxt(language, 'Pending Leads', 'Prospects en attente', 'محتملون معلقون')
+            : leadStageFilter === 'has_declined'
+            ? stxt(language, 'Has Declined', 'Avec refus', 'بمرفوضين')
+            : stxt(language, 'Quiet / 0 Leads', 'Sans prospect', 'بلا عملاء محتملين'),
+        onRemove: () => setLeadStageFilter('all'),
+      });
+    }
+    return chips;
+  }, [categoryFilter, leadStageFilter, language]);
 
   return (
     <div className="space-y-6">
@@ -737,15 +861,29 @@ export const WorkspaceMarketingTab: React.FC<{
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           statusOptions={[
-            { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل'), count: scopedBusinesses.length },
-            { value: 'with_leads', label: stxt(language, 'Active Leads', 'Avec prospects', 'بفرص نشطة') },
-            { value: 'converted', label: stxt(language, 'With Won', 'Avec convertis', 'بعملاء محولين') },
+            { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل'), count: allMarketingRows.length },
+            {
+              value: 'with_leads',
+              label: stxt(language, 'Active Leads', 'Avec prospects', 'بفرص نشطة'),
+              count: allMarketingRows.filter((r) => r.total > 0).length,
+            },
+            {
+              value: 'converted',
+              label: stxt(language, 'With Won', 'Avec convertis', 'بعملاء محولين'),
+              count: allMarketingRows.filter((r) => r.wonCount > 0).length,
+            },
           ]}
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as 'all' | 'with_leads' | 'converted')}
+          hasActiveAdvancedFilters={marketingHasActiveFilters}
+          activeFiltersCount={marketingActiveFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
+          activeChips={marketingActiveChips}
           onExport={() => {
             downloadCsvSafe(
               `atrium-workspace-marketing-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -765,10 +903,7 @@ export const WorkspaceMarketingTab: React.FC<{
               ])
             );
           }}
-          onResetAllFilters={() => {
-            setSearchQuery('');
-            setStatusFilter('all');
-          }}
+          onResetAllFilters={handleResetMarketingAllFilters}
         />
 
         <TabTransitionPanel
@@ -815,7 +950,7 @@ export const WorkspaceMarketingTab: React.FC<{
               branchName: row.branch?.name || '—',
             })}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${categoryFilter}|${leadStageFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -920,6 +1055,65 @@ export const WorkspaceMarketingTab: React.FC<{
           />
         </TabTransitionPanel>
       </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={byBusiness.length}
+        entityPluralLabel={stxt(language, 'businesses', 'enseignes', 'منشآت')}
+        hasActiveFilters={marketingHasActiveFilters}
+        onResetFilters={handleResetMarketingModalFilters}
+        sections={[
+          {
+            id: 'lead-stage',
+            label: stxt(language, 'Pipeline Stage', 'État du tunnel', 'حالة الاستقطاب'),
+            value: leadStageFilter,
+            onChange: (v) => setLeadStageFilter(v as 'all' | 'has_pending' | 'has_declined' | 'no_leads'),
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل'), count: allMarketingRows.length },
+              {
+                value: 'has_pending',
+                label: stxt(language, 'Pending', 'En attente', 'معلق'),
+                count: allMarketingRows.filter((r) => r.pendingCount > 0).length,
+              },
+              {
+                value: 'has_declined',
+                label: stxt(language, 'Declined', 'Refusés', 'مرفوض'),
+                count: allMarketingRows.filter((r) => r.declinedCount > 0).length,
+              },
+              {
+                value: 'no_leads',
+                label: stxt(language, 'No Leads', 'Sans prospect', 'بلا فرص'),
+                count: allMarketingRows.filter((r) => r.total === 0).length,
+              },
+            ],
+          },
+          ...(marketingCategories.length > 0
+            ? [
+                {
+                  id: 'mkt-category',
+                  label: stxt(language, 'Activity Category', 'Catégorie d’activité', 'النشاط'),
+                  value: categoryFilter,
+                  onChange: setCategoryFilter,
+                  resetValue: 'All',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'All', label: stxt(language, 'All', 'Toutes', 'الكل'), count: allMarketingRows.length },
+                    ...marketingCategories.map((cat) => ({
+                      value: cat,
+                      label: cat.replace(/_/g, ' '),
+                      count: allMarketingRows.filter((r) => r.business.category === cat).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 };
@@ -961,6 +1155,11 @@ export const WorkspaceGoalsTab: React.FC<{
   const [checkinNotes, setCheckinNotes] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'on_track' | 'at_risk'>('all');
+  const [unitFilter, setUnitFilter] = useState<string>('all');
+  const [periodFilter, setPeriodFilter] = useState<string>('All');
+  const [businessFilter, setBusinessFilter] = useState<string>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -979,12 +1178,23 @@ export const WorkspaceGoalsTab: React.FC<{
     return workspaceGoals.filter((g) => !g.deletedAt && (!g.businessId || bizIds.has(g.businessId)));
   }, [workspaceGoals, scopedBusinesses]);
 
+  const goalPeriods = useMemo(
+    () => Array.from(new Set(visibleGoals.map((g) => g.periodLabel).filter(Boolean))),
+    [visibleGoals]
+  );
+
   const filteredGoals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return visibleGoals.filter((g) => {
       const pct = g.targetValue > 0 ? Math.round((g.currentValue / g.targetValue) * 100) : 0;
       if (statusFilter === 'on_track' && pct < 60) return false;
       if (statusFilter === 'at_risk' && pct >= 60) return false;
+      if (unitFilter !== 'all' && (g.unitType || 'count') !== unitFilter) return false;
+      if (periodFilter !== 'All' && g.periodLabel !== periodFilter) return false;
+      if (businessFilter === 'group_wide' && Boolean(g.businessId)) return false;
+      if (businessFilter !== 'all' && businessFilter !== 'group_wide' && g.businessId !== businessFilter) {
+        return false;
+      }
       if (q) {
         const biz = g.businessId ? bizMap.get(g.businessId) : undefined;
         const br = g.branchId ? brMap.get(g.branchId) : undefined;
@@ -993,7 +1203,44 @@ export const WorkspaceGoalsTab: React.FC<{
       }
       return true;
     });
-  }, [visibleGoals, statusFilter, searchQuery, bizMap, brMap]);
+  }, [visibleGoals, statusFilter, unitFilter, periodFilter, businessFilter, searchQuery, bizMap, brMap]);
+
+  const goalsHasActiveFilters =
+    unitFilter !== 'all' || periodFilter !== 'All' || businessFilter !== 'all';
+  const goalsActiveFiltersCount =
+    (unitFilter !== 'all' ? 1 : 0) +
+    (periodFilter !== 'All' ? 1 : 0) +
+    (businessFilter !== 'all' ? 1 : 0);
+
+  const handleResetGoalsModalFilters = useCallback(() => {
+    setUnitFilter('all');
+    setPeriodFilter('All');
+    setBusinessFilter('all');
+  }, []);
+
+  const handleResetGoalsAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    handleResetGoalsModalFilters();
+  }, [handleResetGoalsModalFilters]);
+
+  const goalsActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (unitFilter !== 'all') {
+      chips.push({ key: 'goal-unit', label: unitFilter, onRemove: () => setUnitFilter('all') });
+    }
+    if (periodFilter !== 'All') {
+      chips.push({ key: 'goal-period', label: periodFilter, onRemove: () => setPeriodFilter('All') });
+    }
+    if (businessFilter !== 'all') {
+      const label =
+        businessFilter === 'group_wide'
+          ? stxt(language, 'Group', 'Groupe', 'المجموعة')
+          : bizMap.get(businessFilter)?.displayName || bizMap.get(businessFilter)?.name || businessFilter;
+      chips.push({ key: 'goal-biz', label, onRemove: () => setBusinessFilter('all') });
+    }
+    return chips;
+  }, [unitFilter, periodFilter, businessFilter, bizMap, language]);
 
   const avgProgress = useMemo(() => {
     if (visibleGoals.length === 0) return 0;
@@ -1144,9 +1391,15 @@ export const WorkspaceGoalsTab: React.FC<{
           ]}
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as 'all' | 'on_track' | 'at_risk')}
+          hasActiveAdvancedFilters={goalsHasActiveFilters}
+          activeFiltersCount={goalsActiveFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
+          activeChips={goalsActiveChips}
           onExport={() => {
             downloadCsvSafe(
               `atrium-workspace-goals-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -1168,10 +1421,7 @@ export const WorkspaceGoalsTab: React.FC<{
               ])
             );
           }}
-          onResetAllFilters={() => {
-            setSearchQuery('');
-            setStatusFilter('all');
-          }}
+          onResetAllFilters={handleResetGoalsAllFilters}
         />
 
         <TabTransitionPanel
@@ -1215,7 +1465,7 @@ export const WorkspaceGoalsTab: React.FC<{
               };
             }}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${unitFilter}|${periodFilter}|${businessFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -1323,6 +1573,75 @@ export const WorkspaceGoalsTab: React.FC<{
           />
         </TabTransitionPanel>
       </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredGoals.length}
+        entityPluralLabel={stxt(language, 'goals', 'objectifs', 'أهداف')}
+        hasActiveFilters={goalsHasActiveFilters}
+        onResetFilters={handleResetGoalsModalFilters}
+        sections={[
+          {
+            id: 'goal-unit',
+            label: stxt(language, 'Metric Unit', 'Unité de mesure', 'وحدة القياس'),
+            value: unitFilter,
+            onChange: setUnitFilter,
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: stxt(language, 'All', 'Toutes', 'الكل'), count: visibleGoals.length },
+              { value: 'count', label: stxt(language, 'Count', 'Nombre', 'عدد'), count: visibleGoals.filter((g) => (g.unitType || 'count') === 'count').length },
+              { value: 'percent', label: '%', count: visibleGoals.filter((g) => g.unitType === 'percent').length },
+              { value: 'centimes', label: 'DZD', count: visibleGoals.filter((g) => g.unitType === 'centimes').length },
+              { value: 'days', label: stxt(language, 'Days', 'Jours', 'أيام'), count: visibleGoals.filter((g) => g.unitType === 'days').length },
+            ],
+          },
+          ...(goalPeriods.length > 0
+            ? [
+                {
+                  id: 'goal-period',
+                  label: stxt(language, 'Period', 'Période', 'الفترة'),
+                  value: periodFilter,
+                  onChange: setPeriodFilter,
+                  resetValue: 'All',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'All', label: stxt(language, 'All periods', 'Toutes', 'كل الفترات'), count: visibleGoals.length },
+                    ...goalPeriods.map((p) => ({
+                      value: p,
+                      label: p,
+                      count: visibleGoals.filter((g) => g.periodLabel === p).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          ...(scopedBusinesses.length > 1
+            ? [
+                {
+                  id: 'goal-business',
+                  label: stxt(language, 'Scope / Business', 'Périmètre', 'النطاق'),
+                  value: businessFilter,
+                  onChange: setBusinessFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل'), count: visibleGoals.length },
+                    { value: 'group_wide', label: stxt(language, 'Group', 'Groupe', 'المجموعة'), count: visibleGoals.filter((g) => !g.businessId).length },
+                    ...scopedBusinesses.map((b) => ({
+                      value: b.id,
+                      label: b.displayName || b.name,
+                      count: visibleGoals.filter((g) => g.businessId === b.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 };
@@ -1369,6 +1688,11 @@ export const WorkspaceAlertsTab: React.FC<{
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'snoozed' | 'resolved'>('all');
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all');
+  const [ruleFilter, setRuleFilter] = useState<string>('All');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [liveViewMode, setLiveViewMode] = useState<'list' | 'grid'>('list');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
@@ -1458,17 +1782,70 @@ export const WorkspaceAlertsTab: React.FC<{
   const openSavedCount = savedAlerts.filter((a) => a.status === 'open').length;
   const resolvedCount = savedAlerts.filter((a) => a.status === 'resolved').length;
 
+  const alertRulesList = useMemo(
+    () => Array.from(new Set(savedAlerts.map((a) => a.ruleCode).filter(Boolean))),
+    [savedAlerts]
+  );
+  const alertBranchesList = useMemo(
+    () => branches.filter((br) => savedAlerts.some((a) => a.branchId === br.id)),
+    [branches, savedAlerts]
+  );
+
   const filteredSavedAlerts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return savedAlerts.filter((al) => {
       if (statusFilter !== 'all' && al.status !== statusFilter) return false;
+      if (severityFilter !== 'all' && al.severity !== severityFilter) return false;
+      if (ruleFilter !== 'All' && al.ruleCode !== ruleFilter) return false;
+      if (branchFilter !== 'all' && al.branchId !== branchFilter) return false;
       if (q) {
         const hay = `${al.title} ${al.ruleCode} ${brMap.get(al.branchId)?.name || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [savedAlerts, statusFilter, searchQuery, brMap]);
+  }, [savedAlerts, statusFilter, severityFilter, ruleFilter, branchFilter, searchQuery, brMap]);
+
+  const alertsHasActiveFilters =
+    severityFilter !== 'all' || ruleFilter !== 'All' || branchFilter !== 'all';
+  const alertsActiveFiltersCount =
+    (severityFilter !== 'all' ? 1 : 0) +
+    (ruleFilter !== 'All' ? 1 : 0) +
+    (branchFilter !== 'all' ? 1 : 0);
+
+  const handleResetAlertsModalFilters = useCallback(() => {
+    setSeverityFilter('all');
+    setRuleFilter('All');
+    setBranchFilter('all');
+  }, []);
+
+  const handleResetAlertsAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    handleResetAlertsModalFilters();
+  }, [handleResetAlertsModalFilters]);
+
+  const alertsActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (severityFilter !== 'all') {
+      chips.push({
+        key: 'alert-sev',
+        label: severityFilter.toUpperCase(),
+        onRemove: () => setSeverityFilter('all'),
+      });
+    }
+    if (ruleFilter !== 'All') {
+      chips.push({ key: 'alert-rule', label: ruleFilter, onRemove: () => setRuleFilter('All') });
+    }
+    if (branchFilter !== 'all') {
+      chips.push({
+        key: 'alert-br',
+        label: brMap.get(branchFilter)?.name || branchFilter,
+        onRemove: () => setBranchFilter('all'),
+      });
+    }
+    return chips;
+  }, [severityFilter, ruleFilter, branchFilter, brMap]);
 
   const inspectLiveAnomaly = useCallback(
     (anomKey: string, originEl?: HTMLElement | null) => {
@@ -1719,13 +2096,16 @@ export const WorkspaceAlertsTab: React.FC<{
           ]}
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as 'all' | 'open' | 'snoozed' | 'resolved')}
+          hasActiveAdvancedFilters={alertsHasActiveFilters}
+          activeFiltersCount={alertsActiveFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
-          onResetAllFilters={() => {
-            setSearchQuery('');
-            setStatusFilter('all');
-          }}
+          activeChips={alertsActiveChips}
+          onResetAllFilters={handleResetAlertsAllFilters}
         />
 
         <TabTransitionPanel
@@ -1759,7 +2139,7 @@ export const WorkspaceAlertsTab: React.FC<{
               branchName: brMap.get(al.branchId)?.name || al.branchId,
             })}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${severityFilter}|${ruleFilter}|${branchFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -1857,6 +2237,73 @@ export const WorkspaceAlertsTab: React.FC<{
           />
         </TabTransitionPanel>
       </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredSavedAlerts.length}
+        entityPluralLabel={stxt(language, 'alerts', 'alertes', 'تنبيهات')}
+        hasActiveFilters={alertsHasActiveFilters}
+        onResetFilters={handleResetAlertsModalFilters}
+        sections={[
+          {
+            id: 'alert-severity',
+            label: stxt(language, 'Severity', 'Gravité', 'الخطورة'),
+            value: severityFilter,
+            onChange: (v) => setSeverityFilter(v as 'all' | 'critical' | 'warning' | 'info'),
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: stxt(language, 'All', 'Toutes', 'الكل'), count: savedAlerts.length },
+              { value: 'critical', label: stxt(language, 'Critical', 'Critique', 'حرج'), count: savedAlerts.filter((a) => a.severity === 'critical').length },
+              { value: 'warning', label: stxt(language, 'Warning', 'Alerte', 'تحذير'), count: savedAlerts.filter((a) => a.severity === 'warning').length },
+              { value: 'info', label: stxt(language, 'Info', 'Info', 'معلومة'), count: savedAlerts.filter((a) => a.severity === 'info').length },
+            ],
+          },
+          ...(alertRulesList.length > 0
+            ? [
+                {
+                  id: 'alert-rule',
+                  label: stxt(language, 'Alert Rule', 'Règle de seuil', 'قاعدة التنبيه'),
+                  value: ruleFilter,
+                  onChange: setRuleFilter,
+                  resetValue: 'All',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'All', label: stxt(language, 'All rules', 'Toutes', 'كل القواعد'), count: savedAlerts.length },
+                    ...alertRulesList.map((rc) => ({
+                      value: rc,
+                      label: rc,
+                      count: savedAlerts.filter((a) => a.ruleCode === rc).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          ...(alertBranchesList.length > 1
+            ? [
+                {
+                  id: 'alert-branch',
+                  label: stxt(language, 'Branch', 'Succursale', 'الفرع'),
+                  value: branchFilter,
+                  onChange: setBranchFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: stxt(language, 'All branches', 'Toutes', 'كل الفروع'), count: savedAlerts.length },
+                    ...alertBranchesList.map((br) => ({
+                      value: br.id,
+                      label: br.name,
+                      count: savedAlerts.filter((a) => a.branchId === br.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 };
@@ -1914,6 +2361,13 @@ export const WorkspaceReportsTab: React.FC<{
   const [reportRecipients, setReportRecipients] = useState('');
   const [collectionTab, setCollectionTab] = useState<'reports' | 'snapshots' | 'kpis'>('reports');
   const [searchQuery, setSearchQuery] = useState('');
+  const [reportTypeFilter, setReportTypeFilter] = useState<string>('all');
+  const [scheduleModeFilter, setScheduleModeFilter] = useState<'all' | 'scheduled' | 'manual'>('all');
+  const [snapshotSitesFilter, setSnapshotSitesFilter] = useState<'all' | 'multi' | 'single'>('all');
+  const [kpiTargetFilter, setKpiTargetFilter] = useState<'all' | 'with_target' | 'no_target'>('all');
+  const [kpiUnitFilter, setKpiUnitFilter] = useState<string>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -1994,25 +2448,132 @@ export const WorkspaceReportsTab: React.FC<{
 
   const filteredReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return savedReports;
-    return savedReports.filter((r) => `${r.title} ${r.reportType}`.toLowerCase().includes(q));
-  }, [savedReports, searchQuery]);
+    return savedReports.filter((r) => {
+      if (reportTypeFilter !== 'all' && r.reportType !== reportTypeFilter) return false;
+      if (scheduleModeFilter === 'scheduled' && !r.scheduleCron) return false;
+      if (scheduleModeFilter === 'manual' && Boolean(r.scheduleCron)) return false;
+      if (q && !`${r.title} ${r.reportType}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [savedReports, reportTypeFilter, scheduleModeFilter, searchQuery]);
 
   const filteredSnapshots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return snapshots;
-    return snapshots.filter((s) => `${s.title} ${s.periodStart} ${s.periodEnd}`.toLowerCase().includes(q));
-  }, [snapshots, searchQuery]);
+    return snapshots.filter((s) => {
+      if (snapshotSitesFilter === 'multi' && s.branchBreakdownJson.length < 2) return false;
+      if (snapshotSitesFilter === 'single' && s.branchBreakdownJson.length >= 2) return false;
+      if (q && !`${s.title} ${s.periodStart} ${s.periodEnd}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [snapshots, snapshotSitesFilter, searchQuery]);
+
+  const kpiUnitsList = useMemo(
+    () => Array.from(new Set(biDefinitions.map((d) => d.unitType || 'count'))),
+    [biDefinitions]
+  );
 
   const filteredDefinitions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return biDefinitions;
-    return biDefinitions.filter((d) =>
-      `${d.labelEn} ${d.labelFr} ${d.labelAr} ${d.kpiCode}`.toLowerCase().includes(q)
-    );
-  }, [biDefinitions, searchQuery]);
+    return biDefinitions.filter((d) => {
+      if (kpiTargetFilter === 'with_target' && d.targetValue == null) return false;
+      if (kpiTargetFilter === 'no_target' && d.targetValue != null) return false;
+      if (kpiUnitFilter !== 'all' && (d.unitType || 'count') !== kpiUnitFilter) return false;
+      if (q && !`${d.labelEn} ${d.labelFr} ${d.labelAr} ${d.kpiCode}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [biDefinitions, kpiTargetFilter, kpiUnitFilter, searchQuery]);
 
   const evalMap = useMemo(() => new Map(evaluations.map((ev) => [ev.kpiCode, ev])), [evaluations]);
+
+  const reportsHasActiveFilters =
+    collectionTab === 'reports'
+      ? reportTypeFilter !== 'all' || scheduleModeFilter !== 'all'
+      : collectionTab === 'snapshots'
+      ? snapshotSitesFilter !== 'all'
+      : kpiTargetFilter !== 'all' || kpiUnitFilter !== 'all';
+
+  const reportsActiveFiltersCount =
+    collectionTab === 'reports'
+      ? (reportTypeFilter !== 'all' ? 1 : 0) + (scheduleModeFilter !== 'all' ? 1 : 0)
+      : collectionTab === 'snapshots'
+      ? snapshotSitesFilter !== 'all'
+        ? 1
+        : 0
+      : (kpiTargetFilter !== 'all' ? 1 : 0) + (kpiUnitFilter !== 'all' ? 1 : 0);
+
+  const handleResetReportsModalFilters = useCallback(() => {
+    setReportTypeFilter('all');
+    setScheduleModeFilter('all');
+    setSnapshotSitesFilter('all');
+    setKpiTargetFilter('all');
+    setKpiUnitFilter('all');
+  }, []);
+
+  const handleResetReportsAllFilters = useCallback(() => {
+    setSearchQuery('');
+    handleResetReportsModalFilters();
+  }, [handleResetReportsModalFilters]);
+
+  const reportsActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (collectionTab === 'reports') {
+      if (reportTypeFilter !== 'all') {
+        chips.push({
+          key: 'rep-type',
+          label: reportTypeFilter.replace(/_/g, ' '),
+          onRemove: () => setReportTypeFilter('all'),
+        });
+      }
+      if (scheduleModeFilter !== 'all') {
+        chips.push({
+          key: 'rep-sched',
+          label:
+            scheduleModeFilter === 'scheduled'
+              ? stxt(language, 'Scheduled', 'Planifié', 'مجدول')
+              : stxt(language, 'Manual', 'Manuel', 'يدوي'),
+          onRemove: () => setScheduleModeFilter('all'),
+        });
+      }
+    } else if (collectionTab === 'snapshots') {
+      if (snapshotSitesFilter !== 'all') {
+        chips.push({
+          key: 'snap-sites',
+          label:
+            snapshotSitesFilter === 'multi'
+              ? stxt(language, 'Multi-Site', 'Multi-agences', 'متعدد الفروع')
+              : stxt(language, 'Single Site', 'Mono-site', 'فرع واحد'),
+          onRemove: () => setSnapshotSitesFilter('all'),
+        });
+      }
+    } else {
+      if (kpiTargetFilter !== 'all') {
+        chips.push({
+          key: 'kpi-target',
+          label:
+            kpiTargetFilter === 'with_target'
+              ? stxt(language, 'With Target', 'Avec cible', 'بهدف')
+              : stxt(language, 'No Target', 'Sans cible', 'بلا هدف'),
+          onRemove: () => setKpiTargetFilter('all'),
+        });
+      }
+      if (kpiUnitFilter !== 'all') {
+        chips.push({
+          key: 'kpi-unit',
+          label: kpiUnitFilter,
+          onRemove: () => setKpiUnitFilter('all'),
+        });
+      }
+    }
+    return chips;
+  }, [
+    collectionTab,
+    reportTypeFilter,
+    scheduleModeFilter,
+    snapshotSitesFilter,
+    kpiTargetFilter,
+    kpiUnitFilter,
+    language,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -2124,11 +2685,17 @@ export const WorkspaceReportsTab: React.FC<{
             setCollectionTab(v as 'reports' | 'snapshots' | 'kpis');
             setSelectedIds(new Set());
           }}
+          hasActiveAdvancedFilters={reportsHasActiveFilters}
+          activeFiltersCount={reportsActiveFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
+          activeChips={reportsActiveChips}
           onExport={onExportCsv}
-          onResetAllFilters={() => setSearchQuery('')}
+          onResetAllFilters={handleResetReportsAllFilters}
         />
 
         <TabTransitionPanel
@@ -2162,7 +2729,7 @@ export const WorkspaceReportsTab: React.FC<{
                 branchName: `${rep.scheduleRecipients?.length || 0} ${stxt(language, 'recipients', 'dest.', 'مستلم')}`,
               })}
               viewMode={displayViewMode}
-              filterKey={`reports|${searchQuery}`}
+              filterKey={`reports|${reportTypeFilter}|${scheduleModeFilter}|${searchQuery}`}
               expandedIds={expandedIds}
               selectedIds={selectedIds}
               openItemId={openItemId}
@@ -2263,7 +2830,7 @@ export const WorkspaceReportsTab: React.FC<{
                 branchName: `${snap.branchBreakdownJson.length} ${stxt(language, 'sites', 'agences', 'فروع')}`,
               })}
               viewMode={displayViewMode}
-              filterKey={`snapshots|${searchQuery}`}
+              filterKey={`snapshots|${snapshotSitesFilter}|${searchQuery}`}
               expandedIds={expandedIds}
               selectedIds={selectedIds}
               openItemId={openItemId}
@@ -2359,7 +2926,7 @@ export const WorkspaceReportsTab: React.FC<{
                 };
               }}
               viewMode={displayViewMode}
-              filterKey={`kpis|${searchQuery}`}
+              filterKey={`kpis|${kpiTargetFilter}|${kpiUnitFilter}|${searchQuery}`}
               expandedIds={expandedIds}
               selectedIds={selectedIds}
               openItemId={openItemId}
@@ -2428,6 +2995,133 @@ export const WorkspaceReportsTab: React.FC<{
           )}
         </TabTransitionPanel>
       </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={
+          collectionTab === 'reports'
+            ? filteredReports.length
+            : collectionTab === 'snapshots'
+            ? filteredSnapshots.length
+            : filteredDefinitions.length
+        }
+        entityPluralLabel={
+          collectionTab === 'reports'
+            ? stxt(language, 'reports', 'rapports', 'تقارير')
+            : collectionTab === 'snapshots'
+            ? stxt(language, 'snapshots', 'captures', 'لقطات')
+            : stxt(language, 'KPIs', 'indicateurs', 'مؤشرات')
+        }
+        hasActiveFilters={reportsHasActiveFilters}
+        onResetFilters={handleResetReportsModalFilters}
+        sections={
+          collectionTab === 'reports'
+            ? [
+                {
+                  id: 'rep-schedule',
+                  label: stxt(language, 'Delivery Mode', 'Planification', 'الجدولة'),
+                  value: scheduleModeFilter,
+                  onChange: (v) => setScheduleModeFilter(v as 'all' | 'scheduled' | 'manual'),
+                  resetValue: 'all',
+                  kind: 'segmented',
+                  options: [
+                    { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل'), count: savedReports.length },
+                    {
+                      value: 'scheduled',
+                      label: stxt(language, 'Scheduled', 'Planifié', 'مجدول'),
+                      count: savedReports.filter((r) => Boolean(r.scheduleCron)).length,
+                    },
+                    {
+                      value: 'manual',
+                      label: stxt(language, 'Manual', 'Manuel', 'يدوي'),
+                      count: savedReports.filter((r) => !r.scheduleCron).length,
+                    },
+                  ],
+                },
+                {
+                  id: 'rep-type',
+                  label: stxt(language, 'Report Type', 'Type de rapport', 'نوع التقرير'),
+                  value: reportTypeFilter,
+                  onChange: setReportTypeFilter,
+                  resetValue: 'all',
+                  kind: 'tiles',
+                  options: [
+                    { value: 'all', label: stxt(language, 'All types', 'Tous', 'كل الأنواع'), count: savedReports.length },
+                    { value: 'executive_overview', label: stxt(language, 'Executive Overview', 'Synthèse Direction', 'ملخص الإدارة'), count: savedReports.filter((r) => r.reportType === 'executive_overview').length },
+                    { value: 'receivables_aging', label: stxt(language, 'Receivables Aging', 'Balance Âgée', 'أعمار الذمم'), count: savedReports.filter((r) => r.reportType === 'receivables_aging').length },
+                    { value: 'inventory_valuation', label: stxt(language, 'Inventory Valuation', 'Valorisation Stock', 'تقييم المخزون'), count: savedReports.filter((r) => r.reportType === 'inventory_valuation').length },
+                    { value: 'branch_comparison', label: stxt(language, 'Branch Comparison', 'Comparatif Agences', 'مقارنة الفروع'), count: savedReports.filter((r) => r.reportType === 'branch_comparison').length },
+                  ],
+                },
+              ]
+            : collectionTab === 'snapshots'
+            ? [
+                {
+                  id: 'snap-sites',
+                  label: stxt(language, 'Site Coverage', 'Couverture sites', 'تغطية الفروع'),
+                  value: snapshotSitesFilter,
+                  onChange: (v) => setSnapshotSitesFilter(v as 'all' | 'multi' | 'single'),
+                  resetValue: 'all',
+                  kind: 'segmented',
+                  options: [
+                    { value: 'all', label: stxt(language, 'All', 'Toutes', 'الكل'), count: snapshots.length },
+                    {
+                      value: 'multi',
+                      label: stxt(language, 'Multi-Site (2+)', 'Multi-agences (2+)', 'متعدد الفروع'),
+                      count: snapshots.filter((s) => s.branchBreakdownJson.length >= 2).length,
+                    },
+                    {
+                      value: 'single',
+                      label: stxt(language, 'Single Site', 'Mono-site', 'فرع واحد'),
+                      count: snapshots.filter((s) => s.branchBreakdownJson.length < 2).length,
+                    },
+                  ],
+                },
+              ]
+            : [
+                {
+                  id: 'kpi-target',
+                  label: stxt(language, 'Target Status', 'État de la cible', 'حالة الهدف'),
+                  value: kpiTargetFilter,
+                  onChange: (v) => setKpiTargetFilter(v as 'all' | 'with_target' | 'no_target'),
+                  resetValue: 'all',
+                  kind: 'segmented',
+                  options: [
+                    { value: 'all', label: stxt(language, 'All', 'Tous', 'الكل'), count: biDefinitions.length },
+                    {
+                      value: 'with_target',
+                      label: stxt(language, 'With Target', 'Avec cible', 'بهدف'),
+                      count: biDefinitions.filter((d) => d.targetValue != null).length,
+                    },
+                    {
+                      value: 'no_target',
+                      label: stxt(language, 'No Target', 'Sans cible', 'بلا هدف'),
+                      count: biDefinitions.filter((d) => d.targetValue == null).length,
+                    },
+                  ],
+                },
+                {
+                  id: 'kpi-unit',
+                  label: stxt(language, 'Metric Unit', 'Unité', 'الوحدة'),
+                  value: kpiUnitFilter,
+                  onChange: setKpiUnitFilter,
+                  resetValue: 'all',
+                  kind: 'tiles',
+                  options: [
+                    { value: 'all', label: stxt(language, 'All units', 'Toutes', 'كل الوحدات'), count: biDefinitions.length },
+                    ...kpiUnitsList.map((u) => ({
+                      value: u,
+                      label: u,
+                      count: biDefinitions.filter((d) => (d.unitType || 'count') === u).length,
+                    })),
+                  ],
+                },
+              ]
+        }
+      />
     </div>
   );
 };

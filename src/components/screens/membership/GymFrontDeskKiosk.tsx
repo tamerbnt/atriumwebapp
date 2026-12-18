@@ -1539,7 +1539,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         onClose={() => setLastPrintedTicket(null)}
         language={language as 'fr' | 'en' | 'ar'}
         format={capabilities.allows80mmThermal ? '80mm' : 'a4'}
-        docTypeKey="pos_receipt"
+        docTypeKey="receipt"
         title={isRtl ? 'تذكرة الحصة جاهزة' : language === 'en' ? 'Day Pass Receipt' : 'Pass Séance Validé'}
         subtitle={retainedLastPrintedTicket?.ticketNumber || ''}
         pages={

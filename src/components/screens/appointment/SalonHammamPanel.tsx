@@ -939,7 +939,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
         onClose={() => setLastHammamReceipt(null)}
         language={language}
         format="80mm"
-        docTypeKey="pos_receipt_80mm"
+        docTypeKey="receipt"
         title={isEn ? 'Hammam Receipt' : 'Ticket Hammam & Spa'}
         subtitle={lastHammamReceipt?.session.cabinName}
         pages={

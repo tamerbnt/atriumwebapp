@@ -144,6 +144,8 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending'>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [coverageFilter, setCoverageFilter] = useState<'All' | '100' | '80'>('All');
+  const [practitionerFilter, setPractitionerFilter] = useState<string>('All');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
@@ -153,12 +155,18 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>(['cons_02']));
   const [pinnedClaimIds, setPinnedClaimIds] = useState<Set<string>>(() => new Set<string>());
   const [bordereauSearch, setBordereauSearch] = useState('');
+  const [bordereauStatusFilter, setBordereauStatusFilter] = useState<'all' | 'transmitted' | 'pending'>('all');
+  const [bordereauCoverageFilter, setBordereauCoverageFilter] = useState<'All' | '80' | '100'>('All');
+  const [bordereauNgapFilter, setBordereauNgapFilter] = useState<string>('All');
+  const [bordereauBranchFilter, setBordereauBranchFilter] = useState<string>('All');
   const [bordereauViewMode, setBordereauViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const bordereauViewTransition = useTabTransition(bordereauViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayBordereauViewMode = bordereauViewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [isBordereauFilterModalOpen, setIsBordereauFilterModalOpen] = useState(false);
+  const bordereauFilterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [inspectedConsultation, setInspectedConsultation] = useState<MedicalConsultation | null>(
     null
@@ -226,6 +234,12 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
         const bName = resolveRecordBranch(c, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
       }
+      if (practitionerFilter !== 'All') {
+        if (c.staffId !== practitionerFilter && c.doctorName !== practitionerFilter) return false;
+      }
+      if (paymentMethodFilter !== 'All') {
+        if ((c.paymentMethod || 'Cash') !== paymentMethodFilter) return false;
+      }
       if (coverageFilter === '100' && (c.copayAmountDzd || 0) !== 0) return false;
       if (coverageFilter === '80' && (c.copayAmountDzd || 0) === 0) return false;
       if (statusFilter === 'paid' && !c.isPaid) return false;
@@ -247,6 +261,8 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
   }, [
     consultations,
     branchFilter,
+    practitionerFilter,
+    paymentMethodFilter,
     coverageFilter,
     statusFilter,
     searchQuery,
@@ -375,9 +391,37 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
     [isAr]
   );
 
+  const bordereauBranchCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    chifaClaims.forEach((cl) => {
+      const bName = resolveRecordBranch(cl, branchesById, currentBranch, language).name;
+      map.set(bName, (map.get(bName) || 0) + 1);
+    });
+    return map;
+  }, [chifaClaims, branchesById, currentBranch, language]);
+
+  const bordereauNgapCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    chifaClaims.forEach((cl) => {
+      if (cl.ngapCode) map.set(cl.ngapCode, (map.get(cl.ngapCode) || 0) + 1);
+    });
+    return map;
+  }, [chifaClaims]);
+
   const sortedChifaClaims = useMemo(() => {
     const q = bordereauSearch.trim().toLowerCase();
     const list = chifaClaims.filter((cl) => {
+      const transmitted = cl.isTransmitted ?? (cl.status === 'Submitted' || cl.status === 'Reimbursed');
+      if (bordereauStatusFilter === 'transmitted' && !transmitted) return false;
+      if (bordereauStatusFilter === 'pending' && transmitted) return false;
+      const rate = cl.coverageRate ?? cl.chifaCoveragePercent ?? 80;
+      if (bordereauCoverageFilter === '100' && rate !== 100) return false;
+      if (bordereauCoverageFilter === '80' && rate !== 80) return false;
+      if (bordereauNgapFilter !== 'All' && cl.ngapCode !== bordereauNgapFilter) return false;
+      if (bordereauBranchFilter !== 'All') {
+        const bName = resolveRecordBranch(cl, branchesById, currentBranch, language).name;
+        if (bName !== bordereauBranchFilter) return false;
+      }
       if (!q) return true;
       return (
         cl.id.toLowerCase().includes(q) ||
@@ -394,7 +438,18 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
       return a.id.localeCompare(b.id);
     });
     return list;
-  }, [chifaClaims, bordereauSearch, pinnedClaimIds]);
+  }, [
+    chifaClaims,
+    bordereauSearch,
+    bordereauStatusFilter,
+    bordereauCoverageFilter,
+    bordereauNgapFilter,
+    bordereauBranchFilter,
+    pinnedClaimIds,
+    branchesById,
+    currentBranch,
+    language,
+  ]);
 
   const handleSelectConsultation = useCallback(
     (c: MedicalConsultation, opener?: HTMLElement | null) => {
@@ -506,32 +561,40 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
     });
   }, [sortedConsultations, branchesById, currentBranch, language, isAr, isFr]);
 
+  const handleResetModalFilters = useCallback(() => {
+    setBranchFilter('All');
+    setCoverageFilter('All');
+    setPractitionerFilter('All');
+    setPaymentMethodFilter('All');
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setStatusFilter('all');
-    setBranchFilter('All');
-    setCoverageFilter('All');
-  }, []);
+    handleResetModalFilters();
+  }, [handleResetModalFilters]);
 
   const activeFiltersCount =
-    (statusFilter !== 'all' ? 1 : 0) +
     (branchFilter !== 'All' ? 1 : 0) +
-    (coverageFilter !== 'All' ? 1 : 0);
+    (coverageFilter !== 'All' ? 1 : 0) +
+    (practitionerFilter !== 'All' ? 1 : 0) +
+    (paymentMethodFilter !== 'All' ? 1 : 0);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (statusFilter !== 'all') {
+    if (practitionerFilter !== 'All') {
+      const doc = practitioners.find((p) => p.id === practitionerFilter);
       chips.push({
-        key: 'status',
-        label: statusFilter === 'paid' ? 'Encaissées' : 'En attente',
-        onRemove: () => setStatusFilter('all'),
+        key: 'practitioner',
+        label: doc?.fullName || practitionerFilter,
+        onRemove: () => setPractitionerFilter('All'),
       });
     }
-    if (branchFilter !== 'All') {
+    if (paymentMethodFilter !== 'All') {
       chips.push({
-        key: 'branch',
-        label: `${isAr ? 'الفرع' : isFr ? 'Branche' : 'Branch'}: ${branchFilter}`,
-        onRemove: () => setBranchFilter('All'),
+        key: 'paymentMethod',
+        label: paymentMethodFilter === 'Card' ? 'CIB / Dahabia' : paymentMethodFilter === 'Cash' ? (isAr ? 'نقداً' : 'Espèces') : paymentMethodFilter,
+        onRemove: () => setPaymentMethodFilter('All'),
       });
     }
     if (coverageFilter !== 'All') {
@@ -541,28 +604,71 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
         onRemove: () => setCoverageFilter('All'),
       });
     }
+    if (branchFilter !== 'All') {
+      chips.push({
+        key: 'branch',
+        label: `${isAr ? 'الفرع' : isFr ? 'Branche' : 'Branch'}: ${branchFilter}`,
+        onRemove: () => setBranchFilter('All'),
+      });
+    }
     return chips;
-  }, [statusFilter, branchFilter, coverageFilter, isAr, isFr]);
+  }, [practitionerFilter, paymentMethodFilter, coverageFilter, branchFilter, practitioners, isAr, isFr]);
 
   const filterSections: KineticFilterSection[] = useMemo(
     () => [
       {
-        id: 'status',
-        label: isAr ? 'حالة التحصيل' : isFr ? 'Statut Recouvrement' : 'Payment Status',
-        value: statusFilter,
-        resetValue: 'all',
-        onChange: (val) => setStatusFilter(val as 'all' | 'paid' | 'pending'),
-        kind: 'segmented',
+        id: 'practitioner',
+        label: isAr ? 'الطبيب المعالج' : isFr ? 'Praticien' : 'Practitioner',
+        value: practitionerFilter,
+        resetValue: 'All',
+        onChange: setPractitionerFilter,
+        kind: 'tiles',
+        columns: 2,
         options: [
-          { value: 'all', label: isAr ? 'الكل' : 'Toutes', count: billingCounts.all },
-          { value: 'paid', label: isAr ? 'محصل' : 'Encaissées', count: billingCounts.paid },
-          { value: 'pending', label: isAr ? 'منتظر' : 'En attente', count: billingCounts.pending },
+          { value: 'All', label: isAr ? 'جميع الأطباء' : isFr ? 'Tous' : 'All Doctors', count: consultations.length },
+          ...practitioners.map((doc) => ({
+            value: doc.id,
+            label: doc.fullName || doc.name || doc.id,
+            sublabel: doc.specialty,
+          })),
         ],
       },
+      {
+        id: 'paymentMethod',
+        label: isAr ? 'وسيلة الدفع' : isFr ? "Mode d'Encaissement" : 'Payment Method',
+        value: paymentMethodFilter,
+        resetValue: 'All',
+        onChange: setPaymentMethodFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
+          { value: 'Cash', label: isAr ? 'نقداً' : 'Espèces' },
+          { value: 'Card', label: 'CIB / Dahabia' },
+          { value: 'BaridiMob', label: 'BaridiMob' },
+        ],
+      },
+      ...(cnasEnabled
+        ? [
+            {
+              id: 'coverage',
+              label: isAr ? 'نسبة التأمين Chifa' : isFr ? 'Régime Chifa' : 'Chifa Tier',
+              value: coverageFilter,
+              resetValue: 'All',
+              onChange: (val: string) => setCoverageFilter(val as 'All' | '100' | '80'),
+              kind: 'segmented' as const,
+              options: [
+                { value: 'All', label: isAr ? 'الكل' : 'Tous' },
+                { value: '80', label: '80% Standard' },
+                { value: '100', label: '100% ALD' },
+              ],
+            },
+          ]
+        : []),
       {
         id: 'branch',
         label: isAr ? 'الفرع / العيادة' : isFr ? 'Branche / Clinique' : 'Branch / Clinic',
         value: branchFilter,
+        resetValue: 'All',
         onChange: setBranchFilter,
         kind: 'tiles',
         columns: 2,
@@ -579,33 +685,123 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
           })),
         ],
       },
-      ...(cnasEnabled
-        ? [
-            {
-              id: 'coverage',
-              label: isAr ? 'نسبة التأمين Chifa' : isFr ? 'Régime Chifa' : 'Chifa Tier',
-              value: coverageFilter,
-              onChange: (val: string) => setCoverageFilter(val as 'All' | '100' | '80'),
-              kind: 'segmented' as const,
-              options: [
-                { value: 'All', label: isAr ? 'الكل' : 'Tous' },
-                { value: '80', label: '80% Standard' },
-                { value: '100', label: '100% ALD' },
-              ],
-            },
-          ]
-        : []),
     ],
     [
-      statusFilter,
+      practitionerFilter,
+      paymentMethodFilter,
       branchFilter,
       coverageFilter,
-      billingCounts,
+      practitioners,
       consultations.length,
       branchCounts,
       isAr,
       isFr,
       cnasEnabled,
+    ]
+  );
+
+  const handleResetBordereauModalFilters = useCallback(() => {
+    setBordereauCoverageFilter('All');
+    setBordereauNgapFilter('All');
+    setBordereauBranchFilter('All');
+  }, []);
+
+  const handleResetBordereauFilters = useCallback(() => {
+    setBordereauSearch('');
+    setBordereauStatusFilter('all');
+    handleResetBordereauModalFilters();
+  }, [handleResetBordereauModalFilters]);
+
+  const bordereauActiveFiltersCount =
+    (bordereauCoverageFilter !== 'All' ? 1 : 0) +
+    (bordereauNgapFilter !== 'All' ? 1 : 0) +
+    (bordereauBranchFilter !== 'All' ? 1 : 0);
+
+  const bordereauActiveChips: ActiveFilterChip[] = useMemo(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (bordereauCoverageFilter !== 'All') {
+      chips.push({
+        key: 'bordereauCoverage',
+        label: bordereauCoverageFilter === '100' ? '100% ALD' : '80% Standard',
+        onRemove: () => setBordereauCoverageFilter('All'),
+      });
+    }
+    if (bordereauNgapFilter !== 'All') {
+      chips.push({
+        key: 'bordereauNgap',
+        label: `NGAP: ${bordereauNgapFilter}`,
+        onRemove: () => setBordereauNgapFilter('All'),
+      });
+    }
+    if (bordereauBranchFilter !== 'All') {
+      chips.push({
+        key: 'bordereauBranch',
+        label: `${isAr ? 'الفرع' : isFr ? 'Branche' : 'Branch'}: ${bordereauBranchFilter}`,
+        onRemove: () => setBordereauBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [bordereauCoverageFilter, bordereauNgapFilter, bordereauBranchFilter, isAr, isFr]);
+
+  const bordereauFilterSections: KineticFilterSection[] = useMemo(
+    () => [
+      {
+        id: 'bordereauCoverage',
+        label: isAr ? 'نسبة التأمين Chifa' : isFr ? 'Taux Chifa' : 'Chifa Tier',
+        value: bordereauCoverageFilter,
+        resetValue: 'All',
+        onChange: (val) => setBordereauCoverageFilter(val as 'All' | '80' | '100'),
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
+          { value: '80', label: '80% Standard' },
+          { value: '100', label: '100% ALD' },
+        ],
+      },
+      {
+        id: 'bordereauNgap',
+        label: isAr ? 'رمز العمل الطبي NGAP' : isFr ? 'Cotation NGAP' : 'NGAP Code',
+        value: bordereauNgapFilter,
+        resetValue: 'All',
+        onChange: setBordereauNgapFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'كل الأعمال' : isFr ? 'Tous les actes' : 'All Acts', count: chifaClaims.length },
+          ...Array.from(bordereauNgapCounts.entries()).map(([code, count]) => ({
+            value: code,
+            label: code,
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'bordereauBranch',
+        label: isAr ? 'الفرع / العيادة' : isFr ? 'Branche / Clinique' : 'Branch / Clinic',
+        value: bordereauBranchFilter,
+        resetValue: 'All',
+        onChange: setBordereauBranchFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع الفروع' : isFr ? 'Toutes' : 'All Branches', count: chifaClaims.length },
+          ...Array.from(bordereauBranchCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+    ],
+    [
+      bordereauCoverageFilter,
+      bordereauNgapFilter,
+      bordereauBranchFilter,
+      chifaClaims.length,
+      bordereauNgapCounts,
+      bordereauBranchCounts,
+      isAr,
+      isFr,
     ]
   );
 
@@ -1168,6 +1364,18 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
               searchQuery={bordereauSearch}
               onSearchChange={setBordereauSearch}
               searchPlaceholder="Rechercher assuré, N° Chifa, acte NGAP..."
+              statusValue={bordereauStatusFilter}
+              onStatusChange={(val) => setBordereauStatusFilter(val as 'all' | 'transmitted' | 'pending')}
+              statusOptions={[
+                { value: 'all', label: isAr ? 'الكل' : 'Tous', count: totalClaimsCount },
+                { value: 'transmitted', label: isAr ? 'مرسلة' : 'Transmis', count: transmittedCount },
+                { value: 'pending', label: isAr ? 'جاهزة' : 'Prêt envoi', count: Math.max(0, totalClaimsCount - transmittedCount) },
+              ]}
+              hasActiveAdvancedFilters={bordereauActiveFiltersCount > 0}
+              activeFiltersCount={bordereauActiveFiltersCount}
+              isFilterModalOpen={isBordereauFilterModalOpen}
+              filterButtonRef={bordereauFilterButtonRef}
+              onToggleFilterModal={() => setIsBordereauFilterModalOpen((prev) => !prev)}
               viewMode={bordereauViewMode}
               onViewModeChange={setBordereauViewMode}
               onViewTransitionSettle={bordereauViewTransition.notifySettled}
@@ -1191,7 +1399,8 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
                 downloadCsvSafe(`bordereau_cnas_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
                 showToast({ type: 'info', title: 'Export CNAS', message: 'Bordereau CNAS exporté en CSV' });
               }}
-              onResetAllFilters={() => setBordereauSearch('')}
+              activeChips={bordereauActiveChips}
+              onResetAllFilters={handleResetBordereauFilters}
             />
 
             <TabTransitionPanel
@@ -1449,8 +1658,8 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
               ]}
               emptyTitle="Aucun dossier Chifa"
               emptyDescription="Aucune fiche ne correspond à votre recherche"
-              onResetFilters={() => setBordereauSearch('')}
-              hasActiveFilters={bordereauSearch.trim().length > 0}
+              onResetFilters={handleResetBordereauFilters}
+              hasActiveFilters={bordereauSearch.trim().length > 0 || bordereauStatusFilter !== 'all' || bordereauActiveFiltersCount > 0}
             />
             </TabTransitionPanel>
           </div>
@@ -1947,8 +2156,20 @@ export const MedicalBillingView: React.FC<MedicalBillingViewProps> = ({ embedded
         displayCount={sortedConsultations.length}
         entityPluralLabel={isAr ? 'فاتورة' : 'factures'}
         hasActiveFilters={activeFiltersCount > 0}
-        onResetFilters={handleResetFilters}
+        onResetFilters={handleResetModalFilters}
         sections={filterSections}
+      />
+
+      <KineticFilterModal
+        isOpen={isBordereauFilterModalOpen}
+        onClose={() => setIsBordereauFilterModalOpen(false)}
+        triggerRef={bordereauFilterButtonRef}
+        language={language}
+        displayCount={sortedChifaClaims.length}
+        entityPluralLabel={isAr ? 'ملفات شفاء' : 'dossiers Chifa'}
+        hasActiveFilters={bordereauActiveFiltersCount > 0}
+        onResetFilters={handleResetBordereauModalFilters}
+        sections={bordereauFilterSections}
       />
 
       <KineticSlideOverInspector

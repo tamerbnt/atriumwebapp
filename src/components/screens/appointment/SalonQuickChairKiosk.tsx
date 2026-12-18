@@ -1850,7 +1850,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         onClose={() => setLastReceipt(null)}
         language={language}
         format="80mm"
-        docTypeKey="pos_receipt_80mm"
+        docTypeKey="receipt"
         title={isRtl ? 'وصل التحصيل جاهز' : 'Ticket de Caisse Validé'}
         subtitle={retainedReceipt?.receiptNumber}
         pages={

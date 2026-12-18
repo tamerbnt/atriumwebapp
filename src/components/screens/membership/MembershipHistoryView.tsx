@@ -1637,7 +1637,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         onClose={() => setPrintActivity(null)}
         language={language}
         format="80mm"
-        docTypeKey="pos_receipt"
+        docTypeKey="receipt"
         title={printActivity ? `${printActivity.kindLabel} · ${printActivity.reference}` : ''}
         subtitle={printActivity ? `${printActivity.partyName} · ${printActivity.branchName}` : undefined}
         pages={printPages}

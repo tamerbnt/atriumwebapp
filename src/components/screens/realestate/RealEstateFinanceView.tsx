@@ -100,6 +100,8 @@ export const RealEstateFinanceView: React.FC<RealEstateFinanceViewProps> = ({ em
   const [searchQuery, setSearchQuery] = useState('');
   const [settlementFilter, setSettlementFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [ownerFilter, setOwnerFilter] = useState<string>('All');
+  const [frequencyFilter, setFrequencyFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
 
@@ -168,6 +170,8 @@ export const RealEstateFinanceView: React.FC<RealEstateFinanceViewProps> = ({ em
       if (settlementFilter === 'reversements' && !settledBailleurIds.includes(l.id)) return false;
       if (settlementFilter === 'impayes' && l.status === 'Active') return false;
       if (settlementFilter === 'loyers' && l.status !== 'Active') return false;
+      if (ownerFilter !== 'All' && (l.ownerName || 'Propriétaire') !== ownerFilter) return false;
+      if (frequencyFilter !== 'all' && (l.paymentFrequency || l.paymentCycle || '') !== frequencyFilter) return false;
       if (branchFilter !== 'All') {
         const b = resolveRecordBranch(l, branchesById, currentBranch, language);
         if ((b.id || b.name) !== branchFilter) return false;
@@ -184,7 +188,7 @@ export const RealEstateFinanceView: React.FC<RealEstateFinanceViewProps> = ({ em
       }
       return true;
     });
-  }, [leases, settlementFilter, settledBailleurIds, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [leases, settlementFilter, settledBailleurIds, ownerFilter, frequencyFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedFinanceLeases = useMemo(() => {
     const list = [...filteredFinanceLeases];
@@ -457,41 +461,85 @@ export const RealEstateFinanceView: React.FC<RealEstateFinanceViewProps> = ({ em
     showToast(isAr ? 'تم تصدير كشف التحويلات' : 'Export CSV des règlements bailleurs généré', 'info');
   }, [sortedFinanceLeases, branchesById, currentBranch, language, settledBailleurIds, isAr, businessCurrency, managementFeePct, managementFeeRate, netOwnerRate]);
 
-  const activeFiltersCount = branchFilter !== 'All' ? 1 : 0;
-  const hasAnyFilters = settlementFilter !== 'all' || branchFilter !== 'All' || searchQuery.trim().length > 0;
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) +
+    (ownerFilter !== 'All' ? 1 : 0) +
+    (frequencyFilter !== 'all' ? 1 : 0);
+  const hasAnyFilters =
+    settlementFilter !== 'all' ||
+    activeFiltersCount > 0 ||
+    searchQuery.trim().length > 0;
 
   const resetAllFilters = useCallback(() => {
     setSearchQuery('');
     setSettlementFilter('all');
     setBranchFilter('All');
+    setOwnerFilter('All');
+    setFrequencyFilter('all');
   }, []);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (settlementFilter !== 'all') {
-      chips.push({ key: 'settlement', label: settlementFilter, onRemove: () => setSettlementFilter('all') });
+    if (ownerFilter !== 'All') {
+      chips.push({ key: 'owner', label: ownerFilter, onRemove: () => setOwnerFilter('All') });
+    }
+    if (frequencyFilter !== 'all') {
+      chips.push({ key: 'frequency', label: frequencyFilter, onRemove: () => setFrequencyFilter('all') });
     }
     if (branchFilter !== 'All') {
       const bLabel = branchOptions.find((b) => b.value === branchFilter)?.label || branchFilter;
       chips.push({ key: 'branch', label: bLabel, onRemove: () => setBranchFilter('All') });
     }
     return chips;
-  }, [settlementFilter, branchFilter, branchOptions]);
+  }, [ownerFilter, frequencyFilter, branchFilter, branchOptions]);
 
-  const filterSections: KineticFilterSection[] = useMemo(
-    () => [
+  const filterSections: KineticFilterSection[] = useMemo(() => {
+    const ownerMap = new Map<string, number>();
+    const freqMap = new Map<string, number>();
+    leases.forEach((l) => {
+      const owner = l.ownerName || 'Propriétaire';
+      ownerMap.set(owner, (ownerMap.get(owner) || 0) + 1);
+      const freq = l.paymentFrequency || l.paymentCycle;
+      if (freq) freqMap.set(freq, (freqMap.get(freq) || 0) + 1);
+    });
+    return [
+      {
+        id: 'owner',
+        label: isAr ? 'المالك / المؤجر' : isEn ? 'Property Owner' : 'Bailleur / Propriétaire',
+        value: ownerFilter,
+        onChange: setOwnerFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع الملاك' : isEn ? 'All Owners' : 'Tous les bailleurs', count: leases.length },
+          ...Array.from(ownerMap.entries()).map(([o, count]) => ({ value: o, label: o, count })),
+        ],
+      },
+      {
+        id: 'frequency',
+        label: isAr ? 'دورية الإيجار' : isEn ? 'Billing Cycle' : 'Périodicité Loyer',
+        value: frequencyFilter,
+        onChange: setFrequencyFilter,
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+          ...Array.from(freqMap.entries()).map(([f, count]) => ({ value: f, label: f, count })),
+        ],
+      },
       {
         id: 'branch',
         label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Agence / Branche',
         value: branchFilter,
         onChange: setBranchFilter,
+        resetValue: 'All',
         kind: 'tiles',
         columns: 2,
         options: branchOptions,
       },
-    ],
-    [branchFilter, branchOptions, isAr, isEn]
-  );
+    ];
+  }, [leases, ownerFilter, frequencyFilter, branchFilter, branchOptions, isAr, isEn]);
 
   const columns: ColumnDefinition<RealEstateLease>[] = useMemo(
     () => [
@@ -872,7 +920,11 @@ export const RealEstateFinanceView: React.FC<RealEstateFinanceViewProps> = ({ em
         displayCount={sortedFinanceLeases.length}
         entityPluralLabel={isAr ? 'وصل' : 'quittances'}
         hasActiveFilters={activeFiltersCount > 0}
-        onResetFilters={() => setBranchFilter('All')}
+        onResetFilters={() => {
+          setBranchFilter('All');
+          setOwnerFilter('All');
+          setFrequencyFilter('all');
+        }}
         sections={filterSections}
       />
 

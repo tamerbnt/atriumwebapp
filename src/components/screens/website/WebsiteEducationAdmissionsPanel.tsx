@@ -11,6 +11,9 @@ import {
   CheckCircle2,
   Eye,
   ChevronDown,
+  Kanban,
+  List,
+  LayoutGrid,
 } from 'lucide-react';
 import { formatDisclosureSummary } from '../../../utils/modalDisclosure';
 import {
@@ -32,7 +35,6 @@ import { checkCohortCapacity } from '../../../utils/educationDepth';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -112,7 +114,10 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   });
   const displayCollectionViewMode = collectionTransition.settledTab;
   const [branchFilter, setBranchFilter] = useState<string>('All');
-  const [stageFilter, setStageFilter] = useState<string>('All');
+  const [stageGroupFilter, setStageGroupFilter] = useState<'all' | 'evaluating' | 'admitted' | 'enrolled'>('all');
+  const [courseFilter, setCourseFilter] = useState<string>('All');
+  const [sourceFilter, setSourceFilter] = useState<string>('All');
+  const [scoreFilter, setScoreFilter] = useState<'All' | 'scored' | 'unscored'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -173,7 +178,17 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         const b = resolveRecordBranch(lead, branchesById, currentBranch, language).name;
         if (b !== branchFilter) return false;
       }
-      if (stageFilter !== 'All' && lead.stage !== stageFilter) return false;
+      if (stageGroupFilter === 'evaluating') {
+        if (lead.stage === 'Admitted' || lead.stage === 'Enrolled') return false;
+      } else if (stageGroupFilter === 'admitted') {
+        if (lead.stage !== 'Admitted') return false;
+      } else if (stageGroupFilter === 'enrolled') {
+        if (lead.stage !== 'Enrolled') return false;
+      }
+      if (courseFilter !== 'All' && lead.desiredCourseId !== courseFilter) return false;
+      if (sourceFilter !== 'All' && (lead.source || 'Direct') !== sourceFilter) return false;
+      if (scoreFilter === 'scored' && !lead.placementScore) return false;
+      if (scoreFilter === 'unscored' && Boolean(lead.placementScore)) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
@@ -183,7 +198,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         lead.desiredCourseTitle.toLowerCase().includes(q)
       );
     });
-  }, [eduAdmissions, branchFilter, stageFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [eduAdmissions, branchFilter, stageGroupFilter, courseFilter, sourceFilter, scoreFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedLeads = useMemo(() => {
     return [...filteredAdmissions].sort((a, b) => {
@@ -326,12 +341,88 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
     setSelectedLeadIds(new Set<string>());
   };
 
+  const courseCounts = useMemo(() => {
+    const map = new Map<string, { title: string; count: number }>();
+    eduAdmissions.forEach((l) => {
+      const existing = map.get(l.desiredCourseId);
+      if (existing) existing.count += 1;
+      else map.set(l.desiredCourseId, { title: l.desiredCourseTitle, count: 1 });
+    });
+    return map;
+  }, [eduAdmissions]);
+
+  const sourceCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    eduAdmissions.forEach((l) => {
+      const src = l.source || 'Direct';
+      map.set(src, (map.get(src) || 0) + 1);
+    });
+    return map;
+  }, [eduAdmissions]);
+
   const filterSections: KineticFilterSection[] = useMemo(() => {
     const branchOpts = [
       { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes les branches', count: eduAdmissions.length },
       ...Array.from(branchCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
     ];
+    const courseOpts = [
+      { value: 'All', label: isAr ? 'جميع البرامج' : isEn ? 'All Programs' : 'Toutes formations', count: eduAdmissions.length },
+      ...Array.from(courseCounts.entries()).map(([id, info]) => ({
+        value: id,
+        label: info.title,
+        count: info.count,
+      })),
+    ];
+    const sourceOpts = [
+      { value: 'All', label: isAr ? 'جميع المصادر' : isEn ? 'All Channels' : 'Toutes sources', count: eduAdmissions.length },
+      ...Array.from(sourceCounts.entries()).map(([src, cnt]) => ({
+        value: src,
+        label: src,
+        count: cnt,
+      })),
+    ];
     return [
+      {
+        id: 'course',
+        label: isAr ? 'البرنامج المطلوب' : isEn ? 'Desired Program' : 'Formation souhaitée',
+        value: courseFilter,
+        onChange: setCourseFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: courseOpts,
+      },
+      {
+        id: 'source',
+        label: isAr ? 'مصدر التسجيل' : isEn ? 'Acquisition Source' : 'Canal d’acquisition',
+        value: sourceFilter,
+        onChange: setSourceFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: sourceOpts,
+      },
+      {
+        id: 'score',
+        label: isAr ? 'اختبار التوجيه' : isEn ? 'Placement Test' : "Test d'orientation",
+        value: scoreFilter,
+        onChange: (v) => setScoreFilter(v as 'All' | 'scored' | 'unscored'),
+        resetValue: 'All',
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: t('edu_filter_all'), count: eduAdmissions.length },
+          {
+            value: 'scored',
+            label: isAr ? 'مُقيّم' : isEn ? 'Scored' : 'Évalué',
+            count: eduAdmissions.filter((l) => Boolean(l.placementScore)).length,
+          },
+          {
+            value: 'unscored',
+            label: isAr ? 'قيد الانتظار' : isEn ? 'Unscored' : 'À évaluer',
+            count: eduAdmissions.filter((l) => !l.placementScore).length,
+          },
+        ],
+      },
       {
         id: 'branch',
         label: isAr ? 'الفرع / المؤسسة' : isEn ? 'Branch' : 'Branche',
@@ -342,23 +433,44 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         columns: 2,
         options: branchOpts,
       },
-      {
-        id: 'stage',
-        label: isAr ? 'مرحلة القبول' : isEn ? 'Admission Stage' : 'Étape du Pipeline',
-        value: stageFilter,
-        onChange: setStageFilter,
-        resetValue: 'All',
-        kind: 'segmented',
-        options: [
-          { value: 'All', label: t('edu_filter_all') },
-          ...stages.map((s) => ({ value: s.id, label: s.title })),
-        ],
-      },
     ];
-  }, [branchFilter, stageFilter, branchCounts, eduAdmissions.length, isAr, isEn, t, stages]);
+  }, [branchFilter, courseFilter, sourceFilter, scoreFilter, branchCounts, courseCounts, sourceCounts, eduAdmissions, isAr, isEn, t]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
+    if (courseFilter !== 'All') {
+      const courseTitle = courseCounts.get(courseFilter)?.title || courseFilter;
+      chips.push({
+        key: 'course',
+        label: `${isAr ? 'البرنامج' : isEn ? 'Course' : 'Formation'}: ${courseTitle}`,
+        onRemove: () => setCourseFilter('All'),
+      });
+    }
+    if (sourceFilter !== 'All') {
+      chips.push({
+        key: 'source',
+        label: `${isAr ? 'المصدر' : 'Source'}: ${sourceFilter}`,
+        onRemove: () => setSourceFilter('All'),
+      });
+    }
+    if (scoreFilter !== 'All') {
+      chips.push({
+        key: 'score',
+        label:
+          scoreFilter === 'scored'
+            ? isAr
+              ? 'مُقيّم'
+              : isEn
+              ? 'Scored'
+              : 'Évalué'
+            : isAr
+            ? 'بدون تقييم'
+            : isEn
+            ? 'Unscored'
+            : 'À évaluer',
+        onRemove: () => setScoreFilter('All'),
+      });
+    }
     if (branchFilter !== 'All') {
       chips.push({
         key: 'branch',
@@ -366,18 +478,14 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         onRemove: () => setBranchFilter('All'),
       });
     }
-    if (stageFilter !== 'All') {
-      const stageLabel = stages.find((s) => s.id === stageFilter)?.title || stageFilter;
-      chips.push({
-        key: 'stage',
-        label: stageLabel,
-        onRemove: () => setStageFilter('All'),
-      });
-    }
     return chips;
-  }, [branchFilter, stageFilter, stages, isAr, isEn]);
+  }, [branchFilter, courseFilter, sourceFilter, scoreFilter, courseCounts, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (stageFilter !== 'All' ? 1 : 0);
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) +
+    (courseFilter !== 'All' ? 1 : 0) +
+    (sourceFilter !== 'All' ? 1 : 0) +
+    (scoreFilter !== 'All' ? 1 : 0);
 
   const getLeadRowMeta = useCallback(
     (lead: EduAdmissionLead): KineticRowMeta => ({
@@ -732,26 +840,6 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       )}
 
       <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={viewLayout}
-            onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
-            onTransitionSettle={layoutTransition.notifySettled}
-            aria-label="Admissions View Mode"
-            options={[
-              {
-                value: 'kanban',
-                label: isAr ? 'كانبان' : 'Kanban',
-                count: totalLeads,
-              },
-              {
-                value: 'collection',
-                label: isAr ? 'سجل' : isEn ? 'Table' : 'Tableau',
-              },
-            ]}
-          />
-        </div>
-
         <ScreenCollectionToolbar
           title={
             isAr
@@ -771,20 +859,59 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
               ? 'Search leads by student, phone, desired course...'
               : 'Rechercher candidat, tél, formation...'
           }
+          statusValue={stageGroupFilter}
+          onStatusChange={(v) => setStageGroupFilter(v as 'all' | 'evaluating' | 'admitted' | 'enrolled')}
+          statusOptions={[
+            { value: 'all', label: t('edu_filter_all'), count: eduAdmissions.length },
+            {
+              value: 'evaluating',
+              label: isAr ? 'قيد التقييم' : isEn ? 'Evaluating' : 'En évaluation',
+              count: eduAdmissions.filter((l) => l.stage !== 'Admitted' && l.stage !== 'Enrolled').length,
+            },
+            {
+              value: 'admitted',
+              label: t('edu_stage_admitted'),
+              count: eduAdmissions.filter((l) => l.stage === 'Admitted').length,
+            },
+            {
+              value: 'enrolled',
+              label: t('edu_stage_enrolled'),
+              count: eduAdmissions.filter((l) => l.stage === 'Enrolled').length,
+            },
+          ]}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
           filterButtonRef={filterButtonRef}
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={collectionViewMode}
-          showViewToggle={viewLayout === 'collection'}
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
-          onViewTransitionSettle={collectionTransition.notifySettled}
+          showViewToggle
+          customViewOptions={[
+            { value: 'kanban', label: isAr ? 'كانبان' : 'Kanban', icon: <Kanban size={15} strokeWidth={2} aria-hidden="true" /> },
+            { value: 'list', label: isAr ? 'سجل' : isEn ? 'List' : 'Liste', icon: <List size={15} strokeWidth={2} aria-hidden="true" /> },
+            { value: 'grid', label: isAr ? 'بطاقات' : isEn ? 'Cards' : 'Grille', icon: <LayoutGrid size={15} strokeWidth={2} aria-hidden="true" /> },
+          ]}
+          customViewValue={viewLayout === 'kanban' ? 'kanban' : collectionViewMode}
+          onCustomViewChange={(m) => {
+            if (m === 'kanban') {
+              setViewLayout('kanban');
+            } else {
+              setViewLayout('collection');
+              setCollectionViewMode(m === 'grid' ? 'grid' : 'list');
+            }
+          }}
+          onViewTransitionSettle={
+            viewLayout === 'kanban' ? layoutTransition.notifySettled : collectionTransition.notifySettled
+          }
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
             setBranchFilter('All');
-            setStageFilter('All');
+            setStageGroupFilter('all');
+            setCourseFilter('All');
+            setSourceFilter('All');
+            setScoreFilter('All');
             setSearchQuery('');
           }}
         />
@@ -1010,7 +1137,9 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         hasActiveFilters={activeFiltersCount > 0}
         onResetFilters={() => {
           setBranchFilter('All');
-          setStageFilter('All');
+          setCourseFilter('All');
+          setSourceFilter('All');
+          setScoreFilter('All');
         }}
         sections={filterSections}
       />

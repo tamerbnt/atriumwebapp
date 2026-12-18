@@ -138,6 +138,8 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [urgencyFilter, setUrgencyFilter] = useState<string>('All');
+  const [doctorFilter, setDoctorFilter] = useState<string>('All');
+  const [paymentFilter, setPaymentFilter] = useState<string>('All');
   const [displayLayout, setDisplayLayout] = useState<'collection' | 'visual_queue'>('collection');
   const layoutTransition = useTabTransition(displayLayout, { kind: 'bead' });
   const settledDisplayLayout = layoutTransition.settledTab;
@@ -195,6 +197,11 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
       if (urgencyFilter !== 'All' && (c.urgencyLevel || 'Normal') !== urgencyFilter) {
         return false;
       }
+      if (doctorFilter !== 'All' && (c.doctorName || '') !== doctorFilter) {
+        return false;
+      }
+      if (paymentFilter === 'paid' && !c.isPaid) return false;
+      if (paymentFilter === 'unpaid' && c.isPaid) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matches =
@@ -212,6 +219,8 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
     consultations,
     branchFilter,
     urgencyFilter,
+    doctorFilter,
+    paymentFilter,
     searchQuery,
     statusFilter,
     branchesById,
@@ -339,33 +348,28 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
     setStatusFilter('all');
     setBranchFilter('All');
     setUrgencyFilter('All');
+    setDoctorFilter('All');
+    setPaymentFilter('All');
   }, []);
 
+  const doctorCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    consultations.forEach((c) => {
+      if (c.doctorName) {
+        map.set(c.doctorName, (map.get(c.doctorName) || 0) + 1);
+      }
+    });
+    return map;
+  }, [consultations]);
+
   const activeFiltersCount =
-    (statusFilter !== 'all' ? 1 : 0) +
     (branchFilter !== 'All' ? 1 : 0) +
-    (urgencyFilter !== 'All' ? 1 : 0);
+    (urgencyFilter !== 'All' ? 1 : 0) +
+    (doctorFilter !== 'All' ? 1 : 0) +
+    (paymentFilter !== 'All' ? 1 : 0);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (statusFilter !== 'all') {
-      chips.push({
-        key: 'status',
-        label:
-          statusFilter === 'waiting'
-            ? isAr
-              ? 'منتظر'
-              : 'En attente'
-            : statusFilter === 'in_progress'
-            ? isAr
-              ? 'فحص'
-              : 'En consultation'
-            : isAr
-            ? 'مكتمل'
-            : 'Clôturés',
-        onRemove: () => setStatusFilter('all'),
-      });
-    }
     if (branchFilter !== 'All') {
       chips.push({
         key: 'branch',
@@ -380,24 +384,72 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
         onRemove: () => setUrgencyFilter('All'),
       });
     }
+    if (doctorFilter !== 'All') {
+      chips.push({
+        key: 'doctor',
+        label: doctorFilter,
+        onRemove: () => setDoctorFilter('All'),
+      });
+    }
+    if (paymentFilter !== 'All') {
+      chips.push({
+        key: 'payment',
+        label: paymentFilter === 'paid'
+          ? isAr ? 'مدفوع' : isFr ? 'Réglé' : 'Paid'
+          : isAr ? 'غير مدفوع' : isFr ? 'À régler' : 'Unpaid',
+        onRemove: () => setPaymentFilter('All'),
+      });
+    }
     return chips;
-  }, [statusFilter, branchFilter, urgencyFilter, isAr, isFr]);
+  }, [branchFilter, urgencyFilter, doctorFilter, paymentFilter, isAr, isFr]);
 
   const filterSections: KineticFilterSection[] = useMemo(
     () => [
       {
-        id: 'status',
-        label: isAr ? 'حالة الدور' : isFr ? 'Statut Triage' : 'Queue Status',
-        value: statusFilter,
-        onChange: setStatusFilter,
+        id: 'urgency',
+        label: isAr ? 'درجة الاستعجال' : isFr ? 'Niveau de Priorité' : 'Urgency Level',
+        value: urgencyFilter,
+        onChange: setUrgencyFilter,
         kind: 'segmented',
         options: [
-          { value: 'all', label: isAr ? 'الكل' : isFr ? 'Tous' : 'All', count: queueCounts.all },
-          { value: 'waiting', label: isAr ? 'منتظر' : isFr ? 'Attente' : 'Waiting', count: queueCounts.waiting },
-          { value: 'in_progress', label: isAr ? 'فحص' : isFr ? 'En cours' : 'Exam', count: queueCounts.in_progress },
-          { value: 'completed', label: isAr ? 'مكتمل' : isFr ? 'Clôturés' : 'Done', count: queueCounts.completed },
+          { value: 'All', label: isAr ? 'الكل' : isFr ? 'Tous' : 'All' },
+          { value: 'Normal', label: 'Normal' },
+          { value: 'Prioritaire', label: 'Prioritaire' },
+          { value: 'Urgence', label: 'Urgence' },
         ],
       },
+      {
+        id: 'payment',
+        label: isAr ? 'حالة الدفع' : isFr ? 'Encaissement' : 'Payment',
+        value: paymentFilter,
+        onChange: setPaymentFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isFr ? 'Tous' : 'All', count: consultations.length },
+          { value: 'paid', label: isAr ? 'مسدد' : isFr ? 'Réglés' : 'Paid', count: consultations.filter((c) => c.isPaid).length },
+          { value: 'unpaid', label: isAr ? 'قيد الانتظار' : isFr ? 'À régler' : 'Unpaid', count: consultations.filter((c) => !c.isPaid).length },
+        ],
+      },
+      ...(doctorCounts.size > 0
+        ? [
+            {
+              id: 'doctor',
+              label: isAr ? 'الطبيب' : isFr ? 'Médecin / Praticien' : 'Practitioner',
+              value: doctorFilter,
+              onChange: setDoctorFilter,
+              kind: 'tiles' as const,
+              columns: 2 as const,
+              options: [
+                { value: 'All', label: isAr ? 'الكل' : isFr ? 'Tous' : 'All', count: consultations.length },
+                ...Array.from(doctorCounts.entries()).map(([doc, count]) => ({
+                  value: doc,
+                  label: doc,
+                  count,
+                })),
+              ],
+            },
+          ]
+        : []),
       {
         id: 'branch',
         label: isAr ? 'الفرع / العيادة' : isFr ? 'Branche / Clinique' : 'Branch / Clinic',
@@ -418,21 +470,8 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
           })),
         ],
       },
-      {
-        id: 'urgency',
-        label: isAr ? 'درجة الاستعجال' : isFr ? 'Niveau de Priorité' : 'Urgency Level',
-        value: urgencyFilter,
-        onChange: setUrgencyFilter,
-        kind: 'segmented',
-        options: [
-          { value: 'All', label: isAr ? 'الكل' : isFr ? 'Tous' : 'All' },
-          { value: 'Normal', label: 'Normal' },
-          { value: 'Prioritaire', label: 'Prioritaire' },
-          { value: 'Urgence', label: 'Urgence' },
-        ],
-      },
     ],
-    [statusFilter, branchFilter, urgencyFilter, queueCounts, consultations.length, branchCounts, isAr, isFr]
+    [urgencyFilter, paymentFilter, doctorFilter, doctorCounts, branchFilter, consultations, branchCounts, isAr, isFr]
   );
 
   const columns: ColumnDefinition<MedicalConsultation>[] = useMemo(
@@ -678,26 +717,6 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
           />
 
           <ScreenPod>
-            <div className="mb-4">
-              <BeadTabs
-                value={displayLayout}
-                onValueChange={(val) => setDisplayLayout(val as 'collection' | 'visual_queue')}
-                onTransitionSettle={layoutTransition.notifySettled}
-                aria-label={isAr ? 'طريقة عرض قائمة الانتظار' : 'Affichage File de Triage'}
-                options={[
-                  {
-                    value: 'collection',
-                    icon: <List size={16} strokeWidth={2} aria-hidden="true" />,
-                    label: isAr ? 'الجدول' : 'Registre',
-                  },
-                  {
-                    value: 'visual_queue',
-                    icon: <LayoutGrid size={16} strokeWidth={2} aria-hidden="true" />,
-                    label: isAr ? 'لوحة الانتظار' : 'File Visuelle',
-                  },
-                ]}
-              />
-            </div>
             <ScreenCollectionToolbar
               title={isAr ? 'سجل الاستشارات والفرز' : 'Registre des Consultations & Triage'}
               liveRegionText={`${sortedConsultations.length} ${isAr ? 'استشارة' : 'consultations'}`}
@@ -738,8 +757,38 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
               onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
-              onViewTransitionSettle={viewTransition.notifySettled}
-              showViewToggle={displayLayout === 'collection'}
+              showViewToggle
+              customViewOptions={[
+                {
+                  value: 'list',
+                  icon: <List size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  'aria-label': isAr ? 'الجدول' : 'Registre',
+                },
+                {
+                  value: 'grid',
+                  icon: <LayoutGrid size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  'aria-label': isAr ? 'شبكة' : 'Grille',
+                },
+                {
+                  value: 'visual_queue',
+                  icon: <Tv size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  'aria-label': isAr ? 'لوحة الانتظار' : 'File Visuelle',
+                },
+              ]}
+              customViewValue={displayLayout === 'visual_queue' ? 'visual_queue' : viewMode}
+              onCustomViewChange={(val) => {
+                if (val === 'visual_queue') {
+                  setDisplayLayout('visual_queue');
+                } else {
+                  setDisplayLayout('collection');
+                  setViewMode(val === 'grid' ? 'grid' : 'list');
+                }
+              }}
+              onViewTransitionSettle={
+                displayLayout === 'visual_queue'
+                  ? layoutTransition.notifySettled
+                  : viewTransition.notifySettled
+              }
               onExport={handleExportCsv}
               activeChips={activeChips}
               onResetAllFilters={handleResetFilters}

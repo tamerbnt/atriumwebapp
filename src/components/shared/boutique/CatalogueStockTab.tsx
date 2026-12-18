@@ -110,6 +110,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
     const [searchQuery, setSearchQuery] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('All');
     const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'ok' | 'low' | 'out'>('all');
+    const [tvaFilter, setTvaFilter] = useState<'all' | '19' | '9' | '0'>('all');
+    const [kindFilter, setKindFilter] = useState<'all' | 'product' | 'service'>('all');
     const [branchFilter, setBranchFilter] = useState('All');
     const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
     const [sortBy, setSortBy] = useState('name');
@@ -189,6 +191,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
       const q = searchQuery.trim().toLowerCase();
       return items.filter((it) => {
         if (categoryFilter !== 'All' && it.category !== categoryFilter) return false;
+        if (kindFilter !== 'all' && it.kind !== kindFilter) return false;
+        if (tvaFilter !== 'all' && String(it.taxRate ?? 19) !== tvaFilter) return false;
         if (branchFilter !== 'All') {
           const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
           if (bName !== branchFilter) return false;
@@ -210,7 +214,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
         }
         return true;
       });
-    }, [items, categoryFilter, branchFilter, stockStatusFilter, searchQuery, branchesById, currentBranch, language]);
+    }, [items, categoryFilter, kindFilter, tvaFilter, branchFilter, stockStatusFilter, searchQuery, branchesById, currentBranch, language]);
 
     const sortedItems = useMemo(() => {
       const sign = sortDir === 'asc' ? 1 : -1;
@@ -409,11 +413,18 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           onRemove: () => setCategoryFilter('All'),
         });
       }
-      if (stockStatusFilter !== 'all') {
+      if (kindFilter !== 'all') {
         chips.push({
-          key: 'stock',
-          label: `${strings.stockStatusFilter}: ${stockStatusFilter}`,
-          onRemove: () => setStockStatusFilter('all'),
+          key: 'kind',
+          label: `${isAr ? 'النوع' : isEn ? 'Type' : 'Type'}: ${kindFilter === 'service' ? strings.serviceTag : isAr ? 'منتج' : isEn ? 'Product' : 'Article'}`,
+          onRemove: () => setKindFilter('all'),
+        });
+      }
+      if (tvaFilter !== 'all') {
+        chips.push({
+          key: 'tva',
+          label: `TVA: ${tvaFilter}%`,
+          onRemove: () => setTvaFilter('all'),
         });
       }
       if (branchFilter !== 'All') {
@@ -424,9 +435,10 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
         });
       }
       return chips;
-    }, [categoryFilter, stockStatusFilter, branchFilter, strings]);
+    }, [categoryFilter, kindFilter, tvaFilter, branchFilter, strings, isAr, isEn]);
 
     const filterSections: KineticFilterSection[] = useMemo(() => {
+      const hasServices = items.some((it) => it.kind === 'service');
       const s: KineticFilterSection[] = [
         {
           id: 'category',
@@ -441,19 +453,33 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           ],
         },
         {
-          id: 'stock',
-          label: strings.stockStatusFilter,
+          id: 'tva',
+          label: isAr ? 'ضريبة القيمة المضافة' : isEn ? 'VAT Rate' : 'Taux TVA',
           kind: 'segmented',
-          value: stockStatusFilter,
-          onChange: (v) => setStockStatusFilter(v as any),
+          value: tvaFilter,
+          onChange: (v) => setTvaFilter(v as 'all' | '19' | '9' | '0'),
           options: [
-            { value: 'all', label: strings.allStockStatuses },
-            { value: 'ok', label: strings.stockOkLabel },
-            { value: 'low', label: strings.stockLowLabel },
-            { value: 'out', label: strings.stockOutLabel },
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+            { value: '19', label: '19%' },
+            { value: '9', label: '9%' },
+            { value: '0', label: '0%' },
           ],
         },
       ];
+      if (hasServices) {
+        s.push({
+          id: 'kind',
+          label: isAr ? 'طبيعة الصنف' : isEn ? 'Item Type' : 'Nature',
+          kind: 'segmented',
+          value: kindFilter,
+          onChange: (v) => setKindFilter(v as 'all' | 'product' | 'service'),
+          options: [
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+            { value: 'product', label: isAr ? 'منتج' : isEn ? 'Products' : 'Articles' },
+            { value: 'service', label: strings.serviceTag },
+          ],
+        });
+      }
       if (metrics.branchOptions.length > 1) {
         s.push({
           id: 'branch',
@@ -466,7 +492,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
         });
       }
       return s;
-    }, [strings, categoryFilter, stockStatusFilter, branchFilter, metrics]);
+    }, [items, strings, categoryFilter, tvaFilter, kindFilter, branchFilter, metrics, isAr, isEn]);
 
     const getRowMeta = (it: BoutiqueCatalogItem): Partial<KineticRowData> => {
       const isOut = it.kind !== 'service' && it.stockQuantity <= 0;
@@ -597,6 +623,14 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder={strings.searchPlaceholder}
+            statusOptions={[
+              { value: 'all', label: strings.allStockStatuses },
+              { value: 'ok', label: strings.stockOkLabel },
+              { value: 'low', label: strings.stockLowLabel },
+              { value: 'out', label: strings.stockOutLabel },
+            ]}
+            statusValue={stockStatusFilter}
+            onStatusChange={(v) => setStockStatusFilter(v as 'all' | 'ok' | 'low' | 'out')}
             viewMode={viewMode}
             onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
             hasActiveAdvancedFilters={activeChips.length > 0}
@@ -609,6 +643,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               setSearchQuery('');
               setCategoryFilter('All');
               setStockStatusFilter('all');
+              setTvaFilter('all');
+              setKindFilter('all');
               setBranchFilter('All');
             }}
             onExport={() => {
@@ -652,11 +688,13 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             activeChips={activeChips}
-            hasActiveFilters={activeChips.length > 0 || searchQuery.trim().length > 0}
+            hasActiveFilters={activeChips.length > 0 || stockStatusFilter !== 'all' || searchQuery.trim().length > 0}
             onResetFilters={() => {
               setSearchQuery('');
               setCategoryFilter('All');
               setStockStatusFilter('all');
+              setTvaFilter('all');
+              setKindFilter('all');
               setBranchFilter('All');
             }}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -729,7 +767,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
           sections={filterSections}
           onResetFilters={() => {
             setCategoryFilter('All');
-            setStockStatusFilter('all');
+            setTvaFilter('all');
+            setKindFilter('all');
             setBranchFilter('All');
           }}
         />

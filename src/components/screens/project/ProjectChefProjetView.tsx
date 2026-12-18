@@ -433,7 +433,9 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   // Catalog state
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogTypeFilter, setCatalogTypeFilter] = useState<'all' | 'custom' | 'standard'>('all');
   const [catalogCategory, setCatalogCategory] = useState('all');
+  const [catalogMaterial, setCatalogMaterial] = useState('all');
   const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid' | 'calendar'>('grid');
   const [isCatalogFilterOpen, setIsCatalogFilterOpen] = useState(false);
   const catalogFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -443,6 +445,8 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   // Orders state
   const [ordersSearch, setOrdersSearch] = useState('');
   const [ordersStatusFilter, setOrdersStatusFilter] = useState('all');
+  const [ordersProjectFilter, setOrdersProjectFilter] = useState('all');
+  const [ordersBatGateFilter, setOrdersBatGateFilter] = useState<'all' | 'ready' | 'blocked'>('all');
   const [ordersViewMode, setOrdersViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [isOrdersFilterOpen, setIsOrdersFilterOpen] = useState(false);
   const ordersFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -456,6 +460,8 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   // BAT state
   const [batSearch, setBatSearch] = useState('');
   const [batStatusFilter, setBatStatusFilter] = useState('all');
+  const [batProjectFilter, setBatProjectFilter] = useState('all');
+  const [batFormatFilter, setBatFormatFilter] = useState('all');
   const [batViewMode, setBatViewMode] = useState<'list' | 'grid' | 'calendar'>('grid');
   const [isBatFilterOpen, setIsBatFilterOpen] = useState(false);
   const batFilterRef = useRef<HTMLButtonElement | null>(null);
@@ -466,6 +472,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   // Expenses state
   const [expenseSearch, setExpenseSearch] = useState('');
+  const [expenseStatusFilter, setExpenseStatusFilter] = useState('all');
+  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('all');
+  const [expenseComplianceFilter, setExpenseComplianceFilter] = useState<'all' | 'nif' | 'missing_receipt'>('all');
+  const [isExpenseFilterOpen, setIsExpenseFilterOpen] = useState(false);
+  const expenseFilterRef = useRef<HTMLButtonElement | null>(null);
   const [expenseViewMode, setExpenseViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<Set<string>>(() => new Set<string>());
   const [inspectedExpense, setInspectedExpense] = useState<PMExpense | null>(null);
@@ -618,14 +629,22 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   const filteredProjectExpenses = useMemo(() => {
     const q = expenseSearch.toLowerCase().trim();
-    if (!q) return projectExpenses;
-    return projectExpenses.filter(
-      (e) =>
+    return projectExpenses.filter((e) => {
+      if (expenseStatusFilter !== 'all' && e.status !== expenseStatusFilter) return false;
+      if (expenseCategoryFilter !== 'all' && e.category !== expenseCategoryFilter) return false;
+      if (expenseComplianceFilter !== 'all') {
+        const comp = evaluateExpenseReceiptCompliance(e);
+        if (expenseComplianceFilter === 'nif' && !e.hasFiscalInvoice) return false;
+        if (expenseComplianceFilter === 'missing_receipt' && !comp.missingReceiptFlagged) return false;
+      }
+      if (!q) return true;
+      return (
         e.title.toLowerCase().includes(q) ||
         e.declaredByUserName.toLowerCase().includes(q) ||
         e.category.toLowerCase().includes(q)
-    );
-  }, [projectExpenses, expenseSearch]);
+      );
+    });
+  }, [projectExpenses, expenseSearch, expenseStatusFilter, expenseCategoryFilter, expenseComplianceFilter]);
 
   const totalExpensesSpent = useMemo(
     () => projectExpenses.reduce((acc, e) => acc + e.amountDzd, 0),
@@ -845,10 +864,15 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         item.title.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         item.sku.toLowerCase().includes(q);
+      const matchType =
+        catalogTypeFilter === 'all' ||
+        (catalogTypeFilter === 'custom' && item.isCustomizable) ||
+        (catalogTypeFilter === 'standard' && !item.isCustomizable);
       const matchCat = catalogCategory === 'all' || item.category === catalogCategory;
-      return matchQ && matchCat;
+      const matchMat = catalogMaterial === 'all' || item.material === catalogMaterial;
+      return matchQ && matchType && matchCat && matchMat;
     });
-  }, [pmCollateralCatalog, catalogSearch, catalogCategory]);
+  }, [pmCollateralCatalog, catalogSearch, catalogTypeFilter, catalogCategory, catalogMaterial]);
 
   const filteredOrders = useMemo(() => {
     const q = ordersSearch.toLowerCase().trim();
@@ -868,9 +892,15 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         ordersStatusFilter === 'all' ||
         order.status === ordersStatusFilter ||
         order.status === normalizedFilter;
-      return matchQ && matchStatus;
+      const matchProject = ordersProjectFilter === 'all' || order.projectTitle === ordersProjectFilter;
+      const blocked = isOrderBlockedByBat(order);
+      const matchBatGate =
+        ordersBatGateFilter === 'all' ||
+        (ordersBatGateFilter === 'blocked' && blocked) ||
+        (ordersBatGateFilter === 'ready' && !blocked);
+      return matchQ && matchStatus && matchProject && matchBatGate;
     });
-  }, [pmPrintOrders, ordersSearch, ordersStatusFilter]);
+  }, [pmPrintOrders, ordersSearch, ordersStatusFilter, ordersProjectFilter, ordersBatGateFilter, isOrderBlockedByBat]);
 
   const sortedOrders = useMemo(() => {
     return [...filteredOrders].sort((a, b) => {
@@ -900,7 +930,9 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           b.title.toLowerCase().includes(q) ||
           b.projectTitle.toLowerCase().includes(q);
         const matchStatus = batStatusFilter === 'all' || b.approvalStatus === batStatusFilter;
-        return matchQ && matchStatus;
+        const matchProj = batProjectFilter === 'all' || b.projectTitle === batProjectFilter;
+        const matchFmt = batFormatFilter === 'all' || b.fileFormat.toLowerCase() === batFormatFilter;
+        return matchQ && matchStatus && matchProj && matchFmt;
       })
       .sort((a, b) => {
         const aP = pinnedBatIds.has(a.id);
@@ -909,7 +941,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         if (!aP && bP) return 1;
         return 0;
       });
-  }, [pmBatDeliverables, batSearch, batStatusFilter, pinnedBatIds]);
+  }, [pmBatDeliverables, batSearch, batStatusFilter, batProjectFilter, batFormatFilter, pinnedBatIds]);
 
   const activeOrder = useMemo(
     () => (inspectedOrder ? pmPrintOrders.find((o) => o.id === inspectedOrder.id) || inspectedOrder : null),
@@ -1957,30 +1989,33 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   isAr ? 'بحث بالاسم أو SKU...' : isEn ? 'Search totem, rollup, stand...' : 'Rechercher totem, rollup, stand...'
                 }
                 statusOptions={[
-                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmCollateralCatalog.length },
-                  { value: 'stand', label: isAr ? 'منصات' : isEn ? 'Stands' : 'Stands' },
-                  { value: 'pos_display', label: isAr ? 'حوامل' : isEn ? 'Displays' : 'PLV' },
-                  { value: 'banner', label: isAr ? 'لافتات' : isEn ? 'Banners' : 'Bannières' },
-                  { value: 'apparel', label: isAr ? 'ألبسة' : isEn ? 'Apparel' : 'Textiles' },
+                  { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: pmCollateralCatalog.length },
+                  { value: 'custom', label: isAr ? 'حسب الطلب' : isEn ? 'Custom' : 'Personnalisables' },
+                  { value: 'standard', label: isAr ? 'قياسي' : isEn ? 'Standard' : 'Standards' },
                 ]}
-                statusValue={catalogCategory}
-                onStatusChange={setCatalogCategory}
-                hasActiveAdvancedFilters={catalogCategory !== 'all'}
-                activeFiltersCount={catalogCategory !== 'all' ? 1 : 0}
+                statusValue={catalogTypeFilter}
+                onStatusChange={(v) => setCatalogTypeFilter(v as typeof catalogTypeFilter)}
+                hasActiveAdvancedFilters={catalogCategory !== 'all' || catalogMaterial !== 'all'}
+                activeFiltersCount={(catalogCategory !== 'all' ? 1 : 0) + (catalogMaterial !== 'all' ? 1 : 0)}
                 isFilterModalOpen={isCatalogFilterOpen}
                 filterButtonRef={catalogFilterRef}
                 onToggleFilterModal={() => setIsCatalogFilterOpen((p) => !p)}
                 viewMode={catalogViewMode}
                 onViewModeChange={setCatalogViewMode}
                 onViewTransitionSettle={catalogViewTransition.notifySettled}
-                activeChips={
-                  catalogCategory !== 'all'
+                activeChips={[
+                  ...(catalogCategory !== 'all'
                     ? [{ key: 'cat', label: catalogCategory, onRemove: () => setCatalogCategory('all') }]
-                    : []
-                }
+                    : []),
+                  ...(catalogMaterial !== 'all'
+                    ? [{ key: 'mat', label: catalogMaterial, onRemove: () => setCatalogMaterial('all') }]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setCatalogSearch('');
+                  setCatalogTypeFilter('all');
                   setCatalogCategory('all');
+                  setCatalogMaterial('all');
                 }}
               />
 
@@ -2108,8 +2143,8 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 ]}
                 statusValue={ordersStatusFilter}
                 onStatusChange={setOrdersStatusFilter}
-                hasActiveAdvancedFilters={ordersStatusFilter !== 'all'}
-                activeFiltersCount={ordersStatusFilter !== 'all' ? 1 : 0}
+                hasActiveAdvancedFilters={ordersProjectFilter !== 'all' || ordersBatGateFilter !== 'all'}
+                activeFiltersCount={(ordersProjectFilter !== 'all' ? 1 : 0) + (ordersBatGateFilter !== 'all' ? 1 : 0)}
                 isFilterModalOpen={isOrdersFilterOpen}
                 filterButtonRef={ordersFilterRef}
                 onToggleFilterModal={() => setIsOrdersFilterOpen((p) => !p)}
@@ -2117,20 +2152,28 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 onViewModeChange={setOrdersViewMode}
                 onViewTransitionSettle={ordersViewTransition.notifySettled}
                 onExport={handleExportOrdersCsv}
-                activeChips={
-                  ordersStatusFilter !== 'all'
+                activeChips={[
+                  ...(ordersProjectFilter !== 'all'
+                    ? [{ key: 'project', label: ordersProjectFilter, onRemove: () => setOrdersProjectFilter('all') }]
+                    : []),
+                  ...(ordersBatGateFilter !== 'all'
                     ? [
                         {
-                          key: 'status',
-                          label: getOrderStatusBadge(ordersStatusFilter, language).label,
-                          onRemove: () => setOrdersStatusFilter('all'),
+                          key: 'batGate',
+                          label:
+                            ordersBatGateFilter === 'blocked'
+                              ? isAr ? 'بانتظار BAT' : isEn ? 'Blocked by BAT' : 'Bloqué BAT'
+                              : isAr ? 'BAT معتمد' : isEn ? 'BAT Ready' : 'BAT Validé',
+                          onRemove: () => setOrdersBatGateFilter('all'),
                         },
                       ]
-                    : []
-                }
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setOrdersSearch('');
                   setOrdersStatusFilter('all');
+                  setOrdersProjectFilter('all');
+                  setOrdersBatGateFilter('all');
                 }}
               />
 
@@ -2285,31 +2328,27 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 ]}
                 statusValue={batStatusFilter}
                 onStatusChange={setBatStatusFilter}
-                hasActiveAdvancedFilters={batStatusFilter !== 'all'}
-                activeFiltersCount={batStatusFilter !== 'all' ? 1 : 0}
+                hasActiveAdvancedFilters={batProjectFilter !== 'all' || batFormatFilter !== 'all'}
+                activeFiltersCount={(batProjectFilter !== 'all' ? 1 : 0) + (batFormatFilter !== 'all' ? 1 : 0)}
                 isFilterModalOpen={isBatFilterOpen}
                 filterButtonRef={batFilterRef}
                 onToggleFilterModal={() => setIsBatFilterOpen((p) => !p)}
                 viewMode={batViewMode}
                 onViewModeChange={setBatViewMode}
                 onViewTransitionSettle={batViewTransition.notifySettled}
-                activeChips={
-                  batStatusFilter !== 'all'
-                    ? [
-                        {
-                          key: 'batStatus',
-                          label: getBatStatusBadge(
-                            batStatusFilter as PMBatDeliverable['approvalStatus'],
-                            language
-                          ).label,
-                          onRemove: () => setBatStatusFilter('all'),
-                        },
-                      ]
-                    : []
-                }
+                activeChips={[
+                  ...(batProjectFilter !== 'all'
+                    ? [{ key: 'batProject', label: batProjectFilter, onRemove: () => setBatProjectFilter('all') }]
+                    : []),
+                  ...(batFormatFilter !== 'all'
+                    ? [{ key: 'batFormat', label: batFormatFilter.toUpperCase(), onRemove: () => setBatFormatFilter('all') }]
+                    : []),
+                ]}
                 onResetAllFilters={() => {
                   setBatSearch('');
                   setBatStatusFilter('all');
+                  setBatProjectFilter('all');
+                  setBatFormatFilter('all');
                 }}
               />
 
@@ -2510,9 +2549,45 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   searchPlaceholder={
                     isAr ? 'بحث بالعنوان أو المصرح...' : isEn ? 'Search expense title...' : 'Rechercher par titre de dépense...'
                   }
+                  statusOptions={[
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: projectExpenses.length },
+                    { value: 'pending_direction_approval', label: isAr ? 'قيد الانتظار' : isEn ? 'Pending' : 'En attente' },
+                    { value: 'approved_by_direction', label: isAr ? 'معتمدة' : isEn ? 'Approved' : 'Validées' },
+                    { value: 'rejected', label: isAr ? 'مرفوضة' : isEn ? 'Rejected' : 'Rejetées' },
+                  ]}
+                  statusValue={expenseStatusFilter}
+                  onStatusChange={setExpenseStatusFilter}
+                  hasActiveAdvancedFilters={expenseCategoryFilter !== 'all' || expenseComplianceFilter !== 'all'}
+                  activeFiltersCount={(expenseCategoryFilter !== 'all' ? 1 : 0) + (expenseComplianceFilter !== 'all' ? 1 : 0)}
+                  isFilterModalOpen={isExpenseFilterOpen}
+                  filterButtonRef={expenseFilterRef}
+                  onToggleFilterModal={() => setIsExpenseFilterOpen((p) => !p)}
                   viewMode={expenseViewMode}
                   onViewModeChange={setExpenseViewMode}
                   onViewTransitionSettle={expenseViewTransition.notifySettled}
+                  activeChips={[
+                    ...(expenseCategoryFilter !== 'all'
+                      ? [{ key: 'expCat', label: expenseCategoryFilter, onRemove: () => setExpenseCategoryFilter('all') }]
+                      : []),
+                    ...(expenseComplianceFilter !== 'all'
+                      ? [
+                          {
+                            key: 'expComp',
+                            label:
+                              expenseComplianceFilter === 'nif'
+                                ? 'Facture NIF'
+                                : t('pm_depth_missing_receipt_short'),
+                            onRemove: () => setExpenseComplianceFilter('all'),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  onResetAllFilters={() => {
+                    setExpenseSearch('');
+                    setExpenseStatusFilter('all');
+                    setExpenseCategoryFilter('all');
+                    setExpenseComplianceFilter('all');
+                  }}
                 />
                 <TabTransitionPanel
                   isSwitching={expenseViewTransition.isSwitching}
@@ -2745,24 +2820,43 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         language={language}
         displayCount={filteredCatalog.length}
         entityPluralLabel={isAr ? 'دعامات' : isEn ? 'items' : 'supports'}
-        hasActiveFilters={catalogCategory !== 'all'}
+        hasActiveFilters={catalogCategory !== 'all' || catalogMaterial !== 'all'}
         onResetFilters={() => {
-          setCatalogSearch('');
           setCatalogCategory('all');
+          setCatalogMaterial('all');
         }}
         sections={[
           {
             id: 'category',
-            kind: 'segmented',
+            kind: 'tiles',
+            columns: 2,
             label: isAr ? 'الفئة' : isEn ? 'Category' : 'Catégorie POSM',
             value: catalogCategory,
             onChange: setCatalogCategory,
+            resetValue: 'all',
             options: [
               { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: pmCollateralCatalog.length },
               { value: 'stand', label: 'Stands' },
               { value: 'pos_display', label: 'PLV / Totems' },
               { value: 'banner', label: 'Bannières' },
               { value: 'apparel', label: 'Textiles' },
+            ],
+          },
+          {
+            id: 'material',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'المادة / الخامة' : isEn ? 'Material' : 'Support / Matière',
+            value: catalogMaterial,
+            onChange: setCatalogMaterial,
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'جميع المواد' : isEn ? 'All Materials' : 'Toutes matières', count: pmCollateralCatalog.length },
+              ...Array.from(new Set(pmCollateralCatalog.map((i) => i.material).filter(Boolean))).map((m) => ({
+                value: m,
+                label: m,
+                count: pmCollateralCatalog.filter((i) => i.material === m).length,
+              })),
             ],
           },
         ]}
@@ -2775,24 +2869,40 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         language={language}
         displayCount={sortedOrders.length}
         entityPluralLabel={isAr ? 'طلبات' : isEn ? 'orders' : 'commandes'}
-        hasActiveFilters={ordersStatusFilter !== 'all'}
+        hasActiveFilters={ordersProjectFilter !== 'all' || ordersBatGateFilter !== 'all'}
         onResetFilters={() => {
-          setOrdersSearch('');
-          setOrdersStatusFilter('all');
+          setOrdersProjectFilter('all');
+          setOrdersBatGateFilter('all');
         }}
         sections={[
           {
-            id: 'orderStatus',
-            kind: 'segmented',
-            label: isAr ? 'حالة الطباعة' : isEn ? 'Production Status' : 'Statut Production',
-            value: ordersStatusFilter,
-            onChange: setOrdersStatusFilter,
+            id: 'orderProject',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'المشروع / الحملة' : isEn ? 'Project / Campaign' : 'Projet / Campagne',
+            value: ordersProjectFilter,
+            onChange: setOrdersProjectFilter,
+            resetValue: 'all',
             options: [
-              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: pmPrintOrders.length },
-              { value: 'sent_to_crea', label: 'Transmis Créa' },
-              { value: 'bat_in_progress', label: 'BAT en cours' },
-              { value: 'in_print', label: "Chez l'Imprimeur" },
-              { value: 'delivered', label: 'Livré' },
+              { value: 'all', label: isAr ? 'جميع المشاريع' : isEn ? 'All Projects' : 'Tous projets', count: pmPrintOrders.length },
+              ...Array.from(new Set(pmPrintOrders.map((o) => o.projectTitle).filter(Boolean))).map((pt) => ({
+                value: pt,
+                label: pt,
+                count: pmPrintOrders.filter((o) => o.projectTitle === pt).length,
+              })),
+            ],
+          },
+          {
+            id: 'batGate',
+            kind: 'segmented',
+            label: isAr ? 'جاهزية BAT للطباعة' : isEn ? 'BAT Clearance' : 'Conformité BAT',
+            value: ordersBatGateFilter,
+            onChange: (v) => setOrdersBatGateFilter(v as typeof ordersBatGateFilter),
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+              { value: 'ready', label: isAr ? 'BAT معتمد' : isEn ? 'BAT Ready' : 'BAT Validé' },
+              { value: 'blocked', label: isAr ? 'معلق بـ BAT' : isEn ? 'Blocked' : 'Bloqué BAT' },
             ],
           },
         ]}
@@ -2805,23 +2915,86 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         language={language}
         displayCount={filteredBats.length}
         entityPluralLabel="BAT"
-        hasActiveFilters={batStatusFilter !== 'all'}
+        hasActiveFilters={batProjectFilter !== 'all' || batFormatFilter !== 'all'}
         onResetFilters={() => {
-          setBatSearch('');
-          setBatStatusFilter('all');
+          setBatProjectFilter('all');
+          setBatFormatFilter('all');
         }}
         sections={[
           {
-            id: 'batStatus',
-            kind: 'segmented',
-            label: isAr ? 'حالة المراجعة' : isEn ? 'Review Status' : 'Statut Validation',
-            value: batStatusFilter,
-            onChange: setBatStatusFilter,
+            id: 'batProject',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'المشروع / الحملة' : isEn ? 'Project / Campaign' : 'Projet / Campagne',
+            value: batProjectFilter,
+            onChange: setBatProjectFilter,
+            resetValue: 'all',
             options: [
-              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: pmBatDeliverables.length },
-              { value: 'pending_review', label: 'En Attente' },
-              { value: 'approved', label: 'Validés' },
-              { value: 'revision_requested', label: 'Corrections' },
+              { value: 'all', label: isAr ? 'جميع المشاريع' : isEn ? 'All Projects' : 'Tous projets', count: pmBatDeliverables.length },
+              ...Array.from(new Set(pmBatDeliverables.map((b) => b.projectTitle).filter(Boolean))).map((pt) => ({
+                value: pt,
+                label: pt,
+                count: pmBatDeliverables.filter((b) => b.projectTitle === pt).length,
+              })),
+            ],
+          },
+          {
+            id: 'batFormat',
+            kind: 'segmented',
+            label: isAr ? 'صيغة الملف' : isEn ? 'File Format' : 'Format Fichier',
+            value: batFormatFilter,
+            onChange: setBatFormatFilter,
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+              ...Array.from(new Set(pmBatDeliverables.map((b) => b.fileFormat.toLowerCase()).filter(Boolean))).map((fmt) => ({
+                value: fmt,
+                label: fmt.toUpperCase(),
+              })),
+            ],
+          },
+        ]}
+      />
+
+      <KineticFilterModal
+        isOpen={isExpenseFilterOpen}
+        onClose={() => setIsExpenseFilterOpen(false)}
+        triggerRef={expenseFilterRef}
+        language={language}
+        displayCount={filteredProjectExpenses.length}
+        entityPluralLabel={isAr ? 'مصاريف' : isEn ? 'expenses' : 'dépenses'}
+        hasActiveFilters={expenseCategoryFilter !== 'all' || expenseComplianceFilter !== 'all'}
+        onResetFilters={() => {
+          setExpenseCategoryFilter('all');
+          setExpenseComplianceFilter('all');
+        }}
+        sections={[
+          {
+            id: 'expenseCategory',
+            kind: 'tiles',
+            columns: 2,
+            label: isAr ? 'تصنيف النفقة' : isEn ? 'Category' : 'Catégorie Dépense',
+            value: expenseCategoryFilter,
+            onChange: setExpenseCategoryFilter,
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: projectExpenses.length },
+              { value: 'materials', label: isAr ? 'معدات' : isEn ? 'Equipment' : 'Matériel', count: projectExpenses.filter((e) => e.category === 'materials').length },
+              { value: 'catering', label: isAr ? 'إطعام' : isEn ? 'Catering' : 'Restauration', count: projectExpenses.filter((e) => e.category === 'catering').length },
+              { value: 'transport', label: isAr ? 'نقل' : isEn ? 'Transport' : 'Transport', count: projectExpenses.filter((e) => e.category === 'transport').length },
+            ],
+          },
+          {
+            id: 'expenseCompliance',
+            kind: 'segmented',
+            label: isAr ? 'المطابقة الضريبية' : isEn ? 'Receipt Compliance' : 'Conformité Justificatif',
+            value: expenseComplianceFilter,
+            onChange: (v) => setExpenseComplianceFilter(v as typeof expenseComplianceFilter),
+            resetValue: 'all',
+            options: [
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+              { value: 'nif', label: 'Facture NIF' },
+              { value: 'missing_receipt', label: isAr ? 'وصل مفقود' : isEn ? 'Missing Proof' : 'Sans reçu' },
             ],
           },
         ]}

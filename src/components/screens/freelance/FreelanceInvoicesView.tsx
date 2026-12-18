@@ -30,6 +30,7 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentFormulesFromState,
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -119,6 +120,7 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
     currentBranch,
     currentBusiness,
     currentBusinessConfig,
+    categoryFormules,
     currentUser,
     account,
   } = useAtriumSelector(
@@ -130,11 +132,17 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      categoryFormules: selectCurrentFormulesFromState(s),
       currentUser: s.currentUser,
       account: s.account,
     }),
     shallowEqualObjects
   );
+  const activeFreelanceFormules = useMemo(
+    () => categoryFormules.filter((f) => f.isActive),
+    [categoryFormules]
+  );
+  const [selectedFormuleId, setSelectedFormuleId] = useState('');
   const { isSyncing, networkMode, retryCloudSync, lastSyncedAt, isSyncTimeout } =
     useDashboardShellState();
   const {
@@ -1976,17 +1984,56 @@ export const FreelanceInvoicesView: React.FC<FreelanceInvoicesViewProps> = ({ in
               )}
             </div>
             <div className="space-y-2 pt-3 border-t border-[var(--atr-divider)]">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-[var(--ink)]">
                   {t('free_deliv_title', language)}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleAddItemRow}
-                  className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
-                >
-                  + {t('free_inv_btn_add_line', language)}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeFreelanceFormules.length > 0 && (
+                    <div className="min-w-[200px]">
+                      <LabelSelect
+                        field="FreelanceFormulePicker"
+                        label={isAr ? 'إدراج باقة' : isFr ? 'Insérer Forfait' : 'Insert Package'}
+                        value={selectedFormuleId}
+                        onChange={(fid) => {
+                          const frm = activeFreelanceFormules.find((f) => f.id === fid);
+                          if (!frm) return;
+                          const label = frm.code ? `[${frm.code}] ${frm.name}` : frm.name;
+                          const rate = Math.max(0, Number(frm.priceAmount) || 0);
+                          setItems((prev) => {
+                            const nextRow = { description: label, quantity: 1, unitRate: rate };
+                            const isDefaultPlaceholder =
+                              prev.length === 1 &&
+                              prev[0].unitRate === 1500 &&
+                              prev[0].description === t('free_inv_default_item_desc', language);
+                            return isDefaultPlaceholder ? [nextRow] : [...prev, nextRow];
+                          });
+                          setSelectedFormuleId('');
+                        }}
+                        options={[
+                          {
+                            value: '',
+                            label: isAr ? '— اختر باقة —' : isFr ? '— Choisir forfait —' : '— Pick package —',
+                          },
+                          ...activeFreelanceFormules.map((f) => ({
+                            value: f.id,
+                            label: `${f.code ? `[${f.code}] ` : ''}${f.name} (${formatCurrencyAmount(f.priceAmount, f.currency || currency)})`,
+                          })),
+                        ]}
+                        width="100%"
+                        height={34}
+                        corner={10}
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddItemRow}
+                    className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
+                  >
+                    + {t('free_inv_btn_add_line', language)}
+                  </button>
+                </div>
               </div>
               <div className="space-y-2">
                 {items.map((item, idx) => (

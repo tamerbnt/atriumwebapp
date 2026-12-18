@@ -6,6 +6,8 @@ import type {
   DocumentNumberingDomain,
   PrintTemplateLegalIdKey,
   PrintTemplatePaperFormat,
+  RewardGrantKind,
+  RewardTriggerType,
   SettingsTabId,
 } from '../types/index';
 import type { ResolvedCategoryCapabilities } from './categoryCapabilities';
@@ -87,6 +89,17 @@ export function isSecurityPinLockoutRelevant(
   return true;
 }
 
+export function isRolesAccessRelevant(
+  category: BusinessCategory | string | undefined,
+  businessSize?: BusinessSize | null
+): boolean {
+  const cat = normalizeCategoryKey(category);
+  if (cat === 'freelance_solo' && (!businessSize || businessSize === 'solo')) {
+    return false;
+  }
+  return true;
+}
+
 export function isSettingsTabVisibleForContext(params: {
   tab: SettingsTabId | string;
   category: BusinessCategory | string | undefined;
@@ -113,11 +126,12 @@ export function isSettingsTabVisibleForContext(params: {
   switch (tab) {
     case 'integrations':
       return Boolean(isOwner);
+    case 'roles_access':
+      return isRolesAccessRelevant(category, businessSize);
     case 'preferences':
     case 'business_fiscal':
     case 'formules':
     case 'modules':
-    case 'roles_access':
     case 'messaging':
     case 'license':
     case 'cloud_backup':
@@ -136,11 +150,21 @@ export function isSettingsTabVisibleForContext(params: {
   }
 }
 
+export type AttachmentCoreEntityKey =
+  | 'unified_document'
+  | 'trading_doc'
+  | 'purchase_doc'
+  | 'scf_entry'
+  | 'org_vault';
+
 export interface OrganizationCategoryContext {
   category: BusinessCategory;
   recommendedLegalIds: PrintTemplateLegalIdKey[];
   allowedNumberingDomains: DocumentNumberingDomain[];
+  allowedCoreSeriesKeys: string[];
   allowedTemplateFormats: PrintTemplatePaperFormat[];
+  allowedCoreTemplateKeys: string[];
+  allowedAttachmentCoreTypes: AttachmentCoreEntityKey[];
   supportsClientCardStudio: boolean;
   supportsThermal80mm: boolean;
   supportsRetenueGarantie: boolean;
@@ -176,9 +200,228 @@ const PURCHASE_CATEGORIES = new Set<BusinessCategory>([
   'manufacturing_production',
   'construction_contractor',
   'agriculture_farming',
-  'project_milestone',
-  'medical_clinic',
 ]);
+
+const COMMERCIAL_DOC_CATEGORIES = new Set<BusinessCategory>([
+  'pos_inventory',
+  'trading_commercial',
+  'auto_garage',
+  'manufacturing_production',
+  'construction_contractor',
+  'agriculture_farming',
+  'logistics_delivery',
+  'project_milestone',
+]);
+
+const TREASURY_COMPACT_KEYS = [
+  'compte_bancaire',
+  'caisse',
+  'reglement_client',
+  'virement_recu',
+  'virement_emis',
+  'cheque_recu',
+  'operation_tresorerie',
+];
+
+const TREASURY_STANDARD_KEYS = [
+  ...TREASURY_COMPACT_KEYS,
+  'plan_comptable',
+  'chequier',
+  'cheque_emis',
+  'virement_interne',
+];
+
+const TREASURY_FULL_KEYS = [
+  ...TREASURY_STANDARD_KEYS,
+  'reglement_fournisseur',
+];
+
+const PURCHASE_ALL_KEYS = [
+  'demande_achat',
+  'commande',
+  'reception',
+  'facture_fournisseur',
+  'retour_fournisseur',
+  'avoir_fournisseur',
+];
+
+const PURCHASE_COMPACT_KEYS = [
+  'commande',
+  'reception',
+  'facture_fournisseur',
+  'avoir_fournisseur',
+];
+
+const STOCK_ALL_KEYS = ['mouvement_stock', 'transfert_stock', 'inventaire'];
+
+const CATEGORY_CORE_SALES_SERIES: Record<BusinessCategory, string[]> = {
+  membership_session: ['devis', 'facture', 'avoir', 'attestation_service'],
+  appointment_service: ['devis', 'facture', 'avoir', 'attestation_service'],
+  pos_inventory: ['devis', 'facture', 'bl', 'avoir', 'retour'],
+  project_milestone: ['devis', 'facture', 'avoir', 'attestation_service'],
+  rental_booking: ['devis', 'facture', 'avoir', 'attestation_service'],
+  education_cohort: ['devis', 'facture', 'avoir', 'attestation_service'],
+  freelance_solo: ['devis', 'facture', 'avoir', 'attestation_service'],
+  trading_commercial: ['devis', 'facture', 'bl', 'avoir', 'retour', 'attestation_service'],
+  medical_clinic: ['facture', 'attestation_service'],
+  auto_garage: ['devis', 'facture', 'bl', 'avoir', 'retour', 'attestation_service'],
+  real_estate: ['devis', 'facture', 'avoir', 'attestation_service'],
+  manufacturing_production: ['devis', 'facture', 'bl', 'avoir', 'retour', 'attestation_service'],
+  legal_accounting: ['devis', 'facture', 'avoir', 'attestation_service'],
+  logistics_delivery: ['devis', 'facture', 'bl', 'avoir', 'attestation_service'],
+  construction_contractor: ['devis', 'facture', 'bl', 'avoir', 'attestation_service'],
+  agriculture_farming: ['devis', 'facture', 'bl', 'avoir', 'retour'],
+};
+
+const COMPACT_TREASURY_CATEGORIES = new Set<BusinessCategory>([
+  'freelance_solo',
+  'medical_clinic',
+  'education_cohort',
+  'membership_session',
+  'appointment_service',
+  'rental_booking',
+  'legal_accounting',
+]);
+
+const CATEGORY_CORE_TEMPLATE_KEYS: Record<BusinessCategory, string[]> = {
+  membership_session: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'receipt', 'payslip'],
+  appointment_service: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'receipt', 'payslip'],
+  pos_inventory: ['devis', 'facture', 'bl', 'retour', 'avoir', 'depense', 'receipt', 'payslip'],
+  project_milestone: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  rental_booking: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  education_cohort: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  freelance_solo: ['devis', 'facture', 'avoir', 'attestation_service', 'depense'],
+  trading_commercial: ['devis', 'facture', 'bl', 'retour', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  medical_clinic: ['facture', 'attestation_service', 'depense', 'payslip'],
+  auto_garage: ['devis', 'facture', 'bl', 'retour', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  real_estate: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  manufacturing_production: ['devis', 'facture', 'bl', 'retour', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  legal_accounting: ['devis', 'facture', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  logistics_delivery: ['devis', 'facture', 'bl', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  construction_contractor: ['devis', 'facture', 'bl', 'avoir', 'attestation_service', 'depense', 'payslip'],
+  agriculture_farming: ['devis', 'facture', 'bl', 'retour', 'avoir', 'depense', 'payslip'],
+};
+
+const PURCHASE_TEMPLATE_KEYS = [
+  'commande',
+  'facture_fournisseur',
+  'retour_fournisseur',
+  'avoir_fournisseur',
+  'reception',
+];
+
+export interface CategoryRewardsCapabilities {
+  allowedTriggers: RewardTriggerType[];
+  allowedGrantKinds: RewardGrantKind[];
+  defaultTriggerType: RewardTriggerType;
+  defaultGrantKind: RewardGrantKind;
+}
+
+const REWARDS_CAPABILITIES_BY_CATEGORY: Record<BusinessCategory, CategoryRewardsCapabilities> = {
+  membership_session: {
+    allowedTriggers: ['checkin_recorded', 'streak_reached', 'membership_renewed', 'sale_paid', 'referral_converted', 'birthday'],
+    allowedGrantKinds: ['points', 'credit_dzd', 'voucher', 'extra_membership_days'],
+    defaultTriggerType: 'checkin_recorded',
+    defaultGrantKind: 'extra_membership_days',
+  },
+  appointment_service: {
+    allowedTriggers: ['appointment_completed', 'sale_paid', 'referral_converted', 'birthday'],
+    allowedGrantKinds: ['points', 'credit_dzd', 'voucher'],
+    defaultTriggerType: 'appointment_completed',
+    defaultGrantKind: 'credit_dzd',
+  },
+  pos_inventory: {
+    allowedTriggers: ['sale_paid', 'invoice_paid_on_time', 'website_order_settled', 'referral_converted', 'birthday'],
+    allowedGrantKinds: ['points', 'credit_dzd', 'voucher'],
+    defaultTriggerType: 'sale_paid',
+    defaultGrantKind: 'credit_dzd',
+  },
+  project_milestone: {
+    allowedTriggers: ['milestone_approved', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'milestone_approved',
+    defaultGrantKind: 'credit_dzd',
+  },
+  rental_booking: {
+    allowedTriggers: ['rental_settled', 'invoice_paid_on_time', 'referral_converted', 'birthday'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'rental_settled',
+    defaultGrantKind: 'credit_dzd',
+  },
+  education_cohort: {
+    allowedTriggers: ['tuition_paid', 'invoice_paid_on_time', 'referral_converted', 'birthday'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'tuition_paid',
+    defaultGrantKind: 'voucher',
+  },
+  freelance_solo: {
+    allowedTriggers: ['invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'invoice_paid_on_time',
+    defaultGrantKind: 'voucher',
+  },
+  trading_commercial: {
+    allowedTriggers: ['invoice_paid_on_time', 'sale_paid', 'website_order_settled', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'invoice_paid_on_time',
+    defaultGrantKind: 'credit_dzd',
+  },
+  medical_clinic: {
+    allowedTriggers: ['appointment_completed', 'invoice_paid_on_time', 'referral_converted', 'birthday'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'appointment_completed',
+    defaultGrantKind: 'credit_dzd',
+  },
+  auto_garage: {
+    allowedTriggers: ['repair_order_settled', 'sale_paid', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['points', 'credit_dzd', 'voucher'],
+    defaultTriggerType: 'repair_order_settled',
+    defaultGrantKind: 'credit_dzd',
+  },
+  real_estate: {
+    allowedTriggers: ['lease_rent_paid', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'lease_rent_paid',
+    defaultGrantKind: 'credit_dzd',
+  },
+  manufacturing_production: {
+    allowedTriggers: ['production_order_delivered', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'production_order_delivered',
+    defaultGrantKind: 'credit_dzd',
+  },
+  legal_accounting: {
+    allowedTriggers: ['invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'invoice_paid_on_time',
+    defaultGrantKind: 'credit_dzd',
+  },
+  logistics_delivery: {
+    allowedTriggers: ['shipment_settled_tier', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'shipment_settled_tier',
+    defaultGrantKind: 'credit_dzd',
+  },
+  construction_contractor: {
+    allowedTriggers: ['btp_decompte_settled', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'btp_decompte_settled',
+    defaultGrantKind: 'credit_dzd',
+  },
+  agriculture_farming: {
+    allowedTriggers: ['agri_wholesale_settled', 'invoice_paid_on_time', 'referral_converted'],
+    allowedGrantKinds: ['credit_dzd', 'voucher', 'points'],
+    defaultTriggerType: 'agri_wholesale_settled',
+    defaultGrantKind: 'credit_dzd',
+  },
+};
+
+export function getRewardsCapabilitiesForCategory(
+  category: BusinessCategory | string | undefined
+): CategoryRewardsCapabilities {
+  const cat = normalizeCategoryKey(category);
+  return REWARDS_CAPABILITIES_BY_CATEGORY[cat] || REWARDS_CAPABILITIES_BY_CATEGORY.pos_inventory;
+}
 
 export function resolveOrganizationContextForCategory(params: {
   category: BusinessCategory | string | undefined;
@@ -189,17 +432,46 @@ export function resolveOrganizationContextForCategory(params: {
   const blueprint = getCategoryGovernanceBlueprint(cat);
   const { capabilities, config } = params;
 
+  const stockActive =
+    capabilities.isModuleEnabled('stock') || capabilities.isModuleEnabled('wms_inventory');
+  const allowPurchases = PURCHASE_CATEGORIES.has(cat) || stockActive;
+  const allowStock = INVENTORY_CATEGORIES.has(cat) && stockActive;
+
   const allowedNumberingDomains: DocumentNumberingDomain[] = ['sales', 'treasury'];
-  if (PURCHASE_CATEGORIES.has(cat) || capabilities.isModuleEnabled('stock') || capabilities.isModuleEnabled('wms_inventory')) {
+  if (allowPurchases) {
     allowedNumberingDomains.push('purchases');
   }
-  if (INVENTORY_CATEGORIES.has(cat) && (capabilities.isModuleEnabled('stock') || capabilities.isModuleEnabled('wms_inventory'))) {
+  if (allowStock) {
     allowedNumberingDomains.push('stock');
   }
   allowedNumberingDomains.push('expenses');
   if (blueprint.verticalSeries.length > 0) {
     allowedNumberingDomains.push('vertical');
   }
+
+  const treasuryKeys = COMPACT_TREASURY_CATEGORIES.has(cat)
+    ? allowPurchases
+      ? [...TREASURY_COMPACT_KEYS, 'reglement_fournisseur']
+      : TREASURY_COMPACT_KEYS
+    : allowPurchases
+    ? TREASURY_FULL_KEYS
+    : TREASURY_STANDARD_KEYS;
+
+  const purchaseSeriesKeys = allowPurchases
+    ? PURCHASE_CATEGORIES.has(cat)
+      ? PURCHASE_ALL_KEYS
+      : PURCHASE_COMPACT_KEYS
+    : [];
+
+  const allowedCoreSeriesKeys = Array.from(
+    new Set([
+      ...(CATEGORY_CORE_SALES_SERIES[cat] || CATEGORY_CORE_SALES_SERIES.pos_inventory),
+      ...purchaseSeriesKeys,
+      ...treasuryKeys,
+      ...(allowStock ? STOCK_ALL_KEYS : []),
+      'depense',
+    ])
+  );
 
   const allowedTemplateFormats: PrintTemplatePaperFormat[] = ['a4'];
   if (capabilities.allows80mmThermal) {
@@ -212,23 +484,47 @@ export function resolveOrganizationContextForCategory(params: {
     allowedTemplateFormats.push('cr80');
   }
 
+  const allowedCoreTemplateKeys = Array.from(
+    new Set([
+      ...(CATEGORY_CORE_TEMPLATE_KEYS[cat] || CATEGORY_CORE_TEMPLATE_KEYS.pos_inventory),
+      ...(allowPurchases ? PURCHASE_TEMPLATE_KEYS : []),
+    ])
+  );
+
   const isSimpleIfuSolo =
     cat === 'freelance_solo' &&
     (config?.fiscalProfile?.taxRegime === 'ifu' ||
       config?.fiscalProfile?.profileType === 'auto_entrepreneur');
 
+  const showFiscalClosureLocks = !isSimpleIfuSolo;
+
+  const allowedAttachmentCoreTypes: AttachmentCoreEntityKey[] = ['unified_document'];
+  if (COMMERCIAL_DOC_CATEGORIES.has(cat)) {
+    allowedAttachmentCoreTypes.push('trading_doc');
+  }
+  if (allowPurchases) {
+    allowedAttachmentCoreTypes.push('purchase_doc');
+  }
+  if (showFiscalClosureLocks) {
+    allowedAttachmentCoreTypes.push('scf_entry');
+  }
+  allowedAttachmentCoreTypes.push('org_vault');
+
   return {
     category: cat,
     recommendedLegalIds: blueprint.recommendedLegalIds,
     allowedNumberingDomains,
+    allowedCoreSeriesKeys,
     allowedTemplateFormats,
+    allowedCoreTemplateKeys,
+    allowedAttachmentCoreTypes,
     supportsClientCardStudio: capabilities.supportsClientCardStudio,
     supportsThermal80mm: capabilities.allows80mmThermal,
     supportsRetenueGarantie:
       cat === 'construction_contractor' ||
       cat === 'project_milestone' ||
       cat === 'manufacturing_production',
-    showFiscalClosureLocks: !isSimpleIfuSolo,
+    showFiscalClosureLocks,
     attachmentEntities: blueprint.attachmentEntities,
   };
 }

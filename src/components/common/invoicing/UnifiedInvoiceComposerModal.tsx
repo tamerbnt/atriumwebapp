@@ -20,6 +20,7 @@ import {
   shallowEqualObjects,
   selectCurrentBusinessConfigFromState,
   selectCurrentBranchFromState,
+  selectCurrentFormulesFromState,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
@@ -78,14 +79,20 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const { createUnifiedDocument, updateUnifiedDraft, recordPromotionRedemptions } = useAtriumActions();
-  const { statutoryRate, currentBusinessConfig, currentBranch } = useAtriumSelector(
+  const { statutoryRate, currentBusinessConfig, currentBranch, categoryFormules } = useAtriumSelector(
     (s) => ({
       statutoryRate: s.effectiveStatutoryRate,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      categoryFormules: selectCurrentFormulesFromState(s),
     }),
     shallowEqualObjects
   );
+  const activeFormules = useMemo(
+    () => categoryFormules.filter((f) => f.isActive),
+    [categoryFormules]
+  );
+  const [selectedFormuleId, setSelectedFormuleId] = useState('');
   const businessCurrency = (currentBusinessConfig?.currency || 'DZD') as UnifiedCurrency;
 
   const taxContext = useTaxRegimeContext();
@@ -576,24 +583,70 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           )}
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="t-small font-semibold uppercase tracking-wide text-[var(--muted)]">
                 {isAr ? 'البنود والخدمات' : isEn ? 'Line Items' : 'Lignes de facturation'}
               </h3>
-              <AtriumButton
-                type="button"
-                variant="secondary"
-                size="xs"
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() =>
-                  setItems((prev) => [
-                    ...prev,
-                    { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
-                  ])
-                }
-              >
-                {isAr ? 'إضافة بند' : isEn ? 'Add Line' : 'Ajouter ligne'}
-              </AtriumButton>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeFormules.length > 0 && (
+                  <div className="min-w-[210px]">
+                    <LabelSelect
+                      label={isAr ? 'إضافة صيغة / تعريفة' : isEn ? 'Insert Formule / Tariff' : 'Insérer Formule / Tarif'}
+                      value={selectedFormuleId}
+                      onChange={(fid) => {
+                        const frm = activeFormules.find((f) => f.id === fid);
+                        if (!frm) return;
+                        const label = frm.code ? `[${frm.code}] ${frm.name}` : frm.name;
+                        const unitLabel = frm.durationUnit || 'u';
+                        const newLine: UnifiedLineInput = {
+                          productId: frm.id,
+                          description: label,
+                          isService: true,
+                          quantity: 1,
+                          unit: unitLabel,
+                          unitPriceHt: Math.max(0, Number(frm.priceAmount) || 0),
+                          tvaPercent: taxContext.isZeroTva ? 0 : (frm.taxRate ?? defaultLineTva),
+                          discountPercent: frm.priceAmount === 0 && frm.ratePercent > 0 ? frm.ratePercent : 0,
+                        };
+                        setItems((prev) => {
+                          const hasOnlyBlank =
+                            prev.length === 1 && !prev[0].description.trim() && Number(prev[0].unitPriceHt) === 0;
+                          return hasOnlyBlank ? [newLine] : [...prev, newLine];
+                        });
+                        setSelectedFormuleId('');
+                      }}
+                      options={[
+                        {
+                          value: '',
+                          label: isAr ? '— اختر من الصيغ —' : isEn ? '— Pick a formule —' : '— Choisir une formule —',
+                        },
+                        ...activeFormules.map((f) => ({
+                          value: f.id,
+                          label: `${f.code ? `[${f.code}] ` : ''}${f.name} (${
+                            f.priceAmount > 0 ? formatMoney(f.priceAmount, f.currency || businessCurrency) : `${f.ratePercent}%`
+                          })`,
+                        })),
+                      ]}
+                      height={34}
+                      corner={10}
+                    />
+                  </div>
+                )}
+                <AtriumButton
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() =>
+                    setItems((prev) => [
+                      ...prev,
+                      { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
+                    ])
+                  }
+                >
+                  {isAr ? 'إضافة بند' : isEn ? 'Add Line' : 'Ajouter ligne'}
+                </AtriumButton>
+              </div>
             </div>
 
             <div className="space-y-2">

@@ -80,7 +80,6 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, preloadTabModule, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -379,6 +378,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [catalogVisFilter, setCatalogVisFilter] = useState<'all' | 'visible' | 'hidden'>('all');
   const [catalogSourceFilter, setCatalogSourceFilter] = useState<string>('all');
   const [catalogStockFilter, setCatalogStockFilter] = useState<string>('all');
+  const [catalogPriceFilter, setCatalogPriceFilter] = useState<'all' | 'priced' | 'on_request'>('all');
   const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid'>('list');
   const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayCatalogViewMode = catalogViewTransition.settledTab;
@@ -1507,6 +1507,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       if (catalogSourceFilter !== 'all' && c.sourceTable !== catalogSourceFilter) return false;
       if (catalogStockFilter === 'in_stock' && !c.available) return false;
       if (catalogStockFilter === 'out_of_stock' && c.available) return false;
+      if (catalogPriceFilter === 'priced' && c.priceOnRequest) return false;
+      if (catalogPriceFilter === 'on_request' && !c.priceOnRequest) return false;
       if (q) {
         const hay = `${c.titleFr} ${c.titleAr || ''} ${c.sourceTable} ${c.descFr || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1526,6 +1528,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     catalogVisFilter,
     catalogSourceFilter,
     catalogStockFilter,
+    catalogPriceFilter,
     catalogSortBy,
     catalogSortDir,
   ]);
@@ -1903,11 +1906,14 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   // Filter chips & modal sections
   const inboxFilterChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (statusFilter !== 'all') {
+    if (supportsInscriptionsMerge && inboxOfferingFilter !== 'all') {
+      const optLabel =
+        inboxOfferingOptions.find((o) => o.value === inboxOfferingFilter)?.label ||
+        inboxOfferingFilter;
       chips.push({
-        key: 'status',
-        label: `${L('Status', 'Statut', 'الحالة')}: ${statusFilter}`,
-        onRemove: () => setStatusFilter('all'),
+        key: 'offering',
+        label: `${L('Offering', 'Offre', 'العرض')}: ${optLabel}`,
+        onRemove: () => setInboxOfferingFilter('all'),
       });
     }
     if (kindFilter !== 'all') {
@@ -1932,20 +1938,18 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       });
     }
     return chips;
-  }, [statusFilter, kindFilter, deliveryFilter, paymentFilter, L]);
+  }, [
+    supportsInscriptionsMerge,
+    inboxOfferingFilter,
+    inboxOfferingOptions,
+    kindFilter,
+    deliveryFilter,
+    paymentFilter,
+    L,
+  ]);
 
   const catalogFilterChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (catalogVisFilter !== 'all') {
-      chips.push({
-        key: 'vis',
-        label:
-          catalogVisFilter === 'visible'
-            ? L('Visible only', 'Visibles', 'الظاهرة فقط')
-            : L('Hidden only', 'Masqués', 'المخفية فقط'),
-        onRemove: () => setCatalogVisFilter('all'),
-      });
-    }
     if (catalogSourceFilter !== 'all') {
       chips.push({
         key: 'source',
@@ -1963,28 +1967,34 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         onRemove: () => setCatalogStockFilter('all'),
       });
     }
+    if (catalogPriceFilter !== 'all') {
+      chips.push({
+        key: 'priceMode',
+        label:
+          catalogPriceFilter === 'priced'
+            ? L('Fixed price', 'Tarif affiché', 'بسعر محدد')
+            : L('On request', 'Sur devis', 'عند الطلب'),
+        onRemove: () => setCatalogPriceFilter('all'),
+      });
+    }
     return chips;
-  }, [catalogVisFilter, catalogSourceFilter, catalogStockFilter, L]);
+  }, [catalogSourceFilter, catalogStockFilter, catalogPriceFilter, L]);
 
-  const inboxFilterSections = useMemo<KineticFilterSection[]>(
-    () => [
-      {
-        id: 'status',
-        label: L('Submission Status', 'Statut de la demande', 'حالة الطلب'),
-        value: statusFilter,
-        onChange: (v) => setStatusFilter(v as WebsiteSubmissionStatus | 'all'),
+  const inboxFilterSections = useMemo<KineticFilterSection[]>(() => {
+    const sections: KineticFilterSection[] = [];
+    if (supportsInscriptionsMerge && inboxOfferingOptions.length > 0) {
+      sections.push({
+        id: 'offering',
+        label: L('Offering & Workspace Section', 'Type d’offre & Module', 'نوع العرض والقسم'),
+        value: inboxOfferingFilter,
+        onChange: (v) => setInboxOfferingFilter(v),
         resetValue: 'all',
         kind: 'tiles',
-        columns: 3,
-        options: [
-          { value: 'all', label: L('All', 'Tous', 'الكل') },
-          { value: 'new', label: L('New', 'Nouvelle', 'جديد') },
-          { value: 'confirmed', label: L('Confirmed', 'Confirmée', 'مؤكد') },
-          { value: 'converted', label: L('Converted', 'Convertie', 'محول') },
-          { value: 'rejected', label: L('Rejected', 'Refusée', 'مرفوض') },
-          { value: 'cancelled', label: L('Cancelled', 'Annulée', 'ملغى') },
-        ],
-      },
+        columns: 2,
+        options: inboxOfferingOptions,
+      });
+    }
+    sections.push(
       {
         id: 'kind',
         label: L('Request Type', 'Nature de demande', 'نوع الطلب'),
@@ -2002,7 +2012,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       },
       {
         id: 'delivery',
-        label: L('Delivery & Payment', 'Livraison & Paiement', 'التوصيل'),
+        label: L('Delivery Mode', 'Mode de livraison', 'التوصيل'),
         value: deliveryFilter,
         onChange: setDeliveryFilter,
         resetValue: 'all',
@@ -2014,25 +2024,36 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           { value: 'wilaya_courier', label: L('Wilaya Courier', 'Yalidine / Express', 'شحن ولايات') },
         ],
       },
-    ],
-    [statusFilter, kindFilter, deliveryFilter, L]
-  );
-
-  const catalogFilterSections = useMemo<KineticFilterSection[]>(
-    () => [
       {
-        id: 'visibility',
-        label: L('Storefront Visibility', 'Visibilité Vitrine', 'الظهور على الموقع'),
-        value: catalogVisFilter,
-        onChange: (v) => setCatalogVisFilter(v as 'all' | 'visible' | 'hidden'),
+        id: 'payment',
+        label: L('Payment Method', 'Mode de paiement', 'طريقة الدفع'),
+        value: paymentFilter,
+        onChange: setPaymentFilter,
         resetValue: 'all',
         kind: 'segmented',
         options: [
           { value: 'all', label: L('All', 'Tous', 'الكل') },
-          { value: 'visible', label: L('Visible', 'Visibles', 'ظاهرة') },
-          { value: 'hidden', label: L('Hidden', 'Masqués', 'مخفية') },
+          { value: 'cod', label: L('Cash on Delivery', 'COD / Espèces', 'الدفع عند الاستلام'), count: submissions.filter((s) => s.paymentMethod === 'cod').length },
+          { value: 'ccp_baridimob_info', label: 'CCP / BaridiMob', count: submissions.filter((s) => s.paymentMethod === 'ccp_baridimob_info').length },
+          { value: 'pickup_cash', label: L('Pickup Cash', 'Paiement retrait', 'دفع عند الاستلام بالمحل'), count: submissions.filter((s) => s.paymentMethod === 'pickup_cash').length },
+          { value: 'quote_only', label: L('Quote Only', 'Sur devis', 'عرض سعر فقط'), count: submissions.filter((s) => s.paymentMethod === 'quote_only').length },
         ],
-      },
+      }
+    );
+    return sections;
+  }, [
+    supportsInscriptionsMerge,
+    inboxOfferingOptions,
+    inboxOfferingFilter,
+    kindFilter,
+    deliveryFilter,
+    paymentFilter,
+    submissions,
+    L,
+  ]);
+
+  const catalogFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
       {
         id: 'source',
         label: L('ERP Table Source', 'Source Catalogue ERP', 'مصدر البيانات'),
@@ -2059,8 +2080,21 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           { value: 'out_of_stock', label: L('Unavailable', 'Rupture / Pause', 'غير متوفر') },
         ],
       },
+      {
+        id: 'priceMode',
+        label: L('Pricing Mode', 'Tarification', 'التسعير'),
+        value: catalogPriceFilter,
+        onChange: (v) => setCatalogPriceFilter(v as 'all' | 'priced' | 'on_request'),
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل') },
+          { value: 'priced', label: L('Fixed Price', 'Prix affiché', 'بسعر محدد') },
+          { value: 'on_request', label: L('On Request', 'Sur devis', 'عند الطلب') },
+        ],
+      },
     ],
-    [catalogVisFilter, catalogSourceFilter, catalogSources, catalogStockFilter, L]
+    [catalogSourceFilter, catalogSources, catalogStockFilter, catalogPriceFilter, L]
   );
 
   // Bulk Actions
@@ -3008,7 +3042,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   count: site.catalogItems.length - visibleCatalogCount,
                 },
               ]}
-              hasActiveAdvancedFilters={catalogSourceFilter !== 'all' || catalogStockFilter !== 'all'}
+              hasActiveAdvancedFilters={catalogSourceFilter !== 'all' || catalogStockFilter !== 'all' || catalogPriceFilter !== 'all'}
               activeFiltersCount={catalogFilterChips.length}
               isFilterModalOpen={isCatalogFilterModalOpen}
               filterButtonRef={catalogFilterBtnRef}
@@ -3024,6 +3058,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 setCatalogVisFilter('all');
                 setCatalogSourceFilter('all');
                 setCatalogStockFilter('all');
+                setCatalogPriceFilter('all');
               }}
               extraTrailingControls={
                 <Button
@@ -3047,9 +3082,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               entityPluralLabel={L('catalog items', 'articles', 'عناصر')}
               hasActiveFilters={catalogFilterChips.length > 0}
               onResetFilters={() => {
-                setCatalogVisFilter('all');
                 setCatalogSourceFilter('all');
                 setCatalogStockFilter('all');
+                setCatalogPriceFilter('all');
               }}
               sections={catalogFilterSections}
             />
@@ -3327,32 +3362,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {/* 6. TAB 4: BOITE DEMANDES & INSCRIPTIONS / INBOX */}
       {displayTab === 'inbox' && (
         <div className="space-y-5">
-          {supportsInscriptionsMerge && inboxOfferingOptions.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <div className="overflow-x-auto pb-0.5">
-                <LiveSegmentedControl
-                  size="md"
-                  value={inboxOfferingFilter}
-                  onValueChange={setInboxOfferingFilter}
-                  onTransitionSettle={inboxOfferingTransition.notifySettled}
-                  options={inboxOfferingOptions}
-                  aria-label={L('Filter Requests & Offerings', 'Filtrer par type d’offre', 'تصفية حسب النوع')}
-                />
-              </div>
-              {!isScopedInboxOnly && (
-                <Button
-                  type="button"
-                  tone="soft"
-                  size="sm"
-                  onClick={() => handleCopyLink(publicSiteUrl)}
-                  leading={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
-                >
-                  {L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
-                </Button>
-              )}
-            </div>
-          )}
-
           <TabTransitionPanel
             isSwitching={inboxOfferingTransition.isSwitching}
             revealKey={inboxOfferingTransition.revealKey}
@@ -3494,7 +3503,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 },
               ]}
               hasActiveAdvancedFilters={
-                kindFilter !== 'all' || deliveryFilter !== 'all' || paymentFilter !== 'all'
+                (supportsInscriptionsMerge && inboxOfferingFilter !== 'all') ||
+                kindFilter !== 'all' ||
+                deliveryFilter !== 'all' ||
+                paymentFilter !== 'all'
               }
               activeFiltersCount={inboxFilterChips.length}
               isFilterModalOpen={isInboxFilterModalOpen}
@@ -3506,12 +3518,26 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               showViewToggle
               onExport={handleExportInboxCsv}
               activeChips={inboxFilterChips}
+              extraTrailingControls={
+                !isScopedInboxOnly ? (
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size="sm"
+                    onClick={() => handleCopyLink(publicSiteUrl)}
+                    leading={<Copy size={16} strokeWidth={2} aria-hidden="true" />}
+                  >
+                    {L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
+                  </Button>
+                ) : undefined
+              }
               onResetAllFilters={() => {
                 setInboxSearch('');
                 setStatusFilter('all');
                 setKindFilter('all');
                 setDeliveryFilter('all');
                 setPaymentFilter('all');
+                setInboxOfferingFilter('all');
               }}
             />
 
@@ -3524,10 +3550,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               entityPluralLabel={L('submissions', 'demandes', 'طلبات')}
               hasActiveFilters={inboxFilterChips.length > 0}
               onResetFilters={() => {
-                setStatusFilter('all');
                 setKindFilter('all');
                 setDeliveryFilter('all');
                 setPaymentFilter('all');
+                setInboxOfferingFilter('all');
               }}
               sections={inboxFilterSections}
             />

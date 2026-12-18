@@ -136,6 +136,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const [filterStatus, setFilterStatus] = useState<'all' | 'recent' | 'multi'>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [doctorFilter, setDoctorFilter] = useState<string>('All');
+  const [allergyFilter, setAllergyFilter] = useState<'all' | 'standard' | 'override'>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
@@ -146,6 +147,9 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>(['rx_01']));
   const [pinnedNgapCodes, setPinnedNgapCodes] = useState<Set<string>>(() => new Set<string>());
   const [ngapSearch, setNgapSearch] = useState('');
+  const [ngapScopeFilter, setNgapScopeFilter] = useState<'all' | 'consultation' | 'procedure'>('all');
+  const [ngapCategoryFilter, setNgapCategoryFilter] = useState<string>('All');
+  const [ngapTariffFilter, setNgapTariffFilter] = useState<'all' | 'standard' | 'specialist'>('all');
   const [ngapViewMode, setNgapViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const ngapViewTransition = useTabTransition(ngapViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayNgapViewMode = ngapViewTransition.settledTab;
@@ -158,6 +162,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [isNgapFilterModalOpen, setIsNgapFilterModalOpen] = useState(false);
+  const ngapFilterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [isPersonalizerOpen, setIsPersonalizerOpen] = useState(false);
   const [activeDoctorId] = useState(practitioners[0]?.id || '');
@@ -270,6 +276,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         if (bName !== branchFilter) return false;
       }
       if (doctorFilter !== 'All' && rx.prescribingDoctorId !== doctorFilter) return false;
+      if (allergyFilter === 'override' && !rx.allergyOverrideConfirmed) return false;
+      if (allergyFilter === 'standard' && rx.allergyOverrideConfirmed) return false;
       if (filterStatus === 'multi' && rx.items.length < 3) return false;
       if (
         filterStatus === 'recent' &&
@@ -290,6 +298,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     prescriptions,
     branchFilter,
     doctorFilter,
+    allergyFilter,
     filterStatus,
     searchQuery,
     branchesById,
@@ -354,9 +363,32 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     [isAr]
   );
 
+  const ngapCounts = useMemo(
+    () => ({
+      all: NGAP_ACTS.length,
+      consultation: NGAP_ACTS.filter((a) => a.code === 'C' || a.code === 'CS').length,
+      procedure: NGAP_ACTS.filter((a) => a.code !== 'C' && a.code !== 'CS').length,
+    }),
+    []
+  );
+
+  const ngapCategories = useMemo(() => {
+    const map = new Map<string, number>();
+    NGAP_ACTS.forEach((a) => {
+      map.set(a.category, (map.get(a.category) || 0) + 1);
+    });
+    return Array.from(map.entries());
+  }, []);
+
   const sortedNgapActs = useMemo(() => {
     const q = ngapSearch.trim().toLowerCase();
     const list = NGAP_ACTS.filter((act) => {
+      const isConsultation = act.code === 'C' || act.code === 'CS';
+      if (ngapScopeFilter === 'consultation' && !isConsultation) return false;
+      if (ngapScopeFilter === 'procedure' && isConsultation) return false;
+      if (ngapCategoryFilter !== 'All' && act.category !== ngapCategoryFilter) return false;
+      if (ngapTariffFilter === 'standard' && act.conventionFeeDzd > 3000) return false;
+      if (ngapTariffFilter === 'specialist' && act.conventionFeeDzd <= 3000) return false;
       if (!q) return true;
       return (
         act.code.toLowerCase().includes(q) ||
@@ -372,7 +404,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       return a.code.localeCompare(b.code);
     });
     return list;
-  }, [ngapSearch, pinnedNgapCodes]);
+  }, [ngapSearch, ngapScopeFilter, ngapCategoryFilter, ngapTariffFilter, pinnedNgapCodes]);
 
   const handleSelectRx = useCallback((rx: MedicalPrescription, opener?: HTMLElement | null) => {
     if (opener) setDrawerOpenerEl(opener);
@@ -472,25 +504,38 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     });
   }, [sortedPrescriptions, branchesById, currentBranch, language, isAr, isFr, getRxVerifyUrl]);
 
+  const handleResetModalFilters = useCallback(() => {
+    setBranchFilter('All');
+    setDoctorFilter('All');
+    setAllergyFilter('all');
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setFilterStatus('all');
-    setBranchFilter('All');
-    setDoctorFilter('All');
-  }, []);
+    handleResetModalFilters();
+  }, [handleResetModalFilters]);
 
   const activeFiltersCount =
-    (filterStatus !== 'all' ? 1 : 0) +
     (branchFilter !== 'All' ? 1 : 0) +
-    (doctorFilter !== 'All' ? 1 : 0);
+    (doctorFilter !== 'All' ? 1 : 0) +
+    (allergyFilter !== 'all' ? 1 : 0);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (filterStatus !== 'all') {
+    if (doctorFilter !== 'All') {
+      const doc = practitioners.find((p) => p.id === doctorFilter);
       chips.push({
-        key: 'status',
-        label: filterStatus === 'multi' ? 'Polymédic (≥3)' : 'Récentes (<14j)',
-        onRemove: () => setFilterStatus('all'),
+        key: 'doctor',
+        label: doc?.fullName || doctorFilter,
+        onRemove: () => setDoctorFilter('All'),
+      });
+    }
+    if (allergyFilter !== 'all') {
+      chips.push({
+        key: 'allergy',
+        label: allergyFilter === 'override' ? 'Dérogation allergie' : 'Standard sans dérogation',
+        onRemove: () => setAllergyFilter('all'),
       });
     }
     if (branchFilter !== 'All') {
@@ -500,56 +545,16 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         onRemove: () => setBranchFilter('All'),
       });
     }
-    if (doctorFilter !== 'All') {
-      const doc = practitioners.find((p) => p.id === doctorFilter);
-      chips.push({
-        key: 'doctor',
-        label: doc?.fullName || doctorFilter,
-        onRemove: () => setDoctorFilter('All'),
-      });
-    }
     return chips;
-  }, [filterStatus, branchFilter, doctorFilter, practitioners, isAr, isFr]);
+  }, [branchFilter, doctorFilter, allergyFilter, practitioners, isAr, isFr]);
 
   const filterSections: KineticFilterSection[] = useMemo(
     () => [
       {
-        id: 'status',
-        label: isAr ? 'فئة الوصفة' : isFr ? 'Filtrer les Ordonnances' : 'Prescription Scope',
-        value: filterStatus,
-        resetValue: 'all',
-        onChange: (val) => setFilterStatus(val as 'all' | 'recent' | 'multi'),
-        kind: 'segmented',
-        options: [
-          { value: 'all', label: isAr ? 'الكل' : 'Toutes', count: prescriptions.length },
-          { value: 'recent', label: isAr ? 'حديثة' : 'Récentes', count: recentCount },
-          { value: 'multi', label: isAr ? 'متعددة' : 'Polymédic', count: multiCount },
-        ],
-      },
-      {
-        id: 'branch',
-        label: isAr ? 'الفرع / العيادة' : isFr ? 'Branche / Clinique' : 'Branch / Clinic',
-        value: branchFilter,
-        onChange: setBranchFilter,
-        kind: 'tiles',
-        columns: 2,
-        options: [
-          {
-            value: 'All',
-            label: isAr ? 'جميع الفروع' : isFr ? 'Toutes' : 'All Branches',
-            count: prescriptions.length,
-          },
-          ...Array.from(branchCounts.entries()).map(([name, count]) => ({
-            value: name,
-            label: name,
-            count,
-          })),
-        ],
-      },
-      {
         id: 'doctor',
         label: isAr ? 'الطبيب الموصي' : isFr ? 'Médecin Prescripteur' : 'Prescribing Doctor',
         value: doctorFilter,
+        resetValue: 'All',
         onChange: setDoctorFilter,
         kind: 'tiles',
         columns: 2,
@@ -566,19 +571,121 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
           })),
         ],
       },
+      {
+        id: 'allergy',
+        label: isAr ? 'فحص الحساسية' : isFr ? 'Contrôle Allergies' : 'Allergy Safety',
+        value: allergyFilter,
+        resetValue: 'all',
+        onChange: (val) => setAllergyFilter(val as 'all' | 'standard' | 'override'),
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : 'Toutes' },
+          { value: 'standard', label: isAr ? 'عادي' : 'Standard' },
+          { value: 'override', label: isAr ? 'استثناء' : 'Dérogation' },
+        ],
+      },
+      {
+        id: 'branch',
+        label: isAr ? 'الفرع / العيادة' : isFr ? 'Branche / Clinique' : 'Branch / Clinic',
+        value: branchFilter,
+        resetValue: 'All',
+        onChange: setBranchFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          {
+            value: 'All',
+            label: isAr ? 'جميع الفروع' : isFr ? 'Toutes' : 'All Branches',
+            count: prescriptions.length,
+          },
+          ...Array.from(branchCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
     ],
     [
-      filterStatus,
       branchFilter,
       doctorFilter,
+      allergyFilter,
       prescriptions.length,
-      recentCount,
-      multiCount,
       branchCounts,
       practitioners,
       isAr,
       isFr,
     ]
+  );
+
+  const handleResetNgapModalFilters = useCallback(() => {
+    setNgapCategoryFilter('All');
+    setNgapTariffFilter('all');
+  }, []);
+
+  const handleResetNgapFilters = useCallback(() => {
+    setNgapSearch('');
+    setNgapScopeFilter('all');
+    handleResetNgapModalFilters();
+  }, [handleResetNgapModalFilters]);
+
+  const ngapActiveFiltersCount =
+    (ngapCategoryFilter !== 'All' ? 1 : 0) +
+    (ngapTariffFilter !== 'all' ? 1 : 0);
+
+  const ngapActiveChips: ActiveFilterChip[] = useMemo(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (ngapCategoryFilter !== 'All') {
+      chips.push({
+        key: 'ngapCategory',
+        label: ngapCategoryFilter,
+        onRemove: () => setNgapCategoryFilter('All'),
+      });
+    }
+    if (ngapTariffFilter !== 'all') {
+      chips.push({
+        key: 'ngapTariff',
+        label: ngapTariffFilter === 'standard' ? '≤ 3 000' : '> 3 000',
+        onRemove: () => setNgapTariffFilter('all'),
+      });
+    }
+    return chips;
+  }, [ngapCategoryFilter, ngapTariffFilter]);
+
+  const ngapFilterSections: KineticFilterSection[] = useMemo(
+    () => [
+      {
+        id: 'ngapCategory',
+        label: isAr ? 'التخصص / الفئة' : isFr ? 'Catégorie NGAP' : 'NGAP Category',
+        value: ngapCategoryFilter,
+        resetValue: 'All',
+        onChange: setNgapCategoryFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Toutes', count: NGAP_ACTS.length },
+          ...ngapCategories.map(([cat, count]) => ({
+            value: cat,
+            label: cat,
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'ngapTariff',
+        label: isAr ? 'الشريحة التعريفية' : isFr ? 'Tranche Tarif Conventionnel' : 'Tariff Tier',
+        value: ngapTariffFilter,
+        resetValue: 'all',
+        onChange: (val) => setNgapTariffFilter(val as 'all' | 'standard' | 'specialist'),
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : 'Tous' },
+          { value: 'standard', label: `≤ 3 000 ${businessCurrency}` },
+          { value: 'specialist', label: `> 3 000 ${businessCurrency}` },
+        ],
+      },
+    ],
+    [ngapCategoryFilter, ngapTariffFilter, ngapCategories, isAr, isFr, businessCurrency]
   );
 
   const currentDoctorConfig: DoctorOrdonnanceConfig = useMemo(() => {
@@ -800,6 +907,18 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               searchPlaceholder={
                 isAr ? 'بحث بالكود أو نوع الفحص...' : 'Rechercher code NGAP, libellé, catégorie...'
               }
+              statusValue={ngapScopeFilter}
+              onStatusChange={(val) => setNgapScopeFilter(val as 'all' | 'consultation' | 'procedure')}
+              statusOptions={[
+                { value: 'all', label: isAr ? 'الكل' : 'Tous', count: ngapCounts.all },
+                { value: 'consultation', label: isAr ? 'استشارات' : 'Consultations', count: ngapCounts.consultation },
+                { value: 'procedure', label: isAr ? 'أعمال تقنية' : 'Actes Tech.', count: ngapCounts.procedure },
+              ]}
+              hasActiveAdvancedFilters={ngapActiveFiltersCount > 0}
+              activeFiltersCount={ngapActiveFiltersCount}
+              isFilterModalOpen={isNgapFilterModalOpen}
+              filterButtonRef={ngapFilterButtonRef}
+              onToggleFilterModal={() => setIsNgapFilterModalOpen((prev) => !prev)}
               viewMode={ngapViewMode}
               onViewModeChange={setNgapViewMode}
               onViewTransitionSettle={ngapViewTransition.notifySettled}
@@ -818,7 +937,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 downloadCsvSafe(`nomenclature_ngap_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
                 showToast({ type: 'info', title: 'Export NGAP', message: 'Nomenclature NGAP exportée en CSV' });
               }}
-              onResetAllFilters={() => setNgapSearch('')}
+              activeChips={ngapActiveChips}
+              onResetAllFilters={handleResetNgapFilters}
             />
 
             <TabTransitionPanel
@@ -975,8 +1095,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               ]}
               emptyTitle="Aucun acte NGAP"
               emptyDescription="Aucun acte ne correspond à votre recherche"
-              onResetFilters={() => setNgapSearch('')}
-              hasActiveFilters={ngapSearch.trim().length > 0}
+              onResetFilters={handleResetNgapFilters}
+              hasActiveFilters={ngapSearch.trim().length > 0 || ngapScopeFilter !== 'all' || ngapActiveFiltersCount > 0}
             />
             </TabTransitionPanel>
           </div>
@@ -1179,8 +1299,20 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             displayCount={sortedPrescriptions.length}
             entityPluralLabel={isAr ? 'وصفة' : 'ordonnances'}
             hasActiveFilters={activeFiltersCount > 0}
-            onResetFilters={handleResetFilters}
+            onResetFilters={handleResetModalFilters}
             sections={filterSections}
+          />
+
+          <KineticFilterModal
+            isOpen={isNgapFilterModalOpen}
+            onClose={() => setIsNgapFilterModalOpen(false)}
+            triggerRef={ngapFilterButtonRef}
+            language={language}
+            displayCount={sortedNgapActs.length}
+            entityPluralLabel={isAr ? 'أعمال طبية' : 'actes NGAP'}
+            hasActiveFilters={ngapActiveFiltersCount > 0}
+            onResetFilters={handleResetNgapModalFilters}
+            sections={ngapFilterSections}
           />
 
           <KineticSlideOverInspector

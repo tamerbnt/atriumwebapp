@@ -117,6 +117,8 @@ export const WorkspaceCustomersTab: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [balanceFilter, setBalanceFilter] = useState<'all' | 'open_balance' | 'multi_branch'>('all');
   const [segmentFilter, setSegmentFilter] = useState<string>('All');
+  const [consentFilter, setConsentFilter] = useState<'all' | 'whatsapp' | 'email' | 'opt_out'>('all');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('ltv');
@@ -126,6 +128,10 @@ export const WorkspaceCustomersTab: React.FC<{
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [leadStatusFilter, setLeadStatusFilter] = useState<'all' | 'Pending' | 'Approved' | 'Declined'>('all');
+  const [leadSourceFilter, setLeadSourceFilter] = useState<string>('All');
+  const [leadBranchFilter, setLeadBranchFilter] = useState<string>('all');
+  const [isLeadFilterModalOpen, setIsLeadFilterModalOpen] = useState(false);
+  const leadFilterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [leadExpandedIds, setLeadExpandedIds] = useState<Set<string>>(() => new Set());
   const [leadSelectedIds, setLeadSelectedIds] = useState<Set<string>>(() => new Set());
 
@@ -152,6 +158,14 @@ export const WorkspaceCustomersTab: React.FC<{
     });
   }, [activeBiz, branches, allowedBranchIds, crmParties, members, staff, perPersonView]);
 
+  const bizBranches = useMemo(
+    () =>
+      activeBiz
+        ? branches.filter((br) => br.businessId === activeBiz.id && allowedBranchIds.has(br.id))
+        : [],
+    [activeBiz, branches, allowedBranchIds]
+  );
+
   const segmentsList = useMemo(
     () => Array.from(new Set(baseRows.map((r) => r.segment).filter(Boolean))),
     [baseRows]
@@ -163,13 +177,19 @@ export const WorkspaceCustomersTab: React.FC<{
       if (balanceFilter === 'open_balance' && r.balanceCentimes <= 0) return false;
       if (balanceFilter === 'multi_branch' && r.branchIds.length <= 1) return false;
       if (segmentFilter !== 'All' && r.segment !== segmentFilter) return false;
+      if (consentFilter === 'whatsapp' && (!r.consentWhatsapp || r.optOutAll)) return false;
+      if (consentFilter === 'email' && (!r.consentEmail || r.optOutAll)) return false;
+      if (consentFilter === 'opt_out' && !r.optOutAll) return false;
+      if (branchFilter !== 'all' && !r.branchIds.includes(branchFilter) && r.homeBranchId !== branchFilter) {
+        return false;
+      }
       if (q) {
         const hay = `${r.fullName} ${r.phone} ${r.homeBranchName} ${r.segment}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [baseRows, searchQuery, balanceFilter, segmentFilter]);
+  }, [baseRows, searchQuery, balanceFilter, segmentFilter, consentFilter, branchFilter]);
 
   const sortedCustomers = useMemo(() => {
     const list = [...filteredCustomers];
@@ -184,22 +204,34 @@ export const WorkspaceCustomersTab: React.FC<{
     return list;
   }, [filteredCustomers, sortBy, sortDir]);
 
-  const bizLeads = useMemo(() => {
+  const allBizLeads = useMemo(() => {
     if (!activeBiz) return [];
-    const q = searchQuery.trim().toLowerCase();
     return leads.filter((l) => {
       const inBiz =
         (l.businessId === activeBiz.id || allowedBranchIds.has(l.facilityId)) &&
         branches.some((br) => br.id === l.facilityId && br.businessId === activeBiz.id);
-      if (!inBiz) return false;
+      return inBiz;
+    });
+  }, [activeBiz, leads, allowedBranchIds, branches]);
+
+  const leadSourcesList = useMemo(
+    () => Array.from(new Set(allBizLeads.map((l) => l.source || 'Direct').filter(Boolean))),
+    [allBizLeads]
+  );
+
+  const bizLeads = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allBizLeads.filter((l) => {
       if (leadStatusFilter !== 'all' && l.status !== leadStatusFilter) return false;
+      if (leadSourceFilter !== 'All' && (l.source || 'Direct') !== leadSourceFilter) return false;
+      if (leadBranchFilter !== 'all' && l.facilityId !== leadBranchFilter) return false;
       if (q) {
         const hay = `${l.fullName} ${l.phoneNumber || ''} ${l.source || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [activeBiz, leads, allowedBranchIds, branches, leadStatusFilter, searchQuery]);
+  }, [allBizLeads, leadStatusFilter, leadSourceFilter, leadBranchFilter, searchQuery]);
 
   const activeCount = baseRows.length;
   const multiBranchCount = useMemo(
@@ -215,15 +247,31 @@ export const WorkspaceCustomersTab: React.FC<{
     [baseRows]
   );
 
-  const hasActiveAdvancedFilters = segmentFilter !== 'All';
-  const activeFiltersCount = segmentFilter !== 'All' ? 1 : 0;
+  const hasActiveAdvancedFilters =
+    segmentFilter !== 'All' || consentFilter !== 'all' || branchFilter !== 'all';
+  const activeFiltersCount =
+    (segmentFilter !== 'All' ? 1 : 0) +
+    (consentFilter !== 'all' ? 1 : 0) +
+    (branchFilter !== 'all' ? 1 : 0);
+
+  const handleResetCustomerModalFilters = useCallback(() => {
+    setSegmentFilter('All');
+    setConsentFilter('all');
+    setBranchFilter('all');
+  }, []);
+
+  const handleResetLeadModalFilters = useCallback(() => {
+    setLeadSourceFilter('All');
+    setLeadBranchFilter('all');
+  }, []);
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setBalanceFilter('all');
-    setSegmentFilter('All');
+    handleResetCustomerModalFilters();
     setLeadStatusFilter('all');
-  }, []);
+    handleResetLeadModalFilters();
+  }, [handleResetCustomerModalFilters, handleResetLeadModalFilters]);
 
   const handleExportCustomersCsv = useCallback(
     (onlySelected = false) => {
@@ -386,8 +434,47 @@ export const WorkspaceCustomersTab: React.FC<{
     if (segmentFilter !== 'All') {
       chips.push({ key: 'segment', label: segmentFilter, onRemove: () => setSegmentFilter('All') });
     }
+    if (consentFilter !== 'all') {
+      chips.push({
+        key: 'consent',
+        label:
+          consentFilter === 'whatsapp'
+            ? 'WhatsApp Opt-In'
+            : consentFilter === 'email'
+            ? 'Email Opt-In'
+            : otxt(language, 'Opted out', 'Désabonné', 'غير مشترك'),
+        onRemove: () => setConsentFilter('all'),
+      });
+    }
+    if (branchFilter !== 'all') {
+      const brName = bizBranches.find((b) => b.id === branchFilter)?.name || branchFilter;
+      chips.push({ key: 'branch', label: brName, onRemove: () => setBranchFilter('all') });
+    }
     return chips;
-  }, [segmentFilter]);
+  }, [segmentFilter, consentFilter, branchFilter, bizBranches, language]);
+
+  const leadHasActiveFilters = leadSourceFilter !== 'All' || leadBranchFilter !== 'all';
+  const leadActiveFiltersCount = (leadSourceFilter !== 'All' ? 1 : 0) + (leadBranchFilter !== 'all' ? 1 : 0);
+
+  const leadActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (leadSourceFilter !== 'All') {
+      chips.push({
+        key: 'lead-source',
+        label: `${otxt(language, 'Source', 'Source', 'المصدر')}: ${leadSourceFilter}`,
+        onRemove: () => setLeadSourceFilter('All'),
+      });
+    }
+    if (leadBranchFilter !== 'all') {
+      const brName = bizBranches.find((b) => b.id === leadBranchFilter)?.name || leadBranchFilter;
+      chips.push({
+        key: 'lead-branch',
+        label: brName,
+        onRemove: () => setLeadBranchFilter('all'),
+      });
+    }
+    return chips;
+  }, [leadSourceFilter, leadBranchFilter, bizBranches, language]);
 
   return (
     <div className="space-y-6">
@@ -580,7 +667,7 @@ export const WorkspaceCustomersTab: React.FC<{
                 columns={customerColumns}
                 getRowData={getCustomerRowData}
                 viewMode={displayViewMode}
-                filterKey={`${activeBiz?.id || ''}|${balanceFilter}|${segmentFilter}|${searchQuery}`}
+                filterKey={`${activeBiz?.id || ''}|${balanceFilter}|${segmentFilter}|${consentFilter}|${branchFilter}|${searchQuery}`}
                 expandedIds={expandedIds}
                 selectedIds={selectedIds}
                 openItemId={openItemId}
@@ -663,28 +750,78 @@ export const WorkspaceCustomersTab: React.FC<{
             displayCount={sortedCustomers.length}
             entityPluralLabel={otxt(language, 'customers', 'clients', 'عملاء')}
             hasActiveFilters={hasActiveAdvancedFilters}
-            onResetFilters={handleResetFilters}
+            onResetFilters={handleResetCustomerModalFilters}
             sections={[
+              ...(segmentsList.length > 0
+                ? [
+                    {
+                      id: 'segment',
+                      label: otxt(language, 'Customer Segment', 'Segment', 'الشريحة'),
+                      value: segmentFilter,
+                      onChange: setSegmentFilter,
+                      resetValue: 'All',
+                      kind: 'tiles' as const,
+                      options: [
+                        {
+                          value: 'All',
+                          label: otxt(language, 'All segments', 'Tous les segments', 'كل الشرائح'),
+                          count: baseRows.length,
+                        },
+                        ...segmentsList.map((seg) => ({
+                          value: seg,
+                          label: seg,
+                          count: baseRows.filter((r) => r.segment === seg).length,
+                        })),
+                      ],
+                    },
+                  ]
+                : []),
               {
-                id: 'segment',
-                label: otxt(language, 'Customer Segment', 'Segment', 'الشريحة'),
-                value: segmentFilter,
-                onChange: setSegmentFilter,
-                resetValue: 'All',
-                kind: 'tiles',
+                id: 'consent',
+                label: otxt(language, 'Communication Consent', 'Consentement canal', 'موافقة التواصل'),
+                value: consentFilter,
+                onChange: (v) => setConsentFilter(v as 'all' | 'whatsapp' | 'email' | 'opt_out'),
+                resetValue: 'all',
+                kind: 'segmented',
                 options: [
+                  { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: baseRows.length },
                   {
-                    value: 'All',
-                    label: otxt(language, 'All segments', 'Tous les segments', 'كل الشرائح'),
-                    count: baseRows.length,
+                    value: 'whatsapp',
+                    label: 'WhatsApp',
+                    count: baseRows.filter((r) => r.consentWhatsapp && !r.optOutAll).length,
                   },
-                  ...segmentsList.map((seg) => ({
-                    value: seg,
-                    label: seg,
-                    count: baseRows.filter((r) => r.segment === seg).length,
-                  })),
+                  {
+                    value: 'email',
+                    label: 'Email',
+                    count: baseRows.filter((r) => r.consentEmail && !r.optOutAll).length,
+                  },
+                  {
+                    value: 'opt_out',
+                    label: otxt(language, 'Opt-out', 'Désabonné', 'غير مشترك'),
+                    count: baseRows.filter((r) => r.optOutAll).length,
+                  },
                 ],
               },
+              ...(bizBranches.length > 1
+                ? [
+                    {
+                      id: 'branch',
+                      label: otxt(language, 'Branch', 'Succursale', 'الفرع'),
+                      value: branchFilter,
+                      onChange: setBranchFilter,
+                      resetValue: 'all',
+                      kind: 'tiles' as const,
+                      options: [
+                        { value: 'all', label: otxt(language, 'All branches', 'Toutes', 'كل الفروع'), count: baseRows.length },
+                        ...bizBranches.map((br) => ({
+                          value: br.id,
+                          label: br.name,
+                          count: baseRows.filter((r) => r.branchIds.includes(br.id) || r.homeBranchId === br.id).length,
+                        })),
+                      ],
+                    },
+                  ]
+                : []),
             ]}
           />
 
@@ -698,108 +835,177 @@ export const WorkspaceCustomersTab: React.FC<{
       )}
 
       {displaySubView === 'leads' && (
-        <ScreenPod>
-          <ScreenCollectionToolbar
-            title={otxt(language, 'Business Leads Pipeline', 'Prospects de l’établissement', 'العملاء المحتملون')}
-            liveRegionText={`${bizLeads.length}`}
+        <>
+          <ScreenPod>
+            <ScreenCollectionToolbar
+              title={otxt(language, 'Business Leads Pipeline', 'Prospects de l’établissement', 'العملاء المحتملون')}
+              liveRegionText={`${bizLeads.length}`}
+              language={language}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              statusOptions={[
+                { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: allBizLeads.length },
+                {
+                  value: 'Pending',
+                  label: otxt(language, 'Pending', 'En attente', 'معلق'),
+                  count: allBizLeads.filter((l) => l.status === 'Pending').length,
+                },
+                {
+                  value: 'Approved',
+                  label: otxt(language, 'Approved', 'Approuvé', 'مقبول'),
+                  count: allBizLeads.filter((l) => l.status === 'Approved').length,
+                },
+                {
+                  value: 'Declined',
+                  label: otxt(language, 'Declined', 'Refusé', 'مرفوض'),
+                  count: allBizLeads.filter((l) => l.status === 'Declined').length,
+                },
+              ]}
+              statusValue={leadStatusFilter}
+              onStatusChange={(v) => setLeadStatusFilter(v as 'all' | 'Pending' | 'Approved' | 'Declined')}
+              hasActiveAdvancedFilters={leadHasActiveFilters}
+              activeFiltersCount={leadActiveFiltersCount}
+              isFilterModalOpen={isLeadFilterModalOpen}
+              filterButtonRef={leadFilterButtonRef}
+              onToggleFilterModal={() => setIsLeadFilterModalOpen((p) => !p)}
+              viewMode={viewMode}
+              onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={viewTransition.notifySettled}
+              activeChips={leadActiveChips}
+              onResetAllFilters={handleResetFilters}
+            />
+            <KineticCollectionStage<RegistrationLead>
+              items={bizLeads}
+              keyExtractor={(ld) => ld.id}
+              columns={leadColumns}
+              getRowData={getLeadRowData}
+              viewMode={displayViewMode}
+              filterKey={`leads|${leadStatusFilter}|${leadSourceFilter}|${leadBranchFilter}|${searchQuery}`}
+              expandedIds={leadExpandedIds}
+              selectedIds={leadSelectedIds}
+              openItemId={openItemId}
+              sortBy="name"
+              sortDir="asc"
+              language={language}
+              emptyState={{
+                variant: 'island',
+                tone: 'neutral',
+                icon: <EMPTY_STATE_ICONS.UserPlus />,
+                title: otxt(
+                  language,
+                  'No leads recorded in this business.',
+                  'Aucun prospect enregistré.',
+                  'لا يوجد عملاء محتملون مسجلون.'
+                ),
+              }}
+              onToggleSelectAll={() =>
+                setLeadSelectedIds((prev) =>
+                  prev.size === bizLeads.length && bizLeads.length > 0
+                    ? new Set()
+                    : new Set(bizLeads.map((l) => l.id))
+                )
+              }
+              onToggleSort={() => {}}
+              onSelectRow={(id) =>
+                setLeadSelectedIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+              onToggleExpand={(id) =>
+                setLeadExpandedIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+              onOpenDetails={(id, originEl) => {
+                if (!activeBiz) return;
+                onInspectItem({
+                  items: bizLeads.map((ld): WorkspaceInspectorItem => ({
+                    kind: 'lead',
+                    id: ld.id,
+                    lead: ld,
+                    businessId: activeBiz.id,
+                    businessName: activeBiz.displayName || activeBiz.name,
+                    branchName: branches.find((br) => br.id === ld.facilityId)?.name || '—',
+                    category: activeBiz.category,
+                  })),
+                  activeId: id,
+                  opener: originEl,
+                });
+              }}
+              getFanActions={(ld) => [
+                {
+                  id: 'follow',
+                  label: otxt(language, 'Follow up', 'Suivre', 'متابعة'),
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
+                },
+              ]}
+              getDetailActions={(ld) => [
+                {
+                  id: 'follow',
+                  label: otxt(language, 'Open Registrations', 'Ouvrir inscriptions', 'فتح التسجيلات'),
+                  icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
+                  onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
+                },
+              ]}
+            />
+          </ScreenPod>
+
+          <KineticFilterModal
+            isOpen={isLeadFilterModalOpen}
+            onClose={() => setIsLeadFilterModalOpen(false)}
+            triggerRef={leadFilterButtonRef}
             language={language}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            statusOptions={[
-              { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: leads.length },
-              { value: 'Pending', label: otxt(language, 'Pending', 'En attente', 'معلق') },
-              { value: 'Approved', label: otxt(language, 'Approved', 'Approuvé', 'مقبول') },
-              { value: 'Declined', label: otxt(language, 'Declined', 'Refusé', 'مرفوض') },
-            ]}
-            statusValue={leadStatusFilter}
-            onStatusChange={(v) => setLeadStatusFilter(v as 'all' | 'Pending' | 'Approved' | 'Declined')}
-            viewMode={viewMode}
-            onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-            onViewTransitionSettle={viewTransition.notifySettled}
-            onResetAllFilters={handleResetFilters}
-          />
-          <KineticCollectionStage<RegistrationLead>
-            items={bizLeads}
-            keyExtractor={(ld) => ld.id}
-            columns={leadColumns}
-            getRowData={getLeadRowData}
-            viewMode={displayViewMode}
-            filterKey={`leads|${leadStatusFilter}|${searchQuery}`}
-            expandedIds={leadExpandedIds}
-            selectedIds={leadSelectedIds}
-            openItemId={openItemId}
-            sortBy="name"
-            sortDir="asc"
-            language={language}
-            emptyState={{
-              variant: 'island',
-              tone: 'neutral',
-              icon: <EMPTY_STATE_ICONS.UserPlus />,
-              title: otxt(
-                language,
-                'No leads recorded in this business.',
-                'Aucun prospect enregistré.',
-                'لا يوجد عملاء محتملون مسجلون.'
-              ),
-            }}
-            onToggleSelectAll={() =>
-              setLeadSelectedIds((prev) =>
-                prev.size === bizLeads.length && bizLeads.length > 0
-                  ? new Set()
-                  : new Set(bizLeads.map((l) => l.id))
-              )
-            }
-            onToggleSort={() => {}}
-            onSelectRow={(id) =>
-              setLeadSelectedIds((prev) => {
-                const next = new Set(prev);
-                if (next.has(id)) next.delete(id);
-                else next.add(id);
-                return next;
-              })
-            }
-            onToggleExpand={(id) =>
-              setLeadExpandedIds((prev) => {
-                const next = new Set(prev);
-                if (next.has(id)) next.delete(id);
-                else next.add(id);
-                return next;
-              })
-            }
-            onOpenDetails={(id, originEl) => {
-              if (!activeBiz) return;
-              onInspectItem({
-                items: bizLeads.map((ld): WorkspaceInspectorItem => ({
-                  kind: 'lead',
-                  id: ld.id,
-                  lead: ld,
-                  businessId: activeBiz.id,
-                  businessName: activeBiz.displayName || activeBiz.name,
-                  branchName: branches.find((br) => br.id === ld.facilityId)?.name || '—',
-                  category: activeBiz.category,
-                })),
-                activeId: id,
-                opener: originEl,
-              });
-            }}
-            getFanActions={(ld) => [
+            displayCount={bizLeads.length}
+            entityPluralLabel={otxt(language, 'leads', 'prospects', 'محتملون')}
+            hasActiveFilters={leadHasActiveFilters}
+            onResetFilters={handleResetLeadModalFilters}
+            sections={[
               {
-                id: 'follow',
-                label: otxt(language, 'Follow up', 'Suivre', 'متابعة'),
-                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
+                id: 'lead-source',
+                label: otxt(language, 'Acquisition Source', 'Source d’acquisition', 'المصدر'),
+                value: leadSourceFilter,
+                onChange: setLeadSourceFilter,
+                resetValue: 'All',
+                kind: 'tiles',
+                options: [
+                  { value: 'All', label: otxt(language, 'All sources', 'Toutes les sources', 'كل المصادر'), count: allBizLeads.length },
+                  ...leadSourcesList.map((src) => ({
+                    value: src,
+                    label: src,
+                    count: allBizLeads.filter((l) => (l.source || 'Direct') === src).length,
+                  })),
+                ],
               },
-            ]}
-            getDetailActions={(ld) => [
-              {
-                id: 'follow',
-                label: otxt(language, 'Open Registrations', 'Ouvrir inscriptions', 'فتح التسجيلات'),
-                icon: <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
-              },
+              ...(bizBranches.length > 1
+                ? [
+                    {
+                      id: 'lead-branch',
+                      label: otxt(language, 'Branch', 'Succursale', 'الفرع'),
+                      value: leadBranchFilter,
+                      onChange: setLeadBranchFilter,
+                      resetValue: 'all',
+                      kind: 'tiles' as const,
+                      options: [
+                        { value: 'all', label: otxt(language, 'All branches', 'Toutes', 'كل الفروع'), count: allBizLeads.length },
+                        ...bizBranches.map((br) => ({
+                          value: br.id,
+                          label: br.name,
+                          count: allBizLeads.filter((l) => l.facilityId === br.id).length,
+                        })),
+                      ],
+                    },
+                  ]
+                : []),
             ]}
           />
-        </ScreenPod>
+        </>
       )}
 
       {displaySubView === 'segments' && (
@@ -870,6 +1076,7 @@ interface WorkspaceSaleRow {
   id: string;
   date: string;
   number: string;
+  docType: string;
   businessId: string;
   businessName: string;
   category: Business['category'];
@@ -908,6 +1115,8 @@ export const WorkspaceSalesTab: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending'>('all');
   const [businessFilter, setBusinessFilter] = useState<string>('all');
+  const [docTypeFilter, setDocTypeFilter] = useState<string>('all');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('amount');
@@ -938,6 +1147,7 @@ export const WorkspaceSalesTab: React.FC<{
         id: d.id,
         date: (d.issuedAt || d.docDate || d.createdAt).slice(0, 10),
         number: d.docNumber || d.draftNumber,
+        docType: d.docType,
         businessId: biz.id,
         businessName: biz.displayName || biz.name,
         category: biz.category,
@@ -958,6 +1168,7 @@ export const WorkspaceSalesTab: React.FC<{
         id: s.id,
         date: s.createdAt.slice(0, 10),
         number: s.id.slice(0, 8),
+        docType: 'pos_sale',
         businessId: biz.id,
         businessName: biz.displayName || biz.name,
         category: biz.category,
@@ -980,13 +1191,15 @@ export const WorkspaceSalesTab: React.FC<{
       if (statusFilter === 'paid' && !isPaidStatus(r.status)) return false;
       if (statusFilter === 'pending' && isPaidStatus(r.status)) return false;
       if (businessFilter !== 'all' && r.businessId !== businessFilter) return false;
+      if (docTypeFilter !== 'all' && r.docType !== docTypeFilter) return false;
+      if (branchFilter !== 'all' && r.branchId !== branchFilter) return false;
       if (q) {
         const hay = `${r.number} ${r.partyName} ${r.branchName} ${r.businessName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [baseRows, searchQuery, statusFilter, businessFilter]);
+  }, [baseRows, searchQuery, statusFilter, businessFilter, docTypeFilter, branchFilter]);
 
   const sortedRows = useMemo(() => {
     const list = [...filteredRows];
@@ -1007,13 +1220,29 @@ export const WorkspaceSalesTab: React.FC<{
   const netSum = filteredRows.reduce((sum, r) => sum + r.normalizedCentimes, 0);
   const avgTicket = filteredRows.length > 0 ? Math.round(netSum / filteredRows.length) : 0;
 
-  const hasActiveAdvancedFilters = businessFilter !== 'all';
+  const allowedBranches = useMemo(
+    () => branches.filter((br) => allowedBranchIds.has(br.id)),
+    [branches, allowedBranchIds]
+  );
+
+  const hasActiveAdvancedFilters =
+    businessFilter !== 'all' || docTypeFilter !== 'all' || branchFilter !== 'all';
+  const activeFiltersCount =
+    (businessFilter !== 'all' ? 1 : 0) +
+    (docTypeFilter !== 'all' ? 1 : 0) +
+    (branchFilter !== 'all' ? 1 : 0);
+
+  const handleResetModalFilters = useCallback(() => {
+    setBusinessFilter('all');
+    setDocTypeFilter('all');
+    setBranchFilter('all');
+  }, []);
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setStatusFilter('all');
-    setBusinessFilter('all');
-  }, []);
+    handleResetModalFilters();
+  }, [handleResetModalFilters]);
 
   const handleExportCsv = useCallback(
     (onlySelected = false) => {
@@ -1091,14 +1320,48 @@ export const WorkspaceSalesTab: React.FC<{
     [language, displayCurrency]
   );
 
+  const docTypeLabel = useCallback(
+    (dt: string) => {
+      switch (dt) {
+        case 'invoice':
+          return otxt(language, 'Invoice', 'Facture', 'فاتورة');
+        case 'receipt':
+          return otxt(language, 'Receipt', 'Reçu', 'إيصال');
+        case 'quote':
+          return otxt(language, 'Quote', 'Devis', 'عرض سعر');
+        case 'credit_note':
+          return otxt(language, 'Credit Note', 'Avoir', 'إشعار دائن');
+        case 'pos_sale':
+          return otxt(language, 'POS Ticket', 'Ticket Caisse', 'تذكرة كاشير');
+        default:
+          return otxt(language, 'Sale', 'Vente', 'بيع');
+      }
+    },
+    [language]
+  );
+
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
-    if (businessFilter === 'all') return [];
-    const name =
-      businesses.find((b) => b.id === businessFilter)?.displayName ||
-      businesses.find((b) => b.id === businessFilter)?.name ||
-      businessFilter;
-    return [{ key: 'biz', label: name, onRemove: () => setBusinessFilter('all') }];
-  }, [businessFilter, businesses]);
+    const chips: ActiveFilterChip[] = [];
+    if (businessFilter !== 'all') {
+      const name =
+        businesses.find((b) => b.id === businessFilter)?.displayName ||
+        businesses.find((b) => b.id === businessFilter)?.name ||
+        businessFilter;
+      chips.push({ key: 'biz', label: name, onRemove: () => setBusinessFilter('all') });
+    }
+    if (docTypeFilter !== 'all') {
+      chips.push({
+        key: 'doc-type',
+        label: docTypeLabel(docTypeFilter),
+        onRemove: () => setDocTypeFilter('all'),
+      });
+    }
+    if (branchFilter !== 'all') {
+      const brName = brMap.get(branchFilter)?.name || branchFilter;
+      chips.push({ key: 'branch', label: brName, onRemove: () => setBranchFilter('all') });
+    }
+    return chips;
+  }, [businessFilter, docTypeFilter, branchFilter, businesses, brMap, docTypeLabel]);
 
   return (
     <div className="space-y-6">
@@ -1158,10 +1421,10 @@ export const WorkspaceSalesTab: React.FC<{
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as 'all' | 'paid' | 'pending')}
           hasActiveAdvancedFilters={hasActiveAdvancedFilters}
-          activeFiltersCount={hasActiveAdvancedFilters ? 1 : 0}
+          activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
           filterButtonRef={filterButtonRef}
-          onToggleFilterModal={businesses.length > 1 ? () => setIsFilterModalOpen((p) => !p) : undefined}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
@@ -1185,7 +1448,7 @@ export const WorkspaceSalesTab: React.FC<{
             columns={columns}
             getRowData={getRowData}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${businessFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${businessFilter}|${docTypeFilter}|${branchFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -1276,24 +1539,66 @@ export const WorkspaceSalesTab: React.FC<{
         displayCount={sortedRows.length}
         entityPluralLabel={otxt(language, 'sales', 'ventes', 'مبيعات')}
         hasActiveFilters={hasActiveAdvancedFilters}
-        onResetFilters={handleResetFilters}
+        onResetFilters={handleResetModalFilters}
         sections={[
           {
-            id: 'business',
-            label: otxt(language, 'Business', 'Établissement', 'المنشأة'),
-            value: businessFilter,
-            onChange: setBusinessFilter,
+            id: 'doc-type',
+            label: otxt(language, 'Document Type', 'Type de document', 'نوع المستند'),
+            value: docTypeFilter,
+            onChange: setDocTypeFilter,
             resetValue: 'all',
             kind: 'tiles',
             options: [
-              { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: baseRows.length },
-              ...businesses.map((b) => ({
-                value: b.id,
-                label: b.displayName || b.name,
-                count: baseRows.filter((r) => r.businessId === b.id).length,
-              })),
+              { value: 'all', label: otxt(language, 'All types', 'Tous les types', 'كل الأنواع'), count: baseRows.length },
+              ...['invoice', 'receipt', 'quote', 'sale', 'credit_note', 'pos_sale']
+                .filter((dt) => baseRows.some((r) => r.docType === dt))
+                .map((dt) => ({
+                  value: dt,
+                  label: docTypeLabel(dt),
+                  count: baseRows.filter((r) => r.docType === dt).length,
+                })),
             ],
           },
+          ...(businesses.length > 1
+            ? [
+                {
+                  id: 'business',
+                  label: otxt(language, 'Business', 'Établissement', 'المنشأة'),
+                  value: businessFilter,
+                  onChange: setBusinessFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: baseRows.length },
+                    ...businesses.map((b) => ({
+                      value: b.id,
+                      label: b.displayName || b.name,
+                      count: baseRows.filter((r) => r.businessId === b.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          ...(allowedBranches.length > 1
+            ? [
+                {
+                  id: 'branch',
+                  label: otxt(language, 'Branch', 'Succursale', 'الفرع'),
+                  value: branchFilter,
+                  onChange: setBranchFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: otxt(language, 'All branches', 'Toutes', 'كل الفروع'), count: baseRows.length },
+                    ...allowedBranches.map((br) => ({
+                      value: br.id,
+                      label: br.name,
+                      count: baseRows.filter((r) => r.branchId === br.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -1339,6 +1644,12 @@ export const WorkspaceFinanceTab: React.FC<{
   onDrilldown,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [healthFilter, setHealthFilter] = useState<'all' | 'open_ar' | 'balanced'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [inflowFilter, setInflowFilter] = useState<'all' | 'active_inflow' | 'zero_inflow'>('all');
+  const [siteScopeFilter, setSiteScopeFilter] = useState<'all' | 'single' | 'multi'>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -1414,8 +1725,7 @@ export const WorkspaceFinanceTab: React.FC<{
     [purchaseDocs, allowedBranchIds, businessCurrencies, displayCurrency]
   );
 
-  const cashflowRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  const allCashflowRows = useMemo(() => {
     return businesses
       .map((biz) => {
         const bizBranches = branches.filter(
@@ -1474,9 +1784,79 @@ export const WorkspaceFinanceTab: React.FC<{
           defaultBranchId: defaultBrId,
         };
       })
-      .filter((r): r is NonNullable<typeof r> => Boolean(r))
-      .filter((r) => !q || r.name.toLowerCase().includes(q));
-  }, [businesses, branches, allowedBranchIds, unifiedPayments, unifiedDocuments, displayCurrency, searchQuery]);
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+  }, [businesses, branches, allowedBranchIds, unifiedPayments, unifiedDocuments, displayCurrency]);
+
+  const financeCategories = useMemo(
+    () => Array.from(new Set(allCashflowRows.map((r) => r.category).filter(Boolean))),
+    [allCashflowRows]
+  );
+
+  const cashflowRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allCashflowRows.filter((r) => {
+      if (healthFilter === 'open_ar' && r.receivableCentimes <= 0) return false;
+      if (healthFilter === 'balanced' && r.receivableCentimes > 0) return false;
+      if (categoryFilter !== 'All' && r.category !== categoryFilter) return false;
+      if (inflowFilter === 'active_inflow' && r.inboundCentimes <= 0) return false;
+      if (inflowFilter === 'zero_inflow' && r.inboundCentimes > 0) return false;
+      if (siteScopeFilter === 'single' && r.branchCount !== 1) return false;
+      if (siteScopeFilter === 'multi' && r.branchCount < 2) return false;
+      if (q && !r.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allCashflowRows, healthFilter, categoryFilter, inflowFilter, siteScopeFilter, searchQuery]);
+
+  const financeHasActiveFilters =
+    categoryFilter !== 'All' || inflowFilter !== 'all' || siteScopeFilter !== 'all';
+  const financeActiveFiltersCount =
+    (categoryFilter !== 'All' ? 1 : 0) +
+    (inflowFilter !== 'all' ? 1 : 0) +
+    (siteScopeFilter !== 'all' ? 1 : 0);
+
+  const handleResetFinanceModalFilters = useCallback(() => {
+    setCategoryFilter('All');
+    setInflowFilter('all');
+    setSiteScopeFilter('all');
+  }, []);
+
+  const handleResetFinanceAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setHealthFilter('all');
+    handleResetFinanceModalFilters();
+  }, [handleResetFinanceModalFilters]);
+
+  const financeActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (categoryFilter !== 'All') {
+      chips.push({
+        key: 'fin-cat',
+        label: categoryFilter.replace(/_/g, ' '),
+        onRemove: () => setCategoryFilter('All'),
+      });
+    }
+    if (inflowFilter !== 'all') {
+      chips.push({
+        key: 'fin-inflow',
+        label:
+          inflowFilter === 'active_inflow'
+            ? otxt(language, 'With Cash Inflow', 'Avec encaissements', 'بتحصيلات نشطة')
+            : otxt(language, 'Zero Inflow', 'Sans encaissement', 'بدون تحصيل'),
+        onRemove: () => setInflowFilter('all'),
+      });
+    }
+    if (siteScopeFilter !== 'all') {
+      chips.push({
+        key: 'fin-scope',
+        label:
+          siteScopeFilter === 'multi'
+            ? otxt(language, 'Multi-Branch', 'Multi-sites', 'متعدد الفروع')
+            : otxt(language, 'Single Branch', 'Mono-site', 'فرع واحد'),
+        onRemove: () => setSiteScopeFilter('all'),
+      });
+    }
+    return chips;
+  }, [categoryFilter, inflowFilter, siteScopeFilter, language]);
 
   const overdueTotal = aging.d60 + aging.d90;
 
@@ -1559,9 +1939,31 @@ export const WorkspaceFinanceTab: React.FC<{
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          statusOptions={[
+            { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: allCashflowRows.length },
+            {
+              value: 'open_ar',
+              label: otxt(language, 'Open AR', 'Créances', 'ذمم مفتوحة'),
+              count: allCashflowRows.filter((r) => r.receivableCentimes > 0).length,
+            },
+            {
+              value: 'balanced',
+              label: otxt(language, 'Balanced', 'Équilibré', 'متوازن'),
+              count: allCashflowRows.filter((r) => r.receivableCentimes <= 0).length,
+            },
+          ]}
+          statusValue={healthFilter}
+          onStatusChange={(v) => setHealthFilter(v as 'all' | 'open_ar' | 'balanced')}
+          hasActiveAdvancedFilters={financeHasActiveFilters}
+          activeFiltersCount={financeActiveFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
+          activeChips={financeActiveChips}
+          onResetAllFilters={handleResetFinanceAllFilters}
           onExport={() => {
             downloadCsvSafe(
               `atrium-workspace-finance-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -1617,7 +2019,7 @@ export const WorkspaceFinanceTab: React.FC<{
               branchName: `${r.branchCount} ${otxt(language, 'branches', 'sites', 'فرع')}`,
             })}
             viewMode={displayViewMode}
-            filterKey={searchQuery}
+            filterKey={`${healthFilter}|${categoryFilter}|${inflowFilter}|${siteScopeFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -1680,6 +2082,81 @@ export const WorkspaceFinanceTab: React.FC<{
           />
         </TabTransitionPanel>
       </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={cashflowRows.length}
+        entityPluralLabel={otxt(language, 'businesses', 'établissements', 'منشآت')}
+        hasActiveFilters={financeHasActiveFilters}
+        onResetFilters={handleResetFinanceModalFilters}
+        sections={[
+          ...(financeCategories.length > 0
+            ? [
+                {
+                  id: 'category',
+                  label: otxt(language, 'Activity Category', 'Catégorie d’activité', 'النشاط'),
+                  value: categoryFilter,
+                  onChange: setCategoryFilter,
+                  resetValue: 'All',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'All', label: otxt(language, 'All', 'Toutes', 'الكل'), count: allCashflowRows.length },
+                    ...financeCategories.map((cat) => ({
+                      value: cat,
+                      label: cat.replace(/_/g, ' '),
+                      count: allCashflowRows.filter((r) => r.category === cat).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          {
+            id: 'inflow',
+            label: otxt(language, 'Cash Inflow Volume', 'Flux encaissés', 'التدفقات الداخلة'),
+            value: inflowFilter,
+            onChange: (v) => setInflowFilter(v as 'all' | 'active_inflow' | 'zero_inflow'),
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: allCashflowRows.length },
+              {
+                value: 'active_inflow',
+                label: otxt(language, 'Active Inflow', 'Avec flux', 'بتحصيلات'),
+                count: allCashflowRows.filter((r) => r.inboundCentimes > 0).length,
+              },
+              {
+                value: 'zero_inflow',
+                label: otxt(language, 'Zero Inflow', 'Aucun flux', 'بدون تحصيل'),
+                count: allCashflowRows.filter((r) => r.inboundCentimes <= 0).length,
+              },
+            ],
+          },
+          {
+            id: 'site-scope',
+            label: otxt(language, 'Site Footprint', 'Structure des sites', 'نطاق الفروع'),
+            value: siteScopeFilter,
+            onChange: (v) => setSiteScopeFilter(v as 'all' | 'single' | 'multi'),
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: allCashflowRows.length },
+              {
+                value: 'multi',
+                label: otxt(language, 'Multi-Site', 'Multi-sites', 'متعدد الفروع'),
+                count: allCashflowRows.filter((r) => r.branchCount >= 2).length,
+              },
+              {
+                value: 'single',
+                label: otxt(language, 'Single Site', 'Mono-site', 'فرع واحد'),
+                count: allCashflowRows.filter((r) => r.branchCount === 1).length,
+              },
+            ],
+          },
+        ]}
+      />
     </div>
   );
 };
@@ -1737,6 +2214,11 @@ export const WorkspaceStockTab: React.FC<{
   const [trfQty, setTrfQty] = useState('1');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'in_transit' | 'received'>('all');
+  const [trfBusinessFilter, setTrfBusinessFilter] = useState<string>('all');
+  const [trfBranchFilter, setTrfBranchFilter] = useState<string>('all');
+  const [trfSizeFilter, setTrfSizeFilter] = useState<'all' | 'single' | 'multi'>('all');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -1757,17 +2239,78 @@ export const WorkspaceStockTab: React.FC<{
   );
   const bizProducts = products.filter((p) => p.facilityId === fromBranchId || allowedBranchIds.has(p.facilityId));
 
+  const allowedBranchesList = useMemo(
+    () => branches.filter((br) => allowedBranchIds.has(br.id)),
+    [branches, allowedBranchIds]
+  );
+
   const filteredTransfers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return wmsStockTransfers.filter((trf) => {
       if (statusFilter !== 'all' && trf.status !== statusFilter) return false;
+      if (trfBusinessFilter !== 'all' && trf.businessId !== trfBusinessFilter) return false;
+      if (trfBranchFilter !== 'all' && trf.branchId !== trfBranchFilter && trf.toBranchId !== trfBranchFilter) {
+        return false;
+      }
+      if (trfSizeFilter === 'single' && trf.items.length !== 1) return false;
+      if (trfSizeFilter === 'multi' && trf.items.length < 2) return false;
       if (q) {
         const hay = `${trf.transferNumber} ${trf.fromWarehouseName || ''} ${trf.toWarehouseName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [wmsStockTransfers, statusFilter, searchQuery]);
+  }, [wmsStockTransfers, statusFilter, trfBusinessFilter, trfBranchFilter, trfSizeFilter, searchQuery]);
+
+  const stockHasActiveFilters =
+    trfBusinessFilter !== 'all' || trfBranchFilter !== 'all' || trfSizeFilter !== 'all';
+  const stockActiveFiltersCount =
+    (trfBusinessFilter !== 'all' ? 1 : 0) +
+    (trfBranchFilter !== 'all' ? 1 : 0) +
+    (trfSizeFilter !== 'all' ? 1 : 0);
+
+  const handleResetStockModalFilters = useCallback(() => {
+    setTrfBusinessFilter('all');
+    setTrfBranchFilter('all');
+    setTrfSizeFilter('all');
+  }, []);
+
+  const handleResetStockAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    handleResetStockModalFilters();
+  }, [handleResetStockModalFilters]);
+
+  const stockActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (trfBusinessFilter !== 'all') {
+      const biz = scopedBusinesses.find((b) => b.id === trfBusinessFilter);
+      chips.push({
+        key: 'trf-biz',
+        label: biz?.displayName || biz?.name || trfBusinessFilter,
+        onRemove: () => setTrfBusinessFilter('all'),
+      });
+    }
+    if (trfBranchFilter !== 'all') {
+      const br = branches.find((b) => b.id === trfBranchFilter);
+      chips.push({
+        key: 'trf-branch',
+        label: br?.name || trfBranchFilter,
+        onRemove: () => setTrfBranchFilter('all'),
+      });
+    }
+    if (trfSizeFilter !== 'all') {
+      chips.push({
+        key: 'trf-size',
+        label:
+          trfSizeFilter === 'single'
+            ? otxt(language, 'Single SKU', '1 article', 'صنف واحد')
+            : otxt(language, 'Multi-SKU (2+)', 'Multi-articles (2+)', 'أصناف متعددة'),
+        onRemove: () => setTrfSizeFilter('all'),
+      });
+    }
+    return chips;
+  }, [trfBusinessFilter, trfBranchFilter, trfSizeFilter, scopedBusinesses, branches, language]);
 
   const handleSubmitTransfer = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1888,19 +2431,34 @@ export const WorkspaceStockTab: React.FC<{
           onSearchChange={setSearchQuery}
           statusOptions={[
             { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: wmsStockTransfers.length },
-            { value: 'draft', label: otxt(language, 'Draft', 'Brouillon', 'مسودة') },
-            { value: 'in_transit', label: otxt(language, 'In Transit', 'En transit', 'قيد النقل') },
-            { value: 'received', label: otxt(language, 'Received', 'Reçu', 'مستلم') },
+            {
+              value: 'draft',
+              label: otxt(language, 'Draft', 'Brouillon', 'مسودة'),
+              count: wmsStockTransfers.filter((t) => t.status === 'draft').length,
+            },
+            {
+              value: 'in_transit',
+              label: otxt(language, 'In Transit', 'En transit', 'قيد النقل'),
+              count: wmsStockTransfers.filter((t) => t.status === 'in_transit').length,
+            },
+            {
+              value: 'received',
+              label: otxt(language, 'Received', 'Reçu', 'مستلم'),
+              count: wmsStockTransfers.filter((t) => t.status === 'received').length,
+            },
           ]}
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as 'all' | 'draft' | 'in_transit' | 'received')}
+          hasActiveAdvancedFilters={stockHasActiveFilters}
+          activeFiltersCount={stockActiveFiltersCount}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
-          onResetAllFilters={() => {
-            setSearchQuery('');
-            setStatusFilter('all');
-          }}
+          activeChips={stockActiveChips}
+          onResetAllFilters={handleResetStockAllFilters}
         />
 
         <TabTransitionPanel
@@ -1934,7 +2492,7 @@ export const WorkspaceStockTab: React.FC<{
               branchName: trf.toWarehouseName || trf.toBranchId || '—',
             })}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${trfBusinessFilter}|${trfBranchFilter}|${trfSizeFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -2030,6 +2588,80 @@ export const WorkspaceStockTab: React.FC<{
           />
         </TabTransitionPanel>
       </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredTransfers.length}
+        entityPluralLabel={otxt(language, 'transfers', 'transferts', 'تحويلات')}
+        hasActiveFilters={stockHasActiveFilters}
+        onResetFilters={handleResetStockModalFilters}
+        sections={[
+          {
+            id: 'trf-size',
+            label: otxt(language, 'Shipment Size', 'Volume d’articles', 'حجم الشحنة'),
+            value: trfSizeFilter,
+            onChange: (v) => setTrfSizeFilter(v as 'all' | 'single' | 'multi'),
+            resetValue: 'all',
+            kind: 'segmented',
+            options: [
+              { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: wmsStockTransfers.length },
+              {
+                value: 'single',
+                label: otxt(language, 'Single SKU', '1 article', 'صنف واحد'),
+                count: wmsStockTransfers.filter((t) => t.items.length === 1).length,
+              },
+              {
+                value: 'multi',
+                label: otxt(language, 'Multi-SKU (2+)', 'Multi-articles (2+)', 'أصناف متعددة'),
+                count: wmsStockTransfers.filter((t) => t.items.length >= 2).length,
+              },
+            ],
+          },
+          ...(scopedBusinesses.length > 1
+            ? [
+                {
+                  id: 'trf-business',
+                  label: otxt(language, 'Business', 'Établissement', 'المنشأة'),
+                  value: trfBusinessFilter,
+                  onChange: setTrfBusinessFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: wmsStockTransfers.length },
+                    ...scopedBusinesses.map((b) => ({
+                      value: b.id,
+                      label: b.displayName || b.name,
+                      count: wmsStockTransfers.filter((t) => t.businessId === b.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          ...(allowedBranchesList.length > 1
+            ? [
+                {
+                  id: 'trf-branch',
+                  label: otxt(language, 'Source / Destination Branch', 'Succursale source / dest.', 'فرع المصدر / الوجهة'),
+                  value: trfBranchFilter,
+                  onChange: setTrfBranchFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: otxt(language, 'All branches', 'Toutes', 'كل الفروع'), count: wmsStockTransfers.length },
+                    ...allowedBranchesList.map((br) => ({
+                      value: br.id,
+                      label: br.name,
+                      count: wmsStockTransfers.filter((t) => t.branchId === br.id || t.toBranchId === br.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 };
@@ -2052,6 +2684,9 @@ export const WorkspaceStaffTab: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [roleFilter, setRoleFilter] = useState<string>('All');
+  const [businessFilter, setBusinessFilter] = useState<string>('all');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
+  const [contactFilter, setContactFilter] = useState<'all' | 'with_phone' | 'missing_phone'>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('name');
@@ -2086,6 +2721,10 @@ export const WorkspaceStaffTab: React.FC<{
     () => Array.from(new Set(visibleStaff.map((s) => s.role).filter(Boolean))),
     [visibleStaff]
   );
+  const allowedBranchesList = useMemo(
+    () => branches.filter((br) => allowedBranchIds.has(br.id)),
+    [branches, allowedBranchIds]
+  );
 
   const filteredStaff = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -2093,15 +2732,19 @@ export const WorkspaceStaffTab: React.FC<{
       if (statusFilter === 'active' && s.status !== 'active') return false;
       if (statusFilter === 'inactive' && s.status === 'active') return false;
       if (roleFilter !== 'All' && s.role !== roleFilter) return false;
+      const br = brMap.get(s.branchId || s.facilityId);
+      if (businessFilter !== 'all' && br?.businessId !== businessFilter) return false;
+      if (branchFilter !== 'all' && (s.branchId || s.facilityId) !== branchFilter) return false;
+      if (contactFilter === 'with_phone' && !s.phoneNumber?.trim()) return false;
+      if (contactFilter === 'missing_phone' && Boolean(s.phoneNumber?.trim())) return false;
       if (q) {
-        const br = brMap.get(s.branchId || s.facilityId);
         const biz = br ? bizMap.get(br.businessId) : undefined;
         const hay = `${s.fullName} ${s.role} ${s.phoneNumber || ''} ${br?.name || ''} ${biz?.name || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [visibleStaff, statusFilter, roleFilter, searchQuery, brMap, bizMap]);
+  }, [visibleStaff, statusFilter, roleFilter, businessFilter, branchFilter, contactFilter, searchQuery, brMap, bizMap]);
 
   const sortedStaff = useMemo(() => {
     const list = [...filteredStaff];
@@ -2115,11 +2758,26 @@ export const WorkspaceStaffTab: React.FC<{
     return list;
   }, [filteredStaff, sortBy, sortDir]);
 
+  const staffHasActiveFilters =
+    roleFilter !== 'All' || businessFilter !== 'all' || branchFilter !== 'all' || contactFilter !== 'all';
+  const staffActiveFiltersCount =
+    (roleFilter !== 'All' ? 1 : 0) +
+    (businessFilter !== 'all' ? 1 : 0) +
+    (branchFilter !== 'all' ? 1 : 0) +
+    (contactFilter !== 'all' ? 1 : 0);
+
+  const handleResetModalFilters = useCallback(() => {
+    setRoleFilter('All');
+    setBusinessFilter('all');
+    setBranchFilter('all');
+    setContactFilter('all');
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setStatusFilter('all');
-    setRoleFilter('All');
-  }, []);
+    handleResetModalFilters();
+  }, [handleResetModalFilters]);
 
   const handleExportCsv = useCallback(
     (onlySelected = false) => {
@@ -2152,9 +2810,38 @@ export const WorkspaceStaffTab: React.FC<{
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
-    if (roleFilter === 'All') return [];
-    return [{ key: 'role', label: roleFilter, onRemove: () => setRoleFilter('All') }];
-  }, [roleFilter]);
+    const chips: ActiveFilterChip[] = [];
+    if (roleFilter !== 'All') {
+      chips.push({ key: 'role', label: roleFilter, onRemove: () => setRoleFilter('All') });
+    }
+    if (businessFilter !== 'all') {
+      const b = bizMap.get(businessFilter);
+      chips.push({
+        key: 'staff-biz',
+        label: b?.displayName || b?.name || businessFilter,
+        onRemove: () => setBusinessFilter('all'),
+      });
+    }
+    if (branchFilter !== 'all') {
+      const br = brMap.get(branchFilter);
+      chips.push({
+        key: 'staff-br',
+        label: br?.name || branchFilter,
+        onRemove: () => setBranchFilter('all'),
+      });
+    }
+    if (contactFilter !== 'all') {
+      chips.push({
+        key: 'staff-contact',
+        label:
+          contactFilter === 'with_phone'
+            ? otxt(language, 'Has Phone', 'Avec tél.', 'له هاتف')
+            : otxt(language, 'Missing Phone', 'Sans tél.', 'بلا هاتف'),
+        onRemove: () => setContactFilter('all'),
+      });
+    }
+    return chips;
+  }, [roleFilter, businessFilter, branchFilter, contactFilter, bizMap, brMap, language]);
 
   return (
     <div className="space-y-6">
@@ -2204,11 +2891,11 @@ export const WorkspaceStaffTab: React.FC<{
           ]}
           statusValue={statusFilter}
           onStatusChange={(v) => setStatusFilter(v as 'all' | 'active' | 'inactive')}
-          hasActiveAdvancedFilters={roleFilter !== 'All'}
-          activeFiltersCount={roleFilter !== 'All' ? 1 : 0}
+          hasActiveAdvancedFilters={staffHasActiveFilters}
+          activeFiltersCount={staffActiveFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
           filterButtonRef={filterButtonRef}
-          onToggleFilterModal={rolesList.length > 0 ? () => setIsFilterModalOpen((p) => !p) : undefined}
+          onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
@@ -2252,7 +2939,7 @@ export const WorkspaceStaffTab: React.FC<{
               };
             }}
             viewMode={displayViewMode}
-            filterKey={`${statusFilter}|${roleFilter}|${searchQuery}`}
+            filterKey={`${statusFilter}|${roleFilter}|${businessFilter}|${branchFilter}|${contactFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
             openItemId={openItemId}
@@ -2354,25 +3041,90 @@ export const WorkspaceStaffTab: React.FC<{
         language={language}
         displayCount={sortedStaff.length}
         entityPluralLabel={otxt(language, 'staff members', 'collaborateurs', 'موظفين')}
-        hasActiveFilters={roleFilter !== 'All'}
-        onResetFilters={handleResetFilters}
+        hasActiveFilters={staffHasActiveFilters}
+        onResetFilters={handleResetModalFilters}
         sections={[
+          ...(rolesList.length > 0
+            ? [
+                {
+                  id: 'role',
+                  label: otxt(language, 'Role', 'Rôle', 'الدور'),
+                  value: roleFilter,
+                  onChange: setRoleFilter,
+                  resetValue: 'All',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'All', label: otxt(language, 'All roles', 'Tous les rôles', 'كل الأدوار'), count: visibleStaff.length },
+                    ...rolesList.map((role) => ({
+                      value: role,
+                      label: role,
+                      count: visibleStaff.filter((s) => s.role === role).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
           {
-            id: 'role',
-            label: otxt(language, 'Role', 'Rôle', 'الدور'),
-            value: roleFilter,
-            onChange: setRoleFilter,
-            resetValue: 'All',
-            kind: 'tiles',
+            id: 'contact',
+            label: otxt(language, 'Contact Availability', 'Coordonnées', 'بيانات الاتصال'),
+            value: contactFilter,
+            onChange: (v) => setContactFilter(v as 'all' | 'with_phone' | 'missing_phone'),
+            resetValue: 'all',
+            kind: 'segmented',
             options: [
-              { value: 'All', label: otxt(language, 'All roles', 'Tous les rôles', 'كل الأدوار'), count: visibleStaff.length },
-              ...rolesList.map((role) => ({
-                value: role,
-                label: role,
-                count: visibleStaff.filter((s) => s.role === role).length,
-              })),
+              { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: visibleStaff.length },
+              {
+                value: 'with_phone',
+                label: otxt(language, 'Has Phone', 'Avec tél.', 'له هاتف'),
+                count: visibleStaff.filter((s) => Boolean(s.phoneNumber?.trim())).length,
+              },
+              {
+                value: 'missing_phone',
+                label: otxt(language, 'No Phone', 'Sans tél.', 'بلا هاتف'),
+                count: visibleStaff.filter((s) => !s.phoneNumber?.trim()).length,
+              },
             ],
           },
+          ...(businesses.length > 1
+            ? [
+                {
+                  id: 'staff-business',
+                  label: otxt(language, 'Business', 'Établissement', 'المنشأة'),
+                  value: businessFilter,
+                  onChange: setBusinessFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: otxt(language, 'All', 'Tous', 'الكل'), count: visibleStaff.length },
+                    ...businesses.map((b) => ({
+                      value: b.id,
+                      label: b.displayName || b.name,
+                      count: visibleStaff.filter((s) => brMap.get(s.branchId || s.facilityId)?.businessId === b.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          ...(allowedBranchesList.length > 1
+            ? [
+                {
+                  id: 'staff-branch',
+                  label: otxt(language, 'Branch', 'Succursale', 'الفرع'),
+                  value: branchFilter,
+                  onChange: setBranchFilter,
+                  resetValue: 'all',
+                  kind: 'tiles' as const,
+                  options: [
+                    { value: 'all', label: otxt(language, 'All branches', 'Toutes', 'كل الفروع'), count: visibleStaff.length },
+                    ...allowedBranchesList.map((br) => ({
+                      value: br.id,
+                      label: br.name,
+                      count: visibleStaff.filter((s) => (s.branchId || s.facilityId) === br.id).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
         ]}
       />
 

@@ -130,17 +130,17 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
 
   const docTypeGroups = useMemo(() => {
     const allowedFormatsSet = new Set(orgContext.allowedTemplateFormats);
-    const allowPurchases = orgContext.allowedNumberingDomains.includes('purchases');
-    const purchaseKeys = new Set([
-      'commande',
-      'facture_fournisseur',
-      'retour_fournisseur',
-      'avoir_fournisseur',
-      'reception',
-    ]);
+    const allowedCoreTemplatesSet = new Set(orgContext.allowedCoreTemplateKeys);
+    const customTemplateKeys = new Set(
+      templates
+        .filter((t) => !t.isPlatformDefault)
+        .map((t) => t.docTypeKey || t.docType)
+    );
     const coreEntries = CORE_DOCUMENT_TEMPLATE_CATALOG.filter((c) => {
       if (!allowedFormatsSet.has(c.paperFormat)) return false;
-      if (!allowPurchases && purchaseKeys.has(c.docTypeKey)) return false;
+      if (!allowedCoreTemplatesSet.has(c.docTypeKey) && !customTemplateKeys.has(c.docTypeKey)) {
+        return false;
+      }
       return true;
     }).map((c) => ({
       docTypeKey: c.docTypeKey,
@@ -162,7 +162,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
   }, [
     blueprint.verticalTemplates,
     orgContext.allowedTemplateFormats,
-    orgContext.allowedNumberingDomains,
+    orgContext.allowedCoreTemplateKeys,
+    templates,
     currentBusiness.category,
     isAr,
     isFr,

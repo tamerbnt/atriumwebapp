@@ -277,6 +277,9 @@ export const TasksWorkspace: React.FC = () => {
   const [ruleSearch, setRuleSearch] = useState('');
   const deferredRuleSearch = useDeferredValue(ruleSearch);
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'All' | 'Enabled' | 'Paused'>('All');
+  const [ruleModeFilter, setRuleModeFilter] = useState<'All' | 'live' | 'dry_run' | 'kill_switched'>('All');
+  const [rulePriorityFilter, setRulePriorityFilter] = useState<'All' | TaskPriority>('All');
+  const [ruleTriggerFilter, setRuleTriggerFilter] = useState<string>('All');
   const [ruleViewMode, setRuleViewMode] = useState<'list' | 'grid'>('list');
   const ruleViewTransition = useTabTransition(ruleViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayRuleViewMode = ruleViewTransition.settledTab;
@@ -286,6 +289,7 @@ export const TasksWorkspace: React.FC = () => {
 
   // Modals & Drawers
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [isRuleFilterModalOpen, setIsRuleFilterModalOpen] = useState(false);
   const [isRoutineConfigOpen, setIsRoutineConfigOpen] = useState(false);
   const [routineModalMounted, setRoutineModalMounted] = useState(false);
   const [inspectorMounted, setInspectorMounted] = useState(false);
@@ -297,6 +301,7 @@ export const TasksWorkspace: React.FC = () => {
   const [bulkReassignStaffIds, setBulkReassignStaffIds] = useState<string[]>([]);
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const ruleFilterButtonRef = useRef<HTMLButtonElement | null>(null);
   const routineBtnRef = useRef<HTMLButtonElement | null>(null);
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -546,9 +551,14 @@ export const TasksWorkspace: React.FC = () => {
       }
       if (ruleStatusFilter === 'Enabled' && (!r.isEnabled || r.killSwitched)) return false;
       if (ruleStatusFilter === 'Paused' && r.isEnabled && !r.killSwitched) return false;
+      if (ruleModeFilter === 'live' && (r.dryRun || r.killSwitched)) return false;
+      if (ruleModeFilter === 'dry_run' && (!r.dryRun || r.killSwitched)) return false;
+      if (ruleModeFilter === 'kill_switched' && !r.killSwitched) return false;
+      if (rulePriorityFilter !== 'All' && r.ruleConfig.priority !== rulePriorityFilter) return false;
+      if (ruleTriggerFilter !== 'All' && r.triggerEvent !== ruleTriggerFilter) return false;
       return true;
     });
-  }, [rules, deferredRuleSearch, ruleStatusFilter]);
+  }, [rules, deferredRuleSearch, ruleStatusFilter, ruleModeFilter, rulePriorityFilter, ruleTriggerFilter]);
 
   const detailTask = useMemo(
     () => tasks.find((t) => t.id === detailTaskId && !t.deletedAt) || null,
@@ -609,15 +619,19 @@ export const TasksWorkspace: React.FC = () => {
     [L, canManageAutomations]
   );
 
-  const handleResetFilters = useCallback(() => {
-    setSearchQuery('');
-    setStatusFilter('All');
+  const handleResetModalFilters = useCallback(() => {
     setPriorityFilter('All');
     setAssigneeFilter('All');
     setKindFilter('All');
     setAlertsOnly(false);
     setSelectedSavedFilterId('');
   }, []);
+
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery('');
+    setStatusFilter('All');
+    handleResetModalFilters();
+  }, [handleResetModalFilters]);
 
   const hasActiveAdvancedFilters = Boolean(
     priorityFilter !== 'All' ||
@@ -1434,6 +1448,121 @@ export const TasksWorkspace: React.FC = () => {
     [priorityFilter, kindFilter, assigneeFilter, activeStaff, savedFilters, selectedSavedFilterId, L]
   );
 
+  const ruleTriggerOptions = useMemo(
+    () => Array.from(new Set(rules.map((r) => r.triggerEvent).filter(Boolean))),
+    [rules]
+  );
+
+  const ruleHasActiveFilters =
+    ruleModeFilter !== 'All' || rulePriorityFilter !== 'All' || ruleTriggerFilter !== 'All';
+  const ruleActiveFiltersCount =
+    (ruleModeFilter !== 'All' ? 1 : 0) +
+    (rulePriorityFilter !== 'All' ? 1 : 0) +
+    (ruleTriggerFilter !== 'All' ? 1 : 0);
+
+  const handleResetRuleModalFilters = useCallback(() => {
+    setRuleModeFilter('All');
+    setRulePriorityFilter('All');
+    setRuleTriggerFilter('All');
+  }, []);
+
+  const handleResetAllRuleFilters = useCallback(() => {
+    setRuleSearch('');
+    setRuleStatusFilter('All');
+    handleResetRuleModalFilters();
+  }, [handleResetRuleModalFilters]);
+
+  const ruleActiveChips: ActiveFilterChip[] = useMemo(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (ruleModeFilter !== 'All') {
+      chips.push({
+        key: 'rule-mode',
+        label:
+          ruleModeFilter === 'live'
+            ? L('Live Creation', 'Création directe', 'توليد مباشر')
+            : ruleModeFilter === 'dry_run'
+            ? L('Dry-Run Simulation', 'Simulation (Dry-run)', 'معاينة فقط')
+            : L('Kill-Switched', 'Coupe-circuit', 'موقوف طارئ'),
+        onRemove: () => setRuleModeFilter('All'),
+      });
+    }
+    if (rulePriorityFilter !== 'All') {
+      chips.push({
+        key: 'rule-priority',
+        label: `${L('Priority', 'Priorité', 'الأولوية')}: ${priorityLabel(rulePriorityFilter)}`,
+        onRemove: () => setRulePriorityFilter('All'),
+      });
+    }
+    if (ruleTriggerFilter !== 'All') {
+      chips.push({
+        key: 'rule-trigger',
+        label: `${L('Trigger', 'Déclencheur', 'المحفز')}: ${ruleTriggerFilter}`,
+        onRemove: () => setRuleTriggerFilter('All'),
+      });
+    }
+    return chips;
+  }, [ruleModeFilter, rulePriorityFilter, ruleTriggerFilter, L, priorityLabel]);
+
+  const ruleFilterSections: KineticFilterSection[] = useMemo(
+    () => [
+      {
+        id: 'rule-mode',
+        label: L('Execution Mode', 'Mode d’exécution', 'وضع التشغيل'),
+        value: ruleModeFilter,
+        onChange: (v) => setRuleModeFilter(v as 'All' | 'live' | 'dry_run' | 'kill_switched'),
+        kind: 'segmented',
+        options: [
+          {
+            value: 'live',
+            label: L('Live', 'Direct', 'مباشر'),
+            count: rules.filter((r) => !r.dryRun && !r.killSwitched).length,
+          },
+          {
+            value: 'dry_run',
+            label: L('Dry-Run', 'Simulation', 'معاينة'),
+            count: rules.filter((r) => r.dryRun && !r.killSwitched).length,
+          },
+          {
+            value: 'kill_switched',
+            label: L('Kill Switch', 'Coupe-circuit', 'إيقاف طارئ'),
+            count: rules.filter((r) => r.killSwitched).length,
+          },
+        ],
+      },
+      {
+        id: 'rule-priority',
+        label: L('Generated Priority', 'Priorité générée', 'أولوية المهمة'),
+        value: rulePriorityFilter,
+        onChange: (v) => setRulePriorityFilter(v as 'All' | TaskPriority),
+        kind: 'segmented',
+        options: [
+          { value: 'urgent', label: L('Urgent', 'Urgente', 'عاجلة') },
+          { value: 'high', label: L('High', 'Haute', 'عالية') },
+          { value: 'normal', label: L('Normal', 'Normale', 'عادية') },
+          { value: 'low', label: L('Low', 'Basse', 'منخفضة') },
+        ],
+      },
+      ...(ruleTriggerOptions.length > 0
+        ? [
+            {
+              id: 'rule-trigger',
+              label: L('Trigger Event', 'Événement déclencheur', 'الحدث المحفز'),
+              value: ruleTriggerFilter,
+              onChange: setRuleTriggerFilter,
+              kind: 'tiles' as const,
+              columns: 2 as const,
+              options: ruleTriggerOptions.map((ev) => ({
+                value: ev,
+                label: ev,
+                count: rules.filter((r) => r.triggerEvent === ev).length,
+              })),
+            },
+          ]
+        : []),
+    ],
+    [ruleModeFilter, rulePriorityFilter, ruleTriggerFilter, ruleTriggerOptions, rules, L]
+  );
+
   // Empty State builder (100% Membership pattern)
   const taskEmptyState = useMemo(() => {
     if (isErrorState) {
@@ -1913,16 +2042,31 @@ export const TasksWorkspace: React.FC = () => {
             onSearchChange={setRuleSearch}
             searchPlaceholder={L('Search rules...', 'Rechercher une règle...', 'بحث في القواعد...')}
             statusOptions={[
-              { value: 'All', label: L('All', 'Toutes', 'الكل') },
-              { value: 'Enabled', label: L('Enabled', 'Activées', 'مفعلة') },
-              { value: 'Paused', label: L('Paused', 'Pause', 'متوقفة') },
+              { value: 'All', label: L('All', 'Toutes', 'الكل'), count: rules.length },
+              {
+                value: 'Enabled',
+                label: L('Enabled', 'Activées', 'مفعلة'),
+                count: rules.filter((r) => r.isEnabled && !r.killSwitched).length,
+              },
+              {
+                value: 'Paused',
+                label: L('Paused', 'Pause', 'متوقفة'),
+                count: rules.filter((r) => !r.isEnabled || r.killSwitched).length,
+              },
             ]}
             statusValue={ruleStatusFilter}
             onStatusChange={(v) => setRuleStatusFilter(v as 'All' | 'Enabled' | 'Paused')}
+            hasActiveAdvancedFilters={ruleHasActiveFilters}
+            activeFiltersCount={ruleActiveFiltersCount}
+            isFilterModalOpen={isRuleFilterModalOpen}
+            filterButtonRef={ruleFilterButtonRef}
+            onToggleFilterModal={() => setIsRuleFilterModalOpen((prev) => !prev)}
             viewMode={ruleViewMode}
             onViewModeChange={(m) => setRuleViewMode(m === 'grid' ? 'grid' : 'list')}
             onViewTransitionSettle={ruleViewTransition.notifySettled}
             showViewToggle
+            activeChips={ruleActiveChips}
+            onResetAllFilters={handleResetAllRuleFilters}
             onExport={() => {
               downloadCsvSafe(
                 `automation_rules_${toAlgiersDateString()}.csv`,
@@ -1952,7 +2096,7 @@ export const TasksWorkspace: React.FC = () => {
               columns={ruleColumns}
               getRowData={getRuleRowData}
               viewMode={displayRuleViewMode}
-              filterKey={`rules|${ruleStatusFilter}|${deferredRuleSearch}`}
+              filterKey={`rules|${ruleStatusFilter}|${ruleModeFilter}|${rulePriorityFilter}|${ruleTriggerFilter}|${deferredRuleSearch}`}
               expandedIds={expandedRuleIds}
               selectedIds={selectedRuleIds}
               openItemId={detailRule ? detailRule.id : null}
@@ -1961,7 +2105,7 @@ export const TasksWorkspace: React.FC = () => {
               language={language}
               ariaLabel={L('Automation Rules', 'Règles auto', 'قواعد الأتمتة')}
               emptyState={
-                <KineticEmptyStateMotion motionKey={`rules_empty_${ruleSearch}_${ruleStatusFilter}`}>
+                <KineticEmptyStateMotion motionKey={`rules_empty_${ruleSearch}_${ruleStatusFilter}_${ruleModeFilter}_${rulePriorityFilter}_${ruleTriggerFilter}`}>
                   <EmptyState
                     variant="island"
                     ghostRows={3}
@@ -1974,13 +2118,10 @@ export const TasksWorkspace: React.FC = () => {
                       'أعد ضبط الفلتر أو أنشئ مهام يدوياً.'
                     )}
                     primaryAction={
-                      ruleSearch || ruleStatusFilter !== 'All'
+                      ruleSearch || ruleStatusFilter !== 'All' || ruleHasActiveFilters
                         ? {
                             label: L('Reset Filter', 'Réinitialiser', 'إعادة ضبط'),
-                            onClick: () => {
-                              setRuleSearch('');
-                              setRuleStatusFilter('All');
-                            },
+                            onClick: handleResetAllRuleFilters,
                           }
                         : undefined
                     }
@@ -2077,8 +2218,21 @@ export const TasksWorkspace: React.FC = () => {
         displayCount={filteredTasks.length}
         entityPluralLabel={L('tasks', 'tâches', 'مهام')}
         hasActiveFilters={hasActiveAdvancedFilters}
-        onResetFilters={handleResetFilters}
+        onResetFilters={handleResetModalFilters}
         sections={filterSections}
+      />
+
+      {/* Automation Rules Filter Modal */}
+      <KineticFilterModal
+        isOpen={isRuleFilterModalOpen}
+        onClose={() => setIsRuleFilterModalOpen(false)}
+        triggerRef={ruleFilterButtonRef}
+        language={language}
+        displayCount={filteredRules.length}
+        entityPluralLabel={L('rules', 'règles', 'قواعد')}
+        hasActiveFilters={ruleHasActiveFilters}
+        onResetFilters={handleResetRuleModalFilters}
+        sections={ruleFilterSections}
       />
 
       {/* Task Slide-In Drawer */}

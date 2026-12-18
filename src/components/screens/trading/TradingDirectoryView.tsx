@@ -107,7 +107,10 @@ export const TradingDirectoryView: React.FC = () => {
 
   const [mode, setMode] = useState<DirectoryMode>('clients');
   const [branchFilter, setBranchFilter] = useState<string>('All');
-  const [overLimitOnly, setOverLimitOnly] = useState<boolean>(false);
+  const [clientRiskFilter, setClientRiskFilter] = useState<'all' | 'safe' | 'over_limit'>('all');
+  const [supplierDebtFilter, setSupplierDebtFilter] = useState<'all' | 'with_debt' | 'settled'>('all');
+  const [cityFilter, setCityFilter] = useState<string>('All');
+  const [sectorFilter, setSectorFilter] = useState<string>('All');
   const [selectedEntityIds, setSelectedEntityIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,7 +145,9 @@ export const TradingDirectoryView: React.FC = () => {
         setMode('clients');
         setSearchQuery('');
         setBranchFilter('All');
-        setOverLimitOnly(false);
+        setClientRiskFilter('all');
+        setCityFilter('All');
+        setSectorFilter('All');
         setSelectedEntity(clientHit);
         setDrawerTab('fiche');
         return;
@@ -152,6 +157,9 @@ export const TradingDirectoryView: React.FC = () => {
         setMode('suppliers');
         setSearchQuery('');
         setBranchFilter('All');
+        setSupplierDebtFilter('all');
+        setCityFilter('All');
+        setSectorFilter('All');
         setSelectedEntity(supplierHit);
         setDrawerTab('fiche');
       }
@@ -182,7 +190,11 @@ export const TradingDirectoryView: React.FC = () => {
     const q = searchQuery.trim().toLowerCase();
     return b2bClients
       .filter((c) => {
-        if (overLimitOnly && (c.outstandingBalance || 0) <= (c.creditLimit || 0)) return false;
+        const isOver = (c.outstandingBalance || 0) > (c.creditLimit || 0);
+        if (clientRiskFilter === 'over_limit' && !isOver) return false;
+        if (clientRiskFilter === 'safe' && isOver) return false;
+        if (cityFilter !== 'All' && (c.city || '') !== cityFilter) return false;
+        if (sectorFilter !== 'All' && (c.sector || '') !== sectorFilter) return false;
         if (branchFilter !== 'All') {
           const bName = resolveRecordBranch(c, branchesById, currentBranch, language).name;
           if (bName !== branchFilter) return false;
@@ -212,12 +224,17 @@ export const TradingDirectoryView: React.FC = () => {
         else cmp = a.companyName.localeCompare(b.companyName);
         return sortDir === 'asc' ? cmp : -cmp;
       });
-  }, [b2bClients, overLimitOnly, branchFilter, searchQuery, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language]);
+  }, [b2bClients, clientRiskFilter, cityFilter, sectorFilter, branchFilter, searchQuery, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language]);
 
   const filteredSuppliers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return b2bSuppliers
       .filter((s) => {
+        const hasDebt = (s.outstandingPayable || 0) > 0;
+        if (supplierDebtFilter === 'with_debt' && !hasDebt) return false;
+        if (supplierDebtFilter === 'settled' && hasDebt) return false;
+        if (cityFilter !== 'All' && (s.city || '') !== cityFilter) return false;
+        if (sectorFilter !== 'All' && (s.sector || '') !== sectorFilter) return false;
         if (branchFilter !== 'All') {
           const bName = resolveRecordBranch(s, branchesById, currentBranch, language).name;
           if (bName !== branchFilter) return false;
@@ -244,7 +261,7 @@ export const TradingDirectoryView: React.FC = () => {
         const cmp = a.supplierName.localeCompare(b.supplierName);
         return sortDir === 'asc' ? cmp : -cmp;
       });
-  }, [b2bSuppliers, branchFilter, searchQuery, pinnedIds, sortDir, branchesById, currentBranch, language]);
+  }, [b2bSuppliers, supplierDebtFilter, cityFilter, sectorFilter, branchFilter, searchQuery, pinnedIds, sortDir, branchesById, currentBranch, language]);
 
   const handleExportCsv = useCallback(() => {
     const readCreds = (id: string, bId?: string) => {
@@ -302,7 +319,14 @@ export const TradingDirectoryView: React.FC = () => {
       { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes les branches' },
       ...Array.from(metrics.branchCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
     ];
-    return [
+    const activeEntities = displayMode === 'clients' ? b2bClients : b2bSuppliers;
+    const cityCounts = new Map<string, number>();
+    const sectorCounts = new Map<string, number>();
+    activeEntities.forEach((ent) => {
+      if (ent.city) cityCounts.set(ent.city, (cityCounts.get(ent.city) || 0) + 1);
+      if (ent.sector) sectorCounts.set(ent.sector, (sectorCounts.get(ent.sector) || 0) + 1);
+    });
+    const sections: KineticFilterSection[] = [
       {
         id: 'branch',
         label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
@@ -313,20 +337,39 @@ export const TradingDirectoryView: React.FC = () => {
         columns: 2,
         options: branchOptions,
       },
-      {
-        id: 'risk',
-        label: isAr ? 'مخاطر الائتمان' : isEn ? 'Credit Risk' : 'Risque crédit',
-        value: overLimitOnly ? 'over' : 'all',
-        onChange: (val) => setOverLimitOnly(val === 'over'),
-        resetValue: 'all',
-        kind: 'segmented',
-        options: [
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'over', label: isAr ? 'تجاوز السقف' : isEn ? 'Over Limit' : 'Hors plafond' },
-        ],
-      },
     ];
-  }, [branchFilter, overLimitOnly, metrics.branchCounts, isAr, isEn]);
+    if (cityCounts.size > 0) {
+      sections.push({
+        id: 'city',
+        label: isAr ? 'الولاية / المدينة' : isEn ? 'City / Wilaya' : 'Wilaya / Ville',
+        value: cityFilter,
+        onChange: setCityFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع الولايات' : isEn ? 'All Cities' : 'Toutes les wilayas', count: activeEntities.length },
+          ...Array.from(cityCounts.entries()).map(([c, count]) => ({ value: c, label: c, count })),
+        ],
+      });
+    }
+    if (sectorCounts.size > 0) {
+      sections.push({
+        id: 'sector',
+        label: isAr ? 'القطاع' : isEn ? 'Sector' : 'Secteur d’activité',
+        value: sectorFilter,
+        onChange: setSectorFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع القطاعات' : isEn ? 'All Sectors' : 'Tous les secteurs', count: activeEntities.length },
+          ...Array.from(sectorCounts.entries()).map(([s, count]) => ({ value: s, label: s, count })),
+        ],
+      });
+    }
+    return sections;
+  }, [displayMode, b2bClients, b2bSuppliers, branchFilter, cityFilter, sectorFilter, metrics.branchCounts, isAr, isEn]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
@@ -337,17 +380,25 @@ export const TradingDirectoryView: React.FC = () => {
         onRemove: () => setBranchFilter('All'),
       });
     }
-    if (overLimitOnly) {
+    if (cityFilter !== 'All') {
       chips.push({
-        key: 'risk',
-        label: isAr ? 'تجاوز السقف' : 'Hors plafond',
-        onRemove: () => setOverLimitOnly(false),
+        key: 'city',
+        label: `${isAr ? 'الولاية' : isEn ? 'City' : 'Wilaya'}: ${cityFilter}`,
+        onRemove: () => setCityFilter('All'),
+      });
+    }
+    if (sectorFilter !== 'All') {
+      chips.push({
+        key: 'sector',
+        label: `${isAr ? 'القطاع' : isEn ? 'Sector' : 'Secteur'}: ${sectorFilter}`,
+        onRemove: () => setSectorFilter('All'),
       });
     }
     return chips;
-  }, [branchFilter, overLimitOnly, isAr, isEn]);
+  }, [branchFilter, cityFilter, sectorFilter, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (overLimitOnly ? 1 : 0);
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) + (cityFilter !== 'All' ? 1 : 0) + (sectorFilter !== 'All' ? 1 : 0);
 
   const clientColumns: ColumnDefinition<B2bClient>[] = useMemo(
     () => [
@@ -744,6 +795,24 @@ export const TradingDirectoryView: React.FC = () => {
             searchPlaceholder={
               isAr ? 'بحث باسم الشركة، المسؤول، NIF...' : 'Rechercher raison sociale, contact, NIF...'
             }
+            statusOptions={
+              displayMode === 'clients'
+                ? [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                    { value: 'safe', label: isAr ? 'ضمن السقف' : isEn ? 'Within Limit' : 'Sous plafond' },
+                    { value: 'over_limit', label: isAr ? 'تجاوز السقف' : isEn ? 'Over Limit' : 'Hors plafond' },
+                  ]
+                : [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                    { value: 'with_debt', label: isAr ? 'مستحقات مفتوحة' : isEn ? 'With Balance' : 'Solde dû' },
+                    { value: 'settled', label: isAr ? 'مسدد' : isEn ? 'Settled' : 'Soldés' },
+                  ]
+            }
+            statusValue={displayMode === 'clients' ? clientRiskFilter : supplierDebtFilter}
+            onStatusChange={(v) => {
+              if (displayMode === 'clients') setClientRiskFilter(v as 'all' | 'safe' | 'over_limit');
+              else setSupplierDebtFilter(v as 'all' | 'with_debt' | 'settled');
+            }}
             hasActiveAdvancedFilters={activeFiltersCount > 0}
             activeFiltersCount={activeFiltersCount}
             isFilterModalOpen={isFilterModalOpen}
@@ -756,7 +825,10 @@ export const TradingDirectoryView: React.FC = () => {
             activeChips={activeChips}
             onResetAllFilters={() => {
               setBranchFilter('All');
-              setOverLimitOnly(false);
+              setCityFilter('All');
+              setSectorFilter('All');
+              setClientRiskFilter('all');
+              setSupplierDebtFilter('all');
               setSearchQuery('');
             }}
           />
@@ -1193,7 +1265,8 @@ export const TradingDirectoryView: React.FC = () => {
         hasActiveFilters={activeFiltersCount > 0}
         onResetFilters={() => {
           setBranchFilter('All');
-          setOverLimitOnly(false);
+          setCityFilter('All');
+          setSectorFilter('All');
         }}
         sections={filterSections}
       />

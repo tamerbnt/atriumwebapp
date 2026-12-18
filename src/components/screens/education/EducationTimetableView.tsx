@@ -156,6 +156,9 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
 
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>('all');
+  const [cohortFilter, setCohortFilter] = useState<string>('all');
+  const [instructorFilter, setInstructorFilter] = useState<string>('all');
+  const [sessionStatusFilter, setSessionStatusFilter] = useState<'all' | 'planned' | 'conflict' | 'vacataire'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -325,6 +328,26 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
     return map;
   }, [eduSessions, branchesById, currentBranch, language]);
 
+  const allConflicts = useMemo(() => {
+    const set = new Set<string>();
+    for (let i = 0; i < eduSessions.length; i++) {
+      for (let j = i + 1; j < eduSessions.length; j++) {
+        const a = eduSessions[i];
+        const b = eduSessions[j];
+        if (a.date === b.date && a.startTime < b.endTime && b.startTime < a.endTime) {
+          if (
+            (a.classroomId && a.classroomId === b.classroomId) ||
+            (a.instructorId && a.instructorId === b.instructorId)
+          ) {
+            set.add(a.id);
+            set.add(b.id);
+          }
+        }
+      }
+    }
+    return set;
+  }, [eduSessions]);
+
   const filteredSessions = useMemo(() => {
     return eduSessions.filter((s) => {
       if (branchFilter !== 'All') {
@@ -332,6 +355,11 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         if (b !== branchFilter) return false;
       }
       if (selectedClassroomId !== 'all' && s.classroomId !== selectedClassroomId) return false;
+      if (cohortFilter !== 'all' && s.cohortId !== cohortFilter) return false;
+      if (instructorFilter !== 'all' && (s.instructorId || s.instructorName || '') !== instructorFilter) return false;
+      if (sessionStatusFilter === 'conflict' && !allConflicts.has(s.id)) return false;
+      if (sessionStatusFilter === 'planned' && allConflicts.has(s.id)) return false;
+      if (sessionStatusFilter === 'vacataire' && !s.isVacataire) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const hit =
@@ -344,7 +372,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
       }
       return true;
     });
-  }, [eduSessions, branchFilter, selectedClassroomId, searchQuery, branchesById, currentBranch, language]);
+  }, [eduSessions, branchFilter, selectedClassroomId, cohortFilter, instructorFilter, sessionStatusFilter, allConflicts, searchQuery, branchesById, currentBranch, language]);
 
   const sortedSessions = useMemo(() => {
     return [...filteredSessions].sort((a, b) => {
@@ -607,7 +635,16 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
       { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes les branches', count: eduSessions.length },
       ...Array.from(branchCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
     ];
-    return [
+    const instructorCounts = new Map<string, { label: string; count: number }>();
+    eduSessions.forEach((s) => {
+      const key = s.instructorId || s.instructorName;
+      const label = s.instructorName || s.instructorId;
+      if (key && label) {
+        const prev = instructorCounts.get(key);
+        instructorCounts.set(key, { label, count: (prev?.count || 0) + 1 });
+      }
+    });
+    const sections: KineticFilterSection[] = [
       {
         id: 'branch',
         label: isAr ? 'الفرع / المؤسسة' : isEn ? 'Branch' : 'Branche',
@@ -624,14 +661,50 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         value: selectedClassroomId,
         onChange: setSelectedClassroomId,
         resetValue: 'all',
-        kind: 'segmented',
+        kind: 'tiles',
+        columns: 2,
         options: [
           { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
           ...eduClassrooms.map((cr) => ({ value: cr.id, label: cr.name })),
         ],
       },
     ];
-  }, [branchFilter, selectedClassroomId, branchCounts, eduSessions.length, eduClassrooms, isAr, isEn]);
+    if (eduCohorts.length > 0) {
+      sections.push({
+        id: 'cohort',
+        label: isAr ? 'الفوج' : isEn ? 'Cohort' : 'Cohorte / Promotion',
+        value: cohortFilter,
+        onChange: setCohortFilter,
+        resetValue: 'all',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'all', label: isAr ? 'جميع الأفواج' : isEn ? 'All Cohorts' : 'Toutes les cohortes', count: eduSessions.length },
+          ...eduCohorts.map((c) => ({ value: c.id, label: c.cohortCode || c.name })),
+        ],
+      });
+    }
+    if (instructorCounts.size > 0) {
+      sections.push({
+        id: 'instructor',
+        label: isAr ? 'المدرب' : isEn ? 'Instructor' : 'Formateur',
+        value: instructorFilter,
+        onChange: setInstructorFilter,
+        resetValue: 'all',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'all', label: isAr ? 'جميع المدربين' : isEn ? 'All Instructors' : 'Tous les formateurs', count: eduSessions.length },
+          ...Array.from(instructorCounts.entries()).map(([id, info]) => ({
+            value: id,
+            label: info.label,
+            count: info.count,
+          })),
+        ],
+      });
+    }
+    return sections;
+  }, [branchFilter, selectedClassroomId, cohortFilter, instructorFilter, branchCounts, eduSessions, eduClassrooms, eduCohorts, isAr, isEn]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
@@ -650,10 +723,30 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         onRemove: () => setSelectedClassroomId('all'),
       });
     }
+    if (cohortFilter !== 'all') {
+      const cohort = eduCohorts.find((c) => c.id === cohortFilter);
+      chips.push({
+        key: 'cohort',
+        label: cohort?.cohortCode || cohort?.name || cohortFilter,
+        onRemove: () => setCohortFilter('all'),
+      });
+    }
+    if (instructorFilter !== 'all') {
+      const match = eduSessions.find((s) => (s.instructorId || s.instructorName) === instructorFilter);
+      chips.push({
+        key: 'instructor',
+        label: match?.instructorName || instructorFilter,
+        onRemove: () => setInstructorFilter('all'),
+      });
+    }
     return chips;
-  }, [branchFilter, selectedClassroomId, eduClassrooms, isAr, isEn]);
+  }, [branchFilter, selectedClassroomId, cohortFilter, instructorFilter, eduClassrooms, eduCohorts, eduSessions, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (selectedClassroomId !== 'all' ? 1 : 0);
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) +
+    (selectedClassroomId !== 'all' ? 1 : 0) +
+    (cohortFilter !== 'all' ? 1 : 0) +
+    (instructorFilter !== 'all' ? 1 : 0);
 
   const getSessionRowMeta = useCallback(
     (s: EduSession): KineticRowMeta => {
@@ -1457,6 +1550,14 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
               ? 'Search topic, cohort, classroom, instructor...'
               : 'Rechercher matière, cohorte, salle, formateur...'
           }
+          statusOptions={[
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+            { value: 'planned', label: isAr ? 'مؤكدة' : isEn ? 'Planned' : 'Planifiées' },
+            { value: 'conflict', label: isAr ? 'تعارض' : isEn ? 'Conflicts' : 'Conflits' },
+            { value: 'vacataire', label: isAr ? 'متعاقد' : isEn ? 'Vacataire' : 'Vacataires' },
+          ]}
+          statusValue={sessionStatusFilter}
+          onStatusChange={(v) => setSessionStatusFilter(v as 'all' | 'planned' | 'conflict' | 'vacataire')}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -1471,6 +1572,9 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           onResetAllFilters={() => {
             setBranchFilter('All');
             setSelectedClassroomId('all');
+            setCohortFilter('all');
+            setInstructorFilter('all');
+            setSessionStatusFilter('all');
             setSearchQuery('');
           }}
         />
@@ -1636,6 +1740,8 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         onResetFilters={() => {
           setBranchFilter('All');
           setSelectedClassroomId('all');
+          setCohortFilter('all');
+          setInstructorFilter('all');
         }}
         sections={filterSections}
       />

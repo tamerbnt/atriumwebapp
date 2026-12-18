@@ -1301,7 +1301,7 @@ export const AppointmentFinanceView: React.FC<AppointmentFinanceViewProps> = Rea
         onClose={() => setPrintPayout(null)}
         language={language}
         format="a4"
-        docTypeKey="salary_slip"
+        docTypeKey="payslip"
         title={L('Stylist Commission Slip', 'Bordereau de Commission Styliste', 'كشف عمولة المصففة')}
         subtitle={printPayout ? `${printPayout.staffName} · ${printPayout.periodStart} → ${printPayout.periodEnd}` : undefined}
         onExportCsv={handleExportCSV}

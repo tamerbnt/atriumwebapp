@@ -1024,28 +1024,16 @@ const SalonHammamConfigPanel: React.FC<SharedCatalogSectionProps> = ({
 };
 
 // ---------------------------------------------------------------------------
-// 5. Garage Reference Catalogs (Bays, Flat-Rate Labor, Detailing Packages)
+// 5. Garage Workshop Bays (Settings -> Sector Rules) & Tariffs (Formules Tab)
 // ---------------------------------------------------------------------------
 const GarageCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
   canEdit,
-  currency,
   language,
   expandGroup,
 }) => {
   const L = makeL(language);
-  const {
-    bays,
-    flatRateCatalog,
-    detailingPackages,
-    upsertGarageBay,
-    deleteGarageBay,
-    upsertFlatRateCatalogItem,
-    deleteFlatRateCatalogItem,
-    upsertDetailingPackage,
-    deleteDetailingPackage,
-  } = useGarageData();
+  const { bays, upsertGarageBay, deleteGarageBay } = useGarageData();
 
-  // Bay modal
   const [bayOpen, setBayOpen] = useState(false);
   const [editingBay, setEditingBay] = useState<WorkshopBay | null>(null);
   const [bayName, setBayName] = useState('');
@@ -1053,7 +1041,159 @@ const GarageCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
   const [bayType, setBayType] = useState<WorkshopBay['bayType']>('lift_2post');
   const [bayTonnage, setBayTonnage] = useState('4');
 
-  // Flat-rate modal
+  return (
+    <>
+      <SettingsAccordionRow
+        id="garage_bays"
+        icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
+        title={L('Workshop Bays & Lifts', 'Ponts & Postes Atelier', 'منصات العمل والرافعات')}
+        summary={
+          <span className="tabular-nums">
+            {bays.length} {L('bays', 'ponts', 'منصات')}
+          </span>
+        }
+        isExpanded={expandGroup.isExpanded('garage_bays')}
+        isHighlighted={expandGroup.highlightedId === 'garage_bays'}
+        onToggle={expandGroup.toggle}
+        keepMounted={true}
+        inlineControl={
+          canEdit ? (
+            <AtriumButton
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingBay(null);
+                setBayName(`Pont ${bays.length + 1}`);
+                setBayNum(String(bays.length + 1));
+                setBayType('lift_2post');
+                setBayTonnage('4');
+                setBayOpen(true);
+              }}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {L('Add Bay', 'Ajouter Pont', 'إضافة منصة')}
+            </AtriumButton>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-col gap-2">
+          {bays.length === 0 ? (
+            <div className="p-3 bg-[var(--panel)] t-cap text-[var(--muted)]" data-sq="card">
+              {L('No workshop bays configured yet.', 'Aucun pont configuré.', 'لا توجد منصات عمل مسجلة.')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {bays.map((b) => (
+                <div key={b.id} data-sq="card" className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2">
+                  <div>
+                    <div className="t-small font-semibold text-[var(--ink)]">
+                      #{b.bayNumber} · {b.name}
+                    </div>
+                    <div className="t-cap text-[var(--muted)] tabular-nums">
+                      {b.bayType} · {b.maxTonnage}T
+                    </div>
+                  </div>
+                  {canEdit && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBay(b);
+                          setBayName(b.name);
+                          setBayNum(String(b.bayNumber));
+                          setBayType(b.bayType);
+                          setBayTonnage(String(b.maxTonnage));
+                          setBayOpen(true);
+                        }}
+                        className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                      >
+                        <Edit2 size={15} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteGarageBay(b.id)}
+                        className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer"
+                      >
+                        <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </SettingsAccordionRow>
+
+      <Modal
+        isOpen={bayOpen}
+        onClose={() => setBayOpen(false)}
+        title={editingBay ? L('Edit Workshop Bay', 'Modifier le Pont', 'تعديل منصة العمل') : L('New Workshop Bay', 'Nouveau Pont', 'منصة عمل جديدة')}
+        maxWidth="sm"
+      >
+        <form
+          dir={language === 'ar' ? 'rtl' : 'ltr'}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!bayName.trim()) return;
+            upsertGarageBay({
+              id: editingBay?.id,
+              name: bayName.trim(),
+              bayNumber: Math.max(1, Number(bayNum) || 1),
+              bayType,
+              maxTonnage: Math.max(1, Number(bayTonnage) || 4),
+              isOccupied: editingBay?.isOccupied ?? false,
+            });
+            setBayOpen(false);
+          }}
+          className="flex flex-col gap-3"
+        >
+          <LabelInput field="garBayName" label={L('Bay Name *', 'Nom du pont *', 'اسم المنصة *')} value={bayName} onChange={setBayName} required height={40} corner={12} />
+          <div className="grid grid-cols-2 gap-3">
+            <LabelInput field="garBayNum" type="number" min={1} label={L('Bay N°', 'N° Pont', 'الرقم')} value={bayNum} onChange={setBayNum} height={40} corner={12} />
+            <LabelInput field="garBayTon" type="number" min={1} label={L('Max Tonnage', 'Tonnage max', 'الحمولة (طن)')} value={bayTonnage} onChange={setBayTonnage} height={40} corner={12} />
+          </div>
+          <LabelSelect
+            field="garBayType"
+            label={L('Type', 'Type', 'النوع')}
+            value={bayType}
+            onChange={(v) => setBayType(v as WorkshopBay['bayType'])}
+            height={40}
+            corner={12}
+            options={[
+              { value: 'lift_2post', label: 'Pont 2 Colonnes' },
+              { value: 'lift_4post', label: 'Pont 4 Colonnes / Géométrie' },
+              { value: 'diagnostic_electric', label: 'Diagnostic / Valise OBD' },
+              { value: 'pit', label: 'Fosse Vidange' },
+              { value: 'wash_prep', label: 'Zone Lavage / Detailing' },
+            ]}
+          />
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setBayOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</Button>
+            <AtriumButton type="submit" size="md">{L('Save', 'Enregistrer', 'حفظ')}</AtriumButton>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+};
+
+export const SettingsGarageTariffsSection: React.FC<SharedCatalogSectionProps> = ({
+  canEdit,
+  currency,
+  language,
+  expandGroup,
+}) => {
+  const L = makeL(language);
+  const {
+    flatRateCatalog,
+    detailingPackages,
+    upsertFlatRateCatalogItem,
+    deleteFlatRateCatalogItem,
+    upsertDetailingPackage,
+    deleteDetailingPackage,
+  } = useGarageData();
+
   const [rateOpen, setRateOpen] = useState(false);
   const [editingRate, setEditingRate] = useState<FlatRateLaborItem | null>(null);
   const [rateCode, setRateCode] = useState('');
@@ -1062,7 +1202,6 @@ const GarageCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
   const [rateHours, setRateHours] = useState('1.5');
   const [rateHourlyDzd, setRateHourlyDzd] = useState('2500');
 
-  // Detailing modal
   const [detOpen, setDetOpen] = useState(false);
   const [editingDet, setEditingDet] = useState<DetailingPackage | null>(null);
   const [detCode, setDetCode] = useState('');
@@ -1074,94 +1213,22 @@ const GarageCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
   return (
     <>
       <SettingsAccordionRow
-        id="garage_bays"
+        id="garage_tariffs"
         icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={L('Workshop Bays, Flat-Rate Labor & Detailing', 'Ponts Atelier, Barèmes MO & Detailing', 'منصات العمل، تسعيرة اليد العاملة والتلميع')}
+        title={L('Flat-Rate Labor & Detailing Packages', 'Barèmes Main-d’Œuvre & Forfaits Detailing', 'تسعيرة اليد العاملة وباقات التلميع')}
         summary={
           <span className="tabular-nums">
-            {bays.length} {L('bays', 'ponts', 'منصات')} · {flatRateCatalog.length} {L('rates', 'barèmes', 'تعريفات')} ·{' '}
-            {detailingPackages.length} {L('packs', 'forfaits', 'باقات')}
+            {flatRateCatalog.length} {L('rates', 'barèmes', 'تعريفات')} · {detailingPackages.length} {L('packs', 'forfaits', 'باقات')}
           </span>
         }
-        isExpanded={expandGroup.isExpanded('garage_bays')}
-        isHighlighted={expandGroup.highlightedId === 'garage_bays'}
+        isExpanded={expandGroup.isExpanded('garage_tariffs')}
+        isHighlighted={expandGroup.highlightedId === 'garage_tariffs'}
         onToggle={expandGroup.toggle}
         keepMounted={true}
       >
         <div className="flex flex-col gap-[var(--s4,16px)]">
-          {/* Bays */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {L('Workshop Bays & Lifts', 'Ponts & Postes Atelier', 'منصات العمل والرافعات')}
-              </span>
-              {canEdit && (
-                <AtriumButton
-                  type="button"
-                  size="xs"
-                  onClick={() => {
-                    setEditingBay(null);
-                    setBayName(`Pont ${bays.length + 1}`);
-                    setBayNum(String(bays.length + 1));
-                    setBayType('lift_2post');
-                    setBayTonnage('4');
-                    setBayOpen(true);
-                  }}
-                  icon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}
-                >
-                  {L('Add Bay', 'Ajouter Pont', 'إضافة منصة')}
-                </AtriumButton>
-              )}
-            </div>
-            {bays.length === 0 ? (
-              <div className="p-3 bg-[var(--panel)] t-cap text-[var(--muted)]" data-sq="card">
-                {L('No workshop bays configured yet.', 'Aucun pont configuré.', 'لا توجد منصات عمل مسجلة.')}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {bays.map((b) => (
-                  <div key={b.id} data-sq="card" className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2">
-                    <div>
-                      <div className="t-small font-semibold text-[var(--ink)]">
-                        #{b.bayNumber} · {b.name}
-                      </div>
-                      <div className="t-cap text-[var(--muted)] tabular-nums">
-                        {b.bayType} · {b.maxTonnage}T
-                      </div>
-                    </div>
-                    {canEdit && (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingBay(b);
-                            setBayName(b.name);
-                            setBayNum(String(b.bayNumber));
-                            setBayType(b.bayType);
-                            setBayTonnage(String(b.maxTonnage));
-                            setBayOpen(true);
-                          }}
-                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                        >
-                          <Edit2 size={15} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteGarageBay(b.id)}
-                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer"
-                        >
-                          <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Flat-rate catalog */}
-          <div className="flex flex-col gap-2 pt-3 border-t border-[var(--atr-divider)]">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="t-small font-semibold text-[var(--ink)]">
                 {L('Flat-Rate Labor Catalog', 'Barèmes Main-d’Œuvre Forfaitaires', 'جدول أسعار اليد العاملة')}
@@ -1308,57 +1375,6 @@ const GarageCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
         </div>
       </SettingsAccordionRow>
 
-      {/* Bay Modal */}
-      <Modal
-        isOpen={bayOpen}
-        onClose={() => setBayOpen(false)}
-        title={editingBay ? L('Edit Workshop Bay', 'Modifier le Pont', 'تعديل منصة العمل') : L('New Workshop Bay', 'Nouveau Pont', 'منصة عمل جديدة')}
-        maxWidth="sm"
-      >
-        <form
-          dir={language === 'ar' ? 'rtl' : 'ltr'}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!bayName.trim()) return;
-            upsertGarageBay({
-              id: editingBay?.id,
-              name: bayName.trim(),
-              bayNumber: Math.max(1, Number(bayNum) || 1),
-              bayType,
-              maxTonnage: Math.max(1, Number(bayTonnage) || 4),
-              isOccupied: editingBay?.isOccupied ?? false,
-            });
-            setBayOpen(false);
-          }}
-          className="flex flex-col gap-3"
-        >
-          <LabelInput field="garBayName" label={L('Bay Name *', 'Nom du pont *', 'اسم المنصة *')} value={bayName} onChange={setBayName} required height={40} corner={12} />
-          <div className="grid grid-cols-2 gap-3">
-            <LabelInput field="garBayNum" type="number" min={1} label={L('Bay N°', 'N° Pont', 'الرقم')} value={bayNum} onChange={setBayNum} height={40} corner={12} />
-            <LabelInput field="garBayTon" type="number" min={1} label={L('Max Tonnage', 'Tonnage max', 'الحمولة (طن)')} value={bayTonnage} onChange={setBayTonnage} height={40} corner={12} />
-          </div>
-          <LabelSelect
-            field="garBayType"
-            label={L('Type', 'Type', 'النوع')}
-            value={bayType}
-            onChange={(v) => setBayType(v as WorkshopBay['bayType'])}
-            height={40}
-            corner={12}
-            options={[
-              { value: 'lift_2post', label: 'Pont 2 Colonnes' },
-              { value: 'lift_4post', label: 'Pont 4 Colonnes / Géométrie' },
-              { value: 'diagnostic_electric', label: 'Diagnostic / Valise OBD' },
-              { value: 'pit', label: 'Fosse Vidange' },
-              { value: 'wash_prep', label: 'Zone Lavage / Detailing' },
-            ]}
-          />
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
-            <Button type="button" tone="soft" size={40} onClick={() => setBayOpen(false)}>{L('Cancel', 'Annuler', 'إلغاء')}</Button>
-            <AtriumButton type="submit" size="md">{L('Save', 'Enregistrer', 'حفظ')}</AtriumButton>
-          </div>
-        </form>
-      </Modal>
-
       {/* Flat Rate Modal */}
       <Modal
         isOpen={rateOpen}
@@ -1461,23 +1477,15 @@ const GarageCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
 };
 
 // ---------------------------------------------------------------------------
-// 6. Medical Reference Catalogs (Practitioners & NGAP Acts)
+// 6. Medical Practitioners (Settings -> Sector Rules) & NGAP Acts (Formules Tab)
 // ---------------------------------------------------------------------------
 const MedicalCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
   canEdit,
-  currency,
   language,
   expandGroup,
 }) => {
   const L = makeL(language);
-  const {
-    practitioners,
-    ngapActs,
-    upsertPractitioner,
-    deletePractitioner,
-    upsertNgapAct,
-    deleteNgapAct,
-  } = useMedicalData();
+  const { practitioners, upsertPractitioner, deletePractitioner } = useMedicalData();
 
   const [docOpen, setDocOpen] = useState(false);
   const [editingDoc, setEditingDoc] = useState<MedicalPractitioner | null>(null);
@@ -1488,136 +1496,56 @@ const MedicalCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
   const [docPhone, setDocPhone] = useState('');
   const [docComm, setDocComm] = useState('70');
 
-  const [actOpen, setActOpen] = useState(false);
-  const [actCode, setActCode] = useState<NgapActDefinition['code']>('C');
-  const [actLabel, setActLabel] = useState('');
-  const [actCategory, setActCategory] = useState('Consultation');
-  const [actFee, setActFee] = useState('2500');
-  const [actCnas, setActCnas] = useState('2000');
-
   return (
     <>
       <SettingsAccordionRow
         id="medical_practitioners"
         icon={<Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />}
-        title={L('Practitioners & NGAP Acts Directory', 'Praticiens & Nomenclature NGAP / Chifa', 'الأطباء وجدول الأعمال الطبية')}
+        title={L('Clinic Practitioners Directory', 'Corps Médical & Praticiens', 'الأطباء والممارسون')}
         summary={
           <span className="tabular-nums">
-            {practitioners.length} {L('doctors', 'praticiens', 'أطباء')} · {ngapActs.length} {L('NGAP acts', 'actes NGAP', 'إجراءات')}
+            {practitioners.length} {L('doctors', 'praticiens', 'أطباء')}
           </span>
         }
         isExpanded={expandGroup.isExpanded('medical_practitioners')}
         isHighlighted={expandGroup.highlightedId === 'medical_practitioners'}
         onToggle={expandGroup.toggle}
         keepMounted={true}
+        inlineControl={
+          canEdit ? (
+            <AtriumButton
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingDoc(null);
+                setDocName('');
+                setDocSpec('Médecine Générale');
+                setDocLicense('');
+                setDocRoom(`Cabinet ${practitioners.length + 1}`);
+                setDocPhone('');
+                setDocComm('70');
+                setDocOpen(true);
+              }}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {L('Add Practitioner', 'Nouveau Praticien', 'إضافة طبيب')}
+            </AtriumButton>
+          ) : undefined
+        }
       >
-        <div className="flex flex-col gap-[var(--s4,16px)]">
-          {/* Practitioners */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {L('Clinic Practitioners', 'Corps Médical & Praticiens', 'الأطباء والممارسون')}
-              </span>
-              {canEdit && (
-                <AtriumButton
-                  type="button"
-                  size="xs"
-                  onClick={() => {
-                    setEditingDoc(null);
-                    setDocName('');
-                    setDocSpec('Médecine Générale');
-                    setDocLicense('');
-                    setDocRoom(`Cabinet ${practitioners.length + 1}`);
-                    setDocPhone('');
-                    setDocComm('70');
-                    setDocOpen(true);
-                  }}
-                  icon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}
-                >
-                  {L('Add Practitioner', 'Nouveau Praticien', 'إضافة طبيب')}
-                </AtriumButton>
-              )}
+        <div className="flex flex-col gap-2">
+          {practitioners.length === 0 ? (
+            <div className="p-3 bg-[var(--panel)] t-cap text-[var(--muted)]" data-sq="card">
+              {L('No practitioners configured yet.', 'Aucun praticien configuré.', 'لا يوجد أطباء مسجلون بعد.')}
             </div>
-            {practitioners.length === 0 ? (
-              <div className="p-3 bg-[var(--panel)] t-cap text-[var(--muted)]" data-sq="card">
-                {L('No practitioners configured yet.', 'Aucun praticien configuré.', 'لا يوجد أطباء مسجلون بعد.')}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {practitioners.map((doc) => (
-                  <div key={doc.id} data-sq="card" className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="t-small font-semibold text-[var(--ink)] truncate">{doc.fullName}</div>
-                      <div className="t-cap text-[var(--muted)] truncate tabular-nums">
-                        {doc.specialty} · {doc.roomNumber} · {doc.commissionRatePercent}%
-                      </div>
-                    </div>
-                    {canEdit && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingDoc(doc);
-                            setDocName(doc.fullName);
-                            setDocSpec(doc.specialty);
-                            setDocLicense(doc.licenseNumber || '');
-                            setDocRoom(doc.roomNumber || 'Cabinet 1');
-                            setDocPhone(doc.phone || '');
-                            setDocComm(String(doc.commissionRatePercent ?? 70));
-                            setDocOpen(true);
-                          }}
-                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                        >
-                          <Edit2 size={15} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deletePractitioner(doc.id)}
-                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer"
-                        >
-                          <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* NGAP Acts */}
-          <div className="flex flex-col gap-2 pt-3 border-t border-[var(--atr-divider)]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="t-small font-semibold text-[var(--ink)]">
-                {L('NGAP / Chifa Tariffs', 'Actes NGAP & Tarifs Conventionnés', 'تعريفات NGAP والشفاء')}
-              </span>
-              {canEdit && (
-                <AtriumButton
-                  type="button"
-                  size="xs"
-                  onClick={() => {
-                    setActCode('C');
-                    setActLabel('');
-                    setActCategory('Consultation');
-                    setActFee('2500');
-                    setActCnas('2000');
-                    setActOpen(true);
-                  }}
-                  icon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}
-                >
-                  {L('Configure Act', 'Ajouter / Éditer Acte', 'تعديل إجراء')}
-                </AtriumButton>
-              )}
-            </div>
+          ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {ngapActs.map((act) => (
-                <div key={act.code} data-sq="card" className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2">
+              {practitioners.map((doc) => (
+                <div key={doc.id} data-sq="card" className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="t-small font-semibold text-[var(--ink)] truncate">
-                      {act.code} · {act.label}
-                    </div>
-                    <div className="t-cap text-[var(--muted)] tabular-nums">
-                      {formatMoney(act.conventionFeeDzd, currency)} · CNAS {formatMoney(act.cnasReimbursementDzd, currency)}
+                    <div className="t-small font-semibold text-[var(--ink)] truncate">{doc.fullName}</div>
+                    <div className="t-cap text-[var(--muted)] truncate tabular-nums">
+                      {doc.specialty} · {doc.roomNumber} · {doc.commissionRatePercent}%
                     </div>
                   </div>
                   {canEdit && (
@@ -1625,12 +1553,14 @@ const MedicalCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setActCode(act.code);
-                          setActLabel(act.label);
-                          setActCategory(act.category);
-                          setActFee(String(act.conventionFeeDzd));
-                          setActCnas(String(act.cnasReimbursementDzd));
-                          setActOpen(true);
+                          setEditingDoc(doc);
+                          setDocName(doc.fullName);
+                          setDocSpec(doc.specialty);
+                          setDocLicense(doc.licenseNumber || '');
+                          setDocRoom(doc.roomNumber || 'Cabinet 1');
+                          setDocPhone(doc.phone || '');
+                          setDocComm(String(doc.commissionRatePercent ?? 70));
+                          setDocOpen(true);
                         }}
                         className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                       >
@@ -1638,7 +1568,7 @@ const MedicalCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteNgapAct(act.code)}
+                        onClick={() => deletePractitioner(doc.id)}
                         className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer"
                       >
                         <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
@@ -1648,11 +1578,10 @@ const MedicalCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
                 </div>
               ))}
             </div>
-          </div>
+          )}
         </div>
       </SettingsAccordionRow>
 
-      {/* Practitioner Modal */}
       <Modal
         isOpen={docOpen}
         onClose={() => setDocOpen(false)}
@@ -1696,8 +1625,102 @@ const MedicalCatalogConfigPanel: React.FC<SharedCatalogSectionProps> = ({
           </div>
         </form>
       </Modal>
+    </>
+  );
+};
 
-      {/* NGAP Act Modal */}
+export const SettingsMedicalNgapActsSection: React.FC<SharedCatalogSectionProps> = ({
+  canEdit,
+  currency,
+  language,
+  expandGroup,
+}) => {
+  const L = makeL(language);
+  const { ngapActs, upsertNgapAct, deleteNgapAct } = useMedicalData();
+
+  const [actOpen, setActOpen] = useState(false);
+  const [actCode, setActCode] = useState<NgapActDefinition['code']>('C');
+  const [actLabel, setActLabel] = useState('');
+  const [actCategory, setActCategory] = useState('Consultation');
+  const [actFee, setActFee] = useState('2500');
+  const [actCnas, setActCnas] = useState('2000');
+
+  return (
+    <>
+      <SettingsAccordionRow
+        id="medical_ngap_acts"
+        icon={<Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />}
+        title={L('NGAP / Chifa Acts & Tariffs', 'Actes NGAP & Tarifs Conventionnés', 'تعريفات NGAP والشفاء')}
+        summary={
+          <span className="tabular-nums">
+            {ngapActs.length} {L('NGAP acts', 'actes NGAP', 'إجراءات')} · {currency}
+          </span>
+        }
+        isExpanded={expandGroup.isExpanded('medical_ngap_acts')}
+        isHighlighted={expandGroup.highlightedId === 'medical_ngap_acts'}
+        onToggle={expandGroup.toggle}
+        keepMounted={true}
+        inlineControl={
+          canEdit ? (
+            <AtriumButton
+              type="button"
+              size="sm"
+              onClick={() => {
+                setActCode('C');
+                setActLabel('');
+                setActCategory('Consultation');
+                setActFee('2500');
+                setActCnas('2000');
+                setActOpen(true);
+              }}
+              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {L('Configure Act', 'Ajouter / Éditer Acte', 'تعديل إجراء')}
+            </AtriumButton>
+          ) : undefined
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {ngapActs.map((act) => (
+            <div key={act.code} data-sq="card" className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="t-small font-semibold text-[var(--ink)] truncate">
+                  {act.code} · {act.label}
+                </div>
+                <div className="t-cap text-[var(--muted)] tabular-nums">
+                  {formatMoney(act.conventionFeeDzd, currency)} · CNAS {formatMoney(act.cnasReimbursementDzd, currency)}
+                </div>
+              </div>
+              {canEdit && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActCode(act.code);
+                      setActLabel(act.label);
+                      setActCategory(act.category);
+                      setActFee(String(act.conventionFeeDzd));
+                      setActCnas(String(act.cnasReimbursementDzd));
+                      setActOpen(true);
+                    }}
+                    className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <Edit2 size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteNgapAct(act.code)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer"
+                  >
+                    <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </SettingsAccordionRow>
+
       <Modal
         isOpen={actOpen}
         onClose={() => setActOpen(false)}

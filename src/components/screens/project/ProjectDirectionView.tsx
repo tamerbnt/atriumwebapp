@@ -43,7 +43,6 @@ import {
 import { registerUndoEntry } from '../../../services/undoEngine';
 import { PMExpense, PMPayrollBatch, PMProject, UnifiedCurrency } from '../../../types/index';
 import { BeadTabs } from '../../ui/live/BeadTabs';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import {
   TrendingUp,
   Plus,
@@ -447,6 +446,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const [projectStatusFilter, setProjectStatusFilter] = useState('all');
   const [projectClientFilter, setProjectClientFilter] = useState('All');
   const [projectMarginFilter, setProjectMarginFilter] = useState('All');
+  const [projectCurrencyFilter, setProjectCurrencyFilter] = useState('All');
   const [projectViewMode, setProjectViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const projectViewTransition = useTabTransition(projectViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayProjectViewMode = projectViewTransition.activeTab;
@@ -487,6 +487,11 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   // Reports matrix collection state
   const [reportsSearch, setReportsSearch] = useState('');
   const [reportsAlertFilter, setReportsAlertFilter] = useState<'all' | 'ok' | 'warning' | 'overrun'>('all');
+  const [reportsClientFilter, setReportsClientFilter] = useState('All');
+  const [reportsCurrencyFilter, setReportsCurrencyFilter] = useState('All');
+  const [reportsBranchFilter, setReportsBranchFilter] = useState('All');
+  const [isReportsFilterOpen, setIsReportsFilterOpen] = useState(false);
+  const reportsFilterBtnRef = useRef<HTMLButtonElement | null>(null);
   const [reportsViewMode, setReportsViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const reportsViewTransition = useTabTransition(reportsViewMode, {
     kind: 'segmented',
@@ -854,6 +859,17 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       if (reportsAlertFilter !== 'all' && prof && prof.alertLevel !== reportsAlertFilter) {
         return false;
       }
+      if (reportsClientFilter !== 'All' && p.clientName !== reportsClientFilter) {
+        return false;
+      }
+      const cur = prof?.currency || p.currency || 'DZD';
+      if (reportsCurrencyFilter !== 'All' && cur !== reportsCurrencyFilter) {
+        return false;
+      }
+      if (reportsBranchFilter !== 'All') {
+        const br = resolveRecordBranch(p, branchesById, currentBranch, language).name;
+        if (br !== reportsBranchFilter) return false;
+      }
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
@@ -861,7 +877,18 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         p.projectManagerName.toLowerCase().includes(q)
       );
     });
-  }, [pmProjects, profitabilityByProjectId, reportsSearch, reportsAlertFilter]);
+  }, [
+    pmProjects,
+    profitabilityByProjectId,
+    reportsSearch,
+    reportsAlertFilter,
+    reportsClientFilter,
+    reportsCurrencyFilter,
+    reportsBranchFilter,
+    branchesById,
+    currentBranch,
+    language,
+  ]);
 
   const sortedReportProjects = useMemo(() => {
     return [...filteredReportProjects].sort((a, b) => {
@@ -946,9 +973,19 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         projectMarginFilter === 'All' ||
         (projectMarginFilter === 'high' && p.targetGrossMarginPercent >= targetMarginPercent) ||
         (projectMarginFilter === 'standard' && p.targetGrossMarginPercent < targetMarginPercent);
-      return matchSearch && matchStatus && matchClient && matchMargin;
+      const matchCurrency =
+        projectCurrencyFilter === 'All' || (p.currency || 'DZD') === projectCurrencyFilter;
+      return matchSearch && matchStatus && matchClient && matchMargin && matchCurrency;
     });
-  }, [pmProjects, projectSearch, projectStatusFilter, projectClientFilter, projectMarginFilter, targetMarginPercent]);
+  }, [
+    pmProjects,
+    projectSearch,
+    projectStatusFilter,
+    projectClientFilter,
+    projectMarginFilter,
+    projectCurrencyFilter,
+    targetMarginPercent,
+  ]);
 
   const sortedProjects = useMemo(() => {
     return [...filteredProjects].sort((a, b) => {
@@ -984,21 +1021,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
   const activeFiltersCount = useMemo(() => {
     let c = 0;
-    if (projectStatusFilter !== 'all') c += 1;
     if (projectClientFilter !== 'All') c += 1;
     if (projectMarginFilter !== 'All') c += 1;
+    if (projectCurrencyFilter !== 'All') c += 1;
     return c;
-  }, [projectStatusFilter, projectClientFilter, projectMarginFilter]);
+  }, [projectClientFilter, projectMarginFilter, projectCurrencyFilter]);
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (projectStatusFilter !== 'all') {
-      chips.push({
-        key: 'status',
-        label: getProjectStatusBadge(projectStatusFilter, language).label,
-        onRemove: () => setProjectStatusFilter('all'),
-      });
-    }
     if (projectClientFilter !== 'All') {
       chips.push({
         key: 'client',
@@ -1016,57 +1046,26 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         onRemove: () => setProjectMarginFilter('All'),
       });
     }
+    if (projectCurrencyFilter !== 'All') {
+      chips.push({
+        key: 'currency',
+        label: `${localizeText(language, 'Devise', 'Currency', 'العملة')}: ${projectCurrencyFilter}`,
+        onRemove: () => setProjectCurrencyFilter('All'),
+      });
+    }
     return chips;
-  }, [projectStatusFilter, projectClientFilter, projectMarginFilter, language, targetMarginPercent]);
+  }, [projectClientFilter, projectMarginFilter, projectCurrencyFilter, language, targetMarginPercent]);
 
   const resetProjectFilters = useCallback(() => {
     setProjectSearch('');
     setProjectStatusFilter('all');
     setProjectClientFilter('All');
     setProjectMarginFilter('All');
+    setProjectCurrencyFilter('All');
   }, []);
 
   const projectFilterSections = useMemo<KineticFilterSection[]>(
     () => [
-      {
-        id: 'status',
-        kind: 'segmented',
-        label: localizeText(language, 'Phase Campagne', 'Campaign Phase', 'مرحلة الحملة'),
-        value: projectStatusFilter,
-        resetValue: 'all',
-        onChange: setProjectStatusFilter,
-        options: [
-          { value: 'all', label: localizeText(language, 'Tous', 'All', 'الكل'), count: pmProjects.length },
-          {
-            value: 'framing',
-            label: localizeText(language, 'Cadrage', 'Scoping', 'تأطير'),
-            count: pmProjects.filter((p) => p.status === 'framing').length,
-          },
-          {
-            value: 'production',
-            label: localizeText(language, 'Production', 'Production', 'إنتاج'),
-            count: pmProjects.filter(
-              (p) =>
-                p.status === 'production' ||
-                p.status === 'crea_active' ||
-                p.status === 'print_ready'
-            ).length,
-          },
-          {
-            value: 'field_execution',
-            label: localizeText(language, 'Terrain', 'Field', 'الميدان'),
-            count: pmProjects.filter(
-              (p) => p.status === 'field_execution' || p.status === 'field_active'
-            ).length,
-          },
-          {
-            value: 'completed',
-            label: localizeText(language, 'Clôturés', 'Closed', 'مغلق'),
-            count: pmProjects.filter((p) => p.status === 'completed' || p.status === 'closed')
-              .length,
-          },
-        ],
-      },
       {
         id: 'margin',
         kind: 'segmented',
@@ -1081,6 +1080,20 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         ],
       },
       {
+        id: 'currency',
+        kind: 'segmented',
+        label: localizeText(language, 'Devise du Contrat', 'Contract Currency', 'عملة العقد'),
+        value: projectCurrencyFilter,
+        resetValue: 'All',
+        onChange: setProjectCurrencyFilter,
+        options: [
+          { value: 'All', label: localizeText(language, 'Toutes', 'All', 'الكل'), count: pmProjects.length },
+          { value: 'DZD', label: 'DZD', count: pmProjects.filter((p) => (p.currency || 'DZD') === 'DZD').length },
+          { value: 'EUR', label: 'EUR', count: pmProjects.filter((p) => p.currency === 'EUR').length },
+          { value: 'USD', label: 'USD', count: pmProjects.filter((p) => p.currency === 'USD').length },
+        ],
+      },
+      {
         id: 'client',
         kind: 'tiles',
         label: localizeText(language, 'Client Grand Compte', 'Key Client', 'العميل'),
@@ -1092,13 +1105,147 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     ],
     [
       language,
-      projectStatusFilter,
       projectMarginFilter,
+      projectCurrencyFilter,
       projectClientFilter,
       pmProjects,
       clientOptions,
+      targetMarginPercent,
     ]
   );
+
+  const reportBranchOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    pmProjects.forEach((p) => {
+      const b = resolveRecordBranch(p, branchesById, currentBranch, language).name;
+      counts.set(b, (counts.get(b) || 0) + 1);
+    });
+    return [
+      {
+        value: 'All',
+        label: localizeText(language, 'Toutes les agences', 'All branches', 'جميع الفروع'),
+        count: pmProjects.length,
+      },
+      ...Array.from(counts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+    ];
+  }, [pmProjects, branchesById, currentBranch, language]);
+
+  const defaultAuditYear = availableAuditYears[0] || new Date().getFullYear();
+
+  const reportsActiveFiltersCount = useMemo(() => {
+    let c = 0;
+    if (reportsClientFilter !== 'All') c += 1;
+    if (reportsCurrencyFilter !== 'All') c += 1;
+    if (reportsBranchFilter !== 'All') c += 1;
+    if (selectedAuditYear !== defaultAuditYear) c += 1;
+    return c;
+  }, [reportsClientFilter, reportsCurrencyFilter, reportsBranchFilter, selectedAuditYear, defaultAuditYear]);
+
+  const reportsActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (selectedAuditYear !== defaultAuditYear) {
+      chips.push({
+        key: 'year',
+        label: `${localizeText(language, 'Exercice', 'Year', 'السنة')}: ${selectedAuditYear}`,
+        onRemove: () => setSelectedAuditYear(defaultAuditYear),
+      });
+    }
+    if (reportsClientFilter !== 'All') {
+      chips.push({
+        key: 'client',
+        label: reportsClientFilter,
+        onRemove: () => setReportsClientFilter('All'),
+      });
+    }
+    if (reportsCurrencyFilter !== 'All') {
+      chips.push({
+        key: 'currency',
+        label: `${localizeText(language, 'Devise', 'Currency', 'العملة')}: ${reportsCurrencyFilter}`,
+        onRemove: () => setReportsCurrencyFilter('All'),
+      });
+    }
+    if (reportsBranchFilter !== 'All') {
+      chips.push({
+        key: 'branch',
+        label: reportsBranchFilter,
+        onRemove: () => setReportsBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [selectedAuditYear, defaultAuditYear, reportsClientFilter, reportsCurrencyFilter, reportsBranchFilter, language]);
+
+  const resetReportsFilters = useCallback(() => {
+    setReportsSearch('');
+    setReportsAlertFilter('all');
+    setReportsClientFilter('All');
+    setReportsCurrencyFilter('All');
+    setReportsBranchFilter('All');
+    setSelectedAuditYear(defaultAuditYear);
+  }, [defaultAuditYear]);
+
+  const reportsFilterSections = useMemo<KineticFilterSection[]>(() => {
+    const sections: KineticFilterSection[] = [];
+    if (auditSummary.availableYears.length > 0) {
+      sections.push({
+        id: 'auditYear',
+        kind: 'segmented',
+        label: localizeText(language, "Exercice d'audit", 'Audit Year', 'سنة التدقيق'),
+        value: String(auditSummary.year),
+        resetValue: String(defaultAuditYear),
+        onChange: (val) => setSelectedAuditYear(Number(val)),
+        options: auditSummary.availableYears.map((yr) => ({
+          value: String(yr),
+          label: String(yr),
+        })),
+      });
+    }
+    sections.push(
+      {
+        id: 'currency',
+        kind: 'segmented',
+        label: localizeText(language, 'Devise', 'Currency', 'العملة'),
+        value: reportsCurrencyFilter,
+        resetValue: 'All',
+        onChange: setReportsCurrencyFilter,
+        options: [
+          { value: 'All', label: localizeText(language, 'Toutes', 'All', 'الكل'), count: pmProjects.length },
+          { value: 'DZD', label: 'DZD', count: pmProjects.filter((p) => (p.currency || 'DZD') === 'DZD').length },
+          { value: 'EUR', label: 'EUR', count: pmProjects.filter((p) => p.currency === 'EUR').length },
+          { value: 'USD', label: 'USD', count: pmProjects.filter((p) => p.currency === 'USD').length },
+        ],
+      },
+      {
+        id: 'client',
+        kind: 'tiles',
+        label: localizeText(language, 'Client Grand Compte', 'Key Client', 'العميل'),
+        value: reportsClientFilter,
+        resetValue: 'All',
+        onChange: setReportsClientFilter,
+        options: clientOptions,
+      },
+      {
+        id: 'branch',
+        kind: 'tiles',
+        label: localizeText(language, 'Branche / Agence', 'Branch', 'الفرع'),
+        value: reportsBranchFilter,
+        resetValue: 'All',
+        onChange: setReportsBranchFilter,
+        options: reportBranchOptions,
+      }
+    );
+    return sections;
+  }, [
+    auditSummary.availableYears,
+    auditSummary.year,
+    defaultAuditYear,
+    language,
+    reportsCurrencyFilter,
+    reportsClientFilter,
+    reportsBranchFilter,
+    pmProjects,
+    clientOptions,
+    reportBranchOptions,
+  ]);
 
   const handleTogglePinProject = useCallback(
     (proj: PMProject) => {
@@ -3217,20 +3364,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               `Consolidated Financial Audit — Year ${auditSummary.year}`,
               `التدقيق المالي الموحد — سنة ${auditSummary.year}`
             )}
-            headerRight={
-              auditSummary.availableYears.length > 0 ? (
-                <LiveSegmentedControl
-                  size="sm"
-                  value={String(auditSummary.year)}
-                  onValueChange={(val) => setSelectedAuditYear(Number(val))}
-                  aria-label={localizeText(language, "Année d'audit", 'Audit Year', 'سنة التدقيق')}
-                  options={auditSummary.availableYears.map((yr) => ({
-                    value: String(yr),
-                    label: String(yr),
-                  }))}
-                />
-              ) : undefined
-            }
           >
             <DashboardPodGrid layout="equal" className="xl:grid-cols-4">
               <KpiSparkCard
@@ -3421,15 +3554,18 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               ]}
               statusValue={reportsAlertFilter}
               onStatusChange={(v) => setReportsAlertFilter(v as 'all' | 'ok' | 'warning' | 'overrun')}
+              hasActiveAdvancedFilters={reportsActiveFiltersCount > 0}
+              activeFiltersCount={reportsActiveFiltersCount}
+              isFilterModalOpen={isReportsFilterOpen}
+              filterButtonRef={reportsFilterBtnRef}
+              onToggleFilterModal={() => setIsReportsFilterOpen((prev) => !prev)}
               viewMode={reportsViewMode}
               onViewModeChange={setReportsViewMode}
               onViewTransitionSettle={reportsViewTransition.notifySettled}
               showViewToggle
               onExport={handleExportAuditCsv}
-              onResetAllFilters={() => {
-                setReportsSearch('');
-                setReportsAlertFilter('all');
-              }}
+              activeChips={reportsActiveChips}
+              onResetAllFilters={resetReportsFilters}
             />
 
             <TabTransitionPanel
@@ -3527,14 +3663,23 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   'Reset filters to view the full profitability matrix.',
                   'أعد ضبط الفلاتر لعرض جميع المشاريع.'
                 )}
-                onResetFilters={() => {
-                  setReportsSearch('');
-                  setReportsAlertFilter('all');
-                }}
-                hasActiveFilters={reportsSearch.length > 0 || reportsAlertFilter !== 'all'}
+                onResetFilters={resetReportsFilters}
+                hasActiveFilters={reportsSearch.length > 0 || reportsAlertFilter !== 'all' || reportsActiveFiltersCount > 0}
               />
             </TabTransitionPanel>
           </ScreenPod>
+
+          <KineticFilterModal
+            isOpen={isReportsFilterOpen}
+            onClose={() => setIsReportsFilterOpen(false)}
+            triggerRef={reportsFilterBtnRef}
+            language={language}
+            displayCount={sortedReportProjects.length}
+            entityPluralLabel={isAr ? 'مشاريع' : isEn ? 'projects' : 'projets'}
+            hasActiveFilters={reportsActiveFiltersCount > 0}
+            onResetFilters={resetReportsFilters}
+            sections={reportsFilterSections}
+          />
         </div>
       )}
 

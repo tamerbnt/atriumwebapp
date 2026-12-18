@@ -159,11 +159,18 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState<'All' | 'Cash' | 'Card' | 'BaridiMob' | 'Transfer'>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Settled' | 'Pending' | 'Reversed'>('All');
+  const [directionFilter, setDirectionFilter] = useState<'All' | 'inflow' | 'outflow'>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [receivableDocFilter, setReceivableDocFilter] = useState<'all' | 'invoiced' | 'direct'>('all');
+  const [receivablePlanFilter, setReceivablePlanFilter] = useState<string>('All');
+  const [receivableAmountFilter, setReceivableAmountFilter] = useState<'all' | 'under_5000' | '5000_20000' | 'over_20000'>('all');
+  const [receivableMemberStatusFilter, setReceivableMemberStatusFilter] = useState<string>('All');
+  const [receivableBranchFilter, setReceivableBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [isReceivablesFilterModalOpen, setIsReceivablesFilterModalOpen] = useState(false);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(() => new Set());
   const [selectedReceivableIds, setSelectedReceivableIds] = useState<Set<string>>(() => new Set());
   const [pinnedTxIds, setPinnedTxIds] = useState<Set<string>>(() => new Set());
@@ -187,6 +194,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
   const [voidRefundReason, setVoidRefundReason] = useState('');
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const receivablesFilterButtonRef = useRef<HTMLButtonElement | null>(null);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
   const memberPartyLookup = useMemo(() => {
@@ -332,6 +340,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     return transactions.filter((tx) => {
       if (statusFilter !== 'All' && tx.status !== statusFilter) return false;
       if (methodFilter !== 'All' && tx.paymentMethod !== methodFilter) return false;
+      if (directionFilter !== 'All' && tx.direction !== directionFilter) return false;
       if (branchFilter !== 'All' && tx.branchName !== branchFilter) return false;
       if (q) {
         return (
@@ -343,12 +352,44 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       }
       return true;
     });
-  }, [transactions, statusFilter, methodFilter, branchFilter, searchQuery]);
+  }, [transactions, statusFilter, methodFilter, directionFilter, branchFilter, searchQuery]);
+
+  const receivablePlanCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    openReceivables.forEach((r) => {
+      if (r.plan) map.set(r.plan, (map.get(r.plan) || 0) + 1);
+    });
+    return map;
+  }, [openReceivables]);
+
+  const receivableBranchCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    openReceivables.forEach((r) => {
+      if (r.branchName) map.set(r.branchName, (map.get(r.branchName) || 0) + 1);
+    });
+    return map;
+  }, [openReceivables]);
+
+  const receivableDocCounts = useMemo(
+    () => ({
+      all: openReceivables.length,
+      invoiced: openReceivables.filter((r) => r.openDocsCount > 0).length,
+      direct: openReceivables.filter((r) => r.openDocsCount === 0).length,
+    }),
+    [openReceivables]
+  );
 
   const filteredReceivables = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return openReceivables.filter((r) => {
-      if (branchFilter !== 'All' && r.branchName !== branchFilter) return false;
+      if (receivableDocFilter === 'invoiced' && r.openDocsCount === 0) return false;
+      if (receivableDocFilter === 'direct' && r.openDocsCount > 0) return false;
+      if (receivablePlanFilter !== 'All' && r.plan !== receivablePlanFilter) return false;
+      if (receivableMemberStatusFilter !== 'All' && r.status !== receivableMemberStatusFilter) return false;
+      if (receivableAmountFilter === 'under_5000' && r.balanceDzd >= 5000) return false;
+      if (receivableAmountFilter === '5000_20000' && (r.balanceDzd < 5000 || r.balanceDzd > 20000)) return false;
+      if (receivableAmountFilter === 'over_20000' && r.balanceDzd <= 20000) return false;
+      if (receivableBranchFilter !== 'All' && r.branchName !== receivableBranchFilter) return false;
       if (q) {
         return (
           r.memberName.toLowerCase().includes(q) ||
@@ -358,7 +399,15 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       }
       return true;
     });
-  }, [openReceivables, branchFilter, searchQuery]);
+  }, [
+    openReceivables,
+    receivableDocFilter,
+    receivablePlanFilter,
+    receivableMemberStatusFilter,
+    receivableAmountFilter,
+    receivableBranchFilter,
+    searchQuery,
+  ]);
 
   const sortedTransactions = useMemo(() => {
     const sign = sortDir === 'asc' ? 1 : -1;
@@ -375,13 +424,32 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     });
   }, [filteredTransactions, pinnedTxIds, sortBy, sortDir]);
 
-  const handleResetFilters = useCallback(() => {
+  const handleResetModalFilters = useCallback(() => {
     setMethodFilter('All');
-    setStatusFilter('All');
+    setDirectionFilter('All');
     setBranchFilter('All');
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
+    handleResetModalFilters();
+    setStatusFilter('All');
     setSearchQuery('');
     setIsFilterModalOpen(false);
+  }, [handleResetModalFilters]);
+
+  const handleResetReceivablesModalFilters = useCallback(() => {
+    setReceivablePlanFilter('All');
+    setReceivableAmountFilter('all');
+    setReceivableMemberStatusFilter('All');
+    setReceivableBranchFilter('All');
   }, []);
+
+  const handleResetReceivablesFilters = useCallback(() => {
+    handleResetReceivablesModalFilters();
+    setReceivableDocFilter('all');
+    setSearchQuery('');
+    setIsReceivablesFilterModalOpen(false);
+  }, [handleResetReceivablesModalFilters]);
 
   const getMethodLabel = useCallback(
     (method: MembershipTransaction['paymentMethod']) =>
@@ -592,8 +660,22 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
     [isReadOnlyAuditor, openReceivables, recordUnifiedPayment, language]
   );
 
-  const hasActiveAdvancedFilters = methodFilter !== 'All' || branchFilter !== 'All';
-  const activeFiltersCount = (methodFilter !== 'All' ? 1 : 0) + (branchFilter !== 'All' ? 1 : 0);
+  const hasActiveAdvancedFilters = methodFilter !== 'All' || directionFilter !== 'All' || branchFilter !== 'All';
+  const activeFiltersCount =
+    (methodFilter !== 'All' ? 1 : 0) +
+    (directionFilter !== 'All' ? 1 : 0) +
+    (branchFilter !== 'All' ? 1 : 0);
+
+  const hasReceivablesAdvancedFilters =
+    receivablePlanFilter !== 'All' ||
+    receivableAmountFilter !== 'all' ||
+    receivableMemberStatusFilter !== 'All' ||
+    receivableBranchFilter !== 'All';
+  const receivablesActiveFiltersCount =
+    (receivablePlanFilter !== 'All' ? 1 : 0) +
+    (receivableAmountFilter !== 'all' ? 1 : 0) +
+    (receivableMemberStatusFilter !== 'All' ? 1 : 0) +
+    (receivableBranchFilter !== 'All' ? 1 : 0);
 
   const handleExportCSV = useCallback(() => {
     const headers = [
@@ -653,9 +735,38 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
       {
+        id: 'method',
+        label: isAr ? 'طريقة الدفع' : isEn ? 'Payment Method' : 'Mode de règlement',
+        value: methodFilter,
+        resetValue: 'All',
+        onChange: (val) => setMethodFilter(val as any),
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'Cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces' },
+          { value: 'Card', label: 'CIB' },
+          { value: 'BaridiMob', label: 'BaridiMob' },
+          { value: 'Transfer', label: isAr ? 'تحويل' : isEn ? 'Transfer' : 'Virement' },
+        ],
+      },
+      {
+        id: 'direction',
+        label: isAr ? 'اتجاه الحركة' : isEn ? 'Cashflow Direction' : 'Sens du Flux',
+        value: directionFilter,
+        resetValue: 'All',
+        onChange: (val) => setDirectionFilter(val as 'All' | 'inflow' | 'outflow'),
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'inflow', label: isAr ? 'قبض' : isEn ? 'Inflows' : 'Encaissements' },
+          { value: 'outflow', label: isAr ? 'صرف / استرجاع' : isEn ? 'Outflows' : 'Décaissements' },
+        ],
+      },
+      {
         id: 'branch',
         label: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         value: branchFilter,
+        resetValue: 'All',
         onChange: setBranchFilter,
         kind: 'tiles',
         columns: 2,
@@ -668,28 +779,6 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           ...financialMetrics.branchOptionsWithCounts,
         ],
       },
-      {
-        id: 'method',
-        label: isAr ? 'طريقة الدفع' : isEn ? 'Payment Method' : 'Mode de règlement',
-        value: methodFilter,
-        onChange: (val) => setMethodFilter(val as any),
-        kind: 'segmented',
-        options: [
-          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'Cash', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces' },
-          { value: 'Card', label: 'CIB' },
-          { value: 'BaridiMob', label: 'BaridiMob' },
-          { value: 'Transfer', label: isAr ? 'تحويل' : isEn ? 'Transfer' : 'Virement' },
-        ],
-      },
-      {
-        id: 'status',
-        label: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
-        value: statusFilter,
-        onChange: (val) => setStatusFilter(val as any),
-        kind: 'segmented',
-        options: statusOptions,
-      },
     ],
     [
       isAr,
@@ -698,16 +787,12 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       transactions.length,
       financialMetrics.branchOptionsWithCounts,
       methodFilter,
-      statusFilter,
-      statusOptions,
+      directionFilter,
     ]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (branchFilter !== 'All') {
-      chips.push({ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') });
-    }
     if (methodFilter !== 'All') {
       chips.push({
         key: 'method',
@@ -715,8 +800,122 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         onRemove: () => setMethodFilter('All'),
       });
     }
+    if (directionFilter !== 'All') {
+      chips.push({
+        key: 'direction',
+        label: directionFilter === 'inflow' ? (isAr ? 'قبض' : 'Encaissement') : (isAr ? 'صرف' : 'Décaissement'),
+        onRemove: () => setDirectionFilter('All'),
+      });
+    }
+    if (branchFilter !== 'All') {
+      chips.push({ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') });
+    }
     return chips;
-  }, [branchFilter, methodFilter, getMethodLabel]);
+  }, [branchFilter, methodFilter, directionFilter, getMethodLabel, isAr]);
+
+  const receivablesFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      {
+        id: 'receivablePlan',
+        label: isAr ? 'الباقة / الاشتراك' : isEn ? 'Membership Plan' : 'Formule / Abonnement',
+        value: receivablePlanFilter,
+        resetValue: 'All',
+        onChange: setReceivablePlanFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'كل الباقات' : isEn ? 'All Plans' : 'Toutes', count: openReceivables.length },
+          ...Array.from(receivablePlanCounts.entries()).map(([plan, count]) => ({
+            value: plan,
+            label: plan,
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'receivableAmount',
+        label: isAr ? 'مبلغ المستحقات' : isEn ? 'Balance Tier' : 'Tranche de Créance',
+        value: receivableAmountFilter,
+        resetValue: 'all',
+        onChange: (val) => setReceivableAmountFilter(val as 'all' | 'under_5000' | '5000_20000' | 'over_20000'),
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : 'Tous' },
+          { value: 'under_5000', label: `< 5 000 ${businessCurrency}` },
+          { value: '5000_20000', label: `5k – 20k` },
+          { value: 'over_20000', label: `> 20 000 ${businessCurrency}` },
+        ],
+      },
+      {
+        id: 'receivableMemberStatus',
+        label: isAr ? 'حالة الاشتراك' : isEn ? 'Member Status' : 'Statut Adhérent',
+        value: receivableMemberStatusFilter,
+        resetValue: 'All',
+        onChange: setReceivableMemberStatusFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
+          { value: 'Active', label: isAr ? 'نشط' : 'Actif' },
+          { value: 'Expired', label: isAr ? 'منتهي' : 'Expiré' },
+          { value: 'Suspended', label: isAr ? 'معلق' : 'Suspendu' },
+        ],
+      },
+      {
+        id: 'receivableBranch',
+        label: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
+        value: receivableBranchFilter,
+        resetValue: 'All',
+        onChange: setReceivableBranchFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'كل الفروع' : isEn ? 'All Branches' : 'Toutes', count: openReceivables.length },
+          ...Array.from(receivableBranchCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+    ],
+    [
+      isAr,
+      isEn,
+      receivablePlanFilter,
+      receivableAmountFilter,
+      receivableMemberStatusFilter,
+      receivableBranchFilter,
+      openReceivables.length,
+      receivablePlanCounts,
+      receivableBranchCounts,
+      businessCurrency,
+    ]
+  );
+
+  const receivablesActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (receivablePlanFilter !== 'All') {
+      chips.push({ key: 'plan', label: receivablePlanFilter, onRemove: () => setReceivablePlanFilter('All') });
+    }
+    if (receivableAmountFilter !== 'all') {
+      chips.push({
+        key: 'amount',
+        label: receivableAmountFilter === 'under_5000' ? '< 5 000' : receivableAmountFilter === 'over_20000' ? '> 20 000' : '5k – 20k',
+        onRemove: () => setReceivableAmountFilter('all'),
+      });
+    }
+    if (receivableMemberStatusFilter !== 'All') {
+      chips.push({
+        key: 'memberStatus',
+        label: receivableMemberStatusFilter,
+        onRemove: () => setReceivableMemberStatusFilter('All'),
+      });
+    }
+    if (receivableBranchFilter !== 'All') {
+      chips.push({ key: 'recBranch', label: receivableBranchFilter, onRemove: () => setReceivableBranchFilter('All') });
+    }
+    return chips;
+  }, [receivablePlanFilter, receivableAmountFilter, receivableMemberStatusFilter, receivableBranchFilter]);
 
   const columns: ColumnDefinition<MembershipTransaction>[] = useMemo(
     () => [
@@ -1166,9 +1365,36 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                 ? 'Search member or plan...'
                 : 'Rechercher adhérent ou formule...'
             }
+            statusValue={receivableDocFilter}
+            onStatusChange={(v) => setReceivableDocFilter(v as 'all' | 'invoiced' | 'direct')}
+            statusOptions={[
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: receivableDocCounts.all },
+              { value: 'invoiced', label: isAr ? 'بفواتير' : isEn ? 'Invoiced' : 'Factures ouvertes', count: receivableDocCounts.invoiced },
+              { value: 'direct', label: isAr ? 'رصيد مباشر' : isEn ? 'Direct Balance' : 'Solde direct', count: receivableDocCounts.direct },
+            ]}
+            hasActiveAdvancedFilters={hasReceivablesAdvancedFilters}
+            activeFiltersCount={receivablesActiveFiltersCount}
+            isFilterModalOpen={isReceivablesFilterModalOpen}
+            filterButtonRef={receivablesFilterButtonRef}
+            onToggleFilterModal={() => setIsReceivablesFilterModalOpen((p) => !p)}
             viewMode="list"
             onViewModeChange={() => {}}
             showViewToggle={false}
+            onExport={() => {
+              const headers = ['Adhérent', 'Formule', 'Branche', 'Factures Ouvertes', `Reste à Recouvrer (${businessCurrency})`, 'Statut'];
+              const rows = filteredReceivables.map((r) => [
+                r.memberName,
+                r.plan,
+                r.branchName,
+                r.openDocsCount,
+                r.balanceDzd,
+                r.status,
+              ]);
+              downloadCsvSafe(`creances_adherents_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+              showToast?.({ type: 'success', title: isAr ? 'تصدير المستحقات' : 'Créances exportées', message: `${rows.length} comptes` });
+            }}
+            activeChips={receivablesActiveChips}
+            onResetAllFilters={handleResetReceivablesFilters}
           />
           <UniversalDataCollection<MemberReceivableRow>
             data={filteredReceivables}
@@ -1196,6 +1422,8 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                 ? 'All member balances are currently settled.'
                 : 'Tous les soldes adhérents sont à jour.'
             }
+            onResetFilters={handleResetReceivablesFilters}
+            hasActiveFilters={hasReceivablesAdvancedFilters || receivableDocFilter !== 'all' || searchQuery.trim().length > 0}
           />
         </ScreenPod>
       ) : (
@@ -1320,8 +1548,20 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         displayCount={sortedTransactions.length}
         entityPluralLabel={isAr ? 'معاملات' : isEn ? 'transactions' : 'règlements'}
         hasActiveFilters={hasActiveAdvancedFilters}
-        onResetFilters={handleResetFilters}
+        onResetFilters={handleResetModalFilters}
         sections={filterSections}
+      />
+
+      <KineticFilterModal
+        isOpen={isReceivablesFilterModalOpen}
+        onClose={() => setIsReceivablesFilterModalOpen(false)}
+        triggerRef={receivablesFilterButtonRef}
+        language={language}
+        displayCount={filteredReceivables.length}
+        entityPluralLabel={isAr ? 'مستحقات' : isEn ? 'receivables' : 'créances'}
+        hasActiveFilters={hasReceivablesAdvancedFilters}
+        onResetFilters={handleResetReceivablesModalFilters}
+        sections={receivablesFilterSections}
       />
 
       <KineticSlideOverInspector<MembershipTransaction>
@@ -1591,7 +1831,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         onClose={() => setPrintReceiptTx(null)}
         language={language}
         format="80mm"
-        docTypeKey="payment_receipt"
+        docTypeKey="receipt"
         title={isAr ? 'إيصال دفع' : isEn ? 'Payment Receipt' : 'Reçu de Règlement'}
         subtitle={printReceiptTx ? `${printReceiptTx.id} · ${printReceiptTx.memberName}` : undefined}
         pages={printReceiptPages}

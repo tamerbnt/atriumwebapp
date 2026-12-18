@@ -248,6 +248,7 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
 
   // Role-specific Filters & Drawers
   const [escrowLockFilter, setEscrowLockFilter] = useState<string>('All');
+  const [escrowCadastreFilter, setEscrowCadastreFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [selectedEscrow, setSelectedEscrow] = useState<EscrowAccount | null>(null);
   const [escrowTab, setEscrowTab] = useState<string>('double_lock');
   const [cadastralVolume, setCadastralVolume] = useState('');
@@ -256,6 +257,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
   const [releaseAmount, setReleaseAmount] = useState(0);
 
   const [scfJournalFilter, setScfJournalFilter] = useState<string>('ALL');
+  const [scfPeriodFilter, setScfPeriodFilter] = useState<'all' | 'this_month' | 'earlier'>('all');
+  const [scfAmountTierFilter, setScfAmountTierFilter] = useState<'all' | 'high' | 'standard'>('all');
   const [selectedSCFEntry, setSelectedSCFEntry] = useState<SCFJournalEntry | null>(null);
   const [scfTab, setScfTab] = useState<string>('lignes');
   const [isSCFModalOpen, setIsSCFModalOpen] = useState(false);
@@ -266,6 +269,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
   const [scfTvaRate, setScfTvaRate] = useState(() => taxContext.defaultTvaRate);
 
   const [receiptMethodFilter, setReceiptMethodFilter] = useState<string>('All');
+  const [receiptStampFilter, setReceiptStampFilter] = useState<'all' | 'with_stamp' | 'exempt'>('all');
+  const [receiptCashierFilter, setReceiptCashierFilter] = useState<string>('All');
   const [isClosureModalOpen, setIsClosureModalOpen] = useState(false);
   const [isNewReceiptModalOpen, setIsNewReceiptModalOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<CashReceipt | null>(null);
@@ -275,6 +280,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
   const [receiptAmountHt, setReceiptAmountHt] = useState('');
 
   const [carpaFilter, setCarpaFilter] = useState<string>('All');
+  const [carpaCategoryFilter, setCarpaCategoryFilter] = useState<string>('All');
+  const [carpaJurisdictionFilter, setCarpaJurisdictionFilter] = useState<string>('All');
   const [selectedMatter, setSelectedMatter] = useState<LegalMatter | null>(null);
   const [carpaTab, setCarpaTab] = useState<string>('sequestre');
 
@@ -1008,49 +1015,89 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     [isAr, isReadOnlyAuditor, handleReleaseTrustFunds, pinnedIds, handleTogglePin]
   );
 
+  const resetModalFilters = useCallback(() => {
+    setBranchFilter('All');
+    setEscrowCadastreFilter('all');
+    setScfPeriodFilter('all');
+    setScfAmountTierFilter('all');
+    setReceiptStampFilter('all');
+    setReceiptCashierFilter('All');
+    setCarpaCategoryFilter('All');
+    setCarpaJurisdictionFilter('All');
+  }, []);
+
   const resetAllFilters = useCallback(() => {
     setSearchQuery('');
-    setBranchFilter('All');
     setEscrowLockFilter('All');
     setScfJournalFilter('ALL');
     setReceiptMethodFilter('All');
     setCarpaFilter('All');
-  }, []);
+    resetModalFilters();
+  }, [resetModalFilters]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (activeLegalRole === 'notaire_titulaire' && escrowLockFilter !== 'All') {
+    if (activeLegalRole === 'notaire_titulaire' && escrowCadastreFilter !== 'all') {
       chips.push({
-        key: 'lock',
-        label: escrowLockFilter,
-        onRemove: () => setEscrowLockFilter('All'),
+        key: 'cadastre',
+        label:
+          escrowCadastreFilter === 'verified'
+            ? isAr ? 'مشهر عقارياً' : isEn ? 'Cadastre Verified' : 'Publicité Foncière OK'
+            : isAr ? 'بانتظار الإشهار' : isEn ? 'Pending Cadastre' : 'Attente Publicité',
+        onRemove: () => setEscrowCadastreFilter('all'),
       });
     }
-    if (activeLegalRole === 'expert_comptable' && scfJournalFilter !== 'ALL') {
-      chips.push({
-        key: 'journal',
-        label: scfJournalFilter,
-        onRemove: () => setScfJournalFilter('ALL'),
-      });
+    if (activeLegalRole === 'expert_comptable') {
+      if (scfPeriodFilter !== 'all') {
+        chips.push({
+          key: 'scfPeriod',
+          label: scfPeriodFilter === 'this_month' ? (isAr ? 'هذا الشهر' : isEn ? 'This Month' : 'Ce mois-ci') : (isAr ? 'سابقة' : isEn ? 'Earlier' : 'Antérieures'),
+          onRemove: () => setScfPeriodFilter('all'),
+        });
+      }
+      if (scfAmountTierFilter !== 'all') {
+        chips.push({
+          key: 'scfAmount',
+          label: scfAmountTierFilter === 'high' ? '≥ 100 000' : '< 100 000',
+          onRemove: () => setScfAmountTierFilter('all'),
+        });
+      }
     }
-    if (activeLegalRole === 'secretaire_caisse' && receiptMethodFilter !== 'All') {
-      chips.push({
-        key: 'method',
-        label: receiptMethodFilter,
-        onRemove: () => setReceiptMethodFilter('All'),
-      });
+    if (activeLegalRole === 'secretaire_caisse') {
+      if (receiptStampFilter !== 'all') {
+        chips.push({
+          key: 'stamp',
+          label: receiptStampFilter === 'with_stamp' ? 'Timbre Art. 317' : (isAr ? 'معفى' : isEn ? 'Stamp Exempt' : 'Exonéré Timbre'),
+          onRemove: () => setReceiptStampFilter('all'),
+        });
+      }
+      if (receiptCashierFilter !== 'All') {
+        chips.push({
+          key: 'cashier',
+          label: receiptCashierFilter,
+          onRemove: () => setReceiptCashierFilter('All'),
+        });
+      }
     }
     if (
       activeLegalRole !== 'notaire_titulaire' &&
       activeLegalRole !== 'expert_comptable' &&
-      activeLegalRole !== 'secretaire_caisse' &&
-      carpaFilter !== 'All'
+      activeLegalRole !== 'secretaire_caisse'
     ) {
-      chips.push({
-        key: 'carpa',
-        label: carpaFilter,
-        onRemove: () => setCarpaFilter('All'),
-      });
+      if (carpaCategoryFilter !== 'All') {
+        chips.push({
+          key: 'carpaCat',
+          label: carpaCategoryFilter,
+          onRemove: () => setCarpaCategoryFilter('All'),
+        });
+      }
+      if (carpaJurisdictionFilter !== 'All') {
+        chips.push({
+          key: 'carpaJurisdiction',
+          label: carpaJurisdictionFilter,
+          onRemove: () => setCarpaJurisdictionFilter('All'),
+        });
+      }
     }
     if (branchFilter !== 'All') {
       const lbl = branchOptions.find((o) => o.value === branchFilter)?.label || branchFilter;
@@ -1063,16 +1110,30 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     return chips;
   }, [
     activeLegalRole,
-    escrowLockFilter,
-    scfJournalFilter,
-    receiptMethodFilter,
-    carpaFilter,
+    escrowCadastreFilter,
+    scfPeriodFilter,
+    scfAmountTierFilter,
+    receiptStampFilter,
+    receiptCashierFilter,
+    carpaCategoryFilter,
+    carpaJurisdictionFilter,
     branchFilter,
     branchOptions,
+    isAr,
+    isEn,
   ]);
 
-  const hasAnyFilters = Boolean(searchQuery.trim()) || activeChips.length > 0;
   const activeAdvancedCount = activeChips.length;
+  const hasAnyFilters =
+    Boolean(searchQuery.trim()) ||
+    activeAdvancedCount > 0 ||
+    (activeLegalRole === 'notaire_titulaire' && escrowLockFilter !== 'All') ||
+    (activeLegalRole === 'expert_comptable' && scfJournalFilter !== 'ALL') ||
+    (activeLegalRole === 'secretaire_caisse' && receiptMethodFilter !== 'All') ||
+    (activeLegalRole !== 'notaire_titulaire' &&
+      activeLegalRole !== 'expert_comptable' &&
+      activeLegalRole !== 'secretaire_caisse' &&
+      carpaFilter !== 'All');
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -1113,6 +1174,9 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
       .filter((a) => {
         if (escrowLockFilter === 'Locked' && !a.isLocked) return false;
         if (escrowLockFilter === 'Released' && a.isLocked) return false;
+        const hasCadastre = Boolean(a.cadastralClearanceProof?.volume);
+        if (escrowCadastreFilter === 'verified' && !hasCadastre) return false;
+        if (escrowCadastreFilter === 'pending' && hasCadastre) return false;
         if (branchFilter !== 'All') {
           const b = resolveRecordBranch(a, branchesById, currentBranch, language);
           if ((b.id || b.name) !== branchFilter) return false;
@@ -1218,16 +1282,16 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
 
     const escrowFilters: KineticFilterSection[] = [
       {
-        id: 'lockStatus',
-        label: isAr ? 'حالة القفل العقاري' : 'Statut Double-Verrou',
-        value: escrowLockFilter,
-        onChange: setEscrowLockFilter,
-        resetValue: 'All',
+        id: 'cadastre',
+        label: isAr ? 'الإشهار العقاري' : isEn ? 'Land Registry Proof' : 'Publicité Foncière',
+        value: escrowCadastreFilter,
+        onChange: (v) => setEscrowCadastreFilter(v as typeof escrowCadastreFilter),
+        resetValue: 'all',
         kind: 'segmented',
         options: [
-          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
-          { value: 'Locked', label: isAr ? 'مقفل' : 'Verrouillés' },
-          { value: 'Released', label: isAr ? 'محرر' : 'Libérés' },
+          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'verified', label: isAr ? 'موثق' : isEn ? 'Verified' : 'Enregistré' },
+          { value: 'pending', label: isAr ? 'قيد الانتظار' : isEn ? 'Pending' : 'En attente' },
         ],
       },
       {
@@ -1493,8 +1557,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           language={language}
           displayCount={filteredEscrows.length}
           entityPluralLabel={isAr ? 'حساب' : 'séquestres'}
-          hasActiveFilters={hasAnyFilters}
-          onResetFilters={resetAllFilters}
+          hasActiveFilters={activeAdvancedCount > 0}
+          onResetFilters={resetModalFilters}
           sections={escrowFilters}
         />
 
@@ -1781,9 +1845,14 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     const totalCreditAll = scfEntries.reduce((acc, e) => acc + e.totalCreditDzd, 0);
     const isLedgerBalanced = Math.abs(totalDebitAll - totalCreditAll) === 0;
 
+    const currentMonthPrefix = new Date().toISOString().slice(0, 7);
     const filteredEntries = scfEntries
       .filter((e) => {
         if (scfJournalFilter !== 'ALL' && e.journalCode !== scfJournalFilter) return false;
+        if (scfPeriodFilter === 'this_month' && !e.date.startsWith(currentMonthPrefix)) return false;
+        if (scfPeriodFilter === 'earlier' && e.date.startsWith(currentMonthPrefix)) return false;
+        if (scfAmountTierFilter === 'high' && e.totalDebitDzd < 100000) return false;
+        if (scfAmountTierFilter === 'standard' && e.totalDebitDzd >= 100000) return false;
         if (branchFilter !== 'All') {
           const b = resolveRecordBranch(e, branchesById, currentBranch, language);
           if ((b.id || b.name) !== branchFilter) return false;
@@ -1884,18 +1953,29 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
 
     const scfFilters: KineticFilterSection[] = [
       {
-        id: 'journal',
-        label: isAr ? 'دفتر اليومية' : 'Journal Comptable',
-        value: scfJournalFilter,
-        onChange: setScfJournalFilter,
-        resetValue: 'ALL',
+        id: 'scfPeriod',
+        label: isAr ? 'الفترة المحاسبية' : isEn ? 'Period' : 'Période Comptable',
+        value: scfPeriodFilter,
+        onChange: (v) => setScfPeriodFilter(v as typeof scfPeriodFilter),
+        resetValue: 'all',
         kind: 'segmented',
         options: [
-          { value: 'ALL', label: isAr ? 'الكل' : 'Tous' },
-          { value: 'VE', label: 'VE' },
-          { value: 'CA', label: 'CA' },
-          { value: 'BQ', label: 'BQ' },
-          { value: 'OD', label: 'OD' },
+          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+          { value: 'this_month', label: isAr ? 'هذا الشهر' : isEn ? 'This Month' : 'Ce mois-ci' },
+          { value: 'earlier', label: isAr ? 'سابقة' : isEn ? 'Earlier' : 'Antérieures' },
+        ],
+      },
+      {
+        id: 'scfAmountTier',
+        label: isAr ? 'شريحة المبلغ' : isEn ? 'Amount Tier' : 'Seuil Écriture',
+        value: scfAmountTierFilter,
+        onChange: (v) => setScfAmountTierFilter(v as typeof scfAmountTierFilter),
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'high', label: '≥ 100 000' },
+          { value: 'standard', label: '< 100 000' },
         ],
       },
       {
@@ -2134,8 +2214,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           language={language}
           displayCount={filteredEntries.length}
           entityPluralLabel={isAr ? 'قيد' : 'écritures'}
-          hasActiveFilters={hasAnyFilters}
-          onResetFilters={resetAllFilters}
+          hasActiveFilters={activeAdvancedCount > 0}
+          onResetFilters={resetModalFilters}
           sections={scfFilters}
         />
 
@@ -2395,7 +2475,11 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
   if (activeLegalRole === 'secretaire_caisse') {
     const filteredReceipts = cashReceipts
       .filter((r) => {
-        if (receiptMethodFilter !== 'All' && r.paymentMethod !== receiptMethodFilter) return false;
+        if (receiptMethodFilter === 'especes' && r.paymentMethod !== 'especes') return false;
+        if (receiptMethodFilter === 'non_cash' && r.paymentMethod === 'especes') return false;
+        if (receiptStampFilter === 'with_stamp' && (r.timbreFiscalDzd || 0) <= 0) return false;
+        if (receiptStampFilter === 'exempt' && (r.timbreFiscalDzd || 0) > 0) return false;
+        if (receiptCashierFilter !== 'All' && r.cashierName !== receiptCashierFilter) return false;
         if (branchFilter !== 'All') {
           const b = resolveRecordBranch(r, branchesById, currentBranch, language);
           if ((b.id || b.name) !== branchFilter) return false;
@@ -2493,6 +2577,36 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     ];
 
     const caisseFilters: KineticFilterSection[] = [
+      {
+        id: 'stamp317',
+        label: isAr ? 'طابع المادة 317' : isEn ? 'Art. 317 Fiscal Stamp' : 'Timbre Fiscal Art. 317',
+        value: receiptStampFilter,
+        onChange: (v) => setReceiptStampFilter(v as typeof receiptStampFilter),
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+          { value: 'with_stamp', label: isAr ? 'بطابع' : isEn ? 'Stamped' : 'Avec timbre' },
+          { value: 'exempt', label: isAr ? 'معفى' : isEn ? 'Exempt' : 'Exonérées' },
+        ],
+      },
+      {
+        id: 'cashier',
+        label: isAr ? 'أمين الصندوق' : isEn ? 'Cashier' : 'Caissier / Opérateur',
+        value: receiptCashierFilter,
+        onChange: setReceiptCashierFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'الجميع' : isEn ? 'All' : 'Tous', count: cashReceipts.length },
+          ...Array.from(new Set(cashReceipts.map((r) => r.cashierName).filter(Boolean))).map((c) => ({
+            value: c,
+            label: c,
+            count: cashReceipts.filter((r) => r.cashierName === c).length,
+          })),
+        ],
+      },
       {
         id: 'branch',
         label: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
@@ -2602,6 +2716,13 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
                 ? 'بحث برقم الوصل، الموكل أو الملف...'
                 : 'Rechercher N° quittance, client, affaire...'
             }
+            statusOptions={[
+              { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: cashReceipts.length },
+              { value: 'especes', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces', count: cashReceipts.filter((r) => r.paymentMethod === 'especes').length },
+              { value: 'non_cash', label: isAr ? 'تحويل / شيك' : isEn ? 'Bank / Check' : 'Virement / Chèque' },
+            ]}
+            statusValue={receiptMethodFilter}
+            onStatusChange={setReceiptMethodFilter}
             hasActiveAdvancedFilters={activeAdvancedCount > 0}
             activeFiltersCount={activeAdvancedCount}
             isFilterModalOpen={isFilterModalOpen}
@@ -2688,8 +2809,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
           language={language}
           displayCount={filteredReceipts.length}
           entityPluralLabel={isAr ? 'وصل' : 'quittances'}
-          hasActiveFilters={hasAnyFilters}
-          onResetFilters={resetAllFilters}
+          hasActiveFilters={activeAdvancedCount > 0}
+          onResetFilters={resetModalFilters}
           sections={caisseFilters}
         />
 
@@ -2927,6 +3048,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
     .filter((m) => {
       if (carpaFilter === 'WithEscrow' && (m.trustEscrowBalanceDzd || 0) <= 0) return false;
       if (carpaFilter === 'Settled' && (m.trustEscrowBalanceDzd || 0) > 0) return false;
+      if (carpaCategoryFilter !== 'All' && m.category !== carpaCategoryFilter) return false;
+      if (carpaJurisdictionFilter !== 'All' && (m.courtJurisdiction || '—') !== carpaJurisdictionFilter) return false;
       if (branchFilter !== 'All') {
         const b = resolveRecordBranch(m, branchesById, currentBranch, language);
         if ((b.id || b.name) !== branchFilter) return false;
@@ -3029,16 +3152,37 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
 
   const carpaFilters: KineticFilterSection[] = [
     {
-      id: 'carpaStatus',
-      label: isAr ? 'حالة الوديعة CARPA' : 'Situation CARPA',
-      value: carpaFilter,
-      onChange: setCarpaFilter,
+      id: 'matterCategory',
+      label: isAr ? 'التخصص / الفئة' : isEn ? 'Practice Area' : 'Domaine / Catégorie',
+      value: carpaCategoryFilter,
+      onChange: setCarpaCategoryFilter,
       resetValue: 'All',
-      kind: 'segmented',
+      kind: 'tiles',
+      columns: 2,
       options: [
-        { value: 'All', label: isAr ? 'الكل' : 'Tous' },
-        { value: 'WithEscrow', label: isAr ? 'تحت الحراسة' : 'Sous Séquestre' },
-        { value: 'Settled', label: isAr ? 'مصفي' : 'Soldés' },
+        { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: matters.length },
+        ...Array.from(new Set(matters.map((m) => m.category).filter(Boolean))).map((cat) => ({
+          value: cat,
+          label: cat,
+          count: matters.filter((m) => m.category === cat).length,
+        })),
+      ],
+    },
+    {
+      id: 'jurisdiction',
+      label: isAr ? 'الجهة القضائية' : isEn ? 'Jurisdiction' : 'Juridiction',
+      value: carpaJurisdictionFilter,
+      onChange: setCarpaJurisdictionFilter,
+      resetValue: 'All',
+      kind: 'tiles',
+      columns: 2,
+      options: [
+        { value: 'All', label: isAr ? 'جميع المحاكم' : isEn ? 'All Courts' : 'Toutes juridictions', count: matters.length },
+        ...Array.from(new Set(matters.map((m) => m.courtJurisdiction).filter(Boolean) as string[])).map((j) => ({
+          value: j,
+          label: j,
+          count: matters.filter((m) => m.courtJurisdiction === j).length,
+        })),
       ],
     },
     {
@@ -3308,8 +3452,8 @@ export const LegalTrustView: React.FC<LegalTrustViewProps> = ({ embedded = false
         language={language}
         displayCount={filteredCarpaMatters.length}
         entityPluralLabel={isAr ? 'حساب' : 'comptes'}
-        hasActiveFilters={hasAnyFilters}
-        onResetFilters={resetAllFilters}
+        hasActiveFilters={activeAdvancedCount > 0}
+        onResetFilters={resetModalFilters}
         sections={carpaFilters}
       />
 

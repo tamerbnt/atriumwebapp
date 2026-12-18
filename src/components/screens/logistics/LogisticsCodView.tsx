@@ -143,22 +143,36 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
   const [searchQuery, setSearchQuery] = useState('');
   const [settlementFilter, setSettlementFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [merchantFilter, setMerchantFilter] = useState<string>('All');
+  const [wilayaFilter, setWilayaFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [isDischargeFilterModalOpen, setIsDischargeFilterModalOpen] = useState(false);
+  const dischargeFilterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [isRemittanceFilterModalOpen, setIsRemittanceFilterModalOpen] = useState(false);
+  const remittanceFilterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedDischargeIds, setPinnedDischargeIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedRemittanceIds, setPinnedRemittanceIds] = useState<Set<string>>(() => new Set<string>());
   const [dischargeSearchQuery, setDischargeSearchQuery] = useState('');
+  const [dischargeStatusFilter, setDischargeStatusFilter] = useState<'all' | 'Clean' | 'Shortage'>('all');
+  const [dischargeCourierFilter, setDischargeCourierFilter] = useState<string>('All');
+  const [dischargeVarianceFilter, setDischargeVarianceFilter] = useState<'all' | 'zero' | 'deficit' | 'surplus'>('all');
+  const [dischargeBranchFilter, setDischargeBranchFilter] = useState<string>('All');
   const [dischargeViewMode, setDischargeViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const dischargeViewTransition = useTabTransition(dischargeViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayDischargeViewMode = dischargeViewTransition.settledTab;
   const [remittanceSearchQuery, setRemittanceSearchQuery] = useState('');
+  const [remittanceStatusFilter, setRemittanceStatusFilter] = useState<'all' | 'Executed' | 'Pending'>('all');
+  const [remittanceChannelFilter, setRemittanceChannelFilter] = useState<string>('All');
+  const [remittanceMerchantFilter, setRemittanceMerchantFilter] = useState<string>('All');
+  const [remittanceBranchFilter, setRemittanceBranchFilter] = useState<string>('All');
   const [remittanceViewMode, setRemittanceViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const remittanceViewTransition = useTabTransition(remittanceViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayRemittanceViewMode = remittanceViewTransition.settledTab;
@@ -239,11 +253,31 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
     return opts;
   }, [branches, branchCounts, currentBranch, deliveredShipments.length, isAr, isEn]);
 
+  const merchantCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    deliveredShipments.forEach((s) => {
+      const m = (s.merchantName || '').trim();
+      if (m) map.set(m, (map.get(m) || 0) + 1);
+    });
+    return map;
+  }, [deliveredShipments]);
+
+  const wilayaCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    deliveredShipments.forEach((s) => {
+      const w = (s.destinationWilaya || '').trim();
+      if (w) map.set(w, (map.get(w) || 0) + 1);
+    });
+    return map;
+  }, [deliveredShipments]);
+
   const filteredShipments = useMemo(() => {
     return deliveredShipments.filter((s) => {
       const isSettled = settledIds.includes(s.id);
       if (settlementFilter === 'Settled' && !isSettled) return false;
       if (settlementFilter === 'Pending' && isSettled) return false;
+      if (merchantFilter !== 'All' && (s.merchantName || '').trim() !== merchantFilter) return false;
+      if (wilayaFilter !== 'All' && (s.destinationWilaya || '').trim() !== wilayaFilter) return false;
       if (branchFilter !== 'All') {
         const b = resolveRecordBranch(s, branchesById, currentBranch, language);
         if (b.id !== branchFilter && b.name !== branchFilter) return false;
@@ -265,6 +299,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
     deliveredShipments,
     settledIds,
     settlementFilter,
+    merchantFilter,
+    wilayaFilter,
     branchFilter,
     searchQuery,
     branchesById,
@@ -368,9 +404,45 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
     [executeRemittance, isAr]
   );
 
+  const dischargeStatusCounts = useMemo(
+    () => ({
+      all: discharges.length,
+      Clean: discharges.filter((d) => d.status === 'Clean').length,
+      Shortage: discharges.filter((d) => d.status !== 'Clean').length,
+    }),
+    [discharges]
+  );
+
+  const dischargeCourierCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    discharges.forEach((d) => {
+      if (d.courierStaffId) map.set(d.courierStaffId, (map.get(d.courierStaffId) || 0) + 1);
+    });
+    return map;
+  }, [discharges]);
+
+  const dischargeBranchCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    discharges.forEach((d) => {
+      const bName = resolveRecordBranch(d, branchesById, currentBranch, language).name;
+      map.set(bName, (map.get(bName) || 0) + 1);
+    });
+    return map;
+  }, [discharges, branchesById, currentBranch, language]);
+
   const sortedDischarges = useMemo(() => {
     const q = dischargeSearchQuery.trim().toLowerCase();
     const list = discharges.filter((d) => {
+      if (dischargeStatusFilter === 'Clean' && d.status !== 'Clean') return false;
+      if (dischargeStatusFilter === 'Shortage' && d.status === 'Clean') return false;
+      if (dischargeCourierFilter !== 'All' && d.courierStaffId !== dischargeCourierFilter) return false;
+      if (dischargeVarianceFilter === 'zero' && d.discrepancyDzd !== 0) return false;
+      if (dischargeVarianceFilter === 'deficit' && d.discrepancyDzd >= 0) return false;
+      if (dischargeVarianceFilter === 'surplus' && d.discrepancyDzd <= 0) return false;
+      if (dischargeBranchFilter !== 'All') {
+        const bName = resolveRecordBranch(d, branchesById, currentBranch, language).name;
+        if (bName !== dischargeBranchFilter) return false;
+      }
       if (!q) return true;
       return (
         d.dischargeNumber.toLowerCase().includes(q) ||
@@ -386,11 +458,64 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       return b.timestamp.localeCompare(a.timestamp);
     });
     return list;
-  }, [discharges, dischargeSearchQuery, pinnedDischargeIds]);
+  }, [
+    discharges,
+    dischargeSearchQuery,
+    dischargeStatusFilter,
+    dischargeCourierFilter,
+    dischargeVarianceFilter,
+    dischargeBranchFilter,
+    pinnedDischargeIds,
+    branchesById,
+    currentBranch,
+    language,
+  ]);
+
+  const remittanceStatusCounts = useMemo(
+    () => ({
+      all: remittances.length,
+      Executed: remittances.filter((r) => r.status === 'Executed').length,
+      Pending: remittances.filter((r) => r.status !== 'Executed').length,
+    }),
+    [remittances]
+  );
+
+  const remittanceChannelCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    remittances.forEach((r) => {
+      if (r.paymentChannel) map.set(r.paymentChannel, (map.get(r.paymentChannel) || 0) + 1);
+    });
+    return map;
+  }, [remittances]);
+
+  const remittanceMerchantCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    remittances.forEach((r) => {
+      if (r.merchantName) map.set(r.merchantName, (map.get(r.merchantName) || 0) + 1);
+    });
+    return map;
+  }, [remittances]);
+
+  const remittanceBranchCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    remittances.forEach((r) => {
+      const bName = resolveRecordBranch(r, branchesById, currentBranch, language).name;
+      map.set(bName, (map.get(bName) || 0) + 1);
+    });
+    return map;
+  }, [remittances, branchesById, currentBranch, language]);
 
   const sortedRemittances = useMemo(() => {
     const q = remittanceSearchQuery.trim().toLowerCase();
     const list = remittances.filter((r) => {
+      if (remittanceStatusFilter === 'Executed' && r.status !== 'Executed') return false;
+      if (remittanceStatusFilter === 'Pending' && r.status === 'Executed') return false;
+      if (remittanceChannelFilter !== 'All' && r.paymentChannel !== remittanceChannelFilter) return false;
+      if (remittanceMerchantFilter !== 'All' && r.merchantName !== remittanceMerchantFilter) return false;
+      if (remittanceBranchFilter !== 'All') {
+        const bName = resolveRecordBranch(r, branchesById, currentBranch, language).name;
+        if (bName !== remittanceBranchFilter) return false;
+      }
       if (!q) return true;
       return (
         r.batchNumber.toLowerCase().includes(q) ||
@@ -407,7 +532,18 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       return a.batchNumber.localeCompare(b.batchNumber);
     });
     return list;
-  }, [remittances, remittanceSearchQuery, pinnedRemittanceIds]);
+  }, [
+    remittances,
+    remittanceSearchQuery,
+    remittanceStatusFilter,
+    remittanceChannelFilter,
+    remittanceMerchantFilter,
+    remittanceBranchFilter,
+    pinnedRemittanceIds,
+    branchesById,
+    currentBranch,
+    language,
+  ]);
 
   const getCodRowMeta = useCallback(
     (s: LogisticsShipment): KineticRowMeta => {
@@ -559,18 +695,26 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
-    if (settlementFilter !== 'All') count += 1;
+    if (merchantFilter !== 'All') count += 1;
+    if (wilayaFilter !== 'All') count += 1;
     if (branchFilter !== 'All') count += 1;
     return count;
-  }, [settlementFilter, branchFilter]);
+  }, [merchantFilter, wilayaFilter, branchFilter]);
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
-    if (settlementFilter !== 'All') {
+    if (merchantFilter !== 'All') {
       chips.push({
-        key: 'settlement',
-        label: settlementFilter === 'Settled' ? (isAr ? 'تم التحويل' : 'Virés') : isAr ? 'قيد التسوية' : 'À Régler',
-        onRemove: () => setSettlementFilter('All'),
+        key: 'merchant',
+        label: merchantFilter,
+        onRemove: () => setMerchantFilter('All'),
+      });
+    }
+    if (wilayaFilter !== 'All') {
+      chips.push({
+        key: 'wilaya',
+        label: wilayaFilter,
+        onRemove: () => setWilayaFilter('All'),
       });
     }
     if (branchFilter !== 'All') {
@@ -582,26 +726,54 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       });
     }
     return chips;
-  }, [settlementFilter, branchFilter, branchOptions, isAr]);
+  }, [merchantFilter, wilayaFilter, branchFilter, branchOptions]);
+
+  const resetModalFilters = useCallback(() => {
+    setMerchantFilter('All');
+    setWilayaFilter('All');
+    setBranchFilter('All');
+  }, []);
 
   const resetAllFilters = useCallback(() => {
     setSearchQuery('');
     setSettlementFilter('All');
-    setBranchFilter('All');
-  }, []);
+    resetModalFilters();
+  }, [resetModalFilters]);
 
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
       {
-        id: 'settlement',
-        kind: 'segmented',
-        label: isAr ? 'حالة التحويل للتاجر' : isEn ? 'Settlement Status' : 'Statut Reversement',
-        value: settlementFilter,
-        onChange: setSettlementFilter,
+        id: 'merchant',
+        kind: 'tiles',
+        columns: 2,
+        label: isAr ? 'التاجر / المتجر' : isEn ? 'Merchant' : 'E-Commerçant / Marchand',
+        value: merchantFilter,
+        resetValue: 'All',
+        onChange: setMerchantFilter,
         options: [
-          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: deliveredShipments.length },
-          { value: 'Pending', label: isAr ? 'قيد التسوية' : isEn ? 'Pending' : 'À Régler', count: pendingCount },
-          { value: 'Settled', label: isAr ? 'محوّل' : isEn ? 'Settled' : 'Virés', count: settledCount },
+          { value: 'All', label: isAr ? 'كل التجار' : isEn ? 'All Merchants' : 'Tous', count: deliveredShipments.length },
+          ...Array.from(merchantCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'wilaya',
+        kind: 'tiles',
+        columns: 2,
+        label: isAr ? 'ولاية الوجهة' : isEn ? 'Destination Wilaya' : 'Wilaya de Destination',
+        value: wilayaFilter,
+        resetValue: 'All',
+        onChange: setWilayaFilter,
+        options: [
+          { value: 'All', label: isAr ? 'كل الولايات' : isEn ? 'All Wilayas' : 'Toutes', count: deliveredShipments.length },
+          ...Array.from(wilayaCounts.entries()).map(([w, count]) => ({
+            value: w,
+            label: w,
+            count,
+          })),
         ],
       },
       {
@@ -609,11 +781,232 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
         kind: 'tiles',
         label: isAr ? 'الفرع / المستودع' : isEn ? 'Branch / Hub' : 'Agence / Hub',
         value: branchFilter,
+        resetValue: 'All',
         onChange: setBranchFilter,
         options: branchOptions,
       },
     ],
-    [isAr, isEn, settlementFilter, branchFilter, deliveredShipments.length, pendingCount, settledCount, branchOptions]
+    [isAr, isEn, merchantFilter, wilayaFilter, branchFilter, deliveredShipments.length, merchantCounts, wilayaCounts, branchOptions]
+  );
+
+  const dischargeActiveFiltersCount =
+    (dischargeCourierFilter !== 'All' ? 1 : 0) +
+    (dischargeVarianceFilter !== 'all' ? 1 : 0) +
+    (dischargeBranchFilter !== 'All' ? 1 : 0);
+
+  const dischargeActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (dischargeCourierFilter !== 'All') {
+      chips.push({
+        key: 'courier',
+        label: dischargeCourierFilter,
+        onRemove: () => setDischargeCourierFilter('All'),
+      });
+    }
+    if (dischargeVarianceFilter !== 'all') {
+      chips.push({
+        key: 'variance',
+        label:
+          dischargeVarianceFilter === 'zero'
+            ? 'Écart 0'
+            : dischargeVarianceFilter === 'deficit'
+            ? 'Manquant (<0)'
+            : 'Excédent (>0)',
+        onRemove: () => setDischargeVarianceFilter('all'),
+      });
+    }
+    if (dischargeBranchFilter !== 'All') {
+      chips.push({
+        key: 'dischargeBranch',
+        label: dischargeBranchFilter,
+        onRemove: () => setDischargeBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [dischargeCourierFilter, dischargeVarianceFilter, dischargeBranchFilter]);
+
+  const resetDischargeModalFilters = useCallback(() => {
+    setDischargeCourierFilter('All');
+    setDischargeVarianceFilter('all');
+    setDischargeBranchFilter('All');
+  }, []);
+
+  const resetDischargeAllFilters = useCallback(() => {
+    setDischargeSearchQuery('');
+    setDischargeStatusFilter('all');
+    resetDischargeModalFilters();
+  }, [resetDischargeModalFilters]);
+
+  const dischargeFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      {
+        id: 'dischargeCourier',
+        kind: 'tiles',
+        columns: 2,
+        label: isAr ? 'السائق' : isEn ? 'Courier' : 'Chauffeur / Livreur',
+        value: dischargeCourierFilter,
+        resetValue: 'All',
+        onChange: setDischargeCourierFilter,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Tous', count: discharges.length },
+          ...Array.from(dischargeCourierCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'dischargeVariance',
+        kind: 'segmented',
+        label: isAr ? 'نوع الفارق' : isEn ? 'Cash Variance' : 'Nature Écart Caisse',
+        value: dischargeVarianceFilter,
+        resetValue: 'all',
+        onChange: (val) => setDischargeVarianceFilter(val as 'all' | 'zero' | 'deficit' | 'surplus'),
+        options: [
+          { value: 'all', label: isAr ? 'الكل' : 'Tous' },
+          { value: 'zero', label: '0 (Conforme)' },
+          { value: 'deficit', label: 'Manquant (<0)' },
+          { value: 'surplus', label: 'Excédent (>0)' },
+        ],
+      },
+      {
+        id: 'dischargeBranch',
+        kind: 'tiles',
+        columns: 2,
+        label: isAr ? 'المركز / الوكالة' : isEn ? 'Hub / Branch' : 'Agence / Hub',
+        value: dischargeBranchFilter,
+        resetValue: 'All',
+        onChange: setDischargeBranchFilter,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Toutes', count: discharges.length },
+          ...Array.from(dischargeBranchCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+    ],
+    [
+      isAr,
+      isEn,
+      dischargeCourierFilter,
+      dischargeVarianceFilter,
+      dischargeBranchFilter,
+      discharges.length,
+      dischargeCourierCounts,
+      dischargeBranchCounts,
+    ]
+  );
+
+  const remittanceActiveFiltersCount =
+    (remittanceChannelFilter !== 'All' ? 1 : 0) +
+    (remittanceMerchantFilter !== 'All' ? 1 : 0) +
+    (remittanceBranchFilter !== 'All' ? 1 : 0);
+
+  const remittanceActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (remittanceChannelFilter !== 'All') {
+      chips.push({
+        key: 'channel',
+        label: remittanceChannelFilter,
+        onRemove: () => setRemittanceChannelFilter('All'),
+      });
+    }
+    if (remittanceMerchantFilter !== 'All') {
+      chips.push({
+        key: 'remitMerchant',
+        label: remittanceMerchantFilter,
+        onRemove: () => setRemittanceMerchantFilter('All'),
+      });
+    }
+    if (remittanceBranchFilter !== 'All') {
+      chips.push({
+        key: 'remitBranch',
+        label: remittanceBranchFilter,
+        onRemove: () => setRemittanceBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [remittanceChannelFilter, remittanceMerchantFilter, remittanceBranchFilter]);
+
+  const resetRemittanceModalFilters = useCallback(() => {
+    setRemittanceChannelFilter('All');
+    setRemittanceMerchantFilter('All');
+    setRemittanceBranchFilter('All');
+  }, []);
+
+  const resetRemittanceAllFilters = useCallback(() => {
+    setRemittanceSearchQuery('');
+    setRemittanceStatusFilter('all');
+    resetRemittanceModalFilters();
+  }, [resetRemittanceModalFilters]);
+
+  const remittanceFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      {
+        id: 'remittanceChannel',
+        kind: 'segmented',
+        label: isAr ? 'قناة التحويل' : isEn ? 'Payment Channel' : 'Canal CCP / Paiement',
+        value: remittanceChannelFilter,
+        resetValue: 'All',
+        onChange: setRemittanceChannelFilter,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
+          ...Array.from(remittanceChannelCounts.entries()).map(([channel, count]) => ({
+            value: channel,
+            label: channel.replace(/_/g, ' '),
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'remittanceMerchant',
+        kind: 'tiles',
+        columns: 2,
+        label: isAr ? 'التاجر' : isEn ? 'Merchant' : 'E-Commerçant',
+        value: remittanceMerchantFilter,
+        resetValue: 'All',
+        onChange: setRemittanceMerchantFilter,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Tous', count: remittances.length },
+          ...Array.from(remittanceMerchantCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+      {
+        id: 'remittanceBranch',
+        kind: 'tiles',
+        columns: 2,
+        label: isAr ? 'المركز / الوكالة' : isEn ? 'Hub / Branch' : 'Agence / Hub',
+        value: remittanceBranchFilter,
+        resetValue: 'All',
+        onChange: setRemittanceBranchFilter,
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : 'Toutes', count: remittances.length },
+          ...Array.from(remittanceBranchCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
+        ],
+      },
+    ],
+    [
+      isAr,
+      isEn,
+      remittanceChannelFilter,
+      remittanceMerchantFilter,
+      remittanceBranchFilter,
+      remittances.length,
+      remittanceChannelCounts,
+      remittanceMerchantCounts,
+      remittanceBranchCounts,
+    ]
   );
 
   const driverPayrollSummaries = useMemo(
@@ -1042,11 +1435,24 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             searchQuery={dischargeSearchQuery}
             onSearchChange={setDischargeSearchQuery}
             searchPlaceholder={isAr ? 'بحث برقم التبرئة أو السائق...' : 'Rechercher N° décharge, chauffeur...'}
+            statusValue={dischargeStatusFilter}
+            onStatusChange={(val) => setDischargeStatusFilter(val as 'all' | 'Clean' | 'Shortage')}
+            statusOptions={[
+              { value: 'all', label: isAr ? 'الكل' : 'Tous', count: dischargeStatusCounts.all },
+              { value: 'Clean', label: isAr ? 'مطابق' : 'Conformes', count: dischargeStatusCounts.Clean },
+              { value: 'Shortage', label: isAr ? 'بفارق' : 'Écarts', count: dischargeStatusCounts.Shortage },
+            ]}
+            hasActiveAdvancedFilters={dischargeActiveFiltersCount > 0}
+            activeFiltersCount={dischargeActiveFiltersCount}
+            isFilterModalOpen={isDischargeFilterModalOpen}
+            filterButtonRef={dischargeFilterButtonRef}
+            onToggleFilterModal={() => setIsDischargeFilterModalOpen((prev) => !prev)}
             viewMode={dischargeViewMode}
             onViewModeChange={setDischargeViewMode}
             onViewTransitionSettle={dischargeViewTransition.notifySettled}
             showViewToggle
-            onResetAllFilters={() => setDischargeSearchQuery('')}
+            activeChips={dischargeActiveChips}
+            onResetAllFilters={resetDischargeAllFilters}
           />
 
           <TabTransitionPanel
@@ -1197,8 +1603,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             ]}
             emptyTitle={isAr ? 'لا توجد محاضر تبرئة' : 'Aucun billet de décharge'}
             emptyDescription={isAr ? 'لا توجد نتائج مطابقة' : 'Aucun procès-verbal ne correspond à votre recherche'}
-            onResetFilters={() => setDischargeSearchQuery('')}
-            hasActiveFilters={dischargeSearchQuery.trim().length > 0}
+            onResetFilters={resetDischargeAllFilters}
+            hasActiveFilters={dischargeSearchQuery.trim().length > 0 || dischargeStatusFilter !== 'all' || dischargeActiveFiltersCount > 0}
           />
           </TabTransitionPanel>
         </ScreenPod>
@@ -1217,6 +1623,18 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             searchQuery={remittanceSearchQuery}
             onSearchChange={setRemittanceSearchQuery}
             searchPlaceholder={isAr ? 'بحث برقم الدفعة أو التاجر أو CCP...' : 'Rechercher lot, commerçant, CCP...'}
+            statusValue={remittanceStatusFilter}
+            onStatusChange={(val) => setRemittanceStatusFilter(val as 'all' | 'Executed' | 'Pending')}
+            statusOptions={[
+              { value: 'all', label: isAr ? 'الكل' : 'Tous', count: remittanceStatusCounts.all },
+              { value: 'Executed', label: isAr ? 'منفذة' : 'Exécutés', count: remittanceStatusCounts.Executed },
+              { value: 'Pending', label: isAr ? 'منتظرة' : 'En Attente', count: remittanceStatusCounts.Pending },
+            ]}
+            hasActiveAdvancedFilters={remittanceActiveFiltersCount > 0}
+            activeFiltersCount={remittanceActiveFiltersCount}
+            isFilterModalOpen={isRemittanceFilterModalOpen}
+            filterButtonRef={remittanceFilterButtonRef}
+            onToggleFilterModal={() => setIsRemittanceFilterModalOpen((prev) => !prev)}
             viewMode={remittanceViewMode}
             onViewModeChange={setRemittanceViewMode}
             onViewTransitionSettle={remittanceViewTransition.notifySettled}
@@ -1231,7 +1649,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                 {isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
               </AtriumButton>
             }
-            onResetAllFilters={() => setRemittanceSearchQuery('')}
+            activeChips={remittanceActiveChips}
+            onResetAllFilters={resetRemittanceAllFilters}
           />
 
           <TabTransitionPanel
@@ -1379,8 +1798,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             ]}
             emptyTitle={isAr ? 'لا توجد دفعات تحويل' : 'Aucun lot de virement'}
             emptyDescription={isAr ? 'لا توجد دفعات مطابقة' : 'Aucun lot ne correspond à votre recherche'}
-            onResetFilters={() => setRemittanceSearchQuery('')}
-            hasActiveFilters={remittanceSearchQuery.trim().length > 0}
+            onResetFilters={resetRemittanceAllFilters}
+            hasActiveFilters={remittanceSearchQuery.trim().length > 0 || remittanceStatusFilter !== 'all' || remittanceActiveFiltersCount > 0}
           />
           </TabTransitionPanel>
         </ScreenPod>
@@ -1545,8 +1964,32 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
         displayCount={sortedShipments.length}
         entityPluralLabel={isAr ? 'تسويات' : 'règlements'}
         hasActiveFilters={activeFiltersCount > 0}
-        onResetFilters={resetAllFilters}
+        onResetFilters={resetModalFilters}
         sections={filterSections}
+      />
+
+      <KineticFilterModal
+        isOpen={isDischargeFilterModalOpen}
+        onClose={() => setIsDischargeFilterModalOpen(false)}
+        triggerRef={dischargeFilterButtonRef}
+        language={language}
+        displayCount={sortedDischarges.length}
+        entityPluralLabel={isAr ? 'محاضر تبرئة' : 'décharges'}
+        hasActiveFilters={dischargeActiveFiltersCount > 0}
+        onResetFilters={resetDischargeModalFilters}
+        sections={dischargeFilterSections}
+      />
+
+      <KineticFilterModal
+        isOpen={isRemittanceFilterModalOpen}
+        onClose={() => setIsRemittanceFilterModalOpen(false)}
+        triggerRef={remittanceFilterButtonRef}
+        language={language}
+        displayCount={sortedRemittances.length}
+        entityPluralLabel={isAr ? 'دفعات' : 'lots'}
+        hasActiveFilters={remittanceActiveFiltersCount > 0}
+        onResetFilters={resetRemittanceModalFilters}
+        sections={remittanceFilterSections}
       />
 
       <KineticSlideOverInspector

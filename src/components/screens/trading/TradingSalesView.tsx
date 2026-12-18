@@ -105,7 +105,7 @@ const STATUS_PILL_INFO =
   'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type TabKey = 'all' | 'devis' | 'commande' | 'bl' | 'facture' | 'avoir';
-type StatusFilterKey = 'all' | 'Draft' | 'Validated' | 'Partial' | 'Delivered' | 'Paid';
+type StatusFilterKey = 'all' | 'Draft' | 'open' | 'Paid';
 type DrawerTab = 'overview' | 'items' | 'reglement';
 
 export interface TradingSalesViewProps {
@@ -323,6 +323,8 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [paymentFilter, setPaymentFilter] = useState<string>('all');
+  const [clientFilter, setClientFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const salesTabTransition = useTabTransition(salesMode, { kind: 'bead' });
@@ -411,11 +413,15 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
     const q = searchQuery.trim().toLowerCase();
     return commercialDocs.filter((doc) => {
       if (docTabTransition.settledTab !== 'all' && doc.type !== docTabTransition.settledTab) return false;
-      if (statusFilter !== 'all' && doc.status !== statusFilter) return false;
+      if (statusFilter === 'Draft' && doc.status !== 'Draft') return false;
+      if (statusFilter === 'open' && !['Validated', 'Partial', 'Delivered'].includes(doc.status)) return false;
+      if (statusFilter === 'Paid' && doc.status !== 'Paid') return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(doc, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
       }
+      if (paymentFilter !== 'all' && (doc.paymentMethod || '') !== paymentFilter) return false;
+      if (clientFilter !== 'All' && doc.clientName !== clientFilter) return false;
       if (q) {
         const bName = resolveRecordBranch(doc, branchesById, currentBranch, language).name.toLowerCase();
         const matchesNum = doc.docNumber.toLowerCase().includes(q);
@@ -425,7 +431,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       }
       return true;
     });
-  }, [commercialDocs, docTabTransition.settledTab, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [commercialDocs, docTabTransition.settledTab, statusFilter, branchFilter, paymentFilter, clientFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedDocs = useMemo(() => {
     return [...filteredDocs].sort((a, b) => {
@@ -586,7 +592,13 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         count,
       })),
     ];
-    return [
+    const paymentCounts = new Map<string, number>();
+    const clientCounts = new Map<string, number>();
+    commercialDocs.forEach((d) => {
+      if (d.paymentMethod) paymentCounts.set(d.paymentMethod, (paymentCounts.get(d.paymentMethod) || 0) + 1);
+      if (d.clientName) clientCounts.set(d.clientName, (clientCounts.get(d.clientName) || 0) + 1);
+    });
+    const sections: KineticFilterSection[] = [
       {
         id: 'branch',
         label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
@@ -598,23 +610,36 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         options: branchOptions,
       },
       {
-        id: 'status',
-        label: isAr ? 'الحالة' : isEn ? 'Document Status' : 'Statut pièce',
-        value: statusFilter,
-        onChange: (val) => setStatusFilter(val as StatusFilterKey),
+        id: 'payment',
+        label: isAr ? 'طريقة الدفع' : isEn ? 'Payment Method' : 'Mode de règlement',
+        value: paymentFilter,
+        onChange: setPaymentFilter,
         resetValue: 'all',
-        kind: 'segmented',
+        kind: 'tiles',
+        columns: 2,
         options: [
-          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
-          { value: 'Draft', label: isAr ? 'مسودة' : isEn ? 'Draft' : 'Brouillon' },
-          { value: 'Validated', label: isAr ? 'مصادق' : isEn ? 'Validated' : 'Validé' },
-          { value: 'Partial', label: isAr ? 'جزئي' : isEn ? 'Partial' : 'Partiel' },
-          { value: 'Delivered', label: isAr ? 'مسلم' : isEn ? 'Delivered' : 'Livré' },
-          { value: 'Paid', label: isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé' },
+          { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous', count: commercialDocs.length },
+          ...Array.from(paymentCounts.entries()).map(([m, c]) => ({ value: m, label: m, count: c })),
         ],
       },
     ];
-  }, [branchFilter, statusFilter, metrics.branchCounts, commercialDocs.length, isAr, isEn]);
+    if (clientCounts.size > 0) {
+      sections.push({
+        id: 'client',
+        label: isAr ? 'العميل' : isEn ? 'Client' : 'Client',
+        value: clientFilter,
+        onChange: setClientFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'جميع العملاء' : isEn ? 'All Clients' : 'Tous les clients', count: commercialDocs.length },
+          ...Array.from(clientCounts.entries()).map(([name, count]) => ({ value: name, label: name, count })),
+        ],
+      });
+    }
+    return sections;
+  }, [branchFilter, paymentFilter, clientFilter, metrics.branchCounts, commercialDocs, isAr, isEn]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
@@ -625,11 +650,18 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         onRemove: () => setBranchFilter('All'),
       });
     }
-    if (statusFilter !== 'all') {
+    if (paymentFilter !== 'all') {
       chips.push({
-        key: 'status',
-        label: `${isAr ? 'الحالة' : isEn ? 'Status' : 'Statut'}: ${statusFilter}`,
-        onRemove: () => setStatusFilter('all'),
+        key: 'payment',
+        label: `${isAr ? 'الدفع' : isEn ? 'Payment' : 'Règlement'}: ${paymentFilter}`,
+        onRemove: () => setPaymentFilter('all'),
+      });
+    }
+    if (clientFilter !== 'All') {
+      chips.push({
+        key: 'client',
+        label: `${isAr ? 'العميل' : isEn ? 'Client' : 'Client'}: ${clientFilter}`,
+        onRemove: () => setClientFilter('All'),
       });
     }
     if (activeTab !== 'all') {
@@ -640,9 +672,10 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       });
     }
     return chips;
-  }, [branchFilter, statusFilter, activeTab, isAr, isEn]);
+  }, [branchFilter, paymentFilter, clientFilter, activeTab, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+  const activeFiltersCount =
+    (branchFilter !== 'All' ? 1 : 0) + (paymentFilter !== 'all' ? 1 : 0) + (clientFilter !== 'All' ? 1 : 0);
 
   const columns: ColumnDefinition<CommercialDocument>[] = useMemo(
     () => [
@@ -1172,6 +1205,14 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={t('trading_sales_search_placeholder', 'Filtrer N° doc, client, NIF...')}
+          statusOptions={[
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+            { value: 'Draft', label: isAr ? 'مسودة' : isEn ? 'Draft' : 'Brouillon' },
+            { value: 'open', label: isAr ? 'جارية' : isEn ? 'Open' : 'En cours' },
+            { value: 'Paid', label: isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé' },
+          ]}
+          statusValue={statusFilter}
+          onStatusChange={(v) => setStatusFilter(v as StatusFilterKey)}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -1184,6 +1225,8 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           activeChips={activeChips}
           onResetAllFilters={() => {
             setBranchFilter('All');
+            setPaymentFilter('all');
+            setClientFilter('All');
             setStatusFilter('all');
             setActiveTab('all');
             setSearchQuery('');
@@ -1403,9 +1446,11 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           activeChips={activeChips}
-          hasActiveFilters={activeFiltersCount > 0 || activeTab !== 'all' || searchQuery.trim().length > 0}
+          hasActiveFilters={activeFiltersCount > 0 || statusFilter !== 'all' || activeTab !== 'all' || searchQuery.trim().length > 0}
           onResetFilters={() => {
             setBranchFilter('All');
+            setPaymentFilter('all');
+            setClientFilter('All');
             setStatusFilter('all');
             setActiveTab('all');
             setSearchQuery('');
@@ -1448,7 +1493,8 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         hasActiveFilters={activeFiltersCount > 0}
         onResetFilters={() => {
           setBranchFilter('All');
-          setStatusFilter('all');
+          setPaymentFilter('all');
+          setClientFilter('All');
         }}
         sections={filterSections}
       />

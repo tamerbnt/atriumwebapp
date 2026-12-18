@@ -172,6 +172,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   const [billingFilter, setBillingFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [clientTypeFilter, setClientTypeFilter] = useState<string>('All');
+  const [technicianFilter, setTechnicianFilter] = useState<string>('All');
+  const [invoiceBillingTypeFilter, setInvoiceBillingTypeFilter] = useState<string>('all');
+  const [invoicePaymentFilter, setInvoicePaymentFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
@@ -286,6 +289,33 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     return map;
   }, [orders, branchesById, currentBranch, language]);
 
+  const invoiceBranchCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    invoices.forEach((inv) => {
+      const bName = resolveRecordBranch(inv, branchesById, currentBranch, language).name;
+      map.set(bName, (map.get(bName) || 0) + 1);
+    });
+    return map;
+  }, [invoices, branchesById, currentBranch, language]);
+
+  const technicianCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    orders.forEach((o) => {
+      const tech = (o.technicianName || '').trim();
+      if (tech) map.set(tech, (map.get(tech) || 0) + 1);
+    });
+    return map;
+  }, [orders]);
+
+  const invoiceTypeCounts = useMemo(
+    () => ({
+      all: invoices.length,
+      facture_dgi: invoices.filter((i) => i.billingType === 'facture_dgi').length,
+      bon_caisse: invoices.filter((i) => i.billingType === 'bon_caisse').length,
+    }),
+    [invoices]
+  );
+
   const settledOrdersCount = useMemo(
     () => orders.filter((o) => o.status === 'Delivered' || o.isPaid).length,
     [orders]
@@ -325,6 +355,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         const cType = o.clientType || 'individual';
         if (cType !== clientTypeFilter) return false;
       }
+      if (technicianFilter !== 'All') {
+        if ((o.technicianName || '').trim() !== technicianFilter) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
@@ -336,7 +369,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       }
       return true;
     });
-  }, [orders, billingFilter, branchFilter, clientTypeFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [orders, billingFilter, branchFilter, clientTypeFilter, technicianFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedBillingOrders = useMemo(() => {
     const list = [...filteredBillingOrders];
@@ -366,6 +399,16 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
 
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
+      if (invoiceBillingTypeFilter !== 'all' && inv.billingType !== invoiceBillingTypeFilter) {
+        return false;
+      }
+      if (invoicePaymentFilter !== 'All' && inv.paymentMethod !== invoicePaymentFilter) {
+        return false;
+      }
+      if (clientTypeFilter !== 'All') {
+        const cType = inv.clientType || 'individual';
+        if (cType !== clientTypeFilter) return false;
+      }
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(inv, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -381,7 +424,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       }
       return true;
     });
-  }, [invoices, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [invoices, invoiceBillingTypeFilter, invoicePaymentFilter, clientTypeFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedInvoices = useMemo(() => {
     const list = [...filteredInvoices];
@@ -1070,22 +1113,49 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
     [isAr, branchesById, currentBranch, language, businessCurrency]
   );
 
-  const hasAdvancedFilters = branchFilter !== 'All' || clientTypeFilter !== 'All';
-  const activeAdvancedCount = (branchFilter !== 'All' ? 1 : 0) + (clientTypeFilter !== 'All' ? 1 : 0);
+  const hasAdvancedFilters = branchFilter !== 'All' || clientTypeFilter !== 'All' || technicianFilter !== 'All';
+  const activeAdvancedCount =
+    (branchFilter !== 'All' ? 1 : 0) +
+    (clientTypeFilter !== 'All' ? 1 : 0) +
+    (technicianFilter !== 'All' ? 1 : 0);
+
+  const hasInvoicesAdvancedFilters =
+    branchFilter !== 'All' || clientTypeFilter !== 'All' || invoicePaymentFilter !== 'All';
+  const activeInvoicesAdvancedCount =
+    (branchFilter !== 'All' ? 1 : 0) +
+    (clientTypeFilter !== 'All' ? 1 : 0) +
+    (invoicePaymentFilter !== 'All' ? 1 : 0);
 
   const filterSections: KineticFilterSection[] = useMemo(
     () => [
       {
-        id: 'billingStatus',
-        label: isAr ? 'حالة التحصيل' : 'Statut Règlement',
-        value: billingFilter,
-        onChange: setBillingFilter,
-        resetValue: 'all',
+        id: 'clientType',
+        label: isAr ? 'نوع الحساب' : isEn ? 'Account Type' : 'Type Client',
+        value: clientTypeFilter,
+        onChange: setClientTypeFilter,
+        resetValue: 'All',
         kind: 'segmented',
         options: [
-          { value: 'all', label: isAr ? 'الكل' : 'Tous', count: orders.length },
-          { value: 'pending', label: isAr ? 'قيد التحصيل' : 'À Encaisser', count: pendingOrdersCount },
-          { value: 'settled', label: isAr ? 'محصّلة' : 'Réglés', count: settledOrdersCount },
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'individual', label: isAr ? 'فردي' : isEn ? 'Individual' : 'Particuliers' },
+          { value: 'corporate_fleet', label: isAr ? 'أساطيل B2B' : isEn ? 'B2B Fleets' : 'Flottes B2B' },
+        ],
+      },
+      {
+        id: 'technician',
+        label: isAr ? 'الفني المسؤول' : isEn ? 'Technician' : 'Mécanicien / Technicien',
+        value: technicianFilter,
+        onChange: setTechnicianFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'كل الفنيين' : isEn ? 'All Technicians' : 'Tous', count: orders.length },
+          ...Array.from(technicianCounts.entries()).map(([name, count]) => ({
+            value: name,
+            label: name,
+            count,
+          })),
         ],
       },
       {
@@ -1105,32 +1175,63 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           })),
         ],
       },
+    ],
+    [isAr, isEn, branchFilter, clientTypeFilter, technicianFilter, orders.length, branchCounts, technicianCounts]
+  );
+
+  const invoiceFilterSections: KineticFilterSection[] = useMemo(
+    () => [
+      {
+        id: 'paymentMethod',
+        label: isAr ? 'وسيلة الدفع' : isEn ? 'Payment Method' : 'Mode de Paiement',
+        value: invoicePaymentFilter,
+        onChange: setInvoicePaymentFilter,
+        resetValue: 'All',
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'especes', label: isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces' },
+          { value: 'cib_dahabia', label: 'CIB / Dahabia' },
+          { value: 'cheque', label: isAr ? 'شيك' : isEn ? 'Cheque' : 'Chèque' },
+          { value: 'virement', label: isAr ? 'تحويل' : isEn ? 'Transfer' : 'Virement' },
+        ],
+      },
       {
         id: 'clientType',
-        label: isAr ? 'نوع الحساب' : 'Type Client',
+        label: isAr ? 'نوع الحساب' : isEn ? 'Account Type' : 'Type Client',
         value: clientTypeFilter,
         onChange: setClientTypeFilter,
         resetValue: 'All',
         kind: 'segmented',
         options: [
-          { value: 'All', label: isAr ? 'الكل' : 'Tous' },
-          { value: 'individual', label: 'Particuliers' },
-          { value: 'corporate_fleet', label: 'Flottes B2B' },
+          { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+          { value: 'individual', label: isAr ? 'فردي' : isEn ? 'Individual' : 'Particuliers' },
+          { value: 'corporate_fleet', label: isAr ? 'أساطيل B2B' : isEn ? 'B2B Fleets' : 'Flottes B2B' },
+        ],
+      },
+      {
+        id: 'branch',
+        label: isAr ? 'الفرع / الصندوق' : isEn ? 'Branch' : 'Succursale',
+        value: branchFilter,
+        onChange: setBranchFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: isAr ? 'كل الفروع' : isEn ? 'All Branches' : 'Toutes', count: invoices.length },
+          ...Array.from(invoiceBranchCounts.entries()).map(([bName, count]) => ({
+            value: bName,
+            label: bName,
+            count,
+          })),
         ],
       },
     ],
-    [isAr, isEn, billingFilter, branchFilter, clientTypeFilter, orders.length, pendingOrdersCount, settledOrdersCount, branchCounts]
+    [isAr, isEn, invoicePaymentFilter, clientTypeFilter, branchFilter, invoices.length, invoiceBranchCounts]
   );
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
-    if (billingFilter !== 'all') {
-      chips.push({
-        key: 'billing',
-        label: billingFilter === 'settled' ? 'Réglés' : 'À Encaisser',
-        onRemove: () => setBillingFilter('all'),
-      });
-    }
     if (branchFilter !== 'All') {
       chips.push({
         key: 'branch',
@@ -1145,14 +1246,66 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         onRemove: () => setClientTypeFilter('All'),
       });
     }
+    if (technicianFilter !== 'All') {
+      chips.push({
+        key: 'technician',
+        label: technicianFilter,
+        onRemove: () => setTechnicianFilter('All'),
+      });
+    }
     return chips;
-  }, [billingFilter, branchFilter, clientTypeFilter, isAr]);
+  }, [branchFilter, clientTypeFilter, technicianFilter, isAr]);
+
+  const invoiceActiveChips: ActiveFilterChip[] = useMemo(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (invoicePaymentFilter !== 'All') {
+      const paymentLabels: Record<string, string> = {
+        especes: isAr ? 'نقداً' : 'Espèces',
+        cib_dahabia: 'CIB / Dahabia',
+        cheque: isAr ? 'شيك' : 'Chèque',
+        virement: isAr ? 'تحويل' : 'Virement',
+      };
+      chips.push({
+        key: 'paymentMethod',
+        label: paymentLabels[invoicePaymentFilter] || invoicePaymentFilter,
+        onRemove: () => setInvoicePaymentFilter('All'),
+      });
+    }
+    if (clientTypeFilter !== 'All') {
+      chips.push({
+        key: 'clientType',
+        label: clientTypeFilter === 'corporate_fleet' ? 'Flotte B2B' : 'Particulier',
+        onRemove: () => setClientTypeFilter('All'),
+      });
+    }
+    if (branchFilter !== 'All') {
+      chips.push({
+        key: 'branch',
+        label: `${isAr ? 'الفرع' : 'Succursale'}: ${branchFilter}`,
+        onRemove: () => setBranchFilter('All'),
+      });
+    }
+    return chips;
+  }, [invoicePaymentFilter, clientTypeFilter, branchFilter, isAr]);
+
+  const handleResetModalFilters = useCallback(() => {
+    setBranchFilter('All');
+    setClientTypeFilter('All');
+    if (activeScreenTab === 'invoices') {
+      setInvoicePaymentFilter('All');
+    } else {
+      setTechnicianFilter('All');
+    }
+  }, [activeScreenTab]);
 
   const handleResetAllFilters = useCallback(() => {
     setSearchQuery('');
     setBillingFilter('all');
+    setInvoiceBillingTypeFilter('all');
+    setInvoicePaymentFilter('All');
     setBranchFilter('All');
     setClientTypeFilter('All');
+    setTechnicianFilter('All');
   }, []);
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -1538,8 +1691,15 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder={isAr ? 'بحث برقم الفاتورة، الزبون، الترقيم...' : 'Rechercher N° facture, client, matricule...'}
-            hasActiveAdvancedFilters={branchFilter !== 'All'}
-            activeFiltersCount={branchFilter !== 'All' ? 1 : 0}
+            statusValue={invoiceBillingTypeFilter}
+            onStatusChange={setInvoiceBillingTypeFilter}
+            statusOptions={[
+              { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: invoiceTypeCounts.all },
+              { value: 'facture_dgi', label: isAr ? 'فاتورة DGI' : 'Facture DGI', count: invoiceTypeCounts.facture_dgi },
+              { value: 'bon_caisse', label: isAr ? 'وصل صندوق' : 'Bon Caisse', count: invoiceTypeCounts.bon_caisse },
+            ]}
+            hasActiveAdvancedFilters={hasInvoicesAdvancedFilters}
+            activeFiltersCount={activeInvoicesAdvancedCount}
             isFilterModalOpen={isFilterModalOpen}
             filterButtonRef={filterButtonRef}
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
@@ -1548,17 +1708,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             onViewTransitionSettle={viewTransition.notifySettled}
             showViewToggle
             onExport={handleExportCsv}
-            activeChips={
-              branchFilter !== 'All'
-                ? [
-                    {
-                      key: 'branch',
-                      label: `${isAr ? 'الفرع' : 'Succursale'}: ${branchFilter}`,
-                      onRemove: () => setBranchFilter('All'),
-                    },
-                  ]
-                : []
-            }
+            activeChips={invoiceActiveChips}
             onResetAllFilters={handleResetAllFilters}
           />
 
@@ -1612,9 +1762,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         language={language}
         displayCount={activeScreenTab === 'invoices' ? filteredInvoices.length : sortedBillingOrders.length}
         entityPluralLabel={activeScreenTab === 'invoices' ? 'factures' : 'ordres de réparation'}
-        hasActiveFilters={billingFilter !== 'all' || hasAdvancedFilters}
-        onResetFilters={handleResetAllFilters}
-        sections={filterSections}
+        hasActiveFilters={activeScreenTab === 'invoices' ? hasInvoicesAdvancedFilters : hasAdvancedFilters}
+        onResetFilters={handleResetModalFilters}
+        sections={activeScreenTab === 'invoices' ? invoiceFilterSections : filterSections}
       />
 
       <KineticSlideOverInspector

@@ -144,6 +144,12 @@ export const TradingCatalogView: React.FC = () => {
   const [plItems, setPlItems] = useState<TradingPriceListItem[]>([]);
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [tvaFilter, setTvaFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
+  const [serviceStatusFilter, setServiceStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [pricelistStatusFilter, setPricelistStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [tierFilter, setTierFilter] = useState<string>('all');
+  const [validityFilter, setValidityFilter] = useState<'all' | 'valid_now' | 'open_ended' | 'expired'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
@@ -255,6 +261,21 @@ export const TradingCatalogView: React.FC = () => {
         p.unit === 'forfait';
       if (displayTab === 'services' && !isSrv) return false;
       if (displayTab === 'products' && isSrv) return false;
+      if (displayTab === 'products' && stockStatusFilter !== 'all') {
+        const qty = p.stockQuantity || 0;
+        const reorder = p.reorderLevel || 10;
+        if (stockStatusFilter === 'out_of_stock' && qty > 0) return false;
+        if (stockStatusFilter === 'low_stock' && (qty <= 0 || qty > reorder)) return false;
+        if (stockStatusFilter === 'in_stock' && qty <= reorder) return false;
+      }
+      if (displayTab === 'services' && serviceStatusFilter !== 'all') {
+        const isAct = p.isActive !== false;
+        if (serviceStatusFilter === 'active' && !isAct) return false;
+        if (serviceStatusFilter === 'inactive' && isAct) return false;
+      }
+      if (categoryFilter !== 'All' && (p.category || (isSrv ? 'Service' : 'Général')) !== categoryFilter) {
+        return false;
+      }
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -273,7 +294,7 @@ export const TradingCatalogView: React.FC = () => {
       }
       return true;
     });
-  }, [products, displayTab, branchFilter, tvaFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [products, displayTab, stockStatusFilter, serviceStatusFilter, categoryFilter, branchFilter, tvaFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedItems = useMemo(() => {
     return [...filteredItems].sort((a, b) => {
@@ -298,11 +319,21 @@ export const TradingCatalogView: React.FC = () => {
 
   const filteredPriceLists = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return tradingPriceLists;
-    return tradingPriceLists.filter(
-      (pl) => pl.name.toLowerCase().includes(q) || pl.tier.toLowerCase().includes(q)
-    );
-  }, [tradingPriceLists, searchQuery]);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return tradingPriceLists.filter((pl) => {
+      if (pricelistStatusFilter === 'active' && !pl.isActive) return false;
+      if (pricelistStatusFilter === 'inactive' && pl.isActive) return false;
+      if (tierFilter !== 'all' && pl.tier !== tierFilter) return false;
+      if (validityFilter !== 'all') {
+        const end = pl.effectiveTo?.slice(0, 10);
+        if (validityFilter === 'open_ended' && end) return false;
+        if (validityFilter === 'expired' && (!end || end >= todayIso)) return false;
+        if (validityFilter === 'valid_now' && end && end < todayIso) return false;
+      }
+      if (q && !pl.name.toLowerCase().includes(q) && !pl.tier.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [tradingPriceLists, searchQuery, pricelistStatusFilter, tierFilter, validityFilter]);
 
   const handleExportCSV = useCallback(() => {
     const headers = [
@@ -463,20 +494,72 @@ export const TradingCatalogView: React.FC = () => {
   };
 
   const filterSections: KineticFilterSection[] = useMemo(() => {
+    if (displayTab === 'pricelists') {
+      return [
+        {
+          id: 'tier',
+          label: isAr ? 'الفئة التسعيرية' : isEn ? 'Price Tier' : 'Palier tarifaire',
+          value: tierFilter,
+          onChange: setTierFilter,
+          resetValue: 'all',
+          kind: 'tiles',
+          columns: 2,
+          options: [
+            { value: 'all', label: isAr ? 'جميع الفئات' : isEn ? 'All Tiers' : 'Tous paliers', count: tradingPriceLists.length },
+            { value: 'standard', label: isAr ? 'قياسي' : isEn ? 'Standard' : 'Standard', count: tradingPriceLists.filter((pl) => pl.tier === 'standard').length },
+            { value: 'wholesale', label: isAr ? 'جملة' : isEn ? 'Wholesale' : 'Gros', count: tradingPriceLists.filter((pl) => pl.tier === 'wholesale').length },
+            { value: 'vip', label: 'VIP', count: tradingPriceLists.filter((pl) => pl.tier === 'vip').length },
+            { value: 'distributor', label: isAr ? 'موزع' : isEn ? 'Distributor' : 'Distributeur', count: tradingPriceLists.filter((pl) => pl.tier === 'distributor').length },
+          ],
+        },
+        {
+          id: 'validity',
+          label: isAr ? 'الصلاحية' : isEn ? 'Validity Window' : 'Fenêtre de validité',
+          value: validityFilter,
+          onChange: (v) => setValidityFilter(v as typeof validityFilter),
+          resetValue: 'all',
+          kind: 'segmented',
+          options: [
+            { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+            { value: 'valid_now', label: isAr ? 'سارية' : isEn ? 'Current' : 'En cours' },
+            { value: 'open_ended', label: isAr ? 'دائمة' : isEn ? 'Open' : 'Permanentes' },
+            { value: 'expired', label: isAr ? 'منتهية' : isEn ? 'Expired' : 'Expirées' },
+          ],
+        },
+      ];
+    }
+
+    const tabItems = products.filter((p) => {
+      const isSrv =
+        p.category?.toLowerCase().includes('service') ||
+        p.category?.toLowerCase().includes('prestation') ||
+        p.unit === 'forfait';
+      return displayTab === 'services' ? isSrv : !isSrv;
+    });
+    const catCounts = new Map<string, number>();
+    tabItems.forEach((p) => {
+      const cat = p.category || (displayTab === 'services' ? 'Service' : 'Général');
+      catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
+    });
+    const categoryOptions = [
+      { value: 'All', label: isAr ? 'جميع الفئات' : isEn ? 'All Categories' : 'Toutes les catégories', count: tabItems.length },
+      ...Array.from(catCounts.entries()).map(([cat, count]) => ({ value: cat, label: cat, count })),
+    ];
+
     const branchOptions = [
       { value: 'All', label: isAr ? 'جميع الفروع' : isEn ? 'All Branches' : 'Toutes les branches', count: products.length },
       ...Array.from(stats.branchCounts.entries()).map(([n, c]) => ({ value: n, label: n, count: c })),
     ];
     return [
       {
-        id: 'branch',
-        label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
-        value: branchFilter,
-        onChange: setBranchFilter,
+        id: 'category',
+        label: isAr ? 'الفئة' : isEn ? 'Category' : 'Catégorie',
+        value: categoryFilter,
+        onChange: setCategoryFilter,
         resetValue: 'All',
         kind: 'tiles',
         columns: 2,
-        options: branchOptions,
+        options: categoryOptions,
       },
       {
         id: 'tva',
@@ -492,11 +575,45 @@ export const TradingCatalogView: React.FC = () => {
           { value: '0', label: '0%' },
         ],
       },
+      {
+        id: 'branch',
+        label: isAr ? 'الفرع / الوكالة' : isEn ? 'Branch' : 'Branche',
+        value: branchFilter,
+        onChange: setBranchFilter,
+        resetValue: 'All',
+        kind: 'tiles',
+        columns: 2,
+        options: branchOptions,
+      },
     ];
-  }, [branchFilter, tvaFilter, stats.branchCounts, products.length, isAr, isEn]);
+  }, [displayTab, tierFilter, validityFilter, tradingPriceLists, products, categoryFilter, branchFilter, tvaFilter, stats.branchCounts, isAr, isEn]);
 
   const activeChips: ActiveFilterChip[] = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
+    if (displayTab === 'pricelists') {
+      if (tierFilter !== 'all') {
+        chips.push({
+          key: 'tier',
+          label: `${isAr ? 'الفئة' : isEn ? 'Tier' : 'Palier'}: ${tierFilter}`,
+          onRemove: () => setTierFilter('all'),
+        });
+      }
+      if (validityFilter !== 'all') {
+        chips.push({
+          key: 'validity',
+          label: `${isAr ? 'الصلاحية' : isEn ? 'Validity' : 'Validité'}: ${validityFilter}`,
+          onRemove: () => setValidityFilter('all'),
+        });
+      }
+      return chips;
+    }
+    if (categoryFilter !== 'All') {
+      chips.push({
+        key: 'category',
+        label: `${isAr ? 'الفئة' : isEn ? 'Category' : 'Catégorie'}: ${categoryFilter}`,
+        onRemove: () => setCategoryFilter('All'),
+      });
+    }
     if (branchFilter !== 'All') {
       chips.push({
         key: 'branch',
@@ -512,9 +629,12 @@ export const TradingCatalogView: React.FC = () => {
       });
     }
     return chips;
-  }, [branchFilter, tvaFilter, isAr, isEn]);
+  }, [displayTab, tierFilter, validityFilter, categoryFilter, branchFilter, tvaFilter, isAr, isEn]);
 
-  const activeFiltersCount = (branchFilter !== 'All' ? 1 : 0) + (tvaFilter !== 'all' ? 1 : 0);
+  const activeFiltersCount =
+    displayTab === 'pricelists'
+      ? (tierFilter !== 'all' ? 1 : 0) + (validityFilter !== 'all' ? 1 : 0)
+      : (categoryFilter !== 'All' ? 1 : 0) + (branchFilter !== 'All' ? 1 : 0) + (tvaFilter !== 'all' ? 1 : 0);
 
   const columns: ColumnDefinition<Product>[] = useMemo(
     () => [
@@ -794,13 +914,45 @@ export const TradingCatalogView: React.FC = () => {
             }
             liveRegionText={
               displayTab === 'pricelists'
-                ? `${tradingPriceLists.length} ${isAr ? 'قوائم' : isEn ? 'lists' : 'grilles'}`
+                ? `${filteredPriceLists.length} ${isAr ? 'قوائم' : isEn ? 'lists' : 'grilles'}`
                 : `${sortedItems.length} ${isAr ? 'مرجع' : 'références'}`
             }
             language={language}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder={isAr ? 'بحث بالاسم، الرمز، الفئة...' : 'Filtrer nom, SKU, catégorie...'}
+            statusOptions={
+              displayTab === 'pricelists'
+                ? [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+                    { value: 'active', label: isAr ? 'نشطة' : isEn ? 'Active' : 'Actives' },
+                    { value: 'inactive', label: isAr ? 'معطلة' : isEn ? 'Inactive' : 'Inactives' },
+                  ]
+                : displayTab === 'services'
+                ? [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes' },
+                    { value: 'active', label: isAr ? 'نشطة' : isEn ? 'Active' : 'Actives' },
+                    { value: 'inactive', label: isAr ? 'متوقفة' : isEn ? 'Inactive' : 'Inactives' },
+                  ]
+                : [
+                    { value: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
+                    { value: 'in_stock', label: isAr ? 'متوفر' : isEn ? 'In Stock' : 'En stock' },
+                    { value: 'low_stock', label: isAr ? 'منخفض' : isEn ? 'Low' : 'Stock bas' },
+                    { value: 'out_of_stock', label: isAr ? 'نفاد' : isEn ? 'Out' : 'Rupture' },
+                  ]
+            }
+            statusValue={
+              displayTab === 'pricelists'
+                ? pricelistStatusFilter
+                : displayTab === 'services'
+                ? serviceStatusFilter
+                : stockStatusFilter
+            }
+            onStatusChange={(val) => {
+              if (displayTab === 'pricelists') setPricelistStatusFilter(val as typeof pricelistStatusFilter);
+              else if (displayTab === 'services') setServiceStatusFilter(val as typeof serviceStatusFilter);
+              else setStockStatusFilter(val as typeof stockStatusFilter);
+            }}
             hasActiveAdvancedFilters={activeFiltersCount > 0}
             activeFiltersCount={activeFiltersCount}
             isFilterModalOpen={isFilterModalOpen}
@@ -814,6 +966,12 @@ export const TradingCatalogView: React.FC = () => {
             onResetAllFilters={() => {
               setBranchFilter('All');
               setTvaFilter('all');
+              setCategoryFilter('All');
+              setStockStatusFilter('all');
+              setServiceStatusFilter('all');
+              setPricelistStatusFilter('all');
+              setTierFilter('all');
+              setValidityFilter('all');
               setSearchQuery('');
             }}
           />
@@ -1091,6 +1249,9 @@ export const TradingCatalogView: React.FC = () => {
           onResetFilters={() => {
             setBranchFilter('All');
             setTvaFilter('all');
+            setCategoryFilter('All');
+            setStockStatusFilter('all');
+            setServiceStatusFilter('all');
             setSearchQuery('');
           }}
           emptyIcon={<ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -1148,12 +1309,33 @@ export const TradingCatalogView: React.FC = () => {
         onClose={() => setIsFilterModalOpen(false)}
         triggerRef={filterButtonRef}
         language={language}
-        displayCount={sortedItems.length}
-        entityPluralLabel={activeTab === 'products' ? 'articles' : 'prestations'}
+        displayCount={displayTab === 'pricelists' ? filteredPriceLists.length : sortedItems.length}
+        entityPluralLabel={
+          displayTab === 'pricelists'
+            ? isAr
+              ? 'قوائم أسعار'
+              : isEn
+              ? 'price lists'
+              : 'grilles tarifaires'
+            : displayTab === 'products'
+            ? isAr
+              ? 'مواد'
+              : isEn
+              ? 'products'
+              : 'articles'
+            : isAr
+            ? 'خدمات'
+            : isEn
+            ? 'services'
+            : 'prestations'
+        }
         hasActiveFilters={activeFiltersCount > 0}
         onResetFilters={() => {
           setBranchFilter('All');
           setTvaFilter('all');
+          setCategoryFilter('All');
+          setTierFilter('all');
+          setValidityFilter('all');
         }}
         sections={filterSections}
       />
