@@ -11016,7 +11016,18 @@ export function useAtriumStoreLifecycle() {
         const resolvedAccountId = authCtx.accountId || userId;
         const previousAccountId = globalState.account?.id;
 
-        if (authCtx.state === 'onboarding_required') {
+        const cameFromOnboardingOAuth = (() => {
+          try {
+            return (
+              typeof window !== 'undefined' &&
+              sessionStorage.getItem('atrium_oauth_origin') === 'onboarding'
+            );
+          } catch {
+            return false;
+          }
+        })();
+
+        if (authCtx.state === 'onboarding_required' || cameFromOnboardingOAuth) {
           setPendingLoginTargetSpace(null);
           // Do NOT blindly auto-create a ghost account row; send user to onboarding
           liveLastActivityMs = Date.now();

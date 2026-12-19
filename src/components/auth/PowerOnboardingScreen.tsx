@@ -627,6 +627,53 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [wilayaCode, setWilayaCode] = useState(initialDefaults.wilayaCode);
   const [stage9Error, setStage9Error] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cameFromOnboardingOAuth = false;
+    try {
+      cameFromOnboardingOAuth = sessionStorage.getItem('atrium_oauth_origin') === 'onboarding';
+    } catch {
+      cameFromOnboardingOAuth = false;
+    }
+    if (!cameFromOnboardingOAuth) return;
+
+    let cancelled = false;
+    void authService
+      .getSession()
+      .then((session) => {
+        if (cancelled) return;
+        try {
+          sessionStorage.removeItem('atrium_oauth_origin');
+        } catch {
+          // ignore storage errors
+        }
+        const user = session?.user;
+        if (!user) return;
+        const metaName =
+          (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+          (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
+          '';
+        const userEmail = (user.email || '').trim();
+        if (metaName) setFullName(metaName);
+        if (userEmail) setEmail(userEmail);
+        setAuthInfoNotice(null);
+        setStep0Error(null);
+        setShowLanguageStep(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        try {
+          sessionStorage.removeItem('atrium_oauth_origin');
+        } catch {
+          // ignore storage errors
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleGoogleLogin = async () => {
     if (!isSupabaseConfigured()) {
       setAuthInfoNotice(null);
@@ -644,8 +691,18 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     setAuthInfoNotice(null);
     setStep0Error(null);
     try {
+      sessionStorage.setItem('atrium_oauth_origin', 'onboarding');
+    } catch {
+      // ignore storage errors
+    }
+    try {
       const res = await authService.signInWithGoogle();
       if (res?.error) {
+        try {
+          sessionStorage.removeItem('atrium_oauth_origin');
+        } catch {
+          // ignore storage errors
+        }
         notifyModalValidationError();
         setStep0Error(
           res.error.message ||
@@ -657,6 +714,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         );
       }
     } catch (err: any) {
+      try {
+        sessionStorage.removeItem('atrium_oauth_origin');
+      } catch {
+        // ignore storage errors
+      }
       notifyModalValidationError();
       setStep0Error(
         err?.message ||
