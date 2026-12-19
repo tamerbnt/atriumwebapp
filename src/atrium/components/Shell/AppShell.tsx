@@ -349,13 +349,17 @@ export function AppShell({
           <div className={s.slot}>
             <div
               ref={bar}
-              className={s.bar}
-              data-sq="card"
-              data-sq-border="solid"
+              className={s.barWrap}
               aria-hidden={effectiveHidden || undefined}
               onFocusCapture={onBarFocus}
             >
-              {topbar}
+              <div
+                className={s.bar}
+                data-sq="card"
+                data-sq-border="solid"
+              >
+                {topbar}
+              </div>
             </div>
           </div>
           <div ref={mainFrame} className={s.mainFrame} data-sq="app" data-sq-border="solid">

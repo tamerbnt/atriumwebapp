@@ -34,9 +34,9 @@ import { Member, MeshThemeId } from './types/index';
 import { AppShell } from '@/atrium/core';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
-const LoginScreen = React.lazy(() =>
-  import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }))
-);
+const loadLoginScreen = () =>
+  import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }));
+const LoginScreen = React.lazy(loadLoginScreen);
 import { ScreenSuspenseFallback } from './components/ui/skeleton/ScreenSuspenseFallback';
 import { motion } from '@/atrium/motion/env';
 import { setMotionGovernorPaused } from '@/atrium/motion/loop';
@@ -455,12 +455,16 @@ export default function App() {
 
   useEffect(() => {
     void loadPowerOnboarding().catch(() => undefined);
+    void loadLoginScreen().catch(() => undefined);
     preloadOnboardingShowcaseImages();
   }, []);
 
   // When intro animation finishes or replay is requested
   useEffect(() => {
-    const handleIntroCompleteEvent = () => {
+    const handleIntroCompleteEvent = (ev: Event) => {
+      if ((ev as CustomEvent<{ handledByApp?: boolean }>).detail?.handledByApp) {
+        return;
+      }
       setIsIntroActive(false);
       setIsBootIntroPending(false);
       const authed = getGlobalState().isAuthenticated;
@@ -540,6 +544,9 @@ export default function App() {
         isTransitionActiveRef.current = false;
         setMotionGovernorPaused(false);
         setAtriumPersistDeferred(false);
+        if (typeof document !== 'undefined') {
+          document.documentElement.removeAttribute('data-atr-curtain');
+        }
       }
     };
   }, []);
@@ -2384,6 +2391,9 @@ export default function App() {
       setMotionGovernorPaused(true);
       setAtriumPersistDeferred(true);
       setIsPostCurtainSettling(true);
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-atr-curtain', 'active');
+      }
 
       const columnCount = window.innerWidth < 768 ? 5 : 6;
       const id = ++dashboardCurtainIdRef.current;
@@ -2415,6 +2425,9 @@ export default function App() {
           isTransitionActiveRef.current = false;
           setMotionGovernorPaused(false);
           setAtriumPersistDeferred(false);
+          if (typeof document !== 'undefined') {
+            document.documentElement.removeAttribute('data-atr-curtain');
+          }
         }
 
         if (immediateSettle) {
@@ -2549,7 +2562,9 @@ export default function App() {
     }
     setShowPowerOnboarding(authed || !onboardedBefore);
     try {
-      document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
+      document.dispatchEvent(
+        new CustomEvent('atrium:introcomplete', { detail: { handledByApp: true } })
+      );
     } catch (err) {
       console.warn('[App] Failed to dispatch introcomplete event:', err);
     }
@@ -2562,7 +2577,7 @@ export default function App() {
     }
     runCurtainTransition(commitIntroToOnboarding, {
       direction: 'forward',
-      preloadPromise: loadPowerOnboarding(),
+      preloadPromise: Promise.all([loadPowerOnboarding(), loadLoginScreen()]),
       exitImmediatelyAfterCommit: true,
     });
   }, [commitIntroToOnboarding, runCurtainTransition]);

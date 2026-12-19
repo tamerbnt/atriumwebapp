@@ -1,4 +1,5 @@
 import React from 'react';
+import { ThermalGradientCanvas } from './ThermalGradientCanvas';
 import './onboardingBackdrop.css';
 
 /**
@@ -28,14 +29,8 @@ export interface OnboardingBackdropProps {
 /**
  * OnboardingBackdrop
  *
- * Scoped, GPU-cached 4-layer dark glowing terracotta-orange mesh gradient
- * engineered for 60–120fps performance on Atrium onboarding screens.
- *
- * 4-COLOR FIERY ORANGE DEGRADATION (Same vermilion-orange hue axis ~12°-17°):
- * - Scorched Mahogany Shadow: #2E0D05 (melting into #0C0A09 obsidian base)
- * - Deep Molten Ember:        #8C2608 (deep furnace body)
- * - Hero Vermilion-Orange:    #F4511E / #E64A19 (signature Atrium fiery orange)
- * - Luminous Tangerine Crest: #FF7D52 (radiant focal highlight)
+ * Scoped Garnet border-hugging WebGL thermal gradient backdrop with OKLab
+ * perceptual blending, curl-noise silk flow, and matte-OLED shadow dither.
  */
 export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   children,
@@ -53,10 +48,10 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   const safeBlur = Math.min(Math.max(blur, 2), 4);
 
   const styleOverrides: React.CSSProperties = {
+    '--ob-base': customTokens?.base ?? '#050203',
     '--ob-rib': `${safeRib}px`,
     '--ob-blur': `${safeBlur}px`,
     ...(ribOpacity !== undefined ? { '--ob-rib-opacity': String(ribOpacity) } : {}),
-    ...(customTokens?.base ? { '--ob-base': customTokens.base } : {}),
     ...(customTokens?.ember ? { '--ob-ember': customTokens.ember } : {}),
     ...(customTokens?.terracotta ? { '--ob-terracotta': customTokens.terracotta } : {}),
     ...(customTokens?.orange ? { '--ob-orange': customTokens.orange } : {}),
@@ -72,25 +67,10 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
       style={styleOverrides}
       dir={dir}
     >
-      {/* LAYER 1 - BASE: Solid Near-Black Warm Base Color (#0C0A09) */}
       <div className="onboarding-layer-base" aria-hidden="true" />
-
-      {/* LAYER 2 - SINGLE GPU-CACHED 4-COLOR MESH GRADIENT */}
-      <div className="onboarding-layer-mesh" aria-hidden="true" />
-
-      {/* LAYER 3 - FLUTED RIBS: Smoothly Masked to Light Zones with Zero Hard Cutoff */}
-      <div className="onboarding-layer-ribs" aria-hidden="true" />
-
-      {/* LAYER 4 - LIGHTWEIGHT STATIC MICRO-DITHER */}
-      <div className="onboarding-layer-grain pointer-events-none" aria-hidden="true" />
-
-      {/* LAYER 5 - LAUNCH TINT VEIL (Compositor opacity fade during curtain entry) */}
+      <ThermalGradientCanvas stageMode={stageMode} dir={dir} />
       <div className="onboarding-layer-veil pointer-events-none" aria-hidden="true" />
-
-      {/* FOREGROUND CONTENT WORKSPACE */}
-      <div className="onboarding-backdrop-content">
-        {children}
-      </div>
+      <div className="onboarding-backdrop-content">{children}</div>
     </div>
   );
 };

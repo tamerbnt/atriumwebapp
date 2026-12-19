@@ -205,15 +205,7 @@ function KineticSlideOverInspectorInner<T>({
     const panelKey = `${vis}|${txQ}|${opQ}|${ptr}`;
 
     const isPanelMoving = !pp.rest();
-    const isExpandMoving = !exp.rest();
-    const nextWillChange =
-      isPanelMoving && isExpandMoving
-        ? 'transform, width'
-        : isPanelMoving
-        ? 'transform'
-        : isExpandMoving
-        ? 'width'
-        : '';
+    const nextWillChange = isPanelMoving ? 'transform' : '';
     if (nextWillChange !== panelWillChangeRef.current) {
       panelWillChangeRef.current = nextWillChange;
       if (panelRef.current) panelRef.current.style.willChange = nextWillChange;

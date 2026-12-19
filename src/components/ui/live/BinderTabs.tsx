@@ -104,7 +104,10 @@ export const BinderTabs = React.memo(
     useImperativeHandle(ref, () => wrapRef.current as HTMLDivElement);
 
 
-    const applyAutoFit = useCallback(() => {
+    const baseMeasureRef = useRef<{ key: string; isRtl: boolean; textOnlySum: number; count: number } | null>(null);
+    const lastFitKeyRef = useRef<string>('');
+
+    const applyAutoFit = useCallback((forceRemeasure = false) => {
       const wrap = wrapRef.current;
       const lyC = lyCRef.current;
       if (!wrap || !lyC) return;
@@ -112,64 +115,83 @@ export const BinderTabs = React.memo(
       const W = wrap.clientWidth;
       if (!W) return;
 
-      const isRtl = typeof getComputedStyle === 'function' && getComputedStyle(wrap).direction === 'rtl';
-      const defaultFs = 17;
-      const defaultPx = 15;
-      const defaultGap = 4;
-      const defaultLs = isRtl ? 0 : 0.05;
-
-      // Measure at baseline scale first
-      wrap.style.setProperty('--binder-fs', `${defaultFs}px`);
-      wrap.style.setProperty('--binder-px', `${defaultPx}px`);
-      wrap.style.setProperty('--binder-gap', `${defaultGap}px`);
-      wrap.style.setProperty('--binder-ls', isRtl ? '0' : `${defaultLs}em`);
-
       const buttons = tCRefs.current.slice(0, optionsRef.current.length).filter(Boolean) as HTMLButtonElement[];
       const n = buttons.length;
       if (n === 0) return;
 
+      const defaultFs = 17;
+      const defaultPx = 15;
+      const defaultGap = 4;
+
+      const layoutSig = optionsRef.current
+        .map((o) => `${getOptVal(o)}_${String(o.label)}_${o.count ?? ''}_${o.icon ? 1 : 0}`)
+        .join('|');
+      let cached = baseMeasureRef.current;
+      if (forceRemeasure || !cached || cached.key !== layoutSig || cached.count !== n) {
+        const isRtl = typeof getComputedStyle === 'function' && getComputedStyle(wrap).direction === 'rtl';
+        const defaultLs = isRtl ? 0 : 0.05;
+        wrap.style.setProperty('--binder-fs', `${defaultFs}px`);
+        wrap.style.setProperty('--binder-px', `${defaultPx}px`);
+        wrap.style.setProperty('--binder-gap', `${defaultGap}px`);
+        wrap.style.setProperty('--binder-ls', isRtl ? '0' : `${defaultLs}em`);
+        lastFitKeyRef.current = `${defaultFs}|${defaultPx}|${defaultGap}|${defaultLs}|0`;
+
+        let totalButtonW = 0;
+        for (const b of buttons) {
+          totalButtonW += b.getBoundingClientRect().width;
+        }
+        const textOnlySum = Math.max(0, totalButtonW - n * 2 * defaultPx);
+        cached = { key: layoutSig, isRtl, textOnlySum, count: n };
+        baseMeasureRef.current = cached;
+      }
+
+      const { isRtl, textOnlySum } = cached;
+      const defaultLs = isRtl ? 0 : 0.05;
       const avail = W - 2 * BINDER_EDGE;
       if (avail <= 20) return;
 
-      let totalButtonW = 0;
-      for (const b of buttons) {
-        totalButtonW += b.getBoundingClientRect().width;
-      }
       const totalGaps = Math.max(0, n - 1) * defaultGap;
-      const needed = totalButtonW + totalGaps;
+      const needed = textOnlySum + n * 2 * defaultPx + totalGaps;
 
-      if (needed <= avail) {
-        wrap.removeAttribute('data-compact-fit');
-        return;
+      let nextFs = defaultFs;
+      let nextPx = defaultPx;
+      let nextGap = defaultGap;
+      let nextLs = defaultLs;
+      let nextCompact = false;
+
+      if (needed > avail) {
+        const minGap = 2;
+        const minGaps = Math.max(0, n - 1) * minGap;
+        const minPx = 8;
+        const pxAvailable = Math.floor((avail - minGaps - textOnlySum) / (2 * n));
+        if (pxAvailable >= minPx) {
+          nextPx = Math.max(minPx, Math.min(defaultPx, pxAvailable));
+          nextGap = minGap;
+        } else {
+          const minLabelPx = 7;
+          const budgetForText = Math.max(40, avail - minGaps - n * 2 * minLabelPx);
+          const scale = Math.max(0.7, Math.min(1, budgetForText / Math.max(1, textOnlySum)));
+          nextFs = Math.max(12, Math.floor(defaultFs * scale * 2) / 2);
+          nextPx = minLabelPx;
+          nextGap = minGap;
+          nextLs = isRtl ? 0 : Math.max(0.015, Math.round(defaultLs * scale * 1000) / 1000);
+          nextCompact = true;
+        }
       }
 
-      // First tighten padding & gap cleanly, then scale font-size smoothly if needed
-      const textOnlySum = totalButtonW - n * 2 * defaultPx;
-      const minGap = 2;
-      const minGaps = Math.max(0, n - 1) * minGap;
-      const minPx = 8;
+      const fitKey = `${nextFs}|${nextPx}|${nextGap}|${nextLs}|${nextCompact ? 1 : 0}`;
+      if (fitKey === lastFitKeyRef.current) return;
+      lastFitKeyRef.current = fitKey;
 
-      const pxAvailable = Math.floor((avail - minGaps - textOnlySum) / (2 * n));
-      if (pxAvailable >= minPx) {
-        const fittedPx = Math.max(minPx, Math.min(defaultPx, pxAvailable));
-        wrap.style.setProperty('--binder-px', `${fittedPx}px`);
-        wrap.style.setProperty('--binder-gap', `${minGap}px`);
+      wrap.style.setProperty('--binder-fs', `${nextFs}px`);
+      wrap.style.setProperty('--binder-px', `${nextPx}px`);
+      wrap.style.setProperty('--binder-gap', `${nextGap}px`);
+      wrap.style.setProperty('--binder-ls', isRtl ? '0' : `${nextLs}em`);
+      if (nextCompact) {
+        wrap.setAttribute('data-compact-fit', 'true');
+      } else {
         wrap.removeAttribute('data-compact-fit');
-        return;
       }
-
-      // Also scale font size down cleanly to fit drawer width without clipping
-      const minLabelPx = 7;
-      const budgetForText = Math.max(40, avail - minGaps - n * 2 * minLabelPx);
-      const scale = Math.max(0.7, Math.min(1, budgetForText / Math.max(1, textOnlySum)));
-      const fittedFs = Math.max(12, Math.floor(defaultFs * scale * 2) / 2);
-      const fittedLs = isRtl ? 0 : Math.max(0.015, Math.round(defaultLs * scale * 1000) / 1000);
-
-      wrap.style.setProperty('--binder-fs', `${fittedFs}px`);
-      wrap.style.setProperty('--binder-px', `${minLabelPx}px`);
-      wrap.style.setProperty('--binder-gap', `${minGap}px`);
-      wrap.style.setProperty('--binder-ls', isRtl ? '0' : `${fittedLs}em`);
-      wrap.setAttribute('data-compact-fit', 'true');
     }, []);
 
     const commitSelect = useCallback(
@@ -230,7 +252,7 @@ export const BinderTabs = React.memo(
         tCRefs.current.slice(0, n).filter(Boolean) as HTMLButtonElement[]
       );
 
-      applyAutoFit();
+      applyAutoFit(true);
       controller.syncImmediate();
       let lastWidth = wrap.clientWidth;
 
@@ -283,7 +305,7 @@ export const BinderTabs = React.memo(
       ) {
         document.fonts.ready.then(() => {
           if (mounted) {
-            applyAutoFit();
+            applyAutoFit(true);
             controller.remeasure(true);
           }
         });

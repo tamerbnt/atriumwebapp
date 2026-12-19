@@ -30,7 +30,10 @@ export function isCssMaskSquircle(el: HTMLElement): boolean {
   if (token === 'card' && el.classList.contains('slab')) return true;
   if (
     (token === 'card' || token === 'panel' || token === 'table') &&
-    Boolean(el.closest?.('[role="status"]'))
+    (Boolean(el.closest?.('[role="status"]')) ||
+      (!el.classList.contains('sq-elev-card') &&
+        !el.classList.contains('sq-elev-pop') &&
+        Boolean(el.closest?.('.pnl'))))
   ) {
     return true;
   }
@@ -910,6 +913,9 @@ function enqueueScanRoot(el: HTMLElement): void {
   }
 }
 
+const OBSERVED_SQ_SELECTOR =
+  '[data-sq]:not([data-sq="row"]):not([data-sq="ctl"]):not([data-sq="ctl-sm"]):not([data-sq="thumb"]):not([data-sq="bar-ctl"]):not([data-sq="tile"]):not([data-sq="tile-lg"]):not([data-sq="check"]):not([data-sq="empty"]),[data-sq-border="dashed"],[data-sq-dash]';
+
 function scanSubtree(root: ParentNode): void {
   if (root instanceof Element && (root.tagName.toLowerCase() === 'svg' || root.hasAttribute('data-sq-stroke'))) {
     return;
@@ -917,8 +923,11 @@ function scanSubtree(root: ParentNode): void {
   if (root instanceof HTMLElement && root.hasAttribute('data-sq') && !isCssMaskSquircle(root)) {
     registerNode(root);
   }
+  if (root instanceof Element && root.childElementCount === 0) {
+    return;
+  }
   if ('querySelectorAll' in root) {
-    const nodes = root.querySelectorAll<HTMLElement>('[data-sq]');
+    const nodes = root.querySelectorAll<HTMLElement>(OBSERVED_SQ_SELECTOR);
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
       if (!isCssMaskSquircle(node)) {
@@ -995,7 +1004,7 @@ export function initSquircleEngine(): void {
               }
               if (trackedElements.has(node)) unregisterNode(node);
               if (node.childElementCount > 0) {
-                const children = node.querySelectorAll<HTMLElement>('[data-sq]');
+                const children = node.querySelectorAll<HTMLElement>(OBSERVED_SQ_SELECTOR);
                 for (let k = 0; k < children.length; k++) {
                   if (trackedElements.has(children[k])) {
                     unregisterNode(children[k]);

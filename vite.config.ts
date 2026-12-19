@@ -22,8 +22,8 @@ export default defineConfig({
       ],
       manifest: {
         id: '/',
-        name: 'Atrium ERP & CRM',
-        short_name: 'Atrium ERP',
+        name: 'Atrium Management App',
+        short_name: 'Atrium Management App',
         description:
           'Multi-tenant, multi-category business management platform with offline continuity and multi-facility support.',
         theme_color: '#CF5A2E',

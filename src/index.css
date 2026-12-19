@@ -3732,6 +3732,19 @@ div[tabindex],
   filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.56));
 }
 
+/* Slide-over drawer matches modals: replace full-viewport filter: drop-shadow with GPU-friendly box-shadow */
+.pnl.sq-elev-pop {
+  filter: none !important;
+  border-radius: var(--r-panel, 28px);
+  box-shadow: 0 6px 14px rgba(23, 19, 15, 0.06), 0 20px 44px rgba(23, 19, 15, 0.14);
+}
+.dark .pnl.sq-elev-pop,
+[data-theme="dark"] .pnl.sq-elev-pop,
+[data-atrium-theme="dark"] .pnl.sq-elev-pop {
+  filter: none !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.56);
+}
+
 /* End Atrium Pod Container Architecture */
 
 @layer base {

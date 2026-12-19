@@ -277,7 +277,7 @@ interface OverlayRect {
   bottom: number;
 }
 
-function computeSidebarOverlayRect(): OverlayRect | null {
+function computeSidebarOverlayRect(cache?: FrameReadCache): OverlayRect | null {
   const sbRoot = document.querySelector<HTMLElement>('[data-sb-root][data-open]');
   if (!sbRoot) return null;
 
@@ -288,8 +288,8 @@ function computeSidebarOverlayRect(): OverlayRect | null {
   const capL = sbRoot.querySelector<HTMLElement>('[data-sq-cap="sidebar-l"]');
   const capR = sbRoot.querySelector<HTMLElement>('[data-sq-cap="sidebar-r"]');
   if (capL && capR) {
-    const lr = capL.getBoundingClientRect();
-    const rr = capR.getBoundingClientRect();
+    const lr = getFrameRect(capL, cache);
+    const rr = getFrameRect(capR, cache);
     const left = Math.min(lr.left, rr.left);
     const right = Math.max(lr.right, rr.right);
     const top = Math.min(lr.top, rr.top);
@@ -300,7 +300,7 @@ function computeSidebarOverlayRect(): OverlayRect | null {
   }
 
   const panel = sbRoot.querySelector<HTMLElement>('[data-sb-panel="true"]') || sbRoot;
-  const pr = panel.getBoundingClientRect();
+  const pr = getFrameRect(panel, cache);
   if (pr.width > 0 && pr.height > 0) {
     return { left: pr.left, right: pr.right, top: pr.top, bottom: pr.bottom };
   }
@@ -373,9 +373,11 @@ export function initHorizontalEdgeNav(): () => void {
   let hostEl: HTMLDivElement | null = null;
   const pairs = new Map<HTMLElement, ScrollerPair>();
   const discoveredScrollers = new Set<HTMLElement>();
+  let nonHorizontalScrollers = new WeakSet<HTMLElement>();
   let needsCandidateScan = true;
   let needsFullDiscovery = true;
   let discoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  let candidateTimer: ReturnType<typeof setTimeout> | null = null;
   let cachedTokens: EdgeNavTokens | null = null;
   let cachedTokensTs = 0;
   let syncRafId: number | null = null;
@@ -402,6 +404,7 @@ export function initHorizontalEdgeNav(): () => void {
 
   const invalidateCachedMetrics = () => {
     cachedTokens = null;
+    nonHorizontalScrollers = new WeakSet<HTMLElement>();
     pairs.forEach((pair) => {
       pair.cachedBtnW = undefined;
       pair.cachedBtnH = undefined;
@@ -728,7 +731,7 @@ export function initHorizontalEdgeNav(): () => void {
       return;
     }
 
-    const sbOverlayRect = computeSidebarOverlayRect();
+    const sbOverlayRect = computeSidebarOverlayRect(frameCache);
 
     // Update active pairs (read layout first, then write)
     const updates: Array<{
@@ -901,10 +904,20 @@ export function initHorizontalEdgeNav(): () => void {
     syncRafId = requestAnimationFrame(syncAll);
   };
 
+  const scheduleCandidateScan = (delayMs = 160) => {
+    needsCandidateScan = true;
+    if (candidateTimer !== null) return;
+    candidateTimer = setTimeout(() => {
+      candidateTimer = null;
+      scheduleSync();
+    }, delayMs);
+  };
+
   const scheduleFullDiscovery = (delayMs = 160) => {
     if (discoveryTimer !== null) return;
     discoveryTimer = setTimeout(() => {
       discoveryTimer = null;
+      nonHorizontalScrollers = new WeakSet<HTMLElement>();
       needsCandidateScan = true;
       needsFullDiscovery = true;
       scheduleSync();
@@ -1015,8 +1028,7 @@ export function initHorizontalEdgeNav(): () => void {
       }
 
       if (shouldDiscover) {
-        needsCandidateScan = true;
-        scheduleFullDiscovery(180);
+        scheduleCandidateScan(180);
       }
       if (shouldSync) {
         scheduleSync();
@@ -1037,10 +1049,13 @@ export function initHorizontalEdgeNav(): () => void {
         scheduleSync();
         return;
       }
-      if (t.scrollWidth > t.clientWidth + 1) {
-        discoveredScrollers.add(t);
-        scheduleSync();
-        return;
+      if (!nonHorizontalScrollers.has(t)) {
+        if (t.scrollWidth > t.clientWidth + 1) {
+          discoveredScrollers.add(t);
+          scheduleSync();
+          return;
+        }
+        nonHorizontalScrollers.add(t);
       }
       if (discoveredScrollers.size === 0) return;
       // Keep floating edge buttons aligned if a vertical parent holds a horizontal scroller
@@ -1107,6 +1122,10 @@ export function initHorizontalEdgeNav(): () => void {
     if (discoveryTimer !== null) {
       clearTimeout(discoveryTimer);
       discoveryTimer = null;
+    }
+    if (candidateTimer !== null) {
+      clearTimeout(candidateTimer);
+      candidateTimer = null;
     }
     if (syncRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(syncRafId);

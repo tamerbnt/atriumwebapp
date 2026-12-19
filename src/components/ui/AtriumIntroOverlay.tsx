@@ -907,6 +907,13 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         if (transitionTriggered) return;
         transitionTriggered = true;
         phase = 'handing_off';
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        if (lockupRef.current) {
+          lockupRef.current.style.filter = 'none';
+        }
         onStartTransitionRef.current();
         return;
       }
@@ -938,6 +945,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
 
       if (phase === 'run' && t >= TRANSITION_TRIGGER_SEC && onStartTransitionRef.current) {
         triggerHandoffOrFinish();
+        return;
       }
 
       if (t >= TOTAL_DURATION_SEC) {
