@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { areTooltipsEnabled, subscribeTooltipsEnabled } from '../../../utils/tooltipPrefs';
 
 export interface ChartInfoPopoverProps {
   text: string;
@@ -15,12 +16,24 @@ export const ChartInfoPopover: React.FC<ChartInfoPopoverProps> = React.memo(
     const [pinned, setPinned] = useState(false);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
+    const [tooltipsEnabled, setTooltipsEnabled] = useState<boolean>(() => areTooltipsEnabled());
     const [layout, setLayout] = useState({ shiftPx: 0, arrowPx: 10 });
     const wrapRef = useRef<HTMLDivElement>(null);
     const popRef = useRef<HTMLDivElement>(null);
     const popoverId = useId();
 
-    const open = pinned || hovered || focused;
+    const open = pinned || (tooltipsEnabled && (hovered || focused));
+
+    useEffect(() => {
+      setTooltipsEnabled(areTooltipsEnabled());
+      return subscribeTooltipsEnabled((next) => {
+        setTooltipsEnabled(next);
+        if (!next) {
+          setHovered(false);
+          setFocused(false);
+        }
+      });
+    }, []);
 
     useEffect(() => {
       if (!open) return;
@@ -78,7 +91,9 @@ export const ChartInfoPopover: React.FC<ChartInfoPopoverProps> = React.memo(
       <div
         className="ax-help-wrap"
         ref={wrapRef}
-        onMouseEnter={() => setHovered(true)}
+        onMouseEnter={() => {
+          if (tooltipsEnabled) setHovered(true);
+        }}
         onMouseLeave={() => setHovered(false)}
       >
         <button
@@ -88,7 +103,9 @@ export const ChartInfoPopover: React.FC<ChartInfoPopoverProps> = React.memo(
           aria-expanded={open}
           aria-controls={popoverId}
           aria-label={ariaLabel}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            if (tooltipsEnabled) setFocused(true);
+          }}
           onBlur={() => setFocused(false)}
           onClick={() => {
             if (pinned) {

@@ -30,7 +30,7 @@ export interface SettingsAccordionRowProps {
  * - Collapsed: ~60px compact row with icon tile, title, live active summary, optional inline switch, and chevron.
  * - Expanded: smoothly drops open a subtle elevated detail sheet with the full configuration form/controls.
  */
-export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
+export const SettingsAccordionRow = React.memo<SettingsAccordionRowProps>(({
   id,
   icon,
   title,
@@ -64,7 +64,8 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
       data-expanded={isExpanded ? 'true' : 'false'}
       data-sq="card"
       data-sq-border="none"
-      className={`overflow-hidden transition-[box-shadow,background-color] duration-200 ${
+      data-sq-mask="css"
+      className={`settings-acc-row overflow-hidden transition-[box-shadow,background-color] duration-200 ${
         tone === 'danger'
           ? 'bg-rose-50/50 dark:bg-rose-950/20'
           : 'bg-[var(--card)]'
@@ -144,7 +145,7 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
                 : 'bg-[var(--chip)] text-[var(--ink)]'
             }`}
           >
-            <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${ isExpanded ? 'rotate-180' : 'rotate-0' }`} />
+            <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${ isExpanded ? 'rotate-180' : 'rotate-0' }`} />
           </span>
         </div>
       </div>
@@ -154,15 +155,12 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
         <div
           id={`settings-row-panel-${id}`}
           aria-hidden={!isExpanded}
-          className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isExpanded
-              ? 'grid-rows-[1fr] opacity-100'
-              : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
-          }`}
+          data-open={isExpanded ? 'true' : 'false'}
+          className="settings-acc-panel"
         >
-          <div className="overflow-hidden min-h-0">
+          <div className="settings-acc-inner">
             <div
-              className={`border-t border-[var(--atr-divider)] bg-[var(--panel)]/65 p-[var(--card-pad,18px)] ${bodyClassName}`}
+              className={`settings-acc-sheet border-t border-[var(--atr-divider)] bg-[var(--panel)]/65 p-[var(--card-pad,18px)] ${bodyClassName}`}
             >
               {children}
             </div>
@@ -171,7 +169,8 @@ export const SettingsAccordionRow: React.FC<SettingsAccordionRowProps> = ({
       )}
     </div>
   );
-};
+});
+SettingsAccordionRow.displayName = 'SettingsAccordionRow';
 
 export interface UseSettingsExpandGroupOptions {
   defaultExpandedId?: string | null;

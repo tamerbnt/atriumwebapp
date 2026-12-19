@@ -26,6 +26,7 @@ export function isCssMaskSquircle(el: HTMLElement): boolean {
   if (el.getAttribute('data-sq-border') === 'dashed' || el.hasAttribute('data-sq-dash')) {
     return false;
   }
+  if (el.getAttribute('data-sq-mask') === 'css') return true;
   if (CSS_MASK_TOKENS.has(token)) return true;
   if (token === 'card' && el.classList.contains('slab')) return true;
   if (
@@ -916,7 +917,7 @@ function enqueueScanRoot(el: HTMLElement): void {
 }
 
 const OBSERVED_SQ_SELECTOR =
-  '[data-sq]:not([data-sq="row"]):not([data-sq="ctl"]):not([data-sq="ctl-sm"]):not([data-sq="thumb"]):not([data-sq="bar-ctl"]):not([data-sq="tile"]):not([data-sq="tile-lg"]):not([data-sq="check"]):not([data-sq="empty"]),[data-sq-border="dashed"],[data-sq-dash]';
+  '[data-sq]:not([data-sq="row"]):not([data-sq="ctl"]):not([data-sq="ctl-sm"]):not([data-sq="thumb"]):not([data-sq="bar-ctl"]):not([data-sq="tile"]):not([data-sq="tile-lg"]):not([data-sq="check"]):not([data-sq="empty"]):not([data-sq-mask="css"]),[data-sq-border="dashed"],[data-sq-dash]';
 
 function scanSubtree(root: ParentNode): void {
   if (root instanceof Element && (root.tagName.toLowerCase() === 'svg' || root.hasAttribute('data-sq-stroke'))) {
@@ -1023,7 +1024,7 @@ export function initSquircleEngine(): void {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-sq', 'data-sq-border', 'data-sq-stroke-w', 'data-sq-dash'],
+      attributeFilter: ['data-sq', 'data-sq-border', 'data-sq-stroke-w', 'data-sq-dash', 'data-sq-mask'],
     });
   }
 

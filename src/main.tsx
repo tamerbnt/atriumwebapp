@@ -10,6 +10,7 @@ import { ensureModalTriggerTracking } from './components/ui/kinetic/kineticModal
 import { loadLocale } from './utils/i18n';
 import { getResolvedInitialLanguage } from './services/store';
 import { registerSW } from 'virtual:pwa-register';
+import { GlobalTitleTooltip } from './components/ui/shortcuts/GlobalTitleTooltip';
 
 initUnifiedMotionFromStorage();
 initFluidScrollbar();
@@ -64,6 +65,7 @@ async function bootstrap() {
   createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <App />
+      <GlobalTitleTooltip />
     </ErrorBoundary>
   );
 }

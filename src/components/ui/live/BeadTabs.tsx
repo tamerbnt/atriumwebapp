@@ -87,6 +87,7 @@ export const BeadTabs = React.memo(
     const scrubRef = useRef(false);
     const isRtlRef = useRef(false);
     const edgeRafRef = useRef(0);
+    const scrollRafRef = useRef(0);
 
     const indexRef = useRef(selectedIndex);
     indexRef.current = selectedIndex;
@@ -157,25 +158,49 @@ export const BeadTabs = React.memo(
     }, [updateOverflowEdges]);
 
     const scrollActiveIntoView = useCallback((idx: number, smooth: boolean) => {
-      const scroller = scrollRef.current;
-      const btn = tabRefs.current[idx];
-      if (!scroller || !btn) return;
-      if (scroller.scrollWidth <= scroller.clientWidth + 2) return;
-
-      const sRect = scroller.getBoundingClientRect();
-      const bRect = btn.getBoundingClientRect();
-      const pad = 20;
-      let delta = 0;
-      if (bRect.left < sRect.left + pad) {
-        delta = bRect.left - (sRect.left + pad);
-      } else if (bRect.right > sRect.right - pad) {
-        delta = bRect.right - (sRect.right - pad);
+      if (scrollRafRef.current) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = 0;
       }
-      if (Math.abs(delta) > 1) {
-        scroller.scrollTo({
-          left: scroller.scrollLeft + delta,
-          behavior: smooth && !Motion.isReduced && !Motion.isInstant ? 'smooth' : 'auto',
-        });
+      const run = () => {
+        scrollRafRef.current = 0;
+        const scroller = scrollRef.current;
+        const btn = tabRefs.current[idx];
+        if (!scroller || !btn) return;
+        const cw = scroller.clientWidth;
+        const sw = scroller.scrollWidth;
+        if (sw <= cw + 2) return;
+
+        const pad = 20;
+        let delta = 0;
+        const cached = !isRtlRef.current ? ctrlRef.current?.getTabBounds(idx) : null;
+        if (cached) {
+          const sl = scroller.scrollLeft;
+          if (cached[0] < sl + pad) {
+            delta = cached[0] - (sl + pad);
+          } else if (cached[1] > sl + cw - pad) {
+            delta = cached[1] - (sl + cw - pad);
+          }
+        } else {
+          const sRect = scroller.getBoundingClientRect();
+          const bRect = btn.getBoundingClientRect();
+          if (bRect.left < sRect.left + pad) {
+            delta = bRect.left - (sRect.left + pad);
+          } else if (bRect.right > sRect.right - pad) {
+            delta = bRect.right - (sRect.right - pad);
+          }
+        }
+        if (Math.abs(delta) > 1) {
+          scroller.scrollTo({
+            left: scroller.scrollLeft + delta,
+            behavior: smooth && !Motion.isReduced && !Motion.isInstant ? 'smooth' : 'auto',
+          });
+        }
+      };
+      if (typeof requestAnimationFrame === 'undefined' || !smooth) {
+        run();
+      } else {
+        scrollRafRef.current = requestAnimationFrame(run);
       }
     }, []);
 
@@ -195,9 +220,8 @@ export const BeadTabs = React.memo(
         if (focus) {
           tabRefs.current[idx]?.focus({ preventScroll: true });
         }
-        scrollActiveIntoView(idx, true);
       },
-      [isControlled, onChange, onValueChange, scrollActiveIntoView]
+      [isControlled, onChange, onValueChange]
     );
 
     const optionsLayoutKey = options
@@ -292,6 +316,10 @@ export const BeadTabs = React.memo(
         if (edgeRafRef.current) {
           cancelAnimationFrame(edgeRafRef.current);
           edgeRafRef.current = 0;
+        }
+        if (scrollRafRef.current) {
+          cancelAnimationFrame(scrollRafRef.current);
+          scrollRafRef.current = 0;
         }
         controller.dispose();
         ctrlRef.current = null;

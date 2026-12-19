@@ -60,7 +60,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setRawError] = useState<string | null>(null);
+  const [errorShakeKey, setErrorShakeKey] = useState(0);
+  const [errorField, setErrorField] = useState<'email' | 'password' | 'both' | '2fa'>('both');
+  const setError = (msg: string | null, targetField: 'email' | 'password' | 'both' | '2fa' = 'both') => {
+    setRawError(msg);
+    if (msg) {
+      setErrorField(targetField);
+      setErrorShakeKey((k) => k + 1);
+    }
+  };
   const [rememberDevice, setRememberDevice] = useState(true);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [pending2fa, setPending2fa] = useState<{
@@ -99,7 +108,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [isSendingReset, setIsSendingReset] = useState(false);
-  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetError, setRawResetError] = useState<string | null>(null);
+  const [resetErrorShakeKey, setResetErrorShakeKey] = useState(0);
+  const setResetError = (msg: string | null) => {
+    setRawResetError(msg);
+    if (msg) setResetErrorShakeKey((k) => k + 1);
+  };
   const [resetSuccess, setResetSuccess] = useState(false);
 
   const cloudAuthConfigured = isSupabaseConfigured();
@@ -180,7 +194,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           ? 'يرجى إدخال البريد الإلكتروني المهني'
           : isFr
           ? 'Veuillez saisir votre adresse e-mail professionnelle'
-          : 'Please enter your work email'
+          : 'Please enter your work email',
+        'email'
       );
       return;
     }
@@ -190,7 +205,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           ? 'يرجى إدخال كلمة المرور'
           : isFr
           ? 'Veuillez saisir votre mot de passe'
-          : 'Please enter your password'
+          : 'Please enter your password',
+        'password'
       );
       return;
     }
@@ -958,7 +974,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                           field="2FACode"
                           label={isAr ? 'رمز 2FA / الاسترداد' : isFr ? 'Code 2FA / secours' : '2FA or Recovery Code'}
                           value={twoFaCode}
-                          onChange={(val) => setTwoFaCode(String(val))}
+                          onChange={(val) => {
+                            setTwoFaCode(String(val));
+                            if (error) setError(null);
+                          }}
+                          invalid={Boolean(error)}
+                          shakeKey={errorShakeKey}
                           type="text"
                           height={42}
                           corner={12}
@@ -999,6 +1020,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                             setEmail(String(val));
                             if (error) setError(null);
                           }}
+                          invalid={Boolean(error) && (errorField === 'email' || errorField === 'both')}
+                          shakeKey={errorShakeKey}
                           type="email"
                           autoComplete="email"
                           prefix={
@@ -1018,6 +1041,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                             setPassword(String(val));
                             if (error) setError(null);
                           }}
+                          invalid={Boolean(error) && (errorField === 'password' || errorField === 'both')}
+                          shakeKey={errorShakeKey}
                           type="password"
                           autoComplete="current-password"
                           prefix={
@@ -1189,6 +1214,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   setResetEmail(String(val));
                   if (resetError) setResetError(null);
                 }}
+                invalid={Boolean(resetError)}
+                shakeKey={resetErrorShakeKey}
                 autoFocus
                 height={44}
                 corner={12}

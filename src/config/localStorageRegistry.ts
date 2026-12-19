@@ -158,6 +158,12 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     notes: 'Per-user/staff/device Web Audio mute and volume preferences',
   },
   {
+    key: 'atrium_user_tooltip_prefs',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Per-user/staff/device tooltip visibility preference',
+  },
+  {
     key: 'atrium_user_kpi_banner_prefs',
     scope: 'ui_preference',
     preserveOnCacheReset: true,

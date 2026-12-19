@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useAtriumSelector } from "../../services/store";
+import { useDissolveClear } from "../../hooks/useDissolveClear";
 
 /* ══ Seek ═════════════════════════════════════════════════
    A search icon that becomes a search field, as one object.
@@ -80,6 +81,29 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   const valueRef = useRef(value);
   valueRef.current = value;
 
+  const {
+    isClearing,
+    mirrorRef,
+    placeholderRef,
+    glowRef,
+    triggerClear,
+    cancelClear,
+    handleClearButtonClick,
+    clearButtonPointerProps,
+  } = useDissolveClear({
+    value,
+    onClear: () => onChange(""),
+    wrapRef: skinRef,
+    inputRef,
+  });
+
+  const clearLabel =
+    language === "ar"
+      ? "مسح البحث"
+      : language === "fr"
+      ? "Effacer la recherche"
+      : "Clear search";
+
   useEffect(() => {
     return () => {
       if (busyTimerRef.current) clearTimeout(busyTimerRef.current);
@@ -158,7 +182,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
         return;
       }
       if (value) {
-        onChange("");
+        triggerClear();
       } else {
         setIsOpen(false);
         onFocusChange?.(false);
@@ -174,6 +198,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    cancelClear();
     const val = e.target.value;
     onChange(val);
 
@@ -187,12 +212,6 @@ export const Seek: React.FC<SeekProps> = React.memo(({
         containerRef.current.setAttribute("data-busy", "false");
       }
     }, 280);
-  };
-
-  const handleClear = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onChange("");
-    inputRef.current?.focus();
   };
 
   // Dimensions
@@ -231,7 +250,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
         ref={skinRef}
         data-sq={sqToken}
         data-sq-border={isSquircle ? "solid" : undefined}
-        className={`sek-skin ${!isOpen ? 'cursor-pointer' : ''}`}
+        className={`sek-skin t-clear ${!isOpen ? 'cursor-pointer' : ''}`}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('.sek-clear')) return;
           if (!isOpen) {
@@ -289,7 +308,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
         {/* Input Field: slides out from behind the lens */}
         <input
           ref={inputRef}
-          className="sek-field"
+          className="sek-field t-clear-input"
           type="text"
           data-testid={inputTestId}
           role={ariaControls ? "combobox" : undefined}
@@ -311,23 +330,47 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           tabIndex={isOpen ? 0 : -1}
           style={{
             insetInlineStart: `${shutSize}px`,
-            insetInlineEnd: isOpen && value ? '32px' : '12px',
-            width: `calc(100% - ${shutSize + (isOpen && value ? 32 : 12)}px)`,
+            insetInlineEnd: isOpen && (value || isClearing) ? '36px' : '12px',
+            width: `calc(100% - ${shutSize + (isOpen && (value || isClearing) ? 36 : 12)}px)`,
             pointerEvents: isOpen ? 'auto' : 'none',
           }}
         />
+        <div
+          ref={mirrorRef}
+          className="t-clear-mirror"
+          aria-hidden="true"
+          style={{
+            insetInlineStart: `${shutSize}px`,
+            insetInlineEnd: isOpen && (value || isClearing) ? '36px' : '12px',
+            width: `calc(100% - ${shutSize + (isOpen && (value || isClearing) ? 36 : 12)}px)`,
+          }}
+        />
+        <div
+          ref={placeholderRef}
+          className="t-clear-placeholder text-[var(--text-3)]"
+          aria-hidden="true"
+          style={{
+            insetInlineStart: `${shutSize}px`,
+            insetInlineEnd: isOpen && (value || isClearing) ? '36px' : '12px',
+            width: `calc(100% - ${shutSize + (isOpen && (value || isClearing) ? 36 : 12)}px)`,
+          }}
+        />
+        <div ref={glowRef} className="t-clear-glow" aria-hidden="true" />
 
-        {/* Clear Button when open and value present */}
-        {isOpen && value && value.length > 0 && (
+        {/* Clear Button when open and value present (stays mounted to fade during dissolve) */}
+        {isOpen && ((value && value.length > 0) || isClearing) && (
           <button
             type="button"
             data-no-liquid="true"
-            onClick={handleClear}
-            className="sek-clear absolute end-[var(--s2,8px)] top-1/2 -translate-y-1/2 w-[var(--s5,20px)] h-[var(--s5,20px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer z-20"
-            title="Clear search"
-            aria-label="Clear search"
+            tabIndex={isClearing ? -1 : 0}
+            aria-hidden={isClearing || undefined}
+            {...clearButtonPointerProps}
+            onClick={handleClearButtonClick}
+            className="sek-clear t-clear-btn"
+            title={clearLabel}
+            aria-label={clearLabel}
           >
-            <X size={16} strokeWidth={2} aria-hidden="true" />
+            <X size={14} strokeWidth={2.1} aria-hidden="true" />
           </button>
         )}
 

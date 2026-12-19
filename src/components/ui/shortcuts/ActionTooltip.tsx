@@ -19,6 +19,11 @@ import {
 } from '../../../utils/shortcuts';
 import { useShortcutAccessContext } from './ShortcutContext';
 import { ShortcutKbd } from './ShortcutKbd';
+import {
+  TOOLTIP_HOVER_DELAY_MS,
+  areTooltipsEnabled,
+  subscribeTooltipsEnabled,
+} from '../../../utils/tooltipPrefs';
 
 export interface ActionTooltipProps {
   /** Short plain-language label describing the action. */
@@ -39,7 +44,7 @@ export interface ActionTooltipProps {
   children: React.ReactElement;
 }
 
-const HOVER_DELAY_MS = 180;
+const HOVER_DELAY_MS = TOOLTIP_HOVER_DELAY_MS;
 const GAP_PX = 8;
 const VIEWPORT_PAD = 12;
 
@@ -77,6 +82,7 @@ export const ActionTooltip: React.FC<ActionTooltipProps> = ({
   const timerRef = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [tooltipsEnabled, setTooltipsEnabled] = useState<boolean>(() => areTooltipsEnabled());
   const [coords, setCoords] = useState<PopoverCoords>({
     top: 0,
     left: 0,
@@ -113,7 +119,7 @@ export const ActionTooltip: React.FC<ActionTooltipProps> = ({
   );
 
   const hasContent = Boolean(label || (effectiveCombos && effectiveCombos.length > 0));
-  const active = !disabled && hasContent;
+  const active = !disabled && tooltipsEnabled && hasContent;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -168,6 +174,27 @@ export const ActionTooltip: React.FC<ActionTooltipProps> = ({
     hide();
   }, [ctx?.category, ctx?.activeScreen, hide]);
 
+  // Sync with global tooltips preference and immediately close/unmount when disabled
+  useEffect(() => {
+    setTooltipsEnabled(areTooltipsEnabled());
+    return subscribeTooltipsEnabled((next) => {
+      setTooltipsEnabled(next);
+      if (!next) {
+        clearTimer();
+        setOpen(false);
+        setMounted(false);
+      }
+    });
+  }, [clearTimer]);
+
+  useEffect(() => {
+    if (!active) {
+      clearTimer();
+      setOpen(false);
+      setMounted(false);
+    }
+  }, [active, clearTimer]);
+
   // Compute clamped portal position + diamond arrow coordinate (RTL-safe)
   const updatePosition = useCallback(() => {
     const anchor = anchorRef.current;
@@ -215,12 +242,24 @@ export const ActionTooltip: React.FC<ActionTooltipProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [open, updatePosition, label, effectiveCombos]);
 
+  const childProps = children.props as Record<string, unknown>;
+
   if (!active) {
-    return children;
+    if (disabled || !hasContent) {
+      return children;
+    }
+    const nextKeyShortcuts = ariaKeyShortcuts ?? (childProps['aria-keyshortcuts'] as string | undefined);
+    const hasTitle = childProps.title !== undefined;
+    if (!hasTitle && nextKeyShortcuts === childProps['aria-keyshortcuts']) {
+      return children;
+    }
+    return React.cloneElement(children, {
+      title: undefined,
+      'aria-keyshortcuts': nextKeyShortcuts,
+    } as React.Attributes);
   }
 
   // Forward aria-describedby and aria-keyshortcuts cleanly onto the child element without overwriting user handlers.
-  const childProps = children.props as Record<string, unknown>;
   const existingDescribedBy = typeof childProps['aria-describedby'] === 'string' ? childProps['aria-describedby'] : '';
   const mergedDescribedBy = open
     ? [existingDescribedBy, tooltipId].filter(Boolean).join(' ')
@@ -259,6 +298,7 @@ export const ActionTooltip: React.FC<ActionTooltipProps> = ({
     <>
       <span
         ref={anchorRef}
+        data-atr-tooltip-anchor="true"
         className={`inline-flex shrink-0 ${className}`}
         onPointerEnter={(e) => {
           if (e.pointerType === 'touch') return;

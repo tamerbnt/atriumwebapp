@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { motion } from "@/atrium/motion/env";
 import {
   Check,
   Info,
@@ -82,12 +83,66 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
     shallowEqualObjects
   );
 
-  if (!toasts || toasts.length === 0) return null;
+  const activeToast = toasts && toasts.length > 0 ? toasts[0] : null;
+  const activeKey = activeToast ? activeToast.opId || activeToast.id : null;
+  const [enteredKey, setEnteredKey] = useState<string | null>(null);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const animTimerRef = useRef<number | null>(null);
 
-  // MaxVisibleToasts = 1 per Atrium Desktop Undo Spec
-  const activeToast = toasts[0];
+  useEffect(() => {
+    if (animTimerRef.current !== null) {
+      window.clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    if (!activeKey) {
+      setEnteredKey(null);
+      setIsAnimating(false);
+      return;
+    }
+    const skipMotion =
+      typeof document === "undefined" ||
+      motion.reduced ||
+      motion.instant ||
+      document.documentElement.getAttribute("data-atr-motion") === "off";
+    if (skipMotion) {
+      setEnteredKey(activeKey);
+      setIsAnimating(false);
+      return;
+    }
+
+    let raf2: number | null = null;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setEnteredKey(activeKey);
+        setIsAnimating(true);
+        const openMs = parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--toast-open").trim()
+        );
+        if (Number.isFinite(openMs) && openMs > 0) {
+          animTimerRef.current = window.setTimeout(() => {
+            setIsAnimating(false);
+            animTimerRef.current = null;
+          }, openMs);
+        } else {
+          setIsAnimating(false);
+        }
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2 !== null) cancelAnimationFrame(raf2);
+      if (animTimerRef.current !== null) {
+        window.clearTimeout(animTimerRef.current);
+        animTimerRef.current = null;
+      }
+    };
+  }, [activeKey]);
+
   if (!activeToast) return null;
 
+  const isOpen = enteredKey === activeKey && !activeToast.isExiting;
+  const showWillChange = isAnimating || Boolean(activeToast.isExiting);
   const isUndo = Boolean(activeToast.hasUndo && activeToast.onUndo);
   const isSaving = activeToast.syncStatus === "saving";
   const undoText = activeToast.undoLabel || getUndoButtonLabel(language);
@@ -137,12 +192,14 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
       className={`atrium-toast-container select-none ${className}`}
     >
       <div
-        key={activeToast.opId || activeToast.id}
+        key={activeKey || activeToast.id}
         role="status"
         data-toast-id={activeToast.id}
         data-sync-status={activeToast.syncStatus || "none"}
         data-has-undo={isUndo ? "true" : "false"}
-        className={`atrium-toast-card ${activeToast.isExiting ? "exiting" : ""}`}
+        data-open={isOpen ? "true" : "false"}
+        data-animating={showWillChange ? "true" : undefined}
+        className={`atrium-toast-card ${isOpen ? "is-open" : ""} ${activeToast.isExiting ? "exiting" : ""}`}
         onMouseEnter={() => pauseToast(activeToast.id)}
         onMouseLeave={() => resumeToast(activeToast.id)}
       >

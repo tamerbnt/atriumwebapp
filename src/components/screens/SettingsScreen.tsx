@@ -42,6 +42,8 @@ import {
   UserCog,
   Mail,
   MessageCircle,
+  MessageSquareText,
+  MessageSquareOff,
   User,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
@@ -294,6 +296,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     motionTier,
     soundMuted,
     soundVolume,
+    tooltipsEnabled,
     actingStaffSession,
   } = useAtriumSelector(
     (s) => ({
@@ -315,6 +318,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       motionTier: s.motionTier || 'full',
       soundMuted: Boolean(s.soundMuted),
       soundVolume: typeof s.soundVolume === 'number' ? s.soundVolume : 75,
+      tooltipsEnabled: s.tooltipsEnabled !== false,
       actingStaffSession: s.actingStaffSession,
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
@@ -427,6 +431,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setWorkspaceDefaultMotionTier,
     setSoundMuted,
     setSoundVolume,
+    setTooltipsEnabled,
     isCurrentSessionOwner,
   } = useAtriumActions();
   const isOwnerSession = isCurrentSessionOwner();
@@ -445,7 +450,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     : effectivePreferencesOnly
     ? 'preferences'
     : 'business_fiscal';
-  const tabTransition = useTabTransition(effectiveTab, { kind: 'bead' });
+  const tabTransition = useTabTransition(effectiveTab, {
+    kind: 'bead',
+    minHoldMs: 105,
+    maxWaitMs: 320,
+  });
   const displayTab = tabTransition.settledTab;
   const { isSyncing, networkMode, lastSyncedAt, retryCloudSync } = useDashboardShellState();
   const syncLedger = useSyncLedgerSnapshot();
@@ -2055,7 +2064,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   : language === 'fr'
                   ? 'Barre fixe'
                   : 'Fixed Bar'
-              }${isFocusMode ? ` · ${t('focus_mode_label', language)}` : ''}`}
+              }${isFocusMode ? ` · ${t('focus_mode_label', language)}` : ''}${
+                !tooltipsEnabled
+                  ? ` · ${
+                      language === 'ar'
+                        ? 'التلميحات متوقفة'
+                        : language === 'fr'
+                        ? 'Infobulles masquées'
+                        : 'Tooltips Off'
+                    }`
+                  : ''
+              }`}
               isExpanded={isCoreExpanded('pref_layout')}
               isHighlighted={highlightedCoreRow === 'pref_layout'}
               onToggle={toggleCoreRow}
@@ -2155,6 +2174,78 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       toggleFocusMode();
                     }}
                   />
+                </div>
+
+                {/* Tooltips Switch */}
+                <div
+                  data-sq="card"
+                  data-testid="settings-tooltips-card"
+                  className="flex items-center justify-between gap-[var(--s3,12px)] p-[var(--s4,16px)] bg-[var(--card)] card-opt"
+                >
+                  <div className="flex items-center gap-[var(--card-head-gap,12px)]">
+                    <div
+                      data-sq="ctl-sm"
+                      data-sq-border="none"
+                      className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center shrink-0"
+                    >
+                      {tooltipsEnabled ? (
+                        <MessageSquareText size={20} strokeWidth={1.8} aria-hidden="true" />
+                      ) : (
+                        <MessageSquareOff size={20} strokeWidth={1.8} aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
+                      <div className="t-card text-[var(--ink)]">
+                        {language === 'ar'
+                          ? 'التلميحات عند التمرير'
+                          : language === 'fr'
+                          ? 'Infobulles'
+                          : 'Tooltips'}
+                      </div>
+                      <div className="t-cap text-[var(--muted)]">
+                        {tooltipsEnabled
+                          ? language === 'ar'
+                            ? 'إظهار التلميحات واختصارات لوحة المفاتيح عند التمرير'
+                            : language === 'fr'
+                            ? 'Afficher les infobulles et raccourcis au survol'
+                            : 'Show hover hints and shortcut tooltips'
+                          : language === 'ar'
+                          ? 'مخفية ومعطّلة بالكامل في جميع الشاشات'
+                          : language === 'fr'
+                          ? 'Masquées et désactivées dans toute l’application'
+                          : 'Hidden and disabled across the app'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
+                    <span className="t-small font-medium text-[var(--muted)]">
+                      {tooltipsEnabled
+                        ? language === 'ar'
+                          ? 'مفعّلة'
+                          : language === 'fr'
+                          ? 'Activées'
+                          : 'On'
+                        : language === 'ar'
+                        ? 'مخفية'
+                        : language === 'fr'
+                        ? 'Masquées'
+                        : 'Off'}
+                    </span>
+                    <Toggle
+                      data-testid="settings-tooltips-toggle"
+                      aria-label={
+                        language === 'ar'
+                          ? 'إظهار أو إخفاء التلميحات'
+                          : language === 'fr'
+                          ? 'Afficher ou masquer les infobulles'
+                          : 'Show or hide tooltips'
+                      }
+                      checked={tooltipsEnabled}
+                      onCheckedChange={(nextEnabled) => {
+                        setTooltipsEnabled(nextEnabled);
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {currentBusinessConfig.setupState?.dismissed && (

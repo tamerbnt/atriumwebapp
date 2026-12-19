@@ -119,6 +119,7 @@ export const STORE_PASSTHROUGH_ACTION_KEYS = new Set<string>([
   'cycleMotionTier',
   'setSoundMuted',
   'setSoundVolume',
+  'setTooltipsEnabled',
   'setLanguage',
   'setSystemDefaultLanguage',
   'switchFacility',

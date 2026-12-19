@@ -11,6 +11,7 @@ import { useAtriumSelector } from '../../services/store';
 import { enqueueLabelWrite, enqueueLabelReadWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
 import { squircleNotchedRingPaths, squirclePath } from '@/atrium/motion/shapes';
 import { LivePopoverPanel, popoverClasses } from './live/LivePopoverPanel';
+import { useDissolveClear } from '../../hooks/useDissolveClear';
 
 export interface SelectOption {
   value: string | number;
@@ -105,10 +106,31 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   const gapRPathRef = useRef<SVGPathElement | null>(null);
   const lab = useRef<HTMLLabelElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const {
+    isClearing: isSearchClearing,
+    mirrorRef: searchMirrorRef,
+    placeholderRef: searchPlaceholderRef,
+    glowRef: searchGlowRef,
+    triggerClear: triggerSearchClear,
+    cancelClear: cancelSearchClear,
+    handleClearButtonClick: handleSearchClearClick,
+    clearButtonPointerProps: searchClearPointerProps,
+  } = useDissolveClear({
+    value: searchQuery,
+    onClear: () => setSearchQuery(''),
+    wrapRef: searchWrapRef,
+    inputRef: searchInputRef,
+  });
+
+  useEffect(() => {
+    if (!isOpen) cancelSearchClear();
+  }, [isOpen, cancelSearchClear]);
   const [advancedExpanded, setAdvancedExpanded] = useState(Boolean(defaultAdvancedExpanded));
 
   const generatedId = `lbs-${useId().replace(/:/g, '')}`;
@@ -504,36 +526,61 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
         >
           {showSearch && (
             <div className="pb-[var(--s2,8px)] mb-[var(--s1,4px)] border-b border-[var(--atr-line)]">
-              <div className="relative flex items-center rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] focus-within:bg-[var(--card)] border border-[var(--line)] transition-colors">
+              <div
+                ref={searchWrapRef}
+                className="t-clear relative flex items-center rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] focus-within:bg-[var(--card)] border border-[var(--line)] transition-colors"
+              >
                 <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 pointer-events-none" /></span>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const firstMatch =
-                        filteredOptions.find((o) => !o.disabled) ||
-                        (showAdvancedGroup ? filteredAdvancedOptions.find((o) => !o.disabled) : undefined);
-                      if (firstMatch) {
+                <div className="t-clear-slot">
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      cancelSearchClear();
+                      setSearchQuery(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return;
+                      if (e.key === 'Escape' && searchQuery.length > 0) {
                         e.preventDefault();
-                        handleSelect(firstMatch.value);
+                        e.stopPropagation();
+                        triggerSearchClear();
+                        return;
                       }
-                    }
-                  }}
-                  placeholder={defaultSearchPlaceholder}
-                  className="w-full h-[var(--btn-sm-h,32px)] ps-8 pe-8 t-body bg-transparent border-0 text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
-                />
-                {searchQuery && (
+                      if (e.key === 'Enter') {
+                        const firstMatch =
+                          filteredOptions.find((o) => !o.disabled) ||
+                          (showAdvancedGroup ? filteredAdvancedOptions.find((o) => !o.disabled) : undefined);
+                        if (firstMatch) {
+                          e.preventDefault();
+                          handleSelect(firstMatch.value);
+                        }
+                      }
+                    }}
+                    placeholder={defaultSearchPlaceholder}
+                    className="t-clear-input w-full h-[var(--btn-sm-h,32px)] ps-8 pe-8 t-body bg-transparent border-0 text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
+                  />
+                  <div ref={searchMirrorRef} className="t-clear-mirror" aria-hidden="true" />
+                  <div
+                    ref={searchPlaceholderRef}
+                    className="t-clear-placeholder text-[var(--muted)]"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div ref={searchGlowRef} className="t-clear-glow" aria-hidden="true" />
+                {(searchQuery.length > 0 || isSearchClearing) && (
                   <button
                     type="button"
                     data-no-liquid="true"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute end-2 text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
-                    aria-label="Clear search"
+                    tabIndex={isSearchClearing ? -1 : 0}
+                    aria-hidden={isSearchClearing || undefined}
+                    {...searchClearPointerProps}
+                    onClick={handleSearchClearClick}
+                    className="t-clear-btn absolute end-1.5"
+                    aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
                   >
-                    <X size={16} strokeWidth={2} aria-hidden="true" />
+                    <X size={14} strokeWidth={2.1} aria-hidden="true" />
                   </button>
                 )}
               </div>

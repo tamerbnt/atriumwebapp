@@ -20,10 +20,11 @@ interface BeadSpring {
   k: number;
   z: number | null;
   a: number;
+  unit: boolean;
 }
 
-function makeSpring(x: number, k: number, z?: number): BeadSpring {
-  return { x, v: 0, t: x, k, z: z === undefined ? null : z, a: 0 };
+function makeSpring(x: number, k: number, z?: number, unit = false): BeadSpring {
+  return { x, v: 0, t: x, k, z: z === undefined ? null : z, a: 0, unit };
 }
 
 function stepSpring(s: BeadSpring, dt: number, zeta: number) {
@@ -186,8 +187,8 @@ export class BeadTabsController {
   private ik: BeadSpring[] = [];
   private lf: BeadSpring[] = [];
   private hx = makeSpring(0, 420, 0.55);
-  private ho = makeSpring(0, 300, 1);
-  private sy = makeSpring(1, 360);
+  private ho = makeSpring(0, 300, 1, true);
+  private sy = makeSpring(1, 360, undefined, true);
   private allSprings: BeadSpring[] = [];
 
   // Dirty-write caches to avoid unnecessary DOM/style mutations
@@ -196,7 +197,6 @@ export class BeadTabsController {
   private lastHvb = '';
   private lastFilterBox = '';
   private lastTf: string[] = [];
-  private lastColors: string[] = [];
 
   constructor(
     row: HTMLElement,
@@ -224,14 +224,11 @@ export class BeadTabsController {
     this.tabs = tabs;
     this.icos = tabs.map((t) => t.querySelector<HTMLElement>('.atr-bead-ico'));
     this.labs = tabs.map((t) => t.querySelector<HTMLElement>('.atr-bead-lab'));
-    this.act = tabs.map((_, j) => this.act[j] ?? makeSpring(j === this.idx ? 1 : 0, 160));
-    this.ik = tabs.map((_, j) => this.ik[j] ?? makeSpring(1, 420, 0.35));
+    this.act = tabs.map((_, j) => this.act[j] ?? makeSpring(j === this.idx ? 1 : 0, 160, undefined, true));
+    this.ik = tabs.map((_, j) => this.ik[j] ?? makeSpring(1, 420, 0.35, true));
     this.lf = tabs.map((_, j) => this.lf[j] ?? makeSpring(0, 200));
     if (this.lastTf.length !== tabs.length) {
       this.lastTf = new Array(tabs.length).fill('');
-    }
-    if (this.lastColors.length !== tabs.length) {
-      this.lastColors = new Array(tabs.length).fill('');
     }
     this.allSprings = [
       this.hx,
@@ -274,21 +271,29 @@ export class BeadTabsController {
       this.railPath.setAttribute('d', railD);
     }
 
-    // Keep SVG goo filter strictly scoped to the bottom bead strip (~32px tall) so GPU blur cost stays sub-0.25ms
-    if (this.filterEl && rw > 0 && rh > 0) {
-      const fy = Math.max(0, rh - 26);
-      const fw = rw + 32;
-      const boxKey = `${fy}|${fw}`;
-      if (boxKey !== this.lastFilterBox) {
-        this.lastFilterBox = boxKey;
-        this.filterEl.setAttribute('x', '-16');
-        this.filterEl.setAttribute('y', fmt(fy));
-        this.filterEl.setAttribute('width', fmt(fw));
-        this.filterEl.setAttribute('height', '32');
-      }
-    }
-
     return changed;
+  }
+
+  /** Returns cached [left, right] offset coordinates for a tab without forcing layout reflow. */
+  getTabBounds(idx: number): [number, number] | null {
+    return this.geo[idx] ?? null;
+  }
+
+  private updateFilterBounds(minX: number, maxX: number) {
+    if (!this.filterEl || this.rw <= 0 || this.rh <= 0) return;
+    // Pad ~14px horizontally (>3x stdDeviation 2.2) and quantize to 2px so subpixel spring tails don't churn attributes.
+    const padX = 14;
+    const fx = Math.floor((minX - padX) / 2) * 2;
+    const fw = Math.max(32, Math.ceil((maxX + padX - fx) / 2) * 2);
+    const fy = Math.max(0, this.rh - 26);
+    const boxKey = `${fx}|${fy}|${fw}`;
+    if (boxKey !== this.lastFilterBox) {
+      this.lastFilterBox = boxKey;
+      this.filterEl.setAttribute('x', String(fx));
+      this.filterEl.setAttribute('y', fmt(fy));
+      this.filterEl.setAttribute('width', String(fw));
+      this.filterEl.setAttribute('height', '32');
+    }
   }
 
   private restW(): number {
@@ -464,12 +469,16 @@ export class BeadTabsController {
     const rh = this.rh;
     const yc = rh - 1 - BEAD_THICKNESS / 2 - 1;
     let d = '';
+    let minX = Infinity;
+    let maxX = -Infinity;
 
     if (this.sleep && this.pend.length === 0) {
       const w = activeGeo[1] - activeGeo[0];
       const inset = Math.min(this.ins, Math.max(4, w * 0.18));
       const rx = activeGeo[0] + inset - 3.5;
       const rw = Math.max(BEAD_THICKNESS, w - 2 * inset + 7);
+      minX = rx;
+      maxX = rx + rw;
       d = roundedRectPath(rx, yc - BEAD_THICKNESS / 2, rw, BEAD_THICKNESS, BEAD_THICKNESS / 2);
     } else {
       const xs: number[] = new Array(K_DROPS);
@@ -490,7 +499,11 @@ export class BeadTabsController {
         ws[i] = w;
         hs[i] = h;
         if (w < 0.6) continue;
-        d += roundedRectPath(xs[i] - w / 2, ys[i] - h / 2, w, h, h / 2);
+        const left = xs[i] - w / 2;
+        const right = xs[i] + w / 2;
+        if (left < minX) minX = left;
+        if (right > maxX) maxX = right;
+        d += roundedRectPath(left, ys[i] - h / 2, w, h, h / 2);
       }
 
       if (!this.filterEl) {
@@ -508,6 +521,10 @@ export class BeadTabsController {
           );
         }
       }
+    }
+
+    if (minX <= maxX) {
+      this.updateFilterBounds(minX, maxX);
     }
 
     const nextBds = d || 'M0 0';
@@ -532,20 +549,10 @@ export class BeadTabsController {
       this.hvbPath.setAttribute('d', nextHvb);
     }
 
+    // Tab color transitions are handled natively by CSS on .atr-bead-tab[aria-selected]
+    // to avoid per-frame inline style.color recalculations and icon repaints during flight.
     const n = this.tabs.length;
     for (let j = 0; j < n; j++) {
-      const aSpring = this.act[j];
-      if (aSpring) {
-        const calmColor = this.sleep || (isCalm(aSpring, 0.008, 0.04) && (aSpring.t === 0 || aSpring.t === 1));
-        const nextCol = calmColor
-          ? ''
-          : `color-mix(in srgb, var(--bead-ink) ${Math.round(clamp(aSpring.x, 0, 1) * 100)}%, var(--bead-mut))`;
-        if (nextCol !== this.lastColors[j]) {
-          this.lastColors[j] = nextCol;
-          this.tabs[j].style.color = nextCol;
-        }
-      }
-
       const lyVal = Math.abs(this.lf[j]?.x ?? 0) < 0.03 ? 0 : this.lf[j].x;
       const ikVal = Math.abs((this.ik[j]?.x ?? 1) - 1) < 0.003 ? 1 : this.ik[j].x;
       const lfY = lyVal === 0 ? '0' : fmt(lyVal);
@@ -571,13 +578,8 @@ export class BeadTabsController {
     if (this.pend.length > 0) return false;
     for (let s = 0; s < this.allSprings.length; s++) {
       const sp = this.allSprings[s];
-      const isUnit =
-        sp === this.ho ||
-        sp === this.sy ||
-        this.ik.includes(sp) ||
-        this.act.includes(sp);
-      const posTol = isUnit ? 0.005 : 0.05;
-      const velTol = isUnit ? 0.03 : 0.3;
+      const posTol = sp.unit ? 0.005 : 0.05;
+      const velTol = sp.unit ? 0.03 : 0.3;
       if (!isCalm(sp, posTol, velTol)) return false;
     }
     return true;

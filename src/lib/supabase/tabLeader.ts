@@ -6,6 +6,7 @@ export type TabSyncTopic =
   | 'state_updated'
   | 'motion_updated'
   | 'sound_updated'
+  | 'tooltips_updated'
   | 'realtime_invalidation';
 
 export interface TabSyncEvent {
@@ -31,6 +32,7 @@ const STORAGE_KEY_TO_TOPIC: Record<string, TabSyncTopic> = {
   atrium_user_motion_prefs: 'motion_updated',
   atrium_workspace_motion_defaults: 'motion_updated',
   atrium_user_sound_prefs: 'sound_updated',
+  atrium_user_tooltip_prefs: 'tooltips_updated',
 };
 
 const inMemoryLocks = new Map<string, Promise<unknown>>();

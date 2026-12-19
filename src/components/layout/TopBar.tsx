@@ -68,6 +68,7 @@ import {
   type TopBarSearchDropdownHandle,
 } from './TopBarSearchDropdown';
 import { installLiquid } from '../../atrium/motion/liquid';
+import { useDissolveClear } from '../../hooks/useDissolveClear';
 
 const NON_ORANGE_AVATAR_COLORS = [
   'bg-indigo-600',
@@ -401,8 +402,25 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const taskMenuRef = useRef<HTMLDivElement>(null);
   const taskButtonRef = useRef<HTMLButtonElement>(null);
   const seekContainerRef = useRef<HTMLDivElement | null>(null);
+  const topBarSearchWrapRef = useRef<HTMLDivElement | null>(null);
   const topBarSearchInputRef = useRef<HTMLInputElement | null>(null);
   const searchDropdownRef = useRef<TopBarSearchDropdownHandle | null>(null);
+
+  const {
+    isClearing: isTopBarSearchClearing,
+    mirrorRef: topBarMirrorRef,
+    placeholderRef: topBarPlaceholderRef,
+    glowRef: topBarGlowRef,
+    triggerClear: triggerTopBarClear,
+    cancelClear: cancelTopBarClear,
+    handleClearButtonClick: handleTopBarClearClick,
+    clearButtonPointerProps: topBarClearPointerProps,
+  } = useDissolveClear({
+    value: topBarSearch,
+    onClear: () => setTopBarSearch(''),
+    wrapRef: topBarSearchWrapRef,
+    inputRef: topBarSearchInputRef,
+  });
 
   // Exclusive toggle handlers: opening one closes all other dropdowns
   const toggleUserMenu = (e?: React.MouseEvent) => {
@@ -577,11 +595,12 @@ const TopBarInner: React.FC<TopBarProps> = ({
           className="relative flex items-center w-full"
         >
           <div
+            ref={topBarSearchWrapRef}
             data-sq="bar-ctl"
             data-sq-border="solid"
             data-atr-liquid=""
             onClick={() => topBarSearchInputRef.current?.focus()}
-            className={`group relative w-full h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] bg-[var(--atr-elev,var(--atr-card))] dark:bg-[var(--card)] ${
+            className={`group t-clear relative w-full h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] bg-[var(--atr-elev,var(--atr-card))] dark:bg-[var(--card)] ${
               searchOpen
                 ? '[--sq-stroke:var(--focus-ring,var(--pri))]'
                 : '[--sq-stroke:transparent] dark:[--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] dark:hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
@@ -598,48 +617,39 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   : 'text-[var(--text-3)] dark:text-[var(--text-dark-2)] group-hover:text-[var(--ink)]'
               }`}
             />
-            <input
-              ref={topBarSearchInputRef}
-              type="text"
-              value={topBarSearch}
-              role="combobox"
-              aria-controls="topbar-search-listbox"
-              aria-expanded={searchOpen}
-              aria-haspopup="listbox"
-              aria-autocomplete="list"
-              aria-activedescendant={
-                searchOpen ? searchDropdownRef.current?.getActiveOptionId() : undefined
-              }
-              aria-label={
-                language === 'ar'
-                  ? 'بحث سريع'
-                  : language === 'fr'
-                  ? 'Recherche rapide'
-                  : 'Quick search'
-              }
-              placeholder={
-                language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...'
-              }
-              onFocus={() => {
-                setNotificationsOpen(false);
-                setTasksOpen(false);
-                setUserMenuOpen(false);
-                setNetworkMenuOpen(false);
-                setSearchOpen(true);
-              }}
-              onChange={(e) => {
-                setTopBarSearch(e.target.value);
-                if (!searchOpen) {
+            <div className="t-clear-slot">
+              <input
+                ref={topBarSearchInputRef}
+                type="text"
+                value={topBarSearch}
+                role="combobox"
+                aria-controls="topbar-search-listbox"
+                aria-expanded={searchOpen}
+                aria-haspopup="listbox"
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  searchOpen ? searchDropdownRef.current?.getActiveOptionId() : undefined
+                }
+                aria-label={
+                  language === 'ar'
+                    ? 'بحث سريع'
+                    : language === 'fr'
+                    ? 'Recherche rapide'
+                    : 'Quick search'
+                }
+                placeholder={
+                  language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...'
+                }
+                onFocus={() => {
                   setNotificationsOpen(false);
                   setTasksOpen(false);
                   setUserMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault();
+                }}
+                onChange={(e) => {
+                  cancelTopBarClear();
+                  setTopBarSearch(e.target.value);
                   if (!searchOpen) {
                     setNotificationsOpen(false);
                     setTasksOpen(false);
@@ -647,42 +657,61 @@ const TopBarInner: React.FC<TopBarProps> = ({
                     setNetworkMenuOpen(false);
                     setSearchOpen(true);
                   }
-                  searchDropdownRef.current?.moveSelection(1);
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault();
-                  if (!searchOpen) {
-                    setNotificationsOpen(false);
-                    setTasksOpen(false);
-                    setUserMenuOpen(false);
-                    setNetworkMenuOpen(false);
-                    setSearchOpen(true);
-                  }
-                  searchDropdownRef.current?.moveSelection(-1);
-                } else if (e.key === 'Enter') {
-                  if (searchOpen && searchDropdownRef.current?.activateSelected(e.shiftKey)) {
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (e.key === 'ArrowDown') {
                     e.preventDefault();
+                    if (!searchOpen) {
+                      setNotificationsOpen(false);
+                      setTasksOpen(false);
+                      setUserMenuOpen(false);
+                      setNetworkMenuOpen(false);
+                      setSearchOpen(true);
+                    }
+                    searchDropdownRef.current?.moveSelection(1);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!searchOpen) {
+                      setNotificationsOpen(false);
+                      setTasksOpen(false);
+                      setUserMenuOpen(false);
+                      setNetworkMenuOpen(false);
+                      setSearchOpen(true);
+                    }
+                    searchDropdownRef.current?.moveSelection(-1);
+                  } else if (e.key === 'Enter') {
+                    if (searchOpen && searchDropdownRef.current?.activateSelected(e.shiftKey)) {
+                      e.preventDefault();
+                    }
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    if (topBarSearch.length > 0) {
+                      triggerTopBarClear();
+                    } else {
+                      setSearchOpen(false);
+                      topBarSearchInputRef.current?.blur();
+                    }
                   }
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  if (topBarSearch.length > 0) {
-                    setTopBarSearch('');
-                  } else {
-                    setSearchOpen(false);
-                    topBarSearchInputRef.current?.blur();
-                  }
-                }
-              }}
-              className="bg-transparent border-0 !outline-none w-full min-w-0 h-full t-small text-[var(--ink)] placeholder:text-[var(--text-3)] dark:placeholder:text-[var(--text-dark-2)]"
-            />
-            {topBarSearch.length > 0 && (
+                }}
+                className="t-clear-input bg-transparent border-0 !outline-none w-full min-w-0 h-full t-small text-[var(--ink)] placeholder:text-[var(--text-3)] dark:placeholder:text-[var(--text-dark-2)]"
+              />
+              <div ref={topBarMirrorRef} className="t-clear-mirror" aria-hidden="true" />
+              <div
+                ref={topBarPlaceholderRef}
+                className="t-clear-placeholder text-[var(--text-3)] dark:text-[var(--text-dark-2)]"
+                aria-hidden="true"
+              />
+            </div>
+            <div ref={topBarGlowRef} className="t-clear-glow" aria-hidden="true" />
+            {(topBarSearch.length > 0 || isTopBarSearchClearing) && (
               <button
                 type="button"
                 data-no-liquid="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setTopBarSearch('');
-                  topBarSearchInputRef.current?.focus();
-                }}
+                tabIndex={isTopBarSearchClearing ? -1 : 0}
+                aria-hidden={isTopBarSearchClearing || undefined}
+                {...topBarClearPointerProps}
+                onClick={handleTopBarClearClick}
                 aria-label={
                   language === 'ar'
                     ? 'مسح البحث'
@@ -690,9 +719,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
                     ? 'Effacer la recherche'
                     : 'Clear search'
                 }
-                className="w-[24px] h-[24px] rounded-[6px] flex items-center justify-center text-[var(--text-3)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
+                style={{ '--clear-btn-r': 'var(--r-ctl-sm, 6px)' } as React.CSSProperties}
+                className="t-clear-btn"
               >
-                <X size={14} strokeWidth={2} aria-hidden="true" />
+                <X size={14} strokeWidth={2.1} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -707,7 +737,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
             onClose={() => setSearchOpen(false)}
             onOpenVoucherModal={onOpenVoucherModal}
             onOpenMemberModal={onOpenMemberModal}
-            onAfterSelect={() => setTopBarSearch('')}
+            onAfterSelect={() => {
+              cancelTopBarClear();
+              setTopBarSearch('');
+            }}
           />
         </div>
         </ActionTooltip>

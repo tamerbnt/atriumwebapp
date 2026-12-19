@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { AlertCircle } from 'lucide-react';
 import { enqueueLabelWrite, enqueueLabelReadWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
 import { squircleNotchedRingPaths, squirclePath } from '@/atrium/motion/shapes';
+import { useErrorShake } from '../../hooks/useErrorShake';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const S = 0.86;
@@ -40,6 +41,10 @@ export interface LabelTextareaProps {
   maxLength?: number;
   error?: string;
   errorId?: string;
+  invalid?: boolean;
+  shakeOnError?: boolean;
+  shakeKey?: number | string;
+  autoRevertError?: boolean;
   onFocus?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
   autoComplete?: string;
@@ -63,6 +68,10 @@ export function LabelTextarea({
   maxLength,
   error,
   errorId,
+  invalid = false,
+  shakeOnError = true,
+  shakeKey,
+  autoRevertError = false,
   onFocus: explicitOnFocus,
   onBlur: explicitOnBlur,
   autoComplete,
@@ -91,6 +100,21 @@ export function LabelTextarea({
   const isRtl =
     (typeof document !== 'undefined' && document.documentElement.dir === 'rtl') ||
     hasArabic;
+
+  const {
+    shakeRef,
+    isErrorActive,
+    isErrorVisible,
+    displayError,
+    cancelShake,
+  } = useErrorShake({
+    error,
+    invalid,
+    shakeOnError,
+    shakeKey,
+    autoRevertError,
+    isRtl,
+  });
 
   const up = focus || (value !== undefined && value !== null && String(value).length > 0);
 
@@ -231,6 +255,7 @@ export function LabelTextarea({
   }, [label, hasArabic, isRtl]);
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    cancelShake();
     const val = e.target.value;
     if (controlledValue === undefined) {
       setInternalValue(val);
@@ -246,7 +271,7 @@ export function LabelTextarea({
       data-focus={focus}
       data-filled={Boolean(value !== undefined && value !== null && String(value).length > 0)}
       data-multiline="true"
-      data-invalid={Boolean(error)}
+      data-invalid={isErrorActive}
       data-rtl={isRtl ? 'true' : undefined}
       style={{
         width: typeof width === 'number' ? `min(100%, ${width}px)` : width,
@@ -255,7 +280,10 @@ export function LabelTextarea({
       } as React.CSSProperties}
     >
       <div
-        ref={innerRef}
+        ref={(el) => {
+          innerRef.current = el;
+          shakeRef.current = el;
+        }}
         className="lbi-box"
         style={{
           width: '100%',
@@ -277,10 +305,10 @@ export function LabelTextarea({
           viewBox={`0 0 ${initialW} ${minH}`}
           aria-hidden="true"
         >
-          <path ref={rightPathRef} d={initialPaths.right} style={error ? { stroke: 'var(--atr-danger)', strokeWidth: 1.5 } : undefined} />
-          <path ref={leftPathRef} d={initialPaths.left} style={error ? { stroke: 'var(--atr-danger)', strokeWidth: 1.5 } : undefined} />
-          <path ref={gapLPathRef} className="lbi-gap" d={initialPaths.gapL} pathLength={1} style={error ? { stroke: 'var(--atr-danger)', strokeWidth: 1.5 } : undefined} />
-          <path ref={gapRPathRef} className="lbi-gap" d={initialPaths.gapR} pathLength={1} style={error ? { stroke: 'var(--atr-danger)', strokeWidth: 1.5 } : undefined} />
+          <path ref={rightPathRef} d={initialPaths.right} />
+          <path ref={leftPathRef} d={initialPaths.left} />
+          <path ref={gapLPathRef} className="lbi-gap" d={initialPaths.gapL} pathLength={1} />
+          <path ref={gapRPathRef} className="lbi-gap" d={initialPaths.gapR} pathLength={1} />
         </svg>
 
         <label
@@ -288,7 +316,6 @@ export function LabelTextarea({
           htmlFor={id}
           ref={lab}
           dir={isRtl ? 'rtl' : 'ltr'}
-          style={error ? { color: 'var(--atr-danger)' } : undefined}
         >
           {labelSpans}
         </label>
@@ -315,8 +342,8 @@ export function LabelTextarea({
           autoFocus={autoFocus}
           required={required}
           maxLength={maxLength}
-          aria-invalid={Boolean(error) || undefined}
-          aria-describedby={error ? resolvedErrorId : undefined}
+          aria-invalid={isErrorActive || undefined}
+          aria-describedby={isErrorVisible ? resolvedErrorId : undefined}
           style={{
             minHeight: minH,
             paddingInline: initialPaths.lx,
@@ -326,15 +353,20 @@ export function LabelTextarea({
         />
       </div>
 
-      {error && (
-        <p
-          id={resolvedErrorId}
-          role="alert"
-          className="t-small text-[var(--atr-danger)] flex items-center gap-[var(--s1,4px)]"
-        >
-          <AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
-          <span>{error}</span>
-        </p>
+      {displayError && (
+        <div className={`t-error-msg-slot${isErrorVisible ? ' is-error' : ''}`}>
+          <div className="t-error-msg-inner">
+            <p
+              id={isErrorVisible ? resolvedErrorId : undefined}
+              role={isErrorVisible ? 'alert' : undefined}
+              aria-hidden={!isErrorVisible || undefined}
+              className="t-error-msg t-small text-[var(--atr-danger)] flex items-center gap-[var(--s1,4px)]"
+            >
+              <AlertCircle size={15} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
+              <span>{displayError}</span>
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );

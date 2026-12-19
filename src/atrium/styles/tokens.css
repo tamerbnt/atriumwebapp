@@ -141,6 +141,49 @@
   --atr-lb-t1: #ffffff;
   /* elevation */
   --atr-shadow-pop: 0 4px 12px rgba(23, 19, 15, 0.06), 0 18px 42px rgba(23, 19, 15, 0.12);
+  /* Input clear with dissolve (single source of truth for CSS + JS) */
+  --clear-dur: 1000ms;
+  --clear-out-dur: 400ms;
+  --clear-in-dur: 400ms;
+  --clear-out-fly: 12px;
+  --clear-in-fly: 12px;
+  --clear-out-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --clear-in-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --clear-blur: 2px;
+  --clear-ph-start-opacity: 0.9;
+  --glow-delay: 50ms;
+  --glow-peak-at: 0.15;
+  --glow-opacity: 0.85;
+  --glow-spread: 1.5;
+  --glow-max-words: 12;
+  --glow-min-word-hw: 8px;
+  --glow-word-hw-ratio: 0.45;
+  --glow-rh-ratio: 0.175;
+  --glow-min-rw: 2px;
+  --glow-layers: "0,0.8,1.0,0.22;0.45,0.55,1.14,0.18;-0.4,0.65,0.86,0.16;0.15,0.9,0.71,0.14";
+  --clear-glow-rgb: 0, 0, 0;
+  --clear-glow-blend: multiply;
+  --clear-btn-size: 24px;
+  --clear-btn-hover-bg: color-mix(in srgb, var(--danger-fg) 12%, transparent);
+  --clear-btn-active-bg: color-mix(in srgb, var(--danger-fg) 18%, transparent);
+  --clear-btn-hover-fg: var(--danger-fg);
+  --clear-btn-hover-ring: color-mix(in srgb, var(--danger-fg) 22%, transparent);
+  /* Error state shake (single source of truth for CSS + WAAPI) */
+  --shake-distance: 6px;
+  --shake-overshoot: 4px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shake-border-in-dur: 150ms;
+  --shake-revert-hold: 3000ms;
+  --shake-revert-dur: 280ms;
+  /* Toast open / close (top-center pill slides down from above) */
+  --toast-open: 350ms;
+  --toast-close: 250ms;
+  --toast-distance: -16px;
+  --toast-blur: 2px;
+  --toast-scale: 0.97;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
 

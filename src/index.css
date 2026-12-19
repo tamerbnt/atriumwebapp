@@ -1772,7 +1772,9 @@ div[tabindex],
   stroke: color-mix(in srgb, var(--fill-on, var(--ink)) 8%, transparent);
   stroke-width: 1;
   stroke-linecap: butt;
-  transition: stroke 220ms ease, stroke-width 220ms ease;
+  transition:
+    stroke var(--shake-border-in-dur, 150ms) ease-out,
+    stroke-width var(--shake-border-in-dur, 150ms) ease-out;
 }
 
 .lbi[data-focus="true"] .lbi-ring path {
@@ -1784,10 +1786,22 @@ div[tabindex],
   stroke: color-mix(in srgb, var(--fill-on, var(--ink)) 10%, transparent);
 }
 
+.lbi[data-invalid="true"] .lbi-ring path,
+.lbi[data-invalid="true"][data-focus="true"] .lbi-ring path,
+.lbi[data-invalid="true"][data-filled="true"]:not([data-focus="true"]) .lbi-ring path {
+  stroke: var(--atr-danger);
+  stroke-width: 1.5;
+  transition:
+    stroke var(--shake-revert-dur, 280ms) ease-out,
+    stroke-width var(--shake-revert-dur, 280ms) ease-out;
+}
+
 .lbi-gap {
   stroke-dasharray: 1 2;
   stroke-dashoffset: 0;
-  transition: stroke 220ms ease, stroke-width 220ms ease,
+  transition:
+    stroke var(--shake-border-in-dur, 150ms) ease-out,
+    stroke-width var(--shake-border-in-dur, 150ms) ease-out,
     stroke-dashoffset 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1809,7 +1823,10 @@ div[tabindex],
   color: var(--text-3);
   transform-origin: left center;
   transform: translateY(-50%);
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms ease, max-width 220ms ease;
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    color var(--shake-revert-dur, 280ms) ease-out,
+    max-width 220ms ease;
   cursor: text;
   -webkit-user-select: none;
   user-select: none;
@@ -1838,6 +1855,131 @@ div[tabindex],
 }
 
 .lbi[data-focus="true"] .lbi-label { color: var(--atr-acc-text); }
+
+.lbi[data-invalid="true"] .lbi-label,
+.lbi[data-invalid="true"][data-focus="true"] .lbi-label,
+.lbi[data-invalid="true"][data-up="true"] .lbi-label {
+  color: var(--atr-danger);
+}
+
+.lbi-box.is-shaking {
+  will-change: transform;
+}
+
+/* Error message reveal: collapses height cleanly while keeping the message
+   painted for the full opacity fade-out on hide. */
+.t-error-msg-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--shake-revert-dur, 280ms) var(--shake-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.t-error-msg-slot.is-error {
+  grid-template-rows: 1fr;
+}
+
+.t-error-msg-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.t-error-msg {
+  padding-top: var(--s1, 4px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--shake-revert-dur, 280ms) ease-out,
+    transform var(--shake-revert-dur, 280ms) var(--shake-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    visibility 0s linear var(--shake-revert-dur, 280ms);
+}
+
+.t-error-msg-slot.is-error .t-error-msg {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition:
+    opacity var(--shake-revert-dur, 280ms) ease-out,
+    transform var(--shake-revert-dur, 280ms) var(--shake-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    visibility 0s linear 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-error-msg-slot,
+  .t-error-msg {
+    transition: none !important;
+  }
+  .lbi-box.is-shaking {
+    will-change: auto;
+  }
+}
+
+html[data-atr-motion='off'] .t-error-msg-slot,
+html[data-atr-motion='off'] .t-error-msg {
+  transition: none !important;
+}
+
+/* Settings Accordion Row: isolated layout containment, delayed visibility close,
+   and GPU-composited inner sheet glide (paired with CSS-mask squircles). */
+.settings-acc-row {
+  contain: layout style;
+}
+
+.settings-acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 210ms;
+}
+
+.settings-acc-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    grid-template-rows 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.settings-acc-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.settings-acc-sheet {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  transition:
+    opacity 140ms ease-out,
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-acc-panel[data-open='true'] .settings-acc-sheet {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 180ms ease-out 30ms,
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-acc-panel,
+  .settings-acc-sheet {
+    transition: none !important;
+  }
+}
+
+html[data-atr-motion='off'] .settings-acc-panel,
+html[data-atr-motion='off'] .settings-acc-sheet {
+  transition: none !important;
+}
+
+html[data-atr-motion='off'] .lbi-box.is-shaking {
+  will-change: auto;
+}
 
 .lbi-label span { display: inline-block; }
 
@@ -2428,6 +2570,144 @@ div[tabindex],
   outline-offset: 2px;
 }
 
+/* ══ Input clear with dissolve ══════════════════════════════ */
+[data-mode='dark'],
+[data-theme='dark'],
+[data-atrium-theme='dark'],
+.dark {
+  --clear-glow-rgb: 255, 255, 255;
+  --clear-glow-blend: screen;
+  --clear-btn-hover-bg: color-mix(in srgb, var(--danger-fg) 16%, transparent);
+  --clear-btn-active-bg: color-mix(in srgb, var(--danger-fg) 24%, transparent);
+  --clear-btn-hover-ring: color-mix(in srgb, var(--danger-fg) 30%, transparent);
+}
+
+.t-clear {
+  position: relative;
+  overflow: hidden;
+}
+
+.t-clear-slot {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.t-clear-mirror,
+.t-clear-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  white-space: pre;
+  overflow: hidden;
+  opacity: 0;
+  z-index: 2;
+}
+
+.t-clear.is-clearing .t-clear-mirror,
+.t-clear.is-clearing .t-clear-placeholder {
+  will-change: transform, opacity;
+}
+
+/* Only hide native glyphs & native placeholder while actively dissolving
+   so normal typing keeps native selection, caret, and font rendering. */
+.t-clear.is-clearing input.t-clear-input {
+  -webkit-text-fill-color: transparent;
+}
+
+.t-clear.is-clearing input.t-clear-input::placeholder {
+  opacity: 0;
+}
+
+.t-clear-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+  mix-blend-mode: var(--clear-glow-blend, multiply);
+}
+
+.t-clear.is-clearing .t-clear-glow {
+  will-change: opacity;
+}
+
+.t-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--clear-btn-size, 24px);
+  height: var(--clear-btn-size, 24px);
+  flex-shrink: 0;
+  border: 0;
+  padding: 0;
+  border-radius: var(--clear-btn-r, 9999px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  z-index: 4;
+  transition:
+    color 160ms var(--clear-out-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 160ms var(--clear-out-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 160ms var(--clear-out-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--clear-out-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 160ms ease;
+}
+
+.t-clear-btn:hover {
+  color: var(--clear-btn-hover-fg, var(--danger-fg));
+  background-color: var(--clear-btn-hover-bg);
+  box-shadow: inset 0 0 0 1px var(--clear-btn-hover-ring);
+  transform: scale(1.06);
+}
+
+.t-clear-btn:active {
+  background-color: var(--clear-btn-active-bg);
+  transform: scale(0.92);
+}
+
+.t-clear-btn:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--pri));
+  outline-offset: 1px;
+}
+
+.t-clear.is-clearing .t-clear-btn {
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none;
+}
+
+.sek-clear.t-clear-btn {
+  position: absolute;
+  inset-inline-end: var(--s2, 8px);
+  top: 50%;
+  translate: 0 -50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-clear-glow {
+    opacity: 0 !important;
+  }
+  .t-clear-btn {
+    transition: none !important;
+  }
+}
+
+html[data-atr-motion='off'] .t-clear-glow {
+  opacity: 0 !important;
+}
+
+html[data-atr-motion='off'] .t-clear-btn {
+  transition: none !important;
+}
+
 /* ══ Toast stack ═════════════════════════════════════════════ */
 .tst {
   position: relative;
@@ -2550,28 +2830,6 @@ div[tabindex],
 .tst-act:focus-visible, .tst-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* ══ Desktop-Spec Top-Center Undo Pill & Burning Fuse Bar ═════ */
-@keyframes toast-enter {
-  from {
-    transform: translate3d(0, -24px, 0);
-    opacity: 0;
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-}
-
-@keyframes toast-exit {
-  from {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-  to {
-    transform: translate3d(0, -20px, 0);
-    opacity: 0;
-  }
-}
-
 @keyframes fuse-burn {
   from {
     transform: scaleX(1);
@@ -2596,7 +2854,7 @@ div[tabindex],
 }
 
 .atrium-toast-card {
-  pointer-events: all;
+  pointer-events: none;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2615,11 +2873,32 @@ div[tabindex],
   color: var(--on-pri);
   font-family: var(--font-ui);
   overflow: hidden;
+  opacity: 0;
+  transform: translate3d(0, var(--toast-distance, -16px), 0) scale(var(--toast-scale, 0.97));
+  filter: blur(var(--toast-blur, 2px));
   transition:
+    opacity var(--toast-close, 250ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--toast-close, 250ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter var(--toast-close, 250ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
     background-color 150ms ease,
     box-shadow 220ms ease;
-  animation:
-    toast-enter 320ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+
+.atrium-toast-card.is-open {
+  pointer-events: all;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+  transition:
+    opacity var(--toast-open, 350ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--toast-open, 350ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter var(--toast-open, 350ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 150ms ease,
+    box-shadow 220ms ease;
+}
+
+.atrium-toast-card[data-animating='true'] {
+  will-change: transform, opacity;
 }
 
 .atrium-toast-card:hover {
@@ -2632,8 +2911,45 @@ div[tabindex],
 
 .atrium-toast-card.exiting {
   pointer-events: none;
-  animation:
-    toast-exit 220ms cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+}
+
+html[data-atr-motion='lite'] .atrium-toast-card {
+  filter: none;
+  transition:
+    opacity var(--toast-close, 250ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--toast-close, 250ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 150ms ease,
+    box-shadow 220ms ease;
+}
+
+html[data-atr-motion='lite'] .atrium-toast-card.is-open {
+  filter: none;
+  transition:
+    opacity var(--toast-open, 350ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--toast-open, 350ms) var(--toast-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 150ms ease,
+    box-shadow 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atrium-toast-card {
+    transition: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .atrium-toast-card.is-open {
+    opacity: 1;
+  }
+}
+
+html[data-atr-motion='off'] .atrium-toast-card {
+  transition: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+html[data-atr-motion='off'] .atrium-toast-card.is-open {
+  opacity: 1;
 }
 
 .atrium-toast-row {
@@ -4042,6 +4358,7 @@ div[tabindex],
   cursor: pointer;
   user-select: none;
   contain: layout style;
+  transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .atr-bead-tab:hover:not(:disabled) {
@@ -6251,4 +6568,8 @@ html[data-atr-motion='off'] .atr-action-tip {
   transition: none !important;
 }
 
-
+html[data-atr-tooltips='off'] .atr-action-tip {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

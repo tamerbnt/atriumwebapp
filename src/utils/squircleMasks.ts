@@ -19,17 +19,17 @@ const MASK_PRESETS: ReadonlyArray<MaskPresetSpec> = [
   {
     tokens: ['card'],
     radius: 16,
-    scopedSelector: '.slab[data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
+    scopedSelector: '[data-sq="card"][data-sq-mask="css"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .slab[data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
   },
   {
     tokens: ['table'],
     radius: 20,
-    scopedSelector: '[role="status"] [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
+    scopedSelector: '[data-sq="table"][data-sq-mask="css"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
   },
   {
     tokens: ['panel'],
     radius: 28,
-    scopedSelector: '[role="status"] [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
+    scopedSelector: '[data-sq="panel"][data-sq-mask="css"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
   },
 ];
 

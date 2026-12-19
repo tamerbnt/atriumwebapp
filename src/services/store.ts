@@ -794,6 +794,12 @@ import {
   resolveEffectiveSoundPref,
   writeUserSoundPref,
 } from '../utils/soundEngine';
+import {
+  USER_TOOLTIP_PREFS_KEY,
+  applyTooltipsEnabled,
+  resolveEffectiveTooltipPref,
+  writeUserTooltipPref,
+} from '../utils/tooltipPrefs';
 import { dzdToCentimes, centimesToDzd } from '../utils/money';
 import {
   calculateUnifiedDocumentTotals,
@@ -1086,6 +1092,7 @@ export interface AppState {
   motionTier: AppMotionTier;
   soundMuted: boolean;
   soundVolume: number;
+  tooltipsEnabled: boolean;
   language: SupportedLanguage;
   isLanguageAuto: boolean;
   members: Member[];
@@ -1532,6 +1539,7 @@ const DEFAULT_STATE: AppState = {
   motionTier: resolveEffectiveMotionTier({}),
   soundMuted: resolveEffectiveSoundPref({}).muted,
   soundVolume: resolveEffectiveSoundPref({}).volume,
+  tooltipsEnabled: resolveEffectiveTooltipPref({}),
   language: initialLangConfig.language,
   isLanguageAuto: initialLangConfig.isAuto,
   members: INITIAL_MEMBERS,
@@ -2179,6 +2187,10 @@ let globalState: AppState = backfillTraceability((() => {
           motionTier: resolvedMotionTier,
           soundMuted: resolvedSoundPref.muted,
           soundVolume: resolvedSoundPref.volume,
+          tooltipsEnabled: resolveEffectiveTooltipPref({
+            staffId: parsed.actingStaffSession?.staffId || null,
+            userId: parsed.currentUser?.id || parsed.account?.id || null,
+          }),
           language: effectiveLanguage,
           isLanguageAuto: effectiveIsAuto,
           businesses,
@@ -2646,6 +2658,7 @@ let globalState: AppState = backfillTraceability((() => {
     motionTier: resolveEffectiveMotionTier({}),
     soundMuted: fallbackSound.muted,
     soundVolume: fallbackSound.volume,
+    tooltipsEnabled: resolveEffectiveTooltipPref({}),
   };
 })());
 
@@ -2951,6 +2964,7 @@ if (typeof window !== 'undefined') {
               });
               syncResolvedMotionTierFromGlobalState();
               syncResolvedSoundPrefFromGlobalState();
+              syncResolvedTooltipsPrefFromGlobalState();
               lastPersistedSnapshot = globalState;
               hasPendingPersist = false;
               notify(false, true);
@@ -2969,6 +2983,11 @@ if (typeof window !== 'undefined') {
     }
     if (ev.topic === 'sound_updated') {
       syncResolvedSoundPrefFromGlobalState();
+      notify(false, true);
+      return;
+    }
+    if (ev.topic === 'tooltips_updated') {
+      syncResolvedTooltipsPrefFromGlobalState();
       notify(false, true);
       return;
     }
@@ -5036,6 +5055,30 @@ export function setSoundVolumeAction(
   }
 }
 
+function syncResolvedTooltipsPrefFromGlobalState(): boolean {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const resolved = resolveEffectiveTooltipPref({ staffId, userId });
+
+  if (globalState.tooltipsEnabled !== resolved) {
+    globalState = { ...globalState, tooltipsEnabled: resolved };
+  }
+  applyTooltipsEnabled(resolved);
+  return resolved;
+}
+
+export function setTooltipsEnabledAction(enabled: boolean): void {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const normalized = Boolean(enabled);
+
+  writeUserTooltipPref({ enabled: normalized, updatedAt: Date.now() }, { staffId, userId });
+  globalState = { ...globalState, tooltipsEnabled: normalized };
+  applyTooltipsEnabled(normalized);
+  notify(true);
+  publishTabSyncEvent('tooltips_updated', USER_TOOLTIP_PREFS_KEY);
+}
+
 export function setScreenAction(activeScreen: ActiveScreen) {
   const currentBusiness = selectCurrentBusinessFromState(globalState);
   const category = normalizeBusinessCategory(currentBusiness?.category);
@@ -6133,6 +6176,7 @@ export function logoutAction() {
   };
   syncResolvedMotionTierFromGlobalState();
   syncResolvedSoundPrefFromGlobalState();
+  syncResolvedTooltipsPrefFromGlobalState();
   notify();
 }
 
@@ -6143,6 +6187,7 @@ export function setActingStaffSessionAction(session: ActingStaffSession | null) 
   };
   syncResolvedMotionTierFromGlobalState();
   syncResolvedSoundPrefFromGlobalState();
+  syncResolvedTooltipsPrefFromGlobalState();
   notify();
 }
 
@@ -6153,6 +6198,7 @@ export function clearActingStaffSessionAction() {
   };
   syncResolvedMotionTierFromGlobalState();
   syncResolvedSoundPrefFromGlobalState();
+  syncResolvedTooltipsPrefFromGlobalState();
   notify();
 }
 
@@ -6525,6 +6571,7 @@ export function loginWithPinAction(pin: string) {
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
+    syncResolvedTooltipsPrefFromGlobalState();
     notify();
     void issueActingStaffTokenFromServer({
       businessId: globalState.currentBusinessId,
@@ -6571,6 +6618,7 @@ export function loginWithPinAction(pin: string) {
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
+    syncResolvedTooltipsPrefFromGlobalState();
     notify();
     void issueActingStaffTokenFromServer({
       businessId: globalState.currentBusinessId,
@@ -10742,6 +10790,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           globalState = { ...mergedState, ...postDeletePatch };
           syncResolvedMotionTierFromGlobalState();
           syncResolvedSoundPrefFromGlobalState();
+          syncResolvedTooltipsPrefFromGlobalState();
           notify();
           setHydratingPhase(null, 'idle');
         }
@@ -10755,6 +10804,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
             globalState = { ...tier1Merged, ...postDeletePatch1, isSyncing: tasks.length > 0 };
             syncResolvedMotionTierFromGlobalState();
             syncResolvedSoundPrefFromGlobalState();
+            syncResolvedTooltipsPrefFromGlobalState();
             notify();
           }
         }
@@ -10774,6 +10824,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           globalState = { ...mergedState, ...postDeletePatch };
           syncResolvedMotionTierFromGlobalState();
           syncResolvedSoundPrefFromGlobalState();
+          syncResolvedTooltipsPrefFromGlobalState();
           notify();
 
           if (activeCategory === 'pos_inventory' && globalState.networkMode !== 'offline') {
@@ -11254,6 +11305,7 @@ export function useAtriumStoreLifecycle() {
               }
             : undefined
         );
+        syncResolvedTooltipsPrefFromGlobalState();
         // Hydrate appearance/language preferences from user_metadata fallback immediately
         const meta = session.user.user_metadata || {};
         if (meta.language || meta.theme_mode || meta.palette || meta.density) {
@@ -12208,10 +12260,26 @@ export function beginToastExit(id: string) {
   if (toastExitTimers.has(id)) {
     clearTimeout(toastExitTimers.get(id)!);
   }
+  let exitDelayMs = UNDO_EXIT_ANIMATION_MS;
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || document.documentElement.getAttribute('data-atr-motion') === 'off') {
+      exitDelayMs = 0;
+    } else {
+      const parsed = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--toast-close').trim()
+      );
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        exitDelayMs = parsed;
+      }
+    }
+  }
   const timer = setTimeout(() => {
     toastExitTimers.delete(id);
     dismissToast(id);
-  }, UNDO_EXIT_ANIMATION_MS);
+  }, exitDelayMs);
   toastExitTimers.set(id, timer);
 }
 
@@ -12745,6 +12813,7 @@ if (typeof document !== 'undefined') {
   );
   syncResolvedMotionTierFromGlobalState();
   syncResolvedSoundPrefFromGlobalState();
+  syncResolvedTooltipsPrefFromGlobalState();
 }
 
 
@@ -12761,6 +12830,7 @@ function createAtriumActions() {
   const cycleMotionTier = cycleMotionTierAction;
   const setSoundMuted = setSoundMutedAction;
   const setSoundVolume = setSoundVolumeAction;
+  const setTooltipsEnabled = setTooltipsEnabledAction;
   const setLanguage = setLanguageAction;
   const setSystemDefaultLanguage = setSystemDefaultLanguageAction;
   const switchFacility = switchFacilityAction;
@@ -28408,6 +28478,7 @@ function createAtriumActions() {
       }
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
+      syncResolvedTooltipsPrefFromGlobalState();
       notify();
       // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
       return { success: true, user };
@@ -28498,6 +28569,7 @@ function createAtriumActions() {
       }
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
+      syncResolvedTooltipsPrefFromGlobalState();
       notify();
       // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
       return { success: true, user: ownerUser };
@@ -28708,6 +28780,7 @@ function createAtriumActions() {
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
+    syncResolvedTooltipsPrefFromGlobalState();
     notify();
     // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
     void issueActingStaffTokenFromServer({
@@ -28769,6 +28842,7 @@ function createAtriumActions() {
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
+    syncResolvedTooltipsPrefFromGlobalState();
     notify();
   };
 
@@ -40184,11 +40258,13 @@ function createAtriumActions() {
       motionTier: globalState.motionTier,
       soundMuted: globalState.soundMuted,
       soundVolume: globalState.soundVolume,
+      tooltipsEnabled: globalState.tooltipsEnabled,
       currentUser: globalState.currentUser,
       toasts: globalState.toasts,
     };
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
+    syncResolvedTooltipsPrefFromGlobalState();
     notify();
     const afterSnapshot = cloneSnapshot(globalState);
     registerUndoEntry({
@@ -52499,6 +52575,7 @@ function createAtriumActions() {
     cycleMotionTier,
     setSoundMuted,
     setSoundVolume,
+    setTooltipsEnabled,
     updateBusinessSize: updateBusinessSizeAction,
     applyTradePreset: applyTradePresetAction,
     dismissSetupBanner: dismissSetupBannerAction,
