@@ -627,7 +627,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [wilayaCode, setWilayaCode] = useState(initialDefaults.wilayaCode);
   const [stage9Error, setStage9Error] = useState<string | null>(null);
 
-  const handleGoogleLogin = () => {
+  const handleGoogleLogin = async () => {
     if (!isSupabaseConfigured()) {
       setAuthInfoNotice(null);
       notifyModalValidationError();
@@ -640,14 +640,35 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       );
       return;
     }
-    setAuthInfoNotice(
-      isAr
-        ? 'يرجى إدخال اسمك وبريدك المهني أدناه للمتابعة.'
-        : isFr
-        ? 'Veuillez renseigner votre nom et e-mail professionnel ci-dessous pour continuer.'
-        : 'Please enter your name and work email below to continue.'
-    );
+    setIsGoogleLoading(true);
+    setAuthInfoNotice(null);
     setStep0Error(null);
+    try {
+      const res = await authService.signInWithGoogle();
+      if (res?.error) {
+        notifyModalValidationError();
+        setStep0Error(
+          res.error.message ||
+            (isAr
+              ? 'تعذر تسجيل الدخول عبر Google. يمكنك الدخول بالبريد الإلكتروني وكلمة المرور.'
+              : isFr
+              ? 'Connexion Google indisponible. Utilisez votre e-mail et votre mot de passe.'
+              : 'Google Sign-In failed. Sign in with your work email and password.')
+        );
+      }
+    } catch (err: any) {
+      notifyModalValidationError();
+      setStep0Error(
+        err?.message ||
+          (isAr
+            ? 'تعذر تسجيل الدخول عبر Google.'
+            : isFr
+            ? 'Connexion Google indisponible.'
+            : 'Google Sign-In encountered an issue.')
+      );
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   type FrustrationId =
