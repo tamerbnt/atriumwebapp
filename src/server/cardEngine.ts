@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getAdminSupabase as getSharedAdminSupabase } from './emailService';
 import { checkPersistentRateLimit } from './rateLimitStore';
 import {
   buildCardShortUrl,
@@ -38,10 +39,13 @@ function getCardTokenSecret(): string {
       return devFallback;
     }
   }
-  if (isProd && !warnedMissingCardSecret) {
+  if (isProd || process.env.REQUIRE_PROD_SECRETS === 'true') {
+    throw new Error('[cardEngine] CARD_TOKEN_SECRET (>=16 chars) is required in production.');
+  }
+  if (!warnedMissingCardSecret) {
     warnedMissingCardSecret = true;
     console.warn(
-      '[cardEngine] CARD_TOKEN_SECRET not set in production; using ephemeral in-memory secret.'
+      '[cardEngine] CARD_TOKEN_SECRET not set; using ephemeral in-memory secret (dev/test only).'
     );
   }
   return EPHEMERAL_CARD_SECRET;
@@ -50,10 +54,7 @@ function getCardTokenSecret(): string {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function getCardAdminSupabase(): SupabaseClient | null {
-  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!url || !key || !url.startsWith('http')) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return getSharedAdminSupabase();
 }
 
 export interface PublicCardRewardSnapshot {
@@ -1215,6 +1216,28 @@ export async function recordCardCheckinWithCooldown(params: {
   const admin = getCardAdminSupabase();
   if (admin && UUID_RE.test(card.id)) {
     try {
+      const { data: rpcRes, error: rpcErr } = await admin.rpc('record_card_checkin_with_cooldown', {
+        p_card_id: card.id,
+        p_business_id: card.businessId,
+        p_branch_id: params.branchId && UUID_RE.test(params.branchId) ? params.branchId : null,
+        p_staff_id: params.staffId && UUID_RE.test(params.staffId) ? params.staffId : null,
+        p_scan_channel: params.scanChannel || 'qr',
+        p_cooldown_seconds: Math.round(CARD_DOUBLE_CHECKIN_COOLDOWN_MS / 1000),
+      });
+      if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
+        const resObj = rpcRes as Record<string, unknown>;
+        return {
+          allowed: Boolean(resObj.allowed),
+          blocked: Boolean(resObj.blocked),
+          waitSeconds: Number(resObj.waitSeconds ?? 0),
+          checkinAt: typeof resObj.checkinAt === 'string' ? resObj.checkinAt : undefined,
+          lastCheckinAt: typeof resObj.lastCheckinAt === 'string' ? resObj.lastCheckinAt : undefined,
+          reason: typeof resObj.reason === 'string' ? resObj.reason : undefined,
+        };
+      }
+      if (rpcErr && rpcErr.code !== '42883' && rpcErr.code !== 'PGRST202') {
+        // Non-missing-function DB error: fall back carefully to DB timestamp read
+      }
       const { data: recentRow } = await admin
         .from('card_scan_logs')
         .select('created_at')
@@ -1231,7 +1254,7 @@ export async function recordCardCheckinWithCooldown(params: {
         }
       }
     } catch {
-      // Fallback to in-memory timestamp
+      // Fallback to in-memory timestamp when DB RPC is unavailable
     }
   }
 

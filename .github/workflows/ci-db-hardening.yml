@@ -25,6 +25,12 @@ jobs:
         run: |
           ls -1 supabase/migrations/*.sql | sort
           echo "No rollback scripts present (squashed baseline)."
+          echo "Paired rollback scripts for forward hardening migrations:"
+          ls -1 supabase/rollbacks/*.down.sql | sort
+          if grep -iE '^\s*(BEGIN|COMMIT)\s*;' scripts/db/concurrent_indexes_prod.sql; then
+            echo "ERROR: concurrent_indexes_prod.sql must NOT wrap CREATE INDEX CONCURRENTLY in BEGIN/COMMIT."
+            exit 1
+          fi
 
       - name: Run Phase 1 security & hygiene guards
         run: |

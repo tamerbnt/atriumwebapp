@@ -95,11 +95,19 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EPHEMERAL_FALLBACK_CIPHER_KEY = crypto.randomBytes(32);
 let warnedMissingEncKey = false;
 
+let cachedAdminSupabase: { cacheKey: string; client: SupabaseClient } | null = null;
+
 export function getAdminSupabase(): SupabaseClient | null {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !key || !url.startsWith('http')) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const cacheKey = `${url}|${key}`;
+  if (cachedAdminSupabase && cachedAdminSupabase.cacheKey === cacheKey) {
+    return cachedAdminSupabase.client;
+  }
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  cachedAdminSupabase = { cacheKey, client };
+  return client;
 }
 
 /**
@@ -134,10 +142,17 @@ function getFallbackEncryptionKey(): Buffer {
   if (raw.length >= 16) {
     return crypto.createHash('sha256').update(raw, 'utf8').digest();
   }
-  if (process.env.NODE_ENV === 'production' && !warnedMissingEncKey) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const requireStrict = process.env.REQUIRE_PROD_SECRETS === 'true';
+  if (requireStrict || isProd) {
+    throw new Error(
+      '[emailService] EMAIL_SECRET_ENCRYPTION_KEY (>=16 chars) is required in production.'
+    );
+  }
+  if (!warnedMissingEncKey) {
     warnedMissingEncKey = true;
     console.warn(
-      '[emailService] EMAIL_SECRET_ENCRYPTION_KEY not set; using ephemeral in-memory cipher key for fallback encryption.'
+      '[emailService] EMAIL_SECRET_ENCRYPTION_KEY not set; using ephemeral in-memory cipher key (dev/test only).'
     );
   }
   return EPHEMERAL_FALLBACK_CIPHER_KEY;

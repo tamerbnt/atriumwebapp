@@ -5890,14 +5890,7 @@ function applyVerifiedFacilityUserSwitch(params: {
   );
   setScreenAction(canOpenDesired ? desiredScreen : resolveLandingScreenForState(globalState));
 
-  if (
-    params.updatedPolicyRecoveryHashes !== null &&
-    params.updatedPolicyRecoveryHashes !== undefined &&
-    isSupabaseConfigured() &&
-    nextPolicies?.[bizIdForPolicy]
-  ) {
-    securityService.upsertSecurityPolicy(nextPolicies[bizIdForPolicy], params.user.id).catch(() => {});
-  }
+  // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
 }
 
 export async function confirmFacilitySwitchWithCredentialsAction(input: {
@@ -13396,10 +13389,22 @@ function createAtriumActions() {
           .upsertWallet(result.walletUpsert)
           .catch((err) => console.warn('[rewards] upsertWallet failed:', err));
       }
-      for (const entry of result.newLedgerEntries) {
+      if (party) {
         rewardsService
-          .recordLedgerEntry(entry)
-          .catch((err) => console.warn('[rewards] recordLedgerEntry failed:', err));
+          .processEventRpc({
+            businessId,
+            branchId,
+            partyId: party.id,
+            eventType: input.eventType,
+            sourceVertical: input.sourceVertical,
+            amountCentimes: input.amountCentimes,
+            excludedCentimes: input.excludedCentimes,
+            sourceRecordType: input.sourceRecordType,
+            sourceRecordId: input.sourceRecordId,
+            idempotencyKey: result.eventRecord.idempotencyKey || result.eventRecord.id,
+            staffId: globalState.currentUser?.id,
+          })
+          .catch((err) => console.warn('[rewards] processEventRpc failed:', err));
       }
       for (const prog of result.updatedPrograms) {
         rewardsService
@@ -13819,11 +13824,6 @@ function createAtriumActions() {
       rewardsService
         .upsertWallet(nextWallet)
         .catch((err) => console.warn('[rewards] upsertWallet commit failed:', err));
-      for (const entry of ledgerAdds) {
-        rewardsService
-          .recordLedgerEntry(entry)
-          .catch((err) => console.warn('[rewards] recordLedgerEntry commit failed:', err));
-      }
       rewardsService
         .commitRpc(red.id, globalState.currentUser?.id)
         .catch((err) => console.warn('[rewards] commitRpc deferred:', err));
@@ -14078,11 +14078,6 @@ function createAtriumActions() {
       rewardsService
         .upsertWallet(nextWallet)
         .catch((err) => console.warn('[rewards] upsertWallet reversal failed:', err));
-      for (const entry of reversalEntries) {
-        rewardsService
-          .recordLedgerEntry(entry)
-          .catch((err) => console.warn('[rewards] recordLedgerEntry reversal failed:', err));
-      }
       rewardsService
         .reverseRpc(red.id, reason, globalState.currentUser?.id)
         .catch((err) => console.warn('[rewards] reverseRpc deferred:', err));
@@ -14204,11 +14199,7 @@ function createAtriumActions() {
           .upsertWallet(w)
           .catch((err) => console.warn('[rewards] clawback wallet failed:', err));
       }
-      for (const entry of clawbackEntries) {
-        rewardsService
-          .recordLedgerEntry(entry)
-          .catch((err) => console.warn('[rewards] clawback ledger failed:', err));
-      }
+      // Ledger clawback entries are written server-side by atomic reward reversal RPCs (no direct client insert).
     }
   };
 
@@ -14448,8 +14439,23 @@ function createAtriumActions() {
         .upsertWallet(nextWallet)
         .catch((err) => console.warn('[rewards] manualGrant wallet failed:', err));
       rewardsService
-        .recordLedgerEntry(entry)
-        .catch((err) => console.warn('[rewards] manualGrant ledger failed:', err));
+        .manualGrantRpc({
+          businessId: party.businessId,
+          branchId: ctx.branchId,
+          partyId: party.id,
+          currencyKind:
+            input.grantKind === 'prepaid_avoir'
+              ? 'avoir'
+              : input.grantKind === 'reward_credit'
+              ? 'credit'
+              : 'points',
+          units,
+          centimesDelta,
+          reasonCode: input.reasonCode,
+          note: input.note?.trim() || undefined,
+          staffId: globalState.currentUser?.id,
+        })
+        .catch((err) => console.warn('[rewards] manualGrantRpc failed:', err));
       crmService
         .recordWalletEntry(legacyWalletMirror, globalState.currentUser?.id)
         .catch((err) => console.warn('[rewards] legacy wallet mirror failed:', err));
@@ -14780,11 +14786,7 @@ function createAtriumActions() {
           .upsertWallet(w)
           .catch((err) => console.warn('[rewards] upsertWallet expiry failed:', err));
       }
-      for (const entry of expiryEntries) {
-        rewardsService
-          .recordLedgerEntry(entry)
-          .catch((err) => console.warn('[rewards] recordLedgerEntry expiry failed:', err));
-      }
+      // Expiry ledger entries are written server-side by atomic reward RPC/cron (no direct client insert).
     }
 
     if (breakageCentimes > 0) {
@@ -27909,9 +27911,7 @@ function createAtriumActions() {
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
       notify();
-      if (twoFaCheck.updatedPolicyRecoveryHashes !== null && isSupabaseConfigured() && nextPolicies?.[bizId]) {
-        securityService.upsertSecurityPolicy(nextPolicies[bizId], user.id).catch(() => {});
-      }
+      // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
       return { success: true, user };
     }
 
@@ -28001,9 +28001,7 @@ function createAtriumActions() {
       syncResolvedMotionTierFromGlobalState();
       syncResolvedSoundPrefFromGlobalState();
       notify();
-      if (twoFaCheck.updatedPolicyRecoveryHashes !== null && isSupabaseConfigured() && nextPolicies?.[bizId]) {
-        securityService.upsertSecurityPolicy(nextPolicies[bizId], ownerUser.id).catch(() => {});
-      }
+      // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
       return { success: true, user: ownerUser };
     }
 
@@ -28213,9 +28211,7 @@ function createAtriumActions() {
     syncResolvedMotionTierFromGlobalState();
     syncResolvedSoundPrefFromGlobalState();
     notify();
-    if (twoFaCheck.updatedPolicyRecoveryHashes !== null && isSupabaseConfigured() && nextPolicies?.[bizId]) {
-      securityService.upsertSecurityPolicy(nextPolicies[bizId], candidateUser.id).catch(() => {});
-    }
+    // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
     void issueActingStaffTokenFromServer({
       businessId: bizId,
       branchId: candidateUser.branchId || globalState.currentBranchId,
@@ -35814,14 +35810,7 @@ function createAtriumActions() {
       clientCardEvents: [ev, ...(globalState.clientCardEvents || [])].slice(0, 2000),
     };
     notify();
-    if (isSupabaseConfigured()) {
-      cardService.appendCardEvent(ev, ctx.businessId, {
-        accountId: ctx.accountId,
-        staffId: globalState.currentUser?.id,
-      }).catch((err) => {
-        console.warn('[store] appendCardEvent deferred:', err?.message || err);
-      });
-    }
+    // Card events are recorded authoritatively by Express /api/cards/* endpoints (service_role).
     return ev;
   };
 
@@ -36009,15 +35998,7 @@ function createAtriumActions() {
       cardNumber: nextCard.cardNumber,
     });
 
-    if (isSupabaseConfigured()) {
-      cardService.upsertCard(nextCard, {
-        accountId: ctx.accountId,
-        branchId: ctx.branchId,
-        staffId: globalState.currentUser?.id,
-      }).catch((err) => {
-        console.warn('[store] upsertCard deferred:', err?.message || err);
-      });
-    }
+    void syncCardWithServerBackground(nextCard);
     return nextCard;
   };
 
@@ -36081,11 +36062,7 @@ function createAtriumActions() {
     })();
     void syncCardWithServerBackground(updated);
 
-    if (isSupabaseConfigured()) {
-      cardService.upsertCard(updated).catch((err) => {
-        console.warn('[store] updateClientCard deferred:', err?.message || err);
-      });
-    }
+    // Persisted authoritatively via PATCH /api/cards/:id and POST /api/cards/sync above.
     return updated;
   };
 
@@ -36116,11 +36093,7 @@ function createAtriumActions() {
     }
 
     recordClientCardEvent(cardId, 'revoked', { reason });
-    if (isSupabaseConfigured()) {
-      cardService.upsertCard(updated).catch((err) => {
-        console.warn('[store] revokeClientCard deferred:', err?.message || err);
-      });
-    }
+    // Persisted authoritatively via POST /api/cards/:id/revoke above.
     return updated;
   };
 
@@ -36178,11 +36151,7 @@ function createAtriumActions() {
     }
 
     recordClientCardEvent(cardId, 'reissued', { rotation: nextRotation });
-    if (isSupabaseConfigured()) {
-      cardService.upsertCard(updated).catch((err) => {
-        console.warn('[store] reissueClientCard deferred:', err?.message || err);
-      });
-    }
+    // Persisted authoritatively via POST /api/cards/:id/regenerate above (never overwrite server tokenHash from client).
     return updated;
   };
 
@@ -49832,7 +49801,19 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      securityService.upsertSecurityPolicy(next, globalState.currentUser?.id).catch(() => {});
+      securityService
+        .saveServerSecurityPolicy({
+          businessId: ctx.businessId,
+          requirePinOnIdle: next.requirePinOnIdle,
+          sessionTimeoutMinutes: next.sessionTimeoutMinutes,
+          pinLockMaxAttempts: next.pinLockMaxAttempts,
+          pinLockoutSeconds: next.pinLockoutSeconds,
+          logSensitiveReads: next.logSensitiveReads,
+          dataRetentionDays: next.dataRetentionDays,
+          law1807ReviewStatus: next.law1807ReviewStatus,
+          counselReviewNotes: next.counselReviewNotes ?? null,
+        })
+        .catch(() => {});
     }
     return next;
   };
@@ -50219,11 +50200,7 @@ function createAtriumActions() {
     };
     notify();
 
-    if (updatedPolicyRecoveryHashes !== null && isSupabaseConfigured()) {
-      securityService
-        .upsertSecurityPolicy(nextPolicies[bizId], candidateUser.id)
-        .catch(() => {});
-    }
+    // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
 
     void issueActingStaffTokenFromServer({
       businessId: bizId,

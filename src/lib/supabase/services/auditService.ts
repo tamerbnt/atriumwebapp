@@ -113,8 +113,7 @@ export const auditService = {
       let query = (client as any)
         .from('immutable_audit_logs')
         .select(
-          'id, account_id, business_id, branch_id, actor_staff_id, device_id, table_name, record_id, action, old_data, new_data, occurred_at',
-          { count: 'exact' }
+          'id, account_id, business_id, branch_id, actor_staff_id, device_id, table_name, record_id, action, old_data, new_data, occurred_at'
         )
         .eq('account_id', accountUuid)
         .order('occurred_at', { ascending: false })
@@ -126,9 +125,10 @@ export const auditService = {
       if (params.action) query = query.eq('action', params.action);
       if (params.cursorOccurredAt) query = query.lt('occurred_at', params.cursorOccurredAt);
 
-      const { data, error, count } = await query;
+      const { data, error } = await query;
       if (error) {
-        return { items: [], hasMore: false, totalCount: 0, error: error.message };
+        const prefix = error.code === '42501' ? 'PERMISSION_DENIED: ' : '';
+        return { items: [], hasMore: false, totalCount: 0, error: `${prefix}${error.message}` };
       }
 
       const rows = Array.isArray(data) ? data : [];
@@ -137,7 +137,7 @@ export const auditService = {
       return {
         items: sliced.map(mapAuditRow),
         hasMore,
-        totalCount: Number(count ?? sliced.length),
+        totalCount: sliced.length,
       };
     } catch (err: any) {
       return {

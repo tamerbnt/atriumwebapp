@@ -412,7 +412,10 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       setIsOverrideReasonOpen(false);
       setPendingDuplicateMember(null);
       handleValidateCheckIn(target, {
-        overrideByStaffId: currentUser?.id || 'owner_pin',
+        overrideByStaffId:
+          currentUser?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(currentUser.id)
+            ? currentUser.id
+            : undefined,
         overrideReason: reasonText,
         allowExpiredOrQuotaOverride: allowExpired,
       });

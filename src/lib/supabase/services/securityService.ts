@@ -264,6 +264,9 @@ export const securityService = {
     pinLockMaxAttempts?: number;
     pinLockoutSeconds?: number;
     logSensitiveReads?: boolean;
+    dataRetentionDays?: number;
+    law1807ReviewStatus?: 'pending_counsel_review' | 'counsel_reviewed';
+    counselReviewNotes?: string | null;
     stepUpToken?: string;
   }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; error?: string; errorCode?: string }> {
     try {

@@ -5,7 +5,10 @@ export type AtriumStorageBucket =
   | 'expense-receipts'
   | 'bat-deliverables'
   | 'site-assets'
-  | 'platform-attachments';
+  | 'platform-attachments'
+  | 'legal-vault'
+  | 'logistics-pod'
+  | 'btp-site-photos';
 
 export interface StorageUploadOptions {
   bucket: AtriumStorageBucket;
@@ -65,6 +68,28 @@ const BUCKET_RULES: Record<
       'application/illustrator',
     ]),
     allowedExts: new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'tif', 'tiff', 'svg', 'ai', 'eps']),
+  },
+  'legal-vault': {
+    maxBytes: 15 * 1024 * 1024,
+    allowedMimes: new Set([
+      'application/pdf',
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'text/plain',
+    ]),
+    allowedExts: new Set(['pdf', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'txt']),
+  },
+  'logistics-pod': {
+    maxBytes: 10 * 1024 * 1024,
+    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']),
+  },
+  'btp-site-photos': {
+    maxBytes: 15 * 1024 * 1024,
+    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']),
   },
 };
 
@@ -294,7 +319,7 @@ export const storageService = {
 
       const { data: signedData } = await client.storage
         .from(opts.bucket)
-        .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
+        .createSignedUrl(storagePath, 60 * 60); // 1 hour TTL for private buckets
 
       const { data: pubData } =
         opts.bucket === 'site-assets'

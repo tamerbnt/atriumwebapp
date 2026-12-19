@@ -7,7 +7,7 @@ set -euo pipefail
 DUMP_FILE="${DUMP_FILE:?DUMP_FILE is required}"
 SHA_FILE="${SHA_FILE:-${DUMP_FILE}.sha256}"
 TARGET_DATABASE_URL="${TARGET_DATABASE_URL:?TARGET_DATABASE_URL (ephemeral test DB) is required}"
-IS_FRESH_EPHEMERAL_DB="${IS_FRESH_EPHEMERAL_DB:-true}"
+IS_FRESH_EPHEMERAL_DB="${IS_FRESH_EPHEMERAL_DB:-false}"
 
 if [[ -f "${SHA_FILE}" ]]; then
   echo "[restore_drill] Verifying sha256 checksum..."

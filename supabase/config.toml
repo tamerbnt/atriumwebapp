@@ -6,7 +6,7 @@ project_id = "atrium-erp-crm"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "graphql_public"]
+schemas = ["public"]
 extra_search_path = ["public", "extensions"]
 # Hard cap on PostgREST rows per request to prevent unbounded memory/egress spikes
 max_rows = 1000
@@ -58,4 +58,12 @@ file_size_limit = "25MiB"
 
 [storage.buckets.legal-vault]
 public = false
-file_size_limit = "25MiB"
+file_size_limit = "15MiB"
+
+[storage.buckets.logistics-pod]
+public = false
+file_size_limit = "10MiB"
+
+[storage.buckets.btp-site-photos]
+public = false
+file_size_limit = "15MiB"

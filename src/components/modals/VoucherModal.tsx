@@ -148,7 +148,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               required
             />
             <span className="t-cap text-[var(--text-2)] px-[var(--s1)]">
-              Format: ATR-[ESSENTIAL|GROWTH|BUSINESS|SCALE]-[MO|YR|LIFE]-XXXX-XXXX
+              Format: ATR-[ESSENTIAL|GROWTH|BUSINESS|SCALE]-[MO|YR|LIFE]-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX (or legacy XXXX-XXXX)
             </span>
           </div>
 

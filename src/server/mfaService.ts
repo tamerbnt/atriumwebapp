@@ -28,10 +28,15 @@ function getMfaCipherKey(): Buffer {
       return crypto.createHash('sha256').update(devFallback, 'utf8').digest();
     }
   }
-  if (isProd && !warnedMissingMfaKey) {
+  if (isProd || process.env.REQUIRE_PROD_SECRETS === 'true') {
+    throw new Error(
+      '[mfaService] MFA_SECRET_ENCRYPTION_KEY (>=16 chars) is required in production.'
+    );
+  }
+  if (!warnedMissingMfaKey) {
     warnedMissingMfaKey = true;
     console.warn(
-      '[mfaService] MFA_SECRET_ENCRYPTION_KEY not configured in production; using ephemeral in-memory cipher key.'
+      '[mfaService] MFA_SECRET_ENCRYPTION_KEY not configured; using ephemeral in-memory cipher key (dev/test only).'
     );
   }
   return EPHEMERAL_MFA_KEY;
@@ -41,14 +46,17 @@ function getStepUpSigningSecret(): string {
   const isProd = process.env.NODE_ENV === 'production';
   const dedicated = (process.env.MFA_STEP_UP_SECRET || '').trim();
   if (dedicated.length >= 16) return dedicated;
-  if (!isProd) {
-    const devFallback = (
-      process.env.ACTING_STAFF_SECRET ||
-      process.env.AUTOID_SIGNING_SECRET ||
-      ''
-    ).trim();
-    if (devFallback.length >= 16) return devFallback;
+  if (isProd || process.env.REQUIRE_PROD_SECRETS === 'true') {
+    throw new Error(
+      '[mfaService] MFA_STEP_UP_SECRET (>=16 chars) is required in production.'
+    );
   }
+  const devFallback = (
+    process.env.ACTING_STAFF_SECRET ||
+    process.env.AUTOID_SIGNING_SECRET ||
+    ''
+  ).trim();
+  if (devFallback.length >= 16) return devFallback;
   return EPHEMERAL_STEP_UP_SECRET;
 }
 
@@ -791,6 +799,9 @@ export async function saveSecurityPolicySettings(params: {
   pinLockMaxAttempts?: number;
   pinLockoutSeconds?: number;
   logSensitiveReads?: boolean;
+  dataRetentionDays?: number;
+  law1807ReviewStatus?: 'pending_counsel_review' | 'counsel_reviewed';
+  counselReviewNotes?: string | null;
 }): Promise<SafeSecurityPolicyDto> {
   const current = await loadStoredPolicy(params.businessId, params.accountId);
   const nowIso = new Date().toISOString();
@@ -810,6 +821,18 @@ export async function saveSecurityPolicySettings(params: {
   );
   const nextLog =
     params.logSensitiveReads !== undefined ? Boolean(params.logSensitiveReads) : current.row.logSensitiveReads;
+  const nextRetentionDays = Math.max(
+    30,
+    Math.min(36500, Math.round(Number(params.dataRetentionDays ?? current.row.dataRetentionDays ?? 1825)))
+  );
+  const nextReviewStatus: 'pending_counsel_review' | 'counsel_reviewed' =
+    params.law1807ReviewStatus !== undefined
+      ? params.law1807ReviewStatus
+      : current.row.law1807ReviewStatus;
+  const nextCounselNotes =
+    params.counselReviewNotes !== undefined
+      ? params.counselReviewNotes
+      : current.row.counselReviewNotes;
 
   const admin = getAdminSupabase();
   if (!admin || !UUID_RE.test(params.businessId)) {
@@ -822,6 +845,9 @@ export async function saveSecurityPolicySettings(params: {
         pinLockMaxAttempts: nextMax,
         pinLockoutSeconds: nextLockSec,
         logSensitiveReads: nextLog,
+        dataRetentionDays: nextRetentionDays,
+        law1807ReviewStatus: nextReviewStatus,
+        counselReviewNotes: nextCounselNotes,
         version: current.row.version + 1,
         updatedAt: nowIso,
       },
@@ -838,6 +864,9 @@ export async function saveSecurityPolicySettings(params: {
     pin_lock_max_attempts: nextMax,
     pin_lockout_seconds: nextLockSec,
     log_sensitive_reads: nextLog,
+    data_retention_days: nextRetentionDays,
+    law_18_07_review_status: nextReviewStatus,
+    counsel_review_notes: nextCounselNotes ?? null,
     updated_by_staff_id:
       params.updatedByStaffId && UUID_RE.test(params.updatedByStaffId) ? params.updatedByStaffId : null,
     version: current.row.version + 1,

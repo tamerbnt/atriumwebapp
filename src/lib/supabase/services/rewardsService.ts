@@ -783,6 +783,40 @@ export const rewardsService = {
     );
   },
 
+  async manualGrantRpc(params: {
+    businessId: string;
+    branchId?: string;
+    partyId: string;
+    currencyKind: 'points' | 'credit' | 'avoir';
+    units?: number;
+    centimesDelta?: number;
+    reasonCode?: string;
+    note?: string;
+    staffId?: string;
+  }) {
+    return syncCoordinator.rpcOrQueue(
+      'rpc_reward_manual_grant',
+      {
+        p_business_id: toValidUuid(params.businessId),
+        p_party_id: toValidUuid(params.partyId),
+        p_currency_kind: params.currencyKind,
+        p_units: params.units ?? 0,
+        p_centimes_delta: Math.round(params.centimesDelta ?? 0),
+        p_reason_code: params.reasonCode || 'manual_adjustment',
+        p_note: params.note || null,
+        p_branch_id: params.branchId ? toValidUuid(params.branchId) : null,
+        p_staff_id: params.staffId ? toValidUuid(params.staffId) : null,
+      },
+      {
+        table: 'reward_ledger_entries',
+        recordId: `${params.partyId}:${Date.now()}`,
+        entityType: 'RewardLedgerEntry',
+        entityLabel: params.reasonCode || 'manual_grant',
+        localData: { ...params },
+      }
+    );
+  },
+
   async replay90dRpc(businessId: string, days = 90) {
     if (!isRewardsModuleEnabled() || isPhase2_5RpcQuarantined('rpc_reward_replay_90d')) {
       return null;

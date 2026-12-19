@@ -669,6 +669,9 @@ export const securityPolicyUpdateSchema = z
     pinLockMaxAttempts: z.number().int().min(3).max(20).optional(),
     pinLockoutSeconds: z.number().int().min(30).max(3600).optional(),
     logSensitiveReads: z.boolean().optional(),
+    dataRetentionDays: z.number().int().min(30).max(36500).optional(),
+    law1807ReviewStatus: z.enum(['pending_counsel_review', 'counsel_reviewed']).optional(),
+    counselReviewNotes: z.string().trim().max(4000).nullable().optional(),
   })
   .strict();
 

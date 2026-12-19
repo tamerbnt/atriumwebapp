@@ -70,8 +70,8 @@ export function addAnchoredMonths(
 
 /**
  * Validates license voucher format:
- *   - Canonical: ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE)-(MO|YR|LIFE)-XXXX-XXXX
- *   - Legacy:    ATR-(STARTER|PRO|ENTERPRISE)-LIFE-XXXX-XXXX
+ *   - New 128-bit: ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE)-(MO|YR|LIFE)-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX
+ *   - Legacy:      ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-XXXX-XXXX
  * Note: Scale does not offer a Lifetime option.
  */
 export function validateVoucherCode(code: string): {
@@ -94,14 +94,14 @@ export function validateVoucherCode(code: string): {
 
   const cleanCode = code.trim().toUpperCase();
   const pattern =
-    /^ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+    /^ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-(?:[A-Z0-9]{4}-[A-Z0-9]{4}|[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8})$/;
   const match = cleanCode.match(pattern);
 
   if (!match) {
     return {
       isValid: false,
       error:
-        'Invalid license format. Expected: ATR-{TIER}-{MO|YR|LIFE}-XXXX-XXXX (e.g. ATR-GROWTH-LIFE-E5F6-G7H8)',
+        'Invalid license format. Expected: ATR-{TIER}-{MO|YR|LIFE}-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX (or legacy XXXX-XXXX)',
     };
   }
 

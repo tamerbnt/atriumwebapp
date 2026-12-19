@@ -135,20 +135,32 @@ function getSigningKey(): string {
   if (configured && configured.length >= 16) {
     return configured;
   }
-  if (IS_PROD && !warnedMissingAutoIdSecret) {
+  if (IS_PROD || process.env.REQUIRE_PROD_SECRETS === 'true') {
+    throw new Error(
+      '[Atrium Server] AUTOID_SIGNING_SECRET (>=16 chars) is required in production.'
+    );
+  }
+  if (!warnedMissingAutoIdSecret) {
     warnedMissingAutoIdSecret = true;
     console.warn(
-      '[Atrium Server] AUTOID_SIGNING_SECRET is missing or <16 chars in production; using ephemeral key.'
+      '[Atrium Server] AUTOID_SIGNING_SECRET is missing or <16 chars; using ephemeral key (dev/test only).'
     );
   }
   return EPHEMERAL_SIGNING_KEY;
 }
 
+let cachedAuthVerifier: { cacheKey: string; client: ReturnType<typeof createClient<any>> } | null = null;
 function getSupabaseAuthVerifier() {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
   const key = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
   if (!url || !key || !url.startsWith('http')) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const cacheKey = `${url}|${key}`;
+  if (cachedAuthVerifier && cachedAuthVerifier.cacheKey === cacheKey) {
+    return cachedAuthVerifier.client;
+  }
+  const client = createClient<any>(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  cachedAuthVerifier = { cacheKey, client };
+  return client;
 }
 
 function isBlockedPrivateOrLoopbackHost(rawHost: string): boolean {
@@ -1670,7 +1682,17 @@ async function createApp() {
       res.status(400).json({ ok: false, error: 'Invalid security policy payload.' });
       return;
     }
-    const { businessId, requirePinOnIdle, sessionTimeoutMinutes, pinLockMaxAttempts, pinLockoutSeconds, logSensitiveReads } = parsed.data;
+    const {
+      businessId,
+      requirePinOnIdle,
+      sessionTimeoutMinutes,
+      pinLockMaxAttempts,
+      pinLockoutSeconds,
+      logSensitiveReads,
+      dataRetentionDays,
+      law1807ReviewStatus,
+      counselReviewNotes,
+    } = parsed.data;
     const authz = await resolveBusinessAuthorization({ req, businessId });
     if (!authz.allowed) {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
@@ -1706,6 +1728,9 @@ async function createApp() {
         pinLockMaxAttempts,
         pinLockoutSeconds,
         logSensitiveReads,
+        dataRetentionDays,
+        law1807ReviewStatus,
+        counselReviewNotes,
       });
       res.json({ ok: true, policy });
     } catch (err) {
@@ -3805,15 +3830,13 @@ async function createApp() {
       return;
     }
 
-    const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-    if (!url || !key || !url.startsWith('http')) {
+    const admin = getAdminSupabase();
+    if (!admin) {
       res.json({ ok: true, deleted: 0, mode: 'local' });
       return;
     }
 
     try {
-      const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
       const { error } = await admin.storage.from('site-assets').remove(safePaths);
       if (error) {
         res.status(400).json({ ok: false, error: error.message });
@@ -4045,7 +4068,11 @@ async function createApp() {
   // =========================================================================
   app.get('/api/integrations/email', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const state = await getOwnerEmailState(ownerUserId);
       res.setHeader('Cache-Control', 'private, no-store');
       res.json({ ok: true, state });
@@ -4057,7 +4084,11 @@ async function createApp() {
 
   app.get('/api/integrations/email/audit', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : undefined;
       const branchId = typeof req.query.branchId === 'string' ? req.query.branchId.trim() : undefined;
       const limit = Number(req.query.limit || 25);
@@ -4079,7 +4110,11 @@ async function createApp() {
 
   app.put('/api/integrations/email/draft', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const body = (req.body || {}) as Record<string, unknown>;
       const step = body.wizardStep === 3 ? 3 : body.wizardStep === 2 ? 2 : 1;
       const draft = body.draft && typeof body.draft === 'object' ? (body.draft as Record<string, unknown>) : {};
@@ -4104,7 +4139,11 @@ async function createApp() {
 
   app.post('/api/integrations/email/test-connect', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const body = (req.body || {}) as Record<string, unknown>;
       const result = await testAndConnectBrevo({
         ownerUserId,
@@ -4126,7 +4165,11 @@ async function createApp() {
 
   app.post('/api/integrations/email/test-send', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const body = (req.body || {}) as Record<string, unknown>;
       const toEmail = typeof body.toEmail === 'string' ? body.toEmail.trim() : '';
       const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : 'default';
@@ -4166,7 +4209,11 @@ async function createApp() {
 
   app.put('/api/integrations/email/mode', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const body = (req.body || {}) as Record<string, unknown>;
       const state = await updateOwnerEmailMode({
         ownerUserId,
@@ -4183,7 +4230,11 @@ async function createApp() {
 
   app.put('/api/integrations/email/assignments', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const body = (req.body || {}) as Record<string, unknown>;
       const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
       const connectionId = typeof body.connectionId === 'string' ? body.connectionId.trim() : '';
@@ -4206,7 +4257,11 @@ async function createApp() {
 
   app.delete('/api/integrations/email/:connectionId', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      if (!ownerUserId) {
+        res.status(401).json({ ok: false, errorCode: 'owner_required' });
+        return;
+      }
       const connectionId = String(req.params.connectionId || '').trim();
       if (!connectionId) {
         res.status(400).json({ ok: false, errorCode: 'invalid_input' });
@@ -4363,7 +4418,11 @@ async function createApp() {
 
     if (isCronAuthorized) {
       try {
-        const bodyOwner = typeof req.body?.ownerUserId === 'string' ? req.body.ownerUserId.trim() : 'demo-owner';
+        const bodyOwner = typeof req.body?.ownerUserId === 'string' ? req.body.ownerUserId.trim() : (IS_PROD ? '' : 'demo-owner');
+        if (!bodyOwner) {
+          res.status(400).json({ ok: false, errorCode: 'missing_owner_user_id' });
+          return;
+        }
         const summary = await processQueuedEmails({ ownerUserId: bodyOwner });
         res.json({ ok: true, ...summary, dailyLimit: BREVO_DAILY_LIMIT });
       } catch (err) {
@@ -4375,7 +4434,11 @@ async function createApp() {
 
     await requireOwnerSession(req, res, async () => {
       try {
-        const ownerUserId = (req as AuthedRequest).authUserId || 'demo-owner';
+        const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+        if (!ownerUserId) {
+          res.status(401).json({ ok: false, errorCode: 'owner_required' });
+          return;
+        }
         const summary = await processQueuedEmails({ ownerUserId });
         res.json({ ok: true, ...summary, dailyLimit: BREVO_DAILY_LIMIT });
       } catch (err) {
@@ -5033,13 +5096,10 @@ async function createApp() {
     }
     const token = String(req.params.token || '').trim();
     const origin = resolveSafeOrigin(req, IS_PROD) || '';
-    const lockKey = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
-    const unlockLock = await checkCardUnlockLockoutPersistent(lockKey);
-    const phoneLast4Input =
-      typeof req.query.unlock === 'string' && !unlockLock.locked ? req.query.unlock : '';
     const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
+    // Phone-last-4 unlock is accepted strictly via POST /c/:token/unlock (never via URL query string).
     const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin, {
-      phoneLast4Input,
+      phoneLast4Input: '',
       rewardSnapshot,
     });
     if (statusCode === 404 || statusCode === 410) {

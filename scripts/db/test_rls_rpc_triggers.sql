@@ -92,4 +92,63 @@ BEGIN
   END IF;
 END $$;
 
+-- 38. Phase B Hardening — Revokes, Audit Immutability, Vouchers & Card Cooldown
+DO $$
+DECLARE
+  v_anon_definer_count integer;
+BEGIN
+  -- No non-trigger SECURITY DEFINER function in public should be executable by anon
+  SELECT count(*) INTO v_anon_definer_count
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.prosecdef = true
+    AND p.prorettype <> 'trigger'::regtype
+    AND p.prorettype <> 'event_trigger'::regtype
+    AND has_function_privilege('anon', p.oid, 'EXECUTE');
+
+  IF v_anon_definer_count > 0 THEN
+    RAISE EXCEPTION 'SECURITY_FAILED: % SECURITY DEFINER functions still executable by anon', v_anon_definer_count;
+  END IF;
+
+  -- Verify immutable_audit_logs mutation block trigger exists
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger tg
+    JOIN pg_class cl ON cl.oid = tg.tgrelid
+    WHERE cl.relname = 'immutable_audit_logs'
+      AND tg.tgname = 'trg_immutable_audit_logs_no_mutate'
+      AND NOT tg.tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'MISSING_TRIGGER: trg_immutable_audit_logs_no_mutate';
+  END IF;
+
+  -- Verify atomic card check-in RPC exists and is revoked from anon/authenticated
+  IF to_regprocedure('public.record_card_checkin_with_cooldown(uuid, uuid, uuid, uuid, text, integer)') IS NULL THEN
+    RAISE EXCEPTION 'MISSING_RPC: public.record_card_checkin_with_cooldown';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.record_card_checkin_with_cooldown(uuid, uuid, uuid, uuid, text, integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'SECURITY_FAILED: record_card_checkin_with_cooldown must be service_role only';
+  END IF;
+
+  -- Verify server-only email tables are not accessible to authenticated
+  IF to_regclass('public.email_connections') IS NOT NULL
+     AND has_table_privilege('authenticated', 'public.email_connections', 'SELECT') THEN
+    RAISE EXCEPTION 'SECURITY_FAILED: email_connections must not be readable by authenticated';
+  END IF;
+  IF to_regclass('public.email_owner_settings') IS NOT NULL
+     AND has_table_privilege('authenticated', 'public.email_owner_settings', 'SELECT') THEN
+    RAISE EXCEPTION 'SECURITY_FAILED: email_owner_settings must not be readable by authenticated';
+  END IF;
+
+  -- Verify redeem_license_voucher (3-arg) uses code_hash strictly and generate_license_vouchers uses gen_random_bytes(16)
+  IF to_regprocedure('public.redeem_license_voucher(uuid, text, text)') IS NOT NULL
+     AND position('code_hash = v_code_hash' IN pg_get_functiondef('public.redeem_license_voucher(uuid, text, text)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'SECURITY_FAILED: redeem_license_voucher must query by code_hash';
+  END IF;
+  IF to_regprocedure('public.generate_license_vouchers(integer, integer, text, text, text, integer)') IS NOT NULL
+     AND position('gen_random_bytes(16)' IN pg_get_functiondef('public.generate_license_vouchers(integer, integer, text, text, text, integer)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'SECURITY_FAILED: generate_license_vouchers must use 128-bit gen_random_bytes(16)';
+  END IF;
+END $$;
+
 ROLLBACK;
