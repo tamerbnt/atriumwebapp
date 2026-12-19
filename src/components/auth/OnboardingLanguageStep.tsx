@@ -122,17 +122,6 @@ export const OnboardingLanguageStep: React.FC<OnboardingLanguageStepProps> = ({
           );
         })}
       </div>
-
-      <p
-        style={{ '--cascade-idx': 5, '--cascade-step': '46ms' } as React.CSSProperties}
-        className="onb-cascade-item onb-cascade-text t-cap text-[var(--ob-text-dim,#BFA395)] text-center"
-      >
-        {isAr
-          ? 'يمكنك تغيير لغة الواجهة في أي وقت من الإعدادات.'
-          : isFr
-          ? 'Vous pourrez modifier la langue à tout moment dans les paramètres.'
-          : 'You can change your interface language anytime in Settings.'}
-      </p>
     </div>
   );
 };

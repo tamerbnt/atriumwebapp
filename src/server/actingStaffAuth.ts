@@ -1,4 +1,9 @@
 import crypto from 'node:crypto';
+import {
+  clearPersistentLock,
+  getPersistentLockStatus,
+  recordPersistentLockFailure,
+} from './rateLimitStore';
 
 export interface ActingStaffClaims {
   v: 1;
@@ -158,6 +163,49 @@ export function recordFailedPinAttempt(
 
 export function clearPinLockout(businessId: string, terminalId: string): void {
   lockoutMap.delete(getLockKey(businessId, terminalId));
+}
+
+export async function getPinLockStatusPersistent(
+  businessId: string,
+  terminalId: string,
+  nowMs = Date.now(),
+  maxAttempts?: number
+): Promise<{
+  locked: boolean;
+  failedAttempts: number;
+  remainingAttempts: number;
+  retryAfterSeconds: number;
+}> {
+  const effectiveMax = normalizeMaxAttempts(maxAttempts);
+  const key = `pin:${getLockKey(businessId, terminalId)}`;
+  return getPersistentLockStatus(key, effectiveMax, nowMs);
+}
+
+export async function recordFailedPinAttemptPersistent(
+  businessId: string,
+  terminalId: string,
+  nowMs = Date.now(),
+  maxAttempts?: number,
+  lockoutSeconds?: number
+): Promise<{
+  locked: boolean;
+  failedAttempts: number;
+  remainingAttempts: number;
+  retryAfterSeconds: number;
+}> {
+  const effectiveMax = normalizeMaxAttempts(maxAttempts);
+  const effectiveLockoutSec = normalizeLockoutSeconds(lockoutSeconds);
+  const key = `pin:${getLockKey(businessId, terminalId)}`;
+  return recordPersistentLockFailure(key, effectiveMax, effectiveLockoutSec, nowMs);
+}
+
+export async function clearPinLockoutPersistent(
+  businessId: string,
+  terminalId: string
+): Promise<void> {
+  const key = getLockKey(businessId, terminalId);
+  lockoutMap.delete(key);
+  await clearPersistentLock(`pin:${key}`);
 }
 
 export function issueActingStaffToken(params: {

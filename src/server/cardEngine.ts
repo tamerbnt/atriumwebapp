@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { checkPersistentRateLimit } from './rateLimitStore';
 import {
   buildCardShortUrl,
   CARD_TEMPLATE_REGISTRY,
@@ -165,6 +166,14 @@ export function checkCardScanRateLimit(key: string, maxPerMinute = 60): {
     };
   }
   return { allowed: true, retryAfterSec: 0 };
+}
+
+export async function checkCardScanRateLimitPersistent(
+  key: string,
+  maxPerMinute = 60,
+  windowMs = 60_000
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  return checkPersistentRateLimit(`card:${key}`, maxPerMinute, windowMs);
 }
 
 function appendServerCardEvent(

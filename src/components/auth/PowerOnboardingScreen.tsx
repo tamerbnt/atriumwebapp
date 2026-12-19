@@ -940,6 +940,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const hasDiscoveryCategorySignal = verticalInference.hasSignal;
   const hasSelectedCategory = Boolean(manualCategoryOverride);
   const activeCategory = manualCategoryOverride || derivedCategory;
+  const orderedStep8Categories = useMemo(() => {
+    const prioritized: BusinessCategory[] = [];
+    if (hasDiscoveryCategorySignal && derivedCategory) {
+      prioritized.push(derivedCategory);
+    }
+    if (manualCategoryOverride && !prioritized.includes(manualCategoryOverride)) {
+      prioritized.unshift(manualCategoryOverride);
+    } else if (manualCategoryOverride && prioritized[0] !== manualCategoryOverride) {
+      const filtered = prioritized.filter((c) => c !== manualCategoryOverride);
+      filtered.unshift(manualCategoryOverride);
+      return [...filtered, ...ALL_BUSINESS_CATEGORIES.filter((cat) => !filtered.includes(cat))];
+    }
+    const rest = ALL_BUSINESS_CATEGORIES.filter((cat) => !prioritized.includes(cat));
+    return [...prioritized, ...rest];
+  }, [manualCategoryOverride, hasDiscoveryCategorySignal, derivedCategory]);
   const activeCategoryTitle =
     CATEGORY_SECTOR_CONTEXT[activeCategory]?.title[language] ||
     CATEGORY_METADATA[activeCategory].title;
@@ -1662,11 +1677,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     );
   };
 
-  // Floating individual controls for Language step & Steps 1..10 (buttons float alone with zero bar container)
+  // Floating individual controls for Language step & Steps 1..11 (buttons float alone with zero bar container)
   const renderFloatingBottomNavigation = () => {
-    if (isAuthStage || currentStep >= 11) return null;
+    if (isAuthStage) return null;
     const continueConfig = getContinueConfig();
     const isStep8 = currentStep === 8;
+    const isStep11 = currentStep === 11;
     const primaryBtnHeight = isStep8 ? 44 : 36;
     const navGroupKey = isLanguageStage
       ? 'nav-lang'
@@ -1676,6 +1692,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       ? 'nav-s8'
       : currentStep === 10
       ? 'nav-s10'
+      : isStep11
+      ? 'nav-s11'
       : 'nav-s9';
 
     return (
@@ -1692,6 +1710,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               ? 'max-w-[1180px]'
               : currentStep === 10
               ? 'max-w-[1120px]'
+              : isStep11
+              ? 'max-w-[960px]'
               : isLanguageStage
               ? 'max-w-[780px]'
               : 'max-w-[880px]'
@@ -1699,6 +1719,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         >
           <button
             type="button"
+            disabled={isStep11 && isLaunchingToDashboard}
             data-sq="ctl-sm"
             data-sq-border="solid"
             onClick={() => {
@@ -1713,7 +1734,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               }
               goToStepImmediate(Math.max(0, currentStep - 1));
             }}
-            className="pointer-events-auto h-[36px] px-[14px] flex items-center gap-[6px] rounded-[var(--r-ctl-sm,10px)] t-small font-semibold bg-white/[0.06] backdrop-blur-md [--sq-stroke:rgba(255,255,255,0.14)] text-[#FAF5F0] hover:bg-white/[0.12] transition-colors cursor-pointer active:scale-95 shrink-0"
+            className="pointer-events-auto h-[36px] px-[14px] flex items-center gap-[6px] rounded-[var(--r-ctl-sm,10px)] t-small font-semibold bg-white/[0.08] backdrop-blur-md border border-white/15 [--sq-stroke:rgba(255,255,255,0.16)] text-[#FAF5F0] hover:bg-white/[0.16] transition-colors cursor-pointer active:scale-95 shrink-0 disabled:opacity-40"
           >
             <ChevronLeft
               size={15}
@@ -1725,6 +1746,30 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           </button>
 
           <div className="pointer-events-auto flex items-center gap-[var(--s2,8px)] sm:gap-[var(--s3,12px)] ms-auto">
+            {currentStep >= 1 && currentStep <= DISCOVERY_STEP_COUNT && (
+              <button
+                type="button"
+                data-sq="ctl-sm"
+                data-sq-border="solid"
+                data-testid="onb-skip-discovery"
+                onClick={() => {
+                  setFlowStepError(null);
+                  goToStepImmediate(8);
+                }}
+                className="h-[36px] px-[14px] rounded-[var(--r-ctl-sm,10px)] border border-white/20 [--sq-stroke:rgba(255,255,255,0.2)] bg-white/[0.10] backdrop-blur-md hover:bg-white/[0.18] text-[#FAF5F0] t-small font-semibold inline-flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>
+                  {isAr ? 'تخطي للاختيار' : isFr ? 'Passer cette phase' : 'Skip Discovery'}
+                </span>
+                <ArrowRight
+                  size={14}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={isAr ? 'rotate-180' : ''}
+                />
+              </button>
+            )}
+
             {currentStep === 10 && (
               <button
                 type="button"
@@ -1732,7 +1777,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 data-sq-border="solid"
                 data-testid="onb-skip-forfait-trial"
                 onClick={() => commitForfaitSelectionAndContinue(true)}
-                className="h-[36px] px-[14px] rounded-[var(--r-ctl-sm,10px)] [--sq-stroke:rgba(255,255,255,0.14)] bg-white/[0.06] backdrop-blur-md hover:bg-white/[0.12] text-[#FAF5F0] t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-[36px] px-[14px] rounded-[var(--r-ctl-sm,10px)] border border-white/20 [--sq-stroke:rgba(255,255,255,0.2)] bg-white/[0.10] backdrop-blur-md hover:bg-white/[0.18] text-[#FAF5F0] t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Sparkles size={14} strokeWidth={2} aria-hidden="true" className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
                 <span>
@@ -1745,23 +1790,55 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               </button>
             )}
 
-            {continueConfig && (
-              <LiquidButton
-                key={`onb-continue-btn-${isStep8 ? 'lg' : 'std'}`}
-                kind="continue"
-                size={primaryBtnHeight}
-                holdMs={550}
-                onPress={continueConfig.onClick}
-                aria-label={primaryContinueLabel}
-                labels={{
-                  idle: primaryContinueLabel,
-                  busy: primaryContinueLabel,
-                  done: primaryContinueLabel,
-                  error: primaryContinueLabel,
-                }}
-                id={continueConfig.id}
-                className="shrink-0"
-              />
+            {isStep11 ? (
+              <button
+                type="button"
+                id="onb-step-11-launch"
+                data-testid="onb-proceed-to-app"
+                disabled={isLaunchingToDashboard}
+                onClick={() => handleLaunchWorkspace(selectedPlanLaunch)}
+                className="h-[44px] px-[22px] rounded-[13px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold leading-none text-[15px] inline-flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(201,70,31,0.42)] hover:shadow-[0_16px_34px_rgba(201,70,31,0.54)] active:scale-[0.985] transition-[background-color,box-shadow,transform] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+              >
+                <Rocket size={17} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
+                <span>
+                  {isLaunchingToDashboard
+                    ? isAr
+                      ? 'جارٍ تحضير مساحتك...'
+                      : isFr
+                      ? 'Préparation en cours...'
+                      : 'Preparing workspace...'
+                    : isAr
+                    ? 'الانتقال إلى تطبيقك'
+                    : isFr
+                    ? 'Accéder à votre application'
+                    : 'Proceed to your app'}
+                </span>
+                <ArrowRight
+                  size={17}
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                  className={`shrink-0 ${isAr ? 'rotate-180' : ''}`}
+                />
+              </button>
+            ) : (
+              continueConfig && (
+                <LiquidButton
+                  key={`onb-continue-btn-${isStep8 ? 'lg' : 'std'}`}
+                  kind="continue"
+                  size={primaryBtnHeight}
+                  holdMs={550}
+                  onPress={continueConfig.onClick}
+                  aria-label={primaryContinueLabel}
+                  labels={{
+                    idle: primaryContinueLabel,
+                    busy: primaryContinueLabel,
+                    done: primaryContinueLabel,
+                    error: primaryContinueLabel,
+                  }}
+                  id={continueConfig.id}
+                  className="shrink-0"
+                />
+              )
             )}
           </div>
         </div>
@@ -1769,139 +1846,101 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     );
   };
 
-  // Shared Renderer: Progress Track (7 Always-Skippable Discovery Steps vs 3 Obligatory Setup Stages)
+  // Shared Renderer: Minimal segmented progress indicator matching OnboardingShowcaseCard (zero text)
   const renderProgressTrack = (centered: boolean) => {
-    if (isLanguageStage) return null;
-    if (currentStep >= 1 && currentStep <= DISCOVERY_STEP_COUNT) {
-      return (
-        <div
-          key="track-discovery"
-          style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
-          className={`onb-cascade-item onb-cascade-text flex flex-wrap items-center gap-[var(--s3,12px)] shrink-0 ${
-            centered ? 'justify-center' : 'justify-start'
-          }`}
-        >
-          <div className="flex items-center gap-[var(--s2,8px)]">
-            <div className="flex items-center gap-[var(--s2,8px)]">
-              {Array.from({ length: DISCOVERY_STEP_COUNT }, (_, i) => i + 1).map((idx) => {
-                const isActive = currentStep === idx;
-                const isCompleted = currentStep > idx;
-                const canNavigate = idx <= maxDiscoveryStep;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={!canNavigate}
-                    onClick={() => {
-                      if (canNavigate) goToStepImmediate(idx);
-                    }}
-                    title={isAr ? `المرحلة ${idx}` : isFr ? `Étape ${idx}` : `Step ${idx}`}
-                    aria-label={isAr ? `المرحلة ${idx}` : isFr ? `Étape ${idx}` : `Step ${idx}`}
-                    className={`h-[var(--s1,4px)] rounded-full transition-all duration-300 ${
-                      canNavigate ? 'cursor-pointer' : 'cursor-default opacity-55'
-                    } ${
-                      isActive
-                        ? 'w-[var(--tile-m,40px)] bg-[var(--ob-amber,#FF8F63)] shadow-[0_0_12px_rgba(255,143,99,0.55)]'
-                        : isCompleted
-                        ? 'w-[var(--s4,16px)] bg-[#F0DACF]/55 hover:bg-[#F0DACF]/85'
-                        : canNavigate
-                        ? 'w-[var(--s4,16px)] bg-white/30 hover:bg-white/50'
-                        : 'w-[var(--s4,16px)] bg-white/20'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-            <span
-              data-testid="onb-discovery-counter"
-              className="t-cap font-medium text-[var(--ob-text-dim,#BFA395)] tabular-nums ms-[4px]"
-            >
-              {String(currentStep).padStart(2, '0')} / {String(DISCOVERY_STEP_COUNT).padStart(2, '0')}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            data-testid="onb-skip-discovery"
-            data-sq="ctl-sm"
-            data-sq-border="solid"
-            onClick={() => {
-              setFlowStepError(null);
-              goToStepImmediate(8);
-            }}
-            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] t-small font-semibold text-[#FAF5F0] inline-flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
-          >
-            <span>
-              {isAr ? 'تخطي للاختيار' : isFr ? 'Passer cette phase' : 'Skip Discovery'}
-            </span>
-            <ArrowRight size={14} strokeWidth={2} aria-hidden="true" className={isAr ? 'rotate-180' : ''} />
-          </button>
-        </div>
-      );
-    }
-
-    const obligatoryStages = [
+    const activeIndex = isLanguageStage ? 0 : Math.min(MAX_ONBOARDING_STEP, Math.max(0, currentStep));
+    const segments: Array<{ idx: number; label: string; canNavigate: boolean; onClick: () => void }> = [
       {
-        step: 8,
-        num: '08',
+        idx: 0,
+        label: isAr ? 'اللغة' : isFr ? 'Langue' : 'Language',
+        canNavigate: !isLanguageStage,
+        onClick: () => {
+          setShowLanguageStep(true);
+          goToStepImmediate(0);
+        },
+      },
+      ...Array.from({ length: DISCOVERY_STEP_COUNT }, (_, i) => {
+        const stepNum = i + 1;
+        return {
+          idx: stepNum,
+          label: isAr ? `المرحلة ${stepNum}` : isFr ? `Étape ${stepNum}` : `Step ${stepNum}`,
+          canNavigate: !isLanguageStage && stepNum <= maxDiscoveryStep && stepNum !== currentStep,
+          onClick: () => {
+            setShowLanguageStep(false);
+            goToStepImmediate(stepNum);
+          },
+        };
+      }),
+      {
+        idx: 8,
         label: isAr ? 'القطاع' : isFr ? 'Secteur' : 'Category',
+        canNavigate: currentStep > 8,
+        onClick: () => goToStepImmediate(8),
       },
       {
-        step: 9,
-        num: '09',
+        idx: 9,
         label: isAr ? 'بيانات المؤسسة' : isFr ? 'Entreprise' : 'Business Info',
+        canNavigate: currentStep > 9,
+        onClick: () => goToStepImmediate(9),
       },
       {
-        step: 10,
-        num: '10',
+        idx: 10,
         label: isAr ? 'الباقة' : isFr ? 'Forfait' : 'Plan',
+        canNavigate: currentStep > 10,
+        onClick: () => goToStepImmediate(10),
       },
       {
-        step: 11,
-        num: '11',
+        idx: 11,
         label: isAr ? 'الانطلاق' : isFr ? 'Bienvenue' : 'Launch',
+        canNavigate: false,
+        onClick: () => goToStepImmediate(11),
       },
     ];
 
     return (
       <div
-        key={`track-obligatory-${currentStep}`}
-        data-testid="onb-obligatory-stepper"
-        style={{ '--cascade-idx': 0, '--cascade-step': '46ms' } as React.CSSProperties}
-        className={`onb-cascade-item onb-cascade-text flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0 ${
+        role="tablist"
+        aria-label={isAr ? 'تقدم الإعداد' : isFr ? 'Progression de la configuration' : 'Onboarding progress'}
+        data-testid="onb-progress-indicator"
+        className={`flex items-center gap-[6px] sm:gap-[var(--s2,8px)] w-full max-w-[460px] shrink-0 ${
           centered ? 'justify-center' : 'justify-start'
         }`}
       >
-        {obligatoryStages.map((stage, idx) => {
-          const isActive = currentStep === stage.step;
-          const isCompleted = currentStep > stage.step;
-          const canNavigateBack = stage.step < currentStep;
+        {segments.map((seg) => {
+          const isActive = seg.idx === activeIndex;
+          const isPast = seg.idx < activeIndex;
+          const fillScale = isPast || isActive ? 1 : 0;
 
           return (
-            <React.Fragment key={stage.step}>
-              <button
-                type="button"
-                disabled={!canNavigateBack}
-                onClick={() => {
-                  if (canNavigateBack) goToStepImmediate(stage.step);
-                }}
-                className={`h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] inline-flex items-center gap-[var(--s2,8px)] t-small font-semibold transition-colors tabular-nums ${
-                  isActive
-                    ? 'bg-[var(--brand-on-dark,#FF8F63)]/18 text-[var(--brand-on-dark,#FF8F63)] border border-[var(--brand-on-dark,#FF8F63)]/45'
-                    : isCompleted
-                    ? 'bg-white/[0.08] text-[#FAF5F0] hover:bg-white/[0.14] cursor-pointer'
-                    : 'bg-white/[0.03] text-[var(--ob-text-dim,#BFA395)]/70 cursor-default'
-                }`}
-              >
-                <span>{stage.num}</span>
-                <span>{stage.label}</span>
-              </button>
-              {idx < obligatoryStages.length - 1 && (
-                <span aria-hidden="true" className="text-[var(--ob-text-dim,#BFA395)]/40 t-small">
-                  /
-                </span>
-              )}
-            </React.Fragment>
+            <button
+              key={seg.idx}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-label={seg.label}
+              disabled={!seg.canNavigate && !isActive}
+              onClick={() => {
+                if (seg.canNavigate) seg.onClick();
+              }}
+              className={`group/dot py-2 flex-1 max-w-[36px] rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--brand-on-dark,#FF8F63)] ${
+                seg.canNavigate ? 'cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <span className="block h-[3px] w-full rounded-full bg-white/30 overflow-hidden transition-colors group-hover/dot:bg-white/45">
+                <span
+                  className={`block h-full w-full rounded-full transition-transform duration-300 ${
+                    isAr ? 'origin-right' : 'origin-left'
+                  } ${
+                    isActive
+                      ? 'bg-[var(--brand-on-dark,#FF8F63)] shadow-[0_0_8px_rgba(255,143,99,0.75)]'
+                      : 'bg-white/80'
+                  }`}
+                  style={{
+                    transform: `scaleX(${fillScale})`,
+                  }}
+                />
+              </span>
+            </button>
           );
         })}
       </div>
@@ -1909,7 +1948,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   };
 
   // Shared Renderer: Eyebrow + Headline + Subtext Visual Hierarchy Unit with Cascade Reveal
-  const renderQuestionHeader = (centered: boolean, showStepEyebrow = true) => {
+  const renderQuestionHeader = (
+    centered: boolean,
+    showStepEyebrow = true,
+    showSubtext = true
+  ) => {
     const meta = isLanguageStage
       ? {
           eyebrow: isAr ? 'تفضيلات اللغة' : isFr ? 'Préférence linguistique' : 'Language Preference',
@@ -1965,7 +2008,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             meta.title
           )}
         </h1>
-        {meta.subtext && (
+        {showSubtext && meta.subtext && (
           <p
             style={{ '--cascade-idx': 2, '--cascade-step': '52ms' } as React.CSSProperties}
             className={`onb-cascade-item onb-cascade-text text-[var(--ob-text-muted,#D9BEB0)] ${
@@ -2005,9 +2048,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         <main
           ref={mainScrollRef}
           className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(8px,1.5dvh,20px)] ${
-            !isAuthStage && currentStep < 11
+            !isAuthStage
               ? 'pb-[78px] overflow-y-auto'
-              : isAuthStage && !isTightHeight
+              : !isTightHeight
               ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible'
               : 'pb-[32px] overflow-y-auto'
           } flex-1 min-h-0 flex flex-col items-center`}
@@ -2427,7 +2470,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 <div className="flex flex-col items-center gap-[var(--s2,8px)] w-full max-w-[780px]">
                   <div className="flex items-center justify-center">
                     <OnboardingBrandLockup
-                      variant="mark"
+                      variant="horizontal"
                       height={isCompactHeight ? 28 : 34}
                       stepKey={currentStep}
                       isReducedMotion={isReducedMotion}
@@ -2435,7 +2478,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   </div>
                   {renderProgressTrack(true)}
                 </div>
-                {renderQuestionHeader(true, true)}
+                {renderQuestionHeader(true, false, false)}
               </div>
 
               {/* Zone 3: Centered Active Step Body (cards & text drive their own full-contrast cascade) */}
@@ -3250,7 +3293,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               {/* ------------------------------------------------------------- */}
               {currentStep === 8 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--s3,12px)] w-full pb-2">
-                  {ALL_BUSINESS_CATEGORIES.map((cat, idx) => {
+                  {orderedStep8Categories.map((cat, idx) => {
                     const isSelected = manualCategoryOverride === cat;
                     const isRecommended = hasDiscoveryCategorySignal && derivedCategory === cat;
                     const sector = CATEGORY_SECTOR_CONTEXT[cat];
@@ -4475,60 +4518,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           </span>
                         </div>
                       </div>
-
-                      {/* Action Footer: Back + Prominent Launch CTA */}
-                      <div className="w-full flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-1">
-                        <button
-                          type="button"
-                          disabled={isLaunchingToDashboard}
-                          onClick={() => goToStepImmediate(10)}
-                          className="h-[40px] px-4 rounded-[12px] bg-white/[0.05] hover:bg-white/[0.1] t-small font-medium text-[var(--ob-text-muted,#CBB6A8)] hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
-                        >
-                          <ChevronLeft
-                            size={15}
-                            strokeWidth={2}
-                            aria-hidden="true"
-                            className={isAr ? 'rotate-180' : ''}
-                          />
-                          <span>
-                            {isAr
-                              ? 'العودة لتغيير الباقة'
-                              : isFr
-                              ? 'Retour au choix du forfait'
-                              : 'Back to plan selection'}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          id="onb-step-11-launch"
-                          data-testid="onb-proceed-to-app"
-                          disabled={isLaunchingToDashboard}
-                          onClick={() => handleLaunchWorkspace(selectedPlanLaunch)}
-                          className="w-full sm:w-auto min-w-[260px] h-[48px] sm:h-[52px] px-[26px] rounded-[15px] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold leading-none text-[clamp(16px,2vw,19px)] inline-flex items-center justify-center gap-2.5 shadow-[0_14px_32px_rgba(201,70,31,0.4)] hover:shadow-[0_18px_40px_rgba(201,70,31,0.52)] active:scale-[0.985] transition-[background-color,box-shadow,transform] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Rocket size={19} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
-                          <span>
-                            {isLaunchingToDashboard
-                              ? isAr
-                                ? 'جارٍ تحضير مساحتك...'
-                                : isFr
-                                ? 'Préparation en cours...'
-                                : 'Preparing workspace...'
-                              : isAr
-                              ? 'الانتقال إلى تطبيقك'
-                              : isFr
-                              ? 'Accéder à votre application'
-                              : 'Proceed to your app'}
-                          </span>
-                          <ArrowRight
-                            size={19}
-                            strokeWidth={2.2}
-                            aria-hidden="true"
-                            className={`shrink-0 ${isAr ? 'rotate-180' : ''}`}
-                          />
-                        </button>
-                      </div>
                     </div>
                   </div>
                 );
@@ -4541,17 +4530,17 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         </main>
 
         {/* Universal Branded Scroll Jump Pill for Onboarding Lists (Step 6 trades, Step 8 categories, Step 10 plans) */}
-        {!isAuthStage && !isLanguageStage && currentStep < 11 && (
+        {!isAuthStage && !isLanguageStage && (
           <ScrollJumpPill
             key={currentStep === 6 ? 'onb-jump-step6' : `onb-jump-step-${currentStep}`}
             containerRef={currentStep === 6 ? step6ListRef : mainScrollRef}
             overflowThreshold={40}
             bottomThreshold={140}
-            className={currentStep === 8 ? '!bottom-[72px] z-30' : '!bottom-[68px] z-30'}
+            className={currentStep === 8 || currentStep === 11 ? '!bottom-[72px] z-30' : '!bottom-[68px] z-30'}
           />
         )}
 
-        {/* Floating Individual Buttons (Steps 1..10) */}
+        {/* Floating Individual Buttons (Language & Steps 1..11) */}
         {renderFloatingBottomNavigation()}
       </div>
 

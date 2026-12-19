@@ -3,8 +3,6 @@
  * before uploading logos, covers, and website showcase photos to `site-assets`.
  */
 
-import { MAX_CARD_LOGO_BYTES, sanitizeLogoSvg } from '../lib/cards/logoSanitizer';
-
 export interface ProcessedUploadImage {
   file: File;
   width: number;
@@ -66,24 +64,10 @@ export async function processImageForSiteUpload(
 
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   if (ext === 'svg' || file.type === 'image/svg+xml') {
-    if (file.size > MAX_CARD_LOGO_BYTES) {
-      return { ok: false, error: 'SVG file exceeds 1.5 MB maximum size.' };
-    }
-    const rawText = await file.text();
-    const sanitized = sanitizeLogoSvg(rawText);
-    if (!sanitized.ok || !sanitized.svg) {
-      return { ok: false, error: sanitized.error || 'SVG contains unsafe or invalid markup.' };
-    }
-    const safeBlob = new Blob([sanitized.svg], { type: 'image/svg+xml' });
-    const safeName = `${(file.name.replace(/\.[^.]+$/, '') || 'site_asset')}.svg`;
-    const safeFile = new File([safeBlob], safeName, {
-      type: 'image/svg+xml',
-      lastModified: Date.now(),
-    });
-    const dataUrl = await readAsDataUrl(safeFile);
     return {
-      ok: true,
-      result: { file: safeFile, width: 512, height: 512, dataUrl, wasResized: false },
+      ok: false,
+      error:
+        'SVG uploads are not supported for website assets. Please upload a raster image (JPG, PNG, WebP, or AVIF).',
     };
   }
 

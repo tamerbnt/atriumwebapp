@@ -184,7 +184,7 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 <span className="t-small font-semibold text-[var(--muted)] shrink-0 mr-1">Médecin:</span>
 {practitioners.map((p: any) => {
 						const isSelected = p.id === selectedDoctorId;
-						return /* @__PURE__ */ <button key={p.id} type="button" data-no-liquid="true" data-sq="ctl-sm" data-sq-border={isSelected ? "solid" : "none"} onClick={() => setSelectedDoctorId(p.id)} className={`px-3 py-2 t-small font-semibold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected ? "bg-[var(--card)] text-[var(--ink)]" : "text-[var(--atr-ink-2)] hover:text-[var(--ink)]"}`}>
+						return <button key={p.id} type="button" data-no-liquid="true" data-sq="ctl-sm" data-sq-border={isSelected ? "solid" : "none"} onClick={() => setSelectedDoctorId(p.id)} className={`px-3 py-2 t-small font-semibold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected ? "bg-[var(--card)] text-[var(--ink)]" : "text-[var(--atr-ink-2)] hover:text-[var(--ink)]"}`}>
 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
 <span>{p.fullName}</span>
 <span className="t-cap text-[var(--muted)] font-normal">
@@ -218,7 +218,7 @@ Format de Papier & Mode d'Impression
 												]} />
 </div>
 </div>
-{formData.printMode === "preprinted_paper" && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="solid" className="p-3 bg-amber-500/10 [--sq-stroke:rgba(245,158,11,0.3)] text-amber-700 dark:text-amber-300 t-cap">
+{formData.printMode === "preprinted_paper" && <div data-sq="ctl" data-sq-border="solid" className="p-3 bg-amber-500/10 [--sq-stroke:rgba(245,158,11,0.3)] text-amber-700 dark:text-amber-300 t-cap">
 Mode Pré-imprimé actif: L'en-tête et le logo ne seront pas imprimés pour laisser la place à votre papier à en-tête physique. Seules les données patient et les médicaments seront imprimés avec marges calibrées.
 </div>}
 </div>
@@ -357,8 +357,8 @@ Aperçu Réel Ordonnance (
 </span>
 </div>
 <div className={`printable-document print-format-a4 w-full max-w-[430px] bg-white text-black rounded-[var(--r-card,16px)] shadow-xl border border-black/[0.14] dark:border-white/[0.14] p-6 flex flex-col justify-between relative overflow-hidden select-none transition-all ${formData.paperFormat === "A4" ? "min-h-[580px]" : "min-h-[460px]"}`}>
-{formData.showWatermark && /* @__PURE__ */ <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none" style={{ color: currentAccentHex }}><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>}
-{formData.printMode === "full_digital" ? /* @__PURE__ */ <div className="border-b-2 pb-3" style={{ borderColor: currentAccentHex }}>
+{formData.showWatermark && <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none" style={{ color: currentAccentHex }}><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></div>}
+{formData.printMode === "full_digital" ? <div className="border-b-2 pb-3" style={{ borderColor: currentAccentHex }}>
 <div className="flex justify-between items-start">
 <div>
 <h3 className="t-card font-semibold tracking-wide" style={{ color: currentAccentHex }}>{formData.doctorName}</h3>
@@ -371,10 +371,10 @@ Aperçu Réel Ordonnance (
 <p>{formData.clinicAddress}</p>
 <p>{formData.cabinetPhone}</p>
 {legalLines.length > 0 && <p className="t-cap text-black/55">{legalLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}</p>}
-{formData.emergencyPhone && /* @__PURE__ */ <p className="text-red-600">{formData.emergencyPhone}</p>}
+{formData.emergencyPhone && <p className="text-red-600">{formData.emergencyPhone}</p>}
 </div>
 </div>
-</div> : /* @__PURE__ */ <div className="h-16 border-b border-dashed border-black/[0.20] flex items-center justify-center t-cap text-black/55 tabular-nums">[ Espace réservé à votre en-tête physique pré-imprimé ]</div>}
+</div> : <div className="h-16 border-b border-dashed border-black/[0.20] flex items-center justify-center t-cap text-black/55 tabular-nums">[ Espace réservé à votre en-tête physique pré-imprimé ]</div>}
 <div className="my-3 py-2 px-3 rounded-[var(--r-check,6px)] bg-neutral-50 border border-black/[0.12] t-cap flex justify-between items-center tabular-nums">
 <div>
 <span className="text-black/55">{"Patient: "}</span>
@@ -408,13 +408,13 @@ Aperçu Réel Ordonnance (
 <span>SHA: CF-9921-DZ</span>
 </div>
 </div>
-{formData.isStampEnabled && /* @__PURE__ */ <div className="w-32 h-16 border-2 border-dashed border-blue-600 rounded-[var(--r-ctl-sm,10px)] p-2 flex flex-col justify-center items-center text-center rotate-[-3deg] text-blue-700 bg-blue-50/40 select-none">
+{formData.isStampEnabled && <div className="w-32 h-16 border-2 border-dashed border-blue-600 rounded-[var(--r-ctl-sm,10px)] p-2 flex flex-col justify-center items-center text-center rotate-[-3deg] text-blue-700 bg-blue-50/40 select-none">
 <span className="t-small font-semibold">{formData.doctorName}</span>
 <span className="t-small font-semibold">{formData.specialtyTitle}</span>
 <span className="t-cap tabular-nums mt-0.5">{formData.licenseNumber}</span>
 </div>}
 </div>
-{formData.printMode === "full_digital" && /* @__PURE__ */ <div className="mt-3 pt-2 border-t border-black/[0.12] t-cap text-black/55 text-center tabular-nums space-y-0.5">
+{formData.printMode === "full_digital" && <div className="mt-3 pt-2 border-t border-black/[0.12] t-cap text-black/55 text-center tabular-nums space-y-0.5">
 <p>{formData.footerConsultationHours}</p>
 <p className="font-semibold text-black/55">{formData.footerLegalNotice}</p>
 </div>}

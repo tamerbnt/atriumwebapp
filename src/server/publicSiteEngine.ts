@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { checkPersistentRateLimit } from './rateLimitStore';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   BusinessSiteRecord,
@@ -696,6 +697,25 @@ export function checkCgnatRateLimit(params: {
   recent.push(nowMs);
   rateBuckets.set(key, recent);
   return { allowed: true, retryAfterSec: 0 };
+}
+
+export async function checkCgnatRateLimitPersistent(params: {
+  ip: string;
+  userAgent: string;
+  slug: string;
+  maxRequests?: number;
+  windowMs?: number;
+  nowMs?: number;
+}): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const windowMs = params.windowMs ?? 60_000;
+  const maxRequests = params.maxRequests ?? 15;
+  const uaHash = crypto
+    .createHash('sha256')
+    .update(params.userAgent || 'unknown')
+    .digest('hex')
+    .slice(0, 12);
+  const key = `site_cgnat:${params.ip || '127.0.0.1'}::${uaHash}::${params.slug}`;
+  return checkPersistentRateLimit(key, maxRequests, windowMs, params.nowMs ?? Date.now());
 }
 
 export function recordSiteBeaconEvent(

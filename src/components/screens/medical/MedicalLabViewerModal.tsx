@@ -135,7 +135,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 			doctorId,
 			doctorName: doc?.fullName || "Dr. Praticien",
 			testCategory,
-			date: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+			date: (new Date()).toISOString().slice(0, 10),
 			status: "Validé",
 			parameters,
 			clinicalConclusion: clinicalConclusion.trim()
@@ -181,8 +181,8 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
   revealKey={tabTransition.revealKey}
   skeleton={<VerticalTabSkeleton preset={activeTab === "create" ? "form_cards" : "collection_table"} />}
 >
-{displayTab === "list" ? patientLabs.length > 0 ? /* @__PURE__ */ <div className="space-y-4">
-{patientLabs.map((lab: any) => /* @__PURE__ */ <div key={lab.id} data-sq="card" data-sq-border="solid" className="p-5 bg-[var(--pod)] space-y-3">
+{displayTab === "list" ? patientLabs.length > 0 ? <div className="space-y-4">
+{patientLabs.map((lab: any) => <div key={lab.id} data-sq="card" data-sq-border="solid" className="p-5 bg-[var(--pod)] space-y-3">
 <div className="flex items-center justify-between">
 <div className="flex items-center gap-2">
 <span className="font-semibold t-small text-[var(--ink)]">{lab.testCategory}</span>
@@ -208,7 +208,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 </tr>
 </thead>
 <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
-{lab.parameters.map((param: any, i: number) => /* @__PURE__ */ <tr key={i} className="hover:bg-[var(--hover)]">
+{lab.parameters.map((param: any, i: number) => <tr key={i} className="hover:bg-[var(--hover)]">
 <td className="py-2 px-3 font-sans font-semibold text-[var(--ink)]">{param.name}</td>
 <td className="py-2 px-3 font-semibold text-[var(--ink)]">
 {param.value}
@@ -233,7 +233,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 <strong>{"Conclusion Médicale: "}</strong>
 {lab.clinicalConclusion}
 </div>
-{lab.imagingReport && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="solid" className="p-3 bg-blue-50/60 dark:bg-blue-900/20 [--sq-stroke:#bfdbfe] dark:[--sq-stroke:#1e40af] t-cap text-blue-900 dark:text-blue-300">
+{lab.imagingReport && <div data-sq="ctl" data-sq-border="solid" className="p-3 bg-blue-50/60 dark:bg-blue-900/20 [--sq-stroke:#bfdbfe] dark:[--sq-stroke:#1e40af] t-cap text-blue-900 dark:text-blue-300">
 <strong>
 Rapport d'Imagerie (
 {lab.imagingModality}

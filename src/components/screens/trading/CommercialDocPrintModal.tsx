@@ -229,7 +229,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <div className="grid grid-cols-2 gap-y-1.5 t-cap">
 <span className="text-black/55">Date d'émission :</span>
 <span className="tabular-nums font-semibold text-black">{doc.date}</span>
-{doc.dueDate && /* @__PURE__ */ <>
+{doc.dueDate && <>
 <span className="text-black/55">Date d'échéance :</span>
 <span className="tabular-nums font-semibold text-black">{doc.dueDate}</span>
 </>}
@@ -237,7 +237,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <span className="font-semibold text-black">{doc.paymentMethod}</span>
 <span className="text-black/55">Conditions :</span>
 <span className="font-semibold text-black">{doc.paymentTerms}</span>
-{doc.linkedDocNumber && /* @__PURE__ */ <>
+{doc.linkedDocNumber && <>
 <span className="text-black/55">Réf. Pièce Liée :</span>
 <span className="tabular-nums text-black/75 font-medium">{doc.linkedDocNumber}</span>
 </>}
@@ -249,15 +249,15 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <div className="space-y-0.5 t-cap tabular-nums text-black/75 pt-1">
 {resolvedTemplate.showClientFiscalIds !== false && (
 <>
-{doc.clientRc && /* @__PURE__ */ <div>
+{doc.clientRc && <div>
 <span className="text-black/55 font-sans">{"R.C. N° : "}</span>
 <span className="font-semibold">{doc.clientRc}</span>
 </div>}
-{doc.clientNif && /* @__PURE__ */ <div>
+{doc.clientNif && <div>
 <span className="text-black/55 font-sans">{"N.I.F. : "}</span>
 <span className="font-semibold">{doc.clientNif}</span>
 </div>}
-{doc.clientAi && /* @__PURE__ */ <div>
+{doc.clientAi && <div>
 <span className="text-black/55 font-sans">{"Art. Imp. : "}</span>
 <span className="font-semibold">{doc.clientAi}</span>
 </div>}
@@ -270,7 +270,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 </div>
 </div>
 </div>
-{doc.notesTop && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="solid" className="mb-4 p-3 bg-stone-50 [--sq-stroke:rgba(23,19,15,0.10)] t-cap text-black/75 italic">
+{doc.notesTop && <div data-sq="ctl" data-sq-border="solid" className="mb-4 p-3 bg-stone-50 [--sq-stroke:rgba(23,19,15,0.10)] t-cap text-black/75 italic">
 <strong>Objet / Chantier :</strong>
 {" "}
 {doc.notesTop}
@@ -289,11 +289,11 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 </tr>
 </thead>
 <tbody className="divide-y divide-black/[0.08]">
-{doc.items.map((item: any, idx: number) => /* @__PURE__ */ <tr key={item.id || idx} className="t-cap">
+{doc.items.map((item: any, idx: number) => <tr key={item.id || idx} className="t-cap">
 {showCol('index') && <td className="py-2 px-3 text-center text-black/55 tabular-nums">{idx + 1}</td>}
 <td className="py-2 px-3">
 <div className="font-semibold text-black">{item.description}</div>
-{item.discountPercent ? /* @__PURE__ */ <div className="t-cap text-black/55">
+{item.discountPercent ? <div className="t-cap text-black/55">
 {"Remise ligne : "}
 {item.discountPercent}
 %
@@ -317,7 +317,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <span className="text-black/75">Total Brut HT :</span>
 <span className="font-semibold text-black">{formatMoney(doc.totalHtRaw, docCurrency)}</span>
 </div>
-{doc.generalDiscountPercent > 0 && /* @__PURE__ */ <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-rose-600">
+{doc.generalDiscountPercent > 0 && <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-rose-600">
 <span>
 Remise Générale (
 {doc.generalDiscountPercent}
@@ -338,7 +338,7 @@ Remise Générale (
 <span className="font-semibold text-black">{formatMoney(doc.totalTva, docCurrency)}</span>
 </div>
 )}
-{resolvedTemplate.showTimbreFiscal !== false && doc.timbreFiscal > 0 && /* @__PURE__ */ <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-amber-700 bg-amber-50/50">
+{resolvedTemplate.showTimbreFiscal !== false && doc.timbreFiscal > 0 && <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-amber-700 bg-amber-50/50">
 <span>Droit de Timbre (1%) :</span>
 <span className="font-semibold">
 +
@@ -349,7 +349,7 @@ Remise Générale (
 <span>Total TTC :</span>
 <span>{formatMoney(doc.totalTtc, docCurrency)}</span>
 </div>
-{resolvedTemplate.showRetenueGarantie !== false && doc.guaranteeRetentionAmount > 0 && /* @__PURE__ */ <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-blue-700 bg-blue-50/50">
+{resolvedTemplate.showRetenueGarantie !== false && doc.guaranteeRetentionAmount > 0 && <div className="flex justify-between px-3 py-2 border-b border-black/[0.08] text-blue-700 bg-blue-50/50">
 <span>
 Retenue Garantie (
 {doc.guaranteeRetentionPercent}
@@ -399,7 +399,7 @@ Régime forfaitaire (IFU) — TVA non applicable (0 %).
 </div>
 <div data-sq="card" data-sq-border="solid" className="[--sq-stroke:rgba(23,19,15,0.14)] p-4 h-32 flex flex-col justify-between">
 <span className="font-semibold text-black t-small">{resolvedTemplate.signatureRightLabel || "Pour la Société — Direction Commerciale & Facturation"}</span>
-{doc.includeStampSignature && resolvedTemplate.showStamp !== false && /* @__PURE__ */ <div data-sq="ctl-sm" data-sq-border="dashed" data-sq-stroke-w="2" className="w-24 h-12 [--sq-stroke:rgba(212,82,47,0.6)] flex items-center justify-center t-small text-[var(--brand-text)] font-semibold rotate-[-3deg] ml-auto">Cachet & Signé</div>}
+{doc.includeStampSignature && resolvedTemplate.showStamp !== false && <div data-sq="ctl-sm" data-sq-border="dashed" data-sq-stroke-w="2" className="w-24 h-12 [--sq-stroke:rgba(212,82,47,0.6)] flex items-center justify-center t-small text-[var(--brand-text)] font-semibold rotate-[-3deg] ml-auto">Cachet & Signé</div>}
 </div>
 </div>
 )}
@@ -419,7 +419,7 @@ Régime forfaitaire (IFU) — TVA non applicable (0 %).
 </div>
 </div>
 )}
-{(doc.notesBottom || resolvedTemplate.footerNote) ? /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-4 italic">{doc.notesBottom || resolvedTemplate.footerNote}</p> : /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-4 italic">
+{(doc.notesBottom || resolvedTemplate.footerNote) ? <p className="t-cap text-black/55 text-center mt-4 italic">{doc.notesBottom || resolvedTemplate.footerNote}</p> : <p className="t-cap text-black/55 text-center mt-4 italic">
 En cas de contestation, seul le Tribunal de Commerce compétent du ressort du siège de notre société est habilité.
 </p>}
 </div>

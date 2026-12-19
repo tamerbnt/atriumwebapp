@@ -4,6 +4,12 @@ import net from 'node:net';
 import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
 import type { Request } from 'express';
+import {
+  claimPersistentReplayNonce,
+  clearPersistentLock,
+  getPersistentLockStatus,
+  recordPersistentLockFailure,
+} from './rateLimitStore';
 
 // ---------------------------------------------------------------------------
 // 1. Authoritative Server-Side Role Ranking & Allowed Invite Roles
@@ -431,6 +437,37 @@ export function resetWebhookReplayCacheForTests(): void {
   seenWebhookNonces.clear();
 }
 
+export async function checkAndRecordWebhookReplayPersistent(params: {
+  timestampRaw?: string;
+  nonceRaw?: string;
+  payloadHash: string;
+  requireTimestamp?: boolean;
+  nowMs?: number;
+}): Promise<{ ok: boolean; reason?: string }> {
+  const nowMs = params.nowMs ?? Date.now();
+  const tsStr = (params.timestampRaw || '').trim();
+  if (tsStr) {
+    const parsedNum = Number(tsStr);
+    const tsMs = Number.isFinite(parsedNum)
+      ? parsedNum > 1e12
+        ? parsedNum
+        : parsedNum * 1000
+      : Date.parse(tsStr);
+    if (!Number.isFinite(tsMs) || Math.abs(nowMs - tsMs) > WEBHOOK_REPLAY_WINDOW_MS) {
+      return { ok: false, reason: 'Webhook timestamp is missing, invalid, or outside replay window' };
+    }
+  } else if (params.requireTimestamp) {
+    return { ok: false, reason: 'Webhook timestamp header is required' };
+  }
+
+  const dedupeKey = (params.nonceRaw || '').trim() || `hash:${params.payloadHash}`;
+  const claimed = await claimPersistentReplayNonce(`webhook:${dedupeKey}`, WEBHOOK_REPLAY_WINDOW_MS, nowMs);
+  if (!claimed) {
+    return { ok: false, reason: 'Duplicate webhook delivery rejected (replay detected)' };
+  }
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------------------
 // 5. Per-Card Phone-Last-4 Unlock Lockout (prevents 4-digit brute force)
 // ---------------------------------------------------------------------------
@@ -474,6 +511,36 @@ export function recordCardUnlockFailure(
 
 export function clearCardUnlockFailures(tokenHashKey: string): void {
   cardUnlockAttempts.delete(tokenHashKey);
+}
+
+export async function checkCardUnlockLockoutPersistent(
+  tokenHashKey: string,
+  nowMs = Date.now()
+): Promise<{ locked: boolean; retryAfterSec: number }> {
+  const res = await getPersistentLockStatus(`card_unlock:${tokenHashKey}`, CARD_UNLOCK_MAX_FAILURES, nowMs);
+  return { locked: res.locked, retryAfterSec: res.retryAfterSeconds };
+}
+
+export async function recordCardUnlockFailurePersistent(
+  tokenHashKey: string,
+  nowMs = Date.now()
+): Promise<{ locked: boolean; retryAfterSec: number; remaining: number }> {
+  const res = await recordPersistentLockFailure(
+    `card_unlock:${tokenHashKey}`,
+    CARD_UNLOCK_MAX_FAILURES,
+    Math.ceil(CARD_UNLOCK_LOCKOUT_MS / 1000),
+    nowMs
+  );
+  return {
+    locked: res.locked,
+    retryAfterSec: res.retryAfterSeconds,
+    remaining: res.remainingAttempts,
+  };
+}
+
+export async function clearCardUnlockFailuresPersistent(tokenHashKey: string): Promise<void> {
+  cardUnlockAttempts.delete(tokenHashKey);
+  await clearPersistentLock(`card_unlock:${tokenHashKey}`);
 }
 
 // ---------------------------------------------------------------------------

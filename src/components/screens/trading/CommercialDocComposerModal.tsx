@@ -128,7 +128,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	const [docType, setDocType] = React.useState(editingDoc?.type || initialType);
 	const [clientId, setClientId] = React.useState(editingDoc?.clientId || prefillLinkedDoc?.clientId || b2bClients[0]?.id || "");
 	const [depotId, setDepotId] = React.useState(editingDoc?.depotId || prefillLinkedDoc?.depotId || warehouses[0]?.id || "depot_01");
-	const [date, setDate] = React.useState(editingDoc?.date || (/* @__PURE__ */ new Date()).toISOString().split("T")[0]);
+	const [date, setDate] = React.useState(editingDoc?.date || (new Date()).toISOString().split("T")[0]);
 	const [validityDays, setValidityDays] = React.useState(editingDoc?.validityDays ?? defaultNetDays);
 	const [dueDate, setDueDate] = React.useState(editingDoc?.dueDate || "");
 	const [paymentMethod, setPaymentMethod] = React.useState(editingDoc?.paymentMethod || "Virement bancaire");
@@ -613,7 +613,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			if (onSaved) onSaved({
 				...editingDoc,
 				...docPayload,
-				updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+				updatedAt: (new Date()).toISOString()
 			});
 		} else {
 			const created = createCommercialDoc(docPayload as any, overrideAuth);
@@ -761,7 +761,7 @@ options={[
 											value: c.id,
 											label: `${c.companyName} ${c.city ? `(${c.city})` : ""}`
 										}))} />
-{selectedClient && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="none" className="mt-2 p-2.5 bg-[var(--card)] t-cap space-y-1 text-[var(--muted)]">
+{selectedClient && <div data-sq="ctl" data-sq-border="none" className="mt-2 p-2.5 bg-[var(--card)] t-cap space-y-1 text-[var(--muted)]">
 <div className="flex justify-between">
 <span>NIF (15 chiffres):</span>
 <span className="tabular-nums text-[var(--atr-ink-2)]">{selectedClient.nif || "Non renseigné"}</span>
@@ -930,7 +930,7 @@ options={activeTradingFormules.map((f) => ({
 </tr>
 </thead>
 <tbody className="divide-y divide-[var(--atr-divider)]">
-{items.map((item: any, idx: number) => /* @__PURE__ */ <tr key={item.id} className="hover:bg-[var(--hover)]">
+{items.map((item: any, idx: number) => <tr key={item.id} className="hover:bg-[var(--hover)]">
 <td className="p-2 space-y-1.5">
 <LiveSelect
 size="sm"
@@ -1019,9 +1019,9 @@ options={[
 <span>{t("trading_composer_advanced_accordion")}</span>
 {(generalDiscountPercent > 0 || guaranteeRetentionPercent > 0 || isCashFiscalStampEnabled) && <span data-sq="ctl-sm" data-sq-border="none" className="px-2 py-0.5 t-cap bg-[var(--pri)]/15 text-[var(--brand-text)] tabular-nums">{t("trading_composer_options_active")}</span>}
 </div>
-{showAdvancedOptions ? /* @__PURE__ */ <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : /* @__PURE__ */ <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />}
+{showAdvancedOptions ? <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />}
 </button>
-{showAdvancedOptions && /* @__PURE__ */ <div className="p-4 bg-[var(--card)] space-y-4 border-t border-[var(--atr-divider)]">
+{showAdvancedOptions && <div className="p-4 bg-[var(--card)] space-y-4 border-t border-[var(--atr-divider)]">
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 <div>
 <LabelInput type="number" label={t("trading_composer_general_discount")} value={generalDiscountPercent} min={0} max={100} step={0.5} onChange={(val) => setGeneralDiscountPercent(parseFloat(val) || 0)} />
@@ -1078,7 +1078,7 @@ options={[
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_raw_ht")}</span>
 <span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtRaw, businessCurrency)}</span>
 </div>
-{(effectiveGeneralDiscountPercent > 0 || promoDiscountHtDzd > 0) && /* @__PURE__ */ <div>
+{(effectiveGeneralDiscountPercent > 0 || promoDiscountHtDzd > 0) && <div>
 <span className="text-[var(--muted)] block t-cap">
 {promoDiscountHtDzd > 0
 	? (language === "ar" ? "تخفيض + عرض ترويجي" : language === "en" ? "Discount & Promo" : "Remise & Promo")
@@ -1100,14 +1100,14 @@ options={[
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_tva")}</span>
 <span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalTva, businessCurrency)}</span>
 </div>
-{calculations.timbreFiscal > 0 && /* @__PURE__ */ <div>
+{calculations.timbreFiscal > 0 && <div>
 <span className="text-[var(--muted)] block t-cap">{t("trading_composer_fiscal_stamp")}</span>
 <span className="text-amber-600 font-semibold t-label">
 +
 {formatMoney(calculations.timbreFiscal, businessCurrency)}
 </span>
 </div>}
-{calculations.guaranteeRetentionAmount > 0 && /* @__PURE__ */ <div>
+{calculations.guaranteeRetentionAmount > 0 && <div>
 <span className="text-[var(--muted)] block t-cap">
 {t("trading_composer_guarantee_retention")}
 {" ("}
@@ -1119,7 +1119,7 @@ options={[
 {formatMoney(calculations.guaranteeRetentionAmount, businessCurrency)}
 </span>
 </div>}
-{!isEdit && docType !== "avoir" && rewardsDraft.totalDiscountDzd > 0 && /* @__PURE__ */ <div>
+{!isEdit && docType !== "avoir" && rewardsDraft.totalDiscountDzd > 0 && <div>
 <span className="text-[var(--muted)] block t-cap">
 {language === "ar" ? "رصيد / مكافآت الولاء" : language === "en" ? "Loyalty / Wallet" : "Fidélité / Avoir"}
 </span>

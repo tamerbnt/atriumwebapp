@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  checkPersistentCooldown,
+  checkPersistentRateLimit,
+  setPersistentCooldown,
+} from './rateLimitStore';
 import { sanitizeAttachmentFilename, sanitizeEmailHtml } from './securityHelpers';
 
 export const BREVO_DAILY_LIMIT = 300;
@@ -243,6 +248,14 @@ export function checkEmailRateLimit(key: string, maxPerMinute: number): {
   return { allowed: true, retryAfterSec: 0 };
 }
 
+export async function checkEmailRateLimitPersistent(
+  key: string,
+  maxPerMinute: number,
+  windowMs = 60_000
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  return checkPersistentRateLimit(`email:${key}`, maxPerMinute, windowMs);
+}
+
 export async function checkClientEmailResendCooldown(params: {
   businessId: string;
   toEmail: string;
@@ -264,6 +277,11 @@ export async function checkClientEmailResendCooldown(params: {
       allowed: false,
       retryAfterSec: Math.max(1, Math.ceil((blockedUntil - now) / 1000)),
     };
+  }
+  const persistentCd = await checkPersistentCooldown(`email_resend:${bucketKey}`, now);
+  if (!persistentCd.allowed) {
+    clientResendCooldowns.set(bucketKey, now + persistentCd.retryAfterSec * 1000);
+    return persistentCd;
   }
 
   const admin = getAdminSupabase();
@@ -316,6 +334,7 @@ export function markClientEmailResendCooldown(params: {
   const clientKey = params.partyId?.trim() || (params.toEmail || '').trim().toLowerCase();
   if (!params.businessId || !clientKey) return;
   clientResendCooldowns.set(`${params.businessId}:${clientKey}`, now + cooldownMs);
+  void setPersistentCooldown(`email_resend:${params.businessId}:${clientKey}`, cooldownMs, now);
 }
 
 export function resetEmailServiceMemoryForTests(): void {

@@ -257,7 +257,7 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 <span className="font-semibold text-black/75 t-small">Justificatif Météorologique</span>
 <div>
 {"Date d'arrêt: "}
-{dailyLog?.date || (/* @__PURE__ */ new Date()).toISOString().split("T")[0]}
+{dailyLog?.date || (new Date()).toISOString().split("T")[0]}
 </div>
 <div className="font-semibold text-blue-700">
 {"Durée d'interruption: "}

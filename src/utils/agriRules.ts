@@ -43,9 +43,25 @@ export function checkAnrhQuotaStatus(
   };
 }
 
+function toUtcCalendarDayMs(dateStr?: string): number {
+  if (dateStr) {
+    const match = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+    const parsed = new Date(dateStr);
+    if (!Number.isNaN(parsed.getTime())) {
+      return Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
+    }
+  }
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+}
+
 /**
  * Evaluates phytosanitary safety (INPV Délai Avant Récolte - DAR).
- * Determines if a parcel is chemically locked against harvest.
+ * Determines if a parcel is chemically locked against harvest using
+ * timezone-independent calendar-day arithmetic.
  */
 export function evaluateDarSafety(
   treatmentDateStr: string,
@@ -56,24 +72,21 @@ export function evaluateDarSafety(
   harvestAllowedDateStr: string;
   daysRemaining: number;
 } {
-  const treatmentDate = new Date(treatmentDateStr);
-  const allowedDate = new Date(treatmentDate);
-  allowedDate.setDate(allowedDate.getDate() + darDays);
+  const MS_PER_DAY = 1000 * 60 * 60 * 24;
+  const treatmentDayMs = toUtcCalendarDayMs(treatmentDateStr);
+  const safeDarDays = Number.isFinite(darDays) ? Math.trunc(darDays) : 0;
+  const allowedDayMs = treatmentDayMs + safeDarDays * MS_PER_DAY;
+  const checkDayMs = toUtcCalendarDayMs(checkDateStr);
 
-  const checkDate = checkDateStr ? new Date(checkDateStr) : new Date();
-
-  // Reset time portions for pure day difference
-  treatmentDate.setHours(0, 0, 0, 0);
-  allowedDate.setHours(0, 0, 0, 0);
-  checkDate.setHours(0, 0, 0, 0);
-
-  const diffMs = allowedDate.getTime() - checkDate.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
+  const diffDays = Math.round((allowedDayMs - checkDayMs) / MS_PER_DAY);
   const isLocked = diffDays > 0;
   const daysRemaining = isLocked ? diffDays : 0;
 
-  const harvestAllowedDateStr = allowedDate.toISOString().split('T')[0];
+  const allowedDate = new Date(allowedDayMs);
+  const yyyy = allowedDate.getUTCFullYear();
+  const mm = String(allowedDate.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(allowedDate.getUTCDate()).padStart(2, '0');
+  const harvestAllowedDateStr = `${yyyy}-${mm}-${dd}`;
 
   return {
     isLocked,

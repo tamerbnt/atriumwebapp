@@ -220,7 +220,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 </tr>
 </thead>
 <tbody>
-{milkingRecords.map((m) => /* @__PURE__ */ <tr key={m.id} className="hover:bg-neutral-50/80">
+{milkingRecords.map((m) => <tr key={m.id} className="hover:bg-neutral-50/80">
 <td className="border border-black/[0.14] p-2 tabular-nums">{m.sessionDate}</td>
 <td className="border border-black/[0.14] p-2 capitalize">{m.sessionPeriod === "morning" ? "Traite Matin (06h)" : "Traite Soir (18h)"}</td>
 <td className="border border-black/[0.14] p-2 tabular-nums font-semibold">{m.dairyDeliverySlipNo || "BL-REC-001"}</td>

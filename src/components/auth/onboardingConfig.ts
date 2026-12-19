@@ -138,20 +138,20 @@ export function getStage08Greeting(params: {
     return {
       eyebrow: '✨ المرحلة الإلزامية 1 · اختيار القطاع',
       title: `انطلاقة موفقة${arName}! أي عالم أعمال يناسبك؟`,
-      subtext: `🎯 استكشف الـ 16 قطاعاً (رشّحنا لك «${params.recommendedCategoryTitle}»). اضغط على التفاصيل لمعاينة الوحدات والمهن المدعومة.`,
+      subtext: '',
     };
   }
   if (params.language === 'fr') {
     return {
       eyebrow: '✨ Étape requise 1 · Secteur d’activité',
       title: `Super rythme${commaName} ! Quel univers vous correspond ?`,
-      subtext: `🎯 Choisissez parmi nos 16 secteurs métiers (suggestion : ${params.recommendedCategoryTitle}). Ouvrez « Détails » pour inspecter modules et métiers.`,
+      subtext: '',
     };
   }
   return {
     eyebrow: '✨ Required Setup 1 · Industry Vertical',
     title: `Great pace${commaName}! Which business world fits you best?`,
-    subtext: `🎯 Pick from 16 specialized verticals (recommended: ${params.recommendedCategoryTitle}). Tap Details on any card to inspect its modules & trades.`,
+    subtext: '',
   };
 }
 
@@ -168,20 +168,20 @@ export function getStage09Greeting(params: {
     return {
       eyebrow: '🏢 المرحلة الإلزامية 2 · هوية المؤسسة',
       title: `اقتربنا من الجاهزية${arName}! لنضبط قطاع ${params.categoryTitle}`,
-      subtext: '📍 أدخل اسم مؤسستك، رقم الهاتف، العنوان، الولاية وحجم الفريق لنفعّل لك الأدوار ومساحة العمل فوراً.',
+      subtext: '',
     };
   }
   if (params.language === 'fr') {
     return {
       eyebrow: '🏢 Étape requise 2 · Identité & Équipe',
       title: `Presque prêt${commaName} ! Configurons ${params.categoryTitle}`,
-      subtext: '📍 Renseignez votre nom d’entreprise, téléphone, adresse, wilaya et taille d’équipe pour calibrer vos rôles instantanément.',
+      subtext: '',
     };
   }
   return {
     eyebrow: '🏢 Required Setup 2 · Business Identity',
     title: `Almost ready${commaName}! Let’s tailor ${params.categoryTitle}`,
-    subtext: '📍 Add your business name, contact phone, address, wilaya, and team size — we will configure your roles automatically.',
+    subtext: '',
   };
 }
 
@@ -199,20 +199,20 @@ export function getStage10Greeting(params: {
     return {
       eyebrow: '💎 المرحلة الإلزامية 3 · اختيار الباقة',
       title: `اختر باقتك المناسبة${arName}`,
-      subtext: 'يمكنك اختيار خطة أو تخطي هذه الخطوة والبدء فوراً بتجربة مجانية كاملة لمدة 14 يوماً.',
+      subtext: '',
     };
   }
   if (params.language === 'fr') {
     return {
       eyebrow: '💎 Étape requise 3 · Votre forfait',
       title: `Choisissez votre forfait${commaName}`,
-      subtext: 'Sélectionnez une formule ou passez cette étape pour profiter de 14 jours d’essai gratuit.',
+      subtext: '',
     };
   }
   return {
     eyebrow: '💎 Required Setup 3 · Your Plan',
     title: `Choose your plan${commaName}`,
-    subtext: 'Select a plan or skip this step for now to launch immediately with a 14-day free trial.',
+    subtext: '',
   };
 }
 
@@ -233,7 +233,7 @@ export function getStage11Greeting(params: {
       title: biz
         ? `أهلاً بك${arName}! مساحة «${biz}» جاهزة بالكامل`
         : `أهلاً بك${arName}! مساحتك في قطاع ${params.categoryTitle} جاهزة`,
-      subtext: 'تم إعداد وحدات النشاط، الأدوار وبيئة العمل الخاصة بك. يمكنك الدخول إلى تطبيقك الآن.',
+      subtext: '',
     };
   }
   if (params.language === 'fr') {
@@ -242,7 +242,7 @@ export function getStage11Greeting(params: {
       title: biz
         ? `Bienvenue${commaName} ! « ${biz} » est prêt`
         : `Bienvenue${commaName} ! Votre espace ${params.categoryTitle} est prêt`,
-      subtext: 'Votre secteur, vos rôles et votre espace de travail sont configurés. Accédez à votre application.',
+      subtext: '',
     };
   }
   return {
@@ -250,7 +250,7 @@ export function getStage11Greeting(params: {
     title: biz
       ? `Welcome aboard${commaName}! ${biz} is ready`
       : `Welcome aboard${commaName}! Your ${params.categoryTitle} space is ready`,
-    subtext: 'Your vertical modules, team roles, and workspace are calibrated. Proceed to your app whenever you are ready.',
+    subtext: '',
   };
 }
 

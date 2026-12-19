@@ -793,10 +793,17 @@ test('Websites across all 16 verticals: live price/stock sync, Accept-only stock
   assert.equal(subRes.submission.computedSubtotalCentimes, 190_000);
   assert.equal(subRes.submission.stockDeductedAt, null);
 
-  // Customer order lookup
-  const tracked = lookupCustomerTrackingStatus(
+  // Customer order lookup requires 4-digit phone verification to prevent enumeration
+  const unverifiedTrack = lookupCustomerTrackingStatus(
     published.slug,
     subRes.submission.referenceCode
+  );
+  assert.equal(unverifiedTrack.found, false);
+
+  const tracked = lookupCustomerTrackingStatus(
+    published.slug,
+    subRes.submission.referenceCode,
+    '2233'
   );
   assert.equal(tracked.found, true);
   assert.equal(tracked.referenceCode, subRes.submission.referenceCode);

@@ -155,7 +155,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 {"Période: "}
 {dgp.periodLabel}
 {" · Établie le "}
-{dgp.issuedDate || (/* @__PURE__ */ new Date()).toISOString().split("T")[0]}
+{dgp.issuedDate || (new Date()).toISOString().split("T")[0]}
 </p>
 <div className="w-44 mt-1.5">
 <StandardBarcodeSvg value={dgp.dgpNumber} format="code128" height={24} className="w-full h-6" />
@@ -251,11 +251,11 @@ className="w-[62px] h-[62px]"
 <tr>
 <td className="border border-black/[0.16] p-2">
 <span className="font-medium">Retenue de Garantie ({dgp.retentionGuaranteePercent ?? 5}%)</span>
-{project?.hasBankCautionReplacement ? /* @__PURE__ */ <span className="block t-small text-emerald-600 font-semibold">
+{project?.hasBankCautionReplacement ? <span className="block t-small text-emerald-600 font-semibold">
 {"(Couverte par Caution Bancaire N° "}
 {project.bankCautionReference || "BNA-2026"}
 )
-</span> : /* @__PURE__ */ <span className="block t-cap text-black/55">(Dépôt légal libérable 12 mois après réception provisoire)</span>}
+</span> : <span className="block t-cap text-black/55">(Dépôt légal libérable 12 mois après réception provisoire)</span>}
 </td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">Art. 99</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-amber-700">
@@ -274,7 +274,7 @@ className="w-[62px] h-[62px]"
 {formatMoney(dgp.advanceAmortizationDzd || 0, businessCurrency)}
 </td>
 </tr>
-{dgp.penaltiesDeductedDzd && dgp.penaltiesDeductedDzd > 0 ? /* @__PURE__ */ <tr>
+{dgp.penaltiesDeductedDzd && dgp.penaltiesDeductedDzd > 0 ? <tr>
 <td className="border border-black/[0.16] p-2 text-rose-700">
 <span className="font-medium">Pénalités de retard (Décret 15-247 Art. 116)</span>
 <span className="block t-cap text-rose-600">Plafonnées à 10% maximum du marché</span>

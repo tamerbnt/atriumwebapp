@@ -7,10 +7,10 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import compression from 'compression';
 import { createClient } from '@supabase/supabase-js';
 import {
-  clearPinLockout,
-  getPinLockStatus,
+  clearPinLockoutPersistent,
+  getPinLockStatusPersistent,
   issueActingStaffToken,
-  recordFailedPinAttempt,
+  recordFailedPinAttemptPersistent,
   revokeActingStaffJti,
   verifyActingStaffToken,
 } from './src/server/actingStaffAuth';
@@ -32,7 +32,7 @@ import {
   verifyStepUpToken,
 } from './src/server/mfaService';
 import {
-  checkCgnatRateLimit,
+  checkCgnatRateLimitPersistent,
   createPublicSiteSubmissionAsync,
   getPublicSiteById,
   getPublicSiteOwnerBusinessIdFromSupabase,
@@ -53,7 +53,7 @@ import {
   validatePublicSiteVoucher,
 } from './src/server/publicSiteEngine';
 import {
-  checkCardScanRateLimit,
+  checkCardScanRateLimitPersistent,
   enrichCardScanForStaff,
   generateCardQrPngResult,
   getCardOwnerBusinessIdFromSupabase,
@@ -80,15 +80,15 @@ import {
   batchPdfSchema,
   cardPatchSchema,
   cardSyncAllowedSchema,
-  checkAndRecordWebhookReplay,
-  checkCardUnlockLockout,
-  clearCardUnlockFailures,
+  checkAndRecordWebhookReplayPersistent,
+  checkCardUnlockLockoutPersistent,
+  clearCardUnlockFailuresPersistent,
   computeServerRoleRank,
   escapeXml,
   INVITE_MANAGER_ROLES,
   isAllowedInviteRoleString,
   PROVISION_MANAGER_ROLES,
-  recordCardUnlockFailure,
+  recordCardUnlockFailurePersistent,
   resolveSafeOrigin,
   sanitizeFunnelMetadata,
   sanitizeSiteSnapshotFields,
@@ -101,7 +101,7 @@ import {
   ALLOWED_FUNNEL_EVENTS,
   BREVO_DAILY_LIMIT,
   checkClientEmailResendCooldown,
-  checkEmailRateLimit,
+  checkEmailRateLimitPersistent,
   disconnectBrevoConnection,
   getAdminSupabase,
   getBusinessEmailAvailability,
@@ -830,7 +830,7 @@ async function createApp() {
     })
   );
 
-  const GLOBAL_CSP_REPORT_ONLY = [
+  const GLOBAL_CSP_ENFORCED = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://maps.googleapis.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -867,7 +867,7 @@ async function createApp() {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
     if (!req.path.startsWith('/s/')) {
-      res.setHeader('Content-Security-Policy', GLOBAL_CSP_REPORT_ONLY);
+      res.setHeader('Content-Security-Policy', GLOBAL_CSP_ENFORCED);
     }
     const configuredPublicOrigin = (process.env.PUBLIC_SITE_ORIGIN || '').trim();
     if (configuredPublicOrigin) {
@@ -1095,7 +1095,7 @@ async function createApp() {
     res.json({ ok: true, status: 'crm_webhook_ready' });
   });
 
-  app.post('/api/crm/webhook', (req, res) => {
+  app.post('/api/crm/webhook', async (req, res) => {
     const sharedSecret = process.env.CRM_WEBHOOK_SECRET?.trim();
     if (!sharedSecret) {
       if (IS_PROD) {
@@ -1138,7 +1138,7 @@ async function createApp() {
       .createHash('sha256')
       .update((req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from(JSON.stringify(req.body || {}), 'utf8'))
       .digest('hex');
-    const replayCheck = checkAndRecordWebhookReplay({
+    const replayCheck = await checkAndRecordWebhookReplayPersistent({
       timestampRaw: String(req.headers['x-crm-webhook-timestamp'] || req.headers['x-webhook-timestamp'] || ''),
       nonceRaw: String(req.headers['x-crm-webhook-id'] || req.headers['x-webhook-id'] || req.headers['x-request-id'] || ''),
       payloadHash,
@@ -1264,9 +1264,9 @@ async function createApp() {
     res.json({ ok: true, token, signature, payload });
   });
 
-  app.post('/api/autoid/verify', (req, res) => {
+  app.post('/api/autoid/verify', async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`autoid_verify:${ip}`, 60);
+    const rl = await checkCardScanRateLimitPersistent(`autoid_verify:${ip}`, 60);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many requests' });
@@ -1277,9 +1277,9 @@ async function createApp() {
     res.json({ ok: true, ...result });
   });
 
-  app.get('/api/autoid/verify', (req, res) => {
+  app.get('/api/autoid/verify', async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`autoid_verify:${ip}`, 60);
+    const rl = await checkCardScanRateLimitPersistent(`autoid_verify:${ip}`, 60);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many requests' });
@@ -1576,7 +1576,7 @@ async function createApp() {
 
   app.post('/api/staff/pin-verify', async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`staff_pin_verify:${ip}`, 60);
+    const rl = await checkCardScanRateLimitPersistent(`staff_pin_verify:${ip}`, 60);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many requests' });
@@ -3017,7 +3017,7 @@ async function createApp() {
     }
 
     const clientIp = getClientIp(req);
-    const ipRl = checkCardScanRateLimit(`switch_ip:${clientIp}`, 25);
+    const ipRl = await checkCardScanRateLimitPersistent(`switch_ip:${clientIp}`, 25);
     if (!ipRl.allowed) {
       res.setHeader('Retry-After', String(ipRl.retryAfterSec));
       res.status(429).json({
@@ -3032,7 +3032,7 @@ async function createApp() {
 
     const lockScope = businessId || 'global';
     const lockId = `switch::${rawEmail}`;
-    const lock = getPinLockStatus(lockScope, lockId, Date.now(), maxAttempts);
+    const lock = await getPinLockStatusPersistent(lockScope, lockId, Date.now(), maxAttempts);
     if (lock.locked) {
       res.status(429).json({
         ok: false,
@@ -3054,7 +3054,7 @@ async function createApp() {
     });
 
     if (authErr || !authData?.session?.access_token || !authData?.user) {
-      const nextLock = recordFailedPinAttempt(lockScope, lockId, Date.now(), maxAttempts, lockoutSeconds);
+      const nextLock = await recordFailedPinAttemptPersistent(lockScope, lockId, Date.now(), maxAttempts, lockoutSeconds);
       res.status(nextLock.locked ? 429 : 401).json({
         ok: false,
         locked: nextLock.locked,
@@ -3155,7 +3155,7 @@ async function createApp() {
       return;
     }
 
-    clearPinLockout(lockScope, lockId);
+    await clearPinLockoutPersistent(lockScope, lockId);
 
     const mappedRole =
       (targetBranchUuid && branchRoles[targetBranchUuid]) ||
@@ -3399,7 +3399,7 @@ async function createApp() {
     }
 
     const clientIp = getClientIp(req);
-    const ipRl = checkCardScanRateLimit(`login_ip:${clientIp}`, 30);
+    const ipRl = await checkCardScanRateLimitPersistent(`login_ip:${clientIp}`, 30);
     if (!ipRl.allowed) {
       res.setHeader('Retry-After', String(ipRl.retryAfterSec));
       res.status(429).json({
@@ -3413,7 +3413,7 @@ async function createApp() {
     }
 
     const lockId = `login::${rawEmail}`;
-    const lock = getPinLockStatus('global', lockId, Date.now(), maxAttempts);
+    const lock = await getPinLockStatusPersistent('global', lockId, Date.now(), maxAttempts);
     if (lock.locked) {
       res.status(429).json({
         ok: false,
@@ -3435,7 +3435,7 @@ async function createApp() {
     });
 
     if (authErr || !authData?.session?.access_token || !authData?.user) {
-      const nextLock = recordFailedPinAttempt('global', lockId, Date.now(), maxAttempts, lockoutSeconds);
+      const nextLock = await recordFailedPinAttemptPersistent('global', lockId, Date.now(), maxAttempts, lockoutSeconds);
       res.status(nextLock.locked ? 429 : 401).json({
         ok: false,
         locked: nextLock.locked,
@@ -3448,7 +3448,7 @@ async function createApp() {
       return;
     }
 
-    clearPinLockout('global', lockId);
+    await clearPinLockoutPersistent('global', lockId);
 
     const accessToken = authData.session.access_token;
     const refreshToken = authData.session.refresh_token;
@@ -3825,9 +3825,9 @@ async function createApp() {
     }
   });
 
-  app.post('/api/public/sites/:slug/beacon', express.text({ type: '*/*', limit: '2kb' }), (req, res) => {
+  app.post('/api/public/sites/:slug/beacon', express.text({ type: '*/*', limit: '2kb' }), async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`beacon:${ip}`, 90);
+    const rl = await checkCardScanRateLimitPersistent(`beacon:${ip}`, 90);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).end();
@@ -3857,7 +3857,7 @@ async function createApp() {
     const slug = String(req.params.slug || '');
     const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] || '');
-    const rl = checkCgnatRateLimit({ ip, userAgent, slug });
+    const rl = await checkCgnatRateLimitPersistent({ ip, userAgent, slug });
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many requests. Please wait a moment.' });
@@ -3876,11 +3876,11 @@ async function createApp() {
     });
   });
 
-  app.post('/api/public/sites/:slug/validate-voucher', (req, res) => {
+  app.post('/api/public/sites/:slug/validate-voucher', async (req, res) => {
     const slug = String(req.params.slug || '');
     const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] || '');
-    const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_voucher`, maxRequests: 25 });
+    const rl = await checkCgnatRateLimitPersistent({ ip, userAgent, slug: `${slug}_voucher`, maxRequests: 25 });
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many requests' });
@@ -3899,11 +3899,11 @@ async function createApp() {
     res.json(result);
   });
 
-  app.get('/api/public/sites/:slug/track', (req, res) => {
+  app.get('/api/public/sites/:slug/track', async (req, res) => {
     const slug = String(req.params.slug || '');
     const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] || '');
-    const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_track`, maxRequests: 30 });
+    const rl = await checkCgnatRateLimitPersistent({ ip, userAgent, slug: `${slug}_track`, maxRequests: 30 });
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many requests' });
@@ -4275,7 +4275,7 @@ async function createApp() {
         }
 
         const rateKey = `${businessId}:${authz.staffId || authz.ownerUserId}`;
-        const rl = checkEmailRateLimit(rateKey, 30);
+        const rl = await checkEmailRateLimitPersistent(rateKey, 30);
         if (!rl.allowed) {
           res.setHeader('Retry-After', String(rl.retryAfterSec));
           res.status(429).json({
@@ -4623,7 +4623,7 @@ async function createApp() {
   // Staff-authenticated card scan (URL / token / barcode / NFC UID + rate limit + log + enrichment)
   app.post('/api/cards/scan', requireValidUserIfConfigured, async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`cards_scan:${ip}`, 120);
+    const rl = await checkCardScanRateLimitPersistent(`cards_scan:${ip}`, 120);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many scan lookups. Please wait.' });
@@ -4833,7 +4833,7 @@ async function createApp() {
 
   app.post('/api/scan/resolve', requireValidUserIfConfigured, async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`scan:${ip}`, 120);
+    const rl = await checkCardScanRateLimitPersistent(`scan:${ip}`, 120);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many scan lookups. Please wait.' });
@@ -4952,7 +4952,7 @@ async function createApp() {
   // Public card preview JSON API (non-sensitive only; revoked/rotated returns Card no longer valid)
   app.get('/api/cards/public/:token', async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`card_public:${ip}`, 120);
+    const rl = await checkCardScanRateLimitPersistent(`card_public:${ip}`, 120);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.setHeader('Cache-Control', 'private, no-store');
@@ -4963,7 +4963,7 @@ async function createApp() {
     const resolved = await resolveCardToken(token);
     res.setHeader('Cache-Control', 'private, no-store');
     if (!resolved.found || !resolved.card || resolved.status === 'revoked') {
-      const missRl = checkCardScanRateLimit(`card_public_miss:${ip}`, 40);
+      const missRl = await checkCardScanRateLimitPersistent(`card_public_miss:${ip}`, 40);
       if (!missRl.allowed) {
         res.setHeader('Retry-After', String(missRl.retryAfterSec));
         res.status(429).json({ ok: false, message: 'Too many requests' });
@@ -5002,7 +5002,7 @@ async function createApp() {
   // Dynamic public QR PNG for email embedding (never stored in Supabase Storage)
   app.get('/c/:token/qr.png', async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`qr_png:${ip}`, 180);
+    const rl = await checkCardScanRateLimitPersistent(`qr_png:${ip}`, 180);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
       res.status(429).send('Too many requests');
@@ -5023,7 +5023,7 @@ async function createApp() {
   // Public QR short-URL landing route (/c/:token) — zero sensitive PII; per-card unlock lockout
   app.get('/c/:token', async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`card_html:${ip}`, 120);
+    const rl = await checkCardScanRateLimitPersistent(`card_html:${ip}`, 120);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     if (!rl.allowed) {
@@ -5034,7 +5034,7 @@ async function createApp() {
     const token = String(req.params.token || '').trim();
     const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const lockKey = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
-    const unlockLock = checkCardUnlockLockout(lockKey);
+    const unlockLock = await checkCardUnlockLockoutPersistent(lockKey);
     const phoneLast4Input =
       typeof req.query.unlock === 'string' && !unlockLock.locked ? req.query.unlock : '';
     const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
@@ -5043,7 +5043,7 @@ async function createApp() {
       rewardSnapshot,
     });
     if (statusCode === 404 || statusCode === 410) {
-      const missRl = checkCardScanRateLimit(`card_html_miss:${ip}`, 40);
+      const missRl = await checkCardScanRateLimitPersistent(`card_html_miss:${ip}`, 40);
       if (!missRl.allowed) {
         res.setHeader('Retry-After', String(missRl.retryAfterSec));
         res.status(429).type('html').send('<!doctype html><meta charset="utf-8"><title>Too many requests</title><p>Too many requests. Please wait a moment and try again.</p>');
@@ -5056,7 +5056,7 @@ async function createApp() {
   // Preferred POST endpoint for card phone-last-4 unlock (keeps unlock digits out of URLs/logs)
   app.post('/c/:token/unlock', express.urlencoded({ extended: false }), async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkCardScanRateLimit(`card_unlock:${ip}`, 30);
+    const rl = await checkCardScanRateLimitPersistent(`card_unlock:${ip}`, 30);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     if (!rl.allowed) {
@@ -5066,7 +5066,7 @@ async function createApp() {
     }
     const token = String(req.params.token || '').trim();
     const lockKey = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
-    const unlockLock = checkCardUnlockLockout(lockKey);
+    const unlockLock = await checkCardUnlockLockoutPersistent(lockKey);
     if (unlockLock.locked) {
       res.setHeader('Retry-After', String(unlockLock.retryAfterSec));
       res.status(429).json({ ok: false, error: 'Too many failed unlock attempts. Please try again later.', retryAfterSec: unlockLock.retryAfterSec });
@@ -5076,7 +5076,7 @@ async function createApp() {
     const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
     const expectedLast4 = String(rewardSnapshot?.phoneLast4 || '').replace(/\D/g, '').slice(-4);
     if (rawUnlock.length !== 4 || !expectedLast4 || rawUnlock !== expectedLast4) {
-      const fail = recordCardUnlockFailure(lockKey);
+      const fail = await recordCardUnlockFailurePersistent(lockKey);
       res.status(fail.locked ? 429 : 403).json({
         ok: false,
         locked: fail.locked,
@@ -5085,7 +5085,7 @@ async function createApp() {
       });
       return;
     }
-    clearCardUnlockFailures(lockKey);
+    await clearCardUnlockFailuresPersistent(lockKey);
     const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin, {
       phoneLast4Input: rawUnlock,
