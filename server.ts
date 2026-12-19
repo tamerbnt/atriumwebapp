@@ -3257,6 +3257,283 @@ async function createApp() {
     });
   });
 
+  app.post('/api/tenant/create-verified', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const entityType = body.entityType === 'business' || body.entityType === 'branch' ? body.entityType : null;
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const expectedAccountId = typeof body.expectedAccountId === 'string' ? body.expectedAccountId.trim() : '';
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const category = typeof body.category === 'string' && body.category.trim() ? body.category.trim().slice(0, 64) : 'pos_inventory';
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const code = typeof body.code === 'string' ? body.code.trim().toUpperCase().slice(0, 32) : '';
+    const address = typeof body.address === 'string' ? body.address.trim().slice(0, 240) : null;
+    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 64) : null;
+    const mainBranchName = typeof body.mainBranchName === 'string' ? body.mainBranchName.trim().slice(0, 140) : null;
+    const mainBranchCode = typeof body.mainBranchCode === 'string' ? body.mainBranchCode.trim().toUpperCase().slice(0, 32) : null;
+    const rawOpStatus = typeof body.operationalStatus === 'string' ? body.operationalStatus.trim().toLowerCase() : 'active';
+    const operationalStatus = rawOpStatus === 'ramping' || rawOpStatus === 'paused' ? rawOpStatus : 'active';
+    const capacityUnit = typeof body.capacityUnit === 'string' ? body.capacityUnit.trim().slice(0, 48) : null;
+    const rawCapCount = body.capacityCount;
+    const capacityCount =
+      typeof rawCapCount === 'number' && Number.isFinite(rawCapCount) && rawCapCount > 0
+        ? Math.round(rawCapCount)
+        : null;
+    const requestedBusinessId = typeof body.requestedBusinessId === 'string' ? body.requestedBusinessId.trim() : '';
+    const requestedBranchId = typeof body.requestedBranchId === 'string' ? body.requestedBranchId.trim() : '';
+
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const maxAttempts = 5;
+    const lockoutSeconds = 15 * 60;
+
+    if (!entityType) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_ENTITY_TYPE', error: 'Invalid entity type.' });
+      return;
+    }
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_EMAIL', error: 'A valid email address is required.' });
+      return;
+    }
+    if (!password) {
+      res.status(400).json({ ok: false, errorCode: 'MISSING_PASSWORD', error: 'Password is required.' });
+      return;
+    }
+    if (!name || name.length > 140) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_NAME', error: 'A valid name (1-140 characters) is required.' });
+      return;
+    }
+    if (entityType === 'branch' && !UUID_RE.test(businessId)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_BUSINESS_ID', error: 'Valid parent business identifier is required.' });
+      return;
+    }
+    if (requestedBusinessId && !UUID_RE.test(requestedBusinessId)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_ID', error: 'Invalid business identifier.' });
+      return;
+    }
+    if (requestedBranchId && !UUID_RE.test(requestedBranchId)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_ID', error: 'Invalid branch identifier.' });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!supabaseUrl || !anonKey) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'CLOUD_AUTH_NOT_CONFIGURED',
+        error: 'Cloud authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    const ipRl = await checkCardScanRateLimitPersistent(`tenant_create_ip:${clientIp}`, 15);
+    if (!ipRl.allowed) {
+      res.setHeader('Retry-After', String(ipRl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: ipRl.retryAfterSec,
+        errorCode: 'RATE_LIMITED',
+        error: 'Too many requests from this address. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const lockScope = 'global';
+    const lockId = `tenant_create::${rawEmail}`;
+    const lock = await getPinLockStatusPersistent(lockScope, lockId, Date.now(), maxAttempts);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: lock.retryAfterSeconds,
+        errorCode: 'LOCKED_OUT',
+        error: 'Too many failed verification attempts. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authErr } = await authClient.auth.signInWithPassword({
+      email: rawEmail,
+      password,
+    });
+
+    if (authErr || !authData?.session?.access_token || !authData?.user) {
+      const nextLock = await recordFailedPinAttemptPersistent(lockScope, lockId, Date.now(), maxAttempts, lockoutSeconds);
+      res.status(nextLock.locked ? 429 : 401).json({
+        ok: false,
+        locked: nextLock.locked,
+        retryAfterSeconds: nextLock.retryAfterSeconds,
+        errorCode: 'INVALID_CREDENTIALS',
+        error: nextLock.locked
+          ? 'Too many failed verification attempts. Please wait before trying again.'
+          : 'Invalid email or password.',
+      });
+      return;
+    }
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${authData.session.access_token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    try {
+      let rpcRes = await userClient.rpc('resolve_auth_context', { p_target_branch_id: null });
+      if (rpcRes.error && /function .* does not exist|p_target_branch_id/i.test(rpcRes.error.message || '')) {
+        rpcRes = await userClient.rpc('resolve_auth_context', {});
+      }
+      if (rpcRes.error || !rpcRes.data || typeof rpcRes.data !== 'object') {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'CONTEXT_RESOLUTION_FAILED',
+          error: 'Unable to verify permissions for this organization.',
+        });
+        return;
+      }
+
+      const d = rpcRes.data as Record<string, unknown>;
+      const resolvedState = String(d.state || d.role_kind || 'onboarding_required');
+      const resolvedRole = String(d.role || d.staff_role || '').trim().toLowerCase();
+      const resolvedAccountId = d.account_id ? String(d.account_id) : '';
+
+      if (resolvedState === 'disabled') {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'ACCOUNT_DISABLED',
+          error: 'This account is currently suspended or disabled.',
+        });
+        return;
+      }
+      if (!UUID_RE.test(resolvedAccountId) || (resolvedState !== 'owner' && resolvedState !== 'staff')) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'ACCESS_DENIED',
+          error: 'This account does not have active permissions in this organization.',
+        });
+        return;
+      }
+      if (expectedAccountId && UUID_RE.test(expectedAccountId) && resolvedAccountId !== expectedAccountId) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'WRONG_ACCOUNT',
+          error: 'This email does not belong to the active organization.',
+        });
+        return;
+      }
+
+      const isOwner = resolvedState === 'owner' || resolvedRole === 'owner';
+      const isAdmin = isOwner || resolvedRole === 'manager' || resolvedRole === 'agency_director';
+
+      if (entityType === 'business' && !isOwner) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'OWNER_REQUIRED',
+          error: 'Only the organization owner can create a new business.',
+        });
+        return;
+      }
+      if (entityType === 'branch' && !isAdmin) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'ADMIN_REQUIRED',
+          error: 'Only an owner or administrator can create a new branch.',
+        });
+        return;
+      }
+
+      await clearPinLockoutPersistent(lockScope, lockId);
+
+      if (entityType === 'business') {
+        const { data: createData, error: createErr } = await userClient.rpc('create_business_atomic', {
+          p_account_id: resolvedAccountId,
+          p_name: name,
+          p_category: category,
+          p_address: address || null,
+          p_phone: phone || null,
+          p_main_branch_name: mainBranchName || null,
+          p_main_branch_code: mainBranchCode || null,
+          p_business_id: requestedBusinessId || null,
+          p_branch_id: requestedBranchId || null,
+        });
+
+        if (createErr || !createData?.business_id || !createData?.branch_id) {
+          const msg = createErr?.message || 'Unable to create business.';
+          const status = /UNAUTHORIZED/i.test(msg) ? 403 : /limit|quota|inactive|subscription/i.test(msg) ? 409 : 400;
+          res.status(status).json({
+            ok: false,
+            errorCode: status === 409 ? 'PLAN_LIMIT' : 'CREATE_FAILED',
+            error: msg,
+          });
+          return;
+        }
+
+        res.json({
+          ok: true,
+          entityType: 'business',
+          businessId: String(createData.business_id),
+          branchId: String(createData.branch_id),
+        });
+        return;
+      }
+
+      if (code) {
+        const { data: dupBranch } = await userClient
+          .from('branches')
+          .select('id')
+          .eq('account_id', resolvedAccountId)
+          .eq('business_id', businessId)
+          .eq('code', code)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (dupBranch) {
+          res.status(409).json({
+            ok: false,
+            errorCode: 'DUPLICATE_BRANCH_CODE',
+            error: `Branch code "${code}" is already used in this business.`,
+          });
+          return;
+        }
+      }
+
+      const { data: brData, error: brErr } = await userClient.rpc('create_branch_atomic', {
+        p_account_id: resolvedAccountId,
+        p_business_id: businessId,
+        p_name: name,
+        p_code: code || null,
+        p_address: address || null,
+        p_phone: phone || null,
+        p_operational_status: operationalStatus,
+        p_capacity_unit: capacityUnit || null,
+        p_capacity_count: capacityCount,
+        p_branch_id: requestedBranchId || null,
+      });
+
+      if (brErr || !brData?.branch_id) {
+        const msg = brErr?.message || 'Unable to create branch.';
+        const status = /UNAUTHORIZED/i.test(msg) ? 403 : /limit|quota|inactive|subscription/i.test(msg) ? 409 : 400;
+        res.status(status).json({
+          ok: false,
+          errorCode: status === 409 ? 'PLAN_LIMIT' : 'CREATE_FAILED',
+          error: msg,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        entityType: 'branch',
+        businessId,
+        branchId: String(brData.branch_id),
+      });
+    } finally {
+      await userClient.auth.signOut().catch(() => {});
+    }
+  });
+
   type ServerLoginSpace = {
     accountId: string;
     businessId: string;

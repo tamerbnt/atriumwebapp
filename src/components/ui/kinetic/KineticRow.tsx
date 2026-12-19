@@ -356,7 +356,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
                 )}
               </span>
               {row.subline && (
-                <small className="t-cap tabular-nums text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+                <small className="t-cap tabular-nums text-[var(--text-3)] dark:text-[var(--text-dark-2)] truncate">
                   {row.subline}
                 </small>
               )}
@@ -364,23 +364,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           </span>
         )}
 
-        {/* Track 3: Domain Category Pill (.c-fm) */}
-        <span className="c-fm min-w-0">
-          {row.categoryNode ? (
-            <span className="inline-flex items-center max-w-full truncate">
-              {row.categoryNode}
-            </span>
-          ) : (
-            <span
-              title={row.categoryLabel}
-              className="pill inline-flex items-center h-[var(--pill-h,24px)] max-w-full px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] truncate"
-            >
-              {row.categoryLabel}
-            </span>
-          )}
-        </span>
-
-        {/* Track 4: Status Pill (.c-st) */}
+        {/* Track 3: Status Pill (.c-st) */}
         <span className="c-st">
           {row.statusNode ? (
             row.statusNode
@@ -394,11 +378,11 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           )}
         </span>
 
-        {/* Track 5: Metric / Date Pair (.dt.c-dt) */}
+        {/* Track 4: Metric / Date Pair (.dt.c-dt) */}
         {row.metricNode ? (
-          <div className="dt c-dt min-w-0">{row.metricNode}</div>
+          <div className="dt c-dt min-w-0 flex flex-col gap-[var(--name-sub-gap,2px)] max-w-full">{row.metricNode}</div>
         ) : (
-          <span className="dt c-dt flex flex-col gap-[var(--name-sub-gap,2px)] min-w-0">
+          <span className="dt c-dt flex flex-col gap-[var(--name-sub-gap,2px)] min-w-0 max-w-full">
             <b className="t-label font-semibold tabular-nums text-[var(--ink)] truncate">
               {row.metricPrimary}
             </b>
@@ -407,19 +391,6 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
                 {row.metricSecondary}
               </small>
             )}
-          </span>
-        )}
-
-        {/* Track 6: Mandatory Branch Column (.br.c-sd) */}
-        {row.branchNode ? (
-          <div className="br c-sd min-w-0">{row.branchNode}</div>
-        ) : (
-          <span
-            title={row.branchName || '—'}
-            className="br c-sd inline-flex items-center gap-[var(--s2,8px)] min-w-0 max-w-full t-label text-[var(--ink)] truncate"
-          >
-            <span className="inline-block w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-[var(--brand-fill)] shrink-0" />
-            <span className="truncate">{row.branchName || '—'}</span>
           </span>
         )}
       </div>

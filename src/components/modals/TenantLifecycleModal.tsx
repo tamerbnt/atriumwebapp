@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
-  ArrowRightLeft,
   Building2,
-  CheckCircle2,
   ChevronDown,
   GitBranch,
+  Lock,
+  Mail,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -110,15 +110,15 @@ export const TenantLifecycleModal: React.FC = () => {
 
   const {
     closeTenantLifecycleModal,
-    createBusinessInApp,
-    createBranchInApp,
+    createBusinessWithCredentialsInApp,
+    createBranchWithCredentialsInApp,
     updateBusinessDetails,
     updateBranchDetails,
     inspectTenantDeletionImpact,
     archiveOrDeleteBusiness,
     archiveOrDeleteBranch,
     restoreTenantEntity,
-    switchFacility,
+    requestFacilitySwitch,
     openDesktopUpgradeModal,
   } = useAtriumActions();
 
@@ -159,14 +159,10 @@ export const TenantLifecycleModal: React.FC = () => {
   const [cloneFromBranchId, setCloneFromBranchId] = useState<string>('');
   const [setMainBranch, setSetMainBranch] = useState(false);
 
-  // Post-create Switch-or-Stay prompt state
-  const [createdPrompt, setCreatedPrompt] = useState<{
-    entityType: 'business' | 'branch';
-    businessId: string;
-    branchId: string;
-    label: string;
-    sublabel: string;
-  } | null>(null);
+  // Credential confirmation fields (required for creating a business or branch)
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Delete / Archive pre-flight impact
   const [impactLoading, setImpactLoading] = useState(false);
@@ -174,6 +170,7 @@ export const TenantLifecycleModal: React.FC = () => {
   const [confirmNameText, setConfirmNameText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [showAdvancedTenantFields, setShowAdvancedTenantFields] = useState(false);
+  const lastHydrationKeyRef = useRef<string>('closed');
 
   const editBusiness = useMemo(
     () => businesses.find((b) => b.id === (modalState?.businessId || currentBusinessId)),
@@ -184,17 +181,30 @@ export const TenantLifecycleModal: React.FC = () => {
     [branches, modalState?.branchId, currentBranchId]
   );
 
-  // Hydrate modal inputs when opened or switched mode
+  const hydrationKey = isOpen
+    ? `${mode}|${modalState?.businessId || ''}|${modalState?.branchId || ''}|${modalState?.entityType || ''}`
+    : 'closed';
+
+  // Hydrate modal inputs strictly when opening or switching mode/target (never on store array updates)
   useEffect(() => {
+    if (lastHydrationKeyRef.current === hydrationKey) {
+      return;
+    }
+    lastHydrationKeyRef.current = hydrationKey;
+
     if (!isOpen) {
-      setCreatedPrompt(null);
+      setAuthEmail('');
+      setAuthPassword('');
+      setIsSubmitting(false);
       setFormError(null);
       setConfirmNameText('');
       setImpact(null);
       return;
     }
 
-    setCreatedPrompt(null);
+    setAuthEmail('');
+    setAuthPassword('');
+    setIsSubmitting(false);
     setFormError(null);
     setConfirmNameText('');
     setShowAdvancedTenantFields(false);
@@ -248,20 +258,8 @@ export const TenantLifecycleModal: React.FC = () => {
           .finally(() => setImpactLoading(false));
       }
     }
-  }, [
-    isOpen,
-    mode,
-    modalState?.businessId,
-    modalState?.branchId,
-    modalState?.entityType,
-    editBusiness,
-    editBranch,
-    currentBusinessId,
-    currentBranchId,
-    activeBusinesses,
-    branches,
-    inspectTenantDeletionImpact,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrationKey]);
 
   const targetBusinessForBranch = useMemo(
     () =>
@@ -285,14 +283,6 @@ export const TenantLifecycleModal: React.FC = () => {
   );
 
   const modalTitle = useMemo(() => {
-    if (createdPrompt) {
-      return txt(
-        language,
-        'Switch or stay?',
-        'Basculer ou rester ici ?',
-        'التبديل أم البقاء هنا؟'
-      );
-    }
     switch (mode) {
       case 'create_business':
         return txt(language, 'Add Business', 'Nouvel établissement', 'إضافة منشأة جديدة');
@@ -307,36 +297,68 @@ export const TenantLifecycleModal: React.FC = () => {
       case 'restore_archived':
         return txt(language, 'Restore Archived Entities', 'Restaurer les éléments archivés', 'استعادة العناصر المؤرشفة');
     }
-  }, [mode, createdPrompt, language]);
+  }, [mode, language]);
 
-  const handleSubmitCreateBusiness = (e: React.FormEvent) => {
+  const validateCredentials = (): string | null => {
+    const cleanEmail = authEmail.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return txt(
+        language,
+        'Please enter a valid work email address.',
+        'Veuillez saisir une adresse e-mail professionnelle valide.',
+        'يرجى إدخال عنوان بريد إلكتروني صحيح.'
+      );
+    }
+    if (!authPassword.trim()) {
+      return txt(
+        language,
+        'Please enter your password to confirm creation.',
+        'Veuillez saisir votre mot de passe pour confirmer la création.',
+        'يرجى إدخال كلمة المرور لتأكيد الإنشاء.'
+      );
+    }
+    return null;
+  };
+
+  const handleSubmitCreateBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
     if (!bizName.trim()) {
       notifyModalValidationError();
       setFormError(txt(language, 'Business name is required.', 'Le nom de l’établissement est requis.', 'اسم المنشأة مطلوب.'));
       return;
     }
+    const credErr = validateCredentials();
+    if (credErr) {
+      notifyModalValidationError();
+      setFormError(credErr);
+      return;
+    }
+    setIsSubmitting(true);
     try {
-      const created = createBusinessInApp({
+      const created = await createBusinessWithCredentialsInApp({
+        email: authEmail.trim(),
+        password: authPassword,
         name: bizName,
         category: bizCategory,
         address: bizAddress,
         phone: bizPhone,
         mainBranchName: mainBranchName || undefined,
         mainBranchCode: mainBranchCode || undefined,
-        switchToNew: false,
       });
-      setCreatedPrompt({
-        entityType: 'business',
+      setAuthPassword('');
+      closeTenantLifecycleModal();
+      requestFacilitySwitch({
         businessId: created.business.id,
         branchId: created.branch.id,
-        label: created.business.displayName || created.business.name,
-        sublabel: `${created.branch.name} (${created.branch.code})`,
+        source: 'global',
       });
     } catch (err: any) {
       notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to create business.', 'Création impossible.', 'تعذر إنشاء المنشأة.'));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -359,17 +381,27 @@ export const TenantLifecycleModal: React.FC = () => {
     closeTenantLifecycleModal();
   };
 
-  const handleSubmitCreateBranch = (e: React.FormEvent) => {
+  const handleSubmitCreateBranch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
     if (!branchName.trim()) {
       notifyModalValidationError();
       setFormError(txt(language, 'Branch name is required.', 'Le nom de la succursale est requis.', 'اسم الفرع مطلوب.'));
       return;
     }
+    const credErr = validateCredentials();
+    if (credErr) {
+      notifyModalValidationError();
+      setFormError(credErr);
+      return;
+    }
+    setIsSubmitting(true);
     try {
       const parsedCap = Number(capacityCount);
-      const created = createBranchInApp({
+      const created = await createBranchWithCredentialsInApp({
+        email: authEmail.trim(),
+        password: authPassword,
         businessId: targetBizId,
         name: branchName,
         code: branchCode,
@@ -379,18 +411,19 @@ export const TenantLifecycleModal: React.FC = () => {
         capacityUnit: selectedCapacityMeta.unit,
         capacityCount: Number.isFinite(parsedCap) && parsedCap > 0 ? parsedCap : undefined,
         cloneFromBranchId: cloneFromBranchId || undefined,
-        switchToNew: false,
       });
-      setCreatedPrompt({
-        entityType: 'branch',
+      setAuthPassword('');
+      closeTenantLifecycleModal();
+      requestFacilitySwitch({
         businessId: created.businessId,
         branchId: created.id,
-        label: created.name,
-        sublabel: `${targetBusinessForBranch?.displayName || targetBusinessForBranch?.name || ''} · ${created.code}`,
+        source: 'global',
       });
     } catch (err: any) {
       notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to add branch.', 'Ajout impossible.', 'تعذر إضافة الفرع.'));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -504,52 +537,72 @@ export const TenantLifecycleModal: React.FC = () => {
     );
   };
 
-  return (
-    <Modal isOpen={isOpen} onClose={closeTenantLifecycleModal} title={modalTitle} maxWidth="lg">
-      {createdPrompt ? (
-        <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="space-y-5">
-          <div
-            data-sq="card"
-            className="p-4 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3"
-          >
-            <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-[var(--ink)]">{createdPrompt.label}</p>
-              <p className="text-xs text-[var(--muted)] mt-0.5">{createdPrompt.sublabel}</p>
-              <p className="text-xs text-[var(--ink-2)] mt-2">
-                {txt(
-                  language,
-                  'Your new space is active and ready. Do you want to switch into it now, or stay in your current workspace?',
-                  'Votre nouvel espace est prêt. Voulez-vous y basculer maintenant ou rester sur votre espace actuel ?',
-                  'مساحتك الجديدة جاهزة ونشطة. هل تريد الانتقال إليها الآن أم البقاء في مساحتك الحالية؟'
-                )}
-              </p>
-            </div>
-          </div>
+  const renderCredentialVerificationSection = (entityKind: 'business' | 'branch') => (
+    <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-3">
+      <p className="text-xs text-[var(--muted)]">
+        {entityKind === 'business'
+          ? txt(
+              language,
+              'Confirm your owner email and password to authorize creating this business.',
+              'Confirmez votre e-mail et mot de passe propriétaire pour autoriser la création de cet établissement.',
+              'أكد البريد الإلكتروني وكلمة المرور الخاصة بالمالك للموافقة على إنشاء المنشأة.'
+            )
+          : txt(
+              language,
+              'Confirm your email and password to authorize creating this branch.',
+              'Confirmez votre e-mail et mot de passe pour autoriser la création de cette succursale.',
+              'أكد البريد الإلكتروني وكلمة المرور للموافقة على إنشاء هذا الفرع.'
+            )}
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <LabelInput
+          field={`TenantCreateEmail_${entityKind}`}
+          label={txt(language, 'Work Email *', 'E-mail professionnel *', 'البريد الإلكتروني المهني *')}
+          value={authEmail}
+          onChange={(val) => {
+            setAuthEmail(String(val));
+            if (formError) setFormError(null);
+          }}
+          type="email"
+          autoComplete="email"
+          required
+          disabled={isSubmitting}
+          prefix={
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+              <Mail size={16} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          }
+          height={44}
+          corner={12}
+        />
+        <LabelInput
+          field={`TenantCreatePassword_${entityKind}`}
+          label={txt(language, 'Password *', 'Mot de passe *', 'كلمة المرور *')}
+          value={authPassword}
+          onChange={(val) => {
+            setAuthPassword(String(val));
+            if (formError) setFormError(null);
+          }}
+          type="password"
+          autoComplete="current-password"
+          required
+          disabled={isSubmitting}
+          prefix={
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
+              <Lock size={16} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          }
+          height={44}
+          corner={12}
+        />
+      </div>
+    </div>
+  );
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-            <AtriumButton
-              variant="outline"
-              onClick={closeTenantLifecycleModal}
-            >
-              {txt(language, 'Stay in current workspace', 'Rester sur l’espace actuel', 'البقاء في المساحة الحالية')}
-            </AtriumButton>
-            <AtriumButton
-              variant="primary"
-              icon={<ArrowRightLeft size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => {
-                switchFacility(createdPrompt.businessId, createdPrompt.branchId);
-                closeTenantLifecycleModal();
-              }}
-            >
-              {createdPrompt.entityType === 'business'
-                ? txt(language, 'Switch to new business', 'Basculer vers ce nouvel établissement', 'الانتقال إلى المنشأة الجديدة')
-                : txt(language, 'Switch to new branch', 'Basculer vers cette succursale', 'الانتقال إلى الفرع الجديد')}
-            </AtriumButton>
-          </div>
-        </div>
-      ) : mode === 'create_business' ? (
-        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBusiness} className="space-y-4">
+  return (
+    <Modal isOpen={isOpen} onClose={isSubmitting ? () => {} : closeTenantLifecycleModal} title={modalTitle} maxWidth="lg">
+      {mode === 'create_business' ? (
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBusiness} noValidate className="space-y-4">
           {renderPlanQuotaBanner(bizEntitlement, 'businesses')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -654,6 +707,8 @@ export const TenantLifecycleModal: React.FC = () => {
             )}
           </div>
 
+          {renderCredentialVerificationSection('business')}
+
           {formError && (
             <p role="alert" className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> {formError}
@@ -661,13 +716,15 @@ export const TenantLifecycleModal: React.FC = () => {
           )}
 
           <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
-            <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+            <AtriumButton variant="outline" disabled={isSubmitting} onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
             </AtriumButton>
             <AtriumButton
               type="submit"
               variant="primary"
-              disabled={!bizEntitlement.allowed || !brEntitlement.allowed}
+              morph={false}
+              loading={isSubmitting}
+              disabled={!bizEntitlement.allowed || !brEntitlement.allowed || isSubmitting}
               icon={<Building2 size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {txt(language, 'Create Business', 'Créer l’établissement', 'إنشاء المنشأة')}
@@ -712,7 +769,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </form>
       ) : mode === 'create_branch' ? (
-        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBranch} className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBranch} noValidate className="space-y-4">
           {renderPlanQuotaBanner(brEntitlement, 'branches')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -826,6 +883,8 @@ export const TenantLifecycleModal: React.FC = () => {
             )}
           </div>
 
+          {renderCredentialVerificationSection('branch')}
+
           {formError && (
             <p role="alert" className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
               <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> {formError}
@@ -833,13 +892,15 @@ export const TenantLifecycleModal: React.FC = () => {
           )}
 
           <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5">
-            <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+            <AtriumButton variant="outline" disabled={isSubmitting} onClick={closeTenantLifecycleModal}>
               {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
             </AtriumButton>
             <AtriumButton
               type="submit"
               variant="primary"
-              disabled={!brEntitlement.allowed}
+              morph={false}
+              loading={isSubmitting}
+              disabled={!brEntitlement.allowed || isSubmitting}
               icon={<GitBranch size={16} strokeWidth={2} aria-hidden="true" />}
             >
               {txt(language, 'Add Branch', 'Ajouter la succursale', 'إضافة الفرع')}

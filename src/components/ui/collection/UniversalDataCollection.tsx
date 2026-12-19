@@ -393,11 +393,6 @@ export function UniversalDataCollection<T>({
         sortable: mappedCols.identity.sortable !== false,
       },
       {
-        key: mappedCols.category.key || mappedCols.category.id || mappedCols.category.accessorKey || 'category',
-        label: mappedCols.category.header,
-        sortable: mappedCols.category.sortable !== false,
-      },
-      {
         key: mappedCols.status.key || mappedCols.status.id || mappedCols.status.accessorKey || 'status',
         label: mappedCols.status.header,
         sortable: mappedCols.status.sortable !== false,
@@ -407,13 +402,8 @@ export function UniversalDataCollection<T>({
         label: mappedCols.metric.header,
         sortable: mappedCols.metric.sortable !== false,
       },
-      {
-        key: mappedCols.branch.key || mappedCols.branch.id || mappedCols.branch.accessorKey || 'branch',
-        label: mappedCols.branch.header || branchHeaderLabel,
-        sortable: true,
-      },
     ],
-    [mappedCols, branchHeaderLabel]
+    [mappedCols]
   );
 
   const viewMode = controlledViewMode !== undefined ? controlledViewMode : internalViewMode;
@@ -864,7 +854,7 @@ export function UniversalDataCollection<T>({
         detailCol1: meta?.detailCol1 || {
           heading: mappedCols.identity.header,
           primaryText: extractedTitle || rawTitle,
-          secondaryText: subline || branchInfo.name,
+          secondaryText: subline || undefined,
           tertiaryText: branchInfo.name,
         },
         detailCol2: meta?.detailCol2 || {

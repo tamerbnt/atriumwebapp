@@ -1200,13 +1200,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const stageColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'member', label: terminology.memberSingle },
-      { key: 'plan', label: t('member_col_plan', language) },
       { key: 'status', label: t('member_col_access', language) },
       { key: 'expiration', label: t('member_col_expiration', language) },
-      {
-        key: 'branch',
-        label: language === 'ar' ? 'الفرع' : language === 'fr' ? 'Branche' : 'Branch',
-      },
     ],
     [terminology.memberSingle, language]
   );
@@ -2002,8 +1997,6 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           <SkeletonTable
             columns={[
               { width: '2.5*', minWidth: '180px' },
-              { width: '1.5*', minWidth: '120px' },
-              { width: '1.5*', minWidth: '120px' },
               { width: '1.2*', minWidth: '100px' },
               { width: '1.2*', minWidth: '100px' },
             ]}

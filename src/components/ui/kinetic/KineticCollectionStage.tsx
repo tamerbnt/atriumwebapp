@@ -23,7 +23,7 @@ export interface KineticColumnHeader {
 export interface KineticCollectionStageProps<T> {
   items: readonly T[];
   keyExtractor: (item: T) => string;
-  columns: readonly KineticColumnHeader[]; // Expected 5 columns: [Identity, Category, Status, Metric, Branch]
+  columns: readonly KineticColumnHeader[]; // Expected 3 columns: [Identity, Status, Metric]
   getRowData: (item: T) => KineticRowData;
   viewMode: 'list' | 'grid';
   filterKey: string;
@@ -185,16 +185,17 @@ function KineticCollectionStageInner<T>({
         </span>
       </button>
 
-      {columns.slice(0, 5).map((col, idx) => {
+      {columns.slice(0, 3).map((col, idx) => {
         const isOn = sortBy === col.key;
         const isSortable = col.sortable !== false;
+        const colSlot = idx === 0 ? 'identity' : idx === 1 ? 'status' : 'metric';
         return (
           <button
             key={col.key}
             type="button"
             data-no-liquid="true"
             data-k={col.key}
-            data-col-slot={idx === 0 ? 'identity' : undefined}
+            data-col-slot={colSlot}
             data-on={isOn ? 'true' : undefined}
             tabIndex={viewMode === 'grid' ? -1 : 0}
             disabled={!isSortable}

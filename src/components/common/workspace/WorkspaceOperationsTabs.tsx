@@ -309,10 +309,8 @@ export const WorkspaceCustomersTab: React.FC<{
   const customerColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'customer', label: otxt(language, 'Customer', 'Client', 'العميل'), sortable: true },
-      { key: 'segment', label: otxt(language, 'Segment', 'Statut', 'الشريحة'), sortable: true },
       { key: 'balance', label: otxt(language, 'Balance Status', 'Solde', 'الرصيد'), sortable: false },
       { key: 'ltv', label: otxt(language, 'Lifetime Value', 'Valeur totale', 'إجمالي الإنفاق'), sortable: true },
-      { key: 'branch', label: otxt(language, 'Branches', 'Succursales', 'الفروع'), sortable: true },
     ],
     [language]
   );
@@ -402,10 +400,8 @@ export const WorkspaceCustomersTab: React.FC<{
   const leadColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'name', label: otxt(language, 'Lead', 'Prospect', 'العميل المحتمل'), sortable: false },
-      { key: 'source', label: otxt(language, 'Source', 'Source', 'المصدر'), sortable: false },
       { key: 'status', label: otxt(language, 'Status', 'Statut', 'الحالة'), sortable: false },
       { key: 'phone', label: otxt(language, 'Phone', 'Téléphone', 'الهاتف'), sortable: false },
-      { key: 'branch', label: otxt(language, 'Branch', 'Succursale', 'الفرع'), sortable: false },
     ],
     [language]
   );
@@ -1282,10 +1278,8 @@ export const WorkspaceSalesTab: React.FC<{
   const columns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'ref', label: otxt(language, 'Ref & Customer', 'Réf & Client', 'المرجع والعميل'), sortable: true },
-      { key: 'business', label: otxt(language, 'Business', 'Établissement', 'المنشأة'), sortable: true },
       { key: 'status', label: otxt(language, 'Status', 'Statut', 'الحالة'), sortable: true },
       { key: 'amount', label: otxt(language, 'Amount & Date', 'Montant & Date', 'المبلغ والتاريخ'), sortable: true },
-      { key: 'branch', label: otxt(language, 'Branch', 'Succursale', 'الفرع'), sortable: true },
     ],
     [language]
   );
@@ -1997,10 +1991,8 @@ export const WorkspaceFinanceTab: React.FC<{
             keyExtractor={(r) => r.id}
             columns={[
               { key: 'biz', label: otxt(language, 'Business', 'Établissement', 'المنشأة'), sortable: false },
-              { key: 'cat', label: otxt(language, 'Category', 'Activité', 'النشاط'), sortable: false },
               { key: 'status', label: otxt(language, 'Health', 'Santé', 'الحالة'), sortable: false },
               { key: 'in', label: otxt(language, 'Inbound Cash', 'Encaissements', 'التحصيلات'), sortable: false },
-              { key: 'branches', label: otxt(language, 'Sites', 'Sites', 'الفروع'), sortable: false },
             ]}
             getRowData={(r) => ({
               id: r.id,
@@ -2475,10 +2467,8 @@ export const WorkspaceStockTab: React.FC<{
             keyExtractor={(trf) => trf.id}
             columns={[
               { key: 'ref', label: otxt(language, 'Transfer #', 'Réf Transfert', 'رقم التحويل'), sortable: false },
-              { key: 'route', label: otxt(language, 'Route', 'Trajet', 'المسار'), sortable: false },
               { key: 'status', label: otxt(language, 'Status', 'Statut', 'الحالة'), sortable: false },
               { key: 'items', label: otxt(language, 'Items', 'Articles', 'الأصناف'), sortable: false },
-              { key: 'dest', label: otxt(language, 'Destination', 'Destination', 'الوجهة'), sortable: false },
             ]}
             getRowData={(trf) => ({
               id: trf.id,
@@ -2918,10 +2908,8 @@ export const WorkspaceStaffTab: React.FC<{
             keyExtractor={(s) => s.id}
             columns={[
               { key: 'name', label: otxt(language, 'Staff Member', 'Collaborateur', 'الموظف'), sortable: true },
-              { key: 'role', label: otxt(language, 'Role', 'Rôle', 'الدور'), sortable: true },
               { key: 'status', label: otxt(language, 'Status', 'Statut', 'الحالة'), sortable: true },
               { key: 'contact', label: otxt(language, 'Contact', 'Contact', 'التواصل'), sortable: false },
-              { key: 'branch', label: otxt(language, 'Business · Branch', 'Étab. · Succursale', 'المنشأة · الفرع'), sortable: false },
             ]}
             getRowData={(s) => {
               const br = brMap.get(s.branchId || s.facilityId);

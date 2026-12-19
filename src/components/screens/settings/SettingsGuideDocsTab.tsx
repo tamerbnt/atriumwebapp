@@ -6,10 +6,12 @@ import {
   Keyboard,
   Play,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   WifiOff,
   Wrench,
+  X,
 } from 'lucide-react';
 import { Toggle } from '@/atrium/core';
 import {
@@ -45,6 +47,14 @@ import {
   SettingsAccordionRow,
   useSettingsExpandGroup,
 } from './SettingsAccordionRow';
+import {
+  filterShortcutsByQuery,
+  getPermittedShortcutsForContext,
+  getShortcutLocalizedText,
+  isMacPlatform,
+  type ShortcutScope,
+} from '../../../utils/shortcuts';
+import { ShortcutKbd } from '../../ui/shortcuts';
 
 const DOC_CARDS = {
   fr: [
@@ -61,8 +71,8 @@ const DOC_CARDS = {
       icon: Keyboard,
       title: 'Raccourcis clavier',
       summary:
-        'Appuyez sur ⌘K ou Ctrl+K pour ouvrir la recherche globale et accéder à tout dossier en deux frappes.',
-      detail: '⌘⇧F active le mode concentration sans barres latérales.',
+        'Consultez la section interactive Raccourcis & Clavier ci-dessus pour filtrer les touches autorisées selon votre rôle.',
+      detail: 'Filtré automatiquement par catégorie métier et permissions actives.',
     },
     {
       id: 'offline',
@@ -95,8 +105,8 @@ const DOC_CARDS = {
       icon: Keyboard,
       title: 'Keyboard shortcuts',
       summary:
-        'Press ⌘K or Ctrl+K anytime to launch global search and jump directly to any client or screen.',
-      detail: '⌘⇧F toggles Focus Mode for uninterrupted execution.',
+        'Use the interactive Shortcuts & Keyboard accordion above to search keys allowed for your active category and role.',
+      detail: 'Automatically scoped to your current business category and permissions.',
     },
     {
       id: 'offline',
@@ -129,8 +139,8 @@ const DOC_CARDS = {
       icon: Keyboard,
       title: 'اختصارات لوحة المفاتيح',
       summary:
-        'استخدموا ⌘K أو Ctrl+K لفتح البحث السريع والانتقال الفوري لأي شاشة أو ملف.',
-      detail: '⌘⇧F يفعّل وضع التركيز لإخفاء الأشرطة أثناء العمل.',
+        'استخدموا قسم اختصارات لوحة المفاتيح التفاعلي أعلاه للبحث عن الاختصارات المسموح بها لفئتك ودورك.',
+      detail: 'يتكيف تلقائياً مع فئة النشاط وصلاحيات الدور الحالية.',
     },
     {
       id: 'offline',
@@ -344,6 +354,111 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
   const ui = getGuideUiStrings(language);
   const docs = DOC_CARDS[language] || DOC_CARDS.fr;
 
+  // ── Permission-filtered & category-isolated Shortcuts & Keyboard state ──
+  const isMac = useMemo(() => isMacPlatform(), []);
+  const [shortcutQuery, setShortcutQuery] = useState('');
+  const [shortcutScope, setShortcutScope] = useState<'all' | ShortcutScope>('all');
+
+  useEffect(() => {
+    setShortcutQuery('');
+    setShortcutScope('all');
+  }, [canonicalCategory, effectiveRole]);
+
+  const permittedShortcuts = useMemo(
+    () =>
+      getPermittedShortcutsForContext({
+        category: canonicalCategory,
+        activeScreen: 'settings',
+        resolvedScreen: 'settings',
+        activeScreenAccessMode: getScreenAccessMode(canonicalCategory, permState, 'settings'),
+        permissionState: permState,
+        capabilities: categoryCapabilities,
+        isOwner: isOwnerSession,
+      }),
+    [canonicalCategory, permState, accountId, categoryCapabilities, isOwnerSession]
+  );
+
+  const visibleShortcuts = useMemo(() => {
+    const scoped =
+      shortcutScope === 'all'
+        ? permittedShortcuts
+        : shortcutScope === 'category'
+        ? permittedShortcuts.filter((s) => s.scope === 'category' || s.scope === 'shared_module')
+        : permittedShortcuts.filter((s) => s.scope === shortcutScope);
+    return filterShortcutsByQuery(scoped, shortcutQuery, language, isMac);
+  }, [permittedShortcuts, shortcutScope, shortcutQuery, language, isMac]);
+
+  const shortcutCopy = useMemo(() => {
+    const osLabel = isMac ? 'macOS' : 'Windows / Linux';
+    if (language === 'ar') {
+      return {
+        title: 'الاختصارات ولوحة المفاتيح',
+        sub: `${permittedShortcuts.length} اختصار متاح لدورك · ${osLabel}`,
+        placeholder: 'ابحث عن إجراء أو مفتاح...',
+        clear: 'مسح البحث',
+        empty: 'لا توجد اختصارات مطابقة لبحثك.',
+        scopes: [
+          { id: 'all' as const, label: 'الكل' },
+          { id: 'global' as const, label: 'عام' },
+          { id: 'toolbar' as const, label: 'شريط الأدوات' },
+          { id: 'category' as const, label: 'هذه الفئة' },
+          { id: 'navigation' as const, label: 'التنقل' },
+        ],
+        scopeBadge: {
+          global: 'عام',
+          toolbar: 'الأدوات',
+          navigation: 'تنقل',
+          category: 'الفئة',
+          shared_module: 'وحدة',
+        } as Record<ShortcutScope, string>,
+      };
+    }
+    if (language === 'en') {
+      return {
+        title: 'Shortcuts & Keyboard',
+        sub: `${permittedShortcuts.length} permitted shortcuts · ${osLabel}`,
+        placeholder: 'Search action or key...',
+        clear: 'Clear search',
+        empty: 'No matching shortcuts for this query.',
+        scopes: [
+          { id: 'all' as const, label: 'All' },
+          { id: 'global' as const, label: 'Global' },
+          { id: 'toolbar' as const, label: 'Toolbar' },
+          { id: 'category' as const, label: 'This category' },
+          { id: 'navigation' as const, label: 'Navigation' },
+        ],
+        scopeBadge: {
+          global: 'Global',
+          toolbar: 'Toolbar',
+          navigation: 'Nav',
+          category: 'Category',
+          shared_module: 'Module',
+        } as Record<ShortcutScope, string>,
+      };
+    }
+    return {
+      title: 'Raccourcis & Clavier',
+      sub: `${permittedShortcuts.length} raccourcis autorisés · ${osLabel}`,
+      placeholder: 'Rechercher une action ou touche...',
+      clear: 'Effacer',
+      empty: 'Aucun raccourci ne correspond à votre recherche.',
+      scopes: [
+        { id: 'all' as const, label: 'Tous' },
+        { id: 'global' as const, label: 'Global' },
+        { id: 'toolbar' as const, label: 'Outils' },
+        { id: 'category' as const, label: 'Catégorie' },
+        { id: 'navigation' as const, label: 'Navigation' },
+      ],
+      scopeBadge: {
+        global: 'Global',
+        toolbar: 'Outils',
+        navigation: 'Nav',
+        category: 'Catégorie',
+        shared_module: 'Module',
+      } as Record<ShortcutScope, string>,
+    };
+  }, [language, isMac, permittedShortcuts.length]);
+
   const headingCopy =
     language === 'ar'
       ? {
@@ -518,7 +633,131 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
         </div>
       </SettingsAccordionRow>
 
-      {/* Row 2: Workspace Documentation & Tour Steps Reference (collapsed by default) */}
+      {/* Row 2: Permission-filtered & Category-isolated Shortcuts & Keyboard */}
+      <SettingsAccordionRow
+        id="guide_shortcuts"
+        icon={<Keyboard size={20} strokeWidth={1.8} aria-hidden="true" />}
+        title={shortcutCopy.title}
+        summary={shortcutCopy.sub}
+        meta={`${visibleShortcuts.length}`}
+        isExpanded={isExpanded('guide_shortcuts')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'guide_shortcuts'}
+        keepMounted
+      >
+        <div className="flex flex-col gap-[var(--s3,12px)]">
+          {/* Search + Scope Segmented Filter */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-[var(--s2,8px)]">
+            <div className="relative flex items-center flex-1 max-w-md">
+              <Search
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3 text-[var(--muted)]"
+              />
+              <input
+                type="text"
+                value={shortcutQuery}
+                onChange={(e) => setShortcutQuery(e.target.value)}
+                placeholder={shortcutCopy.placeholder}
+                aria-label={shortcutCopy.placeholder}
+                data-sq="ctl-sm"
+                className="w-full h-[36px] ps-9 pe-8 rounded-[10px] bg-[var(--card)] border border-[var(--atr-divider)] text-[var(--ink)] placeholder:text-[var(--muted)] t-small focus:outline-none focus:border-[var(--pri)] transition-colors"
+              />
+              {shortcutQuery && (
+                <button
+                  type="button"
+                  onClick={() => setShortcutQuery('')}
+                  aria-label={shortcutCopy.clear}
+                  className="absolute end-2 w-6 h-6 inline-flex items-center justify-center rounded-[6px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
+                >
+                  <X size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div
+              role="tablist"
+              aria-label={shortcutCopy.title}
+              className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[var(--card)] border border-[var(--atr-divider)]"
+            >
+              {shortcutCopy.scopes.map((sc) => {
+                const active = shortcutScope === sc.id;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setShortcutScope(sc.id)}
+                    className={`px-2.5 h-[28px] rounded-[8px] t-small whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Hairline-separated shortcut rows (single elevation, no nested cards) */}
+          {visibleShortcuts.length === 0 ? (
+            <div className="py-8 px-4 flex flex-col items-center justify-center gap-2 text-center border-t border-[var(--atr-divider)]">
+              <p className="t-small text-[var(--muted)]">{shortcutCopy.empty}</p>
+              {shortcutQuery && (
+                <AtriumButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setShortcutQuery('');
+                    setShortcutScope('all');
+                  }}
+                >
+                  {shortcutCopy.clear}
+                </AtriumButton>
+              )}
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--atr-divider)] border-t border-[var(--atr-divider)]">
+              {visibleShortcuts.map((shortcut) => (
+                <div
+                  key={shortcut.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="t-small font-semibold text-[var(--ink)] truncate">
+                        {getShortcutLocalizedText(shortcut.label, language)}
+                      </span>
+                      <span className="t-cap text-[var(--muted)] shrink-0">
+                        · {shortcutCopy.scopeBadge[shortcut.scope]}
+                      </span>
+                    </div>
+                    <span className="t-cap text-[var(--muted)]">
+                      {getShortcutLocalizedText(shortcut.description, language)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {shortcut.combos.map((combo, idx) => (
+                      <React.Fragment key={`${shortcut.id}-${idx}`}>
+                        {idx > 0 && (
+                          <span className="t-cap text-[var(--muted)] px-0.5">/</span>
+                        )}
+                        <ShortcutKbd combo={combo} variant="surface" mac={isMac} />
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </SettingsAccordionRow>
+
+      {/* Row 3: Workspace Documentation & Tour Steps Reference (collapsed by default) */}
       <SettingsAccordionRow
         id="guide_docs"
         icon={<BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />}

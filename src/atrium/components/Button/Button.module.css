@@ -45,7 +45,8 @@
 /* the liquid: a circle that grows from the pointer, driven by the engine */
 .lq {
   position: absolute;
-  inset: 0;
+  inset: var(--sq-b-inset, 0px);
+  border-radius: inherit;
   background: var(--q);
   clip-path: circle(0px at 50% 50%);
   pointer-events: none;
@@ -121,6 +122,11 @@
   --q: var(--atr-okq);
 }
 
+.root:is(:not([data-sq]), [data-sq='none']):is(.accent, .success) {
+  border-width: 0;
+  --sq-b-inset: 0px;
+}
+
 .icon {
   width: var(--h);
   padding: 0;
@@ -133,11 +139,18 @@
 .root[data-atr-morph-active='true'] {
   pointer-events: none;
   cursor: default;
+  transition: background-color 180ms ease;
+}
+
+.root[data-atr-morph-phase='done'],
+.root[data-atr-morph-phase='confirmed'] {
+  background-color: var(--atr-ok, #096b40);
 }
 
 .morphOverlay {
   position: absolute;
-  inset: 0;
+  inset: var(--sq-b-inset, 0px);
+  border-radius: inherit;
   display: flex;
   align-items: center;
   justify-content: center;

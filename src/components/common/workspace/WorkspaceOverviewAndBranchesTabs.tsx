@@ -458,10 +458,8 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.m
   const scorecardColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'business', label: wtxt(language, 'Business', 'Activité', 'النشاط'), sortable: true },
-      { key: 'category', label: wtxt(language, 'Sector', 'Secteur', 'القطاع'), sortable: true },
       { key: 'status', label: wtxt(language, 'Health', 'Santé', 'الحالة'), sortable: true },
       { key: 'revenue', label: wtxt(language, 'Revenue & Goals', 'CA & Objectifs', 'الإيراد والأهداف'), sortable: true },
-      { key: 'branches', label: wtxt(language, 'Sites', 'Succursales', 'الفروع'), sortable: true },
     ],
     [language]
   );
@@ -1584,10 +1582,8 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
   const columns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'branch', label: wtxt(language, 'Branch', 'Succursale', 'الفرع'), sortable: true },
-      { key: 'business', label: wtxt(language, 'Business', 'Établissement', 'المنشأة'), sortable: true },
       { key: 'status', label: wtxt(language, 'Status', 'Statut', 'الحالة'), sortable: true },
       { key: 'revenue', label: wtxt(language, 'Revenue & Margin', 'CA & Marge', 'الإيراد والهامش'), sortable: true },
-      { key: 'audit', label: wtxt(language, 'Audit & Target', 'Audit & Cible', 'التدقيق والهدف'), sortable: true },
     ],
     [language]
   );

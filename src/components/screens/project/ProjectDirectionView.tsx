@@ -2199,7 +2199,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   }
 
   return (
-    <ScreenFocusProvider eligible={currentScreen !== 'dashboard'}>
+    <ScreenFocusProvider
+      eligible={currentScreen !== 'dashboard'}
+      screenKey={`pm_dir:${currentScreen}`}
+    >
       <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <OfflineRetryBanner
         isOffline={isOffline}

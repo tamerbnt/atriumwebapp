@@ -1064,10 +1064,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   const stageColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'name', label: columns[0] },
-      { key: 'role', label: columns[1] },
       { key: 'rfm', label: columns[2] },
       { key: 'balance', label: columns[3] },
-      { key: 'branch', label: columns[4] },
     ],
     [columns]
   );

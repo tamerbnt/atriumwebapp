@@ -3396,7 +3396,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           dir={isRtl ? 'rtl' : 'ltr'}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-black/55"
         >
           <div className="w-full max-w-md bg-[var(--atr-pop)] h-full flex flex-col overflow-hidden shadow-2xl border-s border-[var(--atr-divider)]">
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">

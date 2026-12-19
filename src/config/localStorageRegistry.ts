@@ -125,7 +125,13 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     key: 'atrium_list_pod_expanded',
     scope: 'ui_preference',
     preserveOnCacheReset: true,
-    notes: 'List pod expanded preference',
+    notes: 'Legacy global list pod expanded preference (retained for fallback)',
+  },
+  {
+    key: 'atrium_list_pod_expanded_by_screen',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Per-screen list pod expanded preference map',
   },
   {
     key: 'atrium_motion_tier',

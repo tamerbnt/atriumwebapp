@@ -373,7 +373,14 @@ function KineticSlideOverInspectorInner<T>({
       }
 
       if (openerRef.current && openerRef.current.isConnected) {
-        openerRef.current.focus({ preventScroll: true });
+        const opener = openerRef.current;
+        requestAnimationFrame(() => {
+          if (!opener.isConnected) return;
+          const cs = getComputedStyle(opener);
+          if (cs.visibility !== 'hidden' && cs.display !== 'none') {
+            opener.focus({ preventScroll: true });
+          }
+        });
       }
     }
   }, [isOpen, activeId]);

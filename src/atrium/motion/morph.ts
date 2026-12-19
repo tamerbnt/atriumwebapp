@@ -6,11 +6,11 @@ import { resolveMorphSuccessLabel } from './morphLabels';
 
 export type MorphPhase = 'idle' | 'busy' | 'done' | 'confirmed' | 'error';
 
-export const MIN_SYNC_SPIN_MS = 280;
-export const CHECKMARK_CLOSE_DELAY_MS = 360;
-export const CHECKMARK_RESTORE_DELAY_MS = 380;
-export const CONFIRMED_CLOSE_DELAY_MS = 480;
-export const CONFIRMED_RESTORE_DELAY_MS = 720;
+export const MIN_SYNC_SPIN_MS = 190;
+export const CHECKMARK_CLOSE_DELAY_MS = 210;
+export const CHECKMARK_RESTORE_DELAY_MS = 320;
+export const CONFIRMED_CLOSE_DELAY_MS = 240;
+export const CONFIRMED_RESTORE_DELAY_MS = 600;
 export const ERROR_FLASH_MS = 340;
 export const CHECK_PATH_LEN = 22;
 
@@ -27,7 +27,7 @@ export interface MorphCallbacks {
  *
  * Phases:
  *  - idle:      normal button geometry (zero active frame cost, sleeps in Loop)
- *  - busy:      fluid spring clip-path shrink to centered circle + spinning arc (min 280ms)
+ *  - busy:      fluid spring clip-path shrink to centered circle + spinning arc (min 190ms)
  *  - done:      crossfade into crisp stroked green checkmark + pop
  *  - confirmed: smoothly expands back out on green bg revealing contextual label ("Created", "Confirmed", "Checked", etc.)
  *  - error:     immediate label restore + exaggerated underdamped horizontal spring shake

@@ -441,10 +441,8 @@ export const WorkspaceTasksTab: React.FC<{
             keyExtractor={(t) => t.id}
             columns={[
               { key: 'title', label: stxt(language, 'Task', 'Tâche', 'المهمة'), sortable: true },
-              { key: 'priority', label: stxt(language, 'Priority', 'Priorité', 'الأولوية'), sortable: true },
               { key: 'status', label: stxt(language, 'Status', 'Statut', 'الحالة'), sortable: true },
               { key: 'due', label: stxt(language, 'Due Date', 'Échéance', 'تاريخ الاستحقاق'), sortable: true },
-              { key: 'branch', label: stxt(language, 'Business · Branch', 'Étab. · Succursale', 'المنشأة · الفرع'), sortable: false },
             ]}
             getRowData={(task): KineticRowData => {
               const biz = bizMap.get(task.businessId);
@@ -921,10 +919,8 @@ export const WorkspaceMarketingTab: React.FC<{
             keyExtractor={(row) => row.business.id}
             columns={[
               { key: 'biz', label: stxt(language, 'Business', 'Établissement', 'المنشأة'), sortable: false },
-              { key: 'cat', label: stxt(language, 'Channel', 'Canal', 'القناة'), sortable: false },
               { key: 'status', label: stxt(language, 'Pipeline Health', 'Santé Pipeline', 'حالة الاستقطاب'), sortable: false },
               { key: 'metrics', label: stxt(language, 'Leads & Won', 'Prospects & Gagnés', 'المحتملون والمقبولون'), sortable: false },
-              { key: 'branch', label: stxt(language, 'Primary Branch', 'Site principal', 'الفرع الرئيسي'), sortable: false },
             ]}
             getRowData={(row) => ({
               id: row.business.id,
@@ -1439,10 +1435,8 @@ export const WorkspaceGoalsTab: React.FC<{
             keyExtractor={(g) => g.id}
             columns={[
               { key: 'title', label: stxt(language, 'Objective', 'Objectif', 'الهدف'), sortable: false },
-              { key: 'period', label: stxt(language, 'Period', 'Période', 'الفترة'), sortable: false },
               { key: 'status', label: stxt(language, 'Attainment', 'Avancement', 'الإنجاز'), sortable: false },
               { key: 'progress', label: stxt(language, 'Actual / Target', 'Actuel / Cible', 'الحالي / المستهدف'), sortable: false },
-              { key: 'business', label: stxt(language, 'Scope', 'Périmètre', 'النطاق'), sortable: false },
             ]}
             getRowData={(goal): KineticRowData => {
               const pct =
@@ -2123,10 +2117,8 @@ export const WorkspaceAlertsTab: React.FC<{
             keyExtractor={(al) => al.id}
             columns={[
               { key: 'title', label: stxt(language, 'Alert', 'Alerte', 'التنبيه'), sortable: false },
-              { key: 'rule', label: stxt(language, 'Rule', 'Règle', 'القاعدة'), sortable: false },
               { key: 'status', label: stxt(language, 'Status', 'Statut', 'الحالة'), sortable: false },
               { key: 'severity', label: stxt(language, 'Severity', 'Gravité', 'الخطورة'), sortable: false },
-              { key: 'branch', label: stxt(language, 'Branch', 'Succursale', 'الفرع'), sortable: false },
             ]}
             getRowData={(al) => ({
               id: al.id,
@@ -2724,10 +2716,8 @@ export const WorkspaceReportsTab: React.FC<{
               keyExtractor={(rep) => rep.id}
               columns={[
                 { key: 'title', label: stxt(language, 'Report Title', 'Rapport', 'التقرير'), sortable: false },
-                { key: 'type', label: stxt(language, 'Type', 'Type', 'النوع'), sortable: false },
                 { key: 'status', label: stxt(language, 'Schedule', 'Planification', 'الجدولة'), sortable: false },
                 { key: 'preset', label: stxt(language, 'Window', 'Fenêtre', 'الفترة'), sortable: false },
-                { key: 'recipients', label: stxt(language, 'Recipients', 'Destinataires', 'المستلمون'), sortable: false },
               ]}
               getRowData={(rep) => ({
                 id: rep.id,
@@ -2825,10 +2815,8 @@ export const WorkspaceReportsTab: React.FC<{
               keyExtractor={(s) => s.id}
               columns={[
                 { key: 'title', label: stxt(language, 'Snapshot', 'Capture', 'اللقطة'), sortable: false },
-                { key: 'range', label: stxt(language, 'Range', 'Période', 'الفترة'), sortable: false },
                 { key: 'status', label: stxt(language, 'State', 'État', 'الحالة'), sortable: false },
                 { key: 'date', label: stxt(language, 'Created', 'Créée le', 'تاريخ الإنشاء'), sortable: false },
-                { key: 'format', label: stxt(language, 'Format', 'Format', 'الصيغة'), sortable: false },
               ]}
               getRowData={(snap) => ({
                 id: snap.id,
@@ -2914,10 +2902,8 @@ export const WorkspaceReportsTab: React.FC<{
               keyExtractor={(d) => d.kpiCode}
               columns={[
                 { key: 'label', label: stxt(language, 'KPI Definition', 'Indicateur', 'المؤشر'), sortable: false },
-                { key: 'code', label: stxt(language, 'Code', 'Code', 'الرمز'), sortable: false },
                 { key: 'status', label: stxt(language, 'Target', 'Cible', 'الهدف'), sortable: false },
                 { key: 'current', label: stxt(language, 'Evaluated', 'Valeur', 'القيمة الحالية'), sortable: false },
-                { key: 'unit', label: stxt(language, 'Unit', 'Unité', 'الوحدة'), sortable: false },
               ]}
               getRowData={(def) => {
                 const ev = evalMap.get(def.kpiCode);

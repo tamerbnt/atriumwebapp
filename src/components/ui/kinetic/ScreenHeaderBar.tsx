@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus } from 'lucide-react';
 import { AtriumButton } from '../AtriumButton';
+import { ActionTooltip } from '../shortcuts';
 
 export interface ScreenHeaderPrimaryAction {
   label: string;
@@ -72,19 +73,26 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
         <div className="flex items-center gap-[var(--s2,8px)] relative flex-wrap shrink-0">
           {extraNodes}
           {resolvedAction && (
-            <AtriumButton
-              variant="primary"
-              size="md"
-              disabled={resolvedAction.disabled}
-              title={resolvedAction.tooltip}
-              data-action={resolvedAction.dataAction || addButtonDataAction}
-              data-guide-action={resolvedAction.dataAction || addButtonDataAction}
-              onClick={(e) => resolvedAction.onClick(e.currentTarget)}
-              icon={resolvedAction.icon ?? <Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              className="shadow-xs"
+            <ActionTooltip
+              label={resolvedAction.tooltip || resolvedAction.label}
+              shortcutId="toolbar.primary_action"
+              side="bottom"
             >
-              {resolvedAction.label}
-            </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="md"
+                disabled={resolvedAction.disabled}
+                data-action={resolvedAction.dataAction || addButtonDataAction}
+                data-screen-primary-action="true"
+                data-guide-target="header-primary-action"
+                data-guide-action={resolvedAction.dataAction || addButtonDataAction}
+                onClick={(e) => resolvedAction.onClick(e.currentTarget)}
+                icon={resolvedAction.icon ?? <Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                className="shadow-xs"
+              >
+                {resolvedAction.label}
+              </AtriumButton>
+            </ActionTooltip>
           )}
         </div>
       )}

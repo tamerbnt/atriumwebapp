@@ -249,6 +249,64 @@ export const tenantService = {
     return data;
   },
 
+  async createTenantEntityVerified(params: {
+    entityType: 'business' | 'branch';
+    email: string;
+    password: string;
+    expectedAccountId?: string;
+    name: string;
+    category?: BusinessCategory;
+    businessId?: string;
+    code?: string;
+    address?: string;
+    phone?: string;
+    mainBranchName?: string;
+    mainBranchCode?: string;
+    operationalStatus?: BranchOperationalStatus;
+    capacityUnit?: string;
+    capacityCount?: number;
+    requestedBusinessId?: string;
+    requestedBranchId?: string;
+  }): Promise<{
+    ok: boolean;
+    businessId?: string;
+    branchId?: string;
+    error?: string;
+    errorCode?: string;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+  }> {
+    try {
+      const resp = await fetch('/api/tenant/create-verified', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok || data.ok !== true) {
+        return {
+          ok: false,
+          error: typeof data.error === 'string' ? data.error : 'Unable to verify credentials or create entity.',
+          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+          locked: Boolean(data.locked),
+          retryAfterSeconds:
+            typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : undefined,
+        };
+      }
+      return {
+        ok: true,
+        businessId: typeof data.businessId === 'string' ? data.businessId : undefined,
+        branchId: typeof data.branchId === 'string' ? data.branchId : undefined,
+      };
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'NETWORK_ERROR',
+        error: 'Unable to reach server to verify credentials.',
+      };
+    }
+  },
+
   async updateBusinessDetails(params: {
     accountId: string;
     businessId: string;

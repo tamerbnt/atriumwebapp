@@ -284,7 +284,7 @@ export function computeBulkBarMetrics(barX: number, barTarget: number): BulkBarM
   };
 }
 
-export const MODAL_SPRING_COEFFS = { k: 0.28, d: 0.5 } as const;
+export const MODAL_SPRING_COEFFS = { k: 0.45, d: 0.42 } as const;
 export const KINETIC_MODAL_START_SCALE = 0.86;
 export const KINETIC_MODAL_SCALE_RANGE = 0.14;
 export const KINETIC_MODAL_CLOSE_X_THRESHOLD = 1.5;
@@ -464,6 +464,9 @@ export function mapLegacyColumnsToKineticSlots(
   if (metricIdx === -1) metricIdx = pickNextUnused();
 
   const overflowIndices: number[] = [];
+  if (categoryIdx >= 0) {
+    overflowIndices.push(categoryIdx);
+  }
   for (let i = 0; i < n; i++) {
     if (!used.has(i)) {
       const k = columns[i].key || columns[i].id || columns[i].accessorKey || '';

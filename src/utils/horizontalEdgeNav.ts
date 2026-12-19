@@ -975,6 +975,14 @@ export function initHorizontalEdgeNav(): () => void {
           const tag = target.tagName.toLowerCase();
           if (tag === 'svg' || target.hasAttribute('data-sq-stroke')) continue;
           if (target.closest('#atr-edge-nav-host, #atr-sb-host')) continue;
+          if (
+            m.type === 'attributes' &&
+            m.attributeName !== 'dir' &&
+            !(target instanceof HTMLElement && discoveredScrollers.has(target)) &&
+            target.closest('[data-kinetic-scrim="true"]')
+          ) {
+            continue;
+          }
         }
 
         if (m.type === 'childList') {

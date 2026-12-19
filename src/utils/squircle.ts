@@ -33,7 +33,9 @@ export function isCssMaskSquircle(el: HTMLElement): boolean {
     (Boolean(el.closest?.('[role="status"]')) ||
       (!el.classList.contains('sq-elev-card') &&
         !el.classList.contains('sq-elev-pop') &&
-        Boolean(el.closest?.('.pnl'))))
+        (Boolean(el.closest?.('.pnl')) ||
+          (!el.closest?.('[data-print-modal="true"]') &&
+            Boolean(el.closest?.('[data-kinetic-modal-dialog]'))))))
   ) {
     return true;
   }

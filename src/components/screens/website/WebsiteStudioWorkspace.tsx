@@ -1818,10 +1818,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const catalogColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'title', label: L('Catalog Item', 'Article vitrine', 'العنصر'), sortable: true },
-      { key: 'source', label: L('ERP Source', 'Source ERP', 'المصدر'), sortable: true },
       { key: 'status', label: L('Visibility', 'Visibilité', 'الظهور'), sortable: true },
       { key: 'price', label: L('Price & Stock', 'Prix & Stock', 'السعر والمخزون'), sortable: true },
-      { key: 'sync', label: L('Updated', 'Synchro', 'التحديث'), sortable: false },
     ],
     [L]
   );
@@ -2019,10 +2017,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const inboxColumns = useMemo<KineticColumnHeader[]>(
     () => [
       { key: 'customer', label: L('Customer & Ref', 'Client & Réf', 'العميل والمرجع'), sortable: true },
-      { key: 'kind', label: L('Type & Wilaya', 'Type & Wilaya', 'النوع والولاية'), sortable: false },
       { key: 'status', label: L('Status', 'Statut', 'الحالة'), sortable: true },
       { key: 'amount', label: L('Amount', 'Montant', 'المبلغ'), sortable: true },
-      { key: 'date', label: L('Received', 'Date & Source', 'التاريخ والمصدر'), sortable: true },
     ],
     [L]
   );
@@ -2479,8 +2475,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         kpiCount={3}
         columns={[
           { width: '2.5*', minWidth: '180px' },
-          { width: '1.5*', minWidth: '120px' },
-          { width: '1.2*', minWidth: '100px' },
           { width: '1.2*', minWidth: '100px' },
           { width: '1.2*', minWidth: '100px' },
         ]}

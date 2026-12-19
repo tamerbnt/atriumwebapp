@@ -173,7 +173,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
 
   const drawerContent = (
     <div
-      className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-end"
+      className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-end"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'تتبع وإشعارات الطرد' : isEn ? 'Parcel Tracking & Notice' : 'Tracking & Avis Destinataire'}

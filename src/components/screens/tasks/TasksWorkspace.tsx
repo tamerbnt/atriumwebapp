@@ -1056,10 +1056,8 @@ export const TasksWorkspace: React.FC = () => {
   const taskColumns = useMemo(
     () => [
       { key: 'title', label: L('Task', 'Tâche', 'المهمة'), sortable: true },
-      { key: 'assignees', label: L('Assignees', 'Assignés', 'المكلفون'), sortable: true },
       { key: 'status', label: L('Status', 'Statut', 'الحالة'), sortable: true },
       { key: 'dueAt', label: L('Due / Steps', 'Échéance', 'الاستحقاق'), sortable: true },
-      { key: 'priority', label: L('Priority / Link', 'Priorité / Lien', 'الأولوية'), sortable: true },
     ],
     [L]
   );
@@ -1264,10 +1262,8 @@ export const TasksWorkspace: React.FC = () => {
   const ruleColumns = useMemo(
     () => [
       { key: 'name', label: L('Automation Rule', 'Règle automatique', 'القاعدة'), sortable: false },
-      { key: 'trigger', label: L('Trigger', 'Déclencheur', 'المحفز'), sortable: false },
       { key: 'status', label: L('Mode', 'État', 'الوضع'), sortable: false },
       { key: 'runs', label: L('Daily Quota', 'Quota / jour', 'الحد اليومي'), sortable: false },
-      { key: 'priority', label: L('Priority', 'Priorité', 'الأولوية'), sortable: false },
     ],
     [L]
   );
@@ -1755,8 +1751,6 @@ export const TasksWorkspace: React.FC = () => {
         kpiCount={3}
         columns={[
           { width: '2.5*', minWidth: '180px' },
-          { width: '1.5*', minWidth: '120px' },
-          { width: '1.5*', minWidth: '120px' },
           { width: '1.2*', minWidth: '100px' },
           { width: '1.2*', minWidth: '100px' },
         ]}
@@ -2030,8 +2024,6 @@ export const TasksWorkspace: React.FC = () => {
             <SkeletonTable
               columns={[
                 { width: '2.5*', minWidth: '180px' },
-                { width: '1.5*', minWidth: '120px' },
-                { width: '1.5*', minWidth: '120px' },
                 { width: '1.2*', minWidth: '100px' },
                 { width: '1.2*', minWidth: '100px' },
               ]}

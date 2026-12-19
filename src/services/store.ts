@@ -26414,6 +26414,373 @@ function createAtriumActions() {
     return createBranchInApp({ name, code, address, phone, switchToNew: true });
   };
 
+  const createBusinessWithCredentialsInApp = async (params: {
+    email: string;
+    password: string;
+    name: string;
+    category: BusinessCategory;
+    address?: string;
+    phone?: string;
+    mainBranchName?: string;
+    mainBranchCode?: string;
+  }): Promise<{ business: Business; branch: Branch }> => {
+    const cleanEmail = (params.email || '').trim().toLowerCase();
+    const password = params.password || '';
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error(
+        ul(
+          'Please enter a valid work email address.',
+          'Veuillez saisir une adresse e-mail professionnelle valide.',
+          'يرجى إدخال عنوان بريد إلكتروني صحيح.'
+        )
+      );
+    }
+    if (!password.trim()) {
+      throw new Error(
+        ul(
+          'Please enter your password to confirm creation.',
+          'Veuillez saisir votre mot de passe pour confirmer la création.',
+          'يرجى إدخال كلمة المرور لتأكيد الإنشاء.'
+        )
+      );
+    }
+
+    const activeBizCount = getActiveBusinesses(globalState.businesses || []).length;
+    const bizEntitlement = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'businesses',
+      activeBizCount
+    );
+    if (!bizEntitlement.allowed) {
+      openDesktopUpgradeModal('business_limit');
+      throw new Error(
+        ul(
+          `Active business limit reached (${bizEntitlement.used}/${bizEntitlement.limit}).`,
+          `Limite d'établissements actifs atteinte (${bizEntitlement.used}/${bizEntitlement.limit}).`,
+          `تم بلوغ حد المنشآت النشطة (${bizEntitlement.used}/${bizEntitlement.limit}).`
+        )
+      );
+    }
+    const activeBranchCount = getActiveBranches(globalState.branches || []).length;
+    const brEntitlement = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'branches',
+      activeBranchCount
+    );
+    if (!brEntitlement.allowed) {
+      openDesktopUpgradeModal('branch_limit');
+      throw new Error(
+        ul(
+          `Active branch limit reached (${brEntitlement.used}/${brEntitlement.limit}).`,
+          `Limite de succursales actives atteinte (${brEntitlement.used}/${brEntitlement.limit}).`,
+          `تم بلوغ حد الفروع النشطة (${brEntitlement.used}/${brEntitlement.limit}).`
+        )
+      );
+    }
+
+    const cleanName = params.name.trim();
+    if (!cleanName) {
+      throw new Error(ul('Business name is required.', 'Le nom de l’établissement est requis.', 'اسم المنشأة مطلوب.'));
+    }
+
+    const derivedBranchName = params.mainBranchName?.trim() || `${cleanName} — Main`;
+    const derivedBranchCode = (
+      params.mainBranchCode?.trim().toUpperCase() ||
+      `${(cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'M01').toUpperCase()}-01`
+    );
+
+    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+      const requestedBusinessId = generateClientUuid();
+      const requestedBranchId = generateClientUuid();
+      const res = await tenantService.createTenantEntityVerified({
+        entityType: 'business',
+        email: cleanEmail,
+        password,
+        expectedAccountId: globalState.account?.id || undefined,
+        name: cleanName,
+        category: params.category,
+        address: params.address,
+        phone: params.phone,
+        mainBranchName: derivedBranchName,
+        mainBranchCode: derivedBranchCode,
+        requestedBusinessId,
+        requestedBranchId,
+      });
+      if (!res.ok || !res.businessId || !res.branchId) {
+        throw new Error(
+          res.error ||
+            ul('Verification failed. Unable to create business.', 'Échec de la vérification. Création impossible.', 'فشل التحقق. تعذر إنشاء المنشأة.')
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const capMeta = getCategoryCapacityMeta(params.category, globalState.language || 'fr');
+      const newBiz: Business = {
+        id: res.businessId,
+        accountId: globalState.account.id,
+        name: cleanName,
+        displayName: cleanName,
+        category: params.category,
+        address: params.address?.trim() || undefined,
+        phone: params.phone?.trim() || undefined,
+        isActive: true,
+        createdAt: nowIso,
+      };
+      const newBranch: Branch = {
+        id: res.branchId,
+        accountId: globalState.account.id,
+        businessId: newBiz.id,
+        name: derivedBranchName,
+        code: derivedBranchCode,
+        address: params.address?.trim() || undefined,
+        phone: params.phone?.trim() || undefined,
+        isMainBranch: true,
+        isActive: true,
+        operationalStatus: 'active',
+        capacityUnit: capMeta.unit,
+        createdAt: nowIso,
+      };
+      const newCfg = createDefaultBusinessConfig(newBiz, undefined, newBranch.id);
+      const starterFormules = createStarterFormulesForCategory(
+        newBiz.category,
+        newBiz.id,
+        newBiz.accountId,
+        newBranch.id,
+        newCfg.currency || 'DZD',
+        newCfg.defaultTvaRate ?? 19
+      );
+
+      globalState = {
+        ...globalState,
+        businesses: [...globalState.businesses.filter((b) => b.id !== newBiz.id), newBiz],
+        branches: [...globalState.branches.filter((br) => br.id !== newBranch.id), newBranch],
+        businessConfigs: {
+          ...(globalState.businessConfigs || {}),
+          [newBiz.id]: newCfg,
+        },
+        categoryFormules: [...(globalState.categoryFormules || []), ...starterFormules],
+      };
+      notify();
+
+      showToast({
+        type: 'success',
+        title: ul(
+          `Created business: ${cleanName}`,
+          `Établissement créé : ${cleanName}`,
+          `تم إنشاء المنشأة: ${cleanName}`
+        ),
+        message: derivedBranchName,
+      });
+      return { business: newBiz, branch: newBranch };
+    }
+
+    // Local / Demo verification
+    const ownerEmail = (globalState.account?.email || '').trim().toLowerCase();
+    if (ownerEmail && cleanEmail !== ownerEmail) {
+      throw new Error(
+        ul(
+          'Only the organization owner can create a new business.',
+          'Seul le propriétaire de l’organisation peut créer un établissement.',
+          'يمكن لمالك المنشأة فقط إنشاء منشأة جديدة.'
+        )
+      );
+    }
+
+    return createBusinessInApp({
+      name: cleanName,
+      category: params.category,
+      address: params.address,
+      phone: params.phone,
+      mainBranchName: derivedBranchName,
+      mainBranchCode: derivedBranchCode,
+      switchToNew: false,
+    });
+  };
+
+  const createBranchWithCredentialsInApp = async (params: {
+    email: string;
+    password: string;
+    businessId?: string;
+    name: string;
+    code?: string;
+    address?: string;
+    phone?: string;
+    operationalStatus?: BranchOperationalStatus;
+    capacityUnit?: string;
+    capacityCount?: number;
+    cloneFromBranchId?: string;
+  }): Promise<Branch> => {
+    const cleanEmail = (params.email || '').trim().toLowerCase();
+    const password = params.password || '';
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error(
+        ul(
+          'Please enter a valid work email address.',
+          'Veuillez saisir une adresse e-mail professionnelle valide.',
+          'يرجى إدخال عنوان بريد إلكتروني صحيح.'
+        )
+      );
+    }
+    if (!password.trim()) {
+      throw new Error(
+        ul(
+          'Please enter your password to confirm creation.',
+          'Veuillez saisir votre mot de passe pour confirmer la création.',
+          'يرجى إدخال كلمة المرور لتأكيد الإنشاء.'
+        )
+      );
+    }
+
+    const targetBizId = params.businessId || globalState.currentBusinessId;
+    const targetBiz = (globalState.businesses || []).find((b) => b.id === targetBizId);
+    if (!targetBiz || targetBiz.isActive === false || targetBiz.archivedAt) {
+      throw new Error(ul('Active business not found.', 'Établissement actif introuvable.', 'المنشأة النشطة غير موجودة.'));
+    }
+
+    const activeBranchCount = getActiveBranches(globalState.branches || []).length;
+    const branchEntitlement = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'branches',
+      activeBranchCount
+    );
+    if (!branchEntitlement.allowed) {
+      openDesktopUpgradeModal('branch_limit');
+      throw new Error(
+        ul(
+          `Active branch limit reached (${branchEntitlement.used}/${branchEntitlement.limit}).`,
+          `Limite de succursales actives atteinte (${branchEntitlement.used}/${branchEntitlement.limit}).`,
+          `تم بلوغ حد الفروع النشطة (${branchEntitlement.used}/${branchEntitlement.limit}).`
+        )
+      );
+    }
+
+    const cleanName = params.name.trim();
+    if (!cleanName) {
+      throw new Error(ul('Branch name is required.', 'Le nom de la succursale est requis.', 'اسم الفرع مطلوب.'));
+    }
+
+    const siblingBranches = (globalState.branches || []).filter((br) => br.businessId === targetBizId);
+    const derivedCode = (
+      params.code?.trim() ||
+      `BR-${String(siblingBranches.length + 1).padStart(2, '0')}`
+    ).toUpperCase();
+    const duplicateCode = siblingBranches.some(
+      (br) => (br.code || '').trim().toUpperCase() === derivedCode
+    );
+    if (duplicateCode) {
+      throw new Error(
+        ul(
+          `Branch code "${derivedCode}" is already used in this business.`,
+          `Le code succursale "${derivedCode}" existe déjà dans cet établissement.`,
+          `رمز الفرع "${derivedCode}" مستخدم بالفعل في هذه المنشأة.`
+        )
+      );
+    }
+
+    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+      const requestedBranchId = generateClientUuid();
+      const res = await tenantService.createTenantEntityVerified({
+        entityType: 'branch',
+        email: cleanEmail,
+        password,
+        expectedAccountId: globalState.account?.id || undefined,
+        businessId: targetBizId,
+        name: cleanName,
+        code: derivedCode,
+        address: params.address,
+        phone: params.phone,
+        operationalStatus: params.operationalStatus || 'active',
+        capacityUnit: params.capacityUnit,
+        capacityCount: params.capacityCount,
+        requestedBranchId,
+      });
+      if (!res.ok || !res.branchId) {
+        throw new Error(
+          res.error ||
+            ul('Verification failed. Unable to add branch.', 'Échec de la vérification. Ajout impossible.', 'فشل التحقق. تعذر إضافة الفرع.')
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const capMeta = getCategoryCapacityMeta(targetBiz.category, globalState.language || 'fr');
+      const newBranch: Branch = {
+        id: res.branchId,
+        accountId: globalState.account.id,
+        businessId: targetBizId,
+        name: cleanName,
+        code: derivedCode,
+        address: params.address?.trim() || undefined,
+        phone: params.phone?.trim() || undefined,
+        isMainBranch: false,
+        isActive: true,
+        operationalStatus: params.operationalStatus || 'active',
+        capacityUnit: params.capacityUnit || capMeta.unit,
+        capacityCount: params.capacityCount,
+        createdAt: nowIso,
+      };
+      const nextPlansByBranch = { ...(globalState.plansByBranch || {}) };
+      if (params.cloneFromBranchId && nextPlansByBranch[params.cloneFromBranchId]) {
+        nextPlansByBranch[newBranch.id] = nextPlansByBranch[params.cloneFromBranchId].map((p) => ({
+          ...p,
+          id: generateClientUuid(),
+          branchId: newBranch.id,
+          facilityId: newBranch.id,
+        }));
+      }
+      globalState = {
+        ...globalState,
+        branches: [...globalState.branches.filter((br) => br.id !== newBranch.id), newBranch],
+        plansByBranch: nextPlansByBranch,
+      };
+      notify();
+
+      showToast({
+        type: 'success',
+        title: ul(
+          `Added branch: ${cleanName}`,
+          `Succursale ajoutée : ${cleanName}`,
+          `تمت إضافة الفرع: ${cleanName}`
+        ),
+        message: `${targetBiz.displayName || targetBiz.name} · ${derivedCode}`,
+      });
+      return newBranch;
+    }
+
+    // Local / Demo verification
+    const ownerEmail = (globalState.account?.email || '').trim().toLowerCase();
+    const isOwnerEmail = Boolean(ownerEmail && cleanEmail === ownerEmail);
+    const matchingAdmin = (globalState.staff || []).some((st) => {
+      const r = String(st.role || '').trim().toLowerCase();
+      return (
+        st.isActive !== false &&
+        (st.email || '').trim().toLowerCase() === cleanEmail &&
+        (r === 'owner' || r === 'manager' || r === 'agency_director' || Number(st.roleRank) >= 8)
+      );
+    });
+    if (!isOwnerEmail && !matchingAdmin) {
+      throw new Error(
+        ul(
+          'Only an owner or administrator can create a new branch.',
+          'Seul un propriétaire ou administrateur peut créer une succursale.',
+          'يمكن للمالك أو المسؤول فقط إنشاء فرع جديد.'
+        )
+      );
+    }
+
+    return createBranchInApp({
+      businessId: targetBizId,
+      name: cleanName,
+      code: derivedCode,
+      address: params.address,
+      phone: params.phone,
+      operationalStatus: params.operationalStatus,
+      capacityUnit: params.capacityUnit,
+      capacityCount: params.capacityCount,
+      cloneFromBranchId: params.cloneFromBranchId,
+      switchToNew: false,
+    });
+  };
+
   const updateBusinessDetailsAction = (params: {
     businessId: string;
     name: string;
@@ -51831,8 +52198,10 @@ function createAtriumActions() {
     addStaff: withGuideEmit(addStaff, 'add_staff'),
     addBusiness,
     createBusinessInApp,
+    createBusinessWithCredentialsInApp,
     addBranch,
     createBranchInApp,
+    createBranchWithCredentialsInApp,
     updateBusinessDetails: updateBusinessDetailsAction,
     updateBranchDetails: updateBranchDetailsAction,
     inspectTenantDeletionImpact: inspectTenantDeletionImpactAction,

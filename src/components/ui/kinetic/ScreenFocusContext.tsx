@@ -42,9 +42,71 @@ export interface ScreenFocusContextValue {
     meta: Omit<PodRegistrationMeta, 'id' | 'order'>
   ) => void;
   unregisterPod: (id: string) => void;
+  registerChildFocusScope?: () => () => void;
 }
 
 const ScreenFocusContext = createContext<ScreenFocusContextValue | null>(null);
+
+const LIST_POD_EXPANDED_MAP_KEY = 'atrium_list_pod_expanded_by_screen';
+
+let expandedMapCache: Record<string, boolean> | null = null;
+let expandedMapFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function readExpandedMap(): Record<string, boolean> {
+  if (expandedMapCache !== null) return expandedMapCache;
+  try {
+    if (typeof localStorage === 'undefined') {
+      expandedMapCache = {};
+      return expandedMapCache;
+    }
+    const raw = localStorage.getItem(LIST_POD_EXPANDED_MAP_KEY);
+    if (!raw) {
+      expandedMapCache = {};
+      return expandedMapCache;
+    }
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const clean: Record<string, boolean> = {};
+      for (const k of Object.keys(parsed)) {
+        if (parsed[k] === true) clean[k] = true;
+      }
+      expandedMapCache = clean;
+      return expandedMapCache;
+    }
+  } catch {
+    // Ignore storage read/parse failures
+  }
+  expandedMapCache = {};
+  return expandedMapCache;
+}
+
+function writeExpandedForScreen(key: string, expanded: boolean): void {
+  const map = readExpandedMap();
+  if (expanded) {
+    map[key] = true;
+  } else {
+    delete map[key];
+  }
+  if (typeof localStorage === 'undefined') return;
+  if (expandedMapFlushTimer !== null) return;
+  expandedMapFlushTimer = setTimeout(() => {
+    expandedMapFlushTimer = null;
+    try {
+      const snapshot = expandedMapCache ?? {};
+      localStorage.setItem(LIST_POD_EXPANDED_MAP_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Ignore quota errors
+    }
+  }, 0);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === LIST_POD_EXPANDED_MAP_KEY || e.key === null) {
+      expandedMapCache = null;
+    }
+  });
+}
 
 interface PendingFocusTransition {
   kind: 'collapse' | 'restore';
@@ -56,13 +118,35 @@ interface PendingFocusTransition {
 
 export const ScreenFocusProvider: React.FC<{
   eligible?: boolean;
+  screenKey?: string | null;
   children: React.ReactNode;
-}> = ({ eligible = true, children }) => {
+}> = ({ eligible = true, screenKey, children }) => {
   const parentCtx = useContext(ScreenFocusContext);
   const effectiveEligible = parentCtx ? parentCtx.eligible && eligible : eligible;
+  const hasScreenKey = typeof screenKey === 'string' && screenKey.length > 0;
 
   const isGlobalExpanded = useAtriumSelector((s) => s.isListPodExpanded);
-  const isExpanded = effectiveEligible && isGlobalExpanded;
+  const [screenExpandedMap, setScreenExpandedMap] = useState<Record<string, boolean>>(() =>
+    hasScreenKey ? { ...readExpandedMap() } : {}
+  );
+  const isExpanded = effectiveEligible
+    ? hasScreenKey
+      ? Boolean(screenExpandedMap[screenKey])
+      : isGlobalExpanded
+    : false;
+
+  const childScopeCountRef = useRef(0);
+  const registerChildFocusScope = useCallback(() => {
+    childScopeCountRef.current += 1;
+    return () => {
+      childScopeCountRef.current = Math.max(0, childScopeCountRef.current - 1);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!hasScreenKey || !parentCtx?.registerChildFocusScope) return;
+    return parentCtx.registerChildFocusScope();
+  }, [hasScreenKey, parentCtx]);
 
   const upperBannerRefs = useRef<Map<string, HTMLElement>>(new Map());
   const podRefs = useRef<Map<string, PodRegistrationMeta>>(new Map());
@@ -70,6 +154,20 @@ export const ScreenFocusProvider: React.FC<{
 
   const [focusedPodId, setFocusedPodId] = useState<string | null>(null);
   const [topologyTick, setTopologyTick] = useState(0);
+
+  const prevScreenKeyRef = useRef<string | null | undefined>(screenKey);
+  useLayoutEffect(() => {
+    if (prevScreenKeyRef.current !== screenKey) {
+      prevScreenKeyRef.current = screenKey;
+      setFocusedPodId(null);
+      pendingTransitionRef.current = null;
+      disposeBodies();
+      if (hasScreenKey) {
+        setScreenExpandedMap({ ...readExpandedMap() });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screenKey, hasScreenKey]);
 
   const pendingTransitionRef = useRef<PendingFocusTransition | null>(null);
   const activeBodiesRef = useRef<{ dispose: () => void }[]>([]);
@@ -315,10 +413,35 @@ export const ScreenFocusProvider: React.FC<{
         ghostLayer,
       };
 
-      toggleListPodExpandedAction();
+      if (hasScreenKey && screenKey) {
+        writeExpandedForScreen(screenKey, willExpand);
+        setScreenExpandedMap((prev) => {
+          if (willExpand) {
+            return prev[screenKey] ? prev : { ...prev, [screenKey]: true };
+          }
+          if (!prev[screenKey]) return prev;
+          const next = { ...prev };
+          delete next[screenKey];
+          return next;
+        });
+      } else {
+        toggleListPodExpandedAction();
+      }
     },
-    [effectiveEligible, disposeBodies, resolveActivePodId, isExpanded]
+    [effectiveEligible, disposeBodies, resolveActivePodId, isExpanded, hasScreenKey, screenKey]
   );
+
+  // Sync data-list-pod-expanded directly on the nearest root before FLIP measurement
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (childScopeCountRef.current > 0) return;
+    const anyPodEl = Array.from(podRefs.current.values()).find((p) => p.el?.isConnected)?.el;
+    const rootEl =
+      (anyPodEl?.closest('[data-list-pod-root="true"]') as HTMLElement | null) ||
+      (document.querySelector('[data-list-pod-root="true"]') as HTMLElement | null);
+    if (!rootEl) return;
+    rootEl.setAttribute('data-list-pod-expanded', isExpanded ? 'true' : 'false');
+  }, [isExpanded, screenKey, effectiveEligible]);
 
   // Run single-commit FLIP compositor animation synchronously before paint
   useLayoutEffect(() => {
@@ -386,6 +509,7 @@ export const ScreenFocusProvider: React.FC<{
       registerUpperBanner,
       registerPod,
       unregisterPod,
+      registerChildFocusScope,
     }),
     [
       effectiveEligible,
@@ -397,6 +521,7 @@ export const ScreenFocusProvider: React.FC<{
       registerUpperBanner,
       registerPod,
       unregisterPod,
+      registerChildFocusScope,
     ]
   );
 

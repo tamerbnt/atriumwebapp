@@ -2,6 +2,15 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { Check, ChevronDown } from 'lucide-react';
 import { useSpringCountRef } from './kineticMotion';
 import { useScreenFocus } from './ScreenFocusContext';
+import {
+  PodFlipGlideBody,
+  UpperGhostExitBody,
+  buildCollapseGhostClone,
+} from './podFocusMotion';
+import { Spring } from '../../../atrium/motion/spring';
+import { Body, wake, unschedule } from '../../../atrium/motion/loop';
+import { motion } from '../../../atrium/motion/env';
+import { syncSquircleNow } from '../../../utils/squircle';
 import { useAtriumSelector } from '../../../services/store';
 import {
   getLocalStorageItem,
@@ -51,20 +60,28 @@ export interface KpiBannerUserPref {
 export const KPI_BANNER_PREFS_KEY = 'atrium_user_kpi_banner_prefs';
 
 const prefListeners = new Set<() => void>();
+let prefsCache: Record<string, KpiBannerUserPref> | null = null;
+let prefsFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function notifyPrefListeners() {
   prefListeners.forEach((fn) => fn());
 }
 
 function readAllPrefs(): Record<string, KpiBannerUserPref> {
+  if (prefsCache) return prefsCache;
   const raw = getLocalStorageItem(KPI_BANNER_PREFS_KEY);
-  if (!raw) return {};
+  if (!raw) {
+    prefsCache = {};
+    return prefsCache;
+  }
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, KpiBannerUserPref>) : {};
+    prefsCache =
+      parsed && typeof parsed === 'object' ? (parsed as Record<string, KpiBannerUserPref>) : {};
   } catch {
-    return {};
+    prefsCache = {};
   }
+  return prefsCache;
 }
 
 function readUserKpiExpanded(scopeKey: string): boolean {
@@ -72,11 +89,20 @@ function readUserKpiExpanded(scopeKey: string): boolean {
   return Boolean(map[scopeKey]?.expanded);
 }
 
+function schedulePrefsFlush(): void {
+  if (prefsFlushTimer !== null) return;
+  prefsFlushTimer = setTimeout(() => {
+    prefsFlushTimer = null;
+    if (!prefsCache) return;
+    setLocalStorageItem(KPI_BANNER_PREFS_KEY, JSON.stringify(prefsCache));
+  }, 0);
+}
+
 function writeUserKpiExpanded(scopeKey: string, expanded: boolean): void {
   const map = readAllPrefs();
   map[scopeKey] = { expanded };
-  setLocalStorageItem(KPI_BANNER_PREFS_KEY, JSON.stringify(map));
   notifyPrefListeners();
+  schedulePrefsFlush();
 }
 
 function useKpiBannerExpanded(scopeKey: string) {
@@ -90,7 +116,10 @@ function useKpiBannerExpanded(scopeKey: string) {
     const sync = () => setExpanded(readUserKpiExpanded(scopeKey));
     prefListeners.add(sync);
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KPI_BANNER_PREFS_KEY) sync();
+      if (e.key === KPI_BANNER_PREFS_KEY) {
+        prefsCache = null;
+        sync();
+      }
     };
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('storage', onStorage);
@@ -103,13 +132,99 @@ function useKpiBannerExpanded(scopeKey: string) {
     };
   }, [scopeKey]);
 
-  const toggle = useCallback(() => {
-    const next = !readUserKpiExpanded(scopeKey);
-    setExpanded(next);
-    writeUserKpiExpanded(scopeKey, next);
-  }, [scopeKey]);
+  const setNextExpanded = useCallback(
+    (next: boolean) => {
+      setExpanded(next);
+      writeUserKpiExpanded(scopeKey, next);
+    },
+    [scopeKey]
+  );
 
-  return [expanded, toggle] as const;
+  return [expanded, setNextExpanded] as const;
+}
+
+/** Compositor-only reveal for the 3 KPI cards on open (zero layout/reflow per frame). */
+class KpiCardsRevealBody implements Body {
+  private p = new Spring(1, 290, 0.88);
+
+  constructor(readonly el: HTMLElement) {}
+
+  reveal(): void {
+    if (!this.el.isConnected || motion.reduced || motion.instant) {
+      unschedule(this);
+      this.clearStyles();
+      return;
+    }
+    this.el.style.willChange = 'transform, opacity';
+    this.p.x = 0.15;
+    this.p.v = 0;
+    this.p.t = 1;
+    this.render();
+    wake(this);
+  }
+
+  step(dt: number): void {
+    this.p.t = 1;
+    this.p.step(dt);
+  }
+
+  render(): void {
+    const p = Math.max(0, Math.min(1, this.p.x));
+    const ty = (1 - p) * -10;
+    this.el.style.opacity = (Math.round(p * 1000) / 1000).toString();
+    this.el.style.transform = `translate3d(0,${(Math.round(ty * 100) / 100).toString()}px,0)`;
+  }
+
+  settled(): boolean {
+    this.p.t = 1;
+    return this.p.calm(0.002, 0.01);
+  }
+
+  snap(): void {
+    this.p.t = 1;
+    this.p.snap();
+  }
+
+  isVisible(): boolean {
+    return this.el.isConnected;
+  }
+
+  onSleep(): void {
+    this.clearStyles();
+  }
+
+  dispose(): void {
+    unschedule(this);
+    this.clearStyles();
+  }
+
+  private clearStyles(): void {
+    this.el.style.opacity = '';
+    this.el.style.transform = '';
+    this.el.style.willChange = '';
+  }
+}
+
+interface PendingDrawerFlip {
+  kind: 'open' | 'close';
+  siblings: Array<{ el: HTMLElement; prevTop: number }>;
+  ghostLayer: HTMLElement | null;
+}
+
+function collectFlowSiblings(bannerEl: HTMLElement, maxCount = 4): HTMLElement[] {
+  const result: HTMLElement[] = [];
+  let cur = bannerEl.nextElementSibling;
+  while (cur && result.length < maxCount) {
+    if (cur instanceof HTMLElement && cur.offsetHeight > 0) {
+      const pos =
+        typeof getComputedStyle === 'function' ? getComputedStyle(cur).position : 'static';
+      if (pos !== 'fixed' && pos !== 'absolute') {
+        result.push(cur);
+      }
+    }
+    cur = cur.nextElementSibling;
+  }
+  return result;
 }
 
 function normalizeLang(language?: string): SupportedLanguage {
@@ -180,7 +295,7 @@ const WhiteKpiCard: React.FC<{
   const tabIdx = drawerOpen && isInteractive ? 0 : -1;
 
   return (
-    <div className="group sq-elev-card sq-elev-card-hover h-full">
+    <div className="group kpi-acc-card-elev sq-elev-card-hover h-full rounded-[var(--r-card,16px)]">
       <div
         data-sq="card"
         data-sq-border="solid"
@@ -288,13 +403,117 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
   const bannerId = useId();
   const focusCtx = useScreenFocus();
   const bannerRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const pendingFlipRef = useRef<PendingDrawerFlip | null>(null);
+  const activeBodiesRef = useRef<Array<{ dispose: () => void }>>([]);
   const isFocusExpanded = Boolean(focusCtx?.isExpanded);
   const lang = normalizeLang(language);
 
   const userScopeKey = useAtriumSelector(
     (s) => s.actingStaffSession?.staffId || s.currentUser?.id || s.account?.id || 'default'
   );
-  const [drawerOpen, toggleExpanded] = useKpiBannerExpanded(userScopeKey);
+  const [drawerOpen, setDrawerOpen] = useKpiBannerExpanded(userScopeKey);
+
+  const disposeFlipBodies = useCallback(() => {
+    const bodies = activeBodiesRef.current;
+    if (bodies.length > 0) {
+      for (let i = 0; i < bodies.length; i++) {
+        bodies[i].dispose();
+      }
+      activeBodiesRef.current = [];
+    }
+  }, []);
+
+  useEffect(() => disposeFlipBodies, [disposeFlipBodies]);
+
+  const toggleExpanded = useCallback(() => {
+    disposeFlipBodies();
+    const bannerEl = bannerRef.current;
+    const next = !readUserKpiExpanded(userScopeKey);
+
+    if (
+      bannerEl &&
+      typeof bannerEl.getBoundingClientRect === 'function' &&
+      !motion.reduced &&
+      !motion.instant
+    ) {
+      const siblingEls = collectFlowSiblings(bannerEl);
+      const siblings = siblingEls.map((el) => ({
+        el,
+        prevTop: el.getBoundingClientRect().top,
+      }));
+
+      let ghostLayer: HTMLElement | null = null;
+      if (!next && drawerRef.current && typeof document !== 'undefined') {
+        const hostEl = (bannerEl.offsetParent as HTMLElement | null) || bannerEl.parentElement;
+        if (hostEl && typeof hostEl.getBoundingClientRect === 'function') {
+          const drawerRect = drawerRef.current.getBoundingClientRect();
+          const hostRect = hostEl.getBoundingClientRect();
+          if (drawerRect.width > 0 && drawerRect.height > 0) {
+            const layer = document.createElement('div');
+            layer.setAttribute('aria-hidden', 'true');
+            layer.style.position = 'absolute';
+            layer.style.inset = '0';
+            layer.style.pointerEvents = 'none';
+            layer.style.zIndex = '1';
+            layer.style.overflow = 'hidden';
+            layer.appendChild(buildCollapseGhostClone(drawerRef.current, drawerRect, hostRect));
+            hostEl.appendChild(layer);
+            ghostLayer = layer;
+          }
+        }
+      }
+
+      pendingFlipRef.current = {
+        kind: next ? 'open' : 'close',
+        siblings,
+        ghostLayer,
+      };
+    }
+
+    setDrawerOpen(next);
+  }, [disposeFlipBodies, userScopeKey, setDrawerOpen]);
+
+  useLayoutEffect(() => {
+    const pending = pendingFlipRef.current;
+    const bannerEl = bannerRef.current;
+    if (bannerEl) {
+      syncSquircleNow(bannerEl);
+    }
+    if (!pending) return;
+    pendingFlipRef.current = null;
+
+    if (motion.reduced || motion.instant) {
+      pending.ghostLayer?.remove();
+      return;
+    }
+
+    const bodies: Array<{ dispose: () => void }> = [];
+
+    for (let i = 0; i < pending.siblings.length; i++) {
+      const { el, prevTop } = pending.siblings[i];
+      if (!el.isConnected) continue;
+      const nextTop = el.getBoundingClientRect().top;
+      const deltaY = prevTop - nextTop;
+      if (Math.abs(deltaY) >= 0.75) {
+        const glide = new PodFlipGlideBody(el);
+        glide.glideFrom(deltaY);
+        bodies.push(glide);
+      }
+    }
+
+    if (pending.kind === 'open' && drawerRef.current) {
+      const reveal = new KpiCardsRevealBody(drawerRef.current);
+      reveal.reveal();
+      bodies.push(reveal);
+    } else if (pending.ghostLayer) {
+      const exit = new UpperGhostExitBody(pending.ghostLayer);
+      exit.play();
+      bodies.push(exit);
+    }
+
+    activeBodiesRef.current = bodies;
+  }, [drawerOpen]);
 
   useLayoutEffect(() => {
     if (!focusCtx) return;
@@ -357,8 +576,9 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
         </button>
       </div>
 
-      {/* Smooth CSS grid-row accordion drawer — zero JS layout thrashing on sibling rows/filters */}
+      {/* Single-commit drawer paired with GPU FLIP sibling glide (zero per-frame reflow/ResizeObserver churn) */}
       <div
+        ref={drawerRef}
         className="kpi-acc-drawer"
         data-open={drawerOpen ? 'true' : 'false'}
         aria-hidden={!drawerOpen}
@@ -379,7 +599,7 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
             />
 
             {/* 3rd Dark Hero Card */}
-            <div className="group sq-elev-card sq-elev-card-hover h-full">
+            <div className="group kpi-acc-card-elev sq-elev-card-hover h-full rounded-[var(--r-card,16px)]">
               <div
                 data-surface="dark"
                 data-sq="card"

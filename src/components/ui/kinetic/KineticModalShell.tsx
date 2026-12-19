@@ -190,8 +190,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     const s = springRef.current;
     if (s) {
       s.t = 0;
-      s.x = 0;
-      s.v = 0;
+      s.snap();
     }
     if (scrim) {
       scrim.removeAttribute('data-closing');
@@ -301,8 +300,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     }
   }, [clearReducedTimer, cancelCloseAnims]);
 
-  // Frame loop subscription (zero React renders per frame, full float precision)
-  useEffect(() => {
+  // Frame loop subscription (useLayoutEffect ensures registration precedes wake() on frame 1)
+  useLayoutEffect(() => {
     if (!shouldRender) return;
 
     const draw = () => {
@@ -375,11 +374,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       clearReducedTimer();
       cancelCloseAnims();
       scrim.removeAttribute('data-closing');
-      if (!hasLockedScrollRef.current) {
-        hasLockedScrollRef.current = true;
-        acquireScrollLock();
-      }
 
+      // Measure trigger & dialog BEFORE mutating documentElement overflow so root layout stays clean
       const origin = resolveModalOrigin(triggerRef?.current ?? originElement ?? null);
       if (st === 'closed') {
         openerElRef.current = origin.element;
@@ -387,14 +383,11 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       openedAtRef.current = performance.now();
       scrimMouseDownRef.current = false;
 
-      scrim.style.visibility = 'visible';
-      scrim.style.pointerEvents = 'auto';
-      dialog.removeAttribute('data-settled');
-
       if (!fullscreen) {
         // Measure unscaled 1x layout box before applying start scale
         const prevTransform = dialog.style.transform;
-        dialog.style.transform = 'none';
+        const needsClear = Boolean(prevTransform && prevTransform !== 'none');
+        if (needsClear) dialog.style.transform = 'none';
         const dRect = dialog.getBoundingClientRect();
         dialog.style.transformOrigin = computeKineticModalTransformOrigin(
           origin.rect,
@@ -402,10 +395,19 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
           window.innerWidth,
           window.innerHeight
         );
-        dialog.style.transform = prevTransform;
+        if (needsClear) dialog.style.transform = prevTransform;
       } else {
         dialog.style.transformOrigin = 'center center';
       }
+
+      if (!hasLockedScrollRef.current) {
+        hasLockedScrollRef.current = true;
+        acquireScrollLock();
+      }
+
+      scrim.style.visibility = 'visible';
+      scrim.style.pointerEvents = 'auto';
+      dialog.removeAttribute('data-settled');
 
       const instant = checkInstantMotion();
       const reduced = checkReducedMotion();
@@ -483,9 +485,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         scrim.style.willChange = 'opacity';
         scrim.style.transition = `opacity ${REDUCED_FADE_MS}ms linear`;
         scrim.style.opacity = '0';
-        s.x = 0;
-        s.v = 0;
         s.t = 0;
+        s.snap();
         reducedTimerRef.current = window.setTimeout(() => {
           reducedTimerRef.current = null;
           if (lifecycleRef.current === 'closing') {
@@ -497,8 +498,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         const currentOpacity = clampOpacity(parseFloat(scrim.style.opacity || '1'));
         const currentScale = Math.min(1, Math.max(0.92, computeKineticModalMetrics(s.x || 100, false).scale));
         s.t = 0;
-        s.x = 0;
-        s.v = 0;
+        s.snap();
 
         scrim.style.transition = '';
         scrim.style.willChange = 'opacity';

@@ -281,7 +281,7 @@ function tryBuildCollectionTableHtml(
   if (headers.length === 0) return null;
 
   const rowEls = Array.from(stage.querySelectorAll('.rows .row'));
-  const cellSelectors = ['.c-who', '.c-fm', '.c-st', '.c-dt', '.c-sd'];
+  const cellSelectors = ['.c-who', '.c-st', '.c-dt'];
   const rows = rowEls.map((rowEl) => {
     const cells = cellSelectors.slice(0, headers.length).map((sel) => {
       const cell = rowEl.querySelector(sel);

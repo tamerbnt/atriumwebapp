@@ -2,6 +2,7 @@ import React, { forwardRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button as AtriumCoreButton, Tone as AtriumTone, useModalMorph } from '@/atrium/core';
 import type { MorphMode, Size as AtriumSize } from '@/atrium/core';
+import { ActionTooltip } from './shortcuts';
 
 export interface AtriumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
@@ -15,6 +16,10 @@ export interface AtriumButtonProps extends React.ButtonHTMLAttributes<HTMLButton
   morph?: MorphMode;
   /** Optional override for the expanded post-checkmark confirmation label. */
   successLabel?: React.ReactNode;
+  /** Optional keyboard shortcut ID verified strictly against active category & role permissions. */
+  shortcutId?: string;
+  /** Optional Analytics-parity tooltip description. */
+  actionTooltip?: string;
 }
 
 export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(function AtriumButton(
@@ -31,6 +36,8 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
     type = 'button',
     morph,
     successLabel,
+    shortcutId,
+    actionTooltip,
     ...props
   },
   ref,
@@ -110,7 +117,7 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
 
   const trailing = !loading && icon && iconPosition === 'right' ? icon : undefined;
 
-  return (
+  const buttonEl = (
     <AtriumCoreButton
       ref={ref}
       type={type}
@@ -128,6 +135,24 @@ export const AtriumButton = forwardRef<HTMLButtonElement, AtriumButtonProps>(fun
       {children}
     </AtriumCoreButton>
   );
+
+  if (shortcutId || actionTooltip) {
+    return (
+      <ActionTooltip
+        label={actionTooltip || (typeof props.title === 'string' ? props.title : undefined)}
+        shortcutId={shortcutId}
+        dataAction={
+          typeof (props as Record<string, unknown>)['data-action'] === 'string'
+            ? ((props as Record<string, unknown>)['data-action'] as string)
+            : undefined
+        }
+      >
+        {buttonEl}
+      </ActionTooltip>
+    );
+  }
+
+  return buttonEl;
 });
 
 AtriumButton.displayName = 'AtriumButton';

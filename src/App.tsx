@@ -31,7 +31,7 @@ import {
 import { securityService } from './lib/supabase/services/securityService';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
-import { Member, MeshThemeId } from './types/index';
+import { BusinessCategory, Member, MeshThemeId } from './types/index';
 import { AppShell } from '@/atrium/core';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
@@ -53,9 +53,13 @@ import {
   getScreenAccessMode,
   getSemanticTabHint,
   recordRouteAccessDenied,
+  resolveRoleDefaultLandingScreen,
   resolveSemanticRoute,
   type RolePermissionState,
 } from './utils/routePermissions';
+import { isScreenValidForCategory } from './utils/categoryScreens';
+import { matchShortcutEvent, type ShortcutEvaluationContext } from './utils/shortcuts';
+import { ShortcutAccessProvider } from './components/ui/shortcuts';
 import { getEffectiveUserRole, normalizeBusinessCategory } from './utils/staffRules';
 import { resolveCategoryCapabilities } from './utils/categoryCapabilities';
 import {
@@ -317,7 +321,6 @@ export default function App() {
     isTopBarCollapsed,
     isTopBarAutoHide,
     isFocusMode,
-    isListPodExpanded,
     motionTier,
     isSyncing,
     currentBranchName,
@@ -337,7 +340,6 @@ export default function App() {
       isTopBarCollapsed: s.isTopBarCollapsed || false,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       isFocusMode: s.isFocusMode ?? false,
-      isListPodExpanded: s.isListPodExpanded,
       motionTier: s.motionTier || 'full',
       isSyncing: Boolean(s.isSyncing),
       currentBranchName:
@@ -715,85 +717,239 @@ export default function App() {
     hasPendingFacilitySwitch,
   ]);
 
-  // Global keyboard shortcuts (Ctrl+K, Cmd+K, Ctrl+Z/Cmd+Z, '/')
+  // Live ref updated below once permissionState / activeScreenAccessMode / isScreenTransitioning are computed
+  const shortcutCtxRef = useRef<ShortcutEvaluationContext | null>(null);
+  const shortcutMetaRef = useRef({
+    isAuthenticated: false,
+    isFocusMode: false,
+    isTopBarCollapsed: false,
+    currentBusinessId: '',
+    currentBranchId: '',
+    language: 'fr',
+  });
+  shortcutMetaRef.current = {
+    isAuthenticated,
+    isFocusMode,
+    isTopBarCollapsed,
+    currentBusinessId: currentBusinessId || '',
+    currentBranchId: currentBranchId || '',
+    language: language || 'fr',
+  };
+
+  // Global permission-gated & category-isolated keyboard shortcut dispatcher
   useEffect(() => {
+    const isElementInteractable = (el: HTMLElement | null): el is HTMLElement => {
+      if (!el) return false;
+      if (el.closest('[inert], [data-exiting="true"]')) return false;
+      if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
+        return false;
+      }
+      if (el.hasAttribute('data-kb-proxy')) return true;
+      if (el.closest('[aria-hidden="true"]')) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+
+    const queryInActiveCategory = <T extends HTMLElement>(
+      category: string,
+      selector: string
+    ): T | null => {
+      if (typeof document === 'undefined') return null;
+      const scope = document.querySelector<HTMLElement>(
+        `[data-category-scope="${category}"]`
+      );
+      if (!scope) return null;
+      const nodes = Array.from(scope.querySelectorAll<T>(selector));
+      return nodes.find((el) => isElementInteractable(el)) ?? null;
+    };
+
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const meta = shortcutMetaRef.current;
+      if (!meta.isAuthenticated) return;
+
+      const baseCtx = shortcutCtxRef.current;
+      if (!baseCtx) return;
+
       const targetEl = e.target as HTMLElement | null;
       const isEditingInput =
         Boolean(targetEl) &&
         (['INPUT', 'TEXTAREA', 'SELECT'].includes(targetEl!.tagName) ||
           targetEl!.isContentEditable);
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (typeof document !== 'undefined') {
-          document.querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')?.focus();
-        }
-      } else if (
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === 'z' &&
-        !isEditingInput
-      ) {
-        e.preventDefault();
-        void undoLatestForBranch(currentBusinessId, currentBranchId);
-      } else if (
-        (e.metaKey || e.ctrlKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === 'z' &&
-        !isEditingInput
-      ) {
-        e.preventDefault();
-        void redoLatestForBranch(currentBusinessId, currentBranchId);
-      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        toggleFocusMode();
-      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === '\\') {
-        if (!isFocusMode) {
-          e.preventDefault();
-          toggleTopBarCollapsed();
-        }
-      } else if (e.key === 'Escape') {
-        const hasBlockingOverlay =
-          e.defaultPrevented ||
-          isEditingInput ||
-          isVoucherModalOpen ||
-          isMemberModalOpen ||
-          isLeadModalOpen ||
-          isFastSwitchOpen ||
-          isOnboardingOpen ||
-          isDesktopUpgradeModalOpen ||
-          paywallState.isOpen ||
-          isTenantLifecycleModalOpen ||
-          hasPendingFacilitySwitch ||
-          isMobileSidebarOpen ||
-          (typeof document !== 'undefined' &&
-            (Boolean(document.fullscreenElement) ||
-              Boolean(
-                document.querySelector(
-                  '[data-atr-popover-open="true"], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], .pnl-inspector[data-open="true"]'
-                )
-              )));
-        if (!hasBlockingOverlay) {
-          if (isFocusMode) {
+      const hasBlockingOverlay =
+        e.defaultPrevented ||
+        isVoucherModalOpen ||
+        isMemberModalOpen ||
+        isLeadModalOpen ||
+        isFastSwitchOpen ||
+        isOnboardingOpen ||
+        isDesktopUpgradeModalOpen ||
+        paywallState.isOpen ||
+        isTenantLifecycleModalOpen ||
+        hasPendingFacilitySwitch ||
+        isMobileSidebarOpen ||
+        (typeof document !== 'undefined' &&
+          (Boolean(document.fullscreenElement) ||
+            Boolean(
+              document.querySelector(
+                '[data-atr-popover-open="true"], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], .pnl-inspector[data-open="true"]'
+              )
+            )));
+
+      const liveCtx: ShortcutEvaluationContext = {
+        ...baseCtx,
+        isEditingInput,
+        hasBlockingOverlay,
+      };
+
+      const matched = matchShortcutEvent(e, liveCtx);
+      if (!matched) return;
+
+      const { def, access } = matched;
+
+      // Handle Escape explicitly so dialogs/menus/popovers handle their own close first
+      if (def.id === 'global.escape') {
+        if (!hasBlockingOverlay && !isEditingInput) {
+          if (meta.isFocusMode) {
             setFocusMode(false);
-          } else if (isTopBarCollapsed) {
+          } else if (meta.isTopBarCollapsed) {
             setTopBarCollapsed(false);
           }
         }
-      } else if (e.key === '/' && !isEditingInput) {
+        return;
+      }
+
+      if (!access.allowed) {
+        // Never allow keyboard bypass of role/category gates.
+        // Only show quiet toast feedback on explicit modifier navigation chords denied by RBAC.
+        if (
+          (access.reason === 'access_none' ||
+            access.reason === 'finance_tab_denied' ||
+            access.reason === 'read_only_auditor' ||
+            access.reason === 'view_only_blocked') &&
+          def.actionKind === 'navigate' &&
+          (e.altKey || e.metaKey || e.ctrlKey)
+        ) {
+          e.preventDefault();
+          showToastAction(
+            meta.language === 'ar'
+              ? 'هذا الاختصار غير مسموح لدورك الحالي'
+              : meta.language === 'fr'
+              ? 'Accès restreint par votre rôle'
+              : 'Restricted by your current role permissions',
+            'warning'
+          );
+        }
+        return;
+      }
+
+      // Global shell actions
+      if (def.id === 'global.search' || def.id === 'global.search_slash') {
         e.preventDefault();
-        if (typeof document !== 'undefined') {
-          document.querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')?.focus();
+        document
+          .querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')
+          ?.focus();
+        return;
+      }
+      if (def.id === 'global.undo') {
+        e.preventDefault();
+        void undoLatestForBranch(meta.currentBusinessId, meta.currentBranchId);
+        return;
+      }
+      if (def.id === 'global.redo') {
+        e.preventDefault();
+        void redoLatestForBranch(meta.currentBusinessId, meta.currentBranchId);
+        return;
+      }
+      if (def.id === 'global.focus_mode') {
+        e.preventDefault();
+        toggleFocusMode();
+        return;
+      }
+      if (def.id === 'global.toggle_topbar') {
+        if (!meta.isFocusMode) {
+          e.preventDefault();
+          toggleTopBarCollapsed();
+        }
+        return;
+      }
+
+      // Navigation shortcuts (strictly validated inside active category & role)
+      if (def.id === 'nav.home') {
+        e.preventDefault();
+        const landing = resolveRoleDefaultLandingScreen(
+          liveCtx.category,
+          liveCtx.permissionState
+        );
+        if (
+          isScreenValidForCategory(liveCtx.category, landing, {
+            accountId: liveCtx.permissionState.accountId,
+          }) &&
+          canAccessRoute(liveCtx.category, liveCtx.permissionState, landing, {
+            isDev: import.meta.env.DEV,
+          })
+        ) {
+          setScreenAction(landing as Parameters<typeof setScreenAction>[0]);
+        }
+        return;
+      }
+
+      if (def.id === 'nav.settings') {
+        e.preventDefault();
+        setScreenAction('settings');
+        return;
+      }
+
+      // Toolbar cycle view shortcut
+      if (def.id === 'toolbar.cycle_view') {
+        const scope = document.querySelector<HTMLElement>(
+          `[data-category-scope="${liveCtx.category}"]`
+        );
+        if (!scope) return;
+        const radios = Array.from(
+          scope.querySelectorAll<HTMLElement>('[data-guide-target="toolbar-views"] [role="radio"]')
+        ).filter((el) => isElementInteractable(el));
+        if (radios.length > 1) {
+          e.preventDefault();
+          const currentIdx = radios.findIndex((r) => r.getAttribute('aria-checked') === 'true');
+          const next = radios[(currentIdx + 1) % radios.length];
+          next?.click();
+        }
+        return;
+      }
+
+      // Category navigation + optional action trigger
+      if (def.targetScreen && def.actionKind === 'navigate') {
+        e.preventDefault();
+        if (
+          isScreenValidForCategory(liveCtx.category, def.targetScreen, {
+            accountId: liveCtx.permissionState.accountId,
+          }) &&
+          canAccessRoute(liveCtx.category, liveCtx.permissionState, def.targetScreen, {
+            isDev: import.meta.env.DEV,
+          })
+        ) {
+          setScreenAction(def.targetScreen as Parameters<typeof setScreenAction>[0]);
+        }
+        return;
+      }
+
+      // Scoped DOM action inside [data-category-scope="${activeCategory}"] ONLY
+      if (def.targetSelector) {
+        const target = queryInActiveCategory<HTMLElement>(liveCtx.category, def.targetSelector);
+        if (!target) return;
+        e.preventDefault();
+        if (target.tagName === 'INPUT') {
+          target.focus();
+        } else {
+          target.click();
         }
       }
     };
+
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [
-    isTopBarCollapsed,
-    isTopBarAutoHide,
-    isFocusMode,
     isVoucherModalOpen,
     isMemberModalOpen,
     isLeadModalOpen,
@@ -802,13 +958,12 @@ export default function App() {
     isDesktopUpgradeModalOpen,
     paywallState.isOpen,
     isTenantLifecycleModalOpen,
+    hasPendingFacilitySwitch,
     isMobileSidebarOpen,
     toggleTopBarCollapsed,
     setTopBarCollapsed,
     toggleFocusMode,
     setFocusMode,
-    currentBusinessId,
-    currentBranchId,
   ]);
 
   // Sync palette, theme, density, facility accent & RTL on boot
@@ -1058,7 +1213,7 @@ export default function App() {
         branches: [],
         devices: [],
         staff: [],
-        category: canonicalCategory,
+        category: canonicalCategory as BusinessCategory,
         reason: 'app_open',
         language,
       }).shouldAutoOpenOnLaunch,
@@ -2329,6 +2484,35 @@ export default function App() {
   const routeSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isScreenTransitioning = currentRouteKey !== settledRouteKey;
 
+  const isOwnerForShortcuts = atriumActions.isCurrentSessionOwner();
+  const shortcutAccessContext = useMemo<ShortcutEvaluationContext>(
+    () => ({
+      category: canonicalCategory,
+      activeScreen,
+      resolvedScreen,
+      activeScreenAccessMode,
+      permissionState,
+      capabilities,
+      isOwner: isOwnerForShortcuts,
+      isFocusMode,
+      isTopBarCollapsed,
+      isTransitioning: isScreenTransitioning,
+    }),
+    [
+      canonicalCategory,
+      activeScreen,
+      resolvedScreen,
+      activeScreenAccessMode,
+      permissionState,
+      capabilities,
+      isOwnerForShortcuts,
+      isFocusMode,
+      isTopBarCollapsed,
+      isScreenTransitioning,
+    ]
+  );
+  shortcutCtxRef.current = shortcutAccessContext;
+
   useEffect(() => {
     if (routeSettleTimerRef.current !== null) {
       clearTimeout(routeSettleTimerRef.current);
@@ -2842,6 +3026,7 @@ export default function App() {
           </React.Suspense>
         </div>
       ) : (
+        <ShortcutAccessProvider value={shortcutAccessContext}>
         <div className="h-dvh w-full overflow-hidden bg-[var(--color-window-bg)]">
           <AppShell
             meshTheme={isMeshThemePalette(palette) ? (palette as MeshThemeId) : undefined}
@@ -2906,17 +3091,20 @@ export default function App() {
             )}
 
             <div
+              data-category-scope={canonicalCategory}
+              data-active-screen={resolvedScreen}
               data-list-pod-root={isFocusEligibleScreen ? 'true' : undefined}
-              data-list-pod-expanded={
-                isFocusEligibleScreen && isListPodExpanded ? 'true' : 'false'
-              }
+              data-list-pod-expanded="false"
               className="relative w-full max-w-[1840px] mx-auto min-h-full flex flex-col p-[var(--container-pad)]"
               aria-busy={isSyncing ? 'true' : undefined}
             >
               <div role="status" aria-live="polite" className="sr-only">
                 {branchAnnouncement}
               </div>
-              <ScreenFocusProvider eligible={isFocusEligibleScreen}>
+              <ScreenFocusProvider
+                eligible={isFocusEligibleScreen}
+                screenKey={`${currentBusinessId || 'default'}:${resolvedScreen}`}
+              >
                 {isRouteAllowed &&
                   activeScreenAccessMode === 'view_only' &&
                   resolvedScreen !== 'preferences' && (
@@ -2965,6 +3153,7 @@ export default function App() {
             </div>
           </AppShell>
         </div>
+        </ShortcutAccessProvider>
       )
       }
 

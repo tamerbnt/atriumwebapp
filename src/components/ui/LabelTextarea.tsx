@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { enqueueLabelWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
+import { enqueueLabelWrite, enqueueLabelReadWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
 import { squircleNotchedRingPaths, squirclePath } from '@/atrium/motion/shapes';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -151,8 +151,8 @@ export function LabelTextarea({
     gapRPathRef.current?.setAttribute('d', paths.gapR);
   };
 
-  const syncGeometry = useRef(() => {});
-  syncGeometry.current = () => {
+  const readGeometry = useRef(() => {});
+  readGeometry.current = () => {
     const inner = innerRef.current;
     const svg = svgRef.current;
     if (!inner || !svg) return;
@@ -169,11 +169,18 @@ export function LabelTextarea({
     if (lab.current && lab.current.offsetWidth > 0) {
       measuredLabWRef.current = lab.current.offsetWidth;
     }
-    commitSvgPaths.current();
   };
 
   useLayoutEffect(() => {
-    syncGeometry.current();
+    const writeFn = () => commitSvgPaths.current();
+    const entry = {
+      read: () => readGeometry.current(),
+      write: writeFn,
+    };
+    enqueueLabelReadWrite(entry);
+    return () => {
+      cancelLabelGeometryTask(writeFn, entry);
+    };
   }, [width, rows, corner, label, isRtl, value]);
 
   useEffect(() => {

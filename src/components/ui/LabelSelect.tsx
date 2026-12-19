@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import { ChevronDown, ChevronUp, Plus, Search, X } from 'lucide-react';
 import { useAtriumSelector } from '../../services/store';
-import { enqueueLabelWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
+import { enqueueLabelWrite, enqueueLabelReadWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
 import { squircleNotchedRingPaths, squirclePath } from '@/atrium/motion/shapes';
 import { LivePopoverPanel, popoverClasses } from './live/LivePopoverPanel';
 
@@ -230,8 +230,8 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
     gapRPathRef.current?.setAttribute('d', paths.gapR);
   };
 
-  const syncGeometry = useRef(() => {});
-  syncGeometry.current = () => {
+  const readGeometry = useRef(() => {});
+  readGeometry.current = () => {
     const box = boxRef.current;
     const svg = svgRef.current;
     if (!box || !svg) return;
@@ -247,11 +247,18 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
     if (lab.current && lab.current.offsetWidth > 0) {
       measuredLabWRef.current = lab.current.offsetWidth;
     }
-    commitSvgPaths.current();
   };
 
   useLayoutEffect(() => {
-    syncGeometry.current();
+    const writeFn = () => commitSvgPaths.current();
+    const entry = {
+      read: () => readGeometry.current(),
+      write: writeFn,
+    };
+    enqueueLabelReadWrite(entry);
+    return () => {
+      cancelLabelGeometryTask(writeFn, entry);
+    };
   }, [width, height, corner, label, isRtl]);
 
   useEffect(() => {

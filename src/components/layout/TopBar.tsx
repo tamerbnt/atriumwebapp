@@ -25,6 +25,8 @@ import {
   Layout,
   User,
 } from 'lucide-react';
+import { formatComboLabel, isMacPlatform } from '../../utils/shortcuts';
+import { ActionTooltip } from '../ui/shortcuts';
 import { Avatar } from '../ui/Avatar';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
 import { PWAInstallButton } from '../common/PWAControls';
@@ -557,10 +559,22 @@ const TopBarInner: React.FC<TopBarProps> = ({
           <MenuIcon size={16} strokeWidth={2} aria-hidden="true" />
         </button>
 
+        <ActionTooltip
+          label={
+            language === 'ar'
+              ? 'بحث شامل في النظام'
+              : language === 'fr'
+              ? 'Recherche globale'
+              : 'Global search'
+          }
+          shortcutId="global.search"
+          side="bottom"
+          className="w-full max-w-[clamp(220px,32vw,420px)] min-w-[140px]"
+        >
         <div
           ref={seekContainerRef}
           data-guide-target="topbar-search"
-          className="relative flex items-center w-full max-w-[clamp(220px,32vw,420px)] min-w-[140px]"
+          className="relative flex items-center w-full"
         >
           <div
             data-sq="bar-ctl"
@@ -696,6 +710,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             onAfterSelect={() => setTopBarSearch('')}
           />
         </div>
+        </ActionTooltip>
       </div>
 
       {/* Center: Live Floating Stopwatch Pill */}
@@ -706,16 +721,27 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
         <div data-guide-target="topbar-tools" className="flex items-center gap-[var(--top-gap,8px)] shrink-0">
         {/* Focus Mode / Collapse Header Button */}
-        <LiveIconButton
-          icon={<ChevronUp size={16} strokeWidth={2} aria-hidden="true" />}
-          tone="ghost"
-          shape="squircle"
-          data-sq="bar-ctl"
-          onClick={toggleTopBarCollapsed}
-          className="hidden sm:inline-flex !w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
-          title={language === 'ar' ? 'طي الشريط' : language === 'fr' ? 'Réduire' : 'Collapse'}
-          aria-label="Collapse header"
-        />
+        <ActionTooltip
+          label={
+            language === 'ar'
+              ? 'طي الشريط العلوي'
+              : language === 'fr'
+              ? 'Réduire l’en-tête'
+              : 'Collapse header'
+          }
+          shortcutId="global.toggle_topbar"
+          side="bottom"
+        >
+          <LiveIconButton
+            icon={<ChevronUp size={16} strokeWidth={2} aria-hidden="true" />}
+            tone="ghost"
+            shape="squircle"
+            data-sq="bar-ctl"
+            onClick={toggleTopBarCollapsed}
+            className="hidden sm:inline-flex !w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            aria-label="Collapse header"
+          />
+        </ActionTooltip>
 
         {/* Universal Auto-ID Camera / NFC Scanner */}
         {topBarCapabilities.hasAnyCaptureChannel && (
@@ -844,7 +870,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 label: isFocusMode
                   ? t('focus_mode_exit', language)
                   : t('focus_mode_label', language),
-                description: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ⌘⇧F`,
+                description: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ${formatComboLabel({ mod: true, shift: true, key: 'f' }, isMacPlatform())}`,
                 icon: <Focus size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => {
                   const entering = !isFocusMode;

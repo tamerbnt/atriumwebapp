@@ -12,6 +12,7 @@ import { LiveIconButton } from '../live/LiveIconButton';
 import { ScreenPodBridgeContext } from './ScreenPod';
 import { ListAdvancedMenuButton } from './ListAdvancedMenuButton';
 import { ExportIconButton } from './ExportIconButton';
+import { ActionTooltip } from '../shortcuts';
 
 export interface ActiveFilterChip {
   key: string;
@@ -242,16 +243,20 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
         <div className="flex flex-wrap md:flex-nowrap items-center justify-end gap-[var(--s2,8px)] min-w-0 max-w-full ms-auto">
           {/* 1. Seek Expanding Search */}
           <div data-guide-target="toolbar-search" className="shrink-0 max-w-full">
-            <Seek
-              value={searchQuery}
-              onChange={onSearchChange}
-              placeholder={defaultSearchPlaceholder}
-              shutSize={40}
-              openWidth={220}
-              shape="squircle"
-              variant="ghost"
-              className="shrink-0 max-w-full"
-            />
+            <ActionTooltip label={defaultSearchPlaceholder} shortcutId="toolbar.local_search" side="bottom">
+              <div className="inline-flex shrink-0 max-w-full">
+                <Seek
+                  value={searchQuery}
+                  onChange={onSearchChange}
+                  placeholder={defaultSearchPlaceholder}
+                  shutSize={40}
+                  openWidth={220}
+                  shape="squircle"
+                  variant="ghost"
+                  className="shrink-0 max-w-full"
+                />
+              </div>
+            </ActionTooltip>
           </div>
 
           {/* 2. Quick Status Segmented Control */}
@@ -271,46 +276,51 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
           {/* 3. Advanced Filters Trigger Button (icon-only, matching TopBar hover) */}
           {onToggleFilterModal && (
             <div data-guide-target="toolbar-filters" className="relative shrink-0">
-              <LiveIconButton
-                ref={filterButtonRef}
-                type="button"
-                data-filter-trigger="true"
-                size={40}
-                shape="squircle"
-                tone="ghost"
-                onClick={onToggleFilterModal}
-                badge={activeFiltersCount > 0 ? activeFiltersCount : null}
-                className={
-                  hasActiveAdvancedFilters || isFilterModalOpen
-                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--ob:var(--brand-text)]'
-                    : ''
-                }
-                title={
+              <ActionTooltip
+                label={
                   language === 'ar'
                     ? 'مرشحات متقدمة'
                     : language === 'fr'
                     ? 'Filtres avancés'
                     : 'Advanced Filters'
                 }
-                aria-label={
-                  activeFiltersCount > 0
-                    ? `${
-                        language === 'ar'
-                          ? 'مرشحات متقدمة'
-                          : language === 'fr'
-                          ? 'Filtres avancés'
-                          : 'Advanced Filters'
-                      } (${activeFiltersCount})`
-                    : language === 'ar'
-                    ? 'مرشحات متقدمة'
-                    : language === 'fr'
-                    ? 'Filtres avancés'
-                    : 'Advanced Filters'
-                }
-                aria-expanded={isFilterModalOpen}
-                aria-haspopup="dialog"
-                icon={<SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />}
-              />
+                shortcutId="toolbar.advanced_filters"
+                side="bottom"
+              >
+                <LiveIconButton
+                  ref={filterButtonRef}
+                  type="button"
+                  data-filter-trigger="true"
+                  size={40}
+                  shape="squircle"
+                  tone="ghost"
+                  onClick={onToggleFilterModal}
+                  badge={activeFiltersCount > 0 ? activeFiltersCount : null}
+                  className={
+                    hasActiveAdvancedFilters || isFilterModalOpen
+                      ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--ob:var(--brand-text)]'
+                      : ''
+                  }
+                  aria-label={
+                    activeFiltersCount > 0
+                      ? `${
+                          language === 'ar'
+                            ? 'مرشحات متقدمة'
+                            : language === 'fr'
+                            ? 'Filtres avancés'
+                            : 'Advanced Filters'
+                        } (${activeFiltersCount})`
+                      : language === 'ar'
+                      ? 'مرشحات متقدمة'
+                      : language === 'fr'
+                      ? 'Filtres avancés'
+                      : 'Advanced Filters'
+                  }
+                  aria-expanded={isFilterModalOpen}
+                  aria-haspopup="dialog"
+                  icon={<SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />}
+                />
+              </ActionTooltip>
             </div>
           )}
 
@@ -318,33 +328,52 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
           <div data-toolbar-tools="true" className="flex items-center gap-2 shrink-0">
             {showViewToggle && (
               <div data-guide-target="toolbar-views" className="shrink-0">
-                <LiveSegmentedControl
-                  size="md"
-                  className="seg-surface-white"
-                  options={customViewOptions || viewSwitcherOptions}
-                  value={customViewOptions ? customViewValue ?? '' : viewMode}
-                  onValueChange={(val) => {
-                    if (customViewOptions && onCustomViewChange) {
-                      onCustomViewChange(val);
-                    } else {
-                      onViewModeChange(val as 'list' | 'grid' | 'calendar');
-                    }
-                  }}
-                  onTransitionSettle={onViewTransitionSettle}
-                  aria-label="View Switcher"
-                />
+                <ActionTooltip
+                  label={
+                    language === 'ar'
+                      ? 'تبديل طريقة العرض'
+                      : language === 'fr'
+                      ? 'Changer de vue'
+                      : 'Switch view'
+                  }
+                  shortcutId="toolbar.cycle_view"
+                  side="bottom"
+                >
+                  <div className="inline-flex shrink-0">
+                    <LiveSegmentedControl
+                      size="md"
+                      className="seg-surface-white"
+                      options={customViewOptions || viewSwitcherOptions}
+                      value={customViewOptions ? customViewValue ?? '' : viewMode}
+                      onValueChange={(val) => {
+                        if (customViewOptions && onCustomViewChange) {
+                          onCustomViewChange(val);
+                        } else {
+                          onViewModeChange(val as 'list' | 'grid' | 'calendar');
+                        }
+                      }}
+                      onTransitionSettle={onViewTransitionSettle}
+                      aria-label="View Switcher"
+                    />
+                  </div>
+                </ActionTooltip>
               </div>
             )}
             {extraTrailingControls}
             {handleExportPress && (
               <div data-guide-target="toolbar-export" className="shrink-0">
-                <ExportIconButton
-                  size={40}
-                  language={language}
-                  onPress={handleExportPress}
-                  title={exportTooltip || exportLabels.idle}
-                  aria-label={exportTooltip || exportLabels.idle}
-                />
+                <ActionTooltip
+                  label={exportTooltip || exportLabels.idle}
+                  shortcutId="toolbar.export"
+                  side="bottom"
+                >
+                  <ExportIconButton
+                    size={40}
+                    language={language}
+                    onPress={handleExportPress}
+                    aria-label={exportTooltip || exportLabels.idle}
+                  />
+                </ActionTooltip>
               </div>
             )}
             <ListAdvancedMenuButton
