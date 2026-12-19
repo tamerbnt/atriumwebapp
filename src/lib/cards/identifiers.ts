@@ -21,7 +21,7 @@ function setLru(cache: Map<string, string>, key: string, value: string): void {
 // 1. ISO/IEC 18004 QR Code SVG Generator (M ECC, #0A0A0A on #FFFFFF, 4-mod quiet)
 // ============================================================================
 export function generateCardQrSvg(payload: string): string {
-  const safePayload = (payload || 'https://atrium.dz/c/DEMO').trim() || 'https://atrium.dz/c/DEMO';
+  const safePayload = (payload || '').trim() || '-';
   const cached = qrSvgCache.get(safePayload);
   if (cached) return cached;
 

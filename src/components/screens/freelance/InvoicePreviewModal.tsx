@@ -71,9 +71,9 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   const [shareOpen, setShareOpen] = useState(false);
   const invoice = useRetainedModalValue(isOpen ? rawInvoice : null);
 
-  const businessName = currentBusiness?.name || (language === 'ar' ? 'أطلس ستوديو' : 'Atlas Studio');
-  const businessEmail = currentUser?.email || account?.email || 'contact@atlas-studio.dz';
-  const businessAddress = currentBusiness?.address || (language === 'ar' ? 'الجزائر العاصمة، الجزائر' : language === 'fr' ? 'Alger, Algérie' : 'Algiers, Algeria');
+  const businessName = currentBusiness?.name || '';
+  const businessEmail = currentUser?.email || account?.email || '';
+  const businessAddress = currentBusiness?.address || '';
   const beneficiaryName =
     invoice?.paymentDetails?.accountHolder ||
     currentUser?.fullName ||

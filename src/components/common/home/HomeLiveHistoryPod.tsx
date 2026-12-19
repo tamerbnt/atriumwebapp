@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { History, RotateCcw, ChevronDown } from 'lucide-react';
-import { StatusDot } from '@/atrium/core';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
+import { DashboardPod } from '../dashboard';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Seek } from '../../ui/Seek';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 import { LiveSegmentedControl, type SegmentedOption } from '../../ui/live/LiveSegmentedControl';
-import { useHomeAccess } from './HomeShell';
+import { HOME_POD_HISTORIQUE_CLASS, useHomeAccess } from './HomeShell';
 import { HomeKineticEventRow } from './HomeKineticEventRow';
 import { getHomeStrings } from './homeLocalization';
 import type { HomeDailyEvent, HomeHistoriqueFilterOption } from './homeTypes';
@@ -107,35 +108,16 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   };
 
   return (
-    <section
-      data-sq="panel"
-      data-sq-border="solid"
-      className={`relative sq-elev-card rounded-[var(--r-panel,28px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] sm:p-[var(--s6,24px)] min-h-[420px] flex flex-col justify-between gap-[var(--s4,16px)] min-w-0 ${className}`}
-    >
-      {/* Card Header Matching Home Anchor / Preview Cards */}
-      <div className="flex items-center justify-between gap-[var(--card-head-gap,12px)] flex-wrap shrink-0">
-        <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
-          <span
-            data-sq="ctl-sm"
-            data-sq-border="solid"
-            className="relative w-[var(--tile-md,36px)] h-[var(--tile-md,36px)] flex items-center justify-center shrink-0 bg-[color-mix(in_srgb,var(--m1)_72%,var(--atr-hl))] [--sq-stroke:color-mix(in_srgb,var(--brand-text)_22%,transparent)] text-[var(--brand-text)]"
-          >
-            <History size={18} strokeWidth={1.9} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1 flex items-center gap-[var(--s2,8px)] flex-wrap">
-            <h2 className="t-dialog dark:font-medium text-[var(--ink)] truncate">
-              {title || strings.historiqueTitle}
-            </h2>
-            <span className="inline-flex items-center gap-[6px] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--atr-hl)] text-[var(--brand-text)] shrink-0">
-              <StatusDot className="w-[6px] h-[6px] shrink-0" />
-              <span>
-                {filteredEvents.length} {strings.historiqueEventsCount}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-[var(--s2,8px)] flex-wrap shrink-0">
+    <DashboardPod
+      title={title || strings.historiqueTitle}
+      icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
+      badge={
+        <span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full bg-[var(--atr-hl)] text-[11px] font-semibold tabular-nums shrink-0 text-[var(--brand-text)]">
+          {filteredEvents.length}
+        </span>
+      }
+      rightControls={
+        <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
           {hasFilters && (
             <AtriumButton
               variant="outline"
@@ -153,18 +135,20 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
             onChange={setSearchQuery}
             placeholder={strings.historiqueSearchPlaceholder}
             shape="squircle"
-            squircleSize="ctl"
-            shutSize={40}
-            openWidth={300}
+            squircleSize="ctl-sm"
+            shutSize={32}
+            openWidth={260}
             inputTestId="home-historique-search"
           />
         </div>
-      </div>
-
-      {/* Main Content Area */}
+      }
+      className={`${HOME_POD_HISTORIQUE_CLASS} ${className}`.trim()}
+    >
       <div
         data-testid="home-row-historique"
-        className="flex-1 flex flex-col gap-[var(--s4,16px)] min-w-0"
+        data-sq="card"
+        data-sq-border="solid"
+        className="sq-elev-card relative overflow-hidden bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] card-opt flex flex-col justify-between gap-[var(--s4,16px)] transition-colors duration-200 min-w-0"
       >
         {/* Official Atrium Segmented Filter Control */}
         {segmentedOptions.length > 1 && (
@@ -179,9 +163,9 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
           </div>
         )}
 
-        {/* Live Kinetic Activity Rows */}
+        {/* Live Kinetic Activity Rows (hairline-divided, zero nested card borders) */}
         {visibleEvents.length > 0 ? (
-          <div role="list" className="flex-1 flex flex-col gap-[var(--s2,10px)] min-w-0">
+          <div role="list" className="divide-y divide-[var(--line)] min-w-0">
             {visibleEvents.map((event, idx) => (
               <HomeKineticEventRow
                 key={event.id}
@@ -194,28 +178,37 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
             ))}
           </div>
         ) : (
-          <div className="flex-1 flex flex-col justify-center py-[var(--s6,24px)]">
-            <EmptyState
-              variant="compact"
-              tone="neutral"
-              icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
-              title={strings.historiqueEmptyTitle}
-              secondaryAction={
-                hasFilters
-                  ? {
-                      label: strings.historiqueEmptyCta,
-                      onClick: resetFilters,
-                    }
-                  : undefined
-              }
-            />
+          <div className="flex-1 flex flex-col justify-center">
+            <KineticEmptyStateMotion
+              motionKey={`home-historique-${activeFilter}-${searchQuery}-${language}`}
+            >
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
+                title={
+                  hasFilters
+                    ? strings.historiqueEmptyTitle
+                    : strings.historiqueNoEventsTitle
+                }
+                secondaryAction={
+                  hasFilters
+                    ? {
+                        label: strings.historiqueEmptyCta,
+                        icon: <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />,
+                        onClick: resetFilters,
+                      }
+                    : undefined
+                }
+              />
+            </KineticEmptyStateMotion>
           </div>
         )}
 
-        {/* Footer Expand/Collapse Bar */}
-        {filteredEvents.length > initialLimit && (
-          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex items-center justify-between gap-[var(--s3,12px)] shrink-0">
-            <span className="t-cap text-[var(--muted)] tabular-nums">
+        {/* Card Footer Navigation Bar (suppressed on empty states matching HomePreviewCard) */}
+        {visibleEvents.length > 0 && filteredEvents.length > initialLimit && (
+          <div className="pt-[var(--footer-gap,16px)] border-t border-[var(--line)] flex items-center justify-between gap-[var(--s2,8px)] shrink-0">
+            <span className="t-cap text-[var(--muted)] truncate tabular-nums">
               {visibleEvents.length} / {filteredEvents.length} {strings.historiqueEventsCount}
             </span>
             <AtriumButton
@@ -238,7 +231,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
                 />
               }
               iconPosition="right"
-              className="whitespace-nowrap"
+              className="whitespace-nowrap shrink-0"
             >
               {isShowingAll
                 ? strings.historiqueShowLess
@@ -247,6 +240,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
           </div>
         )}
       </div>
-    </section>
+    </DashboardPod>
   );
 };
+

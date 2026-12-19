@@ -64,10 +64,7 @@ export function useCanAccessVenueCloudDiagnostics(): boolean {
     };
   }, []);
 
-  const isDevBuild = Boolean(
-    typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV
-  );
-  return isDevBuild || isPlatformAdmin;
+  return isPlatformAdmin;
 }
 
 export const VenueCloudSyncModal: React.FC<VenueCloudSyncModalProps> = ({ isOpen, onClose }) => {

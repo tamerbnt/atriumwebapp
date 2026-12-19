@@ -2955,82 +2955,9 @@ export function buildTradeStarterSeed(params: {
     isPinned: idx === 0,
   }));
 
-  const cardPrefix = getMemberCardPrefixForCategory(
-    preset.category,
-    preset.defaultDocumentTemplates.prefix
-  );
-  const memberSingle =
-    preset.terminologyOverrides[lang]?.memberSingle ||
-    TERMINOLOGY_STORE[preset.category].memberSingle[lang] ||
-    'Client';
-  const facilityLabel =
-    preset.terminologyOverrides[lang]?.facility ||
-    TERMINOLOGY_STORE[preset.category].facility[lang] ||
-    preset.category;
+  const starterMembers: Member[] = [];
 
-  const starterMembers: Member[] = [
-    {
-      id: `mem_${ts}_1`,
-      tenantId: params.accountId,
-      facilityId: params.branchId,
-      fullName: 'Karim Bouzid',
-      email: 'karim.bouzid@example.dz',
-      phoneNumber: '+213 551 22 33 44',
-      cardId: `${cardPrefix}01`,
-      status: 'Active',
-      startDate: todayDate,
-      expirationDate: new Date(ts + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      membershipPlanId: starterPlans[0]?.id || '',
-      membershipPlanName: starterPlans[0]?.name || `${facilityLabel} Standard`,
-      remainingSessions: preset.category === 'membership_session' ? 24 : 999,
-      gender: 'Male',
-      source: 'Walk-in',
-      notes: `${memberSingle} — ${facilityLabel}`,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-    {
-      id: `mem_${ts}_2`,
-      tenantId: params.accountId,
-      facilityId: params.branchId,
-      fullName: 'Amira Benali',
-      email: 'amira.benali@example.dz',
-      phoneNumber: '+213 770 45 67 89',
-      cardId: `${cardPrefix}02`,
-      status: 'Active',
-      startDate: todayDate,
-      expirationDate: new Date(ts + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      membershipPlanId: (starterPlans[1] || starterPlans[0])?.id || '',
-      membershipPlanName: (starterPlans[1] || starterPlans[0])?.name || `${facilityLabel} Pro`,
-      remainingSessions: preset.category === 'membership_session' ? 999 : 999,
-      gender: 'Female',
-      source: 'Referral',
-      notes: `${memberSingle} — ${facilityLabel}`,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-  ];
-
-  const starterLeads: RegistrationLead[] =
-    preset.category === 'pos_inventory'
-      ? []
-      : [
-          {
-            id: `lead_${ts}`,
-            tenantId: params.accountId,
-            facilityId: params.branchId,
-            fullName: 'Yacine Brahimi',
-            email: 'yacine.b@example.dz',
-            phoneNumber: '+213 770 99 88 77',
-            source: 'Website',
-            status: 'Pending',
-            preferredPlanId: starterPlans[0]?.id || '',
-            preferredPlanName: starterPlans[0]?.name || `${facilityLabel}`,
-            notes: `${facilityLabel} inquiry`,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          },
-        ];
+  const starterLeads: RegistrationLead[] = [];
 
   return {
     preset,

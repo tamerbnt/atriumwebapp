@@ -1,5 +1,3 @@
-import { isSupabaseConfigured } from './client';
-
 export class TenantContextMissingError extends Error {
   public readonly code = 'TENANT_CONTEXT_MISSING' as const;
 
@@ -10,15 +8,10 @@ export class TenantContextMissingError extends Error {
 }
 
 /**
- * Demo mode is strictly active only when explicitly opted in via VITE_ATRIUM_DEMO_MODE
- * or when Supabase is intentionally unconfigured in the preview sandbox.
- * Production writes never fall back to demo tenant IDs regardless of this flag.
+ * Demo mode is permanently disabled in production builds.
  */
 export function isDemoModeEnabled(): boolean {
-  const metaEnv = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
-  if (metaEnv?.VITE_ATRIUM_DEMO_MODE === 'true') return true;
-  if (metaEnv?.VITE_ATRIUM_DEMO_MODE === 'false') return false;
-  return !isSupabaseConfigured();
+  return false;
 }
 
 /**

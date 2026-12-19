@@ -301,8 +301,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     () =>
       buildOnlineBookingLink({
         origin: typeof window !== 'undefined' ? window.location.origin : undefined,
-        businessId: currentBranch?.businessId || 'biz_salon',
-        branchId: currentBranch?.id || 'branch_salon',
+        businessId: currentBranch?.businessId || '',
+        branchId: currentBranch?.id || '',
         serviceId: selectedServiceId || undefined,
         staffId: selectedStaffId || undefined,
       }),

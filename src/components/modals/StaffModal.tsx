@@ -26,7 +26,6 @@ import { LabelSelect, SelectOption } from '../ui/LabelSelect';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { Button, notifyModalValidationError } from '@/atrium/core';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { staffService } from '../../lib/supabase/services/staffService';
 import {
   evaluatePasswordStrength,
@@ -440,7 +439,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       return;
     }
 
-    const useCloudProvisioning = isSupabaseConfigured() && !isDemoModeEnabled();
+    const useCloudProvisioning = isSupabaseConfigured();
 
     try {
       let localPasswordHash: string | undefined;
@@ -1223,7 +1222,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
                         field={isAr ? 'رمز PIN' : isEn ? 'PIN Code' : 'Code PIN'}
                         value={pinCode}
                         onChange={(val) => setPinCode(val.slice(0, 4))}
-                        placeholder="1234"
+                        placeholder="••••"
                         type="text"
                         height={40}
                       />

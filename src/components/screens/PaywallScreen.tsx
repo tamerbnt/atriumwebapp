@@ -31,7 +31,6 @@ import {
   buildPaywallComparisonMatrix,
   buildPaywallFaqs,
   formatLicensingAmount,
-  getCycleSampleVoucherCode,
   getLicensingSupportContact,
   getTierCycleSavings,
   LICENSING_CONFIG,
@@ -43,7 +42,6 @@ import {
   type PaidTierKey,
 } from '../../utils/membershipUpgradeContext';
 import { validateVoucherCode } from '../../utils/rules';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { INITIAL_PLANS } from '../../services/seedData';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
@@ -691,7 +689,6 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             const voucherValue = voucherCodesByTier[tierKey] || '';
             const voucherStatus = voucherStatusByTier[tierKey];
             const effectiveCycleForCard: BillingCycleKey = isScaleOnLifetime ? 'yearly' : billingCycle;
-            const sampleKey = getCycleSampleVoucherCode(tierKey, effectiveCycleForCard);
             const isCopied = copiedTier === tierKey;
             const isCardFeatured = isDropdownOpen || spec.isRecommended;
 
@@ -1064,21 +1061,12 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                               }));
                             }
                           }}
-                          placeholder={isDemoModeEnabled() ? sampleKey : 'ATR-GROWTH-YR-XXXX-XXXX'}
+                          placeholder="ATR-GROWTH-YR-XXXX-XXXX"
                           autoComplete="off"
                           width="100%"
                           height={40}
                           corner={12}
                         />
-
-                        {isDemoModeEnabled() && (
-                          <span
-                            dir="ltr"
-                            className="t-cap text-[var(--muted)] font-mono px-[var(--s1,4px)] tabular-nums"
-                          >
-                            {sampleKey}
-                          </span>
-                        )}
 
                         <AtriumButton
                           type="submit"
@@ -1094,32 +1082,6 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                             ? 'Activer la licence'
                             : 'Activate License Key'}
                         </AtriumButton>
-
-                        {isDemoModeEnabled() && (
-                          <AtriumButton
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            morph={false}
-                            onClick={() => {
-                              setVoucherCodesByTier((prev) => ({
-                                ...prev,
-                                [tierKey]: sampleKey,
-                              }));
-                              setVoucherStatusByTier((prev) => ({
-                                ...prev,
-                                [tierKey]: undefined,
-                              }));
-                            }}
-                            className="w-full justify-start t-cap"
-                          >
-                            {language === 'ar'
-                              ? `تعبئة رمز تجريبي: ${sampleKey}`
-                              : language === 'fr'
-                              ? `Remplir clé exemple : ${sampleKey}`
-                              : `Fill sample key: ${sampleKey}`}
-                          </AtriumButton>
-                        )}
 
                         {voucherStatus && (
                           <div

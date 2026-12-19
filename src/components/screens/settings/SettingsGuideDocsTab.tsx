@@ -283,9 +283,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
 
   const effectiveRole = getEffectiveUserRole(canonicalCategory, permState);
   const [pack, setPack] = useState<CategoryGuidePack | null>(null);
-  const [devPreviewCategory, setDevPreviewCategory] =
-    useState<BusinessCategory>(canonicalCategory);
-  const [devPreviewPack, setDevPreviewPack] = useState<CategoryGuidePack | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -296,21 +293,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
       alive = false;
     };
   }, [canonicalCategory]);
-
-  useEffect(() => {
-    setDevPreviewCategory(canonicalCategory);
-  }, [canonicalCategory]);
-
-  useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    let alive = true;
-    loadCategoryGuidePack(devPreviewCategory).then((p) => {
-      if (alive) setDevPreviewPack(p);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [devPreviewCategory]);
 
   const roleMissions = useMemo(() => {
     if (!pack) return [];
@@ -825,85 +807,6 @@ export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
           </div>
         </div>
       </SettingsAccordionRow>
-
-      {/* Row 3: Developer Mode Controls & 16-Category Emblem Inspector (DEV only, collapsed by default) */}
-      {import.meta.env.DEV && (
-        <SettingsAccordionRow
-          id="guide_dev"
-          icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
-          title="Guide Developer Inspector (DEV)"
-          summary="Replay tour state, preview end modal & inspect v7 Native Emblems"
-          inlineControl={
-            <div className="flex items-center gap-1.5">
-              <AtriumButton
-                variant="outline"
-                size="sm"
-                icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => guideController.replayTourFull()}
-              >
-                Reset Tour
-              </AtriumButton>
-              <AtriumButton
-                variant="outline"
-                size="sm"
-                icon={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => guideController.completeAllMissionsDemo()}
-              >
-                {ui.endLabel}
-              </AtriumButton>
-            </div>
-          }
-          isExpanded={isExpanded('guide_dev')}
-          onToggle={toggle}
-          isHighlighted={highlightedId === 'guide_dev'}
-          keepMounted={false}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-[var(--card-gap,12px)]">
-            <div
-              data-sq="card"
-              className="bg-[var(--hero)] text-[var(--hero-t)] p-3 flex flex-col items-center justify-center gap-2 min-h-[180px]"
-            >
-              <div className="w-[132px] h-[132px]">
-                <V7NativeEmblem
-                  emblemKey={devPreviewPack?.emblemKey || `cat_${devPreviewCategory}`}
-                  category={devPreviewCategory}
-                />
-              </div>
-              <span className="t-cap text-[var(--hero-b)]">
-                {devPreviewPack?.emblemFamily} · {devPreviewPack?.emblemGenerator}
-              </span>
-            </div>
-
-            <div
-              data-sq="card"
-              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
-            >
-              <div className="flex flex-wrap gap-1.5">
-                {ALL_16_GUIDE_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setDevPreviewCategory(cat)}
-                    className={`px-2.5 py-1 rounded-[8px] t-small cursor-pointer transition-colors ${
-                      devPreviewCategory === cat
-                        ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                        : 'bg-[var(--chip)] text-[var(--ink)]'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-              {devPreviewPack && (
-                <div className="t-cap text-[var(--muted)] pt-1 border-t border-[var(--atr-divider)]">
-                  <strong>{devPreviewPack.overviewTitle[language]}:</strong>{' '}
-                  {devPreviewPack.overviewSummary[language]} ({devPreviewPack.missions.length} missions)
-                </div>
-              )}
-            </div>
-          </div>
-        </SettingsAccordionRow>
-      )}
     </div>
   );
 };

@@ -167,15 +167,13 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
         data-expanded={isExpanded ? 'true' : undefined}
         className={`group/hrow relative transition-colors duration-150 overflow-hidden ${
           isExpanded
-            ? 'bg-[var(--atr-hl)]/45 [--sq-stroke:color-mix(in_srgb,var(--brand-text)_30%,var(--line))]'
-            : 'bg-[var(--pod)]/80 hover:bg-[var(--hover)] [--sq-stroke:var(--line)]'
+            ? 'bg-[var(--atr-hl)]/35'
+            : 'hover:bg-[var(--hover)]'
         }`}
-        data-sq="row"
-        data-sq-border="solid"
       >
         <div
           onClick={() => onToggleExpand(event.id)}
-          className="min-h-[68px] px-[var(--s4,16px)] sm:px-[var(--s5,20px)] py-[var(--s3,12px)] sm:py-[14px] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] cursor-pointer select-none"
+          className="min-h-[64px] px-[var(--s2,8px)] sm:px-[var(--s3,12px)] py-[var(--s3,12px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] cursor-pointer select-none"
         >
           {/* Identity & Summary */}
           <div className="flex items-center gap-[var(--s3,12px)] min-w-0 flex-1">
@@ -186,17 +184,20 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
             >
               {initials}
             </span>
-            <div className="min-w-0 flex-1 flex flex-col gap-[3px]">
-              <div className="flex items-center gap-[var(--s2,8px)] min-w-0 flex-wrap">
-                <span className="t-label font-semibold text-[var(--ink)] truncate">
+            <div className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
+              <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
+                <span className="t-label dark:font-medium font-semibold text-[var(--ink)] truncate transition-colors group-hover/hrow:text-[var(--brand-text)]">
                   {event.title}
                 </span>
-                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] whitespace-nowrap shrink-0">
-                  {event.categoryBadge}
-                </span>
               </div>
-              <p className="t-small text-[var(--muted)] truncate tabular-nums">
-                {event.subtitle}
+              <p className="t-cap text-[var(--muted)] truncate tabular-nums">
+                {event.categoryBadge}
+                {event.subtitle ? (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    {event.subtitle}
+                  </>
+                ) : null}
               </p>
             </div>
           </div>
@@ -298,9 +299,9 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                 ? { maxHeight: isExpanded ? '280px' : '0px', opacity: isExpanded ? 1 : 0 }
                 : undefined
             }
-            className="overflow-hidden border-t border-[var(--atr-divider)] bg-[var(--card)]"
+            className="overflow-hidden border-t border-[var(--line)] bg-[var(--panel)]"
           >
-            <div className="px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
+            <div className="px-[var(--s3,12px)] py-[var(--s3,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)] flex-1 min-w-0">
                 {(event.detailCols || [
                   { label: event.categoryBadge, value: event.actorOrBranch },

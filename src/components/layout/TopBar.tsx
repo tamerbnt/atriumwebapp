@@ -107,7 +107,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
       <div
         data-sq="bar-ctl"
         data-sq-border="solid"
-        className="flex items-center h-[var(--top-ctl-h,40px)] gap-[var(--s2,8px)] px-[var(--s3,12px)] rounded-[8px] bg-[var(--chip)] t-small border border-[var(--line)] relative z-[1]"
+        className="flex items-center h-[var(--top-ctl-h,40px)] gap-[var(--s2,8px)] px-[var(--s3,12px)] rounded-[var(--atr-r-shell-inner,12px)] bg-[var(--chip)] t-small border border-[var(--line)] relative z-[1]"
       >
         {activeTimer.isRunning ? (
           <>
@@ -130,7 +130,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                   data-sq="check"
                   data-sq-border="none"
                   onClick={resumeTimer}
-                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--ok-fg)] hover:bg-[var(--ok-bg)] cursor-pointer"
+                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[8px] text-[var(--ok-fg)] hover:bg-[var(--ok-bg)] cursor-pointer"
                   title={t('topbar_tt_resume_timer', language)}
                 >
                   <Play size={16} strokeWidth={2} aria-hidden="true" />
@@ -141,7 +141,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                   data-sq="check"
                   data-sq-border="none"
                   onClick={pauseTimer}
-                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--warn-fg)] hover:bg-[var(--warn-bg)] cursor-pointer"
+                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[8px] text-[var(--warn-fg)] hover:bg-[var(--warn-bg)] cursor-pointer"
                   title={t('topbar_tt_pause_timer', language)}
                 >
                   <Pause size={16} strokeWidth={2} aria-hidden="true" />
@@ -152,7 +152,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                 data-sq="check"
                 data-sq-border="none"
                 onClick={stopTimer}
-                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] cursor-pointer"
+                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[8px] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] cursor-pointer"
                 title={t('topbar_tt_stop_timer', language)}
               >
                 <Square size={16} strokeWidth={2} aria-hidden="true" />
@@ -571,7 +571,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
           data-sq="bar-ctl"
           data-sq-border="none"
           onClick={onToggleMobileMenu}
-          className="lg:hidden w-[var(--top-ctl-h,40px)] h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
+          className="lg:hidden w-[var(--top-ctl-h,40px)] h-[var(--top-ctl-h,40px)] rounded-[var(--atr-r-shell-inner,12px)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           aria-label="Toggle mobile navigation menu"
         >
           <MenuIcon size={16} strokeWidth={2} aria-hidden="true" />
@@ -600,7 +600,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             data-sq-border="solid"
             data-atr-liquid=""
             onClick={() => topBarSearchInputRef.current?.focus()}
-            className={`group t-clear relative w-full h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] bg-[var(--atr-elev,var(--atr-card))] dark:bg-[var(--card)] ${
+            className={`group t-clear relative w-full h-[var(--top-ctl-h,40px)] rounded-[var(--atr-r-shell-inner,12px)] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] bg-[var(--atr-elev,var(--atr-card))] dark:bg-[var(--card)] ${
               searchOpen
                 ? '[--sq-stroke:var(--focus-ring,var(--pri))]'
                 : '[--sq-stroke:transparent] dark:[--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] dark:hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
@@ -771,7 +771,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             shape="squircle"
             data-sq="bar-ctl"
             onClick={toggleTopBarCollapsed}
-            className="hidden sm:inline-flex !w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            className="hidden sm:inline-flex !w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[var(--atr-r-shell-inner,12px)]"
             aria-label="Collapse header"
           />
         </ActionTooltip>
@@ -784,7 +784,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             shape="squircle"
             data-sq="bar-ctl"
             onClick={() => setIsUniversalScannerOpen(true)}
-            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[var(--atr-r-shell-inner,12px)]"
             title={
               language === 'ar'
                 ? 'الماسح الشامل (QR / باركود / NFC)'
@@ -806,7 +806,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             shape="squircle"
             data-sq="bar-ctl"
             onClick={toggleTasksMenu}
-            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[var(--atr-r-shell-inner,12px)]"
             title={language === 'ar' ? 'المهام الحالية' : language === 'fr' ? 'Tâches en cours' : 'Current tasks'}
             aria-label="Open current tasks menu"
             aria-expanded={tasksOpen}
@@ -832,7 +832,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             onClick={toggleNotifications}
             title={language === 'ar' ? 'الإشعارات' : language === 'fr' ? 'Notifications' : 'Notifications'}
             aria-label="Open notifications menu"
-            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[var(--atr-r-shell-inner,12px)]"
           />
 
           <NotificationDropdown
@@ -1011,7 +1011,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 shape="squircle"
                 data-sq="bar-ctl"
                 tone={open ? 'soft' : 'ghost'}
-                className={`!rounded-[8px] !ps-[var(--s1,4px)] !pe-[var(--s2,8px)] !py-[var(--s1,4px)] !h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] gap-[var(--top-gap,8px)] cursor-pointer select-none transition-shadow ${
+                className={`!rounded-[var(--atr-r-shell-inner,12px)] !ps-[var(--s1,4px)] !pe-[var(--s2,8px)] !py-[var(--s1,4px)] !h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] gap-[var(--top-gap,8px)] cursor-pointer select-none transition-shadow ${
                   open
                     ? 'shadow-[0_2px_10px_rgba(23,19,15,0.09)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                     : ''

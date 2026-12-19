@@ -332,11 +332,6 @@ async function requireValidUserIfConfigured(
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
-    // Allow unauthenticated requests only if explicitly running local non-production demo mode without session
-    if (!IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true') {
-      next();
-      return;
-    }
     res.status(401).json({ ok: false, error: 'Authentication required' });
     return;
   }
@@ -373,12 +368,8 @@ async function requireOwnerSession(
       });
       return;
     }
-    const headerOwner =
-      !IS_PROD && !authedReq.authUserId && typeof req.headers['x-owner-user-id'] === 'string'
-        ? req.headers['x-owner-user-id'].trim()
-        : '';
-    const ownerUserId = authedReq.authUserId || headerOwner || (IS_PROD ? '' : 'demo-owner');
-    if (IS_PROD && !ownerUserId) {
+    const ownerUserId = authedReq.authUserId || '';
+    if (!ownerUserId) {
       res.status(401).json({
         ok: false,
         errorCode: 'owner_required',
@@ -460,12 +451,7 @@ async function resolveBusinessAuthorization(params: {
 
   const admin = getAdminSupabase();
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  // Never trust client x-owner-user-id header in production or when a real JWT is present.
-  const headerOwner =
-    !IS_PROD && !authedReq.authUserId && typeof params.req.headers['x-owner-user-id'] === 'string'
-      ? params.req.headers['x-owner-user-id'].trim()
-      : '';
-  let ownerUserId = authedReq.authUserId || headerOwner || (IS_PROD ? '' : 'demo-owner');
+  let ownerUserId = authedReq.authUserId || '';
   let businessName = 'Atrium';
 
   // Fail closed in production if caller identity or business verification cannot run
@@ -935,7 +921,7 @@ async function createApp() {
             res.status(401).json({ ok: false, error: 'Failed to validate session token' });
             return;
           }
-        } else if (!(!IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true')) {
+        } else {
           res.status(401).json({ ok: false, error: 'Authentication required for business provider status' });
           return;
         }
@@ -1346,7 +1332,6 @@ async function createApp() {
     }
 
     const isPinFormatValid = /^\d{4,8}$/.test(pin);
-    const isDemoEnv = !IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true';
     const authUserId = (req as Request & { authUserId?: string }).authUserId;
 
     let serverPinVerified = false;
@@ -1521,31 +1506,15 @@ async function createApp() {
                 return;
               }
             }
-            const isSuspended =
-              staffRow.is_active === false ||
-              staffRow.status === 'frozen' ||
-              staffRow.status === 'terminated';
-            if (!IS_PROD && !isSuspended && isPinFormatValid && verifiedPinMatch && !staffRow.pin_hash) {
-              serverPinVerified = true;
-              staffName = staffRow.full_name || staffName;
-              role = staffRow.role || 'Staff';
-              roleRank = computeServerRoleRank(role);
-            } else {
-              serverPinVerified = false;
-            }
+            serverPinVerified = false;
           }
         } catch {
           serverPinVerified = false;
         }
       }
-    } else if (IS_PROD && !isDemoEnv) {
-      // Fail closed in production: never trust client-supplied verifiedPinMatch without DB verification
-      serverPinVerified = false;
     } else {
-      // Local dev / demo fallback still requires valid staffId and numeric PIN when supplied
-      serverPinVerified = Boolean(verifiedPinMatch && staffId && (isPinFormatValid || isDemoEnv));
-      role = typeof body.role === 'string' && body.role.trim() ? body.role.trim() : 'Staff';
-      roleRank = computeServerRoleRank(role);
+      // Fail closed: never trust client-supplied verifiedPinMatch without DB verification
+      serverPinVerified = false;
     }
 
     if (!serverPinVerified || !staffId) {
@@ -1786,9 +1755,6 @@ async function createApp() {
       } catch {
         verified = false;
       }
-    } else if (!IS_PROD) {
-      // Local/preview environment without Supabase configured: require non-empty password
-      verified = password.length >= 6;
     } else {
       res.status(503).json({
         ok: false,
@@ -2011,19 +1977,8 @@ async function createApp() {
         return;
       }
       if (!verifier) {
-        if (!IS_PROD && password.length >= 6) {
-          matchedStaff = {
-            id: staffIdHint || authz.staffId || authz.ownerUserId || 'local_user',
-            fullName: email.split('@')[0],
-            email,
-            role: 'Owner',
-            roleRank: 8,
-            branchId,
-          };
-        } else {
-          res.status(503).json({ ok: false, error: 'Authentication service is not configured.' });
-          return;
-        }
+        res.status(503).json({ ok: false, error: 'Authentication service is not configured.' });
+        return;
       } else {
         try {
           const { data, error } = await verifier.auth.signInWithPassword({ email, password });
@@ -2171,10 +2126,6 @@ async function createApp() {
             };
           }
         }
-      } else if (!admin && !IS_PROD) {
-        // Offline/local preview fallback lets client handle local staff check
-        res.json({ ok: false, fallbackToLocal: true });
-        return;
       }
 
       if (!matchedStaff) {
@@ -2474,11 +2425,9 @@ async function createApp() {
       res.status(401).json({ ok: false, error: 'Invalid acting staff session.' });
       return;
     }
-    const isDemoBypass = !IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true' && !authedReq.authUserId;
     const isCallerOwner =
-      isDemoBypass ||
-      (Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
-        (!acting.present || isOwnerRoleName(acting.claims?.role)));
+      Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+      (!acting.present || isOwnerRoleName(acting.claims?.role));
     if (!isCallerOwner) {
       if (!authedReq.authUserId && !acting.present) {
         res.status(401).json({ ok: false, error: 'Authentication required to manage staff login credentials.' });
@@ -4403,7 +4352,7 @@ async function createApp() {
   // =========================================================================
   app.get('/api/integrations/email', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4419,7 +4368,7 @@ async function createApp() {
 
   app.get('/api/integrations/email/audit', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4445,7 +4394,7 @@ async function createApp() {
 
   app.put('/api/integrations/email/draft', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4474,7 +4423,7 @@ async function createApp() {
 
   app.post('/api/integrations/email/test-connect', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4500,7 +4449,7 @@ async function createApp() {
 
   app.post('/api/integrations/email/test-send', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4544,7 +4493,7 @@ async function createApp() {
 
   app.put('/api/integrations/email/mode', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4565,7 +4514,7 @@ async function createApp() {
 
   app.put('/api/integrations/email/assignments', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4592,7 +4541,7 @@ async function createApp() {
 
   app.delete('/api/integrations/email/:connectionId', requireOwnerSession, async (req, res) => {
     try {
-      const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+      const ownerUserId = (req as AuthedRequest).authUserId || '';
       if (!ownerUserId) {
         res.status(401).json({ ok: false, errorCode: 'owner_required' });
         return;
@@ -4753,7 +4702,7 @@ async function createApp() {
 
     if (isCronAuthorized) {
       try {
-        const bodyOwner = typeof req.body?.ownerUserId === 'string' ? req.body.ownerUserId.trim() : (IS_PROD ? '' : 'demo-owner');
+        const bodyOwner = typeof req.body?.ownerUserId === 'string' ? req.body.ownerUserId.trim() : '';
         if (!bodyOwner) {
           res.status(400).json({ ok: false, errorCode: 'missing_owner_user_id' });
           return;
@@ -4769,7 +4718,7 @@ async function createApp() {
 
     await requireOwnerSession(req, res, async () => {
       try {
-        const ownerUserId = (req as AuthedRequest).authUserId || (IS_PROD ? '' : 'demo-owner');
+        const ownerUserId = (req as AuthedRequest).authUserId || '';
         if (!ownerUserId) {
           res.status(401).json({ ok: false, errorCode: 'owner_required' });
           return;

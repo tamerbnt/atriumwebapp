@@ -829,10 +829,9 @@ export function validateWorkstationStartPrerequisites(params: {
   const normalizedEntered = (enteredPin || '').trim();
   const pinValid = Boolean(
     operator &&
+      expectedPin &&
       normalizedEntered.length >= 4 &&
-      (expectedPin
-        ? normalizedEntered === expectedPin
-        : isDemoModeEnabled() && (normalizedEntered === '0000' || normalizedEntered === '1234'))
+      normalizedEntered === expectedPin
   );
 
   if (!operator) errors.push('OP_REQUIRED');

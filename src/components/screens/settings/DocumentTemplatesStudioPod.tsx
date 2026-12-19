@@ -914,7 +914,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                           <p className="text-[11px] text-neutral-600">
                             {[currentBusiness.address, currentBusiness.phone, currentBusiness.email]
                               .filter(Boolean)
-                              .join(' · ') || 'Alger · +213 00 00 00 00'}
+                              .join(' · ')}
                           </p>
                         )}
                         {previewLegalLines.length > 0 && (
@@ -931,7 +931,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                       >
                         {editorTemplate.name || editorTemplate.docType}
                       </span>
-                      <p className="text-[11px] font-mono text-neutral-500">N° SAMPLE-2026-00001</p>
+                      <p className="text-[11px] font-mono text-neutral-500">N° XXXX-00001</p>
                     </div>
                   </div>
 
@@ -943,7 +943,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
 
                   {editorTemplate.showClientFiscalIds && (
                     <div className="mt-3 p-2.5 rounded bg-neutral-50 border border-neutral-200 text-[11px]">
-                      <span className="font-semibold">Client :</span> SARL Exemple · NIF 002116000000001
+                      <span className="font-semibold">Client :</span> —
                     </div>
                   )}
 

@@ -235,7 +235,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
     let cancelled = false;
     signAutoIdWithServer({
       tokenType: 'cert',
-      businessId: currentBusiness?.id || 'biz_edu',
+      businessId: currentBusiness?.id || '',
       entityId: activeCert.id,
       subjectId: activeCert.certificateNumber,
       issuerName: defaultOrgName,

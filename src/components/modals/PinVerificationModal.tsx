@@ -6,7 +6,6 @@ import {
   shallowEqualObjects,
   useAtriumSelector,
 } from '../../services/store';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { resolveRoleRank } from '../../utils/roleCatalog';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { Button, notifyModalValidationError } from '@/atrium/core';
@@ -109,16 +108,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
           Number(currentUser?.roleRank || 0),
           resolveRoleRank(category, currentUser?.role)
         ) >= 4;
-
-      const hasCustomExecutivePin = staff.some(
-        (s) =>
-          Math.max(Number(s.roleRank || 0), resolveRoleRank(category, s.role)) >= 8 &&
-          Boolean(s.pinCode) &&
-          s.pinCode !== '1234'
-      );
-      const demoFallback = isDemoModeEnabled() && !hasCustomExecutivePin && clean === '1234';
-
-      isValid = Boolean(matchingStaff || matchingCurrentUser || demoFallback);
+      isValid = Boolean(matchingStaff || matchingCurrentUser);
     }
 
     if (isValid) {

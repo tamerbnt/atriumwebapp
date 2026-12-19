@@ -1,5 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
-import { isDemoModeEnabled, requireTenantContext } from '../tenantContext';
+import { requireTenantContext } from '../tenantContext';
 
 export type AtriumStorageBucket =
   | 'expense-receipts'
@@ -291,14 +291,6 @@ export const storageService = {
 
     const client = getSupabaseClient();
     if (!client || !isSupabaseConfigured()) {
-      if (isDemoModeEnabled()) {
-        return {
-          success: true,
-          storagePath,
-          signedUrl: localPreviewUrl,
-          localPreviewUrl,
-        };
-      }
       return {
         success: false,
         error: 'Supabase Storage is offline or unconfigured.',

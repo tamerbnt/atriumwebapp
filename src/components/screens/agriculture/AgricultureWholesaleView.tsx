@@ -33,7 +33,6 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
-import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -116,7 +115,7 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() =>
-    new Set<string>(isDemoModeEnabled() ? ['pes_01'] : [])
+    new Set<string>()
   );
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');

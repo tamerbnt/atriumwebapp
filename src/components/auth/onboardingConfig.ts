@@ -1,5 +1,4 @@
 import type { BusinessCategory, SupportedLanguage } from '../../types/index';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
 import {
   CATEGORY_METADATA,
@@ -48,26 +47,7 @@ const DEFAULT_WILAYA_CODE = String(
   ALGERIAN_WILAYAS.find((w) => w.code === 16)?.code ?? ALGERIAN_WILAYAS[0]?.code ?? 16
 ).padStart(2, '0');
 
-/**
- * Centralizes onboarding defaults.
- * Demo strings are strictly returned only when `isDemoModeEnabled()` is true;
- * live/production sessions start with clean empty inputs so zero sample identities leak.
- */
 export function getOnboardingInitialDefaults(): OnboardingInitialDefaults {
-  const isDevRuntime =
-    typeof import.meta !== 'undefined' &&
-    Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
-  if (isDevRuntime && isDemoModeEnabled()) {
-    return {
-      fullName: 'Mehdi Samih',
-      email: 'mehdisamih79@gmail.com',
-      password: 'Atrium2026!',
-      workspaceName: 'Atlas Creative Studio',
-      phone: '+213 550 12 34 56',
-      branchAddress: '14 Boulevard Didouche Mourad, Alger',
-      wilayaCode: DEFAULT_WILAYA_CODE,
-    };
-  }
   return {
     fullName: '',
     email: '',

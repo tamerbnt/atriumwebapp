@@ -967,30 +967,6 @@ export class GuideController {
     this.emit();
   }
 
-  completeAllMissionsDemo(): void {
-    const updatedCompleted: Record<string, boolean> = { ...this.state.completedModules };
-    this.activeMissions.forEach((m) => {
-      updatedCompleted[m.moduleId] = true;
-    });
-    this.state = {
-      ...this.state,
-      completedModules: updatedCompleted,
-      mode: 'end',
-      activeModuleId: null,
-      activeNavId: null,
-      pendingTab: null,
-      hasCompletedTour: true,
-      targetNotFoundFallback: false,
-      targetWaiting: false,
-    };
-    this.persistCurrent({
-      hasCompletedTour: true,
-      completedModules: updatedCompleted,
-    });
-    this.ensureHomeCallback?.();
-    this.emit();
-  }
-
   emitAction(actionId: string): void {
     // 1. If an active micro mission matches this actionId, complete it
     if (this.state.mode === 'micro' && this.state.activeModuleId) {

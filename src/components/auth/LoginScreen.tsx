@@ -15,8 +15,6 @@ import {
 import {
   cancelPendingLoginSpaceSelectionAction,
   completeCloudSpaceLoginAction,
-  resolveLocalLoginSpaces,
-  selectCurrentStaffFromState,
   shallowEqualObjects,
   useAtriumActions,
   useAtriumSelector,
@@ -26,9 +24,6 @@ import {
   type LoginSpaceOption,
 } from '../../lib/supabase/services/authService';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
-import { normalizePhone } from '../../utils/staffRules';
-import { verifyLocalStaffPassword } from '../../utils/passwordSecurity';
 import { t } from '../../utils/i18n';
 
 import { AtriumLogo } from '@/atrium/core';
@@ -45,9 +40,8 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) => {
   const { login, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
-  const { staff, language, isLanguageAuto, pendingLoginSpaceSelection } = useAtriumSelector(
+  const { language, isLanguageAuto, pendingLoginSpaceSelection } = useAtriumSelector(
     (s) => ({
-      staff: selectCurrentStaffFromState(s),
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       pendingLoginSpaceSelection: s.pendingLoginSpaceSelection,
@@ -164,27 +158,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
   };
 
-  const handleFastOwnerLogin = (ownerEmail: string = 'mehdisamih79@gmail.com') => {
-    const isDevRuntime =
-      typeof import.meta !== 'undefined' &&
-      Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
-    if (!isDevRuntime || !isDemoModeEnabled()) return;
-    const res = login(ownerEmail, 'owner2026');
-    if (res.success) {
-      markOnboardedSession();
-    } else if (res.requires2fa) {
-      setPending2fa({
-        identifier: ownerEmail,
-        password: 'owner2026',
-        matchedUserName: res.matchedUserName,
-      });
-      setTwoFaCode('');
-      setError(null);
-    } else {
-      setError(res.message || 'Login failed.');
-    }
-  };
-
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -211,7 +184,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       return;
     }
 
-    if (cloudAuthConfigured && !isDemoModeEnabled()) {
+    if (cloudAuthConfigured) {
       const cleanEmail = email.trim();
       setIsGoogleLoading(true);
       setSpacePickError(null);
@@ -356,109 +329,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       return;
     }
 
-    // Local / demo mode flow
-    const cleanInput = email.trim().toLowerCase();
-    const normInput = normalizePhone(email);
-    const localMatches = staff.filter((s) => {
-      if (s.deletedAt) return false;
-      const matchEmail = (s.email || '').toLowerCase() === cleanInput;
-      const matchPhone = normInput.length >= 8 && normalizePhone(s.phoneNumber) === normInput;
-      return matchEmail || matchPhone;
-    });
-
-    const localSpacesResult = resolveLocalLoginSpaces(email);
-    if (localSpacesResult.status === 'email_login_disabled') {
-      setError(
-        isAr
-          ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
-          : isFr
-          ? 'La connexion par e-mail est désactivée pour ce compte.'
-          : 'Email sign-in is disabled for this account.'
-      );
-      return;
-    }
-    if (localSpacesResult.status === 'disabled') {
-      setError(
-        isAr
-          ? 'هذا الحساب معلق أو منتهي الخدمة حالياً.'
-          : isFr
-          ? 'Ce compte est actuellement suspendu ou désactivé.'
-          : 'This account is currently suspended or disabled.'
-      );
-      return;
-    }
-
-    const emailAllowedLocalMatches = cleanInput.includes('@')
-      ? localMatches.filter((s) => s.canLoginEmail !== false)
-      : localMatches;
-    const hashedCandidates = emailAllowedLocalMatches.filter((s) => Boolean(s.localPasswordHash));
-    if (hashedCandidates.length > 0) {
-      let anyPasswordValid = false;
-      for (const candidate of hashedCandidates) {
-        if (await verifyLocalStaffPassword(password, candidate.localPasswordHash!)) {
-          anyPasswordValid = true;
-          break;
-        }
-      }
-      if (!anyPasswordValid) {
-        setError(
-          isAr
-            ? 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
-            : isFr
-            ? 'Mot de passe incorrect. Veuillez réessayer.'
-            : 'Incorrect password. Please try again.'
-        );
-        return;
-      }
-    }
-
-    if (localSpacesResult.status === 'ok' && localSpacesResult.spaces.length > 1) {
-      setSpacePickError(null);
-      setPendingSpacePick({
-        email: email.trim(),
-        password,
-        spaces: localSpacesResult.spaces,
-        mode: 'local',
-      });
-      return;
-    }
-
-    const singleSpace =
-      localSpacesResult.status === 'ok' && localSpacesResult.spaces.length === 1
-        ? localSpacesResult.spaces[0]
-        : undefined;
-    const targetSpaceArg = singleSpace
-      ? {
-          businessId: singleSpace.businessId,
-          branchId: singleSpace.branchId,
-          staffId: singleSpace.staffId,
-          role: singleSpace.role,
-        }
-      : undefined;
-
-    const res = login(email, password, undefined, targetSpaceArg);
-    if (res.success) {
-      markOnboardedSession();
-    } else {
-      if (res.requires2fa) {
-        setPending2fa({
-          identifier: email,
-          password,
-          matchedUserName: res.matchedUserName,
-          targetSpace: targetSpaceArg,
-        });
-        setTwoFaCode('');
-        return;
-      }
-      setError(
-        res.message ||
-          (isAr
-            ? 'تعذر تسجيل الدخول. يرجى التحقق من البيانات.'
-            : isFr
-            ? 'Connexion impossible. Vérifiez vos identifiants.'
-            : 'Login failed. Please check your credentials.')
-      );
-    }
+    setError(
+      isAr
+        ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
+        : isFr
+        ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
+        : 'Authentication service is not configured. Please configure Supabase.'
+    );
   };
 
   const handleSpaceSelect = async (space: LoginSpaceOption) => {
@@ -686,28 +563,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     }
   };
 
-  const quickFillStaff = (staffEmail: string) => {
-    const isDevRuntime =
-      typeof import.meta !== 'undefined' &&
-      Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
-    if (!isDevRuntime || !isDemoModeEnabled()) return;
-    setEmail(staffEmail);
-    setError(null);
-    const res = login(staffEmail, 'demo123');
-    if (!res.success && res.requires2fa) {
-      setPending2fa({
-        identifier: staffEmail,
-        password: 'demo123',
-        matchedUserName: res.matchedUserName,
-      });
-      setTwoFaCode('');
-    }
-  };
-
-  // Keep reference to staff unused warning clean when demo mode is off
-  void staff;
-  void quickFillStaff;
-
   return (
     <OnboardingBackdrop
       variant="dark"
@@ -909,19 +764,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                         </svg>
                         <span>{isGoogleLoading ? '...' : t('login_with_google', language)}</span>
                       </button>
-
-                      {isDemoModeEnabled() && (
-                        <button
-                          type="button"
-                          data-sq="ctl"
-                          data-sq-border="solid"
-                          onClick={() => handleFastOwnerLogin('mehdisamih79@gmail.com')}
-                          className="w-full h-[var(--btn-sm-h,34px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
-                        >
-                          <Sparkles size={15} strokeWidth={2} className="text-[var(--brand-on-dark)] shrink-0" aria-hidden="true" />
-                          <span>{t('login_fast_access', language)}</span>
-                        </button>
-                      )}
                     </div>
 
                     {/* Divider */}

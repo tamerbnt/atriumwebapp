@@ -90,6 +90,12 @@ export const getHomeStrings = (language: SupportedLanguage) => ({
     'No recorded activity matches your filter.',
     'لا توجد عمليات مسجلة مطابقة للبحث.'
   ),
+  historiqueNoEventsTitle: l3(
+    language,
+    'Aucune activité enregistrée aujourd’hui.',
+    'No activity recorded today.',
+    'لا توجد عمليات مسجلة اليوم.'
+  ),
   historiqueEmptyCta: l3(language, 'Effacer les filtres', 'Clear filters', 'مسح الفلاتر'),
   // Row 4 / Hero Right: Executive Setup Progress & Celebration
   setupPodTitle: l3(language, 'Configuration de l’Espace', 'Workspace Configuration', 'إعداد مساحة العمل'),

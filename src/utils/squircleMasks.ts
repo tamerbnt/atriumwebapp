@@ -10,25 +10,23 @@ interface MaskPresetSpec {
 }
 
 const MASK_PRESETS: ReadonlyArray<MaskPresetSpec> = [
-  { tokens: ['row', 'ctl', 'tile', 'empty'], radius: 12 },
-  { tokens: ['ctl-sm'], radius: 10 },
+  { tokens: ['row', 'ctl', 'tile', 'empty', 'bar-ctl', 'tile-lg'], radius: 12 },
+  { tokens: ['ctl-sm'], radius: 8 },
   { tokens: ['thumb'], radius: 9 },
-  { tokens: ['bar-ctl'], radius: 8 },
-  { tokens: ['tile-lg'], radius: 15 },
   { tokens: ['check'], radius: 6 },
   {
     tokens: ['card'],
-    radius: 16,
+    radius: 12,
     scopedSelector: '[data-sq="card"][data-sq-mask="css"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .slab[data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="card"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
   },
   {
     tokens: ['table'],
-    radius: 20,
+    radius: 24,
     scopedSelector: '[data-sq="table"][data-sq-mask="css"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="table"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
   },
   {
     tokens: ['panel'],
-    radius: 28,
+    radius: 24,
     scopedSelector: '[data-sq="panel"][data-sq-mask="css"]:not([data-sq-border="dashed"]):not([data-sq-dash]), [role="status"] [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]), .pnl [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop), [data-kinetic-scrim="true"]:not([data-print-modal="true"]) [data-kinetic-modal-dialog] [data-sq="panel"]:not([data-sq-border="dashed"]):not([data-sq-dash]):not(.sq-elev-card):not(.sq-elev-pop)',
   },
 ];
@@ -116,8 +114,12 @@ function buildFillMaskDecls(radius: number): string {
   ].join('');
 }
 
-function buildCapMaskDecls(radius: number, side: 'left' | 'right'): string {
-  const params = computeSquircleParams(1000, 1000, radius, SMOOTHING);
+function buildCapMaskDecls(
+  radius: number,
+  side: 'left' | 'right',
+  maxHalfWidth = 500,
+): string {
+  const params = computeSquircleParams(maxHalfWidth * 2, 1000, radius, SMOOTHING);
   const p = params.p > 0 ? params.p : radius;
   const P = Math.max(4, Math.ceil(p));
   const cornerCurve = buildTopLeftCornerCommands(0, p, radius, params);
@@ -297,18 +299,62 @@ function buildMaskStylesheet(hairlinePx: number): string {
     }
   }
 
-  // 2-corner 60% squircle masks for GPU-animated sidebar & active/hover cap elements (LTR + RTL mirrored)
+  // 2-corner squircle masks for GPU-animated sidebar (24px clamped to 32px half-width on 64px rail) & active/hover pills (12px)
   rules.push(
-    `[data-sq-cap="sidebar-l"],[dir="rtl"] [data-sq-cap="sidebar-r"]{${buildCapMaskDecls(20, 'left')}}`,
+    `[data-sq-cap="sidebar-l"],[dir="rtl"] [data-sq-cap="sidebar-r"]{${buildCapMaskDecls(24, 'left', 32)}}`,
   );
   rules.push(
-    `[data-sq-cap="sidebar-r"],[dir="rtl"] [data-sq-cap="sidebar-l"]{${buildCapMaskDecls(20, 'right')}}`,
+    `[data-sq-cap="sidebar-r"],[dir="rtl"] [data-sq-cap="sidebar-l"]{${buildCapMaskDecls(24, 'right', 32)}}`,
   );
   rules.push(
-    `[data-sq-cap="pill-l"],[dir="rtl"] [data-sq-cap="pill-r"]{${buildCapMaskDecls(8, 'left')}}`,
+    `[data-sq-cap="pill-l"],[dir="rtl"] [data-sq-cap="pill-r"]{${buildCapMaskDecls(12, 'left')}}`,
   );
   rules.push(
-    `[data-sq-cap="pill-r"],[dir="rtl"] [data-sq-cap="pill-l"]{${buildCapMaskDecls(8, 'right')}}`,
+    `[data-sq-cap="pill-r"],[dir="rtl"] [data-sq-cap="pill-l"]{${buildCapMaskDecls(12, 'right')}}`,
+  );
+  // Curved perimeter hairline strokes for sidebar caps using solid outer-bleed corner bands
+  // (outer edge clipped once by the host fill mask — zero stroke="#000" double anti-aliasing).
+  const capStroke = (side: 'left' | 'right') => {
+    const sw = 1;
+    const outerParams = computeSquircleParams(64, 1000, 24, SMOOTHING);
+    const fp = outerParams.p > 0 ? outerParams.p : 24;
+    const ir = Math.max(0.5, 24 - sw);
+    const innerParams = computeSquircleParams(64 - sw * 2, 1000, ir, SMOOTHING);
+    const ip = innerParams.p > 0 ? innerParams.p : ir;
+    const P = Math.max(4, Math.ceil(Math.max(fp, sw + ip)));
+    const innerCurve = buildTopLeftCornerCommands(sw, sw + ip, ir, innerParams);
+    const cornerBandPath = `M${f3(sw)} ${P}L${f3(sw)} ${f3(sw + ip)}${innerCurve}L${P} ${f3(sw)}L${P} 0L0 0L0 ${P}Z`;
+    const mkBand = (transform?: string) =>
+      svgToDataUri(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${P} ${P}" preserveAspectRatio="none">${
+          transform ? `<g transform="${transform}">` : ''
+        }<path d="${cornerBandPath}" fill="#000"/>${
+          transform ? '</g>' : ''
+        }</svg>`,
+      );
+    const line = 'linear-gradient(#000,#000)';
+    const cSz = `${P}px ${P}px`;
+    const vBar = `${sw}px max(0px,calc(100% - ${2 * P - 2}px))`;
+    const hJoin = `max(0px,calc(100% - ${P - 1}px)) ${sw}px`;
+    const imgs =
+      side === 'left'
+        ? `${mkBand()},${mkBand(`translate(0,${P}) scale(1,-1)`)},${line},${line},${line}`
+        : `${mkBand(`translate(${P},0) scale(-1,1)`)},${mkBand(`translate(${P},${P}) scale(-1,-1)`)},${line}`;
+    const pos =
+      side === 'left'
+        ? '0 0,0 100%,0 center,100% 0,100% 100%'
+        : '100% 0,100% 100%,100% center';
+    const sizes =
+      side === 'left'
+        ? `${cSz},${cSz},${vBar},${hJoin},${hJoin}`
+        : `${cSz},${cSz},${vBar}`;
+    return `content:"";position:absolute;inset:0;pointer-events:none;background:var(--sq-island-stroke,rgba(255,255,255,0.06));-webkit-mask-image:${imgs};mask-image:${imgs};-webkit-mask-position:${pos};mask-position:${pos};-webkit-mask-size:${sizes};mask-size:${sizes};-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-composite:source-over;mask-composite:add;`;
+  };
+  rules.push(
+    `[data-sq-cap="sidebar-l"]::after,[dir="rtl"] [data-sq-cap="sidebar-r"]::after{${capStroke('left')}}`,
+  );
+  rules.push(
+    `[data-sq-cap="sidebar-r"]::after,[dir="rtl"] [data-sq-cap="sidebar-l"]::after{${capStroke('right')}}`,
   );
 
   // Respect dark surface attribute + border="none"

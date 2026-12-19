@@ -550,9 +550,11 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
             ? "Permanence médicale assurée 7j/7 · Laboratoire d'analyses et Imagerie ouverts jusqu'à 18h00 · Télétransmission Chifa instantanée · Conventionné CNAS & CASNOS"
             : "Permanence médicale assurée 7j/7 · Laboratoire d'analyses et Imagerie ouverts jusqu'à 18h00 · Accueil et triage continu"}
         </div>
-        <div className="text-white/60 t-cap tabular-nums shrink-0">
-          Urgences Médicales: 023 45 67 00
-        </div>
+        {currentBusiness?.phone && (
+          <div className="text-white/60 t-cap tabular-nums shrink-0">
+            {currentBusiness.phone}
+          </div>
+        )}
       </div>
       </div>
     </KineticModalShell>

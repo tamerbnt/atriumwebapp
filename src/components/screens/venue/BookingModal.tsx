@@ -520,10 +520,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         const newRenter = createRentalRenter({
           fullName: renterName.trim(),
           companyName: renterCompany.trim() || undefined,
-          email:
-            renterEmail.trim() ||
-            `${renterName.toLowerCase().replace(/\s+/g, '.')}@client.local`,
-          phone: renterPhone.trim() || '+213 550 00 00 00',
+          email: renterEmail.trim(),
+          phone: renterPhone.trim(),
           driverLicenseNumber: driverLicenseNumber.trim() || undefined,
           driverLicenseExpiry: driverLicenseExpiry.trim() || undefined,
           currency: selectedUnit.currency || businessCurrency,

@@ -28,7 +28,7 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
   return (
     <section
       data-sq="panel"
-      data-sq-border="solid"
+      data-sq-border="none"
       className={`relative bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col justify-start min-w-0 ${className}`}
     >
       <div

@@ -729,7 +729,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           const previewNumber =
             issuedCard?.cardNumber || normalizeCardNumber(undefined, `${entityId}:${activeParty.id}`);
           const previewQr =
-            issuedCard?.qrShortUrl || activeParty.cardToken || `https://atrium.dz/c/PREVIEW`;
+            issuedCard?.qrShortUrl || activeParty.cardToken || '';
           const lastCardEvent = issuedCard
             ? clientCardEvents.find((ev) => ev.cardId === issuedCard.id)
             : undefined;

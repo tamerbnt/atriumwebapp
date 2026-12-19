@@ -133,7 +133,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     websitePerBranch: true,
     customWebsite: false,
     crossBranchReports: false,
-    sampleVoucher: 'ATR-ESSENTIAL-LIFE-A1B2-C3D4',
+    sampleVoucher: 'ATR-ESSENTIAL-LIFE-XXXX-XXXX',
     audienceTag: {
       en: 'Single branch · Solo & starter teams',
       fr: '1 succursale · Équipe autonome',
@@ -180,7 +180,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     websitePerBranch: true,
     customWebsite: false,
     crossBranchReports: true,
-    sampleVoucher: 'ATR-GROWTH-LIFE-E5F6-G7H8',
+    sampleVoucher: 'ATR-GROWTH-LIFE-XXXX-XXXX',
     audienceTag: {
       en: 'Most chosen · Expanding multi-branch',
       fr: 'Le plus choisi · Expansion multi-sites',
@@ -226,7 +226,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     websitePerBranch: true,
     customWebsite: false,
     crossBranchReports: true,
-    sampleVoucher: 'ATR-BUSINESS-LIFE-9988-7766',
+    sampleVoucher: 'ATR-BUSINESS-LIFE-XXXX-XXXX',
     audienceTag: {
       en: 'Multi-company & regional operators',
       fr: 'Groupes multi-enseignes & réseaux',
@@ -272,7 +272,7 @@ export const TIER_CATALOG_SPECS: Record<PaidTierKey, TierSpecDescriptor> = {
     websitePerBranch: true,
     customWebsite: true,
     crossBranchReports: true,
-    sampleVoucher: 'ATR-SCALE-YR-5544-3322',
+    sampleVoucher: 'ATR-SCALE-YR-XXXX-XXXX',
     audienceTag: {
       en: 'Enterprise networks + Custom Website',
       fr: 'Réseaux nationaux + Site web sur mesure',
@@ -1089,15 +1089,12 @@ export const LICENSING_CONFIG = {
   } satisfies Record<SupportedLanguage, string>,
 };
 
-const DEFAULT_SUPPORT_WHATSAPP_DIGITS = '213550123456';
-const DEFAULT_SUPPORT_PHONE_DISPLAY = '+213 (0) 550 12 34 56';
-
 export function getLicensingSupportContact(): LicensingSupportContact {
   const rawWhatsapp = readEnvValue('VITE_ATRIUM_SUPPORT_WHATSAPP').replace(/\D/g, '');
   const rawPhone = readEnvValue('VITE_ATRIUM_SUPPORT_PHONE');
   const rawEmail = readEnvValue('VITE_ATRIUM_SUPPORT_EMAIL');
-  const resolvedWhatsappDigits = rawWhatsapp || DEFAULT_SUPPORT_WHATSAPP_DIGITS;
-  const resolvedPhoneDisplay = rawPhone || DEFAULT_SUPPORT_PHONE_DISPLAY;
+  const resolvedWhatsappDigits = rawWhatsapp;
+  const resolvedPhoneDisplay = rawPhone;
   const normalizedPhoneDigits = resolvedPhoneDisplay.replace(/[^\d+]/g, '');
 
   return {

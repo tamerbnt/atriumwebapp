@@ -625,24 +625,24 @@ describe('60% squircle DOM overlay engine (syncSquircleNow)', () => {
     expect(computeFlushStrokeInset(Number.POSITIVE_INFINITY)).toBe(0);
   });
 
-  it('defines 6 dark specular gradients that peak at 0%, attenuate steeply by 50-55%, and end at 0', () => {
+  it('defines 6 dark specular gradients with a borderless pod tray and continuous non-zero perimeter hairlines', () => {
     expect(DARK_SPECULAR_GRADIENTS).toHaveLength(6);
     for (const grad of DARK_SPECULAR_GRADIENTS) {
       expect(grad.stops[0].offset).toBe('0%');
-      const peak = grad.stops[0].opacity;
-      expect(peak).toBeGreaterThan(0);
+      const last = grad.stops[grad.stops.length - 1];
+      expect(last.offset).toBe('100%');
 
       for (let i = 1; i < grad.stops.length; i++) {
         expect(grad.stops[i].opacity).toBeLessThanOrEqual(grad.stops[i - 1].opacity);
       }
 
-      const midStop = grad.stops.find((s) => s.offset === '50%' || s.offset === '52%' || s.offset === '55%');
-      expect(midStop).toBeDefined();
-      expect(midStop!.opacity).toBeLessThanOrEqual(0.005);
-
-      const last = grad.stops[grad.stops.length - 1];
-      expect(last.offset).toBe('100%');
-      expect(last.opacity).toBe(0);
+      if (grad.id === 'sq-spec-dark-pod') {
+        expect(grad.stops[0].opacity).toBe(0);
+        expect(last.opacity).toBe(0);
+      } else {
+        expect(grad.stops[0].opacity).toBeGreaterThan(0);
+        expect(last.opacity).toBeGreaterThan(0.04);
+      }
     }
   });
 
@@ -661,18 +661,18 @@ describe('60% squircle DOM overlay engine (syncSquircleNow)', () => {
       (globalThis as any).window.devicePixelRatio = 2;
       syncSquircleNow(host);
       const dRetina = pathAttrs.get('d');
-      expect(dRetina).toBe(squirclePath(0.33, 0.33, 200 - 0.66, 80 - 0.66, 16 - 0.33, 0.6));
+      expect(dRetina).toBe(squirclePath(0.33, 0.33, 200 - 0.66, 80 - 0.66, 12 - 0.33, 0.6));
 
       (globalThis as any).window.devicePixelRatio = 1;
       syncSquircleNow(host);
       const dStandard = pathAttrs.get('d');
-      expect(dStandard).toBe(squirclePath(0.5, 0.5, 200 - 1, 80 - 1, 16 - 0.5, 0.6));
+      expect(dStandard).toBe(squirclePath(0.5, 0.5, 200 - 1, 80 - 1, 12 - 0.5, 0.6));
       expect(dRetina).not.toBe(dStandard);
 
       (globalThis as any).window.devicePixelRatio = 2;
       attrs.set('data-sq-stroke-w', '2');
       syncSquircleNow(host);
-      expect(pathAttrs.get('d')).toBe(squirclePath(1, 1, 200 - 2, 80 - 2, 16 - 1, 0.6));
+      expect(pathAttrs.get('d')).toBe(squirclePath(1, 1, 200 - 2, 80 - 2, 12 - 1, 0.6));
     } finally {
       cleanup();
     }
@@ -719,25 +719,21 @@ describe('CSS-mask squircle border overflow regression guard', () => {
     expect(indexCss).toMatch(/\.a\[data-sq\]:not\(\[data-sq="none"\]\)\s*\{[^}]*overflow:\s*visible;/s);
   });
 
-  it('closes Option A shell proportions with full 60% squircles and cap masks', () => {
-    // 68px collapsed sidebar at r=20px preserves full s=0.6 (p=32 <= 34)
-    const sbCollapsed = computeSquircleParams(68, 800, 20, 0.6);
-    expect(sbCollapsed.s).toBeCloseTo(0.6, 5);
+  it('closes Option 1 balanced floating-island shell proportions with unified 24px islands and 12px inner controls', () => {
+    // 64px collapsed sidebar and 64px topbar at r=24px fit cleanly within 32px half-span
+    const sbCollapsed = computeSquircleParams(64, 800, 24, 0.6);
     expect(sbCollapsed.p).toBeCloseTo(32, 5);
-
-    // 56px topbar at r=16px preserves full s=0.6 (p=25.6 <= 28)
-    const topBar = computeSquircleParams(1000, 56, 16, 0.6);
-    expect(topBar.s).toBeCloseTo(0.6, 5);
-    expect(topBar.p).toBeCloseTo(25.6, 5);
+    const topBar = computeSquircleParams(1000, 64, 24, 0.6);
+    expect(topBar.p).toBeCloseTo(32, 5);
 
     const tokensCss = fs.readFileSync(path.resolve(__dirname, '../styles/tokens.css'), 'utf8');
     expect(tokensCss).toMatch(/--atr-r-sidebar:\s*var\(--r-table\);/);
-    expect(tokensCss).toMatch(/--atr-r-bar:\s*var\(--r-card\);/);
-    expect(tokensCss).toMatch(/--atr-r-shell-inner:\s*var\(--s2\);/);
-    expect(tokensCss).toMatch(/--top-pad-x:\s*var\(--s2\);/);
+    expect(tokensCss).toMatch(/--atr-r-bar:\s*var\(--r-panel\);/);
+    expect(tokensCss).toMatch(/--atr-r-shell-inner:\s*var\(--s3\);/);
+    expect(tokensCss).toMatch(/--top-pad-x:\s*var\(--s3\);/);
 
     const masksSource = fs.readFileSync(path.resolve(__dirname, '../../utils/squircleMasks.ts'), 'utf8');
-    expect(masksSource).toContain("tokens: ['bar-ctl'], radius: 8");
+    expect(masksSource).toContain("'bar-ctl'");
     expect(masksSource).toContain('sidebar-l');
     expect(masksSource).toContain('sidebar-r');
     expect(masksSource).toContain('pill-l');

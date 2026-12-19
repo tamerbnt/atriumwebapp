@@ -355,7 +355,7 @@ export function AppShell({
             >
               <div
                 className={s.bar}
-                data-sq="card"
+                data-sq="app"
                 data-sq-border="solid"
               >
                 {topbar}

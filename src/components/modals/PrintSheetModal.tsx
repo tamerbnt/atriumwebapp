@@ -242,7 +242,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
     metaLines: (primaryPage?.sections?.[0]?.rows || [])
       .slice(0, 4)
       .map((r) => `${r.label}: ${r.value}`),
-    qrValue: primaryQr || `https://atrium.local/?verify=${encodeURIComponent(primaryPage?.id || title)}`,
+    qrValue: primaryQr || buildVerificationUrl(primaryPage?.id || title),
     barcodeValue: primaryPage?.barcodeValue || primaryPage?.id || 'ATRIUM-DOC',
     barcodeFormat: primaryPage?.barcodeFormat || 'auto',
     footerText:

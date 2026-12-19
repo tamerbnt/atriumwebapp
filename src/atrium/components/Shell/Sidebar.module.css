@@ -1,18 +1,18 @@
 /* 1B Sidebar Geometry & GPU Capsule Transitions
-   Collapsed rail: 68px (--sb-w) -> Expanded panel: 236px (--atr-rail-open).
+   Collapsed rail: 64px (--sb-w) -> Expanded panel: 236px (--atr-rail-open).
    Expanding drives --open (0..1) via SidebarBody with zero per-frame layout work. */
 .root {
   --open: 0;
-  --wr: var(--sb-w, 68px);
+  --wr: var(--sb-w, 64px);
   --wx: var(--atr-rail-open, 236px);
   --span: calc(var(--wx) - var(--wr));
-  --r: var(--atr-r-sidebar, 20px);
+  --r: var(--atr-r-sidebar, 24px);
   --sb-top-pad: 0px;
   --sb-bottom-pad: 14px;
   --sb-group-pt: 16px;
   --sb-group-pb: 6px;
   --sb-footer-pt: 14px;
-  --pill-r: var(--atr-r-shell-inner, 8px);
+  --pill-r: var(--atr-r-shell-inner, 12px);
   --pill-cap: 22px;
   position: relative;
   width: 100%;
@@ -41,7 +41,7 @@
   pointer-events: auto;
 }
 
-/* 3-part GPU-composited backdrop: left 34px radius cap + scaleX center fill + translating right 34px radius cap. */
+/* 3-part GPU-composited backdrop: left 32px radius cap + scaleX center fill + translating right 32px radius cap. */
 .panelBg {
   position: absolute;
   inset: 0;
@@ -54,8 +54,8 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 34px;
-  width: 34px;
+  left: 32px;
+  width: 32px;
   border-radius: 0 var(--r) var(--r) 0;
   background: transparent;
   transform: translate3d(calc(var(--span) * max(0, var(--open))), 0, 0);
@@ -78,18 +78,21 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 35px;
+  width: 33px;
   border-radius: var(--r) 0 0 var(--r);
-  background: var(--atr-side, #17130F);
+  background: var(--atr-side, #050505);
 }
 
 .panelMid {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 34px;
+  left: 32px;
   width: calc(var(--span) + 2px);
-  background: var(--atr-side, #17130F);
+  box-sizing: border-box;
+  border-top: 1px solid var(--sq-island-stroke, rgba(255, 255, 255, 0.06));
+  border-bottom: 1px solid var(--sq-island-stroke, rgba(255, 255, 255, 0.06));
+  background: var(--atr-side, #050505);
   transform-origin: 0 50%;
   transform: scaleX(max(0, var(--open)));
 }
@@ -101,7 +104,7 @@
 :global([data-theme='cotton']) .panelCapL,
 :global([data-theme='mist']) .panelCapL,
 :global([data-theme='peach']) .panelCapL {
-  width: 34px;
+  width: 32px;
 }
 
 :global([data-theme='spectrum']) .panelMid,
@@ -117,10 +120,10 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 34px;
-  width: 34px;
+  left: 32px;
+  width: 32px;
   border-radius: 0 var(--r) var(--r) 0;
-  background: var(--atr-side, #17130F);
+  background: var(--atr-side, #050505);
   transform: translate3d(calc(var(--span) * max(0, var(--open))), 0, 0);
 }
 
@@ -130,16 +133,16 @@
   will-change: transform;
 }
 
-/* Logo row: matches TopBar 56px height (center 28px) + 16px gap so nav starts flush with main workspace card (72px) */
+/* Logo row: matches TopBar 64px height (center 32px) + 12px gap so nav starts flush with main workspace card */
 .brandRow {
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--top-h, 56px);
-  padding: 0 9px;
-  margin-bottom: var(--top-to-container, 16px);
+  height: var(--top-h, 64px);
+  padding: 0 7px;
+  margin-bottom: var(--top-to-container, 12px);
   box-sizing: border-box;
   flex: none;
 }
@@ -575,13 +578,13 @@
   border-color: rgba(251, 248, 245, 0.26);
 }
 
-/* Original floating handle on the panel's leading edge: centered on the 56px TopBar/brandRow centerline (28px) */
+/* Floating handle on the panel's leading edge: centered on 64px TopBar/brandRow centerline (32px) with clean clearance inside the 12px gutter */
 .edge {
   position: absolute;
-  top: calc(var(--top-h, 56px) / 2 - 11px);
-  left: calc(var(--wr) - 11px);
-  width: 22px;
-  height: 22px;
+  top: calc(var(--top-h, 64px) / 2 - 10px);
+  left: calc(var(--wr) - 12px);
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -591,7 +594,7 @@
   place-items: center;
   cursor: pointer;
   transform: translate3d(calc((var(--wx) - var(--wr)) * max(0, var(--open))), 0, 0);
-  box-shadow: 0 0 0 3px var(--app);
+  box-shadow: 0 0 0 2px var(--app);
 }
 
 .root[data-sb-moving] .edge,

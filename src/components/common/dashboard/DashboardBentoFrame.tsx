@@ -33,7 +33,7 @@ export const DashboardBentoFrame: React.FC<DashboardBentoFrameProps> = ({
       data-atrium-theme={theme === 'dark' ? 'dark' : 'light'}
       dir={isRtl ? 'rtl' : 'ltr'}
       data-testid={testId}
-      className={`ax-scope flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200 ${className}`}
+      className={`ax-scope flex flex-col gap-[var(--pod-gap,24px)] animate-in fade-in duration-200 ${className}`}
     >
       <OfflineRetryBanner
         isOffline={isOffline}

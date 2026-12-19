@@ -96,7 +96,6 @@ import {
 import { CATEGORY_SECTOR_CONTEXT } from '../screens/settings/moduleCatalogContext';
 import { V7NativeEmblem } from '../../guide/emblems/V7NativeEmblem';
 import type { PaywallOnboardingLaunchPayload } from '../screens/PaywallScreen';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { authService } from '../../lib/supabase/services/authService';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
@@ -629,23 +628,14 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [stage9Error, setStage9Error] = useState<string | null>(null);
 
   const handleGoogleLogin = () => {
-    setAuthInfoNotice(null);
+    setAuthInfoNotice(
+      isAr
+        ? 'يرجى إدخال اسمك وبريدك المهني أدناه للمتابعة.'
+        : isFr
+        ? 'Veuillez renseigner votre nom et e-mail professionnel ci-dessous pour continuer.'
+        : 'Please enter your name and work email below to continue.'
+    );
     setStep0Error(null);
-    if (!isDemoModeEnabled()) {
-      setAuthInfoNotice(
-        isAr
-          ? 'يرجى إدخال اسمك وبريدك المهني أدناه للمتابعة.'
-          : isFr
-          ? 'Veuillez renseigner votre nom et e-mail professionnel ci-dessous pour continuer.'
-          : 'Please enter your name and work email below to continue.'
-      );
-      return;
-    }
-    setIsGoogleLoading(true);
-    setFullName(initialDefaults.fullName);
-    setEmail(initialDefaults.email);
-    setIsGoogleLoading(false);
-    setShowLanguageStep(true);
   };
 
   type FrustrationId =
@@ -702,7 +692,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
   // Restore non-secret onboarding answers preserved across email confirmation
   useEffect(() => {
-    if (typeof localStorage === 'undefined' || isDemoModeEnabled()) return;
+    if (typeof localStorage === 'undefined') return;
     try {
       const raw = localStorage.getItem('atrium_pending_onboarding_v1');
       if (!raw) return;
@@ -1270,7 +1260,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       })();
     };
 
-    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+    if (isSupabaseConfigured()) {
       setIsLaunchingToDashboard(true);
       setFlowStepError(null);
       void (async () => {
@@ -3815,24 +3805,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 t-cap text-[var(--ob-text-dim,#BFA395)]">
                           <span dir="ltr" className="font-mono tabular-nums">
-                            {isAr ? 'صيغة المفتاح:' : isFr ? 'Format :' : 'Format:'} {activeSampleKey}
+                            {isAr ? 'صيغة المفتاح:' : isFr ? 'Format :' : 'Format:'} ATR-GROWTH-YR-XXXX-XXXX
                           </span>
-                          {isDemoModeEnabled() && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setLicenseKeyInput(activeSampleKey);
-                                setLicenseKeyError(null);
-                              }}
-                              className="text-[var(--brand-on-dark,#FF8F63)] hover:underline font-medium cursor-pointer"
-                            >
-                              {isAr
-                                ? `تعبئة رمز تجريبي: ${activeSampleKey}`
-                                : isFr
-                                ? `Remplir exemple : ${activeSampleKey}`
-                                : `Fill sample key: ${activeSampleKey}`}
-                            </button>
-                          )}
                         </div>
                       </div>
                     )}

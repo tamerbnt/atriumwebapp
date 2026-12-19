@@ -220,7 +220,6 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
         data-no-liquid="true"
         onClick={handleScrollJump}
         aria-label={label}
-        title={label}
         className="atr-jump-fab"
       >
         <span

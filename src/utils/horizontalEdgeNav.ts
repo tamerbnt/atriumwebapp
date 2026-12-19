@@ -599,7 +599,6 @@ export function initHorizontalEdgeNav(): () => void {
       btn.setAttribute('tabindex', '-1');
       const label = dir === 'left' ? labels.left : labels.right;
       btn.setAttribute('aria-label', label);
-      btn.title = label;
 
       const iconWrap = document.createElement('span');
       iconWrap.className = 'atr-edge-fab-ico';
@@ -855,7 +854,6 @@ export function initHorizontalEdgeNav(): () => void {
         }
         if (prevLabel !== label) {
           btn.setAttribute('aria-label', label);
-          btn.title = label;
           if (labelEl.textContent !== label) {
             labelEl.textContent = label;
           }

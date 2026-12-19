@@ -67,7 +67,6 @@ import {
   evaluateSessionIdleTimeout,
 } from './utils/securityPolicy';
 import { isPhase2_5Enabled } from './config/featureFlags';
-import { isDemoModeEnabled } from './lib/supabase/tenantContext';
 import { GuidePortalOverlay } from './guide/components/GuidePortalOverlay';
 import { getGuidePersistedCompletion, useGuideSnapshot } from './guide/guideStore';
 import { SHARED_TOUR_STEPS } from './guide/tour/sharedTour';
@@ -885,9 +884,7 @@ export default function App() {
           isScreenValidForCategory(liveCtx.category, landing, {
             accountId: liveCtx.permissionState.accountId,
           }) &&
-          canAccessRoute(liveCtx.category, liveCtx.permissionState, landing, {
-            isDev: import.meta.env.DEV,
-          })
+          canAccessRoute(liveCtx.category, liveCtx.permissionState, landing)
         ) {
           setScreenAction(landing as Parameters<typeof setScreenAction>[0]);
         }
@@ -925,9 +922,7 @@ export default function App() {
           isScreenValidForCategory(liveCtx.category, def.targetScreen, {
             accountId: liveCtx.permissionState.accountId,
           }) &&
-          canAccessRoute(liveCtx.category, liveCtx.permissionState, def.targetScreen, {
-            isDev: import.meta.env.DEV,
-          })
+          canAccessRoute(liveCtx.category, liveCtx.permissionState, def.targetScreen)
         ) {
           setScreenAction(def.targetScreen as Parameters<typeof setScreenAction>[0]);
         }
@@ -1189,16 +1184,12 @@ export default function App() {
 
   const isRouteAllowed = useMemo(() => {
     const screenForAccessCheck = activeScreen === 'analytics' ? resolvedScreen : activeScreen;
-    return canAccessRoute(canonicalCategory, permissionState, screenForAccessCheck, {
-      isDev: import.meta.env.DEV,
-    });
+    return canAccessRoute(canonicalCategory, permissionState, screenForAccessCheck);
   }, [canonicalCategory, permissionState, activeScreen, resolvedScreen]);
 
   const activeScreenAccessMode = useMemo(
     () =>
-      getScreenAccessMode(canonicalCategory, permissionState, resolvedScreen, {
-        isDev: import.meta.env.DEV,
-      }),
+      getScreenAccessMode(canonicalCategory, permissionState, resolvedScreen),
     [canonicalCategory, permissionState, resolvedScreen]
   );
 
@@ -1664,10 +1655,6 @@ export default function App() {
   }, []);
 
   const renderActiveScreen = () => {
-    if (import.meta.env.DEV && resolvedScreen === 'chart_catalog') {
-      return <DashboardCatalogScreen />;
-    }
-
     if (!isRouteAllowed) {
       return renderRestrictedFallback();
     }
@@ -2603,9 +2590,6 @@ export default function App() {
   const handleCompleteOrSkipOnboarding = () => {
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       localStorage.setItem('atrium_has_onboarded_v1', 'true');
-    }
-    if (!isAuthenticated && isDemoModeEnabled()) {
-      loginWithPin('1234');
     }
     setShowPowerOnboarding(false);
     closeOnboarding();

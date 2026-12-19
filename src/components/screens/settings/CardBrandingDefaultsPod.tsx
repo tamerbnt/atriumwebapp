@@ -327,10 +327,10 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                           logoHasTransparency={logoHasTransparency}
                           logoEngraved={logoEngraved}
                           businessName={displayName || tpl.defaultSampleBusinessName}
-                          clientName="AMIRA CHERIF"
-                          cardNumber="613000100201"
+                          clientName={isAr ? 'اسم العميل' : isEn ? 'CLIENT NAME' : 'NOM DU CLIENT'}
+                          cardNumber="000000000000"
                           kindLabel={tpl.defaultSampleKind}
-                          qrPayload="https://atrium.dz/c/PREVIEW"
+                          qrPayload={typeof window !== 'undefined' ? window.location.origin : ''}
                           locale={locale}
                           baseLogoStyle={baseLogoStyle}
                           baseTypography={baseTypography}
@@ -754,10 +754,10 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   logoHasTransparency={logoHasTransparency}
                   logoEngraved={logoEngraved}
                   businessName={displayName || currentBusiness.displayName || currentBusiness.name}
-                  clientName={rtlPreview ? 'أميرة شريف' : 'AMIRA CHERIF'}
-                  cardNumber="613000100201"
+                  clientName={rtlPreview ? 'اسم العميل' : isEn ? 'CLIENT NAME' : 'NOM DU CLIENT'}
+                  cardNumber="000000000000"
                   kindLabel={activeTemplate.defaultSampleKind}
-                  qrPayload="https://atrium.dz/c/ATRIUM7482SAMPLE"
+                  qrPayload={typeof window !== 'undefined' ? window.location.origin : ''}
                   returnAddress={returnAddress || currentBusiness.address}
                   returnPhone={returnPhone || currentBusiness.phone}
                   nfcFitted={true}

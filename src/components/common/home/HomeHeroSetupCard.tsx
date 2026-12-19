@@ -509,7 +509,7 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={finishPointerDrag}
       onPointerCancel={finishPointerDrag}
-      className={`atr-setup-card relative h-full min-h-[300px] sm:min-h-[310px] rounded-[var(--r-panel,28px)] sq-elev-card overflow-hidden flex flex-col justify-between text-[var(--hero-t)] select-none touch-pan-y shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)] ${className}`}
+      className={`atr-setup-card relative h-full min-h-[300px] sm:min-h-[310px] rounded-[var(--r-panel,24px)] sq-elev-card overflow-hidden flex flex-col justify-between text-[var(--hero-t)] select-none touch-pan-y shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)] ${className}`}
     >
       {/* Single Memoized Static Full-Bleed V7 Obsidian Backdrop (persistent across all palettes) */}
       <V7HeroSetupArtwork
@@ -744,7 +744,6 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                   data-no-liquid="true"
                   data-no-drag="true"
                   aria-label={leftAria}
-                  title={leftAria}
                   onClick={() => handleEdgeNav('left')}
                 >
                   <span className="atr-edge-fab-ico" aria-hidden="true">
@@ -765,7 +764,6 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
                   data-no-liquid="true"
                   data-no-drag="true"
                   aria-label={rightAria}
-                  title={rightAria}
                   onClick={() => handleEdgeNav('right')}
                 >
                   <span className="atr-edge-fab-ico" aria-hidden="true">

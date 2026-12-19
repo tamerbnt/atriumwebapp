@@ -406,7 +406,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
           </div>
         </header>
 
-        <div className="flex flex-col gap-[var(--pod-gap,16px)] min-w-0">
+        <div className="flex flex-col gap-[var(--pod-gap,24px)] min-w-0">
           {children}
         </div>
         </DashboardBentoFrame>
@@ -442,7 +442,7 @@ export const HomePodGrid: React.FC<HomePodGridProps> = ({
   return (
     <div
       data-testid={dataTestId}
-      className={`grid grid-cols-1 ${RATIO_GRID_CLASS[ratio]} gap-[var(--pod-gap,16px)] items-stretch ${className}`}
+      className={`grid grid-cols-1 ${RATIO_GRID_CLASS[ratio]} gap-[var(--pod-gap,24px)] items-stretch ${className}`}
     >
       {children}
     </div>

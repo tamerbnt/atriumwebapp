@@ -361,7 +361,7 @@ export const VenueRentersView: React.FC = () => {
       createRentalRenter({
         fullName: fullName.trim(),
         companyName: companyName.trim() || undefined,
-        email: email.trim() || `${fullName.toLowerCase().replace(/\s+/g, '.')}@client.local`,
+        email: email.trim(),
         phone: phone.trim(),
         idDocNumber: idDocNumber.trim() || undefined,
         driverLicenseNumber: driverLicenseNumber.trim() || undefined,

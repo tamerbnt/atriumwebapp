@@ -296,14 +296,12 @@ export function renderCard(input: CardRenderInput): CardRenderResult {
   const ornBackSvg = buildNamespacedOrnSvg(template.key, `${instanceNs}-b`, 'orn-back');
   const barcodeSvg =
     sanitizeEmbeddedInlineSvg(input.barcodeSvg || '') ||
-    generateCardBarcodeSvg(input.clientNumber || '613000000001');
+    (input.clientNumber ? generateCardBarcodeSvg(input.clientNumber) : '');
   const dirAttr = isRtl ? ' dir="rtl"' : '';
   const nfcHintLabel = escapeCardHtml(NFC_HINT_LABELS[input.locale] || NFC_HINT_LABELS.fr);
   const returnTitle = escapeCardHtml(RETURN_TITLE_LABELS[input.locale] || RETURN_TITLE_LABELS.fr);
-  const cleanAddress = escapeCardHtml(
-    (input.returnAddress || 'Algérie · Service Client Atrium').trim().slice(0, 84)
-  );
-  const cleanPhone = escapeCardHtml((input.returnPhone || '+213 550 00 00 00').trim().slice(0, 32));
+  const cleanAddress = escapeCardHtml((input.returnAddress || '').trim().slice(0, 84));
+  const cleanPhone = escapeCardHtml((input.returnPhone || '').trim().slice(0, 32));
   const validLine = input.validUntil
     ? ` · ${escapeCardHtml(input.validUntil.slice(0, 16))}`
     : '';

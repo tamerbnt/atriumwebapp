@@ -1420,12 +1420,12 @@ const INITIAL_BUSINESS_CONFIGS = buildInitialBusinessConfigs();
 const INITIAL_CATEGORY_FORMULES = buildInitialCategoryFormules(INITIAL_BUSINESS_CONFIGS);
 
 const DEFAULT_USER: CurrentUser = {
-  id: DEMO_SEED_OWNER_STAFF_ID,
-  fullName: 'Amine Bentouati (Tamer)',
-  email: 'bentouatitamer@gmail.com',
+  id: '',
+  fullName: '',
+  email: '',
   role: 'Owner',
-  roleRank: 8,
-  pinCode: '1234',
+  roleRank: 0,
+  pinCode: '',
 };
 
 const MESH_THEME_IDS = new Set([
@@ -1529,8 +1529,8 @@ const DEFAULT_STATE: AppState = {
   },
   businesses: INITIAL_BUSINESSES,
   branches: INITIAL_BRANCHES,
-  currentBusinessId: 'biz_gym',
-  currentBranchId: 'branch_gym_main',
+  currentBusinessId: '',
+  currentBranchId: '',
   activeScreen: 'home',
   theme: initialAppearanceConfig.theme,
   themeMode: initialAppearanceConfig.themeMode,
@@ -1789,8 +1789,8 @@ const DEFAULT_STATE: AppState = {
 function backfillTraceability(state: AppState): AppState {
   const accountId =
     (state.account?.id || '').trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
-  const fallbackBusinessId = state.currentBusinessId || state.businesses[0]?.id || 'biz_01';
-  const branchId = state.currentBranchId || state.branches[0]?.id || 'branch_gym_main';
+  const fallbackBusinessId = state.currentBusinessId || state.businesses[0]?.id || '';
+  const branchId = state.currentBranchId || state.branches[0]?.id || '';
   const defaultStaffId = state.currentUser?.id || state.staff?.[0]?.id || '';
   const branchesById = new Map((state.branches || []).map((br) => [br.id, br]));
 
@@ -2014,19 +2014,11 @@ let globalState: AppState = backfillTraceability((() => {
         const rawBusinesses = Array.isArray(parsed.businesses) && parsed.businesses.length > 0 ? parsed.businesses : INITIAL_BUSINESSES;
         const businesses = rawBusinesses.map((b: any) => {
           const normalizedCat = normalizeBusinessCategory(b.category);
-          if (b.id === 'biz_restaurant' && b.name === 'Bistrot Saint-Germain') {
-            return { ...b, category: normalizedCat, name: 'Artis Commerce & Point of Sale', displayName: 'Artis Retail & POS Store' };
-          }
           return b.category === normalizedCat ? b : { ...b, category: normalizedCat };
         });
 
         const rawBranches = Array.isArray(parsed.branches) && parsed.branches.length > 0 ? parsed.branches : INITIAL_BRANCHES;
-        const branches = rawBranches.map((br: any) => {
-          if (br.id === 'branch_rest_didouche' && br.name === 'Bistrot Didouche Central') {
-            return { ...br, name: 'Artis Flagship Store', code: 'POS-01' };
-          }
-          return br;
-        });
+        const branches = rawBranches;
         
         // Ensure valid ACTIVE current business and branch IDs
         const activeBusinessesList = getActiveBusinesses(businesses);
@@ -2835,15 +2827,7 @@ export function getSessionLastActivityMs(): number {
 }
 
 function isExplicitDemoMode(): boolean {
-  try {
-    return (
-      typeof import.meta !== 'undefined' &&
-      (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-        ?.VITE_ATRIUM_DEMO_MODE === 'true'
-    );
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 function buildPersistableState(state: AppState): Partial<AppState> {
@@ -3274,7 +3258,7 @@ export const selectCurrentDevicesFromState = createBranchSelector<Device>(
 );
 export const selectCurrentMemberCheckInsFromState = createBranchSelector<MemberCheckInLog>(
   (s) => s.memberCheckIns,
-  (c, b) => (c.branchId || 'branch_gym_hydra') === b
+  (c, b) => (c.branchId || '') === b
 );
 export const selectCurrentWalkInTicketsFromState = createBranchSelector<WalkInTicket>(
   (s) => s.walkInTickets,
@@ -5354,9 +5338,7 @@ export function resolveStaffAssignmentForFacility(params: {
   );
 
   const isAccountOwnerEmail =
-    (s.account?.email || '').trim().toLowerCase() === cleanEmail ||
-    (isDemoModeEnabled() &&
-      (cleanEmail === 'owner@atrium.dz' || cleanEmail === 'bentouatitamer@gmail.com'));
+    Boolean(s.account?.email) && (s.account?.email || '').trim().toLowerCase() === cleanEmail;
 
   const buildUserFromStaff = (st: StaffMember, resolvedRole: string): CurrentUser => {
     const def = getRoleDefinition(targetCategory, resolvedRole);
@@ -5555,9 +5537,7 @@ export function resolveLocalLoginSpaces(
   );
 
   const isAccountOwnerEmail =
-    (s.account?.email || '').trim().toLowerCase() === cleanInput ||
-    (isDemoModeEnabled() &&
-      (cleanInput === 'owner@atrium.dz' || cleanInput === 'bentouatitamer@gmail.com'));
+    Boolean(s.account?.email) && (s.account?.email || '').trim().toLowerCase() === cleanInput;
 
   if (matchingStaff.length > 0 && activeMatches.length === 0 && !isAccountOwnerEmail) {
     return { status: 'disabled', spaces: [] };
@@ -6584,53 +6564,6 @@ export function loginWithPinAction(pin: string) {
       pin: cleanPin,
     });
     return { success: true, user };
-  }
-
-  if (cleanPin === '1234' && isExplicitDemoMode()) {
-    const ownerStaffId =
-      globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
-      DEMO_SEED_OWNER_STAFF_ID;
-    const ownerUser: CurrentUser = {
-      id: ownerStaffId,
-      fullName: globalState.account.fullName,
-      email: globalState.account.email,
-      phoneNumber: globalState.account.phone || undefined,
-      role: 'Owner',
-      roleRank: 8,
-      avatarId: globalState.account.avatarId,
-      pinCode: '1234',
-    };
-    liveLastActivityMs = Date.now();
-    const nextStateDraft: AppState = {
-      ...globalState,
-      currentUser: ownerUser,
-      isAuthenticated: true,
-      isFastSwitchOpen: false,
-      sessionLockState: {
-        isLocked: false,
-        lastActivityAtMs: liveLastActivityMs,
-      },
-      ...resolveSubRolesForUserGlobal(ownerUser),
-    };
-    globalState = {
-      ...nextStateDraft,
-      activeScreen: resolveLandingScreenForState(nextStateDraft),
-    };
-    syncResolvedMotionTierFromGlobalState();
-    syncResolvedSoundPrefFromGlobalState();
-    syncResolvedTooltipsPrefFromGlobalState();
-    notify();
-    void issueActingStaffTokenFromServer({
-      businessId: globalState.currentBusinessId,
-      branchId: globalState.currentBranchId,
-      staffId: ownerStaffId,
-      staffName: ownerUser.fullName,
-      role: ownerUser.role,
-      roleRank: ownerUser.roleRank,
-      verifiedPinMatch: true,
-      pin: cleanPin,
-    });
-    return { success: true, user: ownerUser };
   }
 
   void issueActingStaffTokenFromServer({
@@ -10866,7 +10799,7 @@ export function setNetworkModeAction(mode: 'online' | 'slow_3g' | 'offline' | 'f
   } else if (mode === 'offline') {
     syncState = false;
     status = 'offline';
-    errorMsg = 'Network connection offline (simulation mode)';
+    errorMsg = 'Network connection offline';
     isTimedOut = true;
     setDevNetworkMode('offline');
   } else if (mode === 'online') {
@@ -21448,135 +21381,8 @@ function createAtriumActions() {
     });
   };
 
-  const seedDemoInventory = (branchId?: string) => {
-    const before = captureStoreSlices(['products']);
-    const targetBranchId = branchId || globalState.currentBranchId;
-    const demoItems: Product[] = [
-      {
-        id: `prod_demo_01_${Date.now()}`,
-        tenantId: globalState.account.id,
-        facilityId: targetBranchId,
-        name: 'Single Origin Roasted Espresso Beans (1kg)',
-        description: '100% Arabica dark roast whole beans blend',
-        price: { amount: 3200, currency: 'DZD' },
-        cost: { amount: 1900, currency: 'DZD' },
-        costPrice: 1900,
-        stockQuantity: 40,
-        sku: 'POS-COF-01',
-        barcode: '6131100200101',
-        category: 'Beverage',
-        unit: 'pack',
-        taxRate: 19,
-        reorderLevel: 10,
-        isActive: true,
-        isPinned: true,
-      },
-      {
-        id: `prod_demo_02_${Date.now()}`,
-        tenantId: globalState.account.id,
-        facilityId: targetBranchId,
-        name: 'Organic Extra Virgin Olive Oil (750ml)',
-        description: 'Cold-pressed first harvest from Kabylie olive groves',
-        price: { amount: 1850, currency: 'DZD' },
-        cost: { amount: 1100, currency: 'DZD' },
-        costPrice: 1100,
-        stockQuantity: 28,
-        sku: 'POS-OIL-750',
-        barcode: '6131100200102',
-        category: 'Grocery',
-        unit: 'pcs',
-        taxRate: 9,
-        reorderLevel: 8,
-        isActive: true,
-        isPinned: true,
-      },
-      {
-        id: `prod_demo_03_${Date.now()}`,
-        tenantId: globalState.account.id,
-        facilityId: targetBranchId,
-        name: 'French Butter Croissant (Box of 4)',
-        description: 'Freshly baked laminated dough with Normandy butter',
-        price: { amount: 480, currency: 'DZD' },
-        cost: { amount: 220, currency: 'DZD' },
-        costPrice: 220,
-        stockQuantity: 35,
-        sku: 'POS-BAK-04',
-        barcode: '6131100200104',
-        category: 'Bakery',
-        unit: 'box',
-        taxRate: 9,
-        reorderLevel: 10,
-        isActive: true,
-        isPinned: true,
-      },
-      {
-        id: `prod_demo_04_${Date.now()}`,
-        tenantId: globalState.account.id,
-        facilityId: targetBranchId,
-        name: 'Artisan Dark Chocolate Bar 72% (100g)',
-        description: 'Handcrafted bean-to-bar dark chocolate',
-        price: { amount: 650, currency: 'DZD' },
-        cost: { amount: 320, currency: 'DZD' },
-        costPrice: 320,
-        stockQuantity: 60,
-        sku: 'POS-CHOC-72',
-        barcode: '6131100200105',
-        category: 'Bakery',
-        unit: 'pcs',
-        taxRate: 19,
-        reorderLevel: 15,
-        isActive: true,
-        isPinned: false,
-      },
-      {
-        id: `prod_demo_05_${Date.now()}`,
-        tenantId: globalState.account.id,
-        facilityId: targetBranchId,
-        name: 'Cold-Pressed Citrus Juice (330ml)',
-        description: '100% natural orange and clementine juice',
-        price: { amount: 350, currency: 'DZD' },
-        cost: { amount: 160, currency: 'DZD' },
-        costPrice: 160,
-        stockQuantity: 4,
-        sku: 'POS-JUICE-330',
-        barcode: '6131100200106',
-        category: 'Beverage',
-        unit: 'pcs',
-        taxRate: 9,
-        reorderLevel: 10,
-        isActive: true,
-        isPinned: true,
-      },
-    ];
-    const trace = getTraceContext();
-    const enrichedDemoItems: Product[] = demoItems.map((item) => ({
-      ...trace,
-      ...item,
-      accountId: globalState.account.id,
-      businessId: globalState.currentBusinessId,
-      branchId: targetBranchId,
-      tenantId: globalState.account.id,
-      facilityId: targetBranchId,
-    }));
-    globalState = {
-      ...globalState,
-      products: [...enrichedDemoItems, ...globalState.products],
-    };
-    notify();
-    const after = captureStoreSlices(['products']);
-    registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
-      operationType: 'bulk',
-      affectedCount: enrichedDemoItems.length,
-      summary: ul(
-        `Seeded ${enrichedDemoItems.length} demo inventory items`,
-        `${enrichedDemoItems.length} produits démo ajoutés`,
-        `إضافة ${enrichedDemoItems.length} منتجات تجريبية`
-      ),
-      toastType: 'success',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
-    });
+  const seedDemoInventory = (_branchId?: string) => {
+    // Disabled in production builds: real inventory items must be created by the user.
   };
 
   const batchDeleteProducts = (productIds: string[]) => {
@@ -21762,12 +21568,10 @@ function createAtriumActions() {
 
   const resetPosMockData = () => {
     const before = captureStoreSlices(['products', 'sales', 'parkedOrders', 'stockMovements', 'receiptConfig']);
-    const targetBranchId = globalState.currentBranchId || 'branch_rest_didouche';
+    const targetBranchId = globalState.currentBranchId || '';
     const trace = getTraceContext();
 
-    const posProducts = INITIAL_PRODUCTS.filter(
-      (p) => p.facilityId === 'branch_rest_didouche' || p.sku.startsWith('POS-')
-    ).map((p) => ({
+    const posProducts = INITIAL_PRODUCTS.map((p) => ({
       ...trace,
       ...p,
       facilityId: targetBranchId,
@@ -21776,9 +21580,7 @@ function createAtriumActions() {
       businessId: globalState.currentBusinessId,
     }));
 
-    const posSales = INITIAL_SALES.filter(
-      (s) => s.facilityId === 'branch_rest_didouche' || s.id.startsWith('sale_pos_')
-    ).map((s) => ({
+    const posSales = INITIAL_SALES.map((s) => ({
       ...trace,
       ...s,
       facilityId: targetBranchId,
@@ -21821,7 +21623,7 @@ function createAtriumActions() {
       operationType: 'bulk',
       affectedCount: posProducts.length,
       summary: ul(
-        'POS demo catalog recharged',
+        'POS data reset',
         'Catalogue POS réinitialisé',
         'إعادة ضبط بيانات نقطة البيع'
       ),
@@ -23441,7 +23243,7 @@ function createAtriumActions() {
 
   const resetSalonMockData = () => {
     const before = captureStoreSlices(['servicesCatalog', 'appointments', 'members', 'salonWorkstations', 'stylistPayouts']);
-    const targetBranchId = globalState.currentBranchId || 'branch_salon_hydra';
+    const targetBranchId = globalState.currentBranchId || '';
     const trace = getTraceContext();
 
     const salonServices = INITIAL_SALON_SERVICES.map((s) => ({
@@ -28484,97 +28286,6 @@ function createAtriumActions() {
       return { success: true, user };
     }
 
-    // Check account owner (demo mode only when staff record absent)
-    if (
-      isDemoModeEnabled() &&
-      (cleanInput === globalState.account.email.toLowerCase() ||
-        cleanInput === 'owner@atrium.dz' ||
-        cleanInput === 'bentouatitamer@gmail.com')
-    ) {
-      const nextOwnerBizId = targetSpace?.businessId || globalState.currentBusinessId;
-      const nextOwnerBranchId = targetSpace?.branchId || globalState.currentBranchId;
-      const targetOwnerBizObj = (globalState.businesses || []).find((b) => b.id === nextOwnerBizId);
-      const targetOwnerCategory = normalizeBusinessCategory(
-        targetOwnerBizObj?.category
-      ) as BusinessCategory;
-      const ownerStaffId =
-        targetSpace?.staffId ||
-        globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
-        DEMO_SEED_OWNER_STAFF_ID;
-      const ownerUser: CurrentUser = {
-        id: ownerStaffId,
-        fullName: globalState.account.fullName,
-        email: globalState.account.email,
-        phoneNumber: globalState.account.phone || undefined,
-        role: 'Owner',
-        roleRank: 8,
-        avatarId: globalState.account.avatarId,
-        branchId: nextOwnerBranchId,
-        pinCode: '1234',
-      };
-      const twoFaCheck = verifyOwner2faForCandidate(ownerUser, totpOrRecoveryCode);
-      if (!twoFaCheck.ok) {
-        return {
-          success: false,
-          requires2fa: twoFaCheck.requires2fa,
-          matchedUserName: twoFaCheck.matchedUserName,
-          message: twoFaCheck.message,
-        };
-      }
-      const bizId = nextOwnerBizId || 'default';
-      const currentPolicy = selectCurrentSecurityPolicyFromState(globalState);
-      const nextPolicies =
-        twoFaCheck.updatedPolicyRecoveryHashes !== null
-          ? {
-              ...(globalState.securityPolicyByBusiness || {}),
-              [bizId]: {
-                ...currentPolicy,
-                owner2faRecoveryHashes: twoFaCheck.updatedPolicyRecoveryHashes,
-                updatedAt: new Date().toISOString(),
-              },
-            }
-          : globalState.securityPolicyByBusiness;
-      liveLastActivityMs = Date.now();
-      const nextDraft: AppState = {
-        ...globalState,
-        currentBusinessId: nextOwnerBizId,
-        currentBranchId: nextOwnerBranchId,
-        currentUser: ownerUser,
-        isAuthenticated: true,
-        isFastSwitchOpen: false,
-        sessionLockState: {
-          isLocked: false,
-          lastActivityAtMs: liveLastActivityMs,
-        },
-        pendingLoginSpaceSelection: null,
-        securityPolicyByBusiness: nextPolicies,
-        ...resolveSubRolesForUser(ownerUser),
-        ...(targetSpace
-          ? (mapStaffRoleToSwitcherState(targetOwnerCategory, 'Owner') as Partial<AppState>)
-          : {}),
-      };
-      globalState = {
-        ...nextDraft,
-        activeScreen: resolveLandingScreenForState(nextDraft),
-      };
-      if (targetSpace) {
-        applyFacilityAccentCssVars(
-          targetOwnerCategory,
-          globalState.theme,
-          normalizeAppPalette(globalState.palette)
-        );
-        if (nextOwnerBranchId) {
-          ensureBranchSubscription(nextOwnerBranchId);
-        }
-      }
-      syncResolvedMotionTierFromGlobalState();
-      syncResolvedSoundPrefFromGlobalState();
-      syncResolvedTooltipsPrefFromGlobalState();
-      notify();
-      // Recovery hash consumption is persisted strictly server-side by /api/security/unlock (mfaService).
-      return { success: true, user: ownerUser };
-    }
-
     // Fail closed for unrecognized email/phone identifiers instead of minting an Owner session
     const lang = globalState.language || 'fr';
     return {
@@ -28649,18 +28360,6 @@ function createAtriumActions() {
         roleRank: staffMatch.roleRank,
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
-      };
-    } else if (cleanPin === '1234' && isExplicitDemoMode()) {
-      const ownerStaffId =
-        globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
-        DEMO_SEED_OWNER_STAFF_ID;
-      candidateUser = {
-        id: ownerStaffId,
-        fullName: globalState.account.fullName,
-        email: globalState.account.email,
-        role: 'Owner',
-        roleRank: 8,
-        pinCode: '1234',
       };
     }
 
@@ -29003,14 +28702,14 @@ function createAtriumActions() {
       facilityId: branchId,
       fullName: params.fullName,
       email: params.email,
-      phoneNumber: params.phone || '+213 550 00 00 00',
+      phoneNumber: params.phone || '',
       role: 'Owner',
       roleRank: 8,
       isActive: true,
       hireDate: new Date().toISOString().split('T')[0],
       salary: 0,
       paymentDay: 28,
-      pinCode: '1234',
+      pinCode: '',
       cardId: `STF-OWNER-${Date.now().toString().slice(-4)}`,
       allowedModules: ['all'],
     };
@@ -29076,7 +28775,7 @@ function createAtriumActions() {
       role: 'Owner',
       roleRank: 8,
       branchId,
-      pinCode: '1234',
+      pinCode: '',
     };
 
     let nextOnboardedState: AppState = {
@@ -33103,9 +32802,8 @@ function createAtriumActions() {
 
   const resetVenueMockData = () => {
     const before = captureStoreSlices(['rentableUnits', 'rentalRenters', 'rentalBookings', 'securityDeposits']);
-    const targetFacilityId = globalState.currentBranchId || 'branch_venue_main';
-    const targetAccountId =
-      globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
+    const targetFacilityId = globalState.currentBranchId || '';
+    const targetAccountId = globalState.account?.id?.trim() || '';
     if (!targetAccountId) {
       showToast({
         type: 'error',
@@ -33114,7 +32812,7 @@ function createAtriumActions() {
       });
       return;
     }
-    const targetBusinessId = globalState.currentBusinessId || 'biz_venue';
+    const targetBusinessId = globalState.currentBusinessId || '';
 
     const freshBookings = createInitialRentalBookings().map((b) => ({
       ...b,
@@ -33172,7 +32870,7 @@ function createAtriumActions() {
       operationType: 'bulk',
       affectedCount: freshBookings.length + freshUnits.length,
       summary: ul(
-        'Venue & Rental demo data recharged',
+        'Venue & Rental data reset',
         'Données Démo Espace & Lieux réinitialisées',
         'إعادة ضبط بيانات التأجير والقاعات'
       ),
@@ -33945,9 +33643,8 @@ function createAtriumActions() {
       'eduDrivingLogs',
       'eduK12Services',
     ]);
-    const targetFacilityId = globalState.currentBranchId || 'branch_edu_main';
-    const targetAccountId =
-      globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
+    const targetFacilityId = globalState.currentBranchId || '';
+    const targetAccountId = globalState.account?.id?.trim() || '';
     if (!targetAccountId) {
       showToast({
         type: 'error',
@@ -33956,7 +33653,7 @@ function createAtriumActions() {
       });
       return;
     }
-    const targetBusinessId = globalState.currentBusinessId || 'biz_edu';
+    const targetBusinessId = globalState.currentBusinessId || '';
 
     const freshStudents = INITIAL_EDU_STUDENTS.map((s) => ({
       ...s,
@@ -34051,7 +33748,7 @@ function createAtriumActions() {
       operationType: 'bulk',
       affectedCount: freshStudents.length + freshCohorts.length,
       summary: ul(
-        'Education & Academy demo data recharged',
+        'Education & Academy data reset',
         'Données Démo Académie réinitialisées',
         'إعادة ضبط بيانات الأكاديمية'
       ),
@@ -34075,9 +33772,8 @@ function createAtriumActions() {
       'freelanceTranslationEntries',
       'freelancePhotoShoots',
     ]);
-    const targetFacilityId = globalState.currentBranchId || 'branch_freelance_main';
-    const targetAccountId =
-      globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
+    const targetFacilityId = globalState.currentBranchId || '';
+    const targetAccountId = globalState.account?.id?.trim() || '';
     if (!targetAccountId) {
       showToast({
         type: 'error',
@@ -34152,7 +33848,7 @@ function createAtriumActions() {
       operationType: 'bulk',
       affectedCount: freshClients.length + freshProjects.length,
       summary: ul(
-        'Freelance & Studio demo data recharged',
+        'Freelance & Studio data reset',
         'Données Démo Freelance réinitialisées',
         'إعادة ضبط بيانات الاستوديو والعمل الحر'
       ),
@@ -39547,9 +39243,8 @@ function createAtriumActions() {
 
   const resetPmMockData = () => {
     const before = captureStoreSlices(PM_STATE_SLICE_KEYS);
-    const targetFacilityId = globalState.currentBranchId || 'branch_agency_main';
-    const targetAccountId =
-      globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
+    const targetFacilityId = globalState.currentBranchId || '';
+    const targetAccountId = globalState.account?.id?.trim() || '';
     if (!targetAccountId) {
       showToast({
         type: 'error',
@@ -39558,7 +39253,7 @@ function createAtriumActions() {
       });
       return;
     }
-    const targetBizId = globalState.currentBusinessId || 'biz_agency';
+    const targetBizId = globalState.currentBusinessId || '';
 
     globalState = applyPmSeedScopeToState(globalState, {
       accountId: targetAccountId,
@@ -39572,7 +39267,7 @@ function createAtriumActions() {
       vertical: 'project_milestone',
       operationType: 'bulk',
       summary: ul(
-        'Agency demo data reset',
+        'Agency data reset',
         'Données démo agence réinitialisées',
         'إعادة ضبط بيانات الوكالة'
       ),
@@ -40271,7 +39966,7 @@ function createAtriumActions() {
       vertical: 'settings',
       operationType: 'bulk',
       summary: ul(
-        'All local data reset to demo defaults',
+        'All local data reset',
         'Toutes les données réinitialisées',
         'إعادة ضبط كافة البيانات المحلية'
       ),
@@ -40357,13 +40052,12 @@ function createAtriumActions() {
         salonHammamSessions: [],
       };
     } else if (targetCategory === 'project_milestone') {
-      const targetAccountId =
-        globalState.account?.id?.trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : INITIAL_ACCOUNT.id);
-      const targetBranchId = globalState.currentBranchId || 'branch_agency_main';
+      const targetAccountId = globalState.account?.id?.trim() || INITIAL_ACCOUNT.id;
+      const targetBranchId = globalState.currentBranchId || '';
       const targetBizId =
         globalState.branches.find((b) => b.id === targetBranchId)?.businessId ||
         globalState.currentBusinessId ||
-        'biz_agency';
+        '';
       const nextPmState = applyPmSeedScopeToState(globalState, {
         accountId: targetAccountId,
         businessId: targetBizId,
@@ -40425,9 +40119,9 @@ function createAtriumActions() {
       vertical: targetCategory,
       operationType: 'bulk',
       summary: ul(
-        `Demo dataset reset (${targetCategory})`,
-        `Jeu de données démo réinitialisé (${targetCategory})`,
-        `إعادة ضبط البيانات التجريبية (${targetCategory})`
+        `Dataset reset (${targetCategory})`,
+        `Jeu de données réinitialisé (${targetCategory})`,
+        `إعادة ضبط البيانات (${targetCategory})`
       ),
       toastType: 'info',
       undo: () => restoreStoreSlices(before),
@@ -43382,7 +43076,7 @@ function createAtriumActions() {
       vertical: 'trading_commercial',
       operationType: 'bulk',
       summary: ul(
-        'B2B Trading demo data reset',
+        'B2B Trading data reset',
         'Négoce commercial réinitialisé',
         'إعادة ضبط بيانات التجارة'
       ),
@@ -50395,7 +50089,7 @@ function createAtriumActions() {
   const beginOwner2faEnrollment = () => {
     const secret = generateTotpSecretBase32(20);
     const recoveryCodes = generateRecoveryCodes(6);
-    const email = globalState.account?.email || globalState.currentUser?.email || 'owner@atrium.dz';
+    const email = globalState.account?.email || globalState.currentUser?.email || '';
     return {
       secret,
       maskedSecret: maskTotpSecret(secret),
@@ -50632,18 +50326,6 @@ function createAtriumActions() {
         roleRank: staffMatch.roleRank,
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
-      };
-    } else if (cleanPin === '1234' && isExplicitDemoMode()) {
-      const ownerStaffId =
-        globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
-        DEMO_SEED_OWNER_STAFF_ID;
-      candidateUser = {
-        id: ownerStaffId,
-        fullName: globalState.account.fullName,
-        email: globalState.account.email,
-        role: 'Owner',
-        roleRank: 8,
-        pinCode: '1234',
       };
     }
 

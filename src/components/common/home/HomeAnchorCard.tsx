@@ -82,9 +82,9 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       data-sq="panel"
       data-sq-border="solid"
       data-surface="dark"
-      className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,28px)] sq-elev-card bg-[var(--hero)] ${
+      className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,24px)] sq-elev-card bg-[var(--hero)] ${
         isInteractive ? 'hover:brightness-110' : ''
-      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
+      } p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
     >
       {/* Top metadata row: Eyebrow + Short Date */}
       <div className="relative z-10 flex items-center justify-between gap-3">
@@ -114,7 +114,7 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
 
       {/* Bottom Hairline Divider + 3-Stat Strip */}
       {resolvedStats.length > 0 && (
-        <div className="relative z-10 pt-[var(--s4,16px)] border-t border-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_24%,var(--hero-line))] grid grid-cols-3 gap-[var(--s3,12px)]">
+        <div className="relative z-10 pt-[var(--s4,16px)] border-t border-[var(--hero-line)] grid grid-cols-3 gap-[var(--s3,12px)]">
           {resolvedStats.map((stat, idx) => (
             <div key={idx} className="min-w-0 flex flex-col gap-[2px]">
               <span
@@ -138,7 +138,7 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
 
   if (!isInteractive) {
     return (
-      <div className={`h-full flex flex-col rounded-[var(--r-panel,28px)] ${className}`}>
+      <div className={`h-full flex flex-col rounded-[var(--r-panel,24px)] ${className}`}>
         {cardBody}
       </div>
     );
@@ -149,7 +149,7 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       type="button"
       data-no-liquid="true"
       onClick={handleClick}
-      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2 rounded-[var(--r-panel,28px)] ${className}`}
+      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2 rounded-[var(--r-panel,24px)] ${className}`}
     >
       {cardBody}
     </button>

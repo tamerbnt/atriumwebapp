@@ -99,7 +99,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="w-full bg-[var(--atr-pop,#262422)] [--sq-stroke:var(--sq-css-pop)] rounded-[var(--r-panel,28px)] p-[var(--s7,32px)] text-center flex flex-col items-center gap-[var(--s6,24px)]"
+              className="w-full bg-[var(--atr-pop,#262422)] [--sq-stroke:var(--sq-css-pop)] rounded-[var(--r-panel,24px)] p-[var(--s7,32px)] text-center flex flex-col items-center gap-[var(--s6,24px)]"
             >
               <div
                 data-sq="tile-lg"

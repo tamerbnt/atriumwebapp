@@ -25,7 +25,7 @@
   --hover: #F5F1EC;
   --ink: #17130F;
   --muted: #5A5047;
-  --rail: #17130F;
+  --rail: #050505;
   --rail-ic: #D9D0C6;
   --rail-h: rgba(255, 255, 255, 0.08);
   --rail-ict: #FFFFFF;
@@ -33,11 +33,11 @@
   --pri: #C9461F;
   --pri-h: #B03B1B;
   --on-pri: #FFFFFF;
-  --hero: #17130F;
-  --hero-t: #FBF8F5;
-  --hero-m: #A99E92;
-  --hero-b: #D9D0C6;
-  --hero-line: rgba(255, 255, 255, 0.10);
+  --hero: #0A0A0A;
+  --hero-t: #FFFFFF;
+  --hero-m: #9E9E9E;
+  --hero-b: #D4D4D4;
+  --hero-line: rgba(255, 255, 255, 0.09);
   --ok-bg: #ECFDF5;
   --ok-fg: #096b40;
   --warn-bg: #FCEFD2;
@@ -66,13 +66,13 @@
   --btn-outline-bdr: #ab391a;
   --btn-outline-hover: rgba(212, 82, 47, 0.12);
   --focus-ring: #ab391a;
-  --tip-bg: #17130F;
+  --tip-bg: #0A0A0A;
   --tip-fg: #FFFFFF;
-  --kiosk-bg: #17130F;
-  --kiosk-bdr: rgba(255, 255, 255, 0.10);
-  --kiosk-ink: #FBF8F5;
-  --kiosk-mut: #D9D0C6;
-  --kiosk-dim: #A99E92;
+  --kiosk-bg: #0A0A0A;
+  --kiosk-bdr: rgba(255, 255, 255, 0.09);
+  --kiosk-ink: #FFFFFF;
+  --kiosk-mut: #D4D4D4;
+  --kiosk-dim: #9E9E9E;
   --kiosk-chip-bg: rgba(255, 255, 255, 0.06);
   --kiosk-chip-bdr: rgba(255, 255, 255, 0.09);
   --kiosk-pill-bg: rgba(255, 255, 255, 0.10);
@@ -89,15 +89,17 @@
   --atr-divider: rgba(23, 19, 15, 0.05);
   --pod: #F3EDE7;
   /* Apple surface-edge hairline tokens (Light Mode: shadow & contrast first) */
-  --sq-stroke-app: rgba(23, 19, 15, 0.04);
+  --sq-stroke-app: rgba(23, 19, 15, 0.06);
   --sq-stroke-pod: transparent;
-  --sq-stroke-card: transparent;
+  --sq-stroke-card: rgba(23, 19, 15, 0.055);
   --sq-stroke-row: rgba(23, 19, 15, 0.035);
-  --sq-stroke-ctl: rgba(23, 19, 15, 0.065);
-  --sq-stroke-ctl-hover: rgba(23, 19, 15, 0.12);
-  --sq-stroke-pop: rgba(23, 19, 15, 0.055);
+  --sq-stroke-ctl: rgba(23, 19, 15, 0.075);
+  --sq-stroke-ctl-hover: rgba(23, 19, 15, 0.13);
+  --sq-stroke-pop: rgba(23, 19, 15, 0.065);
   --sq-stroke-obsidian: url(#sq-spec-dark-card);
   --sq-stroke-dashed: rgba(23, 19, 15, 0.14);
+  --sq-island-stroke: rgba(23, 19, 15, 0.055);
+  --atr-bar-bg: #FFFFFF;
   --sq-css-pod: var(--sq-stroke-pod);
   --sq-css-card: var(--sq-stroke-card);
   --sq-css-row: var(--sq-stroke-row);
@@ -192,18 +194,18 @@
   --atr-h: 34px;
   --atr-radius-k: 0.147;
 
-  /* Continuous 60% squircle & concentric radius tokens (preserved) */
+  /* Continuous squircle & concentric radius tokens (Option 1: 24px islands → 12px inner) */
   --sq-smooth: 0.6;
-  --r-app: 40px;
-  --r-panel: 28px;
-  --r-card: 16px;
-  --r-table: 20px;
+  --r-app: 24px;
+  --r-panel: 24px;
+  --r-card: 12px;
+  --r-table: 24px;
   --r-row: 12px;
   --r-ctl: 12px;
-  --r-ctl-sm: 10px;
+  --r-ctl-sm: 8px;
   --r-thumb: 9px;
   --r-tile: 12px;
-  --r-tile-lg: 15px;
+  --r-tile-lg: 12px;
   --r-check: 6px;
   --r-empty: 12px;
 
@@ -217,47 +219,47 @@
   --s7: 32px;
   --s8: 48px;
 
-  /* 3) App Shell Tokens */
+  /* 3) App Shell Tokens (Equal 12px outer inset & inter-island gutters; 64x64 top-left lock) */
   --inset: 12px;
-  --sb-w: 68px;
+  --sb-w: 64px;
   --sb-pad: var(--s3);
   --sb-item: 40px;
   --sb-icon: var(--s5);
   --sb-gap: 0px;
-  --sb-to-content: 16px;
-  --top-h: 56px;
-  --top-pad-y: var(--s2);
-  --top-pad-x: var(--s2);
+  --sb-to-content: 12px;
+  --top-h: 64px;
+  --top-pad-y: var(--s3);
+  --top-pad-x: var(--s3);
   --top-gap: var(--s2);
   --top-ctl-h: 40px;
-  --top-to-container: 16px;
-  --container-pad: clamp(16px, 1.67vw, 28px);
+  --top-to-container: 12px;
+  --container-pad: 20px;
   --section-gap: var(--s7);
   --ph-tile: 48px;
   --ph-gap: var(--s4);
   --ph-sub-gap: var(--s1);
-  --ph-mb: clamp(16px, 1.67vw, 28px);
+  --ph-mb: 20px;
 
   /* Atrium shell aliases mapped strictly to scale tokens */
   --atr-r-card: var(--r-app);
   --atr-r-sidebar: var(--r-table);
-  --atr-r-bar: var(--r-card);
-  --atr-r-shell-inner: var(--s2);
+  --atr-r-bar: var(--r-panel);
+  --atr-r-shell-inner: var(--s3);
   --atr-rail: var(--sb-w);
   --atr-rail-open: 236px;
   --atr-bar-h: var(--top-h);
   --atr-shell-gap: var(--sb-to-content);
 
-  /* Sidebar matches hero obsidian surface in both themes */
-  --atr-side: #17130F;
+  /* Sidebar matches true black surface in light mode */
+  --atr-side: #050505;
   --atr-side-ink: #ffffff;
-  --atr-side-mut: #D9D0C6;
+  --atr-side-mut: #D4D4D4;
   --atr-side-hl: rgba(255, 255, 255, 0.08);
   --atr-side-active: #D1431A;
 
-  /* 4) Pods & Cards */
+  /* 4) Pods & Cards (Gestalt rhythm: pod-gap 24px >= card-pad 20px > card-gap 12px) */
   --pod-pad: 12px;
-  --pod-gap: 16px;
+  --pod-gap: 24px;
   --pod-head-pad: 4px 12px 12px;
   --pod-head-h: 22px;
   --card-gap: 12px;
@@ -417,35 +419,35 @@
   html[data-theme='dark'],
   html.dark
 ) {
-  /* Canonical palette tokens (Atrium Default Dark) */
-  --app: #0E0D0C;
-  --panel: #131211;
-  --card: #22201E;
-  --chip: #292624;
-  --tile: #2B2825;
-  --m1: #2B2825;
-  --m2: #2B2825;
-  --m3: #2B2825;
-  --m4: #2B2825;
-  --av-r1: #2B2825;
-  --av-r2: #2B2825;
-  --line: rgba(255, 255, 255, 0.055);
-  --hover: #292624;
+  /* Canonical palette tokens (Atrium Default Dark — pure neutral true black ladder) */
+  --app: #000000;
+  --panel: #050505;
+  --card: #0F0F0F;
+  --chip: #181818;
+  --tile: #1C1C1C;
+  --m1: #1C1C1C;
+  --m2: #1C1C1C;
+  --m3: #1C1C1C;
+  --m4: #1C1C1C;
+  --av-r1: #1C1C1C;
+  --av-r2: #1C1C1C;
+  --line: rgba(255, 255, 255, 0.07);
+  --hover: #1A1A1A;
   --ink: #FFFFFF;
-  --muted: #A99E92;
-  --rail: #141210;
-  --rail-ic: #A99E92;
+  --muted: #9E9E9E;
+  --rail: #050505;
+  --rail-ic: #9E9E9E;
   --rail-h: rgba(255, 255, 255, 0.08);
   --rail-ict: #FFFFFF;
   --logo: #FF8F63;
   --pri: #E8643F;
   --pri-h: #F28A69;
   --on-pri: #000000;
-  --hero: #171513;
-  --hero-t: #FBF8F5;
-  --hero-m: #A99E92;
-  --hero-b: #D9D0C6;
-  --hero-line: rgba(255, 255, 255, 0.09);
+  --hero: #0A0A0A;
+  --hero-t: #FFFFFF;
+  --hero-m: #9E9E9E;
+  --hero-b: #D4D4D4;
+  --hero-line: rgba(255, 255, 255, 0.08);
   --ok-bg: rgba(91, 227, 163, 0.14);
   --ok-fg: #5BE3A3;
   --warn-bg: #3A2E14;
@@ -460,10 +462,10 @@
   --info-fg: #7DD3FC;
   --info-bdr: #1E4970;
   --sb-badge-bg: #F5B83D;
-  --sb-badge-fg: #1A1715;
-  --sk1: #2E2B28;
-  --sk2: #252220;
-  --sk3: #3A3632;
+  --sb-badge-fg: #0A0A0A;
+  --sk1: #1F1F1F;
+  --sk2: #171717;
+  --sk3: #2A2A2A;
   --dash: rgba(255, 255, 255, 0.24);
   --bar: #E8643F;
 
@@ -475,29 +477,31 @@
   --btn-outline-hover: rgba(232, 100, 63, 0.18);
   --focus-ring: #FF8F63;
   --tip-bg: #FFFFFF;
-  --tip-fg: #131211;
-  --kiosk-bg: #171513;
+  --tip-fg: #0A0A0A;
+  --kiosk-bg: #0D0D0D;
   --kiosk-bdr: rgba(255, 255, 255, 0.09);
-  --kiosk-ink: #FBF8F5;
-  --kiosk-mut: #D9D0C6;
-  --kiosk-dim: #A99E92;
+  --kiosk-ink: #FFFFFF;
+  --kiosk-mut: #D4D4D4;
+  --kiosk-dim: #9E9E9E;
   --kiosk-chip-bg: rgba(255, 255, 255, 0.06);
   --kiosk-chip-bdr: rgba(255, 255, 255, 0.09);
   --kiosk-pill-bg: rgba(255, 255, 255, 0.10);
   --kiosk-pill-fg: #FF8F63;
 
-  --atr-bg: #0E0D0C;
-  --atr-card: #131211;
-  --atr-elev: #22201E;
-  --atr-pop: #262422;
-  --atr-soft: #2B2825;
+  --atr-bg: #000000;
+  --atr-card: #050505;
+  --atr-bar-bg: #0A0A0A;
+  --atr-elev: #181818;
+  --atr-pop: #1C1C1C;
+  --atr-soft: #1C1C1C;
   --atr-ghost-hover: rgba(255, 255, 255, 0.085);
-  --atr-line: rgba(255, 255, 255, 0.065);
+  --atr-line: rgba(255, 255, 255, 0.07);
   --atr-divider: rgba(255, 255, 255, 0.06);
-  --pod: #191716;
-  /* Apple top-lit white specular edge tokens (Dark Mode) */
+  --pod: #0A0A0A;
+  --sq-island-stroke: rgba(255, 255, 255, 0.07);
+  /* Continuous 360° perimeter hairlines with subtle top-lit sheen (borderless pod tray) */
   --sq-stroke-app: url(#sq-spec-dark-app);
-  --sq-stroke-pod: url(#sq-spec-dark-pod);
+  --sq-stroke-pod: transparent;
   --sq-stroke-card: url(#sq-spec-dark-card);
   --sq-stroke-row: url(#sq-spec-dark-card);
   --sq-stroke-ctl: url(#sq-spec-dark-ctl);
@@ -505,19 +509,19 @@
   --sq-stroke-pop: url(#sq-spec-dark-pop);
   --sq-stroke-obsidian: url(#sq-spec-dark-card);
   --sq-stroke-dashed: rgba(255, 255, 255, 0.16);
-  /* Pure CSS top-lit white specular gradients matching DARK_SPECULAR_GRADIENTS for CSS-masked squircles */
-  --sq-css-pod: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.02) 8%, rgba(255, 255, 255, 0.005) 24%, transparent 55%, transparent 100%);
-  --sq-css-card: linear-gradient(180deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.055) 8%, rgba(255, 255, 255, 0.012) 22%, rgba(255, 255, 255, 0.002) 50%, transparent 100%);
+  /* Pure CSS mirror gradients matching DARK_SPECULAR_GRADIENTS (never fade to 0%) */
+  --sq-css-pod: transparent;
+  --sq-css-card: linear-gradient(180deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.07) 10%, rgba(255, 255, 255, 0.06) 28%, rgba(255, 255, 255, 0.058) 100%);
   --sq-css-row: var(--sq-css-card);
-  --sq-css-ctl: linear-gradient(180deg, rgba(255, 255, 255, 0.135) 0%, rgba(255, 255, 255, 0.065) 8%, rgba(255, 255, 255, 0.015) 24%, rgba(255, 255, 255, 0.003) 52%, transparent 100%);
-  --sq-css-ctl-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.21) 0%, rgba(255, 255, 255, 0.105) 8%, rgba(255, 255, 255, 0.025) 26%, rgba(255, 255, 255, 0.005) 55%, transparent 100%);
-  --sq-css-pop: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.075) 8%, rgba(255, 255, 255, 0.018) 24%, rgba(255, 255, 255, 0.004) 55%, transparent 100%);
+  --sq-css-ctl: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.095) 12%, rgba(255, 255, 255, 0.085) 30%, rgba(255, 255, 255, 0.085) 100%);
+  --sq-css-ctl-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.15) 12%, rgba(255, 255, 255, 0.135) 30%, rgba(255, 255, 255, 0.135) 100%);
+  --sq-css-pop: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.095) 14%, rgba(255, 255, 255, 0.075) 32%, rgba(255, 255, 255, 0.075) 100%);
   --atr-ink: #ffffff;
   --atr-ink-2: rgba(255, 255, 255, 0.88);
-  --atr-ink-3: #A99E92;
-  --atr-ink-4: #9C9286;
+  --atr-ink-3: #9E9E9E;
+  --atr-ink-4: #8E8E8E;
   --atr-ink-5: rgba(255, 255, 255, 0.48);
-  --atr-mut: #A99E92;
+  --atr-mut: #9E9E9E;
   --atr-acc: #e8643f;
   --atr-onacc: #000000;
   --atr-accq: #f28a69;
@@ -542,20 +546,20 @@
   --atr-lb-body: #ffffff;
   --atr-lb-liq: #e8643f;
   --atr-lb-t1: #000000;
-  --atr-side: #141210;
+  --atr-side: #050505;
   --atr-side-ink: #ffffff;
-  --atr-side-mut: #A99E92;
+  --atr-side-mut: #9E9E9E;
   --atr-side-hl: rgba(255, 255, 255, 0.08);
   --atr-side-active: #E8643F;
   --atr-shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
   --text-1: #FFFFFF;
-  --text-2: #A99E92;
-  --text-3: #9C9286;
+  --text-2: #9E9E9E;
+  --text-3: #8E8E8E;
   --brand-text: #FF8F63;
   --brand-fill: #E8643F;
   --brand-accent: #F28A69;
   --brand-on-dark: #FF8F63;
-  --text-dark-2: #A99E92;
+  --text-dark-2: #9E9E9E;
   color-scheme: dark;
 }
 
@@ -577,19 +581,19 @@
   --hover: #F5F1EC;
   --ink: #17130F;
   --muted: #5A5047;
-  --rail: #17130F;
-  --rail-ic: #D9D0C6;
+  --rail: #050505;
+  --rail-ic: #D4D4D4;
   --rail-h: rgba(255, 255, 255, 0.08);
   --rail-ict: #FFFFFF;
   --logo: #F2793F;
   --pri: #C9461F;
   --pri-h: #B03B1B;
   --on-pri: #FFFFFF;
-  --hero: #17130F;
-  --hero-t: #FBF8F5;
-  --hero-m: #A99E92;
-  --hero-b: #D9D0C6;
-  --hero-line: rgba(255, 255, 255, 0.10);
+  --hero: #0A0A0A;
+  --hero-t: #FFFFFF;
+  --hero-m: #9E9E9E;
+  --hero-b: #D4D4D4;
+  --hero-line: rgba(255, 255, 255, 0.09);
   --ok-bg: #ECFDF5;
   --ok-fg: #096b40;
   --warn-bg: #FCEFD2;
@@ -617,13 +621,13 @@
   --btn-outline-bdr: #ab391a;
   --btn-outline-hover: rgba(212, 82, 47, 0.12);
   --focus-ring: #ab391a;
-  --tip-bg: #17130F;
+  --tip-bg: #0A0A0A;
   --tip-fg: #FFFFFF;
-  --kiosk-bg: #17130F;
-  --kiosk-bdr: rgba(255, 255, 255, 0.10);
-  --kiosk-ink: #FBF8F5;
-  --kiosk-mut: #D9D0C6;
-  --kiosk-dim: #A99E92;
+  --kiosk-bg: #0A0A0A;
+  --kiosk-bdr: rgba(255, 255, 255, 0.09);
+  --kiosk-ink: #FFFFFF;
+  --kiosk-mut: #D4D4D4;
+  --kiosk-dim: #9E9E9E;
   --kiosk-chip-bg: rgba(255, 255, 255, 0.06);
   --kiosk-chip-bdr: rgba(255, 255, 255, 0.09);
   --kiosk-pill-bg: rgba(255, 255, 255, 0.10);
@@ -668,9 +672,9 @@
   --atr-lb-body: #000000;
   --atr-lb-liq: #f4ede6;
   --atr-lb-t1: #ffffff;
-  --atr-side: #17130F;
+  --atr-side: #050505;
   --atr-side-ink: #ffffff;
-  --atr-side-mut: #D9D0C6;
+  --atr-side-mut: #D4D4D4;
   --atr-side-hl: rgba(255, 255, 255, 0.08);
   --atr-side-active: #D1431A;
   --atr-shadow-pop: 0 4px 12px rgba(23, 19, 15, 0.06), 0 18px 42px rgba(23, 19, 15, 0.12);
@@ -688,34 +692,34 @@
 [data-theme='dark'] [data-pal='default']:not([data-theme='light']),
 [data-pal='default'][data-theme='dark'],
 html[data-pal='default'].dark {
-  --app: #0E0D0C;
-  --panel: #131211;
-  --card: #22201E;
-  --chip: #292624;
-  --tile: #2B2825;
-  --m1: #2B2825;
-  --m2: #2B2825;
-  --m3: #2B2825;
-  --m4: #2B2825;
-  --av-r1: #2B2825;
-  --av-r2: #2B2825;
-  --line: rgba(255, 255, 255, 0.055);
-  --hover: #292624;
+  --app: #000000;
+  --panel: #050505;
+  --card: #0F0F0F;
+  --chip: #181818;
+  --tile: #1C1C1C;
+  --m1: #1C1C1C;
+  --m2: #1C1C1C;
+  --m3: #1C1C1C;
+  --m4: #1C1C1C;
+  --av-r1: #1C1C1C;
+  --av-r2: #1C1C1C;
+  --line: rgba(255, 255, 255, 0.07);
+  --hover: #1A1A1A;
   --ink: #FFFFFF;
-  --muted: #A99E92;
-  --rail: #141210;
-  --rail-ic: #A99E92;
+  --muted: #9E9E9E;
+  --rail: #050505;
+  --rail-ic: #9E9E9E;
   --rail-h: rgba(255, 255, 255, 0.08);
   --rail-ict: #FFFFFF;
   --logo: #FF8F63;
   --pri: #E8643F;
   --pri-h: #F28A69;
   --on-pri: #000000;
-  --hero: #171513;
-  --hero-t: #FBF8F5;
-  --hero-m: #A99E92;
-  --hero-b: #D9D0C6;
-  --hero-line: rgba(255, 255, 255, 0.09);
+  --hero: #0A0A0A;
+  --hero-t: #FFFFFF;
+  --hero-m: #9E9E9E;
+  --hero-b: #D4D4D4;
+  --hero-line: rgba(255, 255, 255, 0.08);
   --ok-bg: rgba(91, 227, 163, 0.14);
   --ok-fg: #5BE3A3;
   --warn-bg: #3A2E14;
@@ -730,10 +734,10 @@ html[data-pal='default'].dark {
   --info-fg: #7DD3FC;
   --info-bdr: #1E4970;
   --sb-badge-bg: #F5B83D;
-  --sb-badge-fg: #1A1715;
-  --sk1: #2E2B28;
-  --sk2: #252220;
-  --sk3: #3A3632;
+  --sb-badge-fg: #0A0A0A;
+  --sk1: #1F1F1F;
+  --sk2: #171717;
+  --sk3: #2A2A2A;
   --dash: rgba(255, 255, 255, 0.24);
   --bar: #E8643F;
 
@@ -744,32 +748,34 @@ html[data-pal='default'].dark {
   --btn-outline-hover: rgba(232, 100, 63, 0.18);
   --focus-ring: #FF8F63;
   --tip-bg: #FFFFFF;
-  --tip-fg: #131211;
-  --kiosk-bg: #171513;
+  --tip-fg: #0A0A0A;
+  --kiosk-bg: #0D0D0D;
   --kiosk-bdr: rgba(255, 255, 255, 0.09);
-  --kiosk-ink: #FBF8F5;
-  --kiosk-mut: #D9D0C6;
-  --kiosk-dim: #A99E92;
+  --kiosk-ink: #FFFFFF;
+  --kiosk-mut: #D4D4D4;
+  --kiosk-dim: #9E9E9E;
   --kiosk-chip-bg: rgba(255, 255, 255, 0.06);
   --kiosk-chip-bdr: rgba(255, 255, 255, 0.09);
   --kiosk-pill-bg: rgba(255, 255, 255, 0.10);
   --kiosk-pill-fg: #FF8F63;
 
-  --atr-bg: #0E0D0C;
-  --atr-card: #131211;
-  --atr-elev: #22201E;
-  --atr-pop: #262422;
-  --atr-soft: #2B2825;
+  --atr-bg: #000000;
+  --atr-card: #050505;
+  --atr-bar-bg: #0A0A0A;
+  --atr-elev: #181818;
+  --atr-pop: #1C1C1C;
+  --atr-soft: #1C1C1C;
   --atr-ghost-hover: rgba(255, 255, 255, 0.085);
-  --atr-line: rgba(255, 255, 255, 0.065);
+  --atr-line: rgba(255, 255, 255, 0.07);
   --atr-divider: rgba(255, 255, 255, 0.06);
-  --pod: #191716;
+  --pod: #0A0A0A;
+  --sq-island-stroke: rgba(255, 255, 255, 0.07);
   --atr-ink: #ffffff;
   --atr-ink-2: rgba(255, 255, 255, 0.88);
-  --atr-ink-3: #A99E92;
-  --atr-ink-4: #9C9286;
+  --atr-ink-3: #9E9E9E;
+  --atr-ink-4: #8E8E8E;
   --atr-ink-5: rgba(255, 255, 255, 0.48);
-  --atr-mut: #A99E92;
+  --atr-mut: #9E9E9E;
   --atr-acc: #e8643f;
   --atr-onacc: #000000;
   --atr-accq: #f28a69;
@@ -794,20 +800,20 @@ html[data-pal='default'].dark {
   --atr-lb-body: #ffffff;
   --atr-lb-liq: #e8643f;
   --atr-lb-t1: #000000;
-  --atr-side: #141210;
+  --atr-side: #050505;
   --atr-side-ink: #ffffff;
-  --atr-side-mut: #A99E92;
+  --atr-side-mut: #9E9E9E;
   --atr-side-hl: rgba(255, 255, 255, 0.08);
   --atr-side-active: #E8643F;
   --atr-shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
   --text-1: #FFFFFF;
-  --text-2: #A99E92;
-  --text-3: #9C9286;
+  --text-2: #9E9E9E;
+  --text-3: #8E8E8E;
   --brand-text: #FF8F63;
   --brand-fill: #E8643F;
   --brand-accent: #F28A69;
   --brand-on-dark: #FF8F63;
-  --text-dark-2: #A99E92;
+  --text-dark-2: #9E9E9E;
   color-scheme: dark;
 }
 

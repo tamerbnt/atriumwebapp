@@ -5,7 +5,6 @@ import { Modal } from '../ui/Modal';
 import { LabelInput } from '../ui/LabelInput';
 import { AtriumButton } from '../ui/AtriumButton';
 import { validateVoucherCode } from '../../utils/rules';
-import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
 import { t } from '../../utils/i18n';
 
 interface VoucherModalProps {
@@ -37,25 +36,6 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
     setResultMessage(null);
   }, [isOpen]);
 
-  const sampleVouchers = [
-    {
-      label: language === 'ar' ? 'باقة Essential مدى الحياة' : language === 'fr' ? 'Essential Perpétuel' : 'Essential Lifetime',
-      code: 'ATR-ESSENTIAL-LIFE-A1B2-C3D4',
-    },
-    {
-      label: language === 'ar' ? 'باقة Growth مدى الحياة (موصى به)' : language === 'fr' ? 'Growth Perpétuel (Recommandé)' : 'Growth Lifetime (Recommended)',
-      code: 'ATR-GROWTH-LIFE-E5F6-G7H8',
-    },
-    {
-      label: language === 'ar' ? 'باقة Business مدى الحياة' : language === 'fr' ? 'Business Perpétuel' : 'Business Lifetime',
-      code: 'ATR-BUSINESS-LIFE-9988-7766',
-    },
-    {
-      label: language === 'ar' ? 'باقة Scale السنوية (+ موقع مخصّص)' : language === 'fr' ? 'Scale Annuel (+ Site sur mesure)' : 'Scale Yearly (+ Custom Website)',
-      code: 'ATR-SCALE-YR-5544-3322',
-    },
-  ];
-
   const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isRedeeming) return;
@@ -79,12 +59,6 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
       setIsRedeeming(false);
     }
   };
-
-  const handleApplyPreset = (presetCode: string) => {
-    setCode(presetCode);
-    setResultMessage(null);
-  };
-
   return (
     <Modal
       isOpen={isOpen}
@@ -184,39 +158,6 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             )}
             <span>{resultMessage.text}</span>
-          </div>
-        )}
-
-        {/* Preset Sample Vouchers (Demo Mode Only) */}
-        {isDemoModeEnabled() && (
-          <div className="pt-[var(--s3)] border-t border-[var(--line)] flex flex-col gap-[var(--s2)]">
-            <span className="t-small font-medium text-[var(--muted)]">
-              {t('voucher_preset_title', language)}
-            </span>
-            <div className="flex flex-col gap-[var(--s2)]">
-              {sampleVouchers.map((v) => (
-                <div key={v.code} className="sq-elev-card">
-                  <button
-                    type="button"
-                    data-sq="card"
-                    onClick={() => handleApplyPreset(v.code)}
-                    className="w-full text-start p-[var(--s3)] bg-[var(--card)] hover:bg-[var(--hover)] flex items-center justify-between gap-[var(--s3)] group cursor-pointer transition-colors"
-                  >
-                    <div className="flex flex-col gap-[var(--s1)]">
-                      <div className="t-small font-semibold text-[var(--ink)]">
-                        {v.label}
-                      </div>
-                      <span className="t-cap tabular-nums text-[var(--brand-text)] font-semibold">
-                        {v.code}
-                      </span>
-                    </div>
-                    <span className="t-cap font-semibold text-[var(--muted)] group-hover:text-[var(--brand-text)] shrink-0">
-                      {t('voucher_fill_code', language)}
-                    </span>
-                  </button>
-                </div>
-              ))}
-            </div>
           </div>
         )}
       </div>

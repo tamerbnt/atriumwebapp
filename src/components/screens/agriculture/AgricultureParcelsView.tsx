@@ -131,7 +131,7 @@ export const AgricultureParcelsView: React.FC = () => {
   }, [isIrrigationEnabled, activeSection]);
   const sectionTransition = useTabTransition(activeSection, { kind: 'bead' });
   const displaySection = sectionTransition.settledTab;
-  const [irrParcelId, setIrrParcelId] = useState<string>(() => parcels[0]?.id || 'parc_01');
+  const [irrParcelId, setIrrParcelId] = useState<string>(() => parcels[0]?.id || '');
   const [irrCycleId, setIrrCycleId] = useState<string>('');
   const [irrPumpFlow, setIrrPumpFlow] = useState<string>('35');
   const [irrDurationHours, setIrrDurationHours] = useState<string>('4');

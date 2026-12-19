@@ -111,7 +111,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
   const isReadOnlyAuditor = useIsReadOnlyAuditor();
   const isAr = language === 'ar';
 
-  const [parcelId, setParcelId] = useState(parcels[0]?.id || 'parc_01');
+  const [parcelId, setParcelId] = useState(parcels[0]?.id || '');
   const [cropCycleId, setCropCycleId] = useState<string>('');
   const [treatmentDate, setTreatmentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [productName, setProductName] = useState('');
@@ -143,7 +143,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
         resolveInitialDisclosureState(true, [logToEdit.notes, logToEdit.totalQuantityUsed])
       );
     } else {
-      setParcelId(parcels[0]?.id || 'parc_01');
+      setParcelId(parcels[0]?.id || '');
       setCropCycleId('');
       setTreatmentDate(new Date().toISOString().split('T')[0]);
       setProductName(INPV_PRESETS[0].name);

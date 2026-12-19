@@ -47,12 +47,12 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
   const isEn = language === 'en';
 
   const [selectedMatterId, setSelectedMatterId] = useState(matters[0]?.id || '');
-  const [caseNumber, setCaseNumber] = useState('26/01482');
-  const [courtJurisdiction, setCourtJurisdiction] = useState("Tribunal de Sidi M'Hamed");
-  const [chamber, setChamber] = useState('Chambre Commerciale 2');
+  const [caseNumber, setCaseNumber] = useState('');
+  const [courtJurisdiction, setCourtJurisdiction] = useState('');
+  const [chamber, setChamber] = useState('');
   const [recourseType, setRecourseType] = useState<CPCARecourseType>('appel_commercial');
   const [notificationDate, setNotificationDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [bailiffName, setBailiffName] = useState('Maître Farouk Ziane');
+  const [bailiffName, setBailiffName] = useState('');
   const [domicileCategory, setDomicileCategory] = useState<DomicileCategory>('local');
   const [notes, setNotes] = useState('');
   const [showCourtDetails, setShowCourtDetails] = useState(false);
@@ -60,12 +60,12 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setSelectedMatterId(matters[0]?.id || '');
-    setCaseNumber('26/01482');
-    setCourtJurisdiction("Tribunal de Sidi M'Hamed");
-    setChamber('Chambre Commerciale 2');
+    setCaseNumber('');
+    setCourtJurisdiction('');
+    setChamber('');
     setRecourseType('appel_commercial');
     setNotificationDate(new Date().toISOString().split('T')[0]);
-    setBailiffName('Maître Farouk Ziane');
+    setBailiffName('');
     setDomicileCategory('local');
     setNotes('');
     setShowCourtDetails(false);
