@@ -264,12 +264,18 @@ export const securityService = {
     pinLockMaxAttempts?: number;
     pinLockoutSeconds?: number;
     logSensitiveReads?: boolean;
-  }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; error?: string }> {
+    stepUpToken?: string;
+  }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; error?: string; errorCode?: string }> {
     try {
+      const headers = await getAuthHeaders();
+      const { stepUpToken, ...payload } = input;
+      if (stepUpToken) {
+        headers['x-step-up-token'] = stepUpToken;
+      }
       const res = await fetch('/api/security/policy', {
         method: 'PUT',
-        headers: await getAuthHeaders(),
-        body: JSON.stringify(input),
+        headers,
+        body: JSON.stringify(payload),
       });
       return await res.json();
     } catch (err) {

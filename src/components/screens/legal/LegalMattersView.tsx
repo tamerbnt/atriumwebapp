@@ -22,7 +22,7 @@ import {
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { LegalMatter, NotaryDeed } from '../../../types';
-import { LegalCabinetRoleKey, filterMattersByRole, buildLegalPortalTokenAndUrl } from '../../../utils/legalDepth';
+import { LegalCabinetRoleKey, filterMattersByRole } from '../../../utils/legalDepth';
 import { useLegalData } from './legalData';
 import { useBusinessCurrency, useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
@@ -1703,16 +1703,21 @@ export const LegalMattersView: React.FC<LegalMattersViewProps> = ({ initialTab }
                       mono={false}
                       isLast={!m.portalEnabled}
                     />
-                    {m.portalEnabled && (
-                      <InspectorKeyValue
-                        label={isAr ? 'رابط بوابة الموكل' : 'Portail Client (Lecture seule)'}
-                        value={buildLegalPortalTokenAndUrl(m.id, m.matterNumber).url}
-                        copyText={buildLegalPortalTokenAndUrl(m.id, m.matterNumber).url}
-                        onCopied={() => showToast(isAr ? 'تم نسخ رابط الموكل' : 'Lien portail copié', 'info')}
-                        tone="accent"
-                        isLast
-                      />
-                    )}
+                    {m.portalEnabled && (() => {
+                      const portalUrl = m.clientPortalToken
+                        ? `https://app.atrium-dz.com/portal/legal/${encodeURIComponent(m.clientPortalToken)}`
+                        : '';
+                      return (
+                        <InspectorKeyValue
+                          label={isAr ? 'رابط بوابة الموكل' : 'Portail Client (Lecture seule)'}
+                          value={portalUrl || (isAr ? 'غير مُنشأ بعد' : 'Non généré')}
+                          copyText={portalUrl || undefined}
+                          onCopied={portalUrl ? () => showToast(isAr ? 'تم نسخ رابط الموكل' : 'Lien portail copié', 'info') : undefined}
+                          tone="accent"
+                          isLast
+                        />
+                      );
+                    })()}
                   </InspectorCard>
                 </InspectorSection>
 

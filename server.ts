@@ -11,11 +11,13 @@ import {
   getPinLockStatus,
   issueActingStaffToken,
   recordFailedPinAttempt,
+  revokeActingStaffJti,
   verifyActingStaffToken,
 } from './src/server/actingStaffAuth';
 import {
   beginOwner2faEnrollmentServer,
   checkStepUpRateLimit,
+  checkStepUpRateLimitPersistent,
   clearDbPinLockout,
   clearStepUpFailures,
   confirmOwner2faEnrollmentServer,
@@ -33,6 +35,7 @@ import {
   checkCgnatRateLimit,
   createPublicSiteSubmissionAsync,
   getPublicSiteById,
+  getPublicSiteOwnerBusinessIdFromSupabase,
   hydratePublicSitesFromSupabase,
   listAllPublicSites,
   listSubmissionsForSite,
@@ -53,6 +56,7 @@ import {
   checkCardScanRateLimit,
   enrichCardScanForStaff,
   generateCardQrPngResult,
+  getCardOwnerBusinessIdFromSupabase,
   getServerCardById,
   hydrateServerCardsFromSupabase,
   issueOrGetServerCard,
@@ -71,6 +75,28 @@ import {
   updateServerCard,
   type PublicCardRewardSnapshot,
 } from './src/server/cardEngine';
+import {
+  autoIdSignSchema,
+  batchPdfSchema,
+  cardPatchSchema,
+  cardSyncAllowedSchema,
+  checkAndRecordWebhookReplay,
+  checkCardUnlockLockout,
+  clearCardUnlockFailures,
+  computeServerRoleRank,
+  escapeXml,
+  INVITE_MANAGER_ROLES,
+  isAllowedInviteRoleString,
+  PROVISION_MANAGER_ROLES,
+  recordCardUnlockFailure,
+  resolveSafeOrigin,
+  sanitizeFunnelMetadata,
+  sanitizeSiteSnapshotFields,
+  securityPolicyUpdateSchema,
+  signOutboundWebhookPayload,
+  submissionPatchSchema,
+  validateOutboundWebhookTarget,
+} from './src/server/securityHelpers';
 import {
   ALLOWED_FUNNEL_EVENTS,
   BREVO_DAILY_LIMIT,
@@ -335,7 +361,10 @@ async function requireOwnerSession(
       });
       return;
     }
-    const headerOwner = typeof req.headers['x-owner-user-id'] === 'string' ? req.headers['x-owner-user-id'].trim() : '';
+    const headerOwner =
+      !IS_PROD && !authedReq.authUserId && typeof req.headers['x-owner-user-id'] === 'string'
+        ? req.headers['x-owner-user-id'].trim()
+        : '';
     const ownerUserId = authedReq.authUserId || headerOwner || (IS_PROD ? '' : 'demo-owner');
     if (IS_PROD && !ownerUserId) {
       res.status(401).json({
@@ -419,121 +448,159 @@ async function resolveBusinessAuthorization(params: {
 
   const admin = getAdminSupabase();
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  // Never trust client x-owner-user-id header in production or when a real JWT is present.
   const headerOwner =
-    typeof params.req.headers['x-owner-user-id'] === 'string'
+    !IS_PROD && !authedReq.authUserId && typeof params.req.headers['x-owner-user-id'] === 'string'
       ? params.req.headers['x-owner-user-id'].trim()
       : '';
   let ownerUserId = authedReq.authUserId || headerOwner || (IS_PROD ? '' : 'demo-owner');
   let businessName = 'Atrium';
 
+  // Fail closed in production if caller identity or business verification cannot run
+  if (IS_PROD && !authedReq.authUserId) {
+    return {
+      allowed: false,
+      statusCode: 401,
+      errorCode: 'auth_required',
+      error: 'Authentication required.',
+      ownerUserId: '',
+      businessName,
+      staffId: null,
+    };
+  }
+  if (IS_PROD && (!admin || !UUID_RE.test(params.businessId))) {
+    return {
+      allowed: false,
+      statusCode: admin ? 400 : 503,
+      errorCode: admin ? 'invalid_business_id' : 'auth_service_unavailable',
+      error: admin ? 'Valid businessId is required.' : 'Authorization service unavailable.',
+      ownerUserId: '',
+      businessName,
+      staffId: null,
+    };
+  }
+
   if (admin && UUID_RE.test(params.businessId)) {
-    const { data: bizRow } = await admin
+    const { data: bizRow, error: bizErr } = await admin
       .from('businesses')
       .select('id, account_id, name')
       .eq('id', params.businessId)
       .is('deleted_at', null)
       .maybeSingle();
 
-    if (bizRow) {
-      ownerUserId = String(bizRow.account_id);
-      if (typeof bizRow.name === 'string' && bizRow.name.trim()) {
-        businessName = bizRow.name.trim();
-      }
-      if (cleanBranchId && UUID_RE.test(cleanBranchId)) {
-        const { data: branchRow } = await admin
-          .from('branches')
-          .select('id, business_id, is_active')
-          .eq('id', cleanBranchId)
-          .eq('business_id', params.businessId)
-          .is('deleted_at', null)
-          .maybeSingle();
-        if (!branchRow || branchRow.is_active === false) {
-          return {
-            allowed: false,
-            statusCode: 403,
-            errorCode: 'permission_denied',
-            error: 'Branch does not belong to this business or is inactive.',
-            ownerUserId,
-            businessName,
-            staffId: null,
-          };
-        }
-      }
-      if (authedReq.authUserId && authedReq.authUserId !== ownerUserId) {
-        // Check active staff membership for logged-in staff user
-        const { data: memberRow, error: memberErr } = await admin
-          .from('staff')
-          .select('id, role, status, is_active, branch_id')
-          .eq('business_id', params.businessId)
-          .eq('auth_user_id', authedReq.authUserId)
-          .is('deleted_at', null)
-          .maybeSingle();
-        if (memberErr) {
-          return {
-            allowed: false,
-            statusCode: 500,
-            errorCode: 'staff_lookup_failed',
-            error: 'Failed to verify staff membership.',
-            ownerUserId,
-            businessName,
-            staffId: null,
-          };
-        }
-        if (!memberRow || memberRow.is_active === false || memberRow.status === 'frozen' || memberRow.status === 'terminated') {
-          return {
-            allowed: false,
-            statusCode: 403,
-            errorCode: 'permission_denied',
-            error: 'Not an active member of this business.',
-            ownerUserId,
-            businessName,
-            staffId: null,
-          };
-        }
-        if (
-          cleanBranchId &&
-          memberRow.branch_id &&
-          String(memberRow.branch_id) !== cleanBranchId &&
-          !isOwnerRoleName(String(memberRow.role || ''))
-        ) {
-          return {
-            allowed: false,
-            statusCode: 403,
-            errorCode: 'permission_denied',
-            error: 'Branch access denied for this staff member.',
-            ownerUserId,
-            businessName,
-            staffId: String(memberRow.id),
-          };
-        }
-        if (params.requiredPermission && !isOwnerRoleName(String(memberRow.role || ''))) {
-          const { data: rbacRow } = await admin
-            .from('rbac_role_permissions')
-            .select('allowed')
-            .eq('business_id', params.businessId)
-            .eq('role_key', String(memberRow.role || '').toLowerCase())
-            .eq('resource', params.requiredPermission)
-            .is('deleted_at', null)
-            .maybeSingle();
-          if (rbacRow && rbacRow.allowed === false) {
-            return {
-              allowed: false,
-              statusCode: 403,
-              errorCode: 'permission_denied',
-              error: 'Your role does not have email sending permission.',
-              ownerUserId,
-              businessName,
-              staffId: String(memberRow.id),
-            };
-          }
-        }
+    if (bizErr || !bizRow) {
+      return {
+        allowed: false,
+        statusCode: bizErr ? 500 : 404,
+        errorCode: bizErr ? 'business_lookup_failed' : 'business_not_found',
+        error: bizErr ? 'Failed to verify business ownership.' : 'Business not found.',
+        ownerUserId: '',
+        businessName,
+        staffId: null,
+      };
+    }
+
+    ownerUserId = String(bizRow.account_id);
+    if (typeof bizRow.name === 'string' && bizRow.name.trim()) {
+      businessName = bizRow.name.trim();
+    }
+    if (cleanBranchId && UUID_RE.test(cleanBranchId)) {
+      const { data: branchRow } = await admin
+        .from('branches')
+        .select('id, business_id, is_active')
+        .eq('id', cleanBranchId)
+        .eq('business_id', params.businessId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!branchRow || branchRow.is_active === false) {
         return {
-          allowed: true,
+          allowed: false,
+          statusCode: 403,
+          errorCode: 'permission_denied',
+          error: 'Branch does not belong to this business or is inactive.',
+          ownerUserId,
+          businessName,
+          staffId: null,
+        };
+      }
+    }
+    if (authedReq.authUserId && authedReq.authUserId !== ownerUserId) {
+      // Check active staff membership for logged-in staff user
+      const { data: memberRow, error: memberErr } = await admin
+        .from('staff')
+        .select('id, role, status, is_active, branch_id')
+        .eq('business_id', params.businessId)
+        .eq('auth_user_id', authedReq.authUserId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (memberErr) {
+        return {
+          allowed: false,
+          statusCode: 500,
+          errorCode: 'staff_lookup_failed',
+          error: 'Failed to verify staff membership.',
+          ownerUserId,
+          businessName,
+          staffId: null,
+        };
+      }
+      if (!memberRow || memberRow.is_active === false || memberRow.status === 'frozen' || memberRow.status === 'terminated') {
+        return {
+          allowed: false,
+          statusCode: 403,
+          errorCode: 'permission_denied',
+          error: 'Not an active member of this business.',
+          ownerUserId,
+          businessName,
+          staffId: null,
+        };
+      }
+      if (
+        cleanBranchId &&
+        memberRow.branch_id &&
+        String(memberRow.branch_id) !== cleanBranchId &&
+        !isOwnerRoleName(String(memberRow.role || ''))
+      ) {
+        return {
+          allowed: false,
+          statusCode: 403,
+          errorCode: 'permission_denied',
+          error: 'Branch access denied for this staff member.',
           ownerUserId,
           businessName,
           staffId: String(memberRow.id),
         };
       }
+      if (params.requiredPermission && !isOwnerRoleName(String(memberRow.role || ''))) {
+        const { data: rbacRow, error: rbacErr } = await admin
+          .from('rbac_role_permissions')
+          .select('allowed')
+          .eq('business_id', params.businessId)
+          .eq('role_key', String(memberRow.role || '').toLowerCase())
+          .eq('resource', params.requiredPermission)
+          .is('deleted_at', null)
+          .maybeSingle();
+        // Fail closed when RBAC row is missing or query errors
+        if (rbacErr || !rbacRow || rbacRow.allowed !== true) {
+          return {
+            allowed: false,
+            statusCode: rbacErr ? 500 : 403,
+            errorCode: 'permission_denied',
+            error: rbacErr
+              ? 'Unable to verify email sending permission.'
+              : 'Your role does not have email sending permission.',
+            ownerUserId,
+            businessName,
+            staffId: String(memberRow.id),
+          };
+        }
+      }
+      return {
+        allowed: true,
+        ownerUserId,
+        businessName,
+        staffId: String(memberRow.id),
+      };
     }
   }
 
@@ -558,11 +625,12 @@ async function resolveBusinessAuthorization(params: {
           staffId: acting.claims.staffId,
         };
       }
+      const liveRole = String(stRow.role || '');
       if (
         cleanBranchId &&
         stRow.branch_id &&
         String(stRow.branch_id) !== cleanBranchId &&
-        !isOwnerRoleName(String(stRow.role || acting.claims.role || ''))
+        !isOwnerRoleName(liveRole)
       ) {
         return {
           allowed: false,
@@ -574,21 +642,24 @@ async function resolveBusinessAuthorization(params: {
           staffId: acting.claims.staffId,
         };
       }
-      if (params.requiredPermission && !isOwnerRoleName(acting.claims.role)) {
-        const { data: rbacRow } = await admin
+      if (params.requiredPermission && !isOwnerRoleName(liveRole)) {
+        const { data: rbacRow, error: rbacErr } = await admin
           .from('rbac_role_permissions')
           .select('allowed')
           .eq('business_id', params.businessId)
-          .eq('role_key', acting.claims.role.toLowerCase())
+          .eq('role_key', liveRole.toLowerCase())
           .eq('resource', params.requiredPermission)
           .is('deleted_at', null)
           .maybeSingle();
-        if (rbacRow && rbacRow.allowed === false) {
+        // Fail closed when RBAC row is missing or query errors
+        if (rbacErr || !rbacRow || rbacRow.allowed !== true) {
           return {
             allowed: false,
-            statusCode: 403,
+            statusCode: rbacErr ? 500 : 403,
             errorCode: 'permission_denied',
-            error: 'Your role does not have email sending permission.',
+            error: rbacErr
+              ? 'Unable to verify email sending permission.'
+              : 'Your role does not have email sending permission.',
             ownerUserId,
             businessName,
             staffId: acting.claims.staffId,
@@ -601,6 +672,19 @@ async function resolveBusinessAuthorization(params: {
       ownerUserId,
       businessName,
       staffId: acting.claims.staffId,
+    };
+  }
+
+  // Only verified owner (matching DB bizRow.account_id) or non-prod local/demo falls through here
+  if (IS_PROD) {
+    return {
+      allowed: ownerUserId.length > 0 && authedReq.authUserId === ownerUserId,
+      statusCode: 403,
+      errorCode: 'permission_denied',
+      error: 'Access denied.',
+      ownerUserId,
+      businessName,
+      staffId: null,
     };
   }
 
@@ -783,7 +867,7 @@ async function createApp() {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
     if (!req.path.startsWith('/s/')) {
-      res.setHeader('Content-Security-Policy-Report-Only', GLOBAL_CSP_REPORT_ONLY);
+      res.setHeader('Content-Security-Policy', GLOBAL_CSP_REPORT_ONLY);
     }
     const configuredPublicOrigin = (process.env.PUBLIC_SITE_ORIGIN || '').trim();
     if (configuredPublicOrigin) {
@@ -944,8 +1028,7 @@ async function createApp() {
           });
           return;
         }
-        const origin =
-          process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+        const origin = resolveSafeOrigin(req, IS_PROD) || '';
         const result = await sendTransactionalEmailViaBrevo({
           ownerUserId: authz.ownerUserId,
           actorUserId: (req as AuthedRequest).authUserId || authz.ownerUserId,
@@ -1051,6 +1134,20 @@ async function createApp() {
         return;
       }
     }
+    const payloadHash = crypto
+      .createHash('sha256')
+      .update((req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from(JSON.stringify(req.body || {}), 'utf8'))
+      .digest('hex');
+    const replayCheck = checkAndRecordWebhookReplay({
+      timestampRaw: String(req.headers['x-crm-webhook-timestamp'] || req.headers['x-webhook-timestamp'] || ''),
+      nonceRaw: String(req.headers['x-crm-webhook-id'] || req.headers['x-webhook-id'] || req.headers['x-request-id'] || ''),
+      payloadHash,
+      requireTimestamp: false,
+    });
+    if (!replayCheck.ok) {
+      res.status(409).json({ ok: false, error: replayCheck.reason || 'Replay detected' });
+      return;
+    }
 
     const payload = (req.body || {}) as Record<string, unknown>;
     const normalizedEvents: Array<{
@@ -1129,13 +1226,20 @@ async function createApp() {
     const entityId = typeof body.entityId === 'string' ? body.entityId.trim() : '';
     const subjectId = typeof body.subjectId === 'string' ? body.subjectId.trim() : undefined;
     const issuerName = typeof body.issuerName === 'string' ? body.issuerName.trim() : undefined;
-    const ttlSeconds =
-      typeof body.ttlSeconds === 'number' && Number.isFinite(body.ttlSeconds) && body.ttlSeconds > 0
-        ? Math.round(body.ttlSeconds)
-        : undefined;
+    const parsedAutoId = autoIdSignSchema.safeParse({
+      prefix: typeof body.prefix === 'string' ? body.prefix : undefined,
+      entityType: tokenType,
+      entityId,
+      businessId,
+      ttlSeconds:
+        typeof body.ttlSeconds === 'number' && Number.isFinite(body.ttlSeconds) && body.ttlSeconds > 0
+          ? Math.round(body.ttlSeconds)
+          : undefined,
+    });
+    const ttlSeconds = parsedAutoId.success ? parsedAutoId.data.ttlSeconds : undefined;
 
-    if (!allowedTypes.has(tokenType) || !businessId || !entityId) {
-      res.status(400).json({ ok: false, error: 'Invalid Auto-ID signing payload' });
+    if (!allowedTypes.has(tokenType) || !businessId || !entityId || (body.ttlSeconds !== undefined && !parsedAutoId.success)) {
+      res.status(400).json({ ok: false, error: 'Invalid Auto-ID signing payload or TTL out of bounds (60s–30d)' });
       return;
     }
 
@@ -1157,28 +1261,33 @@ async function createApp() {
       ...(ttlSeconds ? { exp: iat + ttlSeconds } : {}),
     };
     const { token, signature } = signAutoIdToken(payload);
-    const persistentKeyConfigured = Boolean(
-      process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
-    );
-    res.json({ ok: true, token, signature, payload, persistentKeyConfigured });
+    res.json({ ok: true, token, signature, payload });
   });
 
   app.post('/api/autoid/verify', (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`autoid_verify:${ip}`, 60);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
     const { token } = (req.body || {}) as { token?: string };
     const result = verifyAutoIdToken(typeof token === 'string' ? token : '');
-    const persistentKeyConfigured = Boolean(
-      process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
-    );
-    res.json({ ok: true, ...result, persistentKeyConfigured });
+    res.json({ ok: true, ...result });
   });
 
   app.get('/api/autoid/verify', (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`autoid_verify:${ip}`, 60);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
     const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
     const result = verifyAutoIdToken(rawToken);
-    const persistentKeyConfigured = Boolean(
-      process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
-    );
-    res.json({ ok: true, ...result, persistentKeyConfigured });
+    res.json({ ok: true, ...result });
   });
 
   // =========================================================================
@@ -1191,8 +1300,8 @@ async function createApp() {
     const terminalId = typeof body.terminalId === 'string' ? body.terminalId.trim() : 'terminal_default';
     const staffId = typeof body.staffId === 'string' ? body.staffId.trim() : '';
     let staffName = typeof body.staffName === 'string' ? body.staffName.trim() : '';
-    let role = typeof body.role === 'string' ? body.role.trim() : 'Staff';
-    let roleRank = typeof body.roleRank === 'number' ? body.roleRank : 1;
+    let role = 'Staff';
+    let roleRank = 1; // Never trust client-supplied role or roleRank; always derive server-side.
     const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
     const verifiedPinMatch = Boolean(body.verifiedPinMatch);
 
@@ -1286,7 +1395,8 @@ async function createApp() {
             ) {
               serverPinVerified = true;
               staffName = parsed.staff.full_name || staffName;
-              role = parsed.staff.role || role;
+              role = parsed.staff.role || 'Staff';
+              roleRank = computeServerRoleRank(role);
               // Enforce employer subscription write availability on the primary RPC path too
               if (adminClient && UUID_RE.test(businessId)) {
                 const { data: bizOwnerRow } = await adminClient
@@ -1403,10 +1513,11 @@ async function createApp() {
               staffRow.is_active === false ||
               staffRow.status === 'frozen' ||
               staffRow.status === 'terminated';
-            if (!isSuspended && isPinFormatValid && verifiedPinMatch && !staffRow.pin_hash) {
+            if (!IS_PROD && !isSuspended && isPinFormatValid && verifiedPinMatch && !staffRow.pin_hash) {
               serverPinVerified = true;
               staffName = staffRow.full_name || staffName;
-              role = staffRow.role || role;
+              role = staffRow.role || 'Staff';
+              roleRank = computeServerRoleRank(role);
             } else {
               serverPinVerified = false;
             }
@@ -1416,11 +1527,13 @@ async function createApp() {
         }
       }
     } else if (IS_PROD && !isDemoEnv) {
-      // Production without service-role lookup requires an authenticated user session plus explicit PIN format
-      serverPinVerified = Boolean(authUserId && verifiedPinMatch && isPinFormatValid);
+      // Fail closed in production: never trust client-supplied verifiedPinMatch without DB verification
+      serverPinVerified = false;
     } else {
       // Local dev / demo fallback still requires valid staffId and numeric PIN when supplied
       serverPinVerified = Boolean(verifiedPinMatch && staffId && (isPinFormatValid || isDemoEnv));
+      role = typeof body.role === 'string' && body.role.trim() ? body.role.trim() : 'Staff';
+      roleRank = computeServerRoleRank(role);
     }
 
     if (!serverPinVerified || !staffId) {
@@ -1461,7 +1574,7 @@ async function createApp() {
     });
   });
 
-  app.post('/api/staff/pin-verify', (req, res) => {
+  app.post('/api/staff/pin-verify', async (req, res) => {
     const ip = getClientIp(req);
     const rl = checkCardScanRateLimit(`staff_pin_verify:${ip}`, 60);
     if (!rl.allowed) {
@@ -1475,13 +1588,39 @@ async function createApp() {
       res.status(401).json({ ok: false, expired: result.expired, reason: result.reason });
       return;
     }
+    // Check live DB staff status and role before extending session (prevent terminated/demoted refresh)
+    let liveRole = result.claims.role;
+    let liveRoleRank = computeServerRoleRank(liveRole);
+    let liveName = result.claims.staffName;
+    let liveBranchId = result.claims.branchId;
+    const admin = getAdminSupabase();
+    if (admin && UUID_RE.test(result.claims.businessId) && UUID_RE.test(result.claims.staffId)) {
+      const { data: stRow } = await admin
+        .from('staff')
+        .select('id, full_name, role, status, is_active, branch_id')
+        .eq('id', result.claims.staffId)
+        .eq('business_id', result.claims.businessId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!stRow || stRow.is_active === false || stRow.status === 'frozen' || stRow.status === 'terminated') {
+        if (result.claims.jti) revokeActingStaffJti(result.claims.jti, result.claims.absExp);
+        res.status(401).json({ ok: false, expired: true, reason: 'STAFF_INACTIVE' });
+        return;
+      }
+      liveRole = String(stRow.role || liveRole);
+      liveRoleRank = computeServerRoleRank(liveRole);
+      liveName = String(stRow.full_name || liveName);
+      liveBranchId = stRow.branch_id ? String(stRow.branch_id) : liveBranchId;
+    }
     const refreshed = issueActingStaffToken({
       staffId: result.claims.staffId,
-      staffName: result.claims.staffName,
-      role: result.claims.role,
-      roleRank: result.claims.roleRank,
+      staffName: liveName,
+      role: liveRole,
+      roleRank: liveRoleRank,
       businessId: result.claims.businessId,
-      branchId: result.claims.branchId,
+      branchId: liveBranchId,
+      jti: result.claims.jti,
+      absExpSeconds: result.claims.absExp,
     });
     res.json({
       ok: true,
@@ -1526,15 +1665,35 @@ async function createApp() {
   });
 
   app.put('/api/security/policy', requireValidUserIfConfigured, async (req, res) => {
-    const body = (req.body || {}) as Record<string, unknown>;
-    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
-    if (!businessId) {
-      res.status(400).json({ ok: false, error: 'Missing businessId' });
+    const parsed = securityPolicyUpdateSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid security policy payload.' });
       return;
     }
+    const { businessId, requirePinOnIdle, sessionTimeoutMinutes, pinLockMaxAttempts, pinLockoutSeconds, logSensitiveReads } = parsed.data;
     const authz = await resolveBusinessAuthorization({ req, businessId });
     if (!authz.allowed) {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    // Require verified workspace owner role + step-up authentication to modify security policy
+    const authedReq = req as AuthedRequest;
+    const acting = extractActingStaffClaims(req);
+    const isOwnerCaller =
+      Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+      (!acting.present || isOwnerRoleName(acting.claims?.role));
+    if (!isOwnerCaller) {
+      res.status(403).json({ ok: false, error: 'Only the workspace owner can modify security policy.' });
+      return;
+    }
+    const stepUpHeader = typeof req.headers['x-step-up-token'] === 'string' ? req.headers['x-step-up-token'].trim() : '';
+    const stepUpCheck = verifyStepUpToken(stepUpHeader, authedReq.authUserId || '', businessId);
+    if (!stepUpCheck.valid) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'step_up_required',
+        error: 'Recent password step-up verification is required to change security policy.',
+      });
       return;
     }
     try {
@@ -1542,16 +1701,11 @@ async function createApp() {
         businessId,
         accountId: authz.ownerUserId,
         updatedByStaffId: authz.staffId,
-        requirePinOnIdle:
-          typeof body.requirePinOnIdle === 'boolean' ? body.requirePinOnIdle : undefined,
-        sessionTimeoutMinutes:
-          body.sessionTimeoutMinutes != null ? Number(body.sessionTimeoutMinutes) : undefined,
-        pinLockMaxAttempts:
-          body.pinLockMaxAttempts != null ? Number(body.pinLockMaxAttempts) : undefined,
-        pinLockoutSeconds:
-          body.pinLockoutSeconds != null ? Number(body.pinLockoutSeconds) : undefined,
-        logSensitiveReads:
-          typeof body.logSensitiveReads === 'boolean' ? body.logSensitiveReads : undefined,
+        requirePinOnIdle,
+        sessionTimeoutMinutes,
+        pinLockMaxAttempts,
+        pinLockoutSeconds,
+        logSensitiveReads,
       });
       res.json({ ok: true, policy });
     } catch (err) {
@@ -1578,7 +1732,7 @@ async function createApp() {
     }
     const authedReq = req as AuthedRequest;
     const rateKey = `stepup:${businessId}:${authedReq.authUserId || email}`;
-    const rl = checkStepUpRateLimit(rateKey);
+    const rl = await checkStepUpRateLimitPersistent(rateKey);
     if (!rl.allowed) {
       res.status(429).json({
         ok: false,
@@ -1867,38 +2021,66 @@ async function createApp() {
             });
             return;
           }
-          const resolvedRole =
-            data.user.id === authz.ownerUserId ? 'Owner' : 'Staff';
-          matchedStaff = {
-            id: staffIdHint || data.user.id,
-            fullName:
-              (typeof data.user.user_metadata?.full_name === 'string' &&
-                data.user.user_metadata.full_name) ||
-              data.user.email?.split('@')[0] ||
-              'User',
-            email: data.user.email || email,
-            role: resolvedRole,
-            roleRank: resolvedRole === 'Owner' ? 8 : 2,
-            branchId,
-          };
+          const authedCallerId = (req as AuthedRequest).authUserId;
+          if (authedCallerId && data.user.id !== authedCallerId) {
+            res.status(403).json({
+              ok: false,
+              error: 'Credentials do not match the currently signed-in account.',
+            });
+            return;
+          }
+          const isBizOwner = data.user.id === authz.ownerUserId;
           if (admin && UUID_RE.test(businessId)) {
             const { data: stRow } = await admin
               .from('staff')
-              .select('id, full_name, email, role, branch_id')
+              .select('id, full_name, email, role, branch_id, is_active, status')
               .eq('business_id', businessId)
               .eq('auth_user_id', data.user.id)
               .is('deleted_at', null)
               .maybeSingle();
             if (stRow) {
+              if (stRow.is_active === false || stRow.status === 'frozen' || stRow.status === 'terminated') {
+                res.status(403).json({ ok: false, error: 'Staff membership is inactive.' });
+                return;
+              }
+              const dbRole = String(stRow.role || 'Staff');
               matchedStaff = {
                 id: String(stRow.id),
-                fullName: String(stRow.full_name || matchedStaff.fullName),
-                email: String(stRow.email || matchedStaff.email),
-                role: String(stRow.role || matchedStaff.role),
-                roleRank: isOwnerRoleName(String(stRow.role || '')) ? 8 : 2,
+                fullName: String(stRow.full_name || data.user.email?.split('@')[0] || 'User'),
+                email: String(stRow.email || data.user.email || email),
+                role: dbRole,
+                roleRank: computeServerRoleRank(dbRole),
                 branchId: stRow.branch_id ? String(stRow.branch_id) : branchId,
               };
+            } else if (isBizOwner) {
+              matchedStaff = {
+                id: data.user.id,
+                fullName:
+                  (typeof data.user.user_metadata?.full_name === 'string' &&
+                    data.user.user_metadata.full_name) ||
+                  data.user.email?.split('@')[0] ||
+                  'Owner',
+                email: data.user.email || email,
+                role: 'Owner',
+                roleRank: 8,
+                branchId,
+              };
+            } else {
+              res.status(403).json({ ok: false, error: 'Not a member of this business.' });
+              return;
             }
+          } else if (isBizOwner) {
+            matchedStaff = {
+              id: data.user.id,
+              fullName: data.user.email?.split('@')[0] || 'Owner',
+              email: data.user.email || email,
+              role: 'Owner',
+              roleRank: 8,
+              branchId,
+            };
+          } else {
+            res.status(403).json({ ok: false, error: 'Not a member of this business.' });
+            return;
           }
         } catch {
           res.status(401).json({ ok: false, error: 'Failed to verify credentials.' });
@@ -2002,6 +2184,16 @@ async function createApp() {
         code: totpOrRecoveryCode,
       });
       if (mfaCheck.required && !mfaCheck.ok) {
+        if (mfaCheck.configError) {
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
         if (totpOrRecoveryCode) {
           const nextLock = await recordDbFailedPinAttempt({
             accountId: authz.ownerUserId,
@@ -2062,7 +2254,9 @@ async function createApp() {
       return;
     }
     const existing = getPublicSiteById(site.site.id);
-    if (existing && existing.businessId !== businessId) {
+    const dbOwnerBusinessId = await getPublicSiteOwnerBusinessIdFromSupabase(site.site.id);
+    const knownOwnerBusinessId = existing?.businessId || dbOwnerBusinessId;
+    if (knownOwnerBusinessId && knownOwnerBusinessId !== businessId) {
       res.status(403).json({ ok: false, error: 'Site belongs to another business' });
       return;
     }
@@ -2141,7 +2335,12 @@ async function createApp() {
       }
     }
 
-    const saved = syncPublicSiteSnapshotToServer(site.site);
+    const safeSiteRecord = sanitizeSiteSnapshotFields(
+      site.site as unknown as Record<string, any>,
+      existing as unknown as Record<string, any> | null,
+      businessId
+    ) as unknown as BusinessSiteRecord;
+    const saved = syncPublicSiteSnapshotToServer(safeSiteRecord);
     if (site.customDomain) {
       registerCustomDomainHost(site.customDomain, saved.id);
     }
@@ -2255,48 +2454,77 @@ async function createApp() {
         res.status(401).json({ ok: false, error: 'Authentication required to manage staff login credentials.' });
         return;
       }
-      const lookupRoleFromToken = acting.present && acting.claims ? acting.claims.role.toLowerCase() : null;
       const { data: callerStaff } = authedReq.authUserId
         ? await admin
             .from('staff')
-            .select('role, is_active, status')
+            .select('id, role, is_active, status, branch_id')
             .eq('account_id', authz.ownerUserId)
             .eq('auth_user_id', authedReq.authUserId)
             .is('deleted_at', null)
             .maybeSingle()
         : { data: null };
-      const callerRole = lookupRoleFromToken || String(callerStaff?.role || '').toLowerCase();
       if (
-        (!lookupRoleFromToken &&
-          (!callerStaff ||
-            callerStaff.is_active === false ||
-            callerStaff.status === 'frozen' ||
-            callerStaff.status === 'terminated')) ||
-        !['owner', 'admin', 'superadmin', 'manager', 'director', 'branch manager', 'hr_casting'].includes(callerRole)
+        !callerStaff ||
+        callerStaff.is_active === false ||
+        callerStaff.status === 'frozen' ||
+        callerStaff.status === 'terminated'
       ) {
+        res.status(403).json({ ok: false, error: 'Active manager or owner account required.' });
+        return;
+      }
+      // Always use authoritative live DB role (never stale acting token claims)
+      const callerRole = String(callerStaff.role || '').toLowerCase();
+      const callerRank = computeServerRoleRank(callerRole);
+      if (!PROVISION_MANAGER_ROLES.has(callerRole)) {
         res.status(403).json({ ok: false, error: 'Only owners or managers can manage staff login credentials.' });
         return;
       }
-      if (isOwnerRoleName(role)) {
-        res.status(403).json({ ok: false, error: 'Only the workspace owner can provision an owner account.' });
+      if (isOwnerRoleName(role) || computeServerRoleRank(role) >= callerRank) {
+        res.status(403).json({ ok: false, error: 'You cannot provision a role equal to or higher than your own.' });
+        return;
+      }
+      if (callerStaff.branch_id && branchId && String(callerStaff.branch_id) !== branchId) {
+        res.status(403).json({ ok: false, error: 'Cross-branch credential management is not permitted.' });
         return;
       }
     }
 
     try {
-      let existingStaffRow: { id: string; auth_user_id: string | null; role: string | null; account_id: string } | null = null;
+      let existingStaffRow: { id: string; auth_user_id: string | null; role: string | null; account_id: string; branch_id?: string | null } | null = null;
       if (rawStaffId && UUID_RE.test(rawStaffId)) {
         const { data: stRow } = await admin
           .from('staff')
-          .select('id, auth_user_id, role, account_id')
+          .select('id, auth_user_id, role, account_id, branch_id')
           .eq('id', rawStaffId)
           .eq('account_id', authz.ownerUserId)
           .is('deleted_at', null)
           .maybeSingle();
         if (stRow) {
-          existingStaffRow = stRow as { id: string; auth_user_id: string | null; role: string | null; account_id: string };
-          if (!isCallerOwner && isOwnerRoleName(stRow.role)) {
-            res.status(403).json({ ok: false, error: 'Only the workspace owner can modify owner login credentials.' });
+          existingStaffRow = stRow as { id: string; auth_user_id: string | null; role: string | null; account_id: string; branch_id?: string | null };
+          if (!isCallerOwner) {
+            if (isOwnerRoleName(stRow.role)) {
+              res.status(403).json({ ok: false, error: 'Only the workspace owner can modify owner login credentials.' });
+              return;
+            }
+            const { data: callerForScope } = await admin
+              .from('staff')
+              .select('role, branch_id')
+              .eq('account_id', authz.ownerUserId)
+              .eq('auth_user_id', authedReq.authUserId || '')
+              .is('deleted_at', null)
+              .maybeSingle();
+            const callerRank = computeServerRoleRank(callerForScope?.role);
+            if (computeServerRoleRank(stRow.role) >= callerRank) {
+              res.status(403).json({ ok: false, error: 'Cannot reset credentials of a peer or higher-ranked staff member.' });
+              return;
+            }
+            if (callerForScope?.branch_id && stRow.branch_id && String(callerForScope.branch_id) !== String(stRow.branch_id)) {
+              res.status(403).json({ ok: false, error: 'Cross-branch credential reset is not permitted.' });
+              return;
+            }
+          }
+          if (stRow.auth_user_id === authz.ownerUserId && !isCallerOwner) {
+            res.status(403).json({ ok: false, error: 'Only the workspace owner can modify the owner auth account.' });
             return;
           }
         }
@@ -2472,8 +2700,8 @@ async function createApp() {
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const role = typeof body.role === 'string' && body.role.trim() ? body.role.trim() : 'Staff';
-    if (!businessId || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      res.status(400).json({ ok: false, error: 'Valid businessId and email are required.' });
+    if (!businessId || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !isAllowedInviteRoleString(role)) {
+      res.status(400).json({ ok: false, error: 'Valid businessId, email, and role are required.' });
       return;
     }
 
@@ -2500,8 +2728,12 @@ async function createApp() {
     const authedReq = req as Request & { authUserId?: string };
 
     // Only account owner or active Admin/Manager can issue invitations
-    const isOwner = authedReq.authUserId === authz.ownerUserId;
-    if (!isOwner && authedReq.authUserId) {
+    const isOwner = Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId);
+    if (!isOwner) {
+      if (!authedReq.authUserId) {
+        res.status(401).json({ ok: false, error: 'Authentication required to invite staff.' });
+        return;
+      }
       const { data: callerStaff } = await admin
         .from('staff')
         .select('role, is_active, status')
@@ -2515,9 +2747,13 @@ async function createApp() {
         callerStaff.is_active === false ||
         callerStaff.status === 'frozen' ||
         callerStaff.status === 'terminated' ||
-        !['owner', 'admin', 'superadmin', 'manager', 'director', 'branch manager'].includes(callerRole)
+        !INVITE_MANAGER_ROLES.has(callerRole)
       ) {
         res.status(403).json({ ok: false, error: 'Only owners or managers can invite staff.' });
+        return;
+      }
+      if (isOwnerRoleName(role)) {
+        res.status(403).json({ ok: false, error: 'Only the workspace owner can invite an owner role.' });
         return;
       }
     }
@@ -2594,6 +2830,29 @@ async function createApp() {
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const authedReq = req as AuthedRequest;
+    const isOwner = Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId);
+    if (!isOwner) {
+      const { data: callerStaff } = authedReq.authUserId
+        ? await admin
+            .from('staff')
+            .select('role, is_active, status')
+            .eq('account_id', authz.ownerUserId)
+            .eq('auth_user_id', authedReq.authUserId)
+            .is('deleted_at', null)
+            .maybeSingle()
+        : { data: null };
+      if (
+        !callerStaff ||
+        callerStaff.is_active === false ||
+        callerStaff.status === 'frozen' ||
+        callerStaff.status === 'terminated' ||
+        !INVITE_MANAGER_ROLES.has(String(callerStaff.role || '').toLowerCase())
+      ) {
+        res.status(403).json({ ok: false, error: 'Only owners or managers can view staff invites.' });
+        return;
+      }
+    }
     const { data, error } = await admin
       .from('staff_invites')
       .select('id, email, role, branch_id, staff_id, expires_at, accepted_at, revoked_at, created_at')
@@ -2639,6 +2898,29 @@ async function createApp() {
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const authedReq = req as AuthedRequest;
+    const isOwner = Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId);
+    if (!isOwner) {
+      const { data: callerStaff } = authedReq.authUserId
+        ? await admin
+            .from('staff')
+            .select('role, is_active, status')
+            .eq('account_id', authz.ownerUserId)
+            .eq('auth_user_id', authedReq.authUserId)
+            .is('deleted_at', null)
+            .maybeSingle()
+        : { data: null };
+      if (
+        !callerStaff ||
+        callerStaff.is_active === false ||
+        callerStaff.status === 'frozen' ||
+        callerStaff.status === 'terminated' ||
+        !INVITE_MANAGER_ROLES.has(String(callerStaff.role || '').toLowerCase())
+      ) {
+        res.status(403).json({ ok: false, error: 'Only owners or managers can revoke staff invites.' });
+        return;
+      }
+    }
     const revokedAt = new Date().toISOString();
     const { data: revokedRow, error } = await admin
       .from('staff_invites')
@@ -2730,6 +3012,20 @@ async function createApp() {
         ok: false,
         errorCode: 'CLOUD_AUTH_NOT_CONFIGURED',
         error: 'Cloud authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    const ipRl = checkCardScanRateLimit(`switch_ip:${clientIp}`, 25);
+    if (!ipRl.allowed) {
+      res.setHeader('Retry-After', String(ipRl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: ipRl.retryAfterSec,
+        errorCode: 'RATE_LIMITED',
+        error: 'Too many requests from this address. Please wait before trying again.',
       });
       return;
     }
@@ -3102,6 +3398,20 @@ async function createApp() {
       return;
     }
 
+    const clientIp = getClientIp(req);
+    const ipRl = checkCardScanRateLimit(`login_ip:${clientIp}`, 30);
+    if (!ipRl.allowed) {
+      res.setHeader('Retry-After', String(ipRl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: ipRl.retryAfterSec,
+        errorCode: 'RATE_LIMITED',
+        error: 'Too many sign-in requests from this address. Please wait before trying again.',
+      });
+      return;
+    }
+
     const lockId = `login::${rawEmail}`;
     const lock = getPinLockStatus('global', lockId, Date.now(), maxAttempts);
     if (lock.locked) {
@@ -3423,13 +3733,12 @@ async function createApp() {
 
   app.patch('/api/sites/:siteId/submissions/:submissionId', requireValidUserIfConfigured, async (req, res) => {
     const siteId = String(req.params.siteId || '').trim();
-    const body = (req.body || {}) as {
-      businessId?: string;
-      status?: any;
-      stockDeductedAt?: string | null;
-      convertedLinkType?: any;
-      convertedLinkId?: string;
-    };
+    const parsedBody = submissionPatchSchema.safeParse(req.body || {});
+    if (!parsedBody.success) {
+      res.status(400).json({ ok: false, error: 'Invalid submission update payload.' });
+      return;
+    }
+    const body = parsedBody.data;
     const businessId = await resolveSiteBusinessId(siteId, body.businessId);
     if (!businessId) {
       res.status(404).json({ ok: false, error: 'Site not found or missing business context' });
@@ -3443,11 +3752,11 @@ async function createApp() {
     const updated = updateSiteSubmissionStatus(
       siteId,
       String(req.params.submissionId || ''),
-      body.status,
+      body.status as any,
       {
         stockDeductedAt: body.stockDeductedAt,
-        convertedLinkType: body.convertedLinkType,
-        convertedLinkId: body.convertedLinkId,
+        convertedLinkType: body.convertedLinkType as any,
+        convertedLinkId: body.convertedLinkId ?? undefined,
       }
     );
     if (!updated) {
@@ -3516,7 +3825,14 @@ async function createApp() {
     }
   });
 
-  app.post('/api/public/sites/:slug/beacon', express.text({ type: '*/*' }), (req, res) => {
+  app.post('/api/public/sites/:slug/beacon', express.text({ type: '*/*', limit: '2kb' }), (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`beacon:${ip}`, 90);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).end();
+      return;
+    }
     const slug = String(req.params.slug || '');
     let parsed: Record<string, unknown> = {};
     if (typeof req.body === 'string' && req.body.trim()) {
@@ -3562,10 +3878,7 @@ async function createApp() {
 
   app.post('/api/public/sites/:slug/validate-voucher', (req, res) => {
     const slug = String(req.params.slug || '');
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] || '');
     const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_voucher`, maxRequests: 25 });
     if (!rl.allowed) {
@@ -3588,10 +3901,7 @@ async function createApp() {
 
   app.get('/api/public/sites/:slug/track', (req, res) => {
     const slug = String(req.params.slug || '');
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] || '');
     const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_track`, maxRequests: 30 });
     if (!rl.allowed) {
@@ -3600,8 +3910,9 @@ async function createApp() {
       return;
     }
     const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
+    const phone4 = typeof req.query.phone4 === 'string' ? req.query.phone4 : '';
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ ok: true, ...lookupCustomerTrackingStatus(slug, ref) });
+    res.json({ ok: true, ...lookupCustomerTrackingStatus(slug, ref, phone4) });
   });
 
   app.get('/s/robots.txt', (_req, res) => {
@@ -3610,15 +3921,18 @@ async function createApp() {
   });
 
   app.get('/s/sitemap.xml', (req, res) => {
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD);
+    if (!origin) {
+      res.status(503).type('text/plain').send('PUBLIC_SITE_ORIGIN not configured');
+      return;
+    }
     const published = listAllPublicSites().filter((s) => s.status === 'published');
     const urls = published
       .map(
         (s) =>
-          `<url><loc>${origin.replace(/\/$/, '')}/s/${encodeURIComponent(s.slug)}</loc><lastmod>${(
-            s.publishedAt || s.updatedAt
-          ).slice(0, 10)}</lastmod></url>`
+          `<url><loc>${escapeXml(`${origin.replace(/\/$/, '')}/s/${encodeURIComponent(s.slug)}`)}</loc><lastmod>${escapeXml(
+            (s.publishedAt || s.updatedAt).slice(0, 10)
+          )}</lastmod></url>`
       )
       .join('');
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
@@ -3654,6 +3968,7 @@ async function createApp() {
         site,
         lang,
         queryRef: typeof req.query.ref === 'string' ? req.query.ref : undefined,
+        phoneLast4: typeof req.query.phone4 === 'string' ? req.query.phone4 : undefined,
       })
     );
   });
@@ -3719,8 +4034,7 @@ async function createApp() {
       res.status(statusCode).type('html').send(html);
       return;
     }
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, must-revalidate');
     res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' data: https:; frame-src 'self' https://www.google.com https://maps.google.com; frame-ancestors 'none';");
     res.type('html').send(renderPublishedPublicSiteHtml({ site, lang, originUrl: origin }));
@@ -3996,16 +4310,16 @@ async function createApp() {
           }
         }
 
-        const origin =
-          process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+        const origin = resolveSafeOrigin(req, IS_PROD) || '';
+        if (IS_PROD && !origin) {
+          res.status(503).json({ ok: false, status: 'failed', errorCode: 'missing_public_origin' });
+          return;
+        }
         const result = await sendTransactionalEmailViaBrevo({
           ownerUserId: authz.ownerUserId,
           actorUserId: (req as AuthedRequest).authUserId || authz.ownerUserId,
           actorStaffId: authz.staffId,
-          businessName:
-            typeof body.businessName === 'string' && body.businessName.trim()
-              ? body.businessName.trim()
-              : authz.businessName,
+          businessName: authz.businessName,
           payload: {
             businessId,
             branchId,
@@ -4094,12 +4408,12 @@ async function createApp() {
     const acting = extractActingStaffClaims(req);
     const authed = req as AuthedRequest;
     await recordFunnelEvent({
-      accountId: authed.authUserId || ownerAccountId || (typeof body.accountId === 'string' ? body.accountId : null),
+      accountId: authed.authUserId || ownerAccountId || null,
       businessId: businessId || null,
       userId: authed.authUserId || null,
       staffId: authorizedStaffId || acting.claims?.staffId || null,
       eventName,
-      metadata: body.metadata && typeof body.metadata === 'object' ? (body.metadata as Record<string, unknown>) : {},
+      metadata: sanitizeFunnelMetadata(body.metadata),
     });
     res.json({ ok: true });
   });
@@ -4125,10 +4439,9 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const issued = issueOrGetServerCard({
-      tenantId: typeof body.tenantId === 'string' && body.tenantId.trim() ? body.tenantId.trim() : businessId,
+      tenantId: authz.ownerUserId || businessId,
       businessId,
       clientId,
       clientName,
@@ -4167,19 +4480,37 @@ async function createApp() {
 
   app.post('/api/cards/sync', requireValidUserIfConfigured, async (req, res) => {
     const body = (req.body || {}) as { card?: any; rewardsSummary?: PublicCardRewardSnapshot };
-    if (!body?.card?.id || !body?.card?.tokenHash || !body?.card?.businessId) {
+    const parsedCard = cardSyncAllowedSchema.safeParse(body?.card);
+    if (!parsedCard.success) {
       res.status(400).json({ ok: false, error: 'Invalid card snapshot' });
       return;
     }
+    const cardInput = parsedCard.data;
     const authz = await resolveBusinessAuthorization({
       req,
-      businessId: String(body.card.businessId).trim(),
+      businessId: cardInput.businessId,
     });
     if (!authz.allowed) {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
-    const saved = syncServerCardRecord(body.card, body.rewardsSummary);
+    // Block cross-tenant card ID overwrites against both memory cache and Supabase
+    const existingOwnerBiz = await getCardOwnerBusinessIdFromSupabase(cardInput.id);
+    if (existingOwnerBiz && existingOwnerBiz !== cardInput.businessId) {
+      res.status(403).json({ ok: false, error: 'Card belongs to another business' });
+      return;
+    }
+    const existingCard = getServerCardById(cardInput.id);
+    const nowIso = new Date().toISOString();
+    const safeCardRecord = {
+      ...(existingCard || {}),
+      ...cardInput,
+      tenantId: authz.ownerUserId || cardInput.businessId,
+      businessId: cardInput.businessId,
+      createdAt: existingCard?.createdAt || nowIso,
+      updatedAt: nowIso,
+    } as any;
+    const saved = syncServerCardRecord(safeCardRecord, body.rewardsSummary);
     const { tokenHash: _omitHash, ...safeCard } = saved;
     res.json({ ok: true, card: safeCard });
   });
@@ -4196,28 +4527,12 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
-    const body = (req.body || {}) as Record<string, unknown>;
-    const updated = updateServerCard(id, {
-      templateKey: typeof body.templateKey === 'string' ? body.templateKey : undefined,
-      brandHex: typeof body.brandHex === 'string' ? body.brandHex : undefined,
-      logoUrl: body.logoUrl === null || typeof body.logoUrl === 'string' ? (body.logoUrl as string | null) : undefined,
-      logoAssetId: body.logoAssetId === null || typeof body.logoAssetId === 'string' ? (body.logoAssetId as string | null) : undefined,
-      logoHasTransparency: typeof body.logoHasTransparency === 'boolean' ? body.logoHasTransparency : undefined,
-      logoEngraved: typeof body.logoEngraved === 'boolean' ? body.logoEngraved : undefined,
-      displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
-      kindLabel: typeof body.kindLabel === 'string' ? body.kindLabel : undefined,
-      nfcUid: body.nfcUid === null || typeof body.nfcUid === 'string' ? (body.nfcUid as string | null) : undefined,
-      nfcFitted: typeof body.nfcFitted === 'boolean' ? body.nfcFitted : undefined,
-      nfcNdefWrittenAt:
-        body.nfcNdefWrittenAt === null || typeof body.nfcNdefWrittenAt === 'string'
-          ? (body.nfcNdefWrittenAt as string | null)
-          : undefined,
-      validUntil: body.validUntil === null || typeof body.validUntil === 'string' ? (body.validUntil as string | null) : undefined,
-      status: typeof body.status === 'string' ? (body.status as any) : undefined,
-      baseLogoStyle: typeof body.baseLogoStyle === 'string' ? (body.baseLogoStyle as any) : undefined,
-      baseTypography: typeof body.baseTypography === 'string' ? (body.baseTypography as any) : undefined,
-      baseUppercase: typeof body.baseUppercase === 'boolean' ? body.baseUppercase : undefined,
-    });
+    const parsedPatch = cardPatchSchema.safeParse(req.body || {});
+    if (!parsedPatch.success) {
+      res.status(400).json({ ok: false, error: 'Invalid card update fields.' });
+      return;
+    }
+    const updated = updateServerCard(id, parsedPatch.data as any);
     if (!updated) {
       res.status(404).json({ ok: false, error: 'Card not found' });
       return;
@@ -4264,8 +4579,7 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const result = reissueServerCard(
       id,
       (req as Request & { authUserId?: string }).authUserId || null,
@@ -4292,8 +4606,7 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
       return;
     }
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const result = reissueServerCard(
       id,
       (req as Request & { authUserId?: string }).authUserId || null,
@@ -4309,10 +4622,7 @@ async function createApp() {
 
   // Staff-authenticated card scan (URL / token / barcode / NFC UID + rate limit + log + enrichment)
   app.post('/api/cards/scan', requireValidUserIfConfigured, async (req, res) => {
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const ip = getClientIp(req);
     const rl = checkCardScanRateLimit(`cards_scan:${ip}`, 120);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
@@ -4477,15 +4787,19 @@ async function createApp() {
     }
     const side = req.query.side === 'back' ? 'back' : 'front';
     const locale = req.query.lang === 'ar' ? 'ar' : req.query.lang === 'en' ? 'en' : 'fr';
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const html = renderCardFragmentOnServer({ card, side, locale, origin });
     res.setHeader('Cache-Control', 'private, no-store');
     res.type('html').send(html);
   });
 
   app.post('/api/cards/batch-pdf', requireValidUserIfConfigured, async (req, res) => {
-    const cardIds = Array.isArray(req.body?.cardIds) ? (req.body.cardIds as string[]) : [];
+    const parsedBatch = batchPdfSchema.safeParse(req.body || {});
+    if (!parsedBatch.success) {
+      res.status(400).json({ ok: false, error: 'cardIds must contain 1 to 100 valid IDs.' });
+      return;
+    }
+    const cardIds = parsedBatch.data.cardIds;
     const resolvedCards = cardIds
       .map((id) => getServerCardById(String(id)))
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
@@ -4497,8 +4811,7 @@ async function createApp() {
         return;
       }
     }
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const batchId = `batch_${Date.now().toString(36)}`;
     const cards = resolvedCards.map((c) => {
       const updated = updateServerCard(c.id, { printBatchId: batchId }) || c;
@@ -4519,10 +4832,7 @@ async function createApp() {
   });
 
   app.post('/api/scan/resolve', requireValidUserIfConfigured, async (req, res) => {
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const ip = getClientIp(req);
     const rl = checkCardScanRateLimit(`scan:${ip}`, 120);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
@@ -4533,7 +4843,7 @@ async function createApp() {
     const body = (req.body || {}) as Record<string, unknown>;
     const channel = body.channel;
     const value = typeof body.value === 'string' ? body.value : '';
-    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : undefined;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
     if (
       channel !== 'qr' &&
       channel !== 'barcode' &&
@@ -4544,12 +4854,15 @@ async function createApp() {
       return;
     }
 
-    if (businessId) {
-      const authz = await resolveBusinessAuthorization({ req, businessId });
-      if (!authz.allowed) {
-        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
-        return;
-      }
+    // Require businessId so callers cannot probe cards across tenants
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'businessId is required for scan resolution' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error });
+      return;
     }
 
     const result = resolveCardScanOnServer({
@@ -4566,39 +4879,62 @@ async function createApp() {
     const body = (req.body || {}) as Record<string, unknown>;
     const endpointUrl = typeof body.endpointUrl === 'string' ? body.endpointUrl.trim() : '';
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
-    const eventType = typeof body.eventType === 'string' ? body.eventType.trim() : 'invoice.issued';
-    const signatureHeader = typeof body.signatureHeader === 'string' ? body.signatureHeader.trim() : '';
+    const eventType = typeof body.eventType === 'string' ? body.eventType.trim().slice(0, 64) : 'invoice.issued';
     const payload = body.payload && typeof body.payload === 'object' ? body.payload : { event: eventType };
-    if (businessId) {
-      const authz = await resolveBusinessAuthorization({ req, businessId });
-      if (!authz.allowed) {
-        res.status(authz.statusCode || 403).json({
-          ok: false,
-          httpStatus: authz.statusCode || 403,
-          snippet: authz.error || 'Access denied',
-        });
-        return;
-      }
+    // Always require businessId and verified tenant authorization (prevents open SSRF proxy)
+    if (!businessId) {
+      res.status(400).json({
+        ok: false,
+        httpStatus: 400,
+        snippet: 'businessId is required to dispatch webhooks',
+      });
+      return;
     }
-    const urlCheck = endpointUrl ? isSafeWebhookUrl(endpointUrl) : { ok: false, reason: 'Invalid webhook endpoint URL' };
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({
+        ok: false,
+        httpStatus: authz.statusCode || 403,
+        snippet: authz.error || 'Access denied',
+      });
+      return;
+    }
+    const urlCheck = endpointUrl
+      ? await validateOutboundWebhookTarget(endpointUrl, IS_PROD)
+      : { ok: false, reason: 'Invalid webhook endpoint URL' };
     if (!urlCheck.ok) {
       res.status(400).json({ ok: false, httpStatus: 400, snippet: urlCheck.reason || 'Unsafe webhook URL' });
       return;
     }
+    // Sign outbound payloads with a server-managed secret instead of trusting client signatureHeader
+    const serializedBody = JSON.stringify(payload);
+    const webhookSecret = process.env.CRM_WEBHOOK_SECRET?.trim() || getSigningKey();
+    const tsSec = Math.floor(Date.now() / 1000);
+    const serverSignature = signOutboundWebhookPayload(webhookSecret, tsSec, serializedBody);
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 8000);
       try {
         const upstream = await fetch(endpointUrl, {
           method: 'POST',
+          redirect: 'manual', // Prevent 3xx redirect bypass into internal/metadata IPs
           headers: {
             'Content-Type': 'application/json',
             'X-Atrium-Event': eventType,
-            ...(signatureHeader ? { 'X-Atrium-Signature': signatureHeader } : {}),
+            'X-Atrium-Timestamp': String(tsSec),
+            'X-Atrium-Signature': serverSignature,
           },
-          body: JSON.stringify(payload),
+          body: serializedBody,
           signal: controller.signal,
         });
+        if (upstream.status >= 300 && upstream.status < 400) {
+          res.json({
+            ok: false,
+            httpStatus: upstream.status,
+            snippet: 'Redirects are blocked for outbound webhook targets.',
+          });
+          return;
+        }
         const text = (await upstream.text().catch(() => '')).slice(0, 200);
         res.json({
           ok: upstream.ok,
@@ -4608,9 +4944,8 @@ async function createApp() {
       } finally {
         clearTimeout(timer);
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Network dispatch failed';
-      res.json({ ok: false, httpStatus: 502, snippet: msg.slice(0, 180) });
+    } catch {
+      res.json({ ok: false, httpStatus: 502, snippet: 'Webhook dispatch failed' });
     }
   });
 
@@ -4674,8 +5009,7 @@ async function createApp() {
       return;
     }
     const token = String(req.params.token || '').trim();
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
     const pngRes = await generateCardQrPngResult({ token, origin });
     if (!pngRes.buffer) {
       res.status(pngRes.status === 'revoked' ? 410 : 404).json({ ok: false, message: 'Card no longer valid' });
@@ -4686,7 +5020,7 @@ async function createApp() {
     res.send(pngRes.buffer);
   });
 
-  // Public QR short-URL landing route (/c/:token) — zero sensitive PII
+  // Public QR short-URL landing route (/c/:token) — zero sensitive PII; per-card unlock lockout
   app.get('/c/:token', async (req, res) => {
     const ip = getClientIp(req);
     const rl = checkCardScanRateLimit(`card_html:${ip}`, 120);
@@ -4698,9 +5032,11 @@ async function createApp() {
       return;
     }
     const token = String(req.params.token || '').trim();
-    const origin =
-      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
-    const phoneLast4Input = typeof req.query.unlock === 'string' ? req.query.unlock : '';
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
+    const lockKey = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
+    const unlockLock = checkCardUnlockLockout(lockKey);
+    const phoneLast4Input =
+      typeof req.query.unlock === 'string' && !unlockLock.locked ? req.query.unlock : '';
     const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
     const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin, {
       phoneLast4Input,
@@ -4714,6 +5050,47 @@ async function createApp() {
         return;
       }
     }
+    res.status(statusCode).type('html').send(html);
+  });
+
+  // Preferred POST endpoint for card phone-last-4 unlock (keeps unlock digits out of URLs/logs)
+  app.post('/c/:token/unlock', express.urlencoded({ extended: false }), async (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`card_unlock:${ip}`, 30);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).type('html').send('<!doctype html><meta charset="utf-8"><title>Too many requests</title><p>Too many requests. Please wait a moment and try again.</p>');
+      return;
+    }
+    const token = String(req.params.token || '').trim();
+    const lockKey = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
+    const unlockLock = checkCardUnlockLockout(lockKey);
+    if (unlockLock.locked) {
+      res.setHeader('Retry-After', String(unlockLock.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many failed unlock attempts. Please try again later.', retryAfterSec: unlockLock.retryAfterSec });
+      return;
+    }
+    const rawUnlock = String((req.body as Record<string, unknown>)?.unlock || '').replace(/\D/g, '').slice(-4);
+    const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
+    const expectedLast4 = String(rewardSnapshot?.phoneLast4 || '').replace(/\D/g, '').slice(-4);
+    if (rawUnlock.length !== 4 || !expectedLast4 || rawUnlock !== expectedLast4) {
+      const fail = recordCardUnlockFailure(lockKey);
+      res.status(fail.locked ? 429 : 403).json({
+        ok: false,
+        locked: fail.locked,
+        retryAfterSec: fail.retryAfterSec,
+        error: fail.locked ? 'Too many failed unlock attempts.' : 'Invalid verification digits.',
+      });
+      return;
+    }
+    clearCardUnlockFailures(lockKey);
+    const origin = resolveSafeOrigin(req, IS_PROD) || '';
+    const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin, {
+      phoneLast4Input: rawUnlock,
+      rewardSnapshot,
+    });
     res.status(statusCode).type('html').send(html);
   });
 
@@ -4788,16 +5165,22 @@ async function createApp() {
   if (IS_PROD) {
     const missingSecrets = [
       ['AUTOID_SIGNING_SECRET', process.env.AUTOID_SIGNING_SECRET],
-      ['ACTING_STAFF_SECRET', process.env.ACTING_STAFF_SECRET || process.env.AUTOID_SIGNING_SECRET],
-      ['CARD_TOKEN_SECRET', process.env.CARD_TOKEN_SECRET || process.env.AUTOID_SIGNING_SECRET],
+      ['ACTING_STAFF_SECRET', process.env.ACTING_STAFF_SECRET],
+      ['CARD_TOKEN_SECRET', process.env.CARD_TOKEN_SECRET],
+      ['MFA_SECRET_ENCRYPTION_KEY', process.env.MFA_SECRET_ENCRYPTION_KEY],
+      ['MFA_STEP_UP_SECRET', process.env.MFA_STEP_UP_SECRET],
       ['EMAIL_SECRET_ENCRYPTION_KEY', process.env.EMAIL_SECRET_ENCRYPTION_KEY],
     ]
       .filter(([, val]) => !val || val.trim().length < 16)
       .map(([name]) => name);
     if (missingSecrets.length > 0) {
-      if (process.env.REQUIRE_PROD_SECRETS === 'true') {
+      // Fail closed in production deployments with Supabase configured unless explicitly opted out
+      const enforceFatal =
+        process.env.REQUIRE_PROD_SECRETS === 'true' ||
+        (process.env.REQUIRE_PROD_SECRETS !== 'false' && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()));
+      if (enforceFatal) {
         console.error(
-          `[Atrium Server] Fatal: missing persistent signing/encryption env vars (${missingSecrets.join(', ')}) with REQUIRE_PROD_SECRETS=true.`
+          `[Atrium Server] Fatal: missing persistent signing/encryption env vars (${missingSecrets.join(', ')}) in production.`
         );
         process.exit(1);
       }

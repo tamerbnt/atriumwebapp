@@ -954,13 +954,37 @@ const Customer360VaultTab: React.FC<{
   const handleVaultFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const allowedExts = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'docx', 'txt']);
+    const allowedMimes = new Set([
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'text/plain',
+    ]);
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const mime = (file.type || '').toLowerCase().split(';')[0].trim();
+    if (!ext || !allowedExts.has(ext) || !mime || !allowedMimes.has(mime) || file.size <= 0 || file.size > 25 * 1024 * 1024) {
+      showToast({
+        type: 'warning',
+        title: L('Unsupported file', 'Fichier non autorisé', 'ملف غير مدعوم'),
+        message: L(
+          'Allowed formats (max 25 MB): PDF, JPG, PNG, WebP, DOCX, TXT.',
+          'Formats acceptés (max 25 Mo) : PDF, JPG, PNG, WebP, DOCX, TXT.',
+          'الصيغ المقبولة (الحد الأقصى 25 ميغابايت): PDF, JPG, PNG, WebP, DOCX, TXT.'
+        ),
+      });
+      e.target.value = '';
+      return;
+    }
     registerPlatformAttachment({
       entityType: 'crm_party',
       entityId: activeParty.id,
       entityLabel: `${activeParty.displayName} (${vaultDocType})`,
       fileName: file.name,
-      mimeType: file.type || 'application/octet-stream',
-      sizeBytes: file.size || 1024,
+      mimeType: mime,
+      sizeBytes: file.size,
       customMetadata: { category: vaultDocType, vertical: sourceVertical },
     });
     setVaultFileName('');

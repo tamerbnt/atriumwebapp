@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 export interface ActingStaffClaims {
   v: 1;
+  jti?: string;
   staffId: string;
   staffName: string;
   role: string;
@@ -10,6 +11,7 @@ export interface ActingStaffClaims {
   branchId?: string;
   iat: number;
   exp: number;
+  absExp?: number;
 }
 
 export interface PinLockoutRecord {
@@ -19,8 +21,35 @@ export interface PinLockoutRecord {
 }
 
 export const ACTING_STAFF_IDLE_SECONDS = 20 * 60; // 20-minute sliding idle timeout
+export const ACTING_STAFF_MAX_LIFETIME_SECONDS = 12 * 60 * 60; // 12-hour absolute max session lifetime
 export const MAX_PIN_ATTEMPTS = 5;
 export const LOCKOUT_SECONDS = 15 * 60; // 15-minute lockout after failed attempts
+
+const revokedJtis = new Map<string, number>(); // jti -> expiryMs
+
+export function revokeActingStaffJti(jti: string, expSeconds?: number): void {
+  const clean = (jti || '').trim();
+  if (!clean) return;
+  const expiryMs = expSeconds ? expSeconds * 1000 : Date.now() + ACTING_STAFF_MAX_LIFETIME_SECONDS * 1000;
+  if (revokedJtis.size > 10_000) {
+    const now = Date.now();
+    for (const [k, v] of revokedJtis.entries()) {
+      if (v <= now) revokedJtis.delete(k);
+    }
+  }
+  revokedJtis.set(clean, expiryMs);
+}
+
+export function isActingStaffJtiRevoked(jti: string | undefined, nowMs = Date.now()): boolean {
+  if (!jti) return false;
+  const exp = revokedJtis.get(jti);
+  if (!exp) return false;
+  if (exp <= nowMs) {
+    revokedJtis.delete(jti);
+    return false;
+  }
+  return true;
+}
 
 function normalizeMaxAttempts(maxAttempts?: number): number {
   const n = Number(maxAttempts);
@@ -39,15 +68,21 @@ const EPHEMERAL_ACTING_KEY = crypto.randomBytes(32).toString('hex');
 let warnedMissingActingSecret = false;
 
 function getActingStaffSecret(): string {
-  const configured =
-    process.env.ACTING_STAFF_SECRET?.trim() || process.env.AUTOID_SIGNING_SECRET?.trim();
-  if (configured && configured.length >= 16) {
-    return configured;
+  const isProd = process.env.NODE_ENV === 'production';
+  const dedicated = process.env.ACTING_STAFF_SECRET?.trim();
+  if (dedicated && dedicated.length >= 16) {
+    return dedicated;
   }
-  if (process.env.NODE_ENV === 'production' && !warnedMissingActingSecret) {
+  if (!isProd) {
+    const devFallback = process.env.AUTOID_SIGNING_SECRET?.trim();
+    if (devFallback && devFallback.length >= 16) {
+      return devFallback;
+    }
+  }
+  if (isProd && !warnedMissingActingSecret) {
     warnedMissingActingSecret = true;
     console.warn(
-      '[actingStaffAuth] ACTING_STAFF_SECRET or AUTOID_SIGNING_SECRET not set; using ephemeral in-memory secret.'
+      '[actingStaffAuth] ACTING_STAFF_SECRET not set in production; using ephemeral in-memory secret.'
     );
   }
   return EPHEMERAL_ACTING_KEY;
@@ -133,12 +168,19 @@ export function issueActingStaffToken(params: {
   businessId: string;
   branchId?: string;
   ttlSeconds?: number;
+  absExpSeconds?: number;
+  jti?: string;
   nowMs?: number;
 }): { token: string; claims: ActingStaffClaims } {
   const nowSec = Math.floor((params.nowMs ?? Date.now()) / 1000);
   const ttl = Math.max(60, Math.min(params.ttlSeconds ?? ACTING_STAFF_IDLE_SECONDS, 3600));
+  const absExp = params.absExpSeconds
+    ? Math.min(params.absExpSeconds, nowSec + ACTING_STAFF_MAX_LIFETIME_SECONDS)
+    : nowSec + ACTING_STAFF_MAX_LIFETIME_SECONDS;
+  const effectiveExp = Math.min(nowSec + ttl, absExp);
   const claims: ActingStaffClaims = {
     v: 1,
+    jti: params.jti || crypto.randomBytes(16).toString('base64url'),
     staffId: params.staffId,
     staffName: params.staffName,
     role: params.role,
@@ -146,14 +188,15 @@ export function issueActingStaffToken(params: {
     businessId: params.businessId,
     branchId: params.branchId,
     iat: nowSec,
-    exp: nowSec + ttl,
+    exp: effectiveExp,
+    absExp,
   };
   const body = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
   const sig = crypto
     .createHmac('sha256', getActingStaffSecret())
     .update(body)
     .digest('base64url')
-    .slice(0, 24);
+    .slice(0, 32);
   return {
     token: `AST1.${body}.${sig}`,
     claims,
@@ -174,7 +217,7 @@ export function verifyActingStaffToken(
     .createHmac('sha256', getActingStaffSecret())
     .update(body)
     .digest('base64url')
-    .slice(0, 24);
+    .slice(0, 32);
 
   const a = Buffer.from(sig, 'utf8');
   const b = Buffer.from(expected, 'utf8');
@@ -187,9 +230,15 @@ export function verifyActingStaffToken(
     if (!parsed || parsed.v !== 1 || !parsed.staffId || !parsed.businessId) {
       return { valid: false, expired: false, claims: null, reason: 'INVALID_CLAIMS' };
     }
+    if (isActingStaffJtiRevoked(parsed.jti, nowMs)) {
+      return { valid: false, expired: true, claims: null, reason: 'REVOKED' };
+    }
     const nowSec = Math.floor(nowMs / 1000);
     if (parsed.exp < nowSec) {
       return { valid: false, expired: true, claims: parsed, reason: 'EXPIRED' };
+    }
+    if (typeof parsed.absExp === 'number' && parsed.absExp < nowSec) {
+      return { valid: false, expired: true, claims: parsed, reason: 'MAX_LIFETIME_EXCEEDED' };
     }
     return { valid: true, expired: false, claims: parsed };
   } catch {
@@ -199,4 +248,5 @@ export function verifyActingStaffToken(
 
 export function clearPinLockoutsForTests(): void {
   lockoutMap.clear();
+  revokedJtis.clear();
 }

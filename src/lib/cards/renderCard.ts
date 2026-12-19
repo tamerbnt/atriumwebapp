@@ -77,7 +77,13 @@ function sanitizeEmbeddedInlineSvg(rawSvg: string): string {
   return input
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/<(?:embed|use|image|animate|animateTransform|animateMotion|set)\b[^>]*\/?>/gi, '')
+    .replace(/<\/(?:embed|use|image|animate|animateTransform|animateMotion|set)>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+(?:xlink:)?href\s*=\s*(?:"\s*(?:javascript|vbscript|data:)[^"]*"|'\s*(?:javascript|vbscript|data:)[^']*')/gi, '');
 }
 
 function sanitizeInstanceNamespace(raw?: string): string {

@@ -17,31 +17,39 @@ const EPHEMERAL_STEP_UP_SECRET = crypto.randomBytes(32).toString('hex');
 let warnedMissingMfaKey = false;
 
 function getMfaCipherKey(): Buffer {
-  const raw = (
-    process.env.MFA_SECRET_ENCRYPTION_KEY ||
-    process.env.EMAIL_SECRET_ENCRYPTION_KEY ||
-    ''
-  ).trim();
-  if (raw.length >= 16) {
-    return crypto.createHash('sha256').update(raw, 'utf8').digest();
+  const isProd = process.env.NODE_ENV === 'production';
+  const dedicated = (process.env.MFA_SECRET_ENCRYPTION_KEY || '').trim();
+  if (dedicated.length >= 16) {
+    return crypto.createHash('sha256').update(dedicated, 'utf8').digest();
   }
-  if (process.env.NODE_ENV === 'production' && !warnedMissingMfaKey) {
+  if (!isProd) {
+    const devFallback = (process.env.EMAIL_SECRET_ENCRYPTION_KEY || '').trim();
+    if (devFallback.length >= 16) {
+      return crypto.createHash('sha256').update(devFallback, 'utf8').digest();
+    }
+  }
+  if (isProd && !warnedMissingMfaKey) {
     warnedMissingMfaKey = true;
     console.warn(
-      '[mfaService] MFA_SECRET_ENCRYPTION_KEY / EMAIL_SECRET_ENCRYPTION_KEY not configured; using ephemeral in-memory cipher key.'
+      '[mfaService] MFA_SECRET_ENCRYPTION_KEY not configured in production; using ephemeral in-memory cipher key.'
     );
   }
   return EPHEMERAL_MFA_KEY;
 }
 
 function getStepUpSigningSecret(): string {
-  const raw = (
-    process.env.MFA_STEP_UP_SECRET ||
-    process.env.ACTING_STAFF_SECRET ||
-    process.env.AUTOID_SIGNING_SECRET ||
-    ''
-  ).trim();
-  return raw.length >= 16 ? raw : EPHEMERAL_STEP_UP_SECRET;
+  const isProd = process.env.NODE_ENV === 'production';
+  const dedicated = (process.env.MFA_STEP_UP_SECRET || '').trim();
+  if (dedicated.length >= 16) return dedicated;
+  if (!isProd) {
+    const devFallback = (
+      process.env.ACTING_STAFF_SECRET ||
+      process.env.AUTOID_SIGNING_SECRET ||
+      ''
+    ).trim();
+    if (devFallback.length >= 16) return devFallback;
+  }
+  return EPHEMERAL_STEP_UP_SECRET;
 }
 
 export function encryptMfaSecret(plaintext: string): string {
@@ -188,18 +196,11 @@ function normalizeRecoveryCode(code: string): string {
   return (code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-export function hashRecoveryCode(code: string, businessId: string): string {
+export function hashRecoveryCode(code: string, _businessId: string): string {
   const normalized = normalizeRecoveryCode(code);
-  const salt = crypto
-    .createHash('sha256')
-    .update(`atrium_mfa_rc_v2:${businessId}`)
-    .digest('hex')
-    .slice(0, 24);
-  const hash = crypto
-    .createHash('sha256')
-    .update(`${salt}:${normalized}`)
-    .digest('hex');
-  return `s256$${salt}$${hash}`;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(normalized, salt, 32).toString('hex');
+  return `sc1$${salt}$${derived}`;
 }
 
 function verifyRecoveryCodeAgainstList(
@@ -214,7 +215,17 @@ function verifyRecoveryCodeAgainstList(
   let matchedIdx = -1;
   for (let i = 0; i < hashes.length; i++) {
     const stored = String(hashes[i] || '');
-    if (stored.startsWith('s256$')) {
+    if (stored.startsWith('sc1$')) {
+      const parts = stored.split('$');
+      if (parts.length !== 3) continue;
+      const derived = crypto.scryptSync(normalized, parts[1], 32).toString('hex');
+      const a = Buffer.from(parts[2], 'utf8');
+      const b = Buffer.from(derived, 'utf8');
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        matchedIdx = i;
+        break;
+      }
+    } else if (stored.startsWith('s256$')) {
       const parts = stored.split('$');
       if (parts.length !== 3) continue;
       const expected = crypto
@@ -228,7 +239,7 @@ function verifyRecoveryCodeAgainstList(
         break;
       }
     } else {
-      // Legacy SHA-1 fallback for codes issued prior to s256 upgrade
+      // Legacy SHA-1 fallback for codes issued prior to upgrade
       const legacy = crypto
         .createHash('sha1')
         .update(`atrium_sec_v1:${normalized}`)
@@ -335,7 +346,7 @@ export function verifyStepUpToken(
   }
 }
 
-// Per-user step-up brute-force rate limit (in-memory sliding window)
+// Per-user step-up brute-force rate limit (in-memory cache + optional Postgres persistence)
 const stepUpFailures = new Map<string, { count: number; lockedUntilMs: number }>();
 
 export function checkStepUpRateLimit(key: string, nowMs = Date.now()): {
@@ -359,14 +370,60 @@ export function checkStepUpRateLimit(key: string, nowMs = Date.now()): {
 export function recordStepUpFailure(key: string, nowMs = Date.now()): void {
   const current = stepUpFailures.get(key) || { count: 0, lockedUntilMs: 0 };
   const nextCount = current.count + 1;
+  const lockedUntilMs = nextCount >= 5 ? nowMs + 5 * 60_000 : 0;
   stepUpFailures.set(key, {
     count: nextCount,
-    lockedUntilMs: nextCount >= 5 ? nowMs + 5 * 60_000 : 0,
+    lockedUntilMs,
   });
+  const admin = getAdminSupabase();
+  if (admin) {
+    void admin.from('server_security_rate_limits').upsert(
+      {
+        scope_key: `stepup:${key}`,
+        failures: nextCount,
+        locked_until: lockedUntilMs > 0 ? new Date(lockedUntilMs).toISOString() : null,
+        updated_at: new Date(nowMs).toISOString(),
+      },
+      { onConflict: 'scope_key' }
+    );
+  }
 }
 
 export function clearStepUpFailures(key: string): void {
   stepUpFailures.delete(key);
+  const admin = getAdminSupabase();
+  if (admin) {
+    void admin.from('server_security_rate_limits').delete().eq('scope_key', `stepup:${key}`);
+  }
+}
+
+export async function checkStepUpRateLimitPersistent(
+  key: string,
+  nowMs = Date.now()
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const mem = checkStepUpRateLimit(key, nowMs);
+  if (!mem.allowed) return mem;
+  const admin = getAdminSupabase();
+  if (!admin) return mem;
+  try {
+    const { data, error } = await admin
+      .from('server_security_rate_limits')
+      .select('failures, locked_until')
+      .eq('scope_key', `stepup:${key}`)
+      .maybeSingle();
+    if (error || !data) return mem;
+    const lockedMs = data.locked_until ? Date.parse(String(data.locked_until)) : 0;
+    if (lockedMs > nowMs) {
+      stepUpFailures.set(key, { count: Number(data.failures || 5), lockedUntilMs: lockedMs });
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((lockedMs - nowMs) / 1000)),
+      };
+    }
+    return { allowed: true, retryAfterSeconds: 0 };
+  } catch {
+    return mem;
+  }
 }
 
 // ============================================================================
@@ -633,9 +690,11 @@ function mapFullDbRowToRecord(row: Record<string, any>): StoredPolicyRecord {
     typeof row.owner_2fa_secret_encrypted === 'string' && row.owner_2fa_secret_encrypted.trim()
       ? row.owner_2fa_secret_encrypted.trim()
       : null;
+  const isProd = process.env.NODE_ENV === 'production';
   const decryptedOk = Boolean(encryptedSecret && decryptMfaSecret(encryptedSecret));
   const rawEnabled = Boolean(row.owner_2fa_enabled);
-  const isEffectivelyConfigured = rawEnabled && decryptedOk;
+  // In production, never silently downgrade an enabled 2FA policy to disabled if decryption fails.
+  const isEffectivelyConfigured = rawEnabled && (decryptedOk || isProd);
   return {
     row: {
       id: String(row.id),
@@ -945,16 +1004,30 @@ export async function verifyOwner2faChallengeServer(params: {
 }): Promise<{
   required: boolean;
   ok: boolean;
+  configError?: boolean;
   usedRecoveryCode?: boolean;
   remainingRecoveryCount?: number;
 }> {
+  const isProd = process.env.NODE_ENV === 'production';
   const current = await loadStoredPolicy(params.businessId, params.accountId);
-  // Guard: never prompt for 2FA if no decryptable server secret actually exists
-  if (!current.row.owner2faEnabled || !current.encryptedSecret) {
+  if (!current.row.owner2faEnabled) {
+    return { required: false, ok: true };
+  }
+  if (!current.encryptedSecret) {
+    if (isProd) {
+      return { required: true, ok: false, configError: true };
+    }
     return { required: false, ok: true };
   }
   const plainSecret = decryptMfaSecret(current.encryptedSecret);
   if (!plainSecret) {
+    // Fail closed in production so missing/rotated encryption keys can never bypass 2FA.
+    if (isProd) {
+      console.error(
+        `[mfaService] Failed to decrypt 2FA secret for business ${params.businessId}; blocking unlock.`
+      );
+      return { required: true, ok: false, configError: true };
+    }
     return { required: false, ok: true };
   }
 

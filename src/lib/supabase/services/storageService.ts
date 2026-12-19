@@ -49,8 +49,8 @@ const BUCKET_RULES: Record<
   },
   'site-assets': {
     maxBytes: 10 * 1024 * 1024,
-    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml']),
-    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'svg']),
+    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']),
+    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']),
   },
   'platform-attachments': {
     maxBytes: 25 * 1024 * 1024,

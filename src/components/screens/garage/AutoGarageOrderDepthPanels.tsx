@@ -166,22 +166,49 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
     [inspectionPvs, order.id]
   );
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (isReadOnlyAuditor) return;
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1_500_000) {
+    const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!allowedMimes.has((file.type || '').toLowerCase()) || !['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+      showToast({
+        type: 'warning',
+        title: L('Unsupported image format', 'Format d’image non pris en charge', 'صيغة الصورة غير مدعومة'),
+        message: L('Allowed formats: JPG, PNG, WebP.', 'Formats acceptés : JPG, PNG, WebP.', 'الصيغ المقبولة: JPG, PNG, WebP.'),
+      });
+      e.target.value = '';
+      return;
+    }
+    if (file.size <= 0 || file.size > 1_500_000) {
       showToast({
         type: 'warning',
         title: L('File too large', 'Fichier trop volumineux', 'الملف كبير جداً'),
         message: L('Please select an image under 1.5 MB.', 'Veuillez choisir une image de moins de 1,5 Mo.', 'اختر صورة أقل من 1.5 ميغابايت.'),
       });
+      e.target.value = '';
+      return;
+    }
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+    const isWebp =
+      head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46 &&
+      head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50;
+    if (!isJpeg && !isPng && !isWebp) {
+      showToast({
+        type: 'warning',
+        title: L('Invalid image file', 'Fichier image invalide', 'ملف صورة غير صالح'),
+        message: L('File content does not match a valid image.', 'Le contenu du fichier ne correspond pas à une image valide.', 'محتوى الملف لا يطابق صورة صالحة.'),
+      });
+      e.target.value = '';
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
+      if (!dataUrl || !/^data:image\/(jpeg|png|webp);base64,/i.test(dataUrl)) return;
       const photo: GarageEstimatePhoto = {
         id: `eph_${Date.now()}`,
         name: file.name,

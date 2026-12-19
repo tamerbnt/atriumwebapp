@@ -1113,6 +1113,8 @@ export const legalService = {
   },
 
   async uploadVaultDocumentFile(params: {
+    accountId?: string;
+    businessId?: string;
     branchId: string;
     file: File;
   }): Promise<{ ok: boolean; sha256Hash?: string; storagePath?: string; fileUrl?: string; reason?: string }> {
@@ -1128,7 +1130,12 @@ export const legalService = {
     const buf = new Uint8Array(await params.file.arrayBuffer());
     const sha256Hash = computeSha256Hex(buf);
     const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
-    const storagePath = `${toValidUuid(params.branchId)}/${Date.now()}_${safeName}`;
+    const trace = buildTraceEnvelope({
+      accountId: params.accountId,
+      businessId: params.businessId,
+      branchId: params.branchId,
+    });
+    const storagePath = `${trace.account_id}/${trace.business_id}/${trace.branch_id}/${Date.now()}_${safeName}`;
 
     const client = getSupabaseClient();
     if (client?.storage) {

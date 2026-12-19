@@ -680,7 +680,6 @@ export function renderModularPublicSiteHtml(params: {
         const isZonesMap = mod.variant === 'zones_3' && category === 'logistics_delivery';
         const zonesMapKey = (
           process.env.VITE_GOOGLE_MAPS_API_KEY ||
-          process.env.GOOGLE_MAPS_API_KEY ||
           ''
         ).trim();
         const zoneLoc = locations[0];
@@ -1744,6 +1743,10 @@ export function renderModularPublicSiteHtml(params: {
                 <input type="text" id="atr-tracker-input" placeholder=" " required />
                 <span class="atr-fl-label">${escapeHtml(s.trackingInputLabel)}</span>
               </label>
+              <label class="fl" style="width:180px;min-width:140px">
+                <input type="text" id="atr-tracker-phone4" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder=" " required />
+                <span class="atr-fl-label">${escapeHtml(lang === 'ar' ? 'آخر 4 أرقام الهاتف' : lang === 'en' ? 'Last 4 phone digits' : '4 derniers chiffres tél.')}</span>
+              </label>
               <button type="submit" id="atr-tracker-submit" class="btn b1 ldb">
                 <span class="spn" aria-hidden="true"></span>
                 <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
@@ -1812,11 +1815,12 @@ export function renderModularPublicSiteHtml(params: {
                 : entries.length >= 5
                   ? 'atr-gal-cell'
                   : 'atr-gal-tri';
+            const safeImgUrl = sanitizePublicHref(e.imageUrl);
             return `<div class="${cls}">
-              <figure class="k5 rv" data-stagger="${idx % 6}" data-lightbox-idx="${idx}" data-caption="${escapeHtml(e.caption)}" data-photo="${escapeHtml(e.imageUrl)}" data-motif="${idx % 6}" style="width:100%;height:100%;cursor:pointer;overflow:hidden;border-radius:12px;position:relative">
+              <figure class="k5 rv" data-stagger="${idx % 6}" data-lightbox-idx="${idx}" data-caption="${escapeHtml(e.caption)}" data-photo="${escapeHtml(safeImgUrl)}" data-motif="${idx % 6}" style="width:100%;height:100%;cursor:pointer;overflow:hidden;border-radius:12px;position:relative">
                 ${
-                  e.imageUrl
-                    ? `<img src="${escapeHtml(e.imageUrl)}" alt="${escapeHtml(e.caption)}" style="width:100%;height:100%;object-fit:cover;display:block" referrerpolicy="no-referrer" />`
+                  safeImgUrl
+                    ? `<img src="${escapeHtml(safeImgUrl)}" alt="${escapeHtml(e.caption)}" style="width:100%;height:100%;object-fit:cover;display:block" referrerpolicy="no-referrer" />`
                     : `<div class="art" style="width:100%;height:100%">${e.svg}</div>`
                 }
                 <figcaption>${escapeHtml(e.caption)}</figcaption>
@@ -1865,7 +1869,6 @@ export function renderModularPublicSiteHtml(params: {
         const dirHref = buildDirectionsHref(activeLoc);
         const mapsEmbedKey = (
           process.env.VITE_GOOGLE_MAPS_API_KEY ||
-          process.env.GOOGLE_MAPS_API_KEY ||
           ''
         ).trim();
         const coordQuery =
@@ -3791,11 +3794,16 @@ export function renderModularPublicSiteHtml(params: {
       trackerForm.addEventListener('submit', function(ev){
         ev.preventDefault();
         var inp = document.getElementById('atr-tracker-input');
+        var p4 = document.getElementById('atr-tracker-phone4');
         var out = document.getElementById('atr-tracker-output');
-        if (!inp || !inp.value.trim()) return;
+        var phoneDigits = p4 ? String(p4.value || '').replace(/\\D/g, '').slice(-4) : '';
+        if (!inp || !inp.value.trim() || phoneDigits.length !== 4) {
+          if (out) { out.hidden = false; out.textContent = ${JSON.stringify(lang === 'ar' ? 'أدخل آخر 4 أرقام من الهاتف.' : lang === 'en' ? 'Enter the last 4 digits of the phone number.' : 'Saisissez les 4 derniers chiffres du téléphone.')}; }
+          return;
+        }
         if (trackSubmitBtn) trackSubmitBtn.classList.add('is-l');
         var startedAt = Date.now();
-        fetch('/api/public/sites/' + encodeURIComponent(slug) + '/track?ref=' + encodeURIComponent(inp.value.trim()))
+        fetch('/api/public/sites/' + encodeURIComponent(slug) + '/track?ref=' + encodeURIComponent(inp.value.trim()) + '&phone4=' + encodeURIComponent(phoneDigits))
           .then(function(r){ return r.json(); })
           .then(function(d){
             var wait = Math.max(0, 1200 - (Date.now() - startedAt));

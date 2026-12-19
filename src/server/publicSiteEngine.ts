@@ -26,7 +26,7 @@ const slugToSiteId = new Map<string, string>();
 const domainToSiteId = new Map<string, string>();
 const submissionStore = new Map<string, SiteSubmissionRecord[]>(); // keyed by siteId
 const submissionIdempotency = new Map<string, SiteSubmissionRecord>();
-const parcelLookupStore = new Map<string, { businessId: string; status: string; updatedAt: string; wilayaName: string }>();
+const parcelLookupStore = new Map<string, { businessId: string; status: string; updatedAt: string; wilayaName: string; phoneLast4?: string }>();
 const publicVoucherStore = new Map<string, Map<string, RewardVoucher>>(); // businessId -> upperCode -> voucher
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -36,6 +36,27 @@ function getSiteAdminSupabase(): SupabaseClient | null {
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !key || !url.startsWith('http')) return null;
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export async function getPublicSiteOwnerBusinessIdFromSupabase(
+  siteId: string
+): Promise<string | null> {
+  const cached = publicSiteStore.get(siteId);
+  if (cached?.businessId) return cached.businessId;
+  const admin = getSiteAdminSupabase();
+  if (!admin || !UUID_RE.test(siteId)) return null;
+  try {
+    const { data, error } = await admin
+      .from('sites')
+      .select('business_id')
+      .eq('id', siteId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (error || !data?.business_id) return null;
+    return String(data.business_id);
+  } catch {
+    return null;
+  }
 }
 
 async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<void> {
@@ -581,7 +602,7 @@ export function listAllPublicSites(): BusinessSiteRecord[] {
 
 export function setParcelTrackingProjection(
   trackingNumber: string,
-  info: { businessId: string; status: string; updatedAt: string; wilayaName: string }
+  info: { businessId: string; status: string; updatedAt: string; wilayaName: string; phoneLast4?: string }
 ): void {
   parcelLookupStore.set(trackingNumber.trim().toUpperCase(), info);
 }
@@ -689,8 +710,13 @@ export function recordSiteBeaconEvent(
   if (eventType === 'whatsapp') site.analytics.whatsappClicks += 1;
   if (eventType === 'call') site.analytics.callClicks += 1;
   if (utmSource) {
-    const cleanUtm = utmSource.trim().slice(0, 40);
-    site.analytics.utmSources[cleanUtm] = (site.analytics.utmSources[cleanUtm] || 0) + 1;
+    const cleanUtm = utmSource.trim().replace(/[^\w.\-]/g, '').slice(0, 40);
+    if (cleanUtm) {
+      const existingCount = Object.keys(site.analytics.utmSources).length;
+      if (Object.prototype.hasOwnProperty.call(site.analytics.utmSources, cleanUtm) || existingCount < 50) {
+        site.analytics.utmSources[cleanUtm] = (site.analytics.utmSources[cleanUtm] || 0) + 1;
+      }
+    }
   }
   publicSiteStore.set(site.id, site);
   return true;
@@ -1097,9 +1123,15 @@ export function updateSiteSubmissionStatus(
   return updated;
 }
 
+function extractLast4Digits(raw: string | undefined | null): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  return digits.length >= 4 ? digits.slice(-4) : '';
+}
+
 export function lookupCustomerTrackingStatus(
   slug: string,
-  referenceOrParcel: string
+  referenceOrParcel: string,
+  phoneLast4Input?: string
 ): {
   found: boolean;
   kind?: 'site_submission' | 'logistics_parcel';
@@ -1111,10 +1143,15 @@ export function lookupCustomerTrackingStatus(
 } {
   const site = resolveSiteBySlugOrHost(slug);
   const query = (referenceOrParcel || '').trim().toUpperCase();
-  if (!site || !query) return { found: false };
+  const cleanPhoneLast4 = extractLast4Digits(phoneLast4Input);
+  // Require both reference code and valid 4-digit phone verification to stop sequential enumeration
+  if (!site || !query || cleanPhoneLast4.length !== 4) return { found: false };
 
   const parcelHit = parcelLookupStore.get(query);
   if (parcelHit && parcelHit.businessId === site.businessId) {
+    if (!parcelHit.phoneLast4 || parcelHit.phoneLast4 !== cleanPhoneLast4) {
+      return { found: false };
+    }
     return {
       found: true,
       kind: 'logistics_parcel',
@@ -1128,6 +1165,11 @@ export function lookupCustomerTrackingStatus(
   const list = submissionStore.get(site.id) || [];
   const sub = list.find((s) => s.referenceCode.toUpperCase() === query);
   if (!sub) return { found: false };
+
+  const storedLast4 = extractLast4Digits(sub.customerPhone);
+  if (!storedLast4 || storedLast4 !== cleanPhoneLast4) {
+    return { found: false };
+  }
 
   const w = sub.wilayaCode ? getWilayaByCode(sub.wilayaCode) : undefined;
   return {
@@ -1208,11 +1250,13 @@ export function renderPublicTrackPageHtml(params: {
   site: BusinessSiteRecord;
   lang: WebsiteLanguage;
   queryRef?: string;
+  phoneLast4?: string;
 }): string {
-  const { site, lang, queryRef } = params;
+  const { site, lang, queryRef, phoneLast4 } = params;
   const isAr = lang === 'ar';
   const isEn = lang === 'en';
-  const lookup = queryRef ? lookupCustomerTrackingStatus(site.slug, queryRef) : null;
+  const cleanPhone = String(phoneLast4 || '').replace(/\D/g, '').slice(-4);
+  const lookup = queryRef && cleanPhone.length === 4 ? lookupCustomerTrackingStatus(site.slug, queryRef, cleanPhone) : null;
   const titleLabel = isAr ? 'تتبع الطلب' : isEn ? 'Order tracking' : 'Suivi de demande';
   const h1Label = isAr
     ? 'تتبع حالة الطلب / الطرد'
@@ -1224,6 +1268,11 @@ export function renderPublicTrackPageHtml(params: {
     : isEn
     ? 'Ex: WEB-2026-0001 or parcel ID'
     : 'Ex: WEB-2026-0001 ou n° colis';
+  const phoneLabel = isAr
+    ? 'آخر 4 أرقام من رقم الهاتف'
+    : isEn
+    ? 'Last 4 digits of your phone'
+    : '4 derniers chiffres du téléphone';
   const submitLabel = isAr ? 'بحث' : isEn ? 'Check' : 'Vérifier';
   const notFoundLabel = isAr
     ? 'لم يتم العثور على المرجع.'
@@ -1255,6 +1304,7 @@ export function renderPublicTrackPageHtml(params: {
     <h1>${escapeHtml(h1Label)}</h1>
     <form method="GET">
       <input name="ref" placeholder="${escapeHtml(placeholderLabel)}" value="${escapeHtml(queryRef || '')}" required />
+      <input name="phone4" placeholder="${escapeHtml(phoneLabel)}" value="${escapeHtml(cleanPhone)}" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4" required />
       <input type="hidden" name="lang" value="${escapeHtml(lang)}" />
       <button type="submit">${escapeHtml(submitLabel)}</button>
     </form>

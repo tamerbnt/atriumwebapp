@@ -738,6 +738,8 @@ export function validateEscrowGuardedRelease(params: {
 // 5. Document Vault File Guard, Templates, SVG Signature & Client Portal Link
 // ============================================================================
 
+const LEGAL_VAULT_ALLOWED_EXTS = new Set(['pdf', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'txt']);
+
 export function validateVaultUploadFile(file: {
   name: string;
   size: number;
@@ -745,6 +747,13 @@ export function validateVaultUploadFile(file: {
 }): { ok: boolean; reason?: string } {
   if (!file.name || !file.name.trim()) {
     return { ok: false, reason: 'Nom de fichier requis.' };
+  }
+  const ext = (file.name.trim().split('.').pop() || '').toLowerCase();
+  if (!ext || !LEGAL_VAULT_ALLOWED_EXTS.has(ext)) {
+    return {
+      ok: false,
+      reason: `Extension non autorisée (.${ext || 'inconnue'}). Formats acceptés : PDF, PNG, JPEG, WEBP, DOCX, TXT.`,
+    };
   }
   if (file.size <= 0) {
     return { ok: false, reason: 'Le fichier est vide.' };
@@ -755,13 +764,14 @@ export function validateVaultUploadFile(file: {
       reason: `Taille maximale dépassée (${(file.size / (1024 * 1024)).toFixed(1)} Mo > 15 Mo).`,
     };
   }
+  const cleanMime = String(file.type || '').toLowerCase().split(';')[0].trim();
   if (
-    file.type &&
-    !(LEGAL_VAULT_ALLOWED_MIME_TYPES as readonly string[]).includes(file.type)
+    !cleanMime ||
+    !(LEGAL_VAULT_ALLOWED_MIME_TYPES as readonly string[]).includes(cleanMime)
   ) {
     return {
       ok: false,
-      reason: `Format non autorisé (${file.type}). Formats acceptés : PDF, PNG, JPEG, WEBP, DOCX, TXT.`,
+      reason: `Format non autorisé (${cleanMime || 'type MIME manquant'}). Formats acceptés : PDF, PNG, JPEG, WEBP, DOCX, TXT.`,
     };
   }
   return { ok: true };
@@ -857,21 +867,35 @@ export function interpolateLegalTemplate(
 
 export function validateSignatureSvg(svg: string): { valid: boolean; reason?: string } {
   const trimmed = String(svg || '').trim();
-  if (!trimmed.startsWith('<svg') || !trimmed.includes('</svg>')) {
+  if (!/^<svg\b/i.test(trimmed) || !/<\/svg>/i.test(trimmed)) {
     return { valid: false, reason: 'Signature vectorielle invalide.' };
   }
-  if (!trimmed.includes('<path') && !trimmed.includes('<polyline')) {
+  if (!/<(?:path|polyline)\b/i.test(trimmed)) {
     return { valid: false, reason: 'Veuillez tracer votre signature avant de sceller le document.' };
+  }
+  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  if (
+    /<(?:script|foreignObject|iframe|object|embed|style|use|image|animate|animateTransform|animateMotion|set|meta|base)\b|<!(?:ENTITY|DOCTYPE)\b|[\s/"'>]on[a-z]+\s*=/i.test(trimmed) ||
+    /(?:javascript|vbscript):|data:(?:text\/html|image\/svg\+xml|application\/)/i.test(normalized)
+  ) {
+    return { valid: false, reason: 'La signature vectorielle contient des éléments non autorisés.' };
   }
   return { valid: true };
 }
 
 export function buildLegalPortalTokenAndUrl(
-  matterId: string,
-  matterNumber: string,
+  _matterId: string,
+  _matterNumber: string,
   origin = 'https://app.atrium-dz.com'
 ): { token: string; url: string } {
-  const raw = computeSha256Hex(`${matterId}:${matterNumber}`).slice(0, 24);
+  if (typeof globalThis.crypto === 'undefined' || typeof globalThis.crypto.getRandomValues !== 'function') {
+    throw new Error('Secure CSPRNG is unavailable for generating legal portal token.');
+  }
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  const raw = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
   const token = `lpr_${raw}`;
   const cleanOrigin = origin.replace(/\/+$/, '');
   return {

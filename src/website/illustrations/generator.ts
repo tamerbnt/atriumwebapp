@@ -202,12 +202,21 @@ export function sanitizeSvgMarkup(rawSvg: string): { ok: true; svg: string } | {
   if (utf8ByteLength(trimmed) > MAX_SVG_BYTES) {
     return { ok: false, error: 'SVG exceeds 25 KB size limit.' };
   }
-  const normalizedUriScan = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  const decodedForScan = trimmed
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);?/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/[\u0000-\u0020]+/g, '');
   const forbiddenMarkup =
-    /<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|<meta\b|<base\b|<!(?:ENTITY|DOCTYPE)\b|(?:[\s/"'>])on[a-z]+\s*=|<(?:animate|set|animateTransform|animateMotion)\b[^>]*\battributeName\s*=\s*['"]?\s*(?:href|xlink:href|on[a-z]+)/i;
-  const forbiddenUri = /(?:javascript|vbscript):|data:(?:text\/html|image\/svg\+xml|application\/)/i;
-  if (forbiddenMarkup.test(trimmed) || forbiddenUri.test(normalizedUriScan)) {
-    return { ok: false, error: 'SVG contains disallowed script or event attributes.' };
+    /<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|<meta\b|<base\b|<style\b|<use\b|<image\b|<animate\b|<animateTransform\b|<animateMotion\b|<set\b|<!(?:ENTITY|DOCTYPE)\b|(?:[\s/"'>])on[a-z]+\s*=/i;
+  const forbiddenUri = /(?:javascript|vbscript):|data:(?:text\/html|image\/svg\+xml|application\/)|@import|url\s*\(\s*['"]?(?:https?:|\/\/)/i;
+  if (forbiddenMarkup.test(trimmed) || forbiddenUri.test(decodedForScan)) {
+    return { ok: false, error: 'SVG contains disallowed elements or attributes.' };
   }
   return { ok: true, svg: trimmed };
 }
@@ -224,22 +233,13 @@ export async function sha256Hex(text: string): Promise<string> {
     typeof TextEncoder !== 'undefined'
       ? new TextEncoder().encode(text)
       : Uint8Array.from(Buffer.from(text, 'utf8'));
-  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
-    const buf = await crypto.subtle.digest('SHA-256', bytes);
+  if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.subtle && typeof globalThis.crypto.subtle.digest === 'function') {
+    const buf = await globalThis.crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(buf))
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   }
-  // Fallback pure-JS FNV/SHA-style deterministic digest when subtle crypto absent
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
-  for (let i = 0; i < bytes.length; i++) {
-    h1 ^= bytes[i];
-    h1 = Math.imul(h1, 0x01000193) >>> 0;
-    h2 ^= bytes[i] + ((i & 255) << 1);
-    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
-  }
-  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+  throw new Error('Secure SHA-256 Web Crypto API is unavailable in this runtime.');
 }
 
 function setSvgCache(key: string, val: string): void {

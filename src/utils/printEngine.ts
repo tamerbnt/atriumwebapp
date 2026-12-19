@@ -507,11 +507,50 @@ export function buildStandaloneHtmlFromElement(
 </html>`;
 }
 
+function sanitizeRawPrintHtml(rawHtml: string): string {
+  const input = String(rawHtml || '');
+  if (!input) return '';
+  if (typeof window !== 'undefined' && typeof window.DOMParser === 'function') {
+    const parser = new window.DOMParser();
+    const isFullDoc = /^<!doctype/i.test(input.trim()) || /<html[\s>]/i.test(input);
+    const doc = parser.parseFromString(input, 'text/html');
+    doc
+      .querySelectorAll('script, iframe, object, embed, base, link[rel="import"], form[action]')
+      .forEach((el) => el.remove());
+    doc.querySelectorAll('meta[http-equiv="refresh" i]').forEach((el) => el.remove());
+    const allEls = doc.querySelectorAll('*');
+    allEls.forEach((el) => {
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase();
+        const val = attr.value.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+        if (name.startsWith('on') || name === 'srcdoc') {
+          el.removeAttribute(attr.name);
+        } else if (
+          (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'formaction' || name === 'action') &&
+          (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))
+        ) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    });
+    return isFullDoc ? `<!doctype html>\n${doc.documentElement.outerHTML}` : doc.body.innerHTML;
+  }
+  return input
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed\b[^>]*\/?>/gi, '')
+    .replace(/<base\b[^>]*\/?>/gi, '')
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+(?:href|src|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*')/gi, '');
+}
+
 export function wrapRawHtmlForPrint(rawHtml: string, options: PrintJobOptions): string {
   const format = options.format || 'a4';
   const lang = options.language || 'fr';
   const dir = options.direction || (lang === 'ar' ? 'rtl' : 'ltr');
-  const trimmed = (rawHtml || '').trim();
+  const trimmed = sanitizeRawPrintHtml((rawHtml || '').trim());
   const hasDoctype = /^<!doctype/i.test(trimmed) || /<html[\s>]/i.test(trimmed);
   if (hasDoctype) {
     const { pageCss } = getPageCssRule(format);

@@ -26,16 +26,21 @@ const EPHEMERAL_CARD_SECRET = crypto.randomBytes(32).toString('hex');
 let warnedMissingCardSecret = false;
 
 function getCardTokenSecret(): string {
-  const configured =
-    process.env.CARD_TOKEN_SECRET?.trim() ||
-    process.env.AUTOID_SIGNING_SECRET?.trim();
-  if (configured && configured.length >= 16) {
-    return configured;
+  const isProd = process.env.NODE_ENV === 'production';
+  const dedicated = process.env.CARD_TOKEN_SECRET?.trim();
+  if (dedicated && dedicated.length >= 16) {
+    return dedicated;
   }
-  if (process.env.NODE_ENV === 'production' && !warnedMissingCardSecret) {
+  if (!isProd) {
+    const devFallback = process.env.AUTOID_SIGNING_SECRET?.trim();
+    if (devFallback && devFallback.length >= 16) {
+      return devFallback;
+    }
+  }
+  if (isProd && !warnedMissingCardSecret) {
     warnedMissingCardSecret = true;
     console.warn(
-      '[cardEngine] CARD_TOKEN_SECRET or AUTOID_SIGNING_SECRET not set; using ephemeral in-memory secret.'
+      '[cardEngine] CARD_TOKEN_SECRET not set in production; using ephemeral in-memory secret.'
     );
   }
   return EPHEMERAL_CARD_SECRET;
@@ -427,6 +432,26 @@ export function issueOrGetServerCard(params: IssueCardParams): {
 
 export function getServerCardById(cardId: string): CardRecord | null {
   return cardStore.get(cardId) || null;
+}
+
+export async function getCardOwnerBusinessIdFromSupabase(
+  cardId: string
+): Promise<string | null> {
+  const cached = cardStore.get(cardId);
+  if (cached?.businessId) return cached.businessId;
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE.test(cardId)) return null;
+  try {
+    const { data, error } = await admin
+      .from('card')
+      .select('business_id')
+      .eq('id', cardId)
+      .maybeSingle();
+    if (error || !data?.business_id) return null;
+    return String(data.business_id);
+  } catch {
+    return null;
+  }
 }
 
 export function syncServerCardRecord(
@@ -916,7 +941,7 @@ export function renderPublicCardTokenLandingHtml(
         ${snap.expiringSoonText ? `<div style="font-size:12px;color:#92400E;margin-top:4px">${esc(snap.expiringSoonText)}</div>` : ''}
       </section>`;
     } else {
-      rewardsBlockHtml = `<form method="GET" style="border:1px solid #E7DFD7;border-radius:12px;padding:12px;margin-bottom:16px;background:#FBF8F5">
+      rewardsBlockHtml = `<form method="POST" action="/c/${encodeURIComponent(token)}/unlock" style="border:1px solid #E7DFD7;border-radius:12px;padding:12px;margin-bottom:16px;background:#FBF8F5">
         <div style="font-size:12px;font-weight:600;color:#1E1B18;margin-bottom:6px">Consulter le solde fidélité</div>
         <div style="display:flex;gap:8px">
           <input name="unlock" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="4 derniers chiffres tél." style="flex:1;padding:8px 10px;border:1px solid #D8CFC6;border-radius:8px;font-size:13px" required />

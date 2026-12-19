@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { sanitizeAttachmentFilename, sanitizeEmailHtml } from './securityHelpers';
 
 export const BREVO_DAILY_LIMIT = 300;
 export const MAX_EMAIL_ATTACHMENT_BYTES = 20 * 1024 * 1024; // 20 MB Brevo limit
@@ -1470,7 +1471,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
           party_id: payload.partyId || null,
           recipient_email: cleanTo,
           subject: cleanSubject,
-          html_body: payload.bodyHtml || html,
+          html_body: payload.bodyHtml ? sanitizeEmailHtml(payload.bodyHtml) : html,
           text_body: text,
           card_token: payload.cardToken || null,
           scheduled_for_date: tomorrow,
@@ -1488,7 +1489,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
           recipientEmail: cleanTo,
           subject: cleanSubject,
           textBody: payload.bodyText || text,
-          htmlBody: payload.bodyHtml || html,
+          htmlBody: payload.bodyHtml ? sanitizeEmailHtml(payload.bodyHtml) : html,
           cardToken: payload.cardToken || null,
           scheduledForDate: tomorrow,
           status: 'queued',
@@ -1521,7 +1522,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
     to: [{ email: cleanTo, ...(payload.toName ? { name: payload.toName } : {}) }],
     ...(resolved.replyToEmail ? { replyTo: { email: resolved.replyToEmail } } : {}),
     subject: cleanSubject,
-    htmlContent: payload.bodyHtml || html,
+    htmlContent: payload.bodyHtml ? sanitizeEmailHtml(payload.bodyHtml) : html,
     textContent: text,
   };
 
@@ -1529,7 +1530,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
     const cleanB64 = payload.cardPdfBase64.replace(/^data:[^;]+;base64,/, '').trim();
     brevoBody.attachment = [
       {
-        name: payload.cardPdfFilename || 'atrium-card.pdf',
+        name: sanitizeAttachmentFilename(payload.cardPdfFilename || 'atrium-card.pdf'),
         content: cleanB64,
       },
     ];
