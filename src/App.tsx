@@ -457,8 +457,26 @@ export default function App() {
   }, [guideSnap.mode, guideSnap.stepIndex]);
 
   // Boot sequence: Intro -> Column Curtain -> PowerOnboarding -> Column Curtain -> Dashboard
-  const [isIntroActive, setIsIntroActive] = useState<boolean>(true);
-  const [isBootIntroPending, setIsBootIntroPending] = useState<boolean>(true);
+  // Skip the boot intro overlay when returning directly from an OAuth redirect callback.
+  const isOAuthReturnBoot = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const hash = window.location.hash || '';
+      const hasOAuthUrlParam =
+        sp.has('code') ||
+        sp.has('error') ||
+        hash.includes('access_token=') ||
+        hash.includes('refresh_token=');
+      const cameFromOnboardingOAuth =
+        sessionStorage.getItem('atrium_oauth_origin') === 'onboarding';
+      return hasOAuthUrlParam || cameFromOnboardingOAuth;
+    } catch {
+      return false;
+    }
+  }, []);
+  const [isIntroActive, setIsIntroActive] = useState<boolean>(() => !isOAuthReturnBoot);
+  const [isBootIntroPending, setIsBootIntroPending] = useState<boolean>(() => !isOAuthReturnBoot);
 
   useEffect(() => {
     void loadPowerOnboarding().catch(() => undefined);
@@ -504,7 +522,14 @@ export default function App() {
     };
   }, []);
 
-  const [showPowerOnboarding, setShowPowerOnboarding] = useState<boolean>(false);
+  const [showPowerOnboarding, setShowPowerOnboarding] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return sessionStorage.getItem('atrium_oauth_origin') === 'onboarding';
+    } catch {
+      return false;
+    }
+  });
 
   const [dashboardCurtain, setDashboardCurtain] = useState<{
     id: number;

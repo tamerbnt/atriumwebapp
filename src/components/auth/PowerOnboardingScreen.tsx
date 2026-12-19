@@ -638,39 +638,79 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     if (!cameFromOnboardingOAuth) return;
 
     let cancelled = false;
+    let applied = false;
+
+    const clearOAuthOrigin = () => {
+      try {
+        sessionStorage.removeItem('atrium_oauth_origin');
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    const hasPendingOAuthCallback = () => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const hash = window.location.hash || '';
+        return (
+          sp.has('code') ||
+          sp.has('error') ||
+          hash.includes('access_token=') ||
+          hash.includes('error=')
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    const applySessionUser = (session: { user?: { email?: string; user_metadata?: Record<string, unknown> } } | null) => {
+      if (cancelled || applied) return false;
+      const user = session?.user;
+      if (!user) return false;
+      applied = true;
+      clearOAuthOrigin();
+      const metaName =
+        (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+        (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
+        '';
+      const userEmail = (user.email || '').trim();
+      if (metaName) setFullName(metaName);
+      if (userEmail) setEmail(userEmail);
+      setAuthInfoNotice(null);
+      setStep0Error(null);
+      setShowLanguageStep(true);
+      return true;
+    };
+
+    const unsubscribe = authService.onAuthStateChange((session, event) => {
+      if (cancelled || applied) return;
+      if (session?.user) {
+        applySessionUser(session);
+      } else if (event === 'SIGNED_OUT') {
+        clearOAuthOrigin();
+      }
+    });
+
     void authService
       .getSession()
       .then((session) => {
-        if (cancelled) return;
-        try {
-          sessionStorage.removeItem('atrium_oauth_origin');
-        } catch {
-          // ignore storage errors
+        if (cancelled || applied) return;
+        const ok = applySessionUser(session);
+        // Only clear the flag on a null session when there is no in-flight PKCE/hash callback.
+        if (!ok && !hasPendingOAuthCallback()) {
+          clearOAuthOrigin();
         }
-        const user = session?.user;
-        if (!user) return;
-        const metaName =
-          (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
-          (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
-          '';
-        const userEmail = (user.email || '').trim();
-        if (metaName) setFullName(metaName);
-        if (userEmail) setEmail(userEmail);
-        setAuthInfoNotice(null);
-        setStep0Error(null);
-        setShowLanguageStep(true);
       })
       .catch(() => {
-        if (cancelled) return;
-        try {
-          sessionStorage.removeItem('atrium_oauth_origin');
-        } catch {
-          // ignore storage errors
+        if (cancelled || applied) return;
+        if (!hasPendingOAuthCallback()) {
+          clearOAuthOrigin();
         }
       });
 
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 

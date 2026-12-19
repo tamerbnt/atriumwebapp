@@ -148,9 +148,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               ? 'Connexion Google indisponible. Utilisez votre e-mail et votre mot de passe.'
               : 'Google Sign-In failed. Sign in with your work email and password.')
         );
-      } else {
-        markOnboardedSession();
       }
+      // Do NOT call markOnboardedSession() here: the browser redirects to Google
+      // and store.ts will route the returning session to onboarding or the workspace.
     } catch (err: any) {
       setError(err?.message || 'Google Sign-in encountered an issue.');
     } finally {

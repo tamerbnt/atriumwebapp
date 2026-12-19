@@ -11030,9 +11030,30 @@ export function useAtriumStoreLifecycle() {
         if (authCtx.state === 'onboarding_required' || cameFromOnboardingOAuth) {
           setPendingLoginTargetSpace(null);
           // Do NOT blindly auto-create a ghost account row; send user to onboarding
+          // Persist the OAuth onboarding marker so PowerOnboardingScreen advances past Step 0
+          // even when the user initiated Google Sign-In from LoginScreen.
+          try {
+            if (typeof window !== 'undefined') {
+              sessionStorage.setItem('atrium_oauth_origin', 'onboarding');
+            }
+          } catch {
+            // ignore storage errors
+          }
+          const oauthMeta = session.user.user_metadata || {};
+          const oauthFullName =
+            (typeof oauthMeta.full_name === 'string' && oauthMeta.full_name.trim()) ||
+            (typeof oauthMeta.name === 'string' && oauthMeta.name.trim()) ||
+            session.user.email?.split('@')[0] ||
+            globalState.currentUser.fullName;
           liveLastActivityMs = Date.now();
           globalState = {
             ...globalState,
+            currentUser: {
+              ...globalState.currentUser,
+              id: userId,
+              email: session.user.email || globalState.currentUser.email,
+              fullName: oauthFullName,
+            },
             isAuthenticated: false,
             isFastSwitchOpen: false,
             actingStaffSession: null,
