@@ -496,6 +496,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     return () => {
       clearStepTimers();
       clearCurtainTimers();
+      isCurtainLockedRef.current = false;
+      setCurtainState(null);
+      setIsLaunchingToDashboard(false);
       launchSessionRef.current++;
       if (launchPersistDeferredRef.current) {
         launchPersistDeferredRef.current = false;
@@ -549,6 +552,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         targetScreen: currentActiveScreen,
         targetCategory: currentBusinessCategory,
       });
+      // Safety reset if the transition request was ignored while locked
+      const resetId = setTimeout(() => {
+        curtainTimersRef.current = curtainTimersRef.current.filter((t) => t !== resetId);
+        setIsLaunchingToDashboard(false);
+      }, STAIRS_TOTAL_DURATION_MS + 1800);
+      curtainTimersRef.current.push(resetId);
     } else {
       enterAction();
     }

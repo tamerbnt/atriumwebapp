@@ -360,7 +360,10 @@ export class BeadTabsController {
     this.idx = clampedIdx;
     this.aimAt();
 
-    if (!animate || Motion.isInstant || !hasGeo) {
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (!animate || Motion.isInstant || isDomMotionOff || !hasGeo) {
       this.pend.length = 0;
       this.landed = true;
       this.landNotified = true;
@@ -629,7 +632,10 @@ function tickLoop(now: number) {
       continue;
     }
     if (c.sleep) continue;
-    if (!c.vis || Motion.isInstant) {
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (!c.vis || Motion.isInstant || isDomMotionOff) {
       c.snap();
       c.sleep = true;
       c.draw();
@@ -657,7 +663,10 @@ function tickLoop(now: number) {
 
 export function wakeBeadBody(c: BeadTabsController) {
   if (!c.row.isConnected) return;
-  if (Motion.isInstant) {
+  const isDomMotionOff =
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-atr-motion') === 'off';
+  if (Motion.isInstant || isDomMotionOff) {
     c.snap();
     c.sleep = true;
     c.draw();

@@ -1,5 +1,6 @@
 // Dedicated Lazy Screen Registry with Category-Level Code Splitting & Idle Preloading
 import React from 'react';
+import { endNetworkOp, startNetworkOp } from '../../lib/supabase/networkHealth';
 
 export type PreloadableComponent<P = any> = React.ComponentType<P> & {
   preload: () => Promise<any>;
@@ -10,24 +11,37 @@ function lazyNamed<P = any>(
   name: string
 ): PreloadableComponent<P> {
   let promise: Promise<any> | null = null;
+  let resolved = false;
   const load = () => {
     if (!promise) {
-      promise = importFn().catch((err) => {
-        promise = null;
-        throw err;
-      });
+      promise = importFn()
+        .then((mod) => {
+          resolved = true;
+          return mod;
+        })
+        .catch((err) => {
+          promise = null;
+          throw err;
+        });
     }
     return promise;
   };
-  const Comp = React.lazy(() =>
-    load().then((m: any) => {
-      const component = m[name] || m.default;
-      if (!component) {
-        throw new Error(`Failed to resolve component '${name}' from dynamic import.`);
-      }
-      return { default: component };
-    })
-  ) as unknown as PreloadableComponent<P>;
+  const Comp = React.lazy(() => {
+    const netOpId = resolved ? null : startNetworkOp('chunk', `chunk:${name}`, name);
+    return load()
+      .then((m: any) => {
+        if (netOpId) endNetworkOp(netOpId, { ok: true });
+        const component = m[name] || m.default;
+        if (!component) {
+          throw new Error(`Failed to resolve component '${name}' from dynamic import.`);
+        }
+        return { default: component };
+      })
+      .catch((err) => {
+        if (netOpId) endNetworkOp(netOpId, { ok: false });
+        throw err;
+      });
+  }) as unknown as PreloadableComponent<P>;
 
   Comp.preload = load;
   return Comp;

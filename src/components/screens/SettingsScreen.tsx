@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Plus,
   Trash2,
-  KeyRound,
   CheckCircle2,
   AlertTriangle,
   Sparkles,
@@ -27,7 +26,6 @@ import {
   Layers,
   Bell,
   Lock,
-  Sliders,
   Pencil,
   Shield,
   Rows2,
@@ -72,7 +70,7 @@ import {
   getActiveBranches,
   getActiveBusinesses,
 } from '../../utils/workspaceEngine';
-import { normalizeSubscriptionStatus } from '../../utils/rules';
+
 import { AppPalette, AppThemeMode, BusinessCategory, SettingsTabId } from '../../types/index';
 import { Modal } from '../ui/Modal';
 import { AuditLogViewerModal } from '../modals/AuditLogViewerModal';
@@ -97,13 +95,13 @@ const loadSettingsFormulesTab = () => import('./settings/SettingsFormulesTab');
 const loadAutoIdPeripheralsPod = () => import('./settings/AutoIdPeripheralsPod');
 const loadReminderEngineWorkspace = () => import('../common/reminders/ReminderEngineWorkspace');
 const loadSecurityRbacWorkspace = () => import('../common/security/SecurityRbacWorkspace');
-const loadPlatformGovernanceWorkspace = () => import('../common/platform/PlatformGovernanceWorkspace');
 const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
 const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
 const loadSettingsEmailIntegrationsTab = () => import('./settings/SettingsEmailIntegrationsTab');
 const loadSettingsMessagingTab = () => import('./settings/SettingsMessagingTab');
 const loadSettingsProfileTab = () => import('./settings/SettingsProfileTab');
+const loadSettingsPlanTab = () => import('./settings/SettingsPlanTab');
 
 const SettingsBusinessFiscalTab = React.lazy(() =>
   loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
@@ -120,8 +118,8 @@ const ReminderEngineWorkspace = React.lazy(() =>
 const SecurityRbacWorkspace = React.lazy(() =>
   loadSecurityRbacWorkspace().then((m) => ({ default: m.SecurityRbacWorkspace }))
 );
-const PlatformGovernanceWorkspace = React.lazy(() =>
-  loadPlatformGovernanceWorkspace().then((m) => ({ default: m.PlatformGovernanceWorkspace }))
+const SettingsPlanTab = React.lazy(() =>
+  loadSettingsPlanTab().then((m) => ({ default: m.SettingsPlanTab }))
 );
 const SettingsGuideDocsTab = React.lazy(() =>
   loadSettingsGuideDocsTab().then((m) => ({ default: m.SettingsGuideDocsTab }))
@@ -152,7 +150,7 @@ const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>
   messaging: loadSettingsMessagingTab,
   reminders: loadReminderEngineWorkspace,
   security_rbac: loadSecurityRbacWorkspace,
-  platform_governance: loadPlatformGovernanceWorkspace,
+  license: loadSettingsPlanTab,
   branches_devices: loadAutoIdPeripheralsPod,
   guide: loadSettingsGuideDocsTab,
 };
@@ -564,18 +562,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         icon: <Lock size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
-        value: 'platform_governance',
-        label: t('phase2_plat_tab', language),
-        icon: <Sliders size={20} strokeWidth={1.8} aria-hidden="true" />,
-      },
-      {
         value: 'branches_devices',
         label: language === 'ar' ? 'الفروع والأجهزة' : language === 'fr' ? 'Sites & Terminaux' : 'Branches & Terminals',
         icon: <Monitor size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'license',
-        label: language === 'ar' ? 'الترخيص والاشتراك' : language === 'fr' ? 'Licence & Offre' : 'License & Billing',
+        label: language === 'ar' ? 'الباقة' : language === 'fr' ? 'Forfait' : 'Plan',
         icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
@@ -1263,14 +1256,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {phase2_5On && displayTab === 'security_rbac' && (
         <SecurityRbacWorkspace
-          isViewOnly={isSettingsViewOnly}
-          focusSection={settingsFocusSection}
-          onClearFocus={clearSettingsFocusSection}
-        />
-      )}
-
-      {phase2_5On && displayTab === 'platform_governance' && (
-        <PlatformGovernanceWorkspace
           isViewOnly={isSettingsViewOnly}
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
@@ -2498,315 +2483,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {displayTab === 'license' && (
-        <div data-guide-target="settings-license" className="flex flex-col gap-[var(--card-gap,12px)]">
-          {/* Compact License Summary Bar */}
-          <div data-sq="panel" className="bg-[var(--panel)] p-[var(--s4,16px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-            <div className="flex items-center gap-[var(--s3,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-10 h-10 bg-[var(--tile)] text-[var(--ink)] flex items-center justify-center shrink-0"
-              >
-                <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
-              <div className="flex flex-col gap-[2px]">
-                {(() => {
-                  const activeBizCount = getActiveBusinesses(businesses).length;
-                  const activeBrCount = getActiveBranches(branches).length;
-                  const activeDevCount = devices.filter((d) => d.isActive !== false).length;
-                  const canonicalStatus = normalizeSubscriptionStatus(
-                    subscription.rawStatus || subscription.status
-                  );
-                  const isPendingVoucherTrial =
-                    subscription.activatedByVoucher === 'TRIAL-PENDING-VOUCHER';
-                  const isTrialPlan =
-                    isPendingVoucherTrial ||
-                    ((subscription.plan.tierRank > 0 || !subscription.plan.isFreeTier) &&
-                      (canonicalStatus === 'trialing' ||
-                        (!subscription.isLifetime &&
-                          Boolean(subscription.trialEndsAt) &&
-                          subscription.billingCycle !== 'monthly' &&
-                          subscription.billingCycle !== 'yearly')));
-                  const isFreeWebPlan =
-                    !isTrialPlan &&
-                    (subscription.plan.tierRank === 0 || Boolean(subscription.plan.isFreeTier));
-                  const isLifetimePlan =
-                    !isFreeWebPlan &&
-                    !isTrialPlan &&
-                    (Boolean(subscription.isLifetime) || subscription.billingCycle === 'lifetime');
-                  const isYearlyPlan =
-                    !isFreeWebPlan &&
-                    !isTrialPlan &&
-                    !isLifetimePlan &&
-                    subscription.billingCycle === 'yearly';
-                  const isGraceOrExpired =
-                    canonicalStatus === 'grace_period' ||
-                    canonicalStatus === 'expired' ||
-                    canonicalStatus === 'suspended' ||
-                    canonicalStatus === 'cancelled';
-                  const isPaidActive = !isFreeWebPlan && !isTrialPlan && !isGraceOrExpired;
-                  const planTrialDays = subscription.plan.trialDays || 14;
-
-                  const badgeLabel = canonicalStatus === 'suspended'
-                    ? language === 'ar' ? 'موقوف' : language === 'fr' ? 'SUSPENDU' : 'SUSPENDED'
-                    : canonicalStatus === 'cancelled'
-                    ? language === 'ar' ? 'ملغى' : language === 'fr' ? 'ANNULÉ' : 'CANCELLED'
-                    : canonicalStatus === 'expired'
-                    ? language === 'ar' ? 'منتهي' : language === 'fr' ? 'EXPIRÉ' : 'EXPIRED'
-                    : canonicalStatus === 'grace_period'
-                    ? language === 'ar' ? 'فترة سماح' : language === 'fr' ? 'PÉRIODE DE GRÂCE' : 'GRACE PERIOD'
-                    : isFreeWebPlan
-                    ? language === 'ar'
-                      ? 'النسخة المجانية'
-                      : language === 'fr'
-                      ? 'WEB GRATUIT'
-                      : 'FREE WEB'
-                    : isTrialPlan
-                    ? t('settings_trial_badge', language)
-                    : isLifetimePlan
-                    ? t('settings_lifetime_badge', language)
-                    : isYearlyPlan
-                    ? language === 'ar'
-                      ? 'سنوي'
-                      : language === 'fr'
-                      ? 'ANNUEL'
-                      : 'YEARLY'
-                    : language === 'ar'
-                    ? 'شهري'
-                    : language === 'fr'
-                    ? 'MENSUEL'
-                    : 'MONTHLY';
-
-                  const periodEndLabel = subscription.currentPeriodEnd
-                    ? new Date(subscription.currentPeriodEnd).toLocaleDateString(
-                        language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US'
-                      )
-                    : subscription.trialEndsAt
-                    ? new Date(subscription.trialEndsAt).toLocaleDateString(
-                        language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US'
-                      )
-                    : null;
-
-                  const entitlementDetail = isFreeWebPlan
-                    ? `${subscription.plan.maxBusinesses} ${
-                        language === 'ar' ? 'نشاط' : language === 'fr' ? 'Commerce' : 'Business'
-                      } · ${subscription.plan.maxBranches} ${
-                        language === 'ar' ? 'فرع' : language === 'fr' ? 'Agence' : 'Branch'
-                      } · ${subscription.plan.maxStaff} ${
-                        language === 'ar' ? 'مستخدمين' : language === 'fr' ? 'Utilisateurs' : 'Users'
-                      }`
-                    : isTrialPlan
-                    ? periodEndLabel
-                      ? language === 'ar'
-                        ? `تجربة ${planTrialDays} يوماً · صالحة حتى ${periodEndLabel}`
-                        : language === 'fr'
-                        ? `Essai ${planTrialDays} jours · Valide jusqu’au ${periodEndLabel}`
-                        : `${planTrialDays}-day trial · Valid until ${periodEndLabel}`
-                      : language === 'ar'
-                      ? `فترة تجريبية ${planTrialDays} يوماً`
-                      : language === 'fr'
-                      ? `Essai gratuit ${planTrialDays} jours`
-                      : `${planTrialDays}-day evaluation`
-                    : isLifetimePlan
-                    ? subscription.activatedByVoucher || 'LIFETIME'
-                    : periodEndLabel
-                    ? `${subscription.activatedByVoucher || badgeLabel} · ${
-                        isGraceOrExpired
-                          ? language === 'ar'
-                            ? `انتهت في ${periodEndLabel}`
-                            : language === 'fr'
-                            ? `Expirée le ${periodEndLabel}`
-                            : `Expired ${periodEndLabel}`
-                          : language === 'ar'
-                          ? `صالحة حتى ${periodEndLabel}`
-                          : language === 'fr'
-                          ? `Valide jusqu’au ${periodEndLabel}`
-                          : `Valid until ${periodEndLabel}`
-                      }`
-                    : subscription.activatedByVoucher || badgeLabel;
-
-                  return (
-                    <>
-                      <div className="flex items-center gap-[var(--s2,8px)]">
-                        <span className="t-dialog text-[var(--ink)] tabular-nums">{subscription.plan.name}</span>
-                        <span
-                          className={`px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center rounded-full t-small font-semibold ${
-                            isPaidActive
-                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                              : isGraceOrExpired
-                              ? 'bg-[var(--err-bg)] text-[var(--err-fg)]'
-                              : 'bg-[var(--tile)] text-[var(--ink)]'
-                          }`}
-                        >
-                          {badgeLabel}
-                        </span>
-                      </div>
-                      <span className="t-cap text-[var(--muted)] tabular-nums">
-                        {t('settings_license_entitlement', language)} · {entitlementDetail}
-                      </span>
-                      <span className="hidden" data-active-counts={`${activeBizCount}:${activeBrCount}:${activeDevCount}`} />
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-            <AtriumButton
-              disabled={isSettingsViewOnly || (currentUser?.role || '').toLowerCase() !== 'owner'}
-              title={
-                (currentUser?.role || '').toLowerCase() !== 'owner'
-                  ? language === 'ar'
-                    ? 'تفعيل الرمز متاح للمالك فقط'
-                    : language === 'fr'
-                    ? 'Réservé au propriétaire du compte'
-                    : 'Only the account owner can redeem license keys'
-                  : undefined
-              }
-              onClick={onOpenVoucherModal}
-              icon={<KeyRound size={16} strokeWidth={2} aria-hidden="true" />}
-              size="sm"
-            >
-              {t('settings_redeem_voucher', language)}
-            </AtriumButton>
-          </div>
-
-          {/* 1. Plan Quotas & Activation Details */}
-          <SettingsAccordionRow
-            id="license_status"
-            icon={<KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />}
-            title={
-              language === 'ar'
-                ? 'الحصص والترخيص الفعلي'
-                : language === 'fr'
-                ? 'Quotas & Détails de licence'
-                : 'Plan Quotas & Entitlements'
-            }
-            summary={`${getActiveBusinesses(businesses).length}/${subscription.plan.maxBusinesses} ${
-              language === 'ar' ? 'منشآت' : language === 'fr' ? 'commerces' : 'businesses'
-            } · ${getActiveBranches(branches).length}/${subscription.plan.maxBranches} ${
-              language === 'ar' ? 'فروع' : language === 'fr' ? 'agences' : 'branches'
-            } · ${activeStaffCount}/${subscription.plan.maxStaff} ${
-              language === 'ar' ? 'مستخدمين' : language === 'fr' ? 'utilisateurs' : 'users'
-            } · ${devices.filter((d) => d.isActive !== false).length}/${subscription.plan.maxDevices} ${
-              language === 'ar' ? 'أجهزة' : language === 'fr' ? 'terminaux' : 'terminals'
-            }`}
-            isExpanded={isCoreExpanded('license_status')}
-            isHighlighted={highlightedCoreRow === 'license_status'}
-            onToggle={toggleCoreRow}
-          >
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
-              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
-                <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'المنشآت' : language === 'fr' ? 'Commerces' : 'Businesses'}
-                </span>
-                <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {getActiveBusinesses(businesses).length} / {subscription.plan.maxBusinesses}
-                </span>
-              </div>
-              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
-                <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'الفروع' : language === 'fr' ? 'Succursales' : 'Branches'}
-                </span>
-                <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {getActiveBranches(branches).length} / {subscription.plan.maxBranches}
-                </span>
-              </div>
-              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
-                <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'المستخدمون' : language === 'fr' ? 'Utilisateurs' : 'Users'}
-                </span>
-                <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {activeStaffCount} / {subscription.plan.maxStaff}
-                </span>
-              </div>
-              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
-                <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'نقاط البيع' : language === 'fr' ? 'Caisses' : 'Terminals'}
-                </span>
-                <span className="t-unit font-semibold text-[var(--ink)] tabular-nums">
-                  {devices.filter((d) => d.isActive !== false).length} / {subscription.plan.maxDevices}
-                </span>
-              </div>
-              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
-                <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'المواقع الإلكترونية' : language === 'fr' ? 'Sites Web' : 'Websites'}
-                </span>
-                <span className="t-card text-[var(--ink)]">
-                  {subscription.plan.customWebsiteIncluded
-                    ? language === 'ar'
-                      ? 'موقع مخصّص + الفروع'
-                      : language === 'fr'
-                      ? 'Site sur mesure + Agences'
-                      : 'Custom + Branch Sites'
-                    : subscription.plan.branchWebsiteIncluded || subscription.plan.tierRank >= 1
-                    ? language === 'ar'
-                      ? 'موقع لكل فرع'
-                      : language === 'fr'
-                      ? 'Site par agence'
-                      : 'Website / Branch'
-                    : language === 'ar'
-                    ? 'Essential فأعلى'
-                    : language === 'fr'
-                    ? 'Offre Essential+'
-                    : 'Essential+ Only'}
-                </span>
-              </div>
-              <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col justify-between gap-2">
-                <span className="t-small text-[var(--muted)]">
-                  {language === 'ar' ? 'التقارير' : language === 'fr' ? 'Rapports' : 'Reports'}
-                </span>
-                <span className="t-card text-[var(--ok-fg)]">
-                  {subscription.plan.crossBranchReports
-                    ? language === 'ar'
-                      ? 'مفعل'
-                      : language === 'fr'
-                      ? 'Activé'
-                      : 'Enabled'
-                    : language === 'ar'
-                    ? 'Growth فأعلى'
-                    : language === 'fr'
-                    ? 'Offre Growth+'
-                    : 'Growth+ Only'}
-                </span>
-              </div>
-            </div>
-          </SettingsAccordionRow>
-
-          {/* 2. Plan & Upgrade Comparison */}
-          <SettingsAccordionRow
-            id="license_desktop"
-            icon={<Laptop size={20} strokeWidth={1.8} aria-hidden="true" />}
-            title={t('settings_get_desktop', language)}
-            summary={t('settings_web_limit', language)}
-            isExpanded={isCoreExpanded('license_desktop')}
-            isHighlighted={highlightedCoreRow === 'license_desktop'}
-            onToggle={toggleCoreRow}
-            inlineControl={
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="xs"
-                onClick={() => openDesktopUpgradeModal('general')}
-                className="whitespace-nowrap shrink-0"
-              >
-                {language === 'ar' ? 'مقارنة الباقات' : language === 'fr' ? 'Voir les offres' : 'Compare Plans'}
-              </AtriumButton>
-            }
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-              <p className="text-[var(--muted)] t-cap m-0">{t('settings_web_limit_desc', language)}</p>
-              <AtriumButton
-                type="button"
-                variant="secondary"
-                size="xs"
-                icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => openDesktopUpgradeModal('general')}
-                className="shrink-0 whitespace-nowrap"
-              >
-                {t('settings_get_desktop', language)}
-              </AtriumButton>
-            </div>
-          </SettingsAccordionRow>
-        </div>
+        <SettingsPlanTab
+          subscription={subscription}
+          businesses={businesses}
+          branches={branches}
+          devices={devices}
+          activeStaffCount={activeStaffCount}
+          language={language}
+          isViewOnly={isSettingsViewOnly}
+          isOwner={(currentUser?.role || '').toLowerCase() === 'owner'}
+          onOpenVoucherModal={onOpenVoucherModal}
+          onOpenUpgradeModal={() => openDesktopUpgradeModal('general')}
+        />
       )}
 
       {displayTab === 'cloud_backup' && (

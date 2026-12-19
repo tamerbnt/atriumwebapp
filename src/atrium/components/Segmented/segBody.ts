@@ -1,3 +1,4 @@
+import { motion } from '../../motion/env';
 import { Spring } from '../../motion/spring';
 import { Body, wake, unschedule } from '../../motion/loop';
 import { f } from '../../motion/liquid';
@@ -62,7 +63,11 @@ export class SegBody implements Body {
       this.L.k = right ? 200 : 420;
     }
     this.index = j;
-    if (animate) {
+    const instant =
+      motion.instant ||
+      (typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
+    if (animate && !instant) {
       this.landNotified = false;
       this.aim();
       wake(this);

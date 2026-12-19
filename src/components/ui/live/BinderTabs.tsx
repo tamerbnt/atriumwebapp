@@ -6,7 +6,6 @@ import React, {
   useLayoutEffect,
   useRef,
   useState,
-  useTransition,
 } from 'react';
 import type { BeadTabOption } from './BeadTabs';
 import {
@@ -69,14 +68,7 @@ export const BinderTabs = React.memo(
     const [internalValue, setInternalValue] = useState<string>(
       defaultValue !== undefined ? defaultValue : firstEnabled
     );
-    const [pendingValue, setPendingValue] = useState<string | null>(null);
-    const [isPending, startTransition] = useTransition();
-
-    const currentValue = isControlled
-      ? pendingValue !== null
-        ? pendingValue
-        : controlledValue
-      : internalValue;
+    const currentValue = isControlled ? controlledValue : internalValue;
 
     const selectedIndex = Math.max(
       0,
@@ -111,11 +103,6 @@ export const BinderTabs = React.memo(
 
     useImperativeHandle(ref, () => wrapRef.current as HTMLDivElement);
 
-    useEffect(() => {
-      if (!isPending && pendingValue !== null) {
-        setPendingValue(null);
-      }
-    }, [isPending, pendingValue]);
 
     const applyAutoFit = useCallback(() => {
       const wrap = wrapRef.current;
@@ -193,23 +180,10 @@ export const BinderTabs = React.memo(
         ctrlRef.current?.setIndex(idx, true);
         if (!isControlled) {
           setInternalValue(val);
-        } else if (val !== currentValueRef.current) {
-          if (onTransitionSettleRef.current) {
-            setPendingValue(null);
-          } else {
-            setPendingValue(val);
-          }
         }
         if (val !== currentValueRef.current) {
-          if (onTransitionSettleRef.current) {
-            onValueChange?.(val);
-            onChange?.(val);
-          } else {
-            startTransition(() => {
-              onValueChange?.(val);
-              onChange?.(val);
-            });
-          }
+          onValueChange?.(val);
+          onChange?.(val);
         }
         if (focus) {
           tCRefs.current[idx]?.focus({ preventScroll: true });

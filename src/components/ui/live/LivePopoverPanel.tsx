@@ -137,7 +137,8 @@ export function LivePopoverPanel({
   useEffect(() => {
     if (!open) return;
     const ctrl = controllerRef.current;
-    if (!ctrl) return;
+    const panel = panelRef.current;
+    if (!ctrl || !panel || !panel.isConnected) return;
     ctrl.measure();
     updatePosition();
   }, [open, children, updatePosition]);
@@ -148,12 +149,15 @@ export function LivePopoverPanel({
     const panel = panelRef.current;
     if (!ctrl || !panel) return;
 
+    let focusRaf = 0;
+    let closeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
     if (open) {
       updatePosition();
       ctrl.setOpen(true);
 
-      if (focus !== null) {
-        requestAnimationFrame(() => {
+      if (focus !== null && typeof requestAnimationFrame === 'function') {
+        focusRaf = requestAnimationFrame(() => {
           const items = Array.from(
             panel.querySelectorAll<HTMLButtonElement>('[data-atr-item]:not([disabled])')
           );
@@ -168,8 +172,23 @@ export function LivePopoverPanel({
       }
     } else {
       ctrl.setOpen(false);
+      // Fallback unmount guard in case rAF is throttled while closing
+      closeFallbackTimer = setTimeout(() => {
+        if (!openRef.current) {
+          handleClosed();
+        }
+      }, 450);
     }
-  }, [open, updatePosition, focus]);
+
+    return () => {
+      if (focusRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(focusRaf);
+      }
+      if (closeFallbackTimer !== null) {
+        clearTimeout(closeFallbackTimer);
+      }
+    };
+  }, [open, updatePosition, focus, handleClosed]);
 
   // Global listeners for outside click, resize, scroll, and escape
   useEffect(() => {
@@ -268,7 +287,11 @@ export function LivePopoverPanel({
       data-atrium-theme={currentTheme}
       data-atr-popover-open={open ? 'true' : undefined}
       tabIndex={-1}
-      style={{ zIndex: 'var(--atr-z-popover, 10050)', ...style }}
+      style={{
+        zIndex: 'var(--atr-z-popover, 10050)',
+        pointerEvents: open ? 'auto' : 'none',
+        ...style,
+      }}
       onPointerOver={(e) => {
         const item = (e.target as HTMLElement)?.closest<HTMLElement>('[data-atr-item]:not([disabled])');
         controllerRef.current?.setHover(item || null);

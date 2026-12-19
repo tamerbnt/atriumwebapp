@@ -13,6 +13,10 @@ html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true'])::
   scroll-behavior: auto !important;
 }
 
+html[data-atr-motion='off'] .animate-shimmer {
+  animation: none !important;
+}
+
 /* Reduced motion: never animate icons when reduced motion is enabled */
 html[data-atr-motion='off'] svg,
 html[data-atr-motion='off'] svg.lucide,
@@ -5962,19 +5966,26 @@ html[data-atr-motion='off'] .atr-setup-cta:focus-visible .atr-setup-cta-arrow-le
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .stairs-curtain-root {
+    display: none !important;
+    pointer-events: none !important;
+  }
   .stairs-curtain-scrim,
   .stairs-curtain-col,
   .stairs-curtain-crest {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
+    animation: none !important;
   }
+}
+
+html[data-atr-motion="off"] .stairs-curtain-root {
+  display: none !important;
+  pointer-events: none !important;
 }
 
 html[data-atr-motion="off"] .stairs-curtain-scrim,
 html[data-atr-motion="off"] .stairs-curtain-col,
 html[data-atr-motion="off"] .stairs-curtain-crest {
-  animation-duration: 0.01ms !important;
-  animation-delay: 0ms !important;
+  animation: none !important;
 }
 
 @media print {

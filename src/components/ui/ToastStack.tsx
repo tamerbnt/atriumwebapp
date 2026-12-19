@@ -8,6 +8,7 @@ import {
   Loader2,
   HardDriveUpload,
   AlertOctagon,
+  Wifi,
 } from "lucide-react";
 import {
   useAtriumSelector,
@@ -92,7 +93,10 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
   const undoText = activeToast.undoLabel || getUndoButtonLabel(language);
   const displayMessage = activeToast.message || activeToast.title;
   const durationMs = activeToast.duration ?? (isUndo ? 6000 : 3000);
-  const syncTag = getSyncPillTag(activeToast.syncStatus, language);
+  const syncTag =
+    activeToast.opId === "network_health"
+      ? null
+      : getSyncPillTag(activeToast.syncStatus, language);
   const iconTone = getToastIconTone(activeToast.syncStatus, activeToast.type);
 
   const renderStatusIcon = () => {
@@ -107,6 +111,10 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
     }
     if (activeToast.syncStatus === "error") {
       return <AlertOctagon size={20} strokeWidth={1.8} aria-hidden="true" />;
+    }
+
+    if (activeToast.opId === "network_health" && activeToast.type === "warning") {
+      return <Wifi size={20} strokeWidth={1.8} aria-hidden="true" />;
     }
 
     switch (activeToast.type) {

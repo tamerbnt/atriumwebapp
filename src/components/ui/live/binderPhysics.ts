@@ -235,7 +235,10 @@ export class BinderTabsController {
     const oldRect = this.rects[this.old] || nextRect;
     this.dir = nextRect.x >= oldRect.x ? 1 : -1;
 
-    if (animate && !Motion.isReduced && Motion.tier !== 'off') {
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (animate && !Motion.isReduced && Motion.tier !== 'off' && !isDomMotionOff) {
       this.R.k = this.dir > 0 ? HK : TK;
       this.L.k = this.dir > 0 ? TK : HK;
       const head = this.dir > 0 ? this.R : this.L;
@@ -261,7 +264,10 @@ export class BinderTabsController {
   setHover(hovIdx: number) {
     if (this.hov === hovIdx) return;
     this.hov = hovIdx;
-    if (!Motion.isReduced && Motion.tier !== 'off') {
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (!Motion.isReduced && Motion.tier !== 'off' && !isDomMotionOff) {
       wakeBinderBody(this);
     }
   }
@@ -561,7 +567,10 @@ function tickLoop(now: number) {
       continue;
     }
     if (c.sleep) continue;
-    if (!c.vis || Motion.isInstant) {
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (!c.vis || Motion.isInstant || isDomMotionOff) {
       c.snap();
       c.sleep = true;
       c.draw();
@@ -589,7 +598,10 @@ function tickLoop(now: number) {
 
 export function wakeBinderBody(c: BinderTabsController) {
   if (!c.wrap.isConnected) return;
-  if (Motion.isInstant) {
+  const isDomMotionOff =
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-atr-motion') === 'off';
+  if (Motion.isInstant || isDomMotionOff) {
     c.snap();
     c.sleep = true;
     c.draw();

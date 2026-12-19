@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, startTransition } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Motion } from '../utils/atriumSprings';
 import { guideController } from '../guide/guideStore';
 
@@ -72,15 +72,6 @@ export function useTabTransition<T extends string>(
   const effectiveSettled =
     !enabled || resetKeyChanged || samePreserveGroup ? activeValue : settledTab;
 
-  if (resetKeyChanged) {
-    prevResetKeyRef.current = resetKey;
-    if (settledTab !== activeValue) {
-      setSettledTab(activeValue);
-    }
-  } else if (samePreserveGroup && settledTab !== activeValue) {
-    setSettledTab(activeValue);
-  }
-
   const activeRef = useRef<T>(activeValue);
   activeRef.current = activeValue;
 
@@ -101,13 +92,24 @@ export function useTabTransition<T extends string>(
     clearPendingTimer();
     const target = activeRef.current;
     if (settledRef.current === target) return;
-    startTransition(() => {
-      setSettledTab(target);
-    });
+    setSettledTab(target);
   }, [clearPendingTimer]);
 
   useEffect(() => {
     clearPendingTimer();
+
+    if (resetKeyChanged) {
+      prevResetKeyRef.current = resetKey;
+      if (settledTab !== activeValue) {
+        setSettledTab(activeValue);
+      }
+      return;
+    }
+
+    if (samePreserveGroup && settledTab !== activeValue) {
+      setSettledTab(activeValue);
+      return;
+    }
 
     if (!enabled || activeValue === effectiveSettled) {
       if (!enabled && settledTab !== activeValue) {
@@ -118,9 +120,13 @@ export function useTabTransition<T extends string>(
 
     const guideMode = guideController.getSnapshot().mode;
     const isGuideActive = guideMode === 'tour' || guideMode === 'micro';
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
     const isInstantEnv =
       Motion.isReduced ||
       Motion.isInstant ||
+      isDomMotionOff ||
       isGuideActive ||
       typeof window === 'undefined' ||
       typeof requestAnimationFrame === 'undefined';
@@ -141,7 +147,18 @@ export function useTabTransition<T extends string>(
     return () => {
       clearPendingTimer();
     };
-  }, [activeValue, effectiveSettled, settledTab, enabled, maxWaitMs, clearPendingTimer, commitActive]);
+  }, [
+    activeValue,
+    effectiveSettled,
+    settledTab,
+    enabled,
+    maxWaitMs,
+    resetKey,
+    resetKeyChanged,
+    samePreserveGroup,
+    clearPendingTimer,
+    commitActive,
+  ]);
 
   useEffect(() => {
     return () => clearPendingTimer();
@@ -198,9 +215,13 @@ export function useDeferredTabHydration(settledKey: string, enabled = true): boo
 
     const guideMode = guideController.getSnapshot().mode;
     const isGuideActive = guideMode === 'tour' || guideMode === 'micro';
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
     const isInstantEnv =
       Motion.isReduced ||
       Motion.isInstant ||
+      isDomMotionOff ||
       isGuideActive ||
       typeof window === 'undefined' ||
       typeof requestAnimationFrame === 'undefined';
@@ -210,16 +231,21 @@ export function useDeferredTabHydration(settledKey: string, enabled = true): boo
       return;
     }
 
+    let done = false;
     let raf2 = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setHydratedKey(settledKey);
+    };
+    const fallbackTimer = setTimeout(finish, 64);
     const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        startTransition(() => {
-          setHydratedKey(settledKey);
-        });
-      });
+      raf2 = requestAnimationFrame(finish);
     });
 
     return () => {
+      done = true;
+      clearTimeout(fallbackTimer);
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
     };

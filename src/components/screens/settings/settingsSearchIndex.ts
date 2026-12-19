@@ -403,23 +403,6 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     keywords: ['pin', 'lockout', 'staff', 'attempts', 'verrouillage', 'tentatives', 'رمز سري', 'حظر'],
   },
 
-  // ── Platform Governance ──
-  {
-    id: 'plat_governance',
-    tab: 'platform_governance',
-    focusSection: 'platform_governance',
-    titleEn: 'Approval Workflows & Document Vault',
-    titleFr: 'Circuits de validation & Coffre documentaire',
-    titleAr: 'مسارات الموافقة وخزنة الوثائق',
-    tabLabelEn: 'Governance',
-    tabLabelFr: 'Gouvernance',
-    tabLabelAr: 'الحوكمة',
-    summaryEn: 'Maker-checker approval thresholds and legal-hold retention governance',
-    summaryFr: 'Seuils de double validation et conservation légale des pièces jointes',
-    summaryAr: 'حدود الموافقة الثنائية والاحتفاظ القانوني بالمرفقات',
-    keywords: ['approval', 'maker-checker', 'vault', 'legal hold', 'governance', 'validation', 'coffre', 'حوكمة', 'موافقة'],
-  },
-
   // ── Branches & Devices ──
   {
     id: 'dev_hardware',
@@ -482,21 +465,21 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     keywords: ['branch', 'depot', 'warehouse', 'terminal', 'pos', 'printer', 'agence', 'dépôt', 'caisse', 'فرع', 'مستودع', 'جهاز'],
   },
 
-  // ── License & Billing ──
+  // ── Plan & Limitations ──
   {
     id: 'lic_status',
     tab: 'license',
     focusSection: 'license_status',
-    titleEn: 'Subscription Plan & Voucher Activation',
-    titleFr: 'Abonnement, Licence & Activation par code',
-    titleAr: 'خطة الاشتراك وتفعيل الرخصة',
-    tabLabelEn: 'License & Billing',
-    tabLabelFr: 'Licence & Abonnement',
-    tabLabelAr: 'الترخيص والاشتراك',
-    summaryEn: 'Active license tier, quota & redeem activation voucher',
-    summaryFr: 'Forfait actif, échéance et saisie de bon d’activation',
-    summaryAr: 'حالة الاشتراك الحالي وتفعيل رمز الترخيص',
-    keywords: ['license', 'billing', 'plan', 'voucher', 'activation', 'subscription', 'licence', 'abonnement', 'رخصة', 'اشتراك'],
+    titleEn: 'Current Plan, Time Remaining & Quotas',
+    titleFr: 'Forfait actuel, durée restante & limites',
+    titleAr: 'الباقة الحالية والوقت المتبقي والحدود',
+    tabLabelEn: 'Plan',
+    tabLabelFr: 'Forfait',
+    tabLabelAr: 'الباقة',
+    summaryEn: 'View active plan, days remaining, branches used, staff/device limits & license key',
+    summaryFr: 'Voir le forfait actif, jours restants, succursales utilisées, limites et clé',
+    summaryAr: 'عرض الباقة الحالية والمدة المتبقية والفروع المستخدمة وحدود المستخدمين والأجهزة',
+    keywords: ['plan', 'quota', 'limits', 'branches', 'remaining', 'expiration', 'license', 'billing', 'voucher', 'activation', 'subscription', 'forfait', 'limites', 'licence', 'abonnement', 'الباقة', 'الحدود', 'الفروع', 'المدة', 'رخصة', 'اشتراك'],
   },
 
   // ── Cloud & Backup ──

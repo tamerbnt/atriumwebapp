@@ -2,6 +2,11 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { BusinessCategory, ToastSyncStatus, ToastType } from '../../types/index';
 import { publishTabSyncEvent, subscribeTabSyncEvents } from './tabLeader';
 import { hasPendingVaultWrites } from './indexedDbVault';
+import {
+  endNetworkOp,
+  setNetworkHealthEnvironment,
+  startNetworkOp,
+} from './networkHealth';
 
 export type DevNetworkMode = 'online' | 'slow_3g' | 'offline' | 'force_conflict';
 
@@ -241,6 +246,9 @@ export function beginSyncOperation(params: {
     startedAt: Date.now(),
   };
   inFlightMap.set(opId, op);
+  if (isEffectiveOnline()) {
+    startNetworkOp('save', `sync:${opId}`, op.entityLabel);
+  }
   emitChange();
   return op;
 }
@@ -261,6 +269,11 @@ export function settleSyncOperation(
   if (existing) {
     inFlightMap.delete(opId);
   }
+
+  endNetworkOp(`sync:${opId}`, {
+    ok: status === 'synced',
+    aborted: status === 'queued_offline',
+  });
 
   const settledOp: SyncOperation = {
     opId,
@@ -374,21 +387,43 @@ export function setQueueSyncProgress(
   emitChange();
 }
 
+let activeHydrationNetOpId: string | null = null;
+
 export function setHydratingPhase(
   branchId: string | null,
   phase: 'idle' | 'tier1' | 'tier2'
 ): void {
   if (hydratingBranchId === branchId && hydratingPhase === phase) return;
+  const prevPhase = hydratingPhase;
   hydratingBranchId = branchId;
   hydratingPhase = phase;
-  if (phase === 'idle' && branchId) {
-    lastSyncedAt = new Date().toISOString();
+  if (phase === 'idle') {
+    if (activeHydrationNetOpId) {
+      endNetworkOp(activeHydrationNetOpId, { ok: Boolean(branchId) || prevPhase !== 'idle' });
+      activeHydrationNetOpId = null;
+    }
+    if (branchId) {
+      lastSyncedAt = new Date().toISOString();
+    }
+  } else if (phase === 'tier1' && isEffectiveOnline()) {
+    if (activeHydrationNetOpId) {
+      endNetworkOp(activeHydrationNetOpId, { aborted: true });
+    }
+    activeHydrationNetOpId = startNetworkOp(
+      'hydration',
+      `hydration:${branchId || 'global'}`,
+      'workspace'
+    );
   }
   emitChange();
 }
 
 export function setDevNetworkMode(mode: DevNetworkMode): void {
   devNetworkMode = mode;
+  setNetworkHealthEnvironment({
+    online: getBrowserOnline() && mode !== 'offline',
+    devSlowMode: mode === 'slow_3g',
+  });
   if (mode !== 'offline') {
     queueFlushSchedulerFn?.(120);
   }
@@ -549,12 +584,14 @@ export function awaitBranchWrites(branchId?: string, timeoutMs = 15000): Promise
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('online', () => {
     eventOnlineState = true;
+    setNetworkHealthEnvironment({ online: devNetworkMode !== 'offline' });
     emitChange();
     queueFlushSchedulerFn?.(150);
   });
 
   window.addEventListener('offline', () => {
     eventOnlineState = false;
+    setNetworkHealthEnvironment({ online: false });
     emitChange();
   });
 

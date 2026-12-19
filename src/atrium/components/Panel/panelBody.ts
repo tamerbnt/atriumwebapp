@@ -1,3 +1,4 @@
+import { motion } from '../../motion/env';
 import { Spring } from '../../motion/spring';
 import { Body, wake, unschedule } from '../../motion/loop';
 import { f } from '../../motion/liquid';
@@ -42,12 +43,27 @@ export class PanelBody implements Body {
   setOpen(v: boolean): void {
     if (this.open === v) return;
     this.open = v;
+    const instant =
+      motion.instant ||
+      (typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
     if (v) {
       this.measure();
+      if (instant) {
+        this.snap();
+        this.render();
+        return;
+      }
       // make it focusable at once; the clip-path keeps it invisible until the first frames
       this.render();
     } else {
       this.hover = null;
+      if (instant) {
+        this.snap();
+        this.render();
+        this.onClosed();
+        return;
+      }
     }
     wake(this);
   }
@@ -92,9 +108,11 @@ export class PanelBody implements Body {
     p.visibility = 'visible';
     const hide = Math.max(0, this.H * (1 - lv));
     p.clipPath =
-      this.side === 'down'
-        ? `inset(0 0 ${f(hide)}px 0 round ${f(this.R)}px)`
-        : `inset(${f(hide)}px 0 0 0 round ${f(this.R)}px)`;
+      lv >= 0.999 && this.open
+        ? 'none'
+        : this.side === 'down'
+          ? `inset(0 0 ${f(hide)}px 0 round ${f(this.R)}px)`
+          : `inset(${f(hide)}px 0 0 0 round ${f(this.R)}px)`;
     p.transform = lv > 1 ? `scaleY(${f(1 + (lv - 1) * 0.5)})` : '';
     const h = this.hl.style;
     h.opacity = f(clamp(this.ho.x, 0, 1));

@@ -1400,6 +1400,17 @@ describe('Membership-Aware Upgrade Modal, V7 Sidebar Card & Post-Guide Launch Or
     expect(arPaywallHtml).toContain('dir="rtl"');
     expect(arPaywallHtml).toContain('موقع ويب لكل فرع');
     expect(arPaywallHtml).toContain('موقع ويب مخصّص');
+    expect(arPaywallHtml).toContain('data-paywall-current-plan="true"');
+    expect(arPaywallHtml).toContain('data-paywall-current-badge="growth"');
+    expect(arPaywallHtml).toContain('data-paywall-matrix-current="true"');
+
+    // Current plan must never expose license key entry or contact-us controls even if autoOpenKeyDropdown is set
+    const currentGrowthAutoOpenHtml = renderToStaticMarkup(
+      <PaywallScreen onClose={() => {}} initialTier="growth" autoOpenKeyDropdown />
+    );
+    expect(currentGrowthAutoOpenHtml).toContain('data-paywall-current-plan="true"');
+    expect(currentGrowthAutoOpenHtml).not.toContain('data-paywall-dropdown="growth"');
+    expect(currentGrowthAutoOpenHtml).not.toContain('data-paywall-ask-key="growth"');
 
     // Full Sidebar integration keeps Sidebar 1B intact with membership card present
     setLanguageAction('fr');

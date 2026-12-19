@@ -6,6 +6,7 @@ export * from './offlineQueue';
 export * from './tabLeader';
 export * from './tenantContext';
 export * from './syncCoordinator';
+export * from './networkHealth';
 export * from './services/auditService';
 export * from './services/authService';
 export * from './services/userPreferencesService';

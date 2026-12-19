@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './types';
+import { createTrackedFetch } from './networkHealth';
 
 const metaEnv = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
 const supabaseUrl = metaEnv?.VITE_SUPABASE_URL || '';
@@ -46,6 +47,10 @@ export const getSupabaseClient = (): SupabaseClient<Database> | null => {
   if (!cachedClient) {
     try {
       cachedClient = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+        global:
+          typeof globalThis.fetch === 'function'
+            ? { fetch: createTrackedFetch(globalThis.fetch.bind(globalThis)) }
+            : undefined,
         auth: {
           persistSession: true,
           autoRefreshToken: true,

@@ -571,6 +571,7 @@ import {
   settleSyncOperation,
   type ToastStatusUpdatePayload,
 } from '../lib/supabase/syncStatusStore';
+import { subscribeNetworkHealth } from '../lib/supabase/networkHealth';
 import {
   flushPendingVaultWrites,
   hasPendingVaultWrites,
@@ -12244,6 +12245,8 @@ export function showToast(
           label: string;
           onClick: () => Promise<void> | void;
         };
+        skipHistory?: boolean;
+        skipSound?: boolean;
       },
   toastType?: ToastType
 ) {
@@ -12350,16 +12353,21 @@ export function showToast(
       : action,
   };
 
-  if (type === 'error' || type === 'warning') {
+  const skipHistory = !isString && Boolean(toastInputOrMessage.skipHistory);
+  const skipSound = !isString && Boolean(toastInputOrMessage.skipSound);
+
+  if (!skipHistory && (type === 'error' || type === 'warning')) {
     notifyModalActionFeedback(type);
   }
 
   if ((currentIsCritical && !incomingIsCritical) || (currentIsActiveUndo && incomingIsRoutinePlain)) {
-    globalState = {
-      ...globalState,
-      notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
-    };
-    notify();
+    if (!skipHistory) {
+      globalState = {
+        ...globalState,
+        notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
+      };
+      notify();
+    }
     return;
   }
 
@@ -12376,9 +12384,13 @@ export function showToast(
     ...globalState,
     // MaxVisibleToasts = 1 per desktop guide §2.4
     toasts: [newToast],
-    notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
+    notifications: skipHistory
+      ? globalState.notifications || []
+      : [newNotification, ...(globalState.notifications || [])].slice(0, 60),
   };
-  playFeedbackSound(type);
+  if (!skipSound) {
+    playFeedbackSound(type);
+  }
   notify();
 
   if (duration > 0) {
@@ -12388,7 +12400,84 @@ export function showToast(
 
 export const showToastAction = showToast;
 
+export const NETWORK_HEALTH_TOAST_OP_ID = 'network_health';
+
 registerToastStatusUpdater(updateToastByOpId);
+
+subscribeNetworkHealth((event) => {
+  const active = (globalState.toasts || [])[0];
+  const activeIsNetworkPill = Boolean(
+    active && !active.isExiting && active.opId === NETWORK_HEALTH_TOAST_OP_ID
+  );
+
+  if (event.state === 'offline') {
+    // OfflineIndicator already renders globally; drop any slow-connection pill
+    if (activeIsNetworkPill && active) {
+      beginToastExit(active.id);
+    }
+    return;
+  }
+
+  if (event.state === 'slow') {
+    // Never overwrite an active Undo, error, conflict, or saving pill
+    const activeIsHigherPriority =
+      active &&
+      !active.isExiting &&
+      active.opId !== NETWORK_HEALTH_TOAST_OP_ID &&
+      (Boolean(active.hasUndo && active.onUndo) ||
+        active.type === 'error' ||
+        active.syncStatus === 'error' ||
+        active.syncStatus === 'conflict' ||
+        active.syncStatus === 'saving');
+    if (activeIsHigherPriority) return;
+
+    const msg =
+      event.reason === 'slow_save'
+        ? ul(
+            'Slow connection — still saving your changes…',
+            'Connexion lente — enregistrement en cours…',
+            'الاتصال بطيء — جارٍ حفظ تغييراتك…'
+          )
+        : event.reason === 'slow_hydration' || event.reason === 'slow_chunk'
+        ? ul(
+            'Slow connection — this screen is taking longer to load…',
+            'Connexion lente — chargement de l’écran plus long que prévu…',
+            'الاتصال بطيء — يستغرق تحميل الشاشة وقتًا أطول…'
+          )
+        : ul(
+            'Slow connection — still working on your request…',
+            'Connexion lente — requête toujours en cours…',
+            'الاتصال بطيء — لا يزال الطلب قيد المعالجة…'
+          );
+
+    showToast({
+      opId: NETWORK_HEALTH_TOAST_OP_ID,
+      type: 'warning',
+      title: ul('Slow connection', 'Connexion lente', 'اتصال بطيء'),
+      message: msg,
+      duration: 0,
+      skipHistory: true,
+      skipSound: true,
+    });
+    return;
+  }
+
+  if (event.recovered && activeIsNetworkPill && active) {
+    updateToastByOpId({
+      opId: NETWORK_HEALTH_TOAST_OP_ID,
+      syncStatus: 'synced',
+      type: 'success',
+      title: ul('Connection restored', 'Connexion rétablie', 'تمت استعادة الاتصال'),
+      message: ul(
+        'Connection is back to normal.',
+        'La connexion est revenue à la normale.',
+        'عاد الاتصال إلى وضعه الطبيعي.'
+      ),
+      duration: 2400,
+    });
+  }
+});
+
 registerExternalPendingPersistChecker(() => hasPendingPersist || hasPendingIdlePersists() || hasPendingVaultWrites());
 syncOfflineQueueMetrics();
 registerReconciledMutationListener((ev) => {

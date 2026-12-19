@@ -4,6 +4,7 @@ import {
   ONBOARDING_SHOWCASE_SLIDES,
   preloadOnboardingShowcaseImages,
 } from './onboardingShowcaseAssets';
+import { subscribeMotionTierChange } from '../../utils/motionCoordinator';
 
 const SLIDE_DURATION_MS = 5000;
 const WIPE_DURATION_MS = 780;
@@ -72,14 +73,22 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
       };
     }, []);
 
-    // Sync reduced motion preference safely on client
+    // Sync reduced motion preference safely on client (reacts live to unified motion tier)
     useEffect(() => {
       setReducedMotion(getIsReducedMotion());
-      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+      const unsubTier = subscribeMotionTierChange(() => {
+        setReducedMotion(getIsReducedMotion());
+      });
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+        return unsubTier;
+      }
       const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
       const onChange = () => setReducedMotion(getIsReducedMotion());
       mq.addEventListener?.('change', onChange);
-      return () => mq.removeEventListener?.('change', onChange);
+      return () => {
+        unsubTier();
+        mq.removeEventListener?.('change', onChange);
+      };
     }, []);
 
     // Hydrate already-complete cached images on mount so LQIP hides immediately
@@ -126,13 +135,13 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
       const anims = runningAnimsRef.current;
 
       if (reducedMotion) {
-        anims.push(
-          inLayer.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 240,
-            easing: 'ease-out',
-            fill: 'forwards',
-          })
-        );
+        inLayer.style.opacity = '1';
+        inLayer.style.clipPath = '';
+        if (inInner) inInner.style.transform = '';
+        if (outLayer) outLayer.style.opacity = '';
+        if (outInner) outInner.style.transform = '';
+        if (outDim) outDim.style.opacity = '0';
+        if (inSeam) inSeam.style.opacity = '0';
         return;
       }
 
@@ -217,7 +226,7 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
       [slideCount]
     );
 
-    const effectivePaused = isPaused || isPageHidden;
+    const effectivePaused = isPaused || isPageHidden || reducedMotion;
 
     // Smooth rAF-driven progress bar synced to auto-advance with seamless pause/resume
     useEffect(() => {

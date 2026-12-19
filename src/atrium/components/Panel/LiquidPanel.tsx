@@ -177,13 +177,25 @@ export function LiquidPanel(props: LiquidPanelProps) {
   useIsoLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
+    let closeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
     if (open) {
       place();
       body.setOpen(true);
       focusItem(panelRef.current, focus.current);
     } else {
       body.setOpen(false);
+      // Fallback unmount guard in case rAF is throttled while closing
+      closeFallbackTimer = setTimeout(() => {
+        if (!openRef.current) {
+          closedRef.current();
+        }
+      }, 450);
     }
+    return () => {
+      if (closeFallbackTimer !== null) {
+        clearTimeout(closeFallbackTimer);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -191,11 +203,13 @@ export function LiquidPanel(props: LiquidPanelProps) {
   useEffect(() => {
     if (!open || !anchor) return;
     let queued = false;
+    let rafId = 0;
     const reposition = () => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
         queued = false;
+        rafId = 0;
         place();
       });
     };
@@ -213,6 +227,9 @@ export function LiquidPanel(props: LiquidPanelProps) {
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('keydown', onKey);
     return () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
       window.removeEventListener('scroll', reposition, true);
       window.removeEventListener('resize', reposition);
       document.removeEventListener('pointerdown', onDown, true);
@@ -283,7 +300,10 @@ export function LiquidPanel(props: LiquidPanelProps) {
 
   if (typeof document === 'undefined' || !anchor || !ctx) return null;
 
-  const style = ctx.h ? ({ ['--atr-h' as string]: ctx.h } as CSSProperties) : undefined;
+  const style: CSSProperties = {
+    ...(ctx.h ? ({ ['--atr-h' as string]: ctx.h } as CSSProperties) : undefined),
+    pointerEvents: open ? 'auto' : 'none',
+  };
   return createPortal(
     <div
       ref={panelRef}

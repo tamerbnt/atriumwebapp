@@ -124,7 +124,10 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
   const activeStep = steps[safeIndex];
 
   const isReducedMotion = useCallback(() => {
-    return motionTier === 'off' || motion.reduced || checkReducedMotion();
+    const domOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    return domOff || motionTier === 'off' || motion.reduced || checkReducedMotion();
   }, [motionTier]);
 
   const cancelSlideRaf = useCallback(() => {
@@ -196,6 +199,7 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
     if (!incomingEl) return;
 
     if (!exitingState || isReducedMotion()) {
+      cancelSlideRaf();
       incomingEl.style.transform = 'translate3d(0px, 0px, 0px)';
       incomingEl.style.opacity = '1';
       if (exitingState) {

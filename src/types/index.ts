@@ -6701,7 +6701,6 @@ export type SettingsTabId =
   | 'roles_access'
   | 'reminders'
   | 'security_rbac'
-  | 'platform_governance'
   | 'branches_devices'
   | 'license'
   | 'cloud_backup'

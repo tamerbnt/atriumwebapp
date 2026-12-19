@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Motion } from '../utils/atriumSprings';
 import { getAppliedMotionTier, subscribeMotionTierChange } from '../utils/motionCoordinator';
+import { getAdaptiveSlowThresholdMs } from '../lib/supabase/networkHealth';
 
 export interface UseSkeletonLoadingOptions {
   isLoading: boolean;
   delayMs?: number;        // Debounce window to prevent fast-network skeleton flicker (default: 180ms)
   minDisplayMs?: number;   // Minimum time skeleton stays visible once rendered (default: 300ms)
-  timeoutMs?: number;      // Maximum duration before falling back to local cache (default: 3500ms)
+  timeoutMs?: number;      // Optional override; defaults to adaptive baseline from networkHealth
   hasCachedData?: boolean; // When true, enables instant fallback on timeout
   onTimeout?: () => void;
 }
@@ -22,7 +23,7 @@ export function useSkeletonLoading({
   isLoading,
   delayMs = 180,
   minDisplayMs = 300,
-  timeoutMs = 3500,
+  timeoutMs,
   hasCachedData = false,
   onTimeout,
 }: UseSkeletonLoadingOptions): SkeletonLoadingResult {
@@ -62,13 +63,14 @@ export function useSkeletonLoading({
     };
   }, []);
 
-  // Watchdog timeout effect
+  // Watchdog timeout effect (adaptive by default)
   useEffect(() => {
-    if (isLoading && !isTimedOut && timeoutMs > 0) {
+    const effectiveTimeoutMs = timeoutMs ?? getAdaptiveSlowThresholdMs('hydration');
+    if (isLoading && !isTimedOut && effectiveTimeoutMs > 0) {
       timeoutTimerRef.current = setTimeout(() => {
         setIsTimedOut(true);
         if (onTimeout) onTimeout();
-      }, timeoutMs);
+      }, effectiveTimeoutMs);
     } else if (!isLoading) {
       if (timeoutTimerRef.current) clearTimeout(timeoutTimerRef.current);
       setIsTimedOut(false);

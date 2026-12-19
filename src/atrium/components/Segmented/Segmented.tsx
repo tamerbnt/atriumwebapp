@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useRef, useState, useTransition } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactElement, ReactNode, Ref, CSSProperties } from 'react';
 import { cx, sizeProps, useControllable, useIsoLayoutEffect, useMergedRef } from '../../hooks';
 import type { Size } from '../../hooks';
@@ -34,24 +34,15 @@ export interface SegmentedProps<T extends string = string> {
 
 function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTMLDivElement>) {
   const { options, size, className, style } = props;
-  const [rawValue, setRawValue] = useControllable<T | undefined>(
+  const [value, setRawValue] = useControllable<T | undefined>(
     props.value,
     props.defaultValue ?? options.find((o) => !o.disabled)?.value,
     props.onValueChange as ((v: T | undefined) => void) | undefined,
   );
-  const [pendingValue, setPendingValue] = useState<T | undefined>(undefined);
-  const [isPending, startTransition] = useTransition();
-  const value = props.value !== undefined && pendingValue !== undefined ? pendingValue : rawValue;
   const idx = Math.max(
     0,
     options.findIndex((o) => o.value === value),
   );
-
-  useEffect(() => {
-    if (!isPending && pendingValue !== undefined) {
-      setPendingValue(undefined);
-    }
-  }, [isPending, pendingValue]);
 
   const groupRef = useRef<HTMLDivElement>(null);
   const blobRef = useRef<HTMLSpanElement>(null);
@@ -136,20 +127,7 @@ function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTM
     const o = options[j];
     if (!o || o.disabled) return;
     bodyRef.current?.setIndex(j, true);
-    if (props.value !== undefined) {
-      if (onTransitionSettleRef.current) {
-        setPendingValue(undefined);
-      } else {
-        setPendingValue(o.value);
-      }
-    }
-    if (onTransitionSettleRef.current) {
-      setRawValue(o.value);
-    } else {
-      startTransition(() => {
-        setRawValue(o.value);
-      });
-    }
+    setRawValue(o.value);
     if (focus) optRefs.current[j]?.focus();
   };
 

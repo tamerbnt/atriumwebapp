@@ -166,11 +166,16 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
   const defaultSelectedTier: PaidTierKey = initialTier || ctx.activeDisplayTier || 'growth';
 
+  const isDefaultTierCurrentExact =
+    !isOnboardingMode &&
+    !ctx.isExpiredOrGrace &&
+    ctx.currentTierRank === TIER_CATALOG_SPECS[defaultSelectedTier].rank;
+
   const [billingCycle, setBillingCycle] = useState<BillingCycleKey>('yearly');
   const [selectedTier, setSelectedTier] = useState<PaidTierKey>(defaultSelectedTier);
   const [hoveredTier, setHoveredTier] = useState<PaidTierKey | null>(null);
   const [openDropdownTier, setOpenDropdownTier] = useState<PaidTierKey | null>(
-    autoOpenKeyDropdown ? defaultSelectedTier : null
+    autoOpenKeyDropdown && !isDefaultTierCurrentExact ? defaultSelectedTier : null
   );
   const [askLicenseTier, setAskLicenseTier] = useState<PaidTierKey | null>(null);
   const [voucherCodesByTier, setVoucherCodesByTier] = useState<Record<PaidTierKey, string>>({
@@ -278,7 +283,13 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     ];
   }, [language, previewSavings.annualDiscountPercent, previewSavings.annualFreeMonths]);
 
+  const isTierCurrentExact = (tierKey: PaidTierKey) =>
+    !isOnboardingMode &&
+    !ctx.isExpiredOrGrace &&
+    ctx.currentTierRank === TIER_CATALOG_SPECS[tierKey].rank;
+
   const handleTierCtaClick = (tierKey: PaidTierKey) => {
+    if (isTierCurrentExact(tierKey)) return;
     setSelectedTier(tierKey);
     if (tierKey === 'scale' && billingCycle === 'lifetime') {
       setBillingCycle('yearly');
@@ -673,9 +684,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
           {PAID_TIER_ORDER.map((tierKey, tierIdx) => {
             const spec = TIER_CATALOG_SPECS[tierKey];
             const tierSavings = getTierCycleSavings(tierKey);
-            const isCurrentExact = !isOnboardingMode && !ctx.isExpiredOrGrace && ctx.currentTierRank === spec.rank;
-            const isDropdownOpen = openDropdownTier === tierKey;
-            const isAskOpen = askLicenseTier === tierKey;
+            const isCurrentExact = isTierCurrentExact(tierKey);
+            const isDropdownOpen = !isCurrentExact && openDropdownTier === tierKey;
+            const isAskOpen = !isCurrentExact && askLicenseTier === tierKey;
             const isScaleOnLifetime = tierKey === 'scale' && billingCycle === 'lifetime';
             const voucherValue = voucherCodesByTier[tierKey] || '';
             const voucherStatus = voucherStatusByTier[tierKey];
@@ -710,10 +721,10 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                 : 'Hide Activation Options'
               : isCurrentExact
               ? language === 'ar'
-                ? `تفعيل أو إدارة ${spec.name}`
+                ? 'خطتك الحالية'
                 : language === 'fr'
-                ? `Gérer la licence ${spec.name}`
-                : `Manage ${spec.name} Key`
+                ? 'Formule actuelle'
+                : 'Current Plan'
               : language === 'ar'
               ? `اختر باقة ${spec.name}`
               : language === 'fr'
@@ -734,14 +745,18 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               >
                 <article
                   data-paywall-tier-card={tierKey}
+                  data-paywall-current-plan={isCurrentExact ? 'true' : undefined}
+                  aria-current={isCurrentExact ? 'true' : undefined}
                   data-sq="card"
                   data-sq-border="solid"
                   onMouseEnter={() => setHoveredTier(tierKey)}
                   onMouseLeave={() => setHoveredTier((prev) => (prev === tierKey ? null : prev))}
-                  className={`rounded-[var(--r-card,16px)] bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--card-body-gap,20px)] transition-shadow duration-200 ${
-                    isCardFeatured
-                      ? '[--sq-stroke:var(--pri)] ring-1 ring-[var(--pri)]/25'
-                      : '[--sq-stroke:var(--sq-stroke-card)]'
+                  className={`rounded-[var(--r-card,16px)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--card-body-gap,20px)] transition-shadow duration-200 ${
+                    isCurrentExact
+                      ? 'bg-[color-mix(in_srgb,var(--ok-bg)_32%,var(--card))] [--sq-stroke:var(--ok-fg)] ring-2 ring-[var(--ok-fg)]/35 shadow-[0_12px_32px_-12px_color-mix(in_srgb,var(--ok-fg)_28%,transparent)]'
+                      : isCardFeatured
+                      ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] ring-1 ring-[var(--pri)]/25'
+                      : 'bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]'
                   }`}
                 >
                   {/* Header: V7 Emblem + Tier Name */}
@@ -750,7 +765,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                       <V7PlanTierEmblem
                         tier={tierKey}
                         accentHex={spec.hex}
-                        isSelected={isDropdownOpen || selectedTier === tierKey}
+                        isSelected={isCurrentExact || isDropdownOpen || selectedTier === tierKey}
                       />
                       <div className="min-w-0">
                         <h2 className="t-dialog font-bold text-[var(--ink)] truncate">
@@ -765,25 +780,30 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
                   {(spec.isRecommended || isCurrentExact || spec.customWebsite) && (
                     <div
-                      className={`t-small font-bold uppercase tracking-[0.08em] -mt-2 ${statusKickerClass}`}
+                      className={`t-small font-bold uppercase tracking-[0.08em] -mt-2 flex items-center gap-1.5 ${statusKickerClass}`}
                     >
-                      {isCurrentExact
-                        ? language === 'ar'
-                          ? 'خطتك الحالية'
+                      {isCurrentExact && (
+                        <CheckCircle2 size={14} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />
+                      )}
+                      <span>
+                        {isCurrentExact
+                          ? language === 'ar'
+                            ? 'خطتك الحالية'
+                            : language === 'fr'
+                            ? 'Formule actuelle'
+                            : 'Current active plan'
+                          : spec.isRecommended
+                          ? language === 'ar'
+                            ? 'موصى به للنمو'
+                            : language === 'fr'
+                            ? 'Recommandé'
+                            : 'Most chosen · Best value'
+                          : language === 'ar'
+                          ? 'يتضمن موقع ويب مخصّص'
                           : language === 'fr'
-                          ? 'Formule actuelle'
-                          : 'Current active plan'
-                        : spec.isRecommended
-                        ? language === 'ar'
-                          ? 'موصى به للنمو'
-                          : language === 'fr'
-                          ? 'Recommandé'
-                          : 'Most chosen · Best value'
-                        : language === 'ar'
-                        ? 'يتضمن موقع ويب مخصّص'
-                        : language === 'fr'
-                        ? 'Site web sur mesure inclus'
-                        : 'Includes Custom Website'}
+                          ? 'Site web sur mesure inclus'
+                          : 'Includes Custom Website'}
+                      </span>
                     </div>
                   )}
 
@@ -930,35 +950,49 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                     ))}
                   </ul>
 
-                  {/* Atrium Primary CTA Button */}
-                  <Button
-                    type="button"
-                    tone={isCardFeatured ? 'accent' : 'outline'}
-                    size={48}
-                    shape="squircle"
-                    morph={false}
-                    data-sound="select"
-                    data-paywall-tier-cta={tierKey}
-                    aria-expanded={isDropdownOpen}
-                    onClick={() => handleTierCtaClick(tierKey)}
-                    leading={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
-                    trailing={
-                      <ChevronDown
-                        size={16}
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                        className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                          isDropdownOpen ? 'rotate-180' : 'rotate-0'
-                        }`}
-                      />
-                    }
-                    className="w-full"
-                  >
-                    {ctaText}
-                  </Button>
+                  {/* Atrium Primary CTA Button (Active Current Plan status when already in use) */}
+                  {isCurrentExact ? (
+                    <div
+                      data-paywall-tier-cta={tierKey}
+                      data-paywall-current-badge={tierKey}
+                      aria-current="true"
+                      data-sq="ctl"
+                      data-sq-border="solid"
+                      className="w-full h-[48px] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] [--sq-stroke:var(--ok-fg)] t-btn font-semibold flex items-center justify-center gap-[var(--btn-icon-gap,8px)] select-none"
+                    >
+                      <CheckCircle2 size={17} strokeWidth={2.2} aria-hidden="true" />
+                      <span>{ctaText}</span>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      tone={isCardFeatured ? 'accent' : 'outline'}
+                      size={48}
+                      shape="squircle"
+                      morph={false}
+                      data-sound="select"
+                      data-paywall-tier-cta={tierKey}
+                      aria-expanded={isDropdownOpen}
+                      onClick={() => handleTierCtaClick(tierKey)}
+                      leading={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
+                      trailing={
+                        <ChevronDown
+                          size={16}
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                          className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                            isDropdownOpen ? 'rotate-180' : 'rotate-0'
+                          }`}
+                        />
+                      }
+                      className="w-full"
+                    >
+                      {ctaText}
+                    </Button>
+                  )}
 
-                  {/* Inline Dropdown Revealed on CTA Click: License Key + Ask for License Key */}
-                  {isDropdownOpen && (
+                  {/* Inline Dropdown Revealed on CTA Click: License Key + Ask for License Key (hidden for current active plan) */}
+                  {isDropdownOpen && !isCurrentExact && (
                     <div
                       data-paywall-dropdown={tierKey}
                       className="atr-tab-reveal pt-[var(--s4,16px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]"
@@ -1378,12 +1412,30 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                     </th>
                     {PAID_TIER_ORDER.map((tierKey) => {
                       const spec = TIER_CATALOG_SPECS[tierKey];
+                      const isColCurrent = isTierCurrentExact(tierKey);
                       return (
                         <th
                           key={tierKey}
-                          className="py-[var(--s3,12px)] px-[var(--s4,16px)] text-start font-bold whitespace-nowrap min-w-[130px] text-[var(--ink)]"
+                          data-paywall-matrix-col={tierKey}
+                          data-paywall-matrix-current={isColCurrent ? 'true' : undefined}
+                          className={`py-[var(--s3,12px)] px-[var(--s4,16px)] text-start font-bold whitespace-nowrap min-w-[130px] ${
+                            isColCurrent
+                              ? 'bg-[color-mix(in_srgb,var(--ok-bg)_45%,transparent)] text-[var(--ok-fg)]'
+                              : 'text-[var(--ink)]'
+                          }`}
                         >
-                          {spec.name}
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{spec.name}</span>
+                            {isColCurrent && (
+                              <span className="t-small font-semibold uppercase tracking-[0.06em]">
+                                ({language === 'ar'
+                                  ? 'الحالية'
+                                  : language === 'fr'
+                                  ? 'Actuelle'
+                                  : 'Current'})
+                              </span>
+                            )}
+                          </span>
                         </th>
                       );
                     })}
@@ -1401,11 +1453,14 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                       {PAID_TIER_ORDER.map((tierKey) => {
                         const val = row.values[tierKey];
                         const isDash = val === '—';
+                        const isColCurrent = isTierCurrentExact(tierKey);
                         const isScaleHighlight = row.highlightScale && tierKey === 'scale';
                         return (
                           <td
                             key={tierKey}
                             className={`py-[var(--s3,12px)] px-[var(--s4,16px)] ${
+                              isColCurrent ? 'bg-[color-mix(in_srgb,var(--ok-bg)_28%,transparent)] ' : ''
+                            }${
                               isDash
                                 ? 'text-[var(--text-3)]'
                                 : isScaleHighlight

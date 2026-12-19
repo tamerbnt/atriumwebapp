@@ -575,7 +575,11 @@ export class SegmentedBlobController implements SpringBody {
       this.L.k = movingRight ? 200 : 420;
     }
     this.index = idx;
-    if (animate) {
+    const instant =
+      Motion.isInstant ||
+      (typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
+    if (animate && !instant) {
       this.landNotified = false;
       this.aim();
       wakeBody(this);
@@ -692,11 +696,26 @@ export class PopoverMenuController implements SpringBody {
   setOpen(open: boolean) {
     if (this.open !== open) {
       this.open = open;
+      const instant =
+        Motion.isInstant ||
+        (typeof document !== 'undefined' &&
+          document.documentElement.getAttribute('data-atr-motion') === 'off');
       if (open) {
         this.measure();
+        if (instant) {
+          this.snap();
+          this.render();
+          return;
+        }
         this.render();
       } else {
         this.hover = null;
+        if (instant) {
+          this.snap();
+          this.render();
+          this.onClosed();
+          return;
+        }
       }
       wakeBody(this);
     }
@@ -756,9 +775,11 @@ export class PopoverMenuController implements SpringBody {
     }
     const curtain = Math.max(0, this.H * (1 - e));
     const clip =
-      this.side === 'down'
-        ? `inset(0 0 ${fmt(curtain)}px 0 round ${fmt(this.R)}px)`
-        : `inset(${fmt(curtain)}px 0 0 0 round ${fmt(this.R)}px)`;
+      e >= 0.999 && this.open
+        ? 'none'
+        : this.side === 'down'
+          ? `inset(0 0 ${fmt(curtain)}px 0 round ${fmt(this.R)}px)`
+          : `inset(${fmt(curtain)}px 0 0 0 round ${fmt(this.R)}px)`;
     if (clip !== this.lastClip) {
       ps.clipPath = clip;
       this.lastClip = clip;

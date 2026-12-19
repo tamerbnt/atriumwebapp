@@ -143,8 +143,6 @@ export function isSettingsTabVisibleForContext(params: {
       return phase2_5On && isRemindersEligibleCategory(category, capabilities);
     case 'security_rbac':
       return phase2_5On && isSecurityPinLockoutRelevant(category, businessSize);
-    case 'platform_governance':
-      return phase2_5On && isPlatformApiVisibleForCategory(category);
     case 'branches_devices':
       return isBranchesDevicesVisibleForCategory(category, capabilities, businessSize);
     default:

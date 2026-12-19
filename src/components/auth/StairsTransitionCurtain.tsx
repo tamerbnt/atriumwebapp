@@ -46,6 +46,14 @@ export const StairsTransitionCurtain: React.FC<StairsTransitionCurtainProps> = (
   isAr,
   phase = 'single',
 }) => {
+  if (
+    columnCount <= 0 ||
+    (typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off')
+  ) {
+    return null;
+  }
+
   return (
     <div
       className="stairs-curtain-root"

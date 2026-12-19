@@ -7,7 +7,6 @@ import React, {
   useLayoutEffect,
   useRef,
   useState,
-  useTransition,
 } from 'react';
 import { BeadTabsController, wakeBeadBody } from './beadPhysics';
 import { Motion } from '../../../utils/atriumSprings';
@@ -67,14 +66,7 @@ export const BeadTabs = React.memo(
     const [internalValue, setInternalValue] = useState<string>(
       defaultValue !== undefined ? defaultValue : firstEnabled
     );
-    const [pendingValue, setPendingValue] = useState<string | null>(null);
-    const [isPending, startTransition] = useTransition();
-
-    const currentValue = isControlled
-      ? pendingValue !== null
-        ? pendingValue
-        : controlledValue
-      : internalValue;
+    const currentValue = isControlled ? controlledValue : internalValue;
 
     const selectedIndex = Math.max(
       0,
@@ -113,12 +105,6 @@ export const BeadTabs = React.memo(
 
     useImperativeHandle(ref, () => scrollRef.current as HTMLDivElement);
 
-    // Clear optimistic pending selection once transition settles
-    useEffect(() => {
-      if (!isPending && pendingValue !== null) {
-        setPendingValue(null);
-      }
-    }, [isPending, pendingValue]);
 
     const refreshRtl = useCallback(() => {
       const el = scrollRef.current;
@@ -201,23 +187,10 @@ export const BeadTabs = React.memo(
         ctrlRef.current?.setIndex(idx, true);
         if (!isControlled) {
           setInternalValue(val);
-        } else if (val !== currentValueRef.current) {
-          if (onTransitionSettleRef.current) {
-            setPendingValue(null);
-          } else {
-            setPendingValue(val);
-          }
         }
         if (val !== currentValueRef.current) {
-          if (onTransitionSettleRef.current) {
-            onValueChange?.(val);
-            onChange?.(val);
-          } else {
-            startTransition(() => {
-              onValueChange?.(val);
-              onChange?.(val);
-            });
-          }
+          onValueChange?.(val);
+          onChange?.(val);
         }
         if (focus) {
           tabRefs.current[idx]?.focus({ preventScroll: true });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { MotionConfig } from 'motion/react';
 import {
   useAtriumSelector,
   useAtriumStoreLifecycle,
@@ -313,6 +314,7 @@ export default function App() {
     isTopBarAutoHide,
     isFocusMode,
     isListPodExpanded,
+    motionTier,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -330,6 +332,7 @@ export default function App() {
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       isFocusMode: s.isFocusMode ?? false,
       isListPodExpanded: s.isListPodExpanded,
+      motionTier: s.motionTier || 'full',
     }),
     shallowEqualObjects
   );
@@ -529,6 +532,7 @@ export default function App() {
       });
       dashboardCurtainRafsRef.current = [];
       pendingTransitionReadyRef.current = null;
+      isDashboardCurtainLockedRef.current = false;
       if (isTransitionActiveRef.current) {
         isTransitionActiveRef.current = false;
         setMotionGovernorPaused(false);
@@ -2228,11 +2232,19 @@ export default function App() {
     }
 
     const isGuideActive = guideSnap.mode === 'tour' || guideSnap.mode === 'micro';
-    if (skipNextRouteSettleDelayRef.current || motion.reduced || motion.instant || isGuideActive) {
+    const isDomMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (
+      skipNextRouteSettleDelayRef.current ||
+      motionTier === 'off' ||
+      isDomMotionOff ||
+      motion.reduced ||
+      motion.instant ||
+      isGuideActive
+    ) {
       skipNextRouteSettleDelayRef.current = false;
-      React.startTransition(() => {
-        setSettledRouteKey(currentRouteKey);
-      });
+      setSettledRouteKey(currentRouteKey);
       return;
     }
 
@@ -2240,9 +2252,7 @@ export default function App() {
     // liquid pill glides smoothly, then mount the destination screen concurrently via startTransition.
     routeSettleTimerRef.current = setTimeout(() => {
       routeSettleTimerRef.current = null;
-      React.startTransition(() => {
-        setSettledRouteKey(currentRouteKey);
-      });
+      setSettledRouteKey(currentRouteKey);
     }, 135);
 
     return () => {
@@ -2251,7 +2261,7 @@ export default function App() {
         routeSettleTimerRef.current = null;
       }
     };
-  }, [currentRouteKey, settledRouteKey, guideSnap.mode]);
+  }, [currentRouteKey, settledRouteKey, guideSnap.mode, motionTier]);
 
   const renderedActiveScreen = useMemo(() => {
     if (isScreenTransitioning) return null;
@@ -2312,7 +2322,17 @@ export default function App() {
     ) => {
       if (isDashboardCurtainLockedRef.current) return;
 
-      if (typeof window === 'undefined' || motion.reduced || motion.instant) {
+      const isDomMotionOff =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-atr-motion') === 'off';
+
+      if (
+        typeof window === 'undefined' ||
+        isDomMotionOff ||
+        motion.reduced ||
+        motion.instant
+      ) {
+        skipNextRouteSettleDelayRef.current = true;
         commitSwap();
         return;
       }
@@ -2346,34 +2366,54 @@ export default function App() {
         return timer;
       };
 
+      const finishCurtain = (immediateSettle = false) => {
+        if (dashboardCurtainIdRef.current !== id) return;
+        dashboardCurtainTimersRef.current.forEach(clearTimeout);
+        dashboardCurtainTimersRef.current = [];
+        dashboardCurtainRafsRef.current.forEach((rafId) => {
+          if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        });
+        dashboardCurtainRafsRef.current = [];
+
+        pendingTransitionReadyRef.current = null;
+        isDashboardCurtainLockedRef.current = false;
+        setDashboardCurtain((prev) => (prev && prev.id === id ? null : prev));
+
+        if (isTransitionActiveRef.current) {
+          isTransitionActiveRef.current = false;
+          setMotionGovernorPaused(false);
+          setAtriumPersistDeferred(false);
+        }
+
+        if (immediateSettle) {
+          setIsPostCurtainSettling(false);
+        } else {
+          scheduleTimer(() => {
+            setIsPostCurtainSettling(false);
+          }, 180);
+        }
+      };
+
       const startExitPhase = () => {
         const currentPending = pendingTransitionReadyRef.current;
         if (!currentPending || currentPending.id !== id || currentPending.exitStarted) return;
         currentPending.exitStarted = true;
 
+        let exitBegun = false;
         const beginExit = () => {
-          if (pendingTransitionReadyRef.current?.id !== id) return;
+          if (exitBegun || pendingTransitionReadyRef.current?.id !== id) return;
+          exitBegun = true;
           setDashboardCurtain((prev) =>
             prev && prev.id === id ? { ...prev, phase: 'exit' } : prev
           );
 
           scheduleTimer(() => {
-            pendingTransitionReadyRef.current = null;
-            isDashboardCurtainLockedRef.current = false;
-            setDashboardCurtain((prev) => (prev && prev.id === id ? null : prev));
-
-            if (isTransitionActiveRef.current) {
-              isTransitionActiveRef.current = false;
-              setMotionGovernorPaused(false);
-              setAtriumPersistDeferred(false);
-            }
-
-            scheduleTimer(() => {
-              setIsPostCurtainSettling(false);
-            }, 180);
+            finishCurtain(false);
           }, STAIRS_EXIT_DURATION_MS);
         };
 
+        // Always pair nested rAFs with a timeout fallback so background/throttled tabs never freeze the curtain.
+        scheduleTimer(beginExit, 64);
         if (typeof requestAnimationFrame === 'function') {
           const raf1 = requestAnimationFrame(() => {
             const raf2 = requestAnimationFrame(() => {
@@ -2394,6 +2434,23 @@ export default function App() {
         triggerExit: startExitPhase,
       };
 
+      // Hard maximum-duration watchdog so opaque columns can never remain stuck over the viewport.
+      const maxCurtainMs = STAIRS_SWAP_DELAY_MS + 700 + 750 + STAIRS_EXIT_DURATION_MS + 600;
+      scheduleTimer(() => {
+        const currentPending = pendingTransitionReadyRef.current;
+        if (!currentPending || currentPending.id !== id) return;
+        if (!currentPending.committed) {
+          currentPending.committed = true;
+          skipNextRouteSettleDelayRef.current = true;
+          try {
+            commitSwap();
+          } catch (err) {
+            console.error('[App] Curtain watchdog swap error:', err);
+          }
+        }
+        finishCurtain(true);
+      }, maxCurtainMs);
+
       const enterCoverReady = new Promise<void>((resolve) => {
         scheduleTimer(resolve, STAIRS_SWAP_DELAY_MS);
       });
@@ -2406,10 +2463,16 @@ export default function App() {
 
       void Promise.all([enterCoverReady, preloadBounded]).then(() => {
         const currentPending = pendingTransitionReadyRef.current;
-        if (!currentPending || currentPending.id !== id) return;
+        if (!currentPending || currentPending.id !== id || currentPending.committed) return;
         currentPending.committed = true;
         skipNextRouteSettleDelayRef.current = true;
-        commitSwap();
+        try {
+          commitSwap();
+        } catch (err) {
+          console.error('[App] Curtain swap error:', err);
+          finishCurtain(true);
+          return;
+        }
 
         if (options?.exitImmediatelyAfterCommit) {
           startExitPhase();
@@ -2564,30 +2627,36 @@ export default function App() {
     }
   }, []);
 
+  const motionReducedSetting =
+    motionTier === 'off' ? 'always' : motionTier === 'lite' ? 'user' : 'never';
+
   if (verifyParamToken) {
     return (
-      <AppleOverscrollProvider>
-        <React.Suspense fallback={<ScreenSuspenseFallback />}>
-          <PublicVerifyScreen
-            rawToken={verifyParamToken}
-            language={language}
-            isAuthenticated={isAuthenticated}
-            onContinueToApp={clearVerifyParam}
-            onOpenInWorkspace={() => {
-              const tok = verifyParamToken;
-              clearVerifyParam();
-              window.setTimeout(() => {
-                emitScanEvent(tok, 'camera');
-              }, 120);
-            }}
-          />
-        </React.Suspense>
-        <ToastStack />
-      </AppleOverscrollProvider>
+      <MotionConfig reducedMotion={motionReducedSetting}>
+        <AppleOverscrollProvider>
+          <React.Suspense fallback={<ScreenSuspenseFallback />}>
+            <PublicVerifyScreen
+              rawToken={verifyParamToken}
+              language={language}
+              isAuthenticated={isAuthenticated}
+              onContinueToApp={clearVerifyParam}
+              onOpenInWorkspace={() => {
+                const tok = verifyParamToken;
+                clearVerifyParam();
+                window.setTimeout(() => {
+                  emitScanEvent(tok, 'camera');
+                }, 120);
+              }}
+            />
+          </React.Suspense>
+          <ToastStack />
+        </AppleOverscrollProvider>
+      </MotionConfig>
     );
   }
 
   return (
+    <MotionConfig reducedMotion={motionReducedSetting}>
     <AppleOverscrollProvider>
       {isGmpQuotaExceeded && (
         <div
@@ -2903,5 +2972,6 @@ export default function App() {
       <OfflineIndicator />
       <GlobalPrintRecoveryOverlay />
     </AppleOverscrollProvider>
+    </MotionConfig>
   );
 }

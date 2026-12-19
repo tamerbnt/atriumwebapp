@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle, useTransition } from 'react';
+import React, { forwardRef, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle } from 'react';
 import { SegmentedBlobController } from '../../../utils/atriumSprings';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { playSelectionSound } from '../../../utils/soundEngine';
@@ -105,14 +105,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
     const [internalValue, setInternalValue] = useState<string>(
       defaultValue !== undefined ? defaultValue : firstEnabled
     );
-    const [pendingValue, setPendingValue] = useState<string | null>(null);
-    const [isPending, startTransition] = useTransition();
-
-    const currentValue = isControlled
-      ? pendingValue !== null
-        ? pendingValue
-        : controlledValue
-      : internalValue;
+    const currentValue = isControlled ? controlledValue : internalValue;
 
     const selectedIndex = Math.max(
       0,
@@ -137,32 +130,13 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
 
     useImperativeHandle(ref, () => rootRef.current as HTMLDivElement);
 
-    useEffect(() => {
-      if (!isPending && pendingValue !== null) {
-        setPendingValue(null);
-      }
-    }, [isPending, pendingValue]);
-
     const handleSelect = (val: string, idx: number) => {
       controllerRef.current?.setIndex(idx, true);
       if (!isControlled) {
         setInternalValue(val);
-      } else if (val !== currentValue) {
-        if (onTransitionSettleRef.current) {
-          setPendingValue(null);
-        } else {
-          setPendingValue(val);
-        }
       }
-      if (onTransitionSettleRef.current) {
-        onValueChange?.(val);
-        onChange?.(val);
-      } else {
-        startTransition(() => {
-          onValueChange?.(val);
-          onChange?.(val);
-        });
-      }
+      onValueChange?.(val);
+      onChange?.(val);
     };
 
     const optionsLayoutKey = options
