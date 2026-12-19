@@ -265,18 +265,30 @@ export function createDefaultSecurityPolicy(params: {
     accountId: params.accountId,
     businessId: params.businessId,
     owner2faEnabled: false,
+    owner2faConfigured: false,
     owner2faRecoveryHashes: [],
+    owner2faRecoveryCount: 0,
     sessionTimeoutMinutes: 15,
     pinLockMaxAttempts: 5,
     pinLockoutSeconds: 300,
-    requirePinOnIdle: true,
-    logSensitiveReads: true,
+    requirePinOnIdle: false,
+    logSensitiveReads: false,
     dataRetentionDays: 1825,
     law1807ReviewStatus: 'pending_counsel_review',
     version: 1,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
+}
+
+export function isOwner2faEffectivelyConfigured(
+  policy: SecurityWorkspacePolicy | undefined | null
+): boolean {
+  if (!policy || !policy.owner2faEnabled) return false;
+  if (typeof policy.owner2faConfigured === 'boolean') {
+    return policy.owner2faConfigured;
+  }
+  return Boolean(policy.owner2faVerifier || (policy.owner2faSecretMasked && policy.owner2faVerifiedAt));
 }
 
 export function evaluatePinAttemptLockout(
@@ -340,7 +352,7 @@ export function evaluateSessionIdleTimeout(
   lastActivityAtMs: number,
   timeoutMinutes: number,
   nowMs = Date.now(),
-  requirePinOnIdle = true
+  requirePinOnIdle = false
 ): { shouldLock: boolean; idleMs: number; thresholdMs: number } {
   const safeMinutes = Math.max(1, timeoutMinutes || 15);
   const thresholdMs = safeMinutes * 60_000;

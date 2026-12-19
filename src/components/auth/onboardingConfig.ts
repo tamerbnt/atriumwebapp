@@ -54,7 +54,10 @@ const DEFAULT_WILAYA_CODE = String(
  * live/production sessions start with clean empty inputs so zero sample identities leak.
  */
 export function getOnboardingInitialDefaults(): OnboardingInitialDefaults {
-  if (isDemoModeEnabled()) {
+  const isDevRuntime =
+    typeof import.meta !== 'undefined' &&
+    Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+  if (isDevRuntime && isDemoModeEnabled()) {
     return {
       fullName: 'Mehdi Samih',
       email: 'mehdisamih79@gmail.com',

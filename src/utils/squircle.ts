@@ -853,32 +853,43 @@ function unregisterNode(el: HTMLElement): void {
 // Pending subtree roots queued from MutationObserver addedNodes callbacks.
 // Coalesced into a single idle/RAF scan to avoid flooding the main thread
 // when React mounts 100+ components simultaneously during a screen transition.
-let pendingScanRoots: HTMLElement[] = [];
+let pendingScanRoots = new Set<HTMLElement>();
 let scanCoalesceId: ReturnType<typeof setTimeout> | null = null;
 
 function flushPendingScanRoots(): void {
   scanCoalesceId = null;
-  const roots = pendingScanRoots;
-  pendingScanRoots = [];
+  const roots = Array.from(pendingScanRoots);
+  pendingScanRoots.clear();
 
-  // De-duplicate roots: if root A contains root B, scanSubtree(A) already covers B
-  const uniqueRoots: HTMLElement[] = [];
+  // Filter out disconnected roots first
+  const liveRoots: HTMLElement[] = [];
   for (let i = 0; i < roots.length; i++) {
-    const r = roots[i];
-    let isContained = false;
-    for (let j = 0; j < roots.length; j++) {
-      if (i !== j && roots[j].contains(r)) {
-        isContained = true;
-        break;
-      }
-    }
-    if (!isContained) {
-      uniqueRoots.push(r);
+    if (roots[i].isConnected) {
+      liveRoots.push(roots[i]);
     }
   }
+  if (liveRoots.length === 0) return;
 
-  for (let i = 0; i < uniqueRoots.length; i++) {
-    scanSubtree(uniqueRoots[i]);
+  // De-duplicate containment for normal batches; skip O(N²) check on very large bursts
+  if (liveRoots.length <= 32) {
+    for (let i = 0; i < liveRoots.length; i++) {
+      const r = liveRoots[i];
+      let isContained = false;
+      for (let j = 0; j < liveRoots.length; j++) {
+        if (i !== j && liveRoots[j].contains(r)) {
+          isContained = true;
+          break;
+        }
+      }
+      if (!isContained) {
+        scanSubtree(r);
+      }
+    }
+    return;
+  }
+
+  for (let i = 0; i < liveRoots.length; i++) {
+    scanSubtree(liveRoots[i]);
   }
 }
 
@@ -891,11 +902,10 @@ function enqueueScanRoot(el: HTMLElement): void {
   ) {
     return;
   }
-  pendingScanRoots.push(el);
+  pendingScanRoots.add(el);
   if (scanCoalesceId === null) {
     // Defer by one task (4 ms) to coalesce all MO callbacks from a single
-    // React commit before scanning the subtree. This prevents O(N²) behaviour
-    // when N elements are added in one React reconciliation pass.
+    // React commit before scanning the subtree.
     scanCoalesceId = setTimeout(flushPendingScanRoots, 4);
   }
 }
@@ -967,19 +977,31 @@ export function initSquircleEngine(): void {
           }
           continue;
         }
+        if (m.target instanceof Element && (m.target.tagName.toLowerCase() === 'svg' || m.target.hasAttribute('data-sq-stroke'))) {
+          continue;
+        }
         for (let j = 0; j < m.addedNodes.length; j++) {
           const node = m.addedNodes[j];
           if (node instanceof HTMLElement) {
             enqueueScanRoot(node);
           }
         }
-        for (let j = 0; j < m.removedNodes.length; j++) {
-          const node = m.removedNodes[j];
-          if (node instanceof HTMLElement) {
-            if (trackedElements.has(node)) unregisterNode(node);
-            const children = node.querySelectorAll<HTMLElement>('[data-sq]');
-            for (let k = 0; k < children.length; k++) {
-              unregisterNode(children[k]);
+        if (trackedElements.size > 0) {
+          for (let j = 0; j < m.removedNodes.length; j++) {
+            const node = m.removedNodes[j];
+            if (node instanceof HTMLElement) {
+              if (node.tagName.toLowerCase() === 'svg' || node.hasAttribute('data-sq-stroke')) {
+                continue;
+              }
+              if (trackedElements.has(node)) unregisterNode(node);
+              if (node.childElementCount > 0) {
+                const children = node.querySelectorAll<HTMLElement>('[data-sq]');
+                for (let k = 0; k < children.length; k++) {
+                  if (trackedElements.has(children[k])) {
+                    unregisterNode(children[k]);
+                  }
+                }
+              }
             }
           }
         }

@@ -175,7 +175,9 @@ export function sanitizeLogoSvg(rawSvg: string): { ok: boolean; svg?: string; er
   if (!input) {
     return { ok: false, error: 'SVG content is empty.' };
   }
-  if (Buffer.byteLength ? Buffer.byteLength(input, 'utf8') > MAX_CARD_LOGO_BYTES : input.length > MAX_CARD_LOGO_BYTES) {
+  const svgByteLength =
+    typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(input).length : input.length;
+  if (svgByteLength > MAX_CARD_LOGO_BYTES) {
     return { ok: false, error: 'SVG exceeds 1.5 MB limit.' };
   }
 

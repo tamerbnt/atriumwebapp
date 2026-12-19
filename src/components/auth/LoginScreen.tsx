@@ -151,7 +151,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   };
 
   const handleFastOwnerLogin = (ownerEmail: string = 'mehdisamih79@gmail.com') => {
-    if (!isDemoModeEnabled()) return;
+    const isDevRuntime =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+    if (!isDevRuntime || !isDemoModeEnabled()) return;
     const res = login(ownerEmail, 'owner2026');
     if (res.success) {
       markOnboardedSession();
@@ -668,7 +671,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   };
 
   const quickFillStaff = (staffEmail: string) => {
-    if (!isDemoModeEnabled()) return;
+    const isDevRuntime =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+    if (!isDevRuntime || !isDemoModeEnabled()) return;
     setEmail(staffEmail);
     setError(null);
     const res = login(staffEmail, 'demo123');

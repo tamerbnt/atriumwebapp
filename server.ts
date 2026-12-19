@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import compression from 'compression';
 import { createClient } from '@supabase/supabase-js';
 import {
   clearPinLockout,
@@ -13,8 +14,24 @@ import {
   verifyActingStaffToken,
 } from './src/server/actingStaffAuth';
 import {
+  beginOwner2faEnrollmentServer,
+  checkStepUpRateLimit,
+  clearDbPinLockout,
+  clearStepUpFailures,
+  confirmOwner2faEnrollmentServer,
+  disableOwner2faServer,
+  getDbPinLockStatus,
+  getSafeSecurityPolicy,
+  issueStepUpToken,
+  recordDbFailedPinAttempt,
+  recordStepUpFailure,
+  saveSecurityPolicySettings,
+  verifyOwner2faChallengeServer,
+  verifyStepUpToken,
+} from './src/server/mfaService';
+import {
   checkCgnatRateLimit,
-  createPublicSiteSubmission,
+  createPublicSiteSubmissionAsync,
   getPublicSiteById,
   hydratePublicSitesFromSupabase,
   listAllPublicSites,
@@ -694,11 +711,79 @@ function verifyAutoIdToken(token: string): {
 async function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '3mb' }));
+  const trustProxyEnv = (process.env.TRUST_PROXY || '').trim();
+  if (trustProxyEnv) {
+    if (trustProxyEnv === 'true') app.set('trust proxy', 1);
+    else if (trustProxyEnv === 'false') app.set('trust proxy', false);
+    else if (/^\d+$/.test(trustProxyEnv)) app.set('trust proxy', Number(trustProxyEnv));
+    else app.set('trust proxy', trustProxyEnv);
+  } else if (IS_PROD) {
+    app.set('trust proxy', 1);
+  }
+
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: (req, res) => {
+        if (/\.(?:woff2?|webp|png|jpe?g|avif|gif|ico|pdf|zip)$/i.test(req.path)) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    })
+  );
+
+  app.use(
+    express.json({
+      limit: '3mb',
+      verify: (req, _res, buf) => {
+        const cleanPath = (req.url || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+        if (cleanPath === '/api/crm/webhook') {
+          (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
+
+  const GLOBAL_CSP_REPORT_ONLY = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://maps.googleapis.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://maps.gstatic.com",
+    "frame-src 'self' https://www.google.com https://maps.google.com",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    ...(IS_PROD && process.env.ALLOW_FRAME_EMBEDDING !== 'true' ? ["frame-ancestors 'none'"] : []),
+  ].join('; ');
+
+  const getClientIp = (req: Request): string => {
+    const raw = (req.ip || req.socket.remoteAddress || '127.0.0.1').trim();
+    return raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+  };
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    if (IS_PROD && process.env.ALLOW_FRAME_EMBEDDING !== 'true') {
+      res.setHeader('X-Frame-Options', 'DENY');
+    }
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (IS_PROD && (req.secure || forwardedProto === 'https')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    if (!req.path.startsWith('/s/')) {
+      res.setHeader('Content-Security-Policy-Report-Only', GLOBAL_CSP_REPORT_ONLY);
+    }
     const configuredPublicOrigin = (process.env.PUBLIC_SITE_ORIGIN || '').trim();
     if (configuredPublicOrigin) {
       try {
@@ -906,7 +991,16 @@ async function createApp() {
     const expectedToken = process.env.CRM_WEBHOOK_VERIFY_TOKEN?.trim();
 
     if (mode === 'subscribe' && challenge) {
-      if (expectedToken && verifyToken !== expectedToken) {
+      if (!expectedToken) {
+        if (IS_PROD) {
+          res.status(503).json({ ok: false, error: 'Webhook verification token not configured' });
+          return;
+        }
+        console.warn('[CRM Webhook] CRM_WEBHOOK_VERIFY_TOKEN unset in non-prod; allowing subscription challenge.');
+      } else if (
+        verifyToken.length !== expectedToken.length ||
+        !crypto.timingSafeEqual(Buffer.from(verifyToken, 'utf8'), Buffer.from(expectedToken, 'utf8'))
+      ) {
         res.status(403).json({ ok: false, error: 'Webhook verification token mismatch' });
         return;
       }
@@ -919,10 +1013,17 @@ async function createApp() {
 
   app.post('/api/crm/webhook', (req, res) => {
     const sharedSecret = process.env.CRM_WEBHOOK_SECRET?.trim();
-    if (sharedSecret) {
+    if (!sharedSecret) {
+      if (IS_PROD) {
+        res.status(503).json({ ok: false, error: 'Webhook signing secret not configured' });
+        return;
+      }
+      console.warn('[CRM Webhook] CRM_WEBHOOK_SECRET unset in non-prod; skipping signature verification.');
+    } else {
       const incomingSecret =
         (req.headers['x-crm-webhook-secret'] as string | undefined)?.trim() || '';
-      const hubSig = (req.headers['x-hub-signature-256'] as string | undefined)?.trim() || '';
+      const hubSigRaw = (req.headers['x-hub-signature-256'] as string | undefined)?.trim() || '';
+      const hubSig = hubSigRaw.toLowerCase();
       let authorized = false;
 
       if (incomingSecret && incomingSecret.length === sharedSecret.length) {
@@ -931,12 +1032,11 @@ async function createApp() {
           Buffer.from(sharedSecret, 'utf8')
         );
       } else if (hubSig.startsWith('sha256=')) {
+        const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+        const bodyBytes = rawBody ?? Buffer.from(JSON.stringify(req.body || {}), 'utf8');
         const expected =
           'sha256=' +
-          crypto
-            .createHmac('sha256', sharedSecret)
-            .update(JSON.stringify(req.body || {}))
-            .digest('hex');
+          crypto.createHmac('sha256', sharedSecret).update(bodyBytes).digest('hex').toLowerCase();
         if (hubSig.length === expected.length) {
           authorized = crypto.timingSafeEqual(
             Buffer.from(hubSig, 'utf8'),
@@ -1094,21 +1194,25 @@ async function createApp() {
     let roleRank = typeof body.roleRank === 'number' ? body.roleRank : 1;
     const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
     const verifiedPinMatch = Boolean(body.verifiedPinMatch);
-    const policyMaxAttempts =
-      typeof body.maxAttempts === 'number' && Number.isFinite(body.maxAttempts)
-        ? Math.max(3, Math.min(20, Math.round(body.maxAttempts)))
-        : undefined;
-    const policyLockoutSeconds =
-      typeof body.lockoutSeconds === 'number' && Number.isFinite(body.lockoutSeconds)
-        ? Math.max(30, Math.min(3600, Math.round(body.lockoutSeconds)))
-        : undefined;
 
     if (!businessId) {
       res.status(400).json({ ok: false, error: 'Missing businessId' });
       return;
     }
 
-    const lock = getPinLockStatus(businessId, terminalId, Date.now(), policyMaxAttempts);
+    // Never trust client-supplied maxAttempts/lockoutSeconds; load authoritative DB policy instead.
+    let policyMaxAttempts = 5;
+    let policyLockoutSeconds = 300;
+    try {
+      const authUserForPolicy = (req as Request & { authUserId?: string }).authUserId || '';
+      const safePolicy = await getSafeSecurityPolicy(businessId, authUserForPolicy);
+      policyMaxAttempts = safePolicy.pinLockMaxAttempts;
+      policyLockoutSeconds = safePolicy.pinLockoutSeconds;
+    } catch {
+      // Keep strict server defaults if policy lookup is unavailable
+    }
+
+    const lock = await getDbPinLockStatus(businessId, terminalId, Date.now(), policyMaxAttempts);
     if (lock.locked) {
       res.status(429).json({
         ok: false,
@@ -1254,13 +1358,15 @@ async function createApp() {
               }
             }
             if (!callerBelongsToAccount) {
-              const nextLock = recordFailedPinAttempt(
+              const nextLock = await recordDbFailedPinAttempt({
+                accountId: staffRow.account_id ? String(staffRow.account_id) : null,
                 businessId,
                 terminalId,
-                Date.now(),
-                policyMaxAttempts,
-                policyLockoutSeconds
-              );
+                staffId: staffId || null,
+                nowMs: Date.now(),
+                maxAttempts: policyMaxAttempts,
+                lockoutSeconds: policyLockoutSeconds,
+              });
               res.status(403).json({
                 ok: false,
                 locked: nextLock.locked,
@@ -1317,26 +1423,28 @@ async function createApp() {
     }
 
     if (!serverPinVerified || !staffId) {
-      const nextLock = recordFailedPinAttempt(
+      const nextLock = await recordDbFailedPinAttempt({
+        accountId: (req as Request & { authUserId?: string }).authUserId || null,
         businessId,
         terminalId,
-        Date.now(),
-        policyMaxAttempts,
-        policyLockoutSeconds
-      );
+        staffId: staffId || null,
+        nowMs: Date.now(),
+        maxAttempts: policyMaxAttempts,
+        lockoutSeconds: policyLockoutSeconds,
+      });
       res.status(nextLock.locked ? 429 : 401).json({
         ok: false,
         locked: nextLock.locked,
         remainingAttempts: nextLock.remainingAttempts,
         retryAfterSeconds: nextLock.retryAfterSeconds,
         error: nextLock.locked
-          ? `Terminal locked after ${policyMaxAttempts ?? 5} failed PIN attempts.`
+          ? `Terminal locked after ${policyMaxAttempts} failed PIN attempts.`
           : 'Invalid PIN code.',
       });
       return;
     }
 
-    clearPinLockout(businessId, terminalId);
+    await clearDbPinLockout(businessId, terminalId);
     const issued = issueActingStaffToken({
       staffId,
       staffName: staffName || staffId,
@@ -1353,6 +1461,13 @@ async function createApp() {
   });
 
   app.post('/api/staff/pin-verify', (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`staff_pin_verify:${ip}`, 60);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
     const { token } = (req.body || {}) as { token?: string };
     const result = verifyActingStaffToken(typeof token === 'string' ? token : '');
     if (!result.valid || !result.claims) {
@@ -1371,6 +1486,567 @@ async function createApp() {
       ok: true,
       token: refreshed.token,
       claims: refreshed.claims,
+    });
+  });
+
+  // =========================================================================
+  // SECURITY POLICY, PASSWORD STEP-UP AUTH, SERVER-ENCRYPTED 2FA & UNLOCK
+  // =========================================================================
+  app.get('/api/security/policy', requireValidUserIfConfigured, async (req, res) => {
+    const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    try {
+      const policy = await getSafeSecurityPolicy(businessId, authz.ownerUserId);
+      const terminalId =
+        typeof req.query.terminalId === 'string' && req.query.terminalId.trim()
+          ? req.query.terminalId.trim()
+          : 'terminal_default';
+      const lockout = await getDbPinLockStatus(
+        businessId,
+        terminalId,
+        Date.now(),
+        policy.pinLockMaxAttempts
+      );
+      res.json({ ok: true, policy, lockout });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to load security policy',
+      });
+    }
+  });
+
+  app.put('/api/security/policy', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    try {
+      const policy = await saveSecurityPolicySettings({
+        businessId,
+        accountId: authz.ownerUserId,
+        updatedByStaffId: authz.staffId,
+        requirePinOnIdle:
+          typeof body.requirePinOnIdle === 'boolean' ? body.requirePinOnIdle : undefined,
+        sessionTimeoutMinutes:
+          body.sessionTimeoutMinutes != null ? Number(body.sessionTimeoutMinutes) : undefined,
+        pinLockMaxAttempts:
+          body.pinLockMaxAttempts != null ? Number(body.pinLockMaxAttempts) : undefined,
+        pinLockoutSeconds:
+          body.pinLockoutSeconds != null ? Number(body.pinLockoutSeconds) : undefined,
+        logSensitiveReads:
+          typeof body.logSensitiveReads === 'boolean' ? body.logSensitiveReads : undefined,
+      });
+      res.json({ ok: true, policy });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to update security policy',
+      });
+    }
+  });
+
+  app.post('/api/security/step-up', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!businessId || !email || !password) {
+      res.status(400).json({ ok: false, error: 'Email, password, and businessId are required.' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const authedReq = req as AuthedRequest;
+    const rateKey = `stepup:${businessId}:${authedReq.authUserId || email}`;
+    const rl = checkStepUpRateLimit(rateKey);
+    if (!rl.allowed) {
+      res.status(429).json({
+        ok: false,
+        error: `Too many failed password attempts. Try again in ${rl.retryAfterSeconds}s.`,
+        retryAfterSeconds: rl.retryAfterSeconds,
+      });
+      return;
+    }
+
+    const verifier = getSupabaseAuthVerifier();
+    let verified = false;
+    if (verifier) {
+      try {
+        const { data, error } = await verifier.auth.signInWithPassword({ email, password });
+        if (!error && data?.user) {
+          if (authedReq.authUserId && data.user.id !== authedReq.authUserId) {
+            recordStepUpFailure(rateKey);
+            res.status(403).json({
+              ok: false,
+              error: 'Credentials do not match the currently signed-in account.',
+            });
+            return;
+          }
+          verified = true;
+        }
+      } catch {
+        verified = false;
+      }
+    } else if (!IS_PROD) {
+      // Local/preview environment without Supabase configured: require non-empty password
+      verified = password.length >= 6;
+    } else {
+      res.status(503).json({
+        ok: false,
+        error: 'Authentication service is not configured on this server.',
+      });
+      return;
+    }
+
+    if (!verified) {
+      recordStepUpFailure(rateKey);
+      res.status(401).json({ ok: false, error: 'Invalid email or password.' });
+      return;
+    }
+
+    clearStepUpFailures(rateKey);
+    const issued = issueStepUpToken({
+      userId: authedReq.authUserId || authz.ownerUserId || email,
+      email,
+      businessId,
+    });
+    res.json({
+      ok: true,
+      stepUpToken: issued.token,
+      expiresAt: issued.expiresAt,
+      expiresInSeconds: issued.expiresInSeconds,
+    });
+  });
+
+  app.post('/api/security/2fa/enroll', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const stepUpToken = typeof body.stepUpToken === 'string' ? body.stepUpToken.trim() : '';
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const authedReq = req as AuthedRequest;
+    const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
+    if (!stepCheck.valid || !stepCheck.claims) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'step_up_required',
+        error: 'Please confirm your email and password before enabling 2FA.',
+      });
+      return;
+    }
+    try {
+      const enrollment = await beginOwner2faEnrollmentServer({
+        businessId,
+        accountId: authz.ownerUserId,
+        accountEmail: stepCheck.claims.email,
+      });
+      res.json({ ok: true, enrollment });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to start 2FA enrollment.',
+      });
+    }
+  });
+
+  app.post('/api/security/2fa/confirm', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const stepUpToken = typeof body.stepUpToken === 'string' ? body.stepUpToken.trim() : '';
+    const totpCode = typeof body.totpCode === 'string' ? body.totpCode.trim() : '';
+    if (!businessId || !totpCode) {
+      res.status(400).json({ ok: false, error: 'Missing businessId or 6-digit authenticator code.' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const authedReq = req as AuthedRequest;
+    const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
+    if (!stepCheck.valid) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'step_up_required',
+        error: 'Password verification expired. Please confirm your email and password again.',
+      });
+      return;
+    }
+    try {
+      const result = await confirmOwner2faEnrollmentServer({
+        businessId,
+        accountId: authz.ownerUserId,
+        totpCode,
+        updatedByStaffId: authz.staffId,
+      });
+      if (!result.ok) {
+        res.status(400).json({
+          ok: false,
+          errorCode: result.error,
+          error:
+            result.error === 'ENROLLMENT_EXPIRED'
+              ? 'Setup session expired. Start again to scan a new QR code.'
+              : result.error === 'NO_PENDING_ENROLLMENT'
+              ? 'No pending 2FA setup found. Start setup again.'
+              : 'Invalid 6-digit authenticator code.',
+        });
+        return;
+      }
+      res.json({ ok: true, policy: result.policy });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to confirm 2FA.',
+      });
+    }
+  });
+
+  app.post('/api/security/2fa/disable', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const stepUpToken = typeof body.stepUpToken === 'string' ? body.stepUpToken.trim() : '';
+    const verificationCode =
+      typeof body.verificationCode === 'string' ? body.verificationCode.trim() : '';
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const authedReq = req as AuthedRequest;
+    const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
+    if (!stepCheck.valid) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'step_up_required',
+        error: 'Please confirm your email and password before disabling 2FA.',
+      });
+      return;
+    }
+    try {
+      const result = await disableOwner2faServer({
+        businessId,
+        accountId: authz.ownerUserId,
+        verificationCode,
+        updatedByStaffId: authz.staffId,
+      });
+      if (!result.ok) {
+        res.status(400).json({
+          ok: false,
+          errorCode: result.error,
+          error: 'Invalid authenticator or recovery code.',
+        });
+        return;
+      }
+      res.json({ ok: true, policy: result.policy });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to disable 2FA.',
+      });
+    }
+  });
+
+  app.post('/api/security/unlock', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : undefined;
+    const terminalId =
+      typeof body.terminalId === 'string' && body.terminalId.trim()
+        ? body.terminalId.trim()
+        : 'terminal_default';
+    const mode = body.mode === 'password' ? 'password' : 'pin';
+    const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const totpOrRecoveryCode =
+      typeof body.totpOrRecoveryCode === 'string' ? body.totpOrRecoveryCode.trim() : '';
+    const staffIdHint = typeof body.staffId === 'string' ? body.staffId.trim() : '';
+
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId, branchId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const policy = await getSafeSecurityPolicy(businessId, authz.ownerUserId);
+    const lock = await getDbPinLockStatus(businessId, terminalId, Date.now(), policy.pinLockMaxAttempts);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: lock.retryAfterSeconds,
+        error: `Too many failed attempts. Retry in ${lock.retryAfterSeconds}s.`,
+      });
+      return;
+    }
+
+    const admin = getAdminSupabase();
+    const verifier = getSupabaseAuthVerifier();
+    let matchedStaff: {
+      id: string;
+      fullName: string;
+      email: string;
+      role: string;
+      roleRank: number;
+      branchId?: string;
+    } | null = null;
+
+    if (mode === 'password') {
+      if (!email || !password) {
+        res.status(400).json({ ok: false, error: 'Email and password are required.' });
+        return;
+      }
+      if (!verifier) {
+        if (!IS_PROD && password.length >= 6) {
+          matchedStaff = {
+            id: staffIdHint || authz.staffId || authz.ownerUserId || 'local_user',
+            fullName: email.split('@')[0],
+            email,
+            role: 'Owner',
+            roleRank: 8,
+            branchId,
+          };
+        } else {
+          res.status(503).json({ ok: false, error: 'Authentication service is not configured.' });
+          return;
+        }
+      } else {
+        try {
+          const { data, error } = await verifier.auth.signInWithPassword({ email, password });
+          if (error || !data?.user) {
+            const nextLock = await recordDbFailedPinAttempt({
+              accountId: authz.ownerUserId,
+              businessId,
+              terminalId,
+              staffId: staffIdHint || null,
+              maxAttempts: policy.pinLockMaxAttempts,
+              lockoutSeconds: policy.pinLockoutSeconds,
+            });
+            res.status(nextLock.locked ? 429 : 401).json({
+              ok: false,
+              locked: nextLock.locked,
+              retryAfterSeconds: nextLock.retryAfterSeconds,
+              error: nextLock.locked
+                ? `Too many failed attempts. Locked for ${nextLock.retryAfterSeconds}s.`
+                : 'Invalid email or password.',
+            });
+            return;
+          }
+          const resolvedRole =
+            data.user.id === authz.ownerUserId ? 'Owner' : 'Staff';
+          matchedStaff = {
+            id: staffIdHint || data.user.id,
+            fullName:
+              (typeof data.user.user_metadata?.full_name === 'string' &&
+                data.user.user_metadata.full_name) ||
+              data.user.email?.split('@')[0] ||
+              'User',
+            email: data.user.email || email,
+            role: resolvedRole,
+            roleRank: resolvedRole === 'Owner' ? 8 : 2,
+            branchId,
+          };
+          if (admin && UUID_RE.test(businessId)) {
+            const { data: stRow } = await admin
+              .from('staff')
+              .select('id, full_name, email, role, branch_id')
+              .eq('business_id', businessId)
+              .eq('auth_user_id', data.user.id)
+              .is('deleted_at', null)
+              .maybeSingle();
+            if (stRow) {
+              matchedStaff = {
+                id: String(stRow.id),
+                fullName: String(stRow.full_name || matchedStaff.fullName),
+                email: String(stRow.email || matchedStaff.email),
+                role: String(stRow.role || matchedStaff.role),
+                roleRank: isOwnerRoleName(String(stRow.role || '')) ? 8 : 2,
+                branchId: stRow.branch_id ? String(stRow.branch_id) : branchId,
+              };
+            }
+          }
+        } catch {
+          res.status(401).json({ ok: false, error: 'Failed to verify credentials.' });
+          return;
+        }
+      }
+    } else {
+      // PIN verification via Postgres verify_staff_pin RPC
+      if (!/^\d{4,8}$/.test(pin)) {
+        res.status(400).json({ ok: false, error: 'Enter a valid 4-digit PIN code.' });
+        return;
+      }
+      const authHeader = req.headers.authorization || '';
+      const bearerJwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+      const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+      let targetBranchUuid = branchId && UUID_RE.test(branchId) ? branchId : null;
+      if (!targetBranchUuid && admin && UUID_RE.test(businessId)) {
+        const { data: branchRow } = await admin
+          .from('branches')
+          .select('id')
+          .eq('business_id', businessId)
+          .is('deleted_at', null)
+          .limit(1)
+          .maybeSingle();
+        if (branchRow?.id) targetBranchUuid = String(branchRow.id);
+      }
+
+      if (bearerJwt && targetBranchUuid && supabaseUrl && supabaseAnonKey) {
+        const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${bearerJwt}` } },
+        });
+        const { data: rpcData, error: rpcErr } = await userClient.rpc('verify_staff_pin', {
+          p_branch_id: targetBranchUuid,
+          p_pin: pin,
+        });
+        if (!rpcErr && rpcData && typeof rpcData === 'object') {
+          const parsed = rpcData as {
+            success?: boolean;
+            staff?: {
+              id?: string;
+              full_name?: string;
+              email?: string;
+              role?: string;
+              business_id?: string | null;
+              branch_id?: string | null;
+            };
+          };
+          if (
+            parsed.success &&
+            parsed.staff &&
+            (!parsed.staff.business_id || parsed.staff.business_id === businessId)
+          ) {
+            const role = String(parsed.staff.role || 'Staff');
+            matchedStaff = {
+              id: String(parsed.staff.id || staffIdHint || ''),
+              fullName: String(parsed.staff.full_name || 'Operator'),
+              email: String(parsed.staff.email || ''),
+              role,
+              roleRank: isOwnerRoleName(role) ? 8 : 2,
+              branchId: parsed.staff.branch_id || targetBranchUuid,
+            };
+          }
+        }
+      } else if (!admin && !IS_PROD) {
+        // Offline/local preview fallback lets client handle local staff check
+        res.json({ ok: false, fallbackToLocal: true });
+        return;
+      }
+
+      if (!matchedStaff) {
+        const nextLock = await recordDbFailedPinAttempt({
+          accountId: authz.ownerUserId,
+          businessId,
+          terminalId,
+          staffId: staffIdHint || null,
+          maxAttempts: policy.pinLockMaxAttempts,
+          lockoutSeconds: policy.pinLockoutSeconds,
+        });
+        res.status(nextLock.locked ? 429 : 401).json({
+          ok: false,
+          locked: nextLock.locked,
+          remainingAttempts: nextLock.remainingAttempts,
+          retryAfterSeconds: nextLock.retryAfterSeconds,
+          error: nextLock.locked
+            ? `Too many failed PIN attempts. Locked for ${nextLock.retryAfterSeconds}s.`
+            : 'Invalid 4-digit PIN code.',
+        });
+        return;
+      }
+    }
+
+    // Server-side 2FA challenge strictly for owner/executive ONLY when genuinely configured
+    const isOwnerCandidate =
+      isOwnerRoleName(matchedStaff.role) || matchedStaff.roleRank >= 8;
+    if (isOwnerCandidate) {
+      const mfaCheck = await verifyOwner2faChallengeServer({
+        businessId,
+        accountId: authz.ownerUserId,
+        code: totpOrRecoveryCode,
+      });
+      if (mfaCheck.required && !mfaCheck.ok) {
+        if (totpOrRecoveryCode) {
+          const nextLock = await recordDbFailedPinAttempt({
+            accountId: authz.ownerUserId,
+            businessId,
+            terminalId,
+            staffId: matchedStaff.id,
+            maxAttempts: policy.pinLockMaxAttempts,
+            lockoutSeconds: policy.pinLockoutSeconds,
+          });
+          res.status(nextLock.locked ? 429 : 401).json({
+            ok: false,
+            requires2fa: true,
+            locked: nextLock.locked,
+            retryAfterSeconds: nextLock.retryAfterSeconds,
+            matchedUserName: matchedStaff.fullName,
+            error: nextLock.locked
+              ? `Too many failed attempts. Locked for ${nextLock.retryAfterSeconds}s.`
+              : 'Invalid authenticator or recovery code.',
+          });
+          return;
+        }
+        res.json({
+          ok: false,
+          requires2fa: true,
+          matchedUserName: matchedStaff.fullName,
+        });
+        return;
+      }
+    }
+
+    await clearDbPinLockout(businessId, terminalId);
+    const issued = issueActingStaffToken({
+      staffId: matchedStaff.id,
+      staffName: matchedStaff.fullName,
+      role: matchedStaff.role,
+      roleRank: matchedStaff.roleRank,
+      businessId,
+      branchId: matchedStaff.branchId || branchId,
+    });
+    const updatedPolicy = await getSafeSecurityPolicy(businessId, authz.ownerUserId);
+    res.json({
+      ok: true,
+      token: issued.token,
+      claims: issued.claims,
+      staff: matchedStaff,
+      policy: updatedPolicy,
     });
   });
 
@@ -2029,14 +2705,9 @@ async function createApp() {
     const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : '';
     const expectedAccountId =
       typeof body.expectedAccountId === 'string' ? body.expectedAccountId.trim() : '';
-    const maxAttempts =
-      typeof body.maxAttempts === 'number' && Number.isFinite(body.maxAttempts)
-        ? Math.max(3, Math.min(20, Math.round(body.maxAttempts)))
-        : 5;
-    const lockoutSeconds =
-      typeof body.lockoutSeconds === 'number' && Number.isFinite(body.lockoutSeconds)
-        ? Math.max(30, Math.min(3600, Math.round(body.lockoutSeconds)))
-        : 15 * 60;
+    // Enforce authoritative server-side lockout policy; never trust client-supplied thresholds.
+    const maxAttempts = 5;
+    const lockoutSeconds = 15 * 60;
 
     if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
       res.status(400).json({ ok: false, errorCode: 'INVALID_EMAIL', error: 'A valid email address is required.' });
@@ -2406,14 +3077,9 @@ async function createApp() {
     const body = (req.body || {}) as Record<string, unknown>;
     const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const maxAttempts =
-      typeof body.maxAttempts === 'number' && Number.isFinite(body.maxAttempts)
-        ? Math.max(3, Math.min(20, Math.round(body.maxAttempts)))
-        : 6;
-    const lockoutSeconds =
-      typeof body.lockoutSeconds === 'number' && Number.isFinite(body.lockoutSeconds)
-        ? Math.max(30, Math.min(3600, Math.round(body.lockoutSeconds)))
-        : 10 * 60;
+    // Enforce authoritative server-side lockout policy; never trust client-supplied thresholds.
+    const maxAttempts = 6;
+    const lockoutSeconds = 10 * 60;
 
     if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
       res.status(400).json({ ok: false, errorCode: 'INVALID_EMAIL', error: 'A valid email address is required.' });
@@ -2870,12 +3536,9 @@ async function createApp() {
     res.status(204).end();
   });
 
-  app.post('/api/public/sites/:slug/submit', (req, res) => {
+  app.post('/api/public/sites/:slug/submit', async (req, res) => {
     const slug = String(req.params.slug || '');
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] || '');
     const rl = checkCgnatRateLimit({ ip, userAgent, slug });
     if (!rl.allowed) {
@@ -2883,7 +3546,7 @@ async function createApp() {
       res.status(429).json({ ok: false, error: 'Too many requests. Please wait a moment.' });
       return;
     }
-    const result = createPublicSiteSubmission(slug, (req.body || {}) as any);
+    const result = await createPublicSiteSubmissionAsync(slug, (req.body || {}) as any);
     if (!result.ok) {
       const errResult = result as { ok: false; statusCode: number; error: string };
       res.status(errResult.statusCode).json({ ok: false, error: errResult.error });
@@ -3917,10 +4580,24 @@ async function createApp() {
 
   // Public card preview JSON API (non-sensitive only; revoked/rotated returns Card no longer valid)
   app.get('/api/cards/public/:token', async (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`card_public:${ip}`, 120);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(429).json({ ok: false, message: 'Too many requests' });
+      return;
+    }
     const token = String(req.params.token || '').trim();
     const resolved = await resolveCardToken(token);
     res.setHeader('Cache-Control', 'private, no-store');
     if (!resolved.found || !resolved.card || resolved.status === 'revoked') {
+      const missRl = checkCardScanRateLimit(`card_public_miss:${ip}`, 40);
+      if (!missRl.allowed) {
+        res.setHeader('Retry-After', String(missRl.retryAfterSec));
+        res.status(429).json({ ok: false, message: 'Too many requests' });
+        return;
+      }
       res.status(resolved.status === 'revoked' ? 410 : 404).json({
         ok: false,
         valid: false,
@@ -3953,10 +4630,7 @@ async function createApp() {
 
   // Dynamic public QR PNG for email embedding (never stored in Supabase Storage)
   app.get('/c/:token/qr.png', async (req, res) => {
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const ip = getClientIp(req);
     const rl = checkCardScanRateLimit(`qr_png:${ip}`, 180);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(rl.retryAfterSec));
@@ -3978,6 +4652,15 @@ async function createApp() {
 
   // Public QR short-URL landing route (/c/:token) — zero sensitive PII
   app.get('/c/:token', async (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkCardScanRateLimit(`card_html:${ip}`, 120);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).type('html').send('<!doctype html><meta charset="utf-8"><title>Too many requests</title><p>Too many requests. Please wait a moment and try again.</p>');
+      return;
+    }
     const token = String(req.params.token || '').trim();
     const origin =
       process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
@@ -3987,8 +4670,14 @@ async function createApp() {
       phoneLast4Input,
       rewardSnapshot,
     });
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (statusCode === 404 || statusCode === 410) {
+      const missRl = checkCardScanRateLimit(`card_html_miss:${ip}`, 40);
+      if (!missRl.allowed) {
+        res.setHeader('Retry-After', String(missRl.retryAfterSec));
+        res.status(429).type('html').send('<!doctype html><meta charset="utf-8"><title>Too many requests</title><p>Too many requests. Please wait a moment and try again.</p>');
+        return;
+      }
+    }
     res.status(statusCode).type('html').send(html);
   });
 
@@ -4020,8 +4709,36 @@ async function createApp() {
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir, { index: false }));
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        immutable: true,
+        maxAge: '1y',
+        index: false,
+      })
+    );
+    app.use('/assets', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).type('text/plain').send('Asset not found');
+    });
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('manifest.webmanifest')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
@@ -4042,6 +4759,12 @@ async function createApp() {
       .filter(([, val]) => !val || val.trim().length < 16)
       .map(([name]) => name);
     if (missingSecrets.length > 0) {
+      if (process.env.REQUIRE_PROD_SECRETS === 'true') {
+        console.error(
+          `[Atrium Server] Fatal: missing persistent signing/encryption env vars (${missingSecrets.join(', ')}) with REQUIRE_PROD_SECRETS=true.`
+        );
+        process.exit(1);
+      }
       console.warn(
         `[Atrium Server] Production startup warning: persistent signing/encryption env vars unset or <16 chars (${missingSecrets.join(', ')}); ephemeral keys will reset across restarts.`
       );

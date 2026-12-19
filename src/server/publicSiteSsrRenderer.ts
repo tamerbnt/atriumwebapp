@@ -172,7 +172,7 @@ const SELF_HOSTED_FONTS_CSS = `
   font-family: 'Allo';
   font-style: normal;
   font-weight: 100 900;
-  font-display: block;
+  font-display: swap;
   src: url('/fonts/AlloVariableFriendly.woff2') format('woff2');
 }
 @font-face {

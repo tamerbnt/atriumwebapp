@@ -917,7 +917,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     }
 
     window.addEventListener('resize', scheduleReposition);
-    window.addEventListener('scroll', scheduleReposition, true);
+    window.addEventListener('scroll', scheduleReposition, { capture: true, passive: true });
     return () => {
       if (raf) cancelAnimationFrame(raf);
       resizeObserverRef.current?.disconnect();

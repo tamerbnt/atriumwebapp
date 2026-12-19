@@ -8247,9 +8247,11 @@ export interface SecurityWorkspacePolicy {
   accountId: string;
   businessId: string;
   owner2faEnabled: boolean;
+  owner2faConfigured?: boolean;
   owner2faSecretMasked?: string;
   owner2faVerifier?: string;
   owner2faRecoveryHashes: string[];
+  owner2faRecoveryCount?: number;
   owner2faVerifiedAt?: string;
   sessionTimeoutMinutes: number;
   pinLockMaxAttempts: number;

@@ -11,22 +11,69 @@ import type {
   SecurityWorkspacePolicy,
 } from '../../../types/index';
 
+const SAFE_SECURITY_POLICY_COLUMNS = [
+  'id',
+  'account_id',
+  'business_id',
+  'owner_2fa_enabled',
+  'owner_2fa_secret_masked',
+  'owner_2fa_verified_at',
+  'session_timeout_minutes',
+  'pin_lock_max_attempts',
+  'pin_lockout_seconds',
+  'require_pin_on_idle',
+  'log_sensitive_reads',
+  'data_retention_days',
+  'law_18_07_review_status',
+  'counsel_review_notes',
+  'updated_by_staff_id',
+  'version',
+  'created_at',
+  'updated_at',
+  'deleted_at',
+].join(', ');
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data } = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // Unauthenticated local preview fallback
+    }
+  }
+  return headers;
+}
+
 export function mapSecurityPolicyFromDb(row: any): SecurityWorkspacePolicy {
+  const hasMasked = Boolean(row.owner_2fa_secret_masked);
+  const hasVerified = Boolean(row.owner_2fa_verified_at);
+  const rawEnabled = Boolean(row.owner_2fa_enabled);
+  const configured =
+    typeof row.owner2faConfigured === 'boolean'
+      ? row.owner2faConfigured
+      : rawEnabled && hasMasked && hasVerified;
   return {
     id: row.id,
     accountId: row.account_id,
     businessId: row.business_id,
-    owner2faEnabled: Boolean(row.owner_2fa_enabled),
-    owner2faSecretMasked: row.owner_2fa_secret_masked || undefined,
+    owner2faEnabled: rawEnabled && configured,
+    owner2faConfigured: configured,
+    owner2faSecretMasked: configured ? row.owner_2fa_secret_masked || undefined : undefined,
     owner2faRecoveryHashes: Array.isArray(row.owner_2fa_recovery_hashes)
       ? (row.owner_2fa_recovery_hashes as string[])
       : [],
-    owner2faVerifiedAt: row.owner_2fa_verified_at || undefined,
-    sessionTimeoutMinutes: Number(row.session_timeout_minutes ?? 15),
-    pinLockMaxAttempts: Number(row.pin_lock_max_attempts ?? 5),
-    pinLockoutSeconds: Number(row.pin_lockout_seconds ?? 300),
-    requirePinOnIdle: row.require_pin_on_idle !== false,
-    logSensitiveReads: row.log_sensitive_reads !== false,
+    owner2faRecoveryCount:
+      typeof row.owner2faRecoveryCount === 'number' ? row.owner2faRecoveryCount : undefined,
+    owner2faVerifiedAt: configured ? row.owner_2fa_verified_at || undefined : undefined,
+    sessionTimeoutMinutes: Math.max(5, Number(row.session_timeout_minutes ?? 15)),
+    pinLockMaxAttempts: Math.max(3, Number(row.pin_lock_max_attempts ?? 5)),
+    pinLockoutSeconds: Math.max(30, Number(row.pin_lockout_seconds ?? 300)),
+    requirePinOnIdle: Boolean(row.require_pin_on_idle),
+    logSensitiveReads: Boolean(row.log_sensitive_reads),
     dataRetentionDays: Number(row.data_retention_days ?? 1825),
     law1807ReviewStatus:
       row.law_18_07_review_status === 'counsel_reviewed'
@@ -119,7 +166,7 @@ export const securityService = {
       try {
         const res = await (client as any)
           .from('security_workspace_policies')
-          .select('*')
+          .select(SAFE_SECURITY_POLICY_COLUMNS)
           .eq('business_id', bizUuid)
           .is('deleted_at', null)
           .maybeSingle();
@@ -168,15 +215,11 @@ export const securityService = {
       id: toValidUuid(policy.id),
       account_id: toValidUuid(policy.accountId),
       business_id: toValidUuid(policy.businessId),
-      owner_2fa_enabled: policy.owner2faEnabled,
-      owner_2fa_secret_masked: policy.owner2faSecretMasked || null,
-      owner_2fa_recovery_hashes: policy.owner2faRecoveryHashes || [],
-      owner_2fa_verified_at: policy.owner2faVerifiedAt || null,
       session_timeout_minutes: policy.sessionTimeoutMinutes,
       pin_lock_max_attempts: policy.pinLockMaxAttempts,
       pin_lockout_seconds: policy.pinLockoutSeconds,
-      require_pin_on_idle: policy.requirePinOnIdle,
-      log_sensitive_reads: policy.logSensitiveReads,
+      require_pin_on_idle: Boolean(policy.requirePinOnIdle),
+      log_sensitive_reads: Boolean(policy.logSensitiveReads),
       data_retention_days: policy.dataRetentionDays,
       law_18_07_review_status: policy.law1807ReviewStatus,
       counsel_review_notes: policy.counselReviewNotes || null,
@@ -191,6 +234,168 @@ export const securityService = {
       entityType: 'security_policy',
       entityLabel: policy.businessId,
     });
+  },
+
+  async fetchServerSecurityPolicy(
+    businessId: string,
+    terminalId?: string
+  ): Promise<{
+    ok: boolean;
+    policy?: SecurityWorkspacePolicy;
+    lockout?: { locked: boolean; failedAttempts: number; remainingAttempts: number; retryAfterSeconds: number };
+  }> {
+    try {
+      const qs = new URLSearchParams({ businessId });
+      if (terminalId) qs.set('terminalId', terminalId);
+      const res = await fetch(`/api/security/policy?${qs.toString()}`, {
+        headers: await getAuthHeaders(),
+      });
+      if (!res.ok) return { ok: false };
+      return await res.json();
+    } catch {
+      return { ok: false };
+    }
+  },
+
+  async saveServerSecurityPolicy(input: {
+    businessId: string;
+    requirePinOnIdle?: boolean;
+    sessionTimeoutMinutes?: number;
+    pinLockMaxAttempts?: number;
+    pinLockoutSeconds?: number;
+    logSensitiveReads?: boolean;
+  }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; error?: string }> {
+    try {
+      const res = await fetch('/api/security/policy', {
+        method: 'PUT',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(input),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  },
+
+  async requestSecurityStepUp(input: {
+    businessId: string;
+    email: string;
+    password: string;
+  }): Promise<{ ok: boolean; stepUpToken?: string; expiresAt?: string; error?: string }> {
+    try {
+      const res = await fetch('/api/security/step-up', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(input),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  },
+
+  async beginServer2faEnrollment(input: {
+    businessId: string;
+    stepUpToken: string;
+  }): Promise<{
+    ok: boolean;
+    enrollment?: {
+      maskedSecret: string;
+      manualKey: string;
+      otpAuthUri: string;
+      qrSvg: string;
+      recoveryCodes: string[];
+      expiresAt: string;
+    };
+    errorCode?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await fetch('/api/security/2fa/enroll', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(input),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  },
+
+  async confirmServer2faEnrollment(input: {
+    businessId: string;
+    stepUpToken: string;
+    totpCode: string;
+  }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; errorCode?: string; error?: string }> {
+    try {
+      const res = await fetch('/api/security/2fa/confirm', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(input),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  },
+
+  async disableServer2fa(input: {
+    businessId: string;
+    stepUpToken: string;
+    verificationCode: string;
+  }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; errorCode?: string; error?: string }> {
+    try {
+      const res = await fetch('/api/security/2fa/disable', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(input),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  },
+
+  async unlockSessionViaServer(input: {
+    businessId: string;
+    branchId?: string;
+    terminalId?: string;
+    mode: 'pin' | 'password';
+    pin?: string;
+    email?: string;
+    password?: string;
+    totpOrRecoveryCode?: string;
+    staffId?: string;
+  }): Promise<{
+    ok: boolean;
+    fallbackToLocal?: boolean;
+    requires2fa?: boolean;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    remainingAttempts?: number;
+    matchedUserName?: string;
+    token?: string;
+    staff?: {
+      id: string;
+      fullName: string;
+      email: string;
+      role: string;
+      roleRank: number;
+      branchId?: string;
+    };
+    policy?: SecurityWorkspacePolicy;
+    error?: string;
+  }> {
+    try {
+      const res = await fetch('/api/security/unlock', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(input),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
   },
 
   async upsertDataConsent(consent: DataProtectionConsent, staffId?: string): Promise<void> {

@@ -42,6 +42,12 @@ interface ThumbRecord {
   dragStartScrollPos: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
+  lastRtl?: boolean;
+  lastRailTransform?: string;
+  lastRailSize?: number;
+  lastThumbTransform?: string;
+  lastGlowOpacity?: string;
+  isCollapsing?: boolean;
 }
 
 const SKIP_SELECTOR = '.no-scrollbar, .scrollbar-none, .atr-bead-scroll, .ax-head-actions, [data-no-scrollbar]';
@@ -116,7 +122,10 @@ export function initFluidScrollbar(): () => void {
 
   const hideRecord = (rec: ThumbRecord) => {
     rec.visible = false;
-    rec.rail.removeAttribute('data-sb-collapsing');
+    if (rec.isCollapsing) {
+      rec.isCollapsing = false;
+      rec.rail.removeAttribute('data-sb-collapsing');
+    }
     rec.rail.setAttribute('data-visible', 'false');
     if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
     rec.cleanupTimer = setTimeout(() => {
@@ -140,6 +149,7 @@ export function initFluidScrollbar(): () => void {
     rec.rail.setAttribute('data-dragging', 'false');
 
     if (instant) {
+      rec.isCollapsing = false;
       rec.rail.removeAttribute('data-sb-collapsing');
       rec.rail.setAttribute('data-visible', 'false');
       if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
@@ -149,12 +159,14 @@ export function initFluidScrollbar(): () => void {
       return;
     }
 
+    rec.isCollapsing = true;
     rec.rail.setAttribute('data-sb-collapsing', 'true');
     rec.rail.setAttribute('data-visible', 'false');
     if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
     rec.cleanupTimer = setTimeout(() => {
       rec.cleanupTimer = null;
       if (!rec.visible && !rec.hovering && !rec.dragging) {
+        rec.isCollapsing = false;
         rec.rail.removeAttribute('data-sb-collapsing');
         rec.rail.remove();
         getMapForAxis(rec.axis).delete(rec.el);
@@ -172,6 +184,14 @@ export function initFluidScrollbar(): () => void {
     }, delayMs);
   };
 
+  const setGlowOpacity = (rec: ThumbRecord, value: number) => {
+    const str = value.toFixed(3);
+    if (rec.lastGlowOpacity !== str) {
+      rec.lastGlowOpacity = str;
+      rec.glow.style.opacity = str;
+    }
+  };
+
   const tickEnergyForMap = (map: Map<HTMLElement, ThumbRecord>, dt: number): boolean => {
     let anyActive = false;
     map.forEach((rec) => {
@@ -179,11 +199,11 @@ export function initFluidScrollbar(): () => void {
         const target = rec.dragging ? 1 : 0.85;
         if (Math.abs(rec.energy - target) > 0.01) {
           rec.energy += (target - rec.energy) * Math.min(1, 14 * dt);
-          rec.glow.style.opacity = rec.energy.toFixed(3);
+          setGlowOpacity(rec, rec.energy);
           anyActive = true;
         } else {
           rec.energy = target;
-          rec.glow.style.opacity = target.toFixed(3);
+          setGlowOpacity(rec, target);
         }
         return;
       }
@@ -195,7 +215,7 @@ export function initFluidScrollbar(): () => void {
         } else {
           anyActive = true;
         }
-        rec.glow.style.opacity = rec.energy.toFixed(3);
+        setGlowOpacity(rec, rec.energy);
       }
     });
     return anyActive;
@@ -517,15 +537,29 @@ export function initFluidScrollbar(): () => void {
       rec.trackLen = trackH;
       rec.thumbSize = thumbH;
 
-      rec.rail.setAttribute('data-rtl', meta.isRtl ? 'true' : 'false');
-      rec.rail.style.transform = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
-      rec.rail.style.height = `${trackH.toFixed(1)}px`;
+      if (rec.lastRtl !== meta.isRtl) {
+        rec.lastRtl = meta.isRtl;
+        rec.rail.setAttribute('data-rtl', meta.isRtl ? 'true' : 'false');
+      }
+      const railTf = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
+      if (rec.lastRailTransform !== railTf) {
+        rec.lastRailTransform = railTf;
+        rec.rail.style.transform = railTf;
+      }
+      if (rec.lastRailSize === undefined || Math.abs(trackH - rec.lastRailSize) >= 0.5) {
+        rec.lastRailSize = trackH;
+        rec.rail.style.height = `${trackH.toFixed(1)}px`;
+      }
 
       if (Math.abs(thumbH - rec.lastThumbSize) >= 0.5) {
         rec.lastThumbSize = thumbH;
         rec.thumb.style.height = `${thumbH.toFixed(1)}px`;
       }
-      rec.thumb.style.transform = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+      const thumbTf = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+      if (rec.lastThumbTransform !== thumbTf) {
+        rec.lastThumbTransform = thumbTf;
+        rec.thumb.style.transform = thumbTf;
+      }
     } else {
       const trackLeft = rect.left + cornerInset;
       const trackW = Math.max(24, rect.width - cornerInset * 2);
@@ -539,14 +573,25 @@ export function initFluidScrollbar(): () => void {
       rec.trackLen = trackW;
       rec.thumbSize = thumbW;
 
-      rec.rail.style.transform = `translate3d(${trackLeft.toFixed(1)}px, ${railY.toFixed(1)}px, 0)`;
-      rec.rail.style.width = `${trackW.toFixed(1)}px`;
+      const railTf = `translate3d(${trackLeft.toFixed(1)}px, ${railY.toFixed(1)}px, 0)`;
+      if (rec.lastRailTransform !== railTf) {
+        rec.lastRailTransform = railTf;
+        rec.rail.style.transform = railTf;
+      }
+      if (rec.lastRailSize === undefined || Math.abs(trackW - rec.lastRailSize) >= 0.5) {
+        rec.lastRailSize = trackW;
+        rec.rail.style.width = `${trackW.toFixed(1)}px`;
+      }
 
       if (Math.abs(thumbW - rec.lastThumbSize) >= 0.5) {
         rec.lastThumbSize = thumbW;
         rec.thumb.style.width = `${thumbW.toFixed(1)}px`;
       }
-      rec.thumb.style.transform = `translate3d(${thumbX.toFixed(1)}px, 0, 0)`;
+      const thumbTf = `translate3d(${thumbX.toFixed(1)}px, 0, 0)`;
+      if (rec.lastThumbTransform !== thumbTf) {
+        rec.lastThumbTransform = thumbTf;
+        rec.thumb.style.transform = thumbTf;
+      }
     }
 
     const dtMs = Math.max(4, now - rec.lastTime);
@@ -564,13 +609,16 @@ export function initFluidScrollbar(): () => void {
         ? Math.min(1, Math.max(rec.energy, 0.28 + velocity * 0.44))
         : Math.max(rec.energy, 0.42);
       rec.energy = nextEnergy;
-      rec.glow.style.opacity = nextEnergy.toFixed(3);
+      setGlowOpacity(rec, nextEnergy);
       if (!reduced) {
         startEnergyLoop();
       }
     }
 
-    rec.rail.removeAttribute('data-sb-collapsing');
+    if (rec.isCollapsing) {
+      rec.isCollapsing = false;
+      rec.rail.removeAttribute('data-sb-collapsing');
+    }
     if (!rec.visible) {
       rec.visible = true;
       rec.rail.setAttribute('data-visible', 'true');
@@ -602,14 +650,28 @@ export function initFluidScrollbar(): () => void {
     rec.trackStart = trackTop;
     rec.trackLen = trackH;
     rec.thumbSize = thumbH;
-    rec.rail.setAttribute('data-rtl', meta.isRtl ? 'true' : 'false');
-    rec.rail.style.transform = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
-    rec.rail.style.height = `${trackH.toFixed(1)}px`;
+    if (rec.lastRtl !== meta.isRtl) {
+      rec.lastRtl = meta.isRtl;
+      rec.rail.setAttribute('data-rtl', meta.isRtl ? 'true' : 'false');
+    }
+    const railTf = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
+    if (rec.lastRailTransform !== railTf) {
+      rec.lastRailTransform = railTf;
+      rec.rail.style.transform = railTf;
+    }
+    if (rec.lastRailSize === undefined || Math.abs(trackH - rec.lastRailSize) >= 0.5) {
+      rec.lastRailSize = trackH;
+      rec.rail.style.height = `${trackH.toFixed(1)}px`;
+    }
     if (Math.abs(thumbH - rec.lastThumbSize) >= 0.5) {
       rec.lastThumbSize = thumbH;
       rec.thumb.style.height = `${thumbH.toFixed(1)}px`;
     }
-    rec.thumb.style.transform = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+    const thumbTf = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+    if (rec.lastThumbTransform !== thumbTf) {
+      rec.lastThumbTransform = thumbTf;
+      rec.thumb.style.transform = thumbTf;
+    }
   };
 
   const startSidebarMotionSync = () => {

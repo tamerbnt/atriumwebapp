@@ -47,48 +47,75 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
     const wrapper = scrollContainerRef?.current ?? undefined;
     const content = scrollContentRef?.current ?? undefined;
 
-    const getLinePath = () => {
-      const root = content || wrapper || document;
-      return root.querySelector('#lp') as SVGPathElement | null;
-    };
+    let cachedLp: SVGPathElement | null = null;
+    let cachedLpLen = 0;
+    let lastProgressStr = '';
+    let lastCompactHeader: boolean | null = null;
+    let lastParallaxStr = '';
+    let lastDashOffsetStr = '';
 
-    const initLinePath = () => {
-      const lp = getLinePath();
-      if (!lp || typeof lp.getTotalLength !== 'function') return;
+    const measureLinePath = () => {
+      const root = content || wrapper || document;
+      const lp = root.querySelector('#lp') as SVGPathElement | null;
+      cachedLp = lp;
+      if (!lp || typeof lp.getTotalLength !== 'function') {
+        cachedLpLen = 0;
+        return;
+      }
       const L = lp.getTotalLength();
-      if (L > 0) {
-        lp.style.strokeDasharray = String(L);
-        lp.style.strokeDashoffset = reducedMotion ? '0' : String(L);
+      cachedLpLen = L > 0 ? L : 0;
+      if (cachedLpLen > 0) {
+        lp.style.strokeDasharray = String(cachedLpLen);
+        const initialOffset = reducedMotion ? '0' : String(cachedLpLen);
+        lp.style.strokeDashoffset = initialOffset;
+        lastDashOffsetStr = initialOffset;
       }
     };
 
-    initLinePath();
+    measureLinePath();
+
+    const onResizeMeasure = () => {
+      measureLinePath();
+    };
+    window.addEventListener('resize', onResizeMeasure, { passive: true });
 
     const applyVisualScroll = (y: number, maxScroll: number) => {
       const progress = maxScroll > 0 ? Math.max(0, Math.min(1, y / maxScroll)) : 0;
       const isCompactHeader = y > MOTION_BEHAVIOR.headerCompactScrollPx;
 
       if (progressBarRef?.current) {
-        progressBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+        const pStr = `scaleX(${progress.toFixed(4)})`;
+        if (pStr !== lastProgressStr) {
+          lastProgressStr = pStr;
+          progressBarRef.current.style.transform = pStr;
+        }
       }
-      if (headerRef?.current) {
+      if (headerRef?.current && lastCompactHeader !== isCompactHeader) {
+        lastCompactHeader = isCompactHeader;
         headerRef.current.classList.toggle('cp', isCompactHeader);
       }
       if (parallaxTargetRef?.current && !reducedMotion) {
         const pxY = Math.max(0, y * MOTION_BEHAVIOR.parallaxFactor);
-        parallaxTargetRef.current.style.transform = `translateY(${pxY.toFixed(1)}px)`;
-      } else if (parallaxTargetRef?.current && reducedMotion) {
+        const tf = `translateY(${pxY.toFixed(1)}px)`;
+        if (tf !== lastParallaxStr) {
+          lastParallaxStr = tf;
+          parallaxTargetRef.current.style.transform = tf;
+        }
+      } else if (parallaxTargetRef?.current && reducedMotion && lastParallaxStr !== 'none') {
+        lastParallaxStr = 'none';
         parallaxTargetRef.current.style.transform = 'none';
       }
 
-      const lp = getLinePath();
-      if (lp && typeof lp.getTotalLength === 'function') {
-        const L = lp.getTotalLength();
-        if (L > 0) {
-          lp.style.strokeDasharray = String(L);
-          lp.style.strokeDashoffset = reducedMotion
-            ? '0'
-            : String(L * (1 - Math.min(1, progress * MOTION_BEHAVIOR.svgDrawMultiplier)));
+      if (cachedLp && !cachedLp.isConnected) {
+        measureLinePath();
+      }
+      if (cachedLp && cachedLpLen > 0) {
+        const nextOffset = reducedMotion
+          ? '0'
+          : String(cachedLpLen * (1 - Math.min(1, progress * MOTION_BEHAVIOR.svgDrawMultiplier)));
+        if (nextOffset !== lastDashOffsetStr) {
+          lastDashOffsetStr = nextOffset;
+          cachedLp.style.strokeDashoffset = nextOffset;
         }
       }
 
@@ -122,6 +149,7 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
       }
 
       return () => {
+        window.removeEventListener('resize', onResizeMeasure);
         target.removeEventListener('scroll', onPlainScroll);
         if (scrollToRef) scrollToRef.current = null;
       };
@@ -174,7 +202,9 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
 
       const raf = (time: number) => {
         if (disposed) return;
-        lenis.raf(time);
+        if (!document.hidden) {
+          lenis.raf(time);
+        }
         rafId = window.requestAnimationFrame(raf);
       };
       rafId = window.requestAnimationFrame(raf);
@@ -182,6 +212,7 @@ export const LenisScrollController: React.FC<LenisScrollControllerProps> = ({
 
     return () => {
       disposed = true;
+      window.removeEventListener('resize', onResizeMeasure);
       if (rafId) window.cancelAnimationFrame(rafId);
       unsubscribe?.();
       lenisInstance?.destroy();

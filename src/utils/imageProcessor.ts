@@ -3,6 +3,8 @@
  * before uploading logos, covers, and website showcase photos to `site-assets`.
  */
 
+import { MAX_CARD_LOGO_BYTES, sanitizeLogoSvg } from '../lib/cards/logoSanitizer';
+
 export interface ProcessedUploadImage {
   file: File;
   width: number;
@@ -64,10 +66,24 @@ export async function processImageForSiteUpload(
 
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   if (ext === 'svg' || file.type === 'image/svg+xml') {
-    const dataUrl = await readAsDataUrl(file);
+    if (file.size > MAX_CARD_LOGO_BYTES) {
+      return { ok: false, error: 'SVG file exceeds 1.5 MB maximum size.' };
+    }
+    const rawText = await file.text();
+    const sanitized = sanitizeLogoSvg(rawText);
+    if (!sanitized.ok || !sanitized.svg) {
+      return { ok: false, error: sanitized.error || 'SVG contains unsafe or invalid markup.' };
+    }
+    const safeBlob = new Blob([sanitized.svg], { type: 'image/svg+xml' });
+    const safeName = `${(file.name.replace(/\.[^.]+$/, '') || 'site_asset')}.svg`;
+    const safeFile = new File([safeBlob], safeName, {
+      type: 'image/svg+xml',
+      lastModified: Date.now(),
+    });
+    const dataUrl = await readAsDataUrl(safeFile);
     return {
       ok: true,
-      result: { file, width: 512, height: 512, dataUrl, wasResized: false },
+      result: { file: safeFile, width: 512, height: 512, dataUrl, wasResized: false },
     };
   }
 
@@ -125,13 +141,30 @@ export async function processImageForSiteUpload(
     }
     ctx.drawImage(img, 0, 0, outW, outH);
 
-    const targetMime =
-      file.type === 'image/png' && !isHeicOrHeifFile(file) ? 'image/png' : 'image/webp';
-    const targetExt = targetMime === 'image/png' ? 'png' : 'webp';
-
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((b) => resolve(b), targetMime, quality);
+    let blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((b) => resolve(b), 'image/webp', quality);
     });
+    let targetMime: 'image/webp' | 'image/png' = 'image/webp';
+    let targetExt: 'webp' | 'png' = 'webp';
+
+    // Fallback to PNG if browser lacks WebP encoding support
+    if (!blob || blob.type !== 'image/webp') {
+      blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((b) => resolve(b), 'image/png');
+      });
+      targetMime = 'image/png';
+      targetExt = 'png';
+    } else if (file.type === 'image/png' && !isHeicOrHeifFile(file)) {
+      // Keep PNG only if it is already smaller than the re-encoded WebP
+      const pngBlob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((b) => resolve(b), 'image/png');
+      });
+      if (pngBlob && pngBlob.size < blob.size) {
+        blob = pngBlob;
+        targetMime = 'image/png';
+        targetExt = 'png';
+      }
+    }
 
     if (!blob) {
       return { ok: false, error: 'Failed to encode resized image.' };

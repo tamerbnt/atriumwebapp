@@ -541,35 +541,35 @@ html[data-atr-motion='off']::view-transition-new(*) {
   font-family: 'Allo';
   font-style: normal;
   font-weight: 100 900;
-  font-display: block;
+  font-display: swap;
   src: url('/fonts/AlloVariableFriendly.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Allo';
   font-style: italic;
   font-weight: 400;
-  font-display: block;
+  font-display: swap;
   src: url('/fonts/Allo-Oblique.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Allo';
   font-style: italic;
   font-weight: 500;
-  font-display: block;
+  font-display: swap;
   src: url('/fonts/Allo-MediumOblique.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Allo';
   font-style: italic;
   font-weight: 600;
-  font-display: block;
+  font-display: swap;
   src: url('/fonts/Allo-SemiBoldOblique.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Allo';
   font-style: italic;
   font-weight: 700;
-  font-display: block;
+  font-display: swap;
   src: url('/fonts/Allo-BoldOblique.woff2') format('woff2');
 }
 @font-face {
@@ -1176,12 +1176,10 @@ div[tabindex],
   0% {
     opacity: 0;
     transform: translateY(28px) scale(0.92);
-    filter: blur(8px);
   }
   100% {
     opacity: 1;
     transform: translateY(0px) scale(1);
-    filter: blur(0px);
   }
 }
 
@@ -2113,8 +2111,8 @@ div[tabindex],
   100% { transform: translateY(0); }
 }
 
-@keyframes lbi-flip-a { from { filter: blur(3px); opacity: 0.5; } }
-@keyframes lbi-flip-b { from { filter: blur(3px); opacity: 0.5; } }
+@keyframes lbi-flip-a { from { opacity: 0.45; transform: translateY(2px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes lbi-flip-b { from { opacity: 0.45; transform: translateY(2px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 /* ══ Action node ══════════════════════════════════════════ */
 [data-stroke="on"] .nod-card {
@@ -6016,12 +6014,12 @@ html[data-atr-motion="off"] .stairs-curtain-crest {
     filter 180ms cubic-bezier(0.16, 1, 0.3, 1),
     opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: filter, opacity, transform;
 }
 .kpi-acc-blur[data-masked='true'] {
   filter: blur(8px);
   opacity: 0.86;
   transform: translateZ(0) scale(0.97);
+  will-change: filter, opacity, transform;
 }
 .kpi-acc-chevron {
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);

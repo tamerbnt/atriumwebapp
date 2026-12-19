@@ -222,7 +222,7 @@ export function LiquidPanel(props: LiquidPanelProps) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') closeRef.current('escape');
     };
-    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('scroll', reposition, { capture: true, passive: true });
     window.addEventListener('resize', reposition);
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('keydown', onKey);

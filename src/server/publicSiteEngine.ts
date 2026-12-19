@@ -937,6 +937,130 @@ export function createPublicSiteSubmission(
   return { ok: true, submission, deduplicated: false };
 }
 
+/**
+ * Async server entrypoint: validates site/contact/idempotency/stock FIRST,
+ * then redeems vouchers atomically via Postgres `redeem_public_reward_voucher`
+ * RPC when Supabase admin credentials are configured (falling back cleanly to
+ * the in-memory store for local/offline preview or when the RPC is not yet installed).
+ */
+export async function createPublicSiteSubmissionAsync(
+  slug: string,
+  input: PublicSubmissionInput
+): Promise<
+  | { ok: true; submission: SiteSubmissionRecord; deduplicated: boolean }
+  | { ok: false; statusCode: number; error: string }
+> {
+  const rawVoucherCode = (input.voucherCode || '').trim();
+  const admin = getSiteAdminSupabase();
+  if (!rawVoucherCode || !admin) {
+    return createPublicSiteSubmission(slug, input);
+  }
+
+  const site = resolveSiteBySlugOrHost(slug);
+  if (!site || !UUID_RE.test(site.businessId)) {
+    return createPublicSiteSubmission(slug, input);
+  }
+  if (site.status !== 'published') {
+    return { ok: false, statusCode: 503, error: `SITE_${site.status.toUpperCase()}` };
+  }
+  if (input.honeypot && input.honeypot.trim().length > 0) {
+    return { ok: false, statusCode: 400, error: 'BOT_TRAP_TRIGGERED' };
+  }
+  const name = (input.customerName || '').trim();
+  const phone = (input.customerPhone || '').trim();
+  if (!name || name.length < 2 || !phone || phone.length < 6) {
+    return { ok: false, statusCode: 400, error: 'INVALID_CONTACT_FIELDS' };
+  }
+  if (input.consentGiven === false) {
+    return { ok: false, statusCode: 400, error: 'CONSENT_REQUIRED' };
+  }
+  if (input.idempotencyKey) {
+    const existing = submissionIdempotency.get(`${site.id}::${input.idempotencyKey}`);
+    if (existing) {
+      return { ok: true, submission: existing, deduplicated: true };
+    }
+  }
+
+  // Validate catalog items & stock and compute authoritative subtotal BEFORE touching voucher state
+  let subtotalCentimes = 0;
+  for (const reqItem of input.items || []) {
+    if (!reqItem.catalogItemId) continue;
+    const catItem = site.catalogItems.find((c) => c.id === reqItem.catalogItemId && c.isVisible);
+    if (!catItem) {
+      return { ok: false, statusCode: 400, error: 'CATALOG_ITEM_UNAVAILABLE' };
+    }
+    if (!catItem.available) {
+      return { ok: false, statusCode: 409, error: `OUT_OF_STOCK:${catItem.titleFr}` };
+    }
+    const qty = Math.max(1, Math.min(99, Math.round(Number(reqItem.quantity || 1))));
+    if (
+      typeof catItem.stockQty === 'number' &&
+      catItem.stockQty >= 0 &&
+      qty > catItem.stockQty &&
+      catItem.itemKind === 'product'
+    ) {
+      return { ok: false, statusCode: 409, error: `INSUFFICIENT_STOCK:${catItem.titleFr}` };
+    }
+    const unitPrice = catItem.priceOnRequest ? 0 : Math.max(0, Math.round(catItem.priceCentimes));
+    subtotalCentimes += unitPrice * qty;
+  }
+
+  const { data: rpcRes, error: rpcErr } = await admin.rpc('redeem_public_reward_voucher', {
+    p_business_id: site.businessId,
+    p_code: rawVoucherCode,
+    p_subtotal_centimes: subtotalCentimes,
+  });
+  if (rpcErr) {
+    if (rpcErr.code === '42883' || rpcErr.code === 'PGRST202') {
+      // RPC not yet migrated — safely fall back to local store behavior
+      return createPublicSiteSubmission(slug, input);
+    }
+    return { ok: false, statusCode: 503, error: 'VOUCHER_VALIDATION_UNAVAILABLE' };
+  }
+
+  const parsed = (rpcRes || {}) as {
+    ok?: boolean;
+    error?: string;
+    voucherId?: string;
+    codeDisplay?: string;
+    discountCentimes?: number;
+  };
+  if (!parsed.ok || !parsed.voucherId) {
+    return { ok: false, statusCode: 400, error: parsed.error || 'VOUCHER_INVALID' };
+  }
+
+  // Record submission without double-redeeming in-memory; release DB voucher on failure
+  const created = createPublicSiteSubmission(slug, { ...input, voucherCode: undefined });
+  if (!created.ok) {
+    await admin.rpc('release_public_reward_voucher', { p_voucher_id: parsed.voucherId });
+    return created;
+  }
+
+  const discount = Math.max(0, Math.min(created.submission.computedSubtotalCentimes, Math.round(Number(parsed.discountCentimes || 0))));
+  created.submission.payload = {
+    ...created.submission.payload,
+    voucherId: parsed.voucherId,
+    voucherCode: parsed.codeDisplay || rawVoucherCode.toUpperCase(),
+    voucherDiscountCentimes: discount,
+  };
+  created.submission.computedTotalCentimes =
+    Math.max(0, created.submission.computedSubtotalCentimes - discount) +
+    created.submission.deliveryFeeCentimes;
+  const bizMap = publicVoucherStore.get(site.businessId);
+  const upperCode = (parsed.codeDisplay || rawVoucherCode).trim().toUpperCase();
+  const cachedVoucher = bizMap?.get(upperCode);
+  if (cachedVoucher) {
+    const nextUsed = cachedVoucher.usedCount + 1;
+    bizMap!.set(upperCode, {
+      ...cachedVoucher,
+      usedCount: nextUsed,
+      status: nextUsed >= cachedVoucher.maxUses ? 'reserved' : 'active',
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  return created;
+}
+
 export function listSubmissionsForSite(siteId: string): SiteSubmissionRecord[] {
   return [...(submissionStore.get(siteId) || [])];
 }

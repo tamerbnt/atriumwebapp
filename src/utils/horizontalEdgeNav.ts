@@ -31,6 +31,17 @@ interface ScrollerPair {
   leftLabelEl: HTMLSpanElement;
   rightLabelEl: HTMLSpanElement;
   cleanupDrag?: () => void;
+  lastVariant?: 'compact' | 'card';
+  lastZIndex?: number;
+  lastLeftTransform?: string;
+  lastRightTransform?: string;
+  lastLeftVisible?: boolean;
+  lastRightVisible?: boolean;
+  lastLeftLabel?: string;
+  lastRightLabel?: string;
+  cachedBtnW?: number;
+  cachedBtnH?: number;
+  cachedCompactBtnFallback?: number;
 }
 
 const CANDIDATE_SELECTOR = [
@@ -99,7 +110,36 @@ function readEdgeTokens(host: HTMLElement): EdgeNavTokens {
   };
 }
 
-function resolveScrollDirectionState(el: HTMLElement, overflowEps: number): {
+interface FrameReadCache {
+  styles: Map<Element, CSSStyleDeclaration>;
+  rects: Map<Element, DOMRect>;
+}
+
+function getFrameStyle(el: Element, cache?: FrameReadCache): CSSStyleDeclaration {
+  if (!cache) return getComputedStyle(el);
+  let cs = cache.styles.get(el);
+  if (!cs) {
+    cs = getComputedStyle(el);
+    cache.styles.set(el, cs);
+  }
+  return cs;
+}
+
+function getFrameRect(el: Element, cache?: FrameReadCache): DOMRect {
+  if (!cache) return el.getBoundingClientRect();
+  let r = cache.rects.get(el);
+  if (!r) {
+    r = el.getBoundingClientRect();
+    cache.rects.set(el, r);
+  }
+  return r;
+}
+
+function resolveScrollDirectionState(
+  el: HTMLElement,
+  overflowEps: number,
+  cache?: FrameReadCache
+): {
   isRtl: boolean;
   hasOverflow: boolean;
   canScrollLeft: boolean;
@@ -107,7 +147,7 @@ function resolveScrollDirectionState(el: HTMLElement, overflowEps: number): {
 } {
   const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
   const hasOverflow = maxScroll > overflowEps;
-  const isRtl = getComputedStyle(el).direction === 'rtl';
+  const isRtl = getFrameStyle(el, cache).direction === 'rtl';
 
   if (!hasOverflow) {
     return { isRtl, hasOverflow: false, canScrollLeft: false, canScrollRight: false };
@@ -132,7 +172,7 @@ function resolveScrollDirectionState(el: HTMLElement, overflowEps: number): {
   };
 }
 
-function computeClippedRect(el: HTMLElement): {
+function computeClippedRect(el: HTMLElement, cache?: FrameReadCache): {
   raw: DOMRect;
   left: number;
   right: number;
@@ -140,21 +180,21 @@ function computeClippedRect(el: HTMLElement): {
   bottom: number;
   visible: boolean;
 } {
-  const raw = el.getBoundingClientRect();
+  const raw = getFrameRect(el, cache);
   let left = Math.max(0, raw.left);
   let right = Math.min(window.innerWidth, raw.right);
   let top = Math.max(0, raw.top);
   let bottom = Math.min(window.innerHeight, raw.bottom);
 
-  const elPos = getComputedStyle(el).position;
+  const elPos = getFrameStyle(el, cache).position;
   if (elPos !== 'fixed') {
     let cur = el.parentElement;
     while (cur && cur !== document.body && cur !== document.documentElement) {
-      const pcs = getComputedStyle(cur);
+      const pcs = getFrameStyle(cur, cache);
       const clipsX = pcs.overflowX === 'hidden' || pcs.overflowX === 'clip' || pcs.overflowX === 'auto' || pcs.overflowX === 'scroll';
       const clipsY = pcs.overflowY === 'hidden' || pcs.overflowY === 'clip' || pcs.overflowY === 'auto' || pcs.overflowY === 'scroll';
       if (clipsX || clipsY) {
-        const cr = cur.getBoundingClientRect();
+        const cr = getFrameRect(cur, cache);
         if (clipsX) {
           left = Math.max(left, cr.left);
           right = Math.min(right, cr.right);
@@ -180,11 +220,12 @@ function computeClippedRect(el: HTMLElement): {
 
 function computeDynamicCenterY(
   el: HTMLElement,
-  clip: { raw: DOMRect; top: number; bottom: number }
+  clip: { raw: DOMRect; top: number; bottom: number },
+  cache?: FrameReadCache
 ): number {
   const tabLabel = el.querySelector<HTMLElement>(TAB_LABEL_SELECTOR);
   if (tabLabel) {
-    const r = tabLabel.getBoundingClientRect();
+    const r = getFrameRect(tabLabel, cache);
     if (r.height > 0) {
       return r.top + r.height / 2;
     }
@@ -193,7 +234,7 @@ function computeDynamicCenterY(
   try {
     const cardEl = el.querySelector<HTMLElement>(CARD_ITEM_SELECTOR);
     if (cardEl) {
-      const r = cardEl.getBoundingClientRect();
+      const r = getFrameRect(cardEl, cache);
       if (r.height > 0) {
         const visCardTop = Math.max(clip.top, r.top);
         const visCardBottom = Math.min(clip.bottom, r.bottom);
@@ -210,12 +251,12 @@ function computeDynamicCenterY(
   return (clip.top + clip.bottom) / 2;
 }
 
-function computeAncestorLayerZ(el: HTMLElement, baseZ: number): number {
+function computeAncestorLayerZ(el: HTMLElement, baseZ: number, cache?: FrameReadCache): number {
   const modalRoot = el.closest('[role="dialog"], [aria-modal="true"], [data-modal]') as HTMLElement | null;
   let maxZ = baseZ;
   let cur: HTMLElement | null = modalRoot || el;
   while (cur && cur !== document.body && cur !== document.documentElement) {
-    const cs = getComputedStyle(cur);
+    const cs = getFrameStyle(cur, cache);
     if (cs.position !== 'static' && cs.zIndex !== 'auto') {
       const z = parseInt(cs.zIndex, 10);
       if (Number.isFinite(z)) {
@@ -332,7 +373,11 @@ export function initHorizontalEdgeNav(): () => void {
   let hostEl: HTMLDivElement | null = null;
   const pairs = new Map<HTMLElement, ScrollerPair>();
   const discoveredScrollers = new Set<HTMLElement>();
+  let needsCandidateScan = true;
   let needsFullDiscovery = true;
+  let discoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  let cachedTokens: EdgeNavTokens | null = null;
+  let cachedTokensTs = 0;
   let syncRafId: number | null = null;
   let ro: ResizeObserver | null = null;
   let mo: MutationObserver | null = null;
@@ -346,7 +391,29 @@ export function initHorizontalEdgeNav(): () => void {
     return hostEl;
   };
 
-  const isEligibleElement = (el: HTMLElement, minHeight: number): boolean => {
+  const getCachedTokens = (host: HTMLElement): EdgeNavTokens => {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!cachedTokens || now - cachedTokensTs > 2000) {
+      cachedTokens = readEdgeTokens(host);
+      cachedTokensTs = now;
+    }
+    return cachedTokens;
+  };
+
+  const invalidateCachedMetrics = () => {
+    cachedTokens = null;
+    pairs.forEach((pair) => {
+      pair.cachedBtnW = undefined;
+      pair.cachedBtnH = undefined;
+      pair.cachedCompactBtnFallback = undefined;
+    });
+  };
+
+  const isEligibleElement = (
+    el: HTMLElement,
+    minHeight: number,
+    cache?: FrameReadCache
+  ): boolean => {
     if (!el.isConnected) return false;
     if (
       el.closest('#atr-edge-nav-host, #atr-sb-host, [data-no-edge-nav], [aria-hidden="true"], [hidden], [inert], pre, code, .animate-pulse, [data-skeleton], [aria-busy="true"]')
@@ -356,7 +423,7 @@ export function initHorizontalEdgeNav(): () => void {
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
       return false;
     }
-    const cs = getComputedStyle(el);
+    const cs = getFrameStyle(el, cache);
     if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') {
       return false;
     }
@@ -366,7 +433,7 @@ export function initHorizontalEdgeNav(): () => void {
     if (cs.overflowX !== 'auto' && cs.overflowX !== 'scroll') {
       return false;
     }
-    const rect = el.getBoundingClientRect();
+    const rect = getFrameRect(el, cache);
     if (rect.width <= 0 || rect.height < minHeight) {
       return false;
     }
@@ -596,13 +663,20 @@ export function initHorizontalEdgeNav(): () => void {
     const host = ensureHost();
     if (!host) return;
 
-    const tokens = readEdgeTokens(host);
+    const tokens = getCachedTokens(host);
     const labels = getLocalizedLabels();
+    const frameCache: FrameReadCache = {
+      styles: new Map(),
+      rects: new Map(),
+    };
 
     const candidateSet = new Set<HTMLElement>();
-    document.querySelectorAll<HTMLElement>(CANDIDATE_SELECTOR).forEach((node) => {
-      candidateSet.add(node);
-    });
+    if (needsCandidateScan) {
+      needsCandidateScan = false;
+      document.querySelectorAll<HTMLElement>(CANDIDATE_SELECTOR).forEach((node) => {
+        candidateSet.add(node);
+      });
+    }
     if (needsFullDiscovery) {
       needsFullDiscovery = false;
       document.querySelectorAll<HTMLElement>(DISCOVERY_CONTAINER_SELECTOR).forEach((node) => {
@@ -622,18 +696,25 @@ export function initHorizontalEdgeNav(): () => void {
       candidateSet.add(el);
     });
 
-    const activeEls = new Set<HTMLElement>();
+    if (candidateSet.size === 0 && pairs.size === 0) {
+      return;
+    }
+
+    const activeEls = new Map<
+      HTMLElement,
+      { isRtl: boolean; hasOverflow: boolean; canScrollLeft: boolean; canScrollRight: boolean }
+    >();
 
     candidateSet.forEach((el) => {
-      if (!isEligibleElement(el, tokens.minHeight)) {
+      if (!isEligibleElement(el, tokens.minHeight, frameCache)) {
         return;
       }
       discoveredScrollers.add(el);
-      const dirState = resolveScrollDirectionState(el, tokens.overflowEps);
+      const dirState = resolveScrollDirectionState(el, tokens.overflowEps, frameCache);
       if (!dirState.hasOverflow) {
         return;
       }
-      activeEls.add(el);
+      activeEls.set(el, dirState);
     });
 
     // Detach stale / non-overflowing pairs
@@ -642,6 +723,10 @@ export function initHorizontalEdgeNav(): () => void {
         removePair(el);
       }
     });
+
+    if (activeEls.size === 0) {
+      return;
+    }
 
     const sbOverlayRect = computeSidebarOverlayRect();
 
@@ -657,29 +742,44 @@ export function initHorizontalEdgeNav(): () => void {
       btnY: number;
     }> = [];
 
-    activeEls.forEach((el) => {
+    activeEls.forEach((dirState, el) => {
       const pair = pairs.get(el) || createPair(el);
       if (!pair) return;
 
-      const clip = computeClippedRect(el);
-      const dirState = resolveScrollDirectionState(el, tokens.overflowEps);
-      const centerY = computeDynamicCenterY(el, clip);
-      const zIndex = computeAncestorLayerZ(el, tokens.baseZ);
+      const clip = computeClippedRect(el, frameCache);
+      const centerY = computeDynamicCenterY(el, clip, frameCache);
+      const zIndex = computeAncestorLayerZ(el, tokens.baseZ, frameCache);
 
       const isTabStrip = el.matches('.atr-bead-scroll');
-      const compactBtnFallback = parseFloat(getComputedStyle(pair.leftBtn).height) || tokens.minHeight;
-      const isCompact = isTabStrip || clip.raw.height < compactBtnFallback * 1.9;
+      if (pair.cachedCompactBtnFallback === undefined) {
+        pair.cachedCompactBtnFallback =
+          parseFloat(getFrameStyle(pair.leftBtn, frameCache).height) || tokens.minHeight;
+      }
+      const isCompact = isTabStrip || clip.raw.height < pair.cachedCompactBtnFallback * 1.9;
       const variant: 'compact' | 'card' = isCompact ? 'compact' : 'card';
 
-      if (pair.leftBtn.getAttribute('data-edge-variant') !== variant) {
+      if (pair.lastVariant !== variant) {
+        pair.lastVariant = variant;
+        pair.cachedBtnW = undefined;
+        pair.cachedBtnH = undefined;
         pair.leftSlot.setAttribute('data-edge-variant', variant);
         pair.rightSlot.setAttribute('data-edge-variant', variant);
         pair.leftBtn.setAttribute('data-edge-variant', variant);
         pair.rightBtn.setAttribute('data-edge-variant', variant);
       }
 
-      const btnW = pair.leftSlot.offsetWidth || parseFloat(getComputedStyle(pair.leftSlot).width) || tokens.minHeight;
-      const btnH = pair.leftSlot.offsetHeight || parseFloat(getComputedStyle(pair.leftSlot).height) || tokens.minHeight;
+      if (pair.cachedBtnW === undefined || pair.cachedBtnH === undefined) {
+        pair.cachedBtnW =
+          pair.leftSlot.offsetWidth ||
+          parseFloat(getFrameStyle(pair.leftSlot, frameCache).width) ||
+          tokens.minHeight;
+        pair.cachedBtnH =
+          pair.leftSlot.offsetHeight ||
+          parseFloat(getFrameStyle(pair.leftSlot, frameCache).height) ||
+          tokens.minHeight;
+      }
+      const btnW = pair.cachedBtnW;
+      const btnH = pair.cachedBtnH;
 
       const centerInView =
         clip.visible && centerY >= clip.top && centerY <= clip.bottom;
@@ -722,28 +822,73 @@ export function initHorizontalEdgeNav(): () => void {
     });
 
     updates.forEach(({ pair, zIndex, showLeft, showRight, leftX, rightX, btnY }) => {
+      const zChanged = pair.lastZIndex !== zIndex;
+      if (zChanged) {
+        pair.lastZIndex = zIndex;
+        const zStr = String(zIndex);
+        pair.leftSlot.style.zIndex = zStr;
+        pair.rightSlot.style.zIndex = zStr;
+      }
+
       const applyControl = (
         slot: HTMLDivElement,
         btn: HTMLButtonElement,
         labelEl: HTMLSpanElement,
         visible: boolean,
         x: number,
-        label: string
-      ) => {
-        slot.style.zIndex = String(zIndex);
-        slot.style.transform = `translate3d(${x.toFixed(1)}px, ${btnY.toFixed(1)}px, 0)`;
-        btn.setAttribute('data-visible', visible ? 'true' : 'false');
-        btn.setAttribute('aria-hidden', visible ? 'false' : 'true');
-        btn.setAttribute('tabindex', visible ? '0' : '-1');
-        btn.setAttribute('aria-label', label);
-        btn.title = label;
-        if (labelEl.textContent !== label) {
-          labelEl.textContent = label;
+        label: string,
+        prevTf: string | undefined,
+        prevVis: boolean | undefined,
+        prevLabel: string | undefined
+      ): { tf: string; vis: boolean; label: string } => {
+        const tf = `translate3d(${x.toFixed(1)}px, ${btnY.toFixed(1)}px, 0)`;
+        if (prevTf !== tf) {
+          slot.style.transform = `translate3d(${x.toFixed(1)}px, ${btnY.toFixed(1)}px, 0)`;
         }
+        if (prevVis !== visible) {
+          btn.setAttribute('data-visible', visible ? 'true' : 'false');
+          btn.setAttribute('aria-hidden', visible ? 'false' : 'true');
+          btn.setAttribute('tabindex', visible ? '0' : '-1');
+        }
+        if (prevLabel !== label) {
+          btn.setAttribute('aria-label', label);
+          btn.title = label;
+          if (labelEl.textContent !== label) {
+            labelEl.textContent = label;
+          }
+        }
+        return { tf, vis: visible, label };
       };
 
-      applyControl(pair.leftSlot, pair.leftBtn, pair.leftLabelEl, showLeft, leftX, labels.left);
-      applyControl(pair.rightSlot, pair.rightBtn, pair.rightLabelEl, showRight, rightX, labels.right);
+      const nextLeft = applyControl(
+        pair.leftSlot,
+        pair.leftBtn,
+        pair.leftLabelEl,
+        showLeft,
+        leftX,
+        labels.left,
+        pair.lastLeftTransform,
+        pair.lastLeftVisible,
+        pair.lastLeftLabel
+      );
+      pair.lastLeftTransform = nextLeft.tf;
+      pair.lastLeftVisible = nextLeft.vis;
+      pair.lastLeftLabel = nextLeft.label;
+
+      const nextRight = applyControl(
+        pair.rightSlot,
+        pair.rightBtn,
+        pair.rightLabelEl,
+        showRight,
+        rightX,
+        labels.right,
+        pair.lastRightTransform,
+        pair.lastRightVisible,
+        pair.lastRightLabel
+      );
+      pair.lastRightTransform = nextRight.tf;
+      pair.lastRightVisible = nextRight.vis;
+      pair.lastRightLabel = nextRight.label;
     });
   };
 
@@ -756,27 +901,125 @@ export function initHorizontalEdgeNav(): () => void {
     syncRafId = requestAnimationFrame(syncAll);
   };
 
-  if (typeof ResizeObserver !== 'undefined') {
-    ro = new ResizeObserver(() => {
+  const scheduleFullDiscovery = (delayMs = 160) => {
+    if (discoveryTimer !== null) return;
+    discoveryTimer = setTimeout(() => {
+      discoveryTimer = null;
+      needsCandidateScan = true;
       needsFullDiscovery = true;
       scheduleSync();
+    }, delayMs);
+  };
+
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver((entries) => {
+      let bodyResized = false;
+      for (let i = 0; i < entries.length; i++) {
+        if (entries[i].target === document.body) {
+          bodyResized = true;
+          break;
+        }
+      }
+      if (bodyResized) {
+        invalidateCachedMetrics();
+        scheduleFullDiscovery(180);
+      } else {
+        scheduleSync();
+      }
     });
     if (document.body) {
       ro.observe(document.body);
     }
   }
 
+  const isRowChurnNode = (node: Node): boolean => {
+    if (!(node instanceof Element)) return true;
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'svg' || tag === 'path' || tag === 'circle' || tag === 'rect' || tag === 'line') {
+      return true;
+    }
+    if (node.hasAttribute('data-sq-stroke')) return true;
+    if (
+      node.getAttribute('role') === 'listitem' ||
+      node.classList.contains('udc-row-item') ||
+      node.classList.contains('udc-card-item') ||
+      node.classList.contains('row')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   if (typeof MutationObserver !== 'undefined' && document.body) {
     mo = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (m.target instanceof Element && m.target.closest('#atr-edge-nav-host, #atr-sb-host')) {
+      let shouldSync = false;
+      let shouldDiscover = false;
+
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        const target = m.target;
+        if (target instanceof Element) {
+          const tag = target.tagName.toLowerCase();
+          if (tag === 'svg' || target.hasAttribute('data-sq-stroke')) continue;
+          if (target.closest('#atr-edge-nav-host, #atr-sb-host')) continue;
+        }
+
+        if (m.type === 'childList') {
+          let relevantNodeFound = false;
+          for (let j = 0; j < m.addedNodes.length; j++) {
+            const n = m.addedNodes[j];
+            if (!isRowChurnNode(n)) {
+              relevantNodeFound = true;
+              break;
+            }
+          }
+          if (!relevantNodeFound) {
+            for (let j = 0; j < m.removedNodes.length; j++) {
+              const n = m.removedNodes[j];
+              if (!isRowChurnNode(n)) {
+                relevantNodeFound = true;
+                break;
+              }
+            }
+          }
+          if (relevantNodeFound) {
+            shouldDiscover = true;
+            shouldSync = true;
+            break;
+          }
           continue;
         }
-        if (m.type === 'childList') {
-          needsFullDiscovery = true;
+
+        // Attribute mutation: only react if it affects layout/direction or a tracked/candidate element
+        if (m.attributeName === 'dir') {
+          invalidateCachedMetrics();
+          shouldSync = true;
+          break;
         }
+        if (target instanceof HTMLElement) {
+          if (
+            discoveredScrollers.has(target) ||
+            pairs.has(target) ||
+            target.hasAttribute('data-sb-root') ||
+            target.hasAttribute('data-bar') ||
+            target.matches?.(CANDIDATE_SELECTOR)
+          ) {
+            shouldSync = true;
+            break;
+          }
+          if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden') {
+            shouldSync = true;
+            break;
+          }
+        }
+      }
+
+      if (shouldDiscover) {
+        needsCandidateScan = true;
+        scheduleFullDiscovery(180);
+      }
+      if (shouldSync) {
         scheduleSync();
-        break;
       }
     });
     mo.observe(document.body, {
@@ -788,17 +1031,43 @@ export function initHorizontalEdgeNav(): () => void {
   }
 
   const onScrollCapture = (e: Event) => {
-    if (e.target instanceof HTMLElement && !discoveredScrollers.has(e.target)) {
-      discoveredScrollers.add(e.target);
+    const t = e.target;
+    if (t instanceof HTMLElement) {
+      if (discoveredScrollers.has(t)) {
+        scheduleSync();
+        return;
+      }
+      if (t.scrollWidth > t.clientWidth + 1) {
+        discoveredScrollers.add(t);
+        scheduleSync();
+        return;
+      }
+      if (discoveredScrollers.size === 0) return;
+      // Keep floating edge buttons aligned if a vertical parent holds a horizontal scroller
+      let containsScroller = false;
+      for (const sc of discoveredScrollers) {
+        if (sc.isConnected && t.contains(sc)) {
+          containsScroller = true;
+          break;
+        }
+      }
+      if (!containsScroller) return;
     }
     scheduleSync();
   };
   const onResize = () => {
+    invalidateCachedMetrics();
+    needsCandidateScan = true;
     needsFullDiscovery = true;
     scheduleSync();
   };
   const onShellEvent = () => {
-    needsFullDiscovery = true;
+    invalidateCachedMetrics();
+    needsCandidateScan = true;
+    scheduleFullDiscovery(140);
+    scheduleSync();
+  };
+  const onSidebarMotion = () => {
     scheduleSync();
   };
 
@@ -806,13 +1075,15 @@ export function initHorizontalEdgeNav(): () => void {
   window.addEventListener('scrollend', onScrollCapture, { capture: true, passive: true });
   window.addEventListener('resize', onResize, { passive: true });
   window.addEventListener('atrium:shell-layout-change', onShellEvent);
-  window.addEventListener('atrium:sidebar-motion', onShellEvent);
+  window.addEventListener('atrium:sidebar-motion', onSidebarMotion);
   window.addEventListener('atrium:edge-nav-sync', onShellEvent);
 
   let mounted = true;
   if (document.fonts && document.fonts.status !== 'loaded' && document.fonts.ready) {
     document.fonts.ready.then(() => {
       if (mounted) {
+        invalidateCachedMetrics();
+        needsCandidateScan = true;
         needsFullDiscovery = true;
         scheduleSync();
       }
@@ -827,12 +1098,16 @@ export function initHorizontalEdgeNav(): () => void {
     window.removeEventListener('scrollend', onScrollCapture, { capture: true });
     window.removeEventListener('resize', onResize);
     window.removeEventListener('atrium:shell-layout-change', onShellEvent);
-    window.removeEventListener('atrium:sidebar-motion', onShellEvent);
+    window.removeEventListener('atrium:sidebar-motion', onSidebarMotion);
     window.removeEventListener('atrium:edge-nav-sync', onShellEvent);
     ro?.disconnect();
     ro = null;
     mo?.disconnect();
     mo = null;
+    if (discoveryTimer !== null) {
+      clearTimeout(discoveryTimer);
+      discoveryTimer = null;
+    }
     if (syncRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(syncRafId);
       syncRafId = null;

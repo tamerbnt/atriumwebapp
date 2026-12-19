@@ -432,9 +432,21 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           branchId: currentBranchId,
           prefix: 'logo',
         });
-        if (uploaded.publicUrl) {
-          resolvedUrl = uploaded.publicUrl;
-          if (previousLogoUrl && previousLogoUrl.includes('/site-assets/') && previousLogoUrl !== resolvedUrl) {
+        if (!uploaded.success) {
+          const errMsg =
+            uploaded.error ||
+            L('Logo upload failed. Please try again.', 'Échec du téléversement du logo. Veuillez réessayer.', 'فشل رفع الشعار. يرجى المحاولة مرة أخرى.');
+          setLogoError(errMsg);
+          showToast({
+            type: 'error',
+            title: L('Logo Upload Failed', 'Échec du téléversement', 'فشل رفع الشعار'),
+            message: errMsg,
+          });
+          return;
+        }
+        if (uploaded.publicUrl || uploaded.localPreviewUrl) {
+          resolvedUrl = uploaded.publicUrl || uploaded.localPreviewUrl || resolvedUrl;
+          if (uploaded.publicUrl && previousLogoUrl && previousLogoUrl.includes('/site-assets/') && previousLogoUrl !== resolvedUrl) {
             const markerIdx = previousLogoUrl.indexOf('/site-assets/');
             const oldPath = decodeURIComponent(
               previousLogoUrl.slice(markerIdx + '/site-assets/'.length).split('?')[0]
@@ -444,8 +456,18 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             }
           }
         }
-      } catch {
-        // Offline / local preview safe: keep sanitized data URL
+      } catch (err) {
+        const errMsg =
+          err instanceof Error && err.message
+            ? err.message
+            : L('Logo upload failed. Please try again.', 'Échec du téléversement du logo. Veuillez réessayer.', 'فشل رفع الشعار. يرجى المحاولة مرة أخرى.');
+        setLogoError(errMsg);
+        showToast({
+          type: 'error',
+          title: L('Logo Upload Failed', 'Échec du téléversement', 'فشل رفع الشعار'),
+          message: errMsg,
+        });
+        return;
       }
 
       const nextHasTransparency = Boolean(processed.hasTransparency);

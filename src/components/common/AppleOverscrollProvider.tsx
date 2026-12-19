@@ -17,6 +17,7 @@ interface ActiveOverscroll {
   offset: number;
   velocity: number;
   isReleasing: boolean;
+  cachedMaxScroll: number;
 }
 
 /**
@@ -96,6 +97,12 @@ export function attachAppleOverscrollListeners(): () => void {
     >();
 
     let cachedTouchContainer: { y: HTMLElement | null; x: HTMLElement | null; resolvedY: boolean; resolvedX: boolean } | null = null;
+    let cachedWheelLookup: {
+      target: HTMLElement | null;
+      axis: 'y' | 'x';
+      container: HTMLElement | null;
+      ts: number;
+    } | null = null;
 
     const WHEEL_RELEASE_DELAY_MS = 70;
     const MAX_WHEEL_RAW_DELTA = 320;
@@ -180,6 +187,40 @@ export function attachAppleOverscrollListeners(): () => void {
       return null;
     };
 
+    const getCachedWheelResolution = (
+      targetEl: HTMLElement,
+      axis: 'y' | 'x',
+      deltaSign: number,
+      now: number
+    ): { container: HTMLElement; canScrollNatively: boolean; edgeSign: 1 | -1 } | null => {
+      if (
+        cachedWheelLookup &&
+        cachedWheelLookup.target === targetEl &&
+        cachedWheelLookup.axis === axis &&
+        now - cachedWheelLookup.ts < 300 &&
+        cachedWheelLookup.container &&
+        cachedWheelLookup.container.isConnected
+      ) {
+        const c = cachedWheelLookup.container;
+        const isY = axis === 'y';
+        const pos = isY ? c.scrollTop : c.scrollLeft;
+        const max = isY ? c.scrollHeight - c.clientHeight : c.scrollWidth - c.clientWidth;
+        const atEdgeInDirection = (deltaSign < 0 && pos <= 0.5) || (deltaSign > 0 && pos >= max - 0.5);
+        if (!atEdgeInDirection && max > 2) {
+          cachedWheelLookup.ts = now;
+          return { container: c, canScrollNatively: true, edgeSign: deltaSign < 0 ? 1 : -1 };
+        }
+      }
+      const res = resolveScrollContainer(targetEl, axis, deltaSign);
+      cachedWheelLookup = {
+        target: targetEl,
+        axis,
+        container: res?.canScrollNatively ? res.container : null,
+        ts: now,
+      };
+      return res;
+    };
+
     const resolveTransformTarget = (container: HTMLElement): HTMLElement => {
       const explicit = container.querySelector(':scope > [data-list-pod-root]') as HTMLElement | null;
       if (explicit) return explicit;
@@ -246,12 +287,7 @@ export function attachAppleOverscrollListeners(): () => void {
         // If container scrolled away from the overscrolled edge natively, clear transform immediately
         const isY = currentActive.direction === 'y';
         const pos = isY ? currentActive.container.scrollTop : currentActive.container.scrollLeft;
-        const max = Math.max(
-          0,
-          isY
-            ? currentActive.container.scrollHeight - currentActive.container.clientHeight
-            : currentActive.container.scrollWidth - currentActive.container.clientWidth
-        );
+        const max = currentActive.cachedMaxScroll;
         if (
           (currentActive.edgeSign > 0 && pos > 2) ||
           (currentActive.edgeSign < 0 && pos < max - 2)
@@ -389,7 +425,7 @@ export function attachAppleOverscrollListeners(): () => void {
       wheelGesture.lastSign = deltaSign;
       wheelGesture.lastAbsDelta = absDelta;
 
-      const resolved = resolveScrollContainer(targetEl, axis, deltaSign);
+      const resolved = getCachedWheelResolution(targetEl, axis, deltaSign, now);
 
       // Reversal away from active overscrolled edge: immediately release/clear so scroll feels instant
       if (activeRef.current && activeRef.current.direction === axis) {
@@ -443,6 +479,12 @@ export function attachAppleOverscrollListeners(): () => void {
           offset: 0,
           velocity: 0,
           isReleasing: false,
+          cachedMaxScroll: Math.max(
+            0,
+            axis === 'y'
+              ? container.scrollHeight - container.clientHeight
+              : container.scrollWidth - container.clientWidth
+          ),
         };
       }
 
@@ -574,6 +616,12 @@ export function attachAppleOverscrollListeners(): () => void {
           offset: 0,
           velocity: 0,
           isReleasing: false,
+          cachedMaxScroll: Math.max(
+            0,
+            axis === 'y'
+              ? container.scrollHeight - container.clientHeight
+              : container.scrollWidth - container.clientWidth
+          ),
         };
       }
 
@@ -619,6 +667,7 @@ export function attachAppleOverscrollListeners(): () => void {
     const handleWindowBlur = () => {
       touchStartRef.current = null;
       cachedTouchContainer = null;
+      cachedWheelLookup = null;
       wheelGesture.inInertia = false;
       clearActive();
     };
@@ -634,15 +683,29 @@ export function attachAppleOverscrollListeners(): () => void {
       if (motionDisabled) {
         touchStartRef.current = null;
         cachedTouchContainer = null;
+        cachedWheelLookup = null;
         clearActive();
       }
     });
+
+    const handleWindowResize = () => {
+      cachedWheelLookup = null;
+      const current = activeRef.current;
+      if (!current) return;
+      current.cachedMaxScroll = Math.max(
+        0,
+        current.direction === 'y'
+          ? current.container.scrollHeight - current.container.clientHeight
+          : current.container.scrollWidth - current.container.clientWidth
+      );
+    };
 
     window.addEventListener('wheel', handleGlobalWheel, { passive: true });
     window.addEventListener('touchstart', handleGlobalTouchStart, { passive: true });
     window.addEventListener('touchmove', handleGlobalTouchMove, { passive: true });
     window.addEventListener('touchend', handleGlobalTouchEnd, { passive: true });
     window.addEventListener('touchcancel', handleGlobalTouchEnd, { passive: true });
+    window.addEventListener('resize', handleWindowResize, { passive: true });
     window.addEventListener('blur', handleWindowBlur);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
@@ -653,6 +716,7 @@ export function attachAppleOverscrollListeners(): () => void {
       window.removeEventListener('touchmove', handleGlobalTouchMove);
       window.removeEventListener('touchend', handleGlobalTouchEnd);
       window.removeEventListener('touchcancel', handleGlobalTouchEnd);
+      window.removeEventListener('resize', handleWindowResize);
       window.removeEventListener('blur', handleWindowBlur);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearActive();

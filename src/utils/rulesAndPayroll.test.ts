@@ -127,7 +127,7 @@ test('getCategoryTerminology dynamically adapts terms to vertical', () => {
   assert.equal(salonTerms.registration, 'Rendez-vous');
 
   const restaurantTerms = getCategoryTerminology('pos_inventory', 'ar');
-  assert.equal(restaurantTerms.members, 'الزبائن');
+  assert.equal(restaurantTerms.members, 'العملاء');
 });
 
 test('findCategoryByBusinessSearch accurately maps user search input to correct category', async () => {

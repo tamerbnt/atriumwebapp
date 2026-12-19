@@ -48,9 +48,27 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globIgnores: [
+          '**/assets/aistudio/**',
+          '**/fonts/cards/!(barlow-condensed-600-normal-0).woff2',
+        ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//, /^\/s\//, /^\/c\//],
         runtimeCaching: [
+          {
+            urlPattern: /\/fonts\/cards\/.*\.woff2$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'card-fonts-cache',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
@@ -104,6 +122,31 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('/@supabase/')) {
+            return 'vendor-supabase';
+          }
+          if (id.includes('/lucide-react/')) {
+            return 'vendor-icons';
+          }
+          if (id.includes('/motion/') || id.includes('/framer-motion/')) {
+            return 'vendor-motion';
+          }
+          if (id.includes('/@zxing/') || id.includes('/qrcode/')) {
+            return 'vendor-qr';
+          }
+          return undefined;
+        },
+      },
     },
   },
   server: {

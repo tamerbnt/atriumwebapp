@@ -936,6 +936,7 @@ import {
   generateRecoveryCodes,
   generateTotpSecretBase32,
   hashSecurityCode,
+  isOwner2faEffectivelyConfigured,
   maskTotpSecret,
   recordFailedPinAttempt,
   verifyTotpToken,
@@ -2499,15 +2500,10 @@ let globalState: AppState = backfillTraceability((() => {
             parsed.pinAttemptTrackerByBusiness && typeof parsed.pinAttemptTrackerByBusiness === 'object'
               ? parsed.pinAttemptTrackerByBusiness
               : {},
-          sessionLockState:
-            parsed.sessionLockState && typeof parsed.sessionLockState === 'object'
-              ? {
-                  isLocked: Boolean(parsed.sessionLockState.isLocked),
-                  lockedReason: parsed.sessionLockState.lockedReason,
-                  lockedAt: parsed.sessionLockState.lockedAt,
-                  lastActivityAtMs: Number(parsed.sessionLockState.lastActivityAtMs || Date.now()),
-                }
-              : { isLocked: false, lastActivityAtMs: Date.now() },
+          sessionLockState: {
+            isLocked: false,
+            lastActivityAtMs: Date.now(),
+          },
           platformApprovalRules: Array.isArray(parsed.platformApprovalRules)
             ? parsed.platformApprovalRules
             : [],
@@ -2797,6 +2793,7 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'supabaseStatus',
   'isOnboardingOpen',
   'isFastSwitchOpen',
+  'sessionLockState',
   'isDesktopUpgradeModalOpen',
   'desktopUpgradeReason',
   'actingStaffSession',
@@ -2804,7 +2801,31 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'tenantLifecycleModal',
   'pendingFacilitySwitch',
   'pendingLoginSpaceSelection',
+  'isTopBarCollapsed',
 ]);
+
+let lastScrollActivityMs = 0;
+let scrollDeferCount = 0;
+const SCROLL_PERSIST_QUIET_MS = 300;
+const MAX_SCROLL_PERSIST_DEFERS = 6;
+
+let liveLastActivityMs = Date.now();
+
+export function getSessionLastActivityMs(): number {
+  return liveLastActivityMs;
+}
+
+function isExplicitDemoMode(): boolean {
+  try {
+    return (
+      typeof import.meta !== 'undefined' &&
+      (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+        ?.VITE_ATRIUM_DEMO_MODE === 'true'
+    );
+  } catch {
+    return false;
+  }
+}
 
 function buildPersistableState(state: AppState): Partial<AppState> {
   const {
@@ -2816,6 +2837,7 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     supabaseStatus: _supabaseStatus,
     isOnboardingOpen: _isOnboardingOpen,
     isFastSwitchOpen: _isFastSwitchOpen,
+    sessionLockState: _sessionLockState,
     isDesktopUpgradeModalOpen: _isDesktopUpgradeModalOpen,
     desktopUpgradeReason: _desktopUpgradeReason,
     actingStaffSession: _actingStaffSession,
@@ -2891,6 +2913,13 @@ if (typeof window !== 'undefined') {
     }
     return undefined;
   });
+  window.addEventListener(
+    'scroll',
+    () => {
+      lastScrollActivityMs = Date.now();
+    },
+    { capture: true, passive: true }
+  );
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       flushAllPendingLocalStorageAndVault();
@@ -2948,31 +2977,47 @@ if (typeof window !== 'undefined') {
   });
 }
 
+function scheduleBackgroundPersist(delayMs = 450) {
+  if (
+    persistDeferDepth !== 0 ||
+    persistTimer !== null ||
+    persistIdleId !== null ||
+    typeof window === 'undefined'
+  ) {
+    return;
+  }
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    const isScrollingNow =
+      lastScrollActivityMs > 0 && Date.now() - lastScrollActivityMs < SCROLL_PERSIST_QUIET_MS;
+    if (isScrollingNow && scrollDeferCount < MAX_SCROLL_PERSIST_DEFERS) {
+      scrollDeferCount += 1;
+      scheduleBackgroundPersist(320);
+      return;
+    }
+    scrollDeferCount = 0;
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      persistIdleId = window.requestIdleCallback(
+        () => {
+          persistIdleId = null;
+          flushAtriumPersist();
+        },
+        { timeout: 1200 }
+      );
+    } else {
+      flushAtriumPersist();
+    }
+  }, delayMs);
+}
+
 function notify(immediatePersist = false, uiOnly = false) {
   if (!uiOnly && !isOnlyToastsChanged(lastPersistedSnapshot, globalState)) {
     hasPendingPersist = true;
     if (immediatePersist) {
+      scrollDeferCount = 0;
       flushAtriumPersist();
-    } else if (
-      persistDeferDepth === 0 &&
-      persistTimer === null &&
-      persistIdleId === null &&
-      typeof window !== 'undefined'
-    ) {
-      persistTimer = setTimeout(() => {
-        persistTimer = null;
-        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-          persistIdleId = window.requestIdleCallback(
-            () => {
-              persistIdleId = null;
-              flushAtriumPersist();
-            },
-            { timeout: 1200 }
-          );
-        } else {
-          flushAtriumPersist();
-        }
-      }, 450);
+    } else {
+      scheduleBackgroundPersist(450);
     }
   }
   listeners.forEach((l) => l());
@@ -5731,6 +5776,7 @@ export async function completeCloudSpaceLoginAction(params: {
     ...(mapStaffRoleToSwitcherState(resolvedCategory, resolvedRole) as Partial<AppState>),
   };
 
+  liveLastActivityMs = Date.now();
   const nextDraft: AppState = {
     ...globalState,
     ...syncedSubRoles,
@@ -5741,6 +5787,11 @@ export async function completeCloudSpaceLoginAction(params: {
     actingStaffSession: null,
     pendingLoginSpaceSelection: null,
     isAuthenticated: true,
+    isFastSwitchOpen: false,
+    sessionLockState: {
+      isLocked: false,
+      lastActivityAtMs: liveLastActivityMs,
+    },
   };
   globalState = {
     ...nextDraft,
@@ -5763,10 +5814,17 @@ export async function completeCloudSpaceLoginAction(params: {
 export async function cancelPendingLoginSpaceSelectionAction(): Promise<void> {
   const pending = globalState.pendingLoginSpaceSelection;
   setPendingLoginTargetSpace(null);
+  liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
     pendingLoginSpaceSelection: null,
     isAuthenticated: false,
+    isFastSwitchOpen: false,
+    actingStaffSession: null,
+    sessionLockState: {
+      isLocked: false,
+      lastActivityAtMs: liveLastActivityMs,
+    },
   };
   notify();
   if (pending?.source === 'cloud_oauth') {
@@ -5802,12 +5860,18 @@ function applyVerifiedFacilityUserSwitch(params: {
     ...(mapStaffRoleToSwitcherState(targetCategory, params.user.role) as Partial<AppState>),
   };
 
+  liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
     pendingFacilitySwitch: null,
     currentUser: params.user,
     isAuthenticated: true,
+    isFastSwitchOpen: false,
     actingStaffSession: null,
+    sessionLockState: {
+      isLocked: false,
+      lastActivityAtMs: liveLastActivityMs,
+    },
     securityPolicyByBusiness: nextPolicies,
     ...exactSwitcherPatch,
   };
@@ -5987,7 +6051,7 @@ export async function confirmFacilitySwitchWithCredentialsAction(input: {
     isExecutiveRole(assignment.user.role, assignment.user.roleRank) ||
     assignment.user.roleRank >= 8;
   let updatedPolicyRecoveryHashes: string[] | null = null;
-  if (isOwnerCandidate && policy.owner2faEnabled) {
+  if (isOwnerCandidate && isOwner2faEffectivelyConfigured(policy)) {
     const code = (input.totpOrRecoveryCode || '').trim();
     if (!code) {
       return {
@@ -6036,6 +6100,7 @@ export function logoutAction() {
   flushAllPendingLocalStorageAndVault();
   invokeSearchCacheReset();
   setPendingLoginTargetSpace(null);
+  liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
     isAuthenticated: false,
@@ -6045,7 +6110,7 @@ export function logoutAction() {
     pendingLoginSpaceSelection: null,
     sessionLockState: {
       isLocked: false,
-      lastActivityAtMs: Date.now(),
+      lastActivityAtMs: liveLastActivityMs,
     },
   };
   syncResolvedMotionTierFromGlobalState();
@@ -6127,12 +6192,13 @@ export function closeQuickTaskModalAction() {
 
 export function toggleTopBarCollapsedAction() {
   globalState = { ...globalState, isTopBarCollapsed: !globalState.isTopBarCollapsed };
-  notify();
+  notify(false, true);
 }
 
 export function setTopBarCollapsedAction(collapsed: boolean) {
+  if (globalState.isTopBarCollapsed === collapsed) return;
   globalState = { ...globalState, isTopBarCollapsed: collapsed };
-  notify();
+  notify(false, true);
 }
 
 export function toggleTopBarAutoHideAction() {
@@ -6423,11 +6489,16 @@ export function loginWithPinAction(pin: string) {
       branchId: staffMatch.facilityId,
       pinCode: staffMatch.pinCode,
     };
+    liveLastActivityMs = Date.now();
     const nextStateDraft: AppState = {
       ...globalState,
       currentUser: user,
       isAuthenticated: true,
       isFastSwitchOpen: false,
+      sessionLockState: {
+        isLocked: false,
+        lastActivityAtMs: liveLastActivityMs,
+      },
       ...resolveSubRolesForUserGlobal(user),
     };
     globalState = {
@@ -6450,7 +6521,7 @@ export function loginWithPinAction(pin: string) {
     return { success: true, user };
   }
 
-  if (cleanPin === '1234' && isDemoModeEnabled()) {
+  if (cleanPin === '1234' && isExplicitDemoMode()) {
     const ownerStaffId =
       globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
       DEMO_SEED_OWNER_STAFF_ID;
@@ -6464,11 +6535,16 @@ export function loginWithPinAction(pin: string) {
       avatarId: globalState.account.avatarId,
       pinCode: '1234',
     };
+    liveLastActivityMs = Date.now();
     const nextStateDraft: AppState = {
       ...globalState,
       currentUser: ownerUser,
       isAuthenticated: true,
       isFastSwitchOpen: false,
+      sessionLockState: {
+        isLocked: false,
+        lastActivityAtMs: liveLastActivityMs,
+      },
       ...resolveSubRolesForUserGlobal(ownerUser),
     };
     globalState = {
@@ -9483,12 +9559,11 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       tasks.push(async () => {
         const sec = await securityService.fetchSecurityDataForBusiness(businessId);
         if (sec.policy) {
-          const prevLocal = globalState.securityPolicyByBusiness?.[businessId];
           updates.securityPolicyByBusiness = {
             ...(globalState.securityPolicyByBusiness || {}),
             [businessId]: {
               ...sec.policy,
-              owner2faVerifier: prevLocal?.owner2faVerifier,
+              owner2faVerifier: undefined,
             },
           };
         }
@@ -10836,6 +10911,7 @@ export function useAtriumStoreLifecycle() {
 
         if (authCtx.state === 'invite_pending') {
           setPendingLoginTargetSpace(null);
+          liveLastActivityMs = Date.now();
           globalState = {
             ...globalState,
             currentUser: {
@@ -10845,6 +10921,12 @@ export function useAtriumStoreLifecycle() {
               fullName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Invited User',
             },
             isAuthenticated: false,
+            isFastSwitchOpen: false,
+            actingStaffSession: null,
+            sessionLockState: {
+              isLocked: false,
+              lastActivityAtMs: liveLastActivityMs,
+            },
             pendingLoginSpaceSelection: null,
           };
           showToast({
@@ -10865,10 +10947,17 @@ export function useAtriumStoreLifecycle() {
         if (authCtx.state === 'onboarding_required') {
           setPendingLoginTargetSpace(null);
           // Do NOT blindly auto-create a ghost account row; send user to onboarding
+          liveLastActivityMs = Date.now();
           globalState = {
             ...globalState,
             isAuthenticated: false,
+            isFastSwitchOpen: false,
+            actingStaffSession: null,
             isOnboardingOpen: true,
+            sessionLockState: {
+              isLocked: false,
+              lastActivityAtMs: liveLastActivityMs,
+            },
             pendingLoginSpaceSelection: null,
           };
           notify();
@@ -10887,10 +10976,17 @@ export function useAtriumStoreLifecycle() {
               (!globalState.currentBranchId ||
                 !(authCtx.allowedBranchIds || []).includes(globalState.currentBranchId))));
         if (needsSpacePick) {
+          liveLastActivityMs = Date.now();
           globalState = {
             ...globalState,
             account: { ...globalState.account, id: resolvedAccountId },
             isAuthenticated: false,
+            isFastSwitchOpen: false,
+            actingStaffSession: null,
+            sessionLockState: {
+              isLocked: false,
+              lastActivityAtMs: liveLastActivityMs,
+            },
             pendingLoginSpaceSelection: {
               email: authCtx.invitedEmail || session.user.email || '',
               spaces: availableSpaces,
@@ -11014,6 +11110,15 @@ export function useAtriumStoreLifecycle() {
           actingStaffSession: null,
           pendingLoginSpaceSelection: null,
           isAuthenticated: true,
+          ...(!globalState.isAuthenticated
+            ? {
+                isFastSwitchOpen: false,
+                sessionLockState: {
+                  isLocked: false,
+                  lastActivityAtMs: (liveLastActivityMs = Date.now()),
+                },
+              }
+            : {}),
         };
         globalState = activeTargetLock
           ? {
@@ -27619,7 +27724,7 @@ function createAtriumActions() {
     const policy = selectCurrentSecurityPolicyFromState(globalState);
     const isOwnerCandidate =
       isExecutiveRole(candidateUser.role, candidateUser.roleRank) || candidateUser.roleRank >= 8;
-    if (!isOwnerCandidate || !policy.owner2faEnabled) {
+    if (!isOwnerCandidate || !isOwner2faEffectivelyConfigured(policy)) {
       return { ok: true, updatedPolicyRecoveryHashes: null };
     }
     const code = (totpOrRecoveryCode || '').trim();
@@ -27783,12 +27888,18 @@ function createAtriumActions() {
               },
             }
           : globalState.securityPolicyByBusiness;
+      liveLastActivityMs = Date.now();
       const nextDraft: AppState = {
         ...globalState,
         currentBusinessId: nextBusinessId,
         currentBranchId: nextBranchId,
         currentUser: user,
         isAuthenticated: true,
+        isFastSwitchOpen: false,
+        sessionLockState: {
+          isLocked: false,
+          lastActivityAtMs: liveLastActivityMs,
+        },
         pendingLoginSpaceSelection: null,
         securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(user),
@@ -27865,12 +27976,18 @@ function createAtriumActions() {
               },
             }
           : globalState.securityPolicyByBusiness;
+      liveLastActivityMs = Date.now();
       const nextDraft: AppState = {
         ...globalState,
         currentBusinessId: nextOwnerBizId,
         currentBranchId: nextOwnerBranchId,
         currentUser: ownerUser,
         isAuthenticated: true,
+        isFastSwitchOpen: false,
+        sessionLockState: {
+          isLocked: false,
+          lastActivityAtMs: liveLastActivityMs,
+        },
         pendingLoginSpaceSelection: null,
         securityPolicyByBusiness: nextPolicies,
         ...resolveSubRolesForUser(ownerUser),
@@ -27976,7 +28093,7 @@ function createAtriumActions() {
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
       };
-    } else if (cleanPin === '1234' && isDemoModeEnabled()) {
+    } else if (cleanPin === '1234' && isExplicitDemoMode()) {
       const ownerStaffId =
         globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
         DEMO_SEED_OWNER_STAFF_ID;
@@ -28083,11 +28200,16 @@ function createAtriumActions() {
           }
         : globalState.securityPolicyByBusiness;
 
+    liveLastActivityMs = Date.now();
     const nextDraft: AppState = {
       ...globalState,
       currentUser: candidateUser,
       isAuthenticated: true,
       isFastSwitchOpen: false,
+      sessionLockState: {
+        isLocked: false,
+        lastActivityAtMs: liveLastActivityMs,
+      },
       securityPolicyByBusiness: nextPolicies,
       pinAttemptTrackerByBusiness: {
         ...(globalState.pinAttemptTrackerByBusiness || {}),
@@ -28426,7 +28548,12 @@ function createAtriumActions() {
       staff: [newOwnerStaff, ...globalState.staff],
       currentUser: newCurrentUser,
       isAuthenticated: true,
+      isFastSwitchOpen: false,
       isOnboardingOpen: false,
+      sessionLockState: {
+        isLocked: false,
+        lastActivityAtMs: (liveLastActivityMs = Date.now()),
+      },
       activeScreen: 'home',
       settingsTab: 'preferences',
       ...resolveSubRolesForUserGlobal(newCurrentUser),
@@ -49786,11 +49913,102 @@ function createAtriumActions() {
     return { ok: true };
   };
 
+  const setSafeSecurityPolicyAction = (policy: SecurityWorkspacePolicy) => {
+    const bizId = policy.businessId || globalState.currentBusinessId || 'default';
+    globalState = {
+      ...globalState,
+      securityPolicyByBusiness: {
+        ...(globalState.securityPolicyByBusiness || {}),
+        [bizId]: {
+          ...policy,
+          owner2faVerifier: undefined,
+        },
+      },
+    };
+    notify();
+  };
+
+  const applyVerifiedUnlockAction = (input: {
+    user?: Partial<CurrentUser> & { id?: string; role?: CurrentUser['role']; roleRank?: number };
+    token?: string;
+    expiresAt?: string;
+    policy?: SecurityWorkspacePolicy | null;
+  }) => {
+    const nowMs = Date.now();
+    liveLastActivityMs = nowMs;
+    const bizId = globalState.currentBusinessId || 'default';
+    const wasSessionLocked = Boolean(globalState.sessionLockState?.isLocked);
+    const nextUser: CurrentUser = input.user?.id
+      ? {
+          ...globalState.currentUser,
+          id: input.user.id,
+          fullName: input.user.fullName || globalState.currentUser.fullName,
+          email: input.user.email || globalState.currentUser.email,
+          role: input.user.role || globalState.currentUser.role,
+          roleRank:
+            typeof input.user.roleRank === 'number'
+              ? input.user.roleRank
+              : globalState.currentUser.roleRank,
+          branchId: input.user.branchId || globalState.currentUser.branchId,
+        }
+      : globalState.currentUser;
+
+    const nextPolicies = input.policy
+      ? {
+          ...(globalState.securityPolicyByBusiness || {}),
+          [input.policy.businessId || bizId]: {
+            ...input.policy,
+            owner2faVerifier: undefined,
+          },
+        }
+      : globalState.securityPolicyByBusiness;
+
+    const parsedExpiresMs =
+      input.expiresAt && !Number.isNaN(Date.parse(input.expiresAt))
+        ? Date.parse(input.expiresAt)
+        : nowMs + 8 * 3600_000;
+    const nextActingSession: ActingStaffSession | null = input.token
+      ? {
+          token: input.token,
+          businessId: bizId,
+          staffId: nextUser.id,
+          staffName: nextUser.fullName,
+          role: nextUser.role,
+          roleRank: nextUser.roleRank,
+          branchId: nextUser.branchId || globalState.currentBranchId,
+          issuedAt: nowMs,
+          lastActivityAt: nowMs,
+          expiresAt: parsedExpiresMs,
+        }
+      : globalState.actingStaffSession;
+
+    globalState = {
+      ...globalState,
+      currentUser: nextUser,
+      isAuthenticated: true,
+      isFastSwitchOpen: false,
+      activeScreen: wasSessionLocked ? globalState.activeScreen : 'home',
+      actingStaffSession: nextActingSession,
+      securityPolicyByBusiness: nextPolicies,
+      pinAttemptTrackerByBusiness: {
+        ...(globalState.pinAttemptTrackerByBusiness || {}),
+        [bizId]: { failedAttempts: 0 },
+      },
+      sessionLockState: {
+        isLocked: false,
+        lastActivityAtMs: nowMs,
+      },
+      ...resolveSubRolesForUser(nextUser),
+    };
+    notify();
+  };
+
   const lockActiveSession = (
     reason: 'idle_timeout' | 'manual_lock' | '2fa_required' = 'manual_lock'
   ) => {
     invokeSearchCacheReset();
     const nowMs = Date.now();
+    liveLastActivityMs = nowMs;
     globalState = {
       ...globalState,
       isFastSwitchOpen: true,
@@ -49806,13 +50024,7 @@ function createAtriumActions() {
 
   const touchSessionActivity = () => {
     if (globalState.sessionLockState?.isLocked) return;
-    globalState = {
-      ...globalState,
-      sessionLockState: {
-        ...(globalState.sessionLockState || { isLocked: false }),
-        lastActivityAtMs: Date.now(),
-      },
-    };
+    liveLastActivityMs = Date.now();
   };
 
   const unlockActiveSessionWithPinAnd2fa = (input: {
@@ -49880,7 +50092,7 @@ function createAtriumActions() {
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
       };
-    } else if (cleanPin === '1234' && isDemoModeEnabled()) {
+    } else if (cleanPin === '1234' && isExplicitDemoMode()) {
       const ownerStaffId =
         globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
         DEMO_SEED_OWNER_STAFF_ID;
@@ -49940,7 +50152,7 @@ function createAtriumActions() {
       isExecutiveRole(candidateUser.role, candidateUser.roleRank) || candidateUser.roleRank >= 8;
 
     let updatedPolicyRecoveryHashes: string[] | null = null;
-    if (isOwnerCandidate && policy.owner2faEnabled) {
+    if (isOwnerCandidate && isOwner2faEffectivelyConfigured(policy)) {
       const code = (input.totpOrRecoveryCode || '').trim();
       if (!code) {
         return {
@@ -50001,6 +50213,7 @@ function createAtriumActions() {
         : globalState.securityPolicyByBusiness;
 
     const wasSessionLocked = Boolean(globalState.sessionLockState?.isLocked);
+    liveLastActivityMs = nowMs;
     globalState = {
       ...globalState,
       currentUser: candidateUser,
@@ -51924,6 +52137,8 @@ function createAtriumActions() {
     isCurrentSessionOwner,
     canCurrentUserSendEmail,
     updateSecurityWorkspacePolicy,
+    setSafeSecurityPolicyAction,
+    applyVerifiedUnlockAction,
     beginOwner2faEnrollment,
     enableOwner2fa,
     disableOwner2fa,

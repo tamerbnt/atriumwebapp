@@ -129,13 +129,26 @@ const idempotencyCardIndex = new Map<string, string>(); // tenant:business:clien
 const cardEventsStore: CardEventRecord[] = [];
 const scanRateBucket = new Map<string, { count: number; resetAt: number }>();
 
+const MAX_CARD_RATE_BUCKETS = 10_000;
+let lastCardRatePruneMs = 0;
+
 export function checkCardScanRateLimit(key: string, maxPerMinute = 60): {
   allowed: boolean;
   retryAfterSec: number;
 } {
   const now = Date.now();
+  if (scanRateBucket.size >= MAX_CARD_RATE_BUCKETS / 2 && now - lastCardRatePruneMs > 30_000) {
+    lastCardRatePruneMs = now;
+    for (const [k, v] of scanRateBucket) {
+      if (v.resetAt <= now) scanRateBucket.delete(k);
+    }
+  }
   const existing = scanRateBucket.get(key);
   if (!existing || existing.resetAt <= now) {
+    if (!existing && scanRateBucket.size >= MAX_CARD_RATE_BUCKETS) {
+      const oldestKey = scanRateBucket.keys().next().value;
+      if (oldestKey !== undefined) scanRateBucket.delete(oldestKey);
+    }
     scanRateBucket.set(key, { count: 1, resetAt: now + 60_000 });
     return { allowed: true, retryAfterSec: 0 };
   }

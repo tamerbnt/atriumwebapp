@@ -851,6 +851,16 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       branchId: mainBranch?.id,
       prefix: 'logo',
     });
+    if (!uploaded.success) {
+      showToast({
+        type: 'error',
+        title: L('Upload Error', 'Erreur téléversement', 'خطأ في رفع الملف'),
+        message:
+          uploaded.error ||
+          L('Unable to save logo to storage.', 'Impossible d’enregistrer le logo.', 'تعذر حفظ الشعار.'),
+      });
+      return;
+    }
     const finalUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
     handleDraftPatch({
       draftContent: {
@@ -888,6 +898,16 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       branchId: mainBranch?.id,
       prefix: 'showcase',
     });
+    if (!uploaded.success) {
+      showToast({
+        type: 'error',
+        title: L('Upload Error', 'Erreur téléversement', 'خطأ في رفع الملف'),
+        message:
+          uploaded.error ||
+          L('Unable to save photo to storage.', 'Impossible d’enregistrer la photo.', 'تعذر حفظ الصورة.'),
+      });
+      return;
+    }
     const photoUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
     const label = newShowcaseTitle.trim() || file.name.replace(/\.[^.]+$/, '');
     const priceCentimes = newShowcasePriceDzd.trim()

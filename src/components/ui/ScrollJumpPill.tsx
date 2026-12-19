@@ -49,6 +49,8 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
   const hasOverflowRef = useRef(false);
   const isVisibleRef = useRef(false);
   const directionRef = useRef<'down' | 'up'>('down');
+  const cachedContainerRef = useRef<HTMLElement | null>(null);
+  const cachedMaxScrollRef = useRef<number | null>(null);
 
   // Resolve target DOM element
   const getContainer = useCallback((): HTMLElement | null => {
@@ -62,16 +64,24 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
   }, [containerRef, targetContainerId]);
 
   // Update scroll metrics with stable hysteresis
-  const updateMetrics = useCallback(() => {
+  const updateMetrics = useCallback((measureLayout = false) => {
     rafIdRef.current = null;
-    const container = getContainer();
+    let container = cachedContainerRef.current;
+    if (!container || !container.isConnected) {
+      container = getContainer();
+      cachedContainerRef.current = container;
+      measureLayout = true;
+    }
     if (!container) return;
 
     const scrollTop = container === document.documentElement ? window.scrollY : container.scrollTop;
-    const clientHeight = container === document.documentElement ? window.innerHeight : container.clientHeight;
-    const scrollHeight = container === document.documentElement ? document.body.scrollHeight : container.scrollHeight;
-
-    const maxScroll = Math.max(0, scrollHeight - clientHeight);
+    let maxScroll = cachedMaxScrollRef.current;
+    if (measureLayout || maxScroll === null) {
+      const clientHeight = container === document.documentElement ? window.innerHeight : container.clientHeight;
+      const scrollHeight = container === document.documentElement ? document.body.scrollHeight : container.scrollHeight;
+      maxScroll = Math.max(0, scrollHeight - clientHeight);
+      cachedMaxScrollRef.current = maxScroll;
+    }
     const overflowExists = maxScroll > overflowThreshold;
 
     if (!overflowExists) {
@@ -119,26 +129,35 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
   useEffect(() => {
     const container = getContainer();
     if (!container) return;
+    cachedContainerRef.current = container;
+    cachedMaxScrollRef.current = null;
 
-    const onScrollOrResize = () => {
+    let needsMeasure = false;
+    const scheduleUpdate = (measure: boolean) => {
+      if (measure) needsMeasure = true;
       if (rafIdRef.current !== null) return;
       rafIdRef.current = requestAnimationFrame(() => {
-        updateMetrics();
+        const shouldMeasure = needsMeasure;
+        needsMeasure = false;
+        updateMetrics(shouldMeasure);
       });
     };
 
+    const onScroll = () => scheduleUpdate(false);
+    const onResize = () => scheduleUpdate(true);
+
     // Initial check
-    updateMetrics();
+    updateMetrics(true);
 
     // Listen on container or window
     const targetEventElement = container === document.documentElement ? window : container;
-    targetEventElement.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    targetEventElement.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
 
     // ResizeObserver tracks dynamic content height changes without subtree DOM mutation overhead
     let ro: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(onScrollOrResize);
+      ro = new ResizeObserver(onResize);
       ro.observe(container);
       if (container.firstElementChild) {
         ro.observe(container.firstElementChild);
@@ -146,8 +165,8 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
     }
 
     return () => {
-      targetEventElement.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
+      targetEventElement.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       ro?.disconnect();
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);

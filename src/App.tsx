@@ -23,9 +23,11 @@ import {
   atriumActions,
   shallowEqualObjects,
   getGlobalState,
+  getSessionLastActivityMs,
   setAtriumPersistDeferred,
   isMeshThemePalette,
 } from './services/store';
+import { securityService } from './lib/supabase/services/securityService';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
 import { Member, MeshThemeId } from './types/index';
@@ -42,6 +44,7 @@ import { ScreenFocusProvider } from './components/ui/kinetic/ScreenFocusContext'
 import { AccessRestrictedView } from './components/common/AccessRestrictedView';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { OfflineIndicator } from './components/common/PWAControls';
+import { DesktopViewportBanner } from './components/common/DesktopViewportBanner';
 import { GlobalPrintRecoveryOverlay } from './components/modals/GlobalPrintRecoveryOverlay';
 import {
   canAccessRoute,
@@ -1080,13 +1083,39 @@ export default function App() {
     atriumActions.runSessionStartReminderScanIfNeeded();
   }, [isAuthenticated, sessionLockState?.isLocked, currentBusinessId]);
 
-  // Idle session timeout auto-lock (Phase 2-5 gated)
+  // Sync authoritative server security policy (owner 2FA status & idle lock defaults) on sign-in / workspace switch
   useEffect(() => {
-    if (!isPhase2_5Enabled() || !isAuthenticated || sessionLockState?.isLocked) return;
+    if (!isAuthenticated || !currentBusinessId) return;
+    let cancelled = false;
+    atriumActions.touchSessionActivity();
+    void securityService
+      .fetchServerSecurityPolicy(currentBusinessId)
+      .then((res) => {
+        if (!cancelled && res.policy) {
+          atriumActions.setSafeSecurityPolicyAction(res.policy);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, currentBusinessId]);
+
+  // Idle session timeout auto-lock (opt-in via Settings -> Security, live activity ref)
+  useEffect(() => {
+    if (
+      !isPhase2_5Enabled() ||
+      !isAuthenticated ||
+      sessionLockState?.isLocked ||
+      !currentSecurityPolicy.requirePinOnIdle
+    ) {
+      return;
+    }
     let lastTouchMs = Date.now();
+    atriumActions.touchSessionActivity();
     const handleActivity = () => {
       const now = Date.now();
-      if (now - lastTouchMs >= 5000) {
+      if (now - lastTouchMs >= 2000) {
         lastTouchMs = now;
         atriumActions.touchSessionActivity();
       }
@@ -1094,10 +1123,12 @@ export default function App() {
     window.addEventListener('pointerdown', handleActivity, { passive: true });
     window.addEventListener('keydown', handleActivity, { passive: true });
     window.addEventListener('touchstart', handleActivity, { passive: true });
+    window.addEventListener('mousemove', handleActivity, { passive: true });
+    window.addEventListener('scroll', handleActivity, { passive: true, capture: true });
 
     const intervalId = window.setInterval(() => {
       const check = evaluateSessionIdleTimeout(
-        sessionLockState?.lastActivityAtMs ?? lastTouchMs,
+        getSessionLastActivityMs(),
         currentSecurityPolicy.sessionTimeoutMinutes,
         Date.now(),
         currentSecurityPolicy.requirePinOnIdle
@@ -1111,12 +1142,13 @@ export default function App() {
       window.removeEventListener('pointerdown', handleActivity);
       window.removeEventListener('keydown', handleActivity);
       window.removeEventListener('touchstart', handleActivity);
+      window.removeEventListener('mousemove', handleActivity);
+      window.removeEventListener('scroll', handleActivity, true);
       window.clearInterval(intervalId);
     };
   }, [
     isAuthenticated,
     sessionLockState?.isLocked,
-    sessionLockState?.lastActivityAtMs,
     currentSecurityPolicy.sessionTimeoutMinutes,
     currentSecurityPolicy.requirePinOnIdle,
   ]);
@@ -2763,6 +2795,7 @@ export default function App() {
                   </div>
                 )}
                 <ScrollJumpPill targetContainerId="main-content-scroll" />
+                <DesktopViewportBanner language={language} hidden={isFocusMode} />
               </>
             }
           >
@@ -2873,16 +2906,19 @@ export default function App() {
         </React.Suspense>
       )}
 
-      {/* Section 11 Fast Switch Modal */}
-      {(activatedModals.fastSwitch || isFastSwitchOpen) && (
-        <React.Suspense fallback={null}>
-          <FastSwitchModal
-            isOpen={isFastSwitchOpen}
-            onClose={closeFastSwitch}
-            onOpenOnboarding={() => setShowPowerOnboarding(true)}
-          />
-        </React.Suspense>
-      )}
+      {/* Section 11 Fast Switch & Session Lock Modal (strictly inside authenticated session) */}
+      {isAuthenticated &&
+        !showPowerOnboarding &&
+        !isOnboardingOpen &&
+        (activatedModals.fastSwitch || isFastSwitchOpen) && (
+          <React.Suspense fallback={null}>
+            <FastSwitchModal
+              isOpen={isFastSwitchOpen}
+              onClose={closeFastSwitch}
+              onOpenOnboarding={() => setShowPowerOnboarding(true)}
+            />
+          </React.Suspense>
+        )}
 
       {/* Free Web to Desktop Lifetime Upgrade Gate Modal */}
       {(activatedModals.desktopUpgrade || isDesktopUpgradeModalOpen) && (

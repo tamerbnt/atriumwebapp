@@ -95,7 +95,6 @@ import { BiAnalyticsTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { AccessRestrictedView } from '../AccessRestrictedView';
-import { WorkspaceOverviewTab } from './WorkspaceOverviewAndBranchesTabs';
 import {
   WorkspaceSlideOverInspector,
   type WorkspaceInspectRequest,
@@ -106,6 +105,9 @@ const loadOverviewAndBranches = () => import('./WorkspaceOverviewAndBranchesTabs
 const loadOperationsTabs = () => import('./WorkspaceOperationsTabs');
 const loadStrategyAndControlTabs = () => import('./WorkspaceStrategyAndControlTabs');
 
+const WorkspaceOverviewTab = React.lazy(() =>
+  loadOverviewAndBranches().then((m) => ({ default: m.WorkspaceOverviewTab }))
+);
 const WorkspaceBranchesTab = React.lazy(() =>
   loadOverviewAndBranches().then((m) => ({ default: m.WorkspaceBranchesTab }))
 );
@@ -1239,36 +1241,33 @@ export const WorkspaceScreen: React.FC = () => {
   );
 
   const renderTabPanelById = (tabToRender: WorkspaceTabId) => {
-    if (tabToRender === 'overview') {
-      return (
-        <WorkspaceOverviewTab
-          language={language}
-          theme={state.theme}
-          mode={modeInfo.effectiveMode}
-          displayCurrency={displayCurrency}
-          totals={{
-            ...portfolio.totals,
-            openAlertsCount: effectiveOpenAlerts.length,
-          }}
-          kpiTrends={overviewKpiTrends}
-          businessScorecards={portfolio.businessScorecards}
-          branchRows={portfolio.branchRows}
-          openAlerts={effectiveOpenAlerts}
-          tasks={scopedTasks}
-          isOwnerOrExecutive={authScope.isOwnerOrExecutive}
-          openItemId={openItemId}
-          onInspectItem={setInspectRequest}
-          onDrilldown={handleDrilldown}
-          onAddBranch={(bizId) =>
-            openTenantLifecycleModal({ mode: 'create_branch', businessId: bizId })
-          }
-          onOpenTab={(tab) => setActiveTab(tab)}
-        />
-      );
-    }
-
     return (
       <React.Suspense fallback={<BiAnalyticsTabSkeleton subTab="overview" />}>
+        {tabToRender === 'overview' && (
+          <WorkspaceOverviewTab
+            language={language}
+            theme={state.theme}
+            mode={modeInfo.effectiveMode}
+            displayCurrency={displayCurrency}
+            totals={{
+              ...portfolio.totals,
+              openAlertsCount: effectiveOpenAlerts.length,
+            }}
+            kpiTrends={overviewKpiTrends}
+            businessScorecards={portfolio.businessScorecards}
+            branchRows={portfolio.branchRows}
+            openAlerts={effectiveOpenAlerts}
+            tasks={scopedTasks}
+            isOwnerOrExecutive={authScope.isOwnerOrExecutive}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+            onAddBranch={(bizId) =>
+              openTenantLifecycleModal({ mode: 'create_branch', businessId: bizId })
+            }
+            onOpenTab={(tab) => setActiveTab(tab)}
+          />
+        )}
         {tabToRender === 'branches' && (
           <WorkspaceBranchesTab
             language={language}
